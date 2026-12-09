@@ -14,34 +14,12 @@ from debussy.kernel.director import Login
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewIdea, PlanChange, TakeIssue
 
-BOARD = """
-[board]
-name = "Produit"
-
-[[types]]
-id = "idea"
-label = "Idée"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "done"
-end = "success"
-when = { children = "ended" }
-
-[[states]]
-id = "closed"
-end = "failure"
-"""
-
 TABLEAU = Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page qui liste les cartes.")
 
 
 @pytest.fixture
 def w(world):
-    world.define("p", BOARD)
+    world.board("parent", "p")
     world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))
     world.on_github["acme/produit"] = [TABLEAU]
     return world
@@ -235,26 +213,7 @@ def test_arming_reads_the_ledger_alone(w):
 
 # -- the addressee: an intake names the Director its card is born in the name of (card 424)
 
-ADDRESSED = """
-[board]
-name = "Act"
-
-[[types]]
-id = "idea"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "done"
-end = "success"
-
-[[repositories]]
-id = "app"
-repository = "acme/app"
-default = true
-"""
+ADDRESSED = '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n'
 
 
 def login(name, state="active"):
@@ -266,7 +225,7 @@ def hub(tmp_path):
     from conftest import World
 
     world = World(folder=tmp_path / "boards", remote=True)
-    world.define("p", ADDRESSED)
+    world.board("parent", "p", extra=ADDRESSED)
     world.logins = [login("alma"), login("boris")]
     yield world
     world.close()
