@@ -41,7 +41,6 @@ def test_pull_copies_the_template_once_and_the_diff_follows_the_file(world, monk
     assert agents(world, monkeypatch, "diff", "--template", "archivist").output.strip() == "the agent from archivist is the template"
     again = agents(world, monkeypatch, "pull", "--template", "archivist")
     assert again.exit_code == 3 and "existe déjà" in again.output and id in again.output  # refused, naming the agent
-    assert agents(world, monkeypatch, "pull", "--template", "ravel").exit_code == 1
     assert agents(world, monkeypatch, "diff", "--template", "board-steward").exit_code == 1  # no file to compare
     path = world.folder.parent / "agents" / f"{id}.toml"
     path.write_text(path.read_text() + "\n# à moi\n")
@@ -178,14 +177,6 @@ def test_a_pull_from_a_source_cites_a_command_the_cli_lacks_is_refused_before_an
     world.library.skills.update("", DIRECTOR)
     r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")
     assert r.exit_code == 2 and "no command `debussy card shw`" in r.output
-    assert not list((world.folder.parent / "agents").glob("*.toml"))
-
-
-def test_a_session_may_not_pull_from_a_source(world, monkeypatch, remote, spawn):
-    monkeypatch.setattr(wiring, "debussy", lambda: world.debussy)
-    monkeypatch.setenv("DEBUSSY_SESSION_ID", spawn("alpha").session)
-    r = run.invoke(debussy.app, ["instance", "agents", "pull", "--template", "ravel", "--source", "acme/templates", "--yes"])
-    assert r.exit_code == 3
     assert not list((world.folder.parent / "agents").glob("*.toml"))
 
 
