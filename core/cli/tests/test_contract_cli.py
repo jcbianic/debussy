@@ -1,0 +1,109 @@
+"""One contract case per verb of the CLI: its words and options reach the verb of the brick (the output says it) and the refusal comes back with the
+brick's own code. What a brick does is the brick's tests' (`domain/tests/`); this file proves the CLI is wired to it, and `test_every_verb_has_a_contract_case`
+that no verb escapes it."""
+
+import pytest
+
+from debussy_cli.instance_agents import commands
+
+# (the words, filled from FILL; the exit code; a fragment of the output). A refusal (exit > 0) names the brick's code, so a verb the router never reached cannot pass for one.
+CARD = [
+    ("card create --title X --board {board}", 0, "created 2 « X »"),
+    ("card request hello", 3, "NO_SELF_BOARD"),
+    ("card issues --board {board} --group g", 2, "GROUP"),
+    ("card arm --board {board} --group g --issue 1", 2, "GROUP"),
+    ("card show --id {card}", 0, "board idea"),
+    ("card timeline --id {card}", 0, "card 1  live"),
+    ("card cost --id {card}", 0, "by who worked"),
+    ("card relations --id {card}", 0, "root card-handler"),
+    ("card instruments --id {card}", 0, "card 1  card-1"),
+    ("card list", 0, "-- 1 of 1 card(s)"),
+    ("card awaiting", 0, "0 card(s) await the Director"),
+    ("card stats --board {board}", 0, "1 und"),
+    ("card clone --board {board}", 0, "clone of product"),
+    ("card trend --board {board}", 0, "0 point(s) on idea"),
+    ("card waiting --board {board}", 0, "0 card(s) wait on idea"),
+    ("card state --id {card} --to done", 0, "state 1 done"),
+    ("card type --id {card} --to idea", 0, "type 1 idea"),
+    ("card theme --id {card} --to blue", 0, "theme 1 blue"),
+    ("card rename --id {card} --title New", 0, "renamed 1 « New »"),
+    ("card split --id {card} --title S --brief b", 2, "SPLIT_COUNT"),
+    ("card archive --id {card} --reason r", 0, "archived 1"),
+    ("card pause --id {card} --reason r", 0, "paused 1"),
+    ("card relieve --id {card} --reason r", 3, "WORKING"),
+    ("card resume --id {card}", 0, "resumed 1"),
+    ("card recap --id {card}", 2, "RECAP"),
+    ("card prune --id {card}", 3, "NOT_FINISHED"),
+    ("card unarchive --id {card}", 0, "unarchived 1"),
+    ("card artifact --id {card} --type x --url http://a/b", 2, "ARTIFACT"),
+    ("card links --id {card}", 0, "no link"),
+    ("card decide --id {card} --seen 1 --decision d --option o", 3, "STALE"),
+    ("card demand --id {card} --for x", 2, "ASK"),
+    ("card write --id {card} --kind k hi", 2, "KIND"),
+    ("card answer --id {card} --artifact 1 --question q --option o", 1, "QUESTIONNAIRE"),
+    ("card review --id {card} --path a --line 1 hi", 2, "DIFF_FILE"),
+    ("card comment --id {card} --artifact 1 --line 1 hi", 1, "ARTIFACT"),
+    ("card tell --id {card} hi", 0, "queued card-1"),
+    ("card talk --id {card} --with ravel hi", 1, "UNKNOWN"),
+    ("card relaunch --id {card}", 0, "queued card-1"),
+    ("card progress --id {card} hi", 0, "progress 1: hi"),
+    ("card branch --id {card} --repository r --head h", 2, "REPOSITORY"),
+]
+CASES = CARD
+
+FILL = {"card": "1", "board": "idea"}
+
+# the nouns whose cases a later ticket brings: the guard skips their verbs until then
+NOT_YET = {
+    "account", "agent", "assignment", "board", "director", "host", "instance", "journal",
+    "library", "plan", "runner", "session", "skills", "timing", "whoami",
+}  # fmt: skip
+
+# a verb of no brick, and the test that proves it where it is: the stack, the checkout, the installed update, the runs of the queue
+PROVED_ELSEWHERE = {
+    "start": "test_stack.py",
+    "stop": "test_stack.py",
+    "init": "test_checkout.py",
+    "test": "test_checkout.py",
+    "update": "test_update_installed.py",
+    "run": "test_run_cli.py",
+}
+
+
+def leaves() -> list[str]:
+    """The commands that do something: those no other command extends (`card show`, not the group `card`)."""
+    every = list(commands())
+    return [c for c in every if not any(o.startswith(c + " ") for o in every)]
+
+
+def uncontracted(verbs, cases, not_yet, elsewhere) -> list[str]:
+    """The verbs with no contract case, once the nouns not yet passed and those proved elsewhere are set aside."""
+    covered = lambda v: any(line.split()[: len(v.split())] == v.split() for line, *_ in cases)  # noqa: E731
+    return [v for v in verbs if v.split()[0] not in {*not_yet, *elsewhere} and not covered(v)]
+
+
+@pytest.fixture
+def contract(world, cli):
+    """The world of the contract: a board `idea` and its card 1, whose handler `card-handler` runs."""
+    world.board("idea")
+    cli("card", "create", "--title", "T", "--board", "idea")
+    return cli
+
+
+@pytest.mark.parametrize(("line", "code", "fragment"), CASES, ids=[c[0].split(" -")[0] for c in CASES])
+def test_every_command_keeps_its_contract(contract, line, code, fragment):
+    r = contract(*line.format(**FILL).split())
+    assert r.exit_code == code and fragment in r.output
+    assert code == 0 or fragment.isupper()  # a refusal is the brick's, with its code
+
+
+@pytest.mark.proves("437:C5")
+def test_every_verb_has_a_contract_case():
+    assert uncontracted(leaves(), CASES, NOT_YET, PROVED_ELSEWHERE) == []
+
+
+@pytest.mark.proves("437:C5")
+def test_the_completeness_guard_bites():
+    cases = [("card show --id {card}", 0, "")]
+    verbs = ["card show", "card list", "board show", "start", "plan list"]
+    assert uncontracted(verbs, cases, {"board"}, {"start": "x"}) == ["card list", "plan list"]
