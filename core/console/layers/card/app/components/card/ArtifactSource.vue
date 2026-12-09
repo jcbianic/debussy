@@ -177,7 +177,7 @@ function strikePick() {
 watch(picked, (p) => props.review?.pick?.(p ? strikePick : null));
 onBeforeUnmount(() => props.review?.pick?.(null));
 /** The strike waiting on a whole unit, if the buffer holds one. */
-const struckAt = (u: CardUnit) => mine.value.find((c) => c.strike && c.line === u.from && endOf(c) === u.to);
+const struckAt = (u: CardUnit) => mine.value.find((c) => c.strike && c.line === u.from && endOf({ ...c, line: u.from }) === u.to);
 /** The button of a unit: strikes it whole (its line's words, in a text shown as it is written), or takes the strike out when it is there. */
 function strike(u: CardUnit) {
   const was = struckAt(u);
