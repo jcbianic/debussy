@@ -8,7 +8,6 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const card = useCard(id);
   const { data } = card;
   const feedback = useCardFeedback(() => id.value);
-  useCommands(() => ({ "card.text.strike": feedback.strike.value }));   // ⌫: only while the text holds a selection
   const drafts = useCardDrafts(() => id.value);
   const inbox = useCardPrototypeInbox(() => id.value);
   const proposal = computed(() => (inbox.proposal.value && data.value ? cardPrototypeProposal(inbox.proposal.value, data.value.groups, tongue.value) : ""));
@@ -54,7 +53,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
     const to = cardDagReady(version.value?.deposits.at(-1)?.nodes ?? [], box.value, 1);
     return shelf.value?.form === "dag" && to ? () => { box.value = to; } : undefined;
   };
-  useCommands(() => ({ "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value) ? () => { full.value = !full.value; } : undefined, "card.viewer.zone": version.value && shelf.value?.form === "captures" ? () => { zoning.value = !zoning.value; } : undefined, ...dag.acts() }));
+  useCommands(() => ({ "card.text.strike": feedback.strike.value, "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value) ? () => { full.value = !full.value; } : undefined, "card.viewer.zone": version.value && shelf.value?.form === "captures" ? () => { zoning.value = !zoning.value; } : undefined, ...dag.acts() }));
   /** A box sent, the Director is back at the DAG; a refusal leaves it open. */
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);

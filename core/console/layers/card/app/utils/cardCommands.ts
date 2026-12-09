@@ -19,7 +19,7 @@ const CARD_DAG_MOVES = [
 ] as const;
 
 /** Strike what is selected in a text (⌫): the text gives its act while a selection is picked (`review.pick`), the page hands it to the keymap; with no selection, ⌫ is left to the browser. The card's tab and the artifact's page both declare it. */
-export const CARD_TEXT_STRIKE = { id: "card.text.strike", label: tk("card.commands.textStrike"), icon: "i-lucide-strikethrough", keys: ["backspace"] } as const;
+const CARD_TEXT_STRIKE = { id: "card.text.strike", label: tk("card.commands.textStrike"), icon: "i-lucide-strikethrough", keys: ["backspace"] } as const;
 
 /** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
