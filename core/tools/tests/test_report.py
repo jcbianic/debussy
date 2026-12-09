@@ -201,7 +201,7 @@ def test_the_fast_report_reads_no_coverage_nor_eslint_nor_e2e_even_when_their_fi
     (tmp_path / ".venv").mkdir(exist_ok=True)
     (tmp_path / ".venv" / ".coverage").write_text("left by a full suite")
     said: list[str] = []
-    found = rp.report(refusing({"ruff": "[]", "ls-files": ""}), tmp_path, said.append, fast=True)
+    found = rp.report(refusing({"ruff": "[]", "ls-files": "", "hash-object": "E", "numstat": ""}), tmp_path, said.append, fast=True)
     assert not any(k.startswith("coverage.") or k in ("complexity.console", "tests.e2e") for k in found)
     assert said == []  # what a fast report leaves out is not a failure
 
@@ -626,3 +626,70 @@ def test_a_declared_test_under_a_decorator_over_several_lines_is_declared_too():
         "@pytest.mark.slow\ndef test_waits(x):\n    pass\n"
     )
     assert rp.declarations(text, "pytest") == [("309", "1", "test_waits")]
+
+
+@pytest.mark.parametrize(
+    ("path", "zone", "is_test"),
+    [
+        ("core/domain/debussy/card/service.py", "domain", False),
+        ("core/domain/tests/test_card.py", "domain", True),
+        ("core/cli/debussy_cli/card.py", "edges", False),
+        ("core/cli/tests/cli_harness.py", "edges", True),
+        ("core/gateway/debussy_gateway/app.py", "edges", False),
+        ("core/gateway/tests/test_gateway.py", "edges", True),
+        ("core/console/src/App.tsx", "console", False),
+        ("core/console/src/App.test.tsx", "console", True),
+        ("core/console/src/__tests__/x.ts", "console", True),
+        ("core/console/e2e/flow.ts", "console", True),
+        ("core/conftest.py", "other", True),
+        ("core/tools/report.py", "other", False),
+        ("core/tools/tests/test_report.py", "other", True),
+        ("core/domain/debussy/test_support/x.py", "domain", False),  # `test_support` is no `test_*.py` file nor a test folder
+        ("core/pyproject.toml", "other", False),
+    ],
+)
+def test_a_path_is_put_in_its_zone_and_said_test_or_production(path, zone, is_test):
+    assert rp.zone_of(path) == (zone, is_test)
+
+
+NUMSTAT = "\n".join(
+    [
+        "10\t0\tcore/domain/debussy/a.py",
+        "5\t0\tcore/domain/tests/test_a.py",
+        "7\t0\tcore/cli/debussy_cli/x.py",
+        "5\t0\tcore/gateway/tests/test_g.py",
+        "4\t0\tcore/console/src/App.tsx",
+        "9\t0\tcore/console/src/gateway.gen.ts",
+        "900\t0\tcore/uv.lock",
+        "800\t0\tcore/console/pnpm-lock.yaml",
+        "-\t-\tcore/console/public/logo.png",
+        "6\t0\tcore/tools/report.py",
+    ]
+)
+
+
+@pytest.mark.proves("437:C8")
+def test_the_lines_by_zone_leave_out_lockfiles_generated_and_binary_files(tmp_path):
+    runner = says({"hash-object": "EMPTY\n", "numstat": NUMSTAT})
+    found = rp.loc_figures(runner, tmp_path)
+    assert found == {
+        "loc.domain.prod": 10,
+        "loc.domain.tests": 5,
+        "loc.edges.prod": 7,
+        "loc.edges.tests": 5,
+        "loc.console.prod": 4,
+        "loc.console.tests": 0,
+        "loc.other.prod": 6,
+        "loc.other.tests": 0,
+    }
+
+
+def test_lines_that_cannot_be_counted_are_left_out_and_said(tmp_path, monkeypatch):
+    monkeypatch.setattr(rp, "LISTS", {})
+    monkeypatch.setattr(rp, "structure_figures", lambda runner, core, say: {})
+    said: list[str] = []
+    found = rp.report(says({"ruff": "[]", "ls-files": "", "hash-object": FileNotFoundError("git")}), tmp_path, said.append, fast=True)
+    assert not any(k.startswith("loc.") for k in found)
+    assert any("lines" in s for s in said)
+    found = rp.report(says({"ruff": "[]", "ls-files": "", "hash-object": "E", "numstat": NUMSTAT}), tmp_path, said.append, fast=True)
+    assert found["loc.edges.tests"] == 5  # both tracks carry the lines

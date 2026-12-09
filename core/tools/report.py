@@ -17,6 +17,8 @@ when a full suite left their files, and gives only `tests.pytest`, `.console`, `
     structure.interface.<module>, .deps, .edges   what the branch moved (HEAD minus the merge-base, zeros included) of a module's pinned
                                                `INTERFACE`, of the direct dependencies and of the import links between modules (grimp); in
                                                both tracks, left out and said when there is no merge-base or grimp
+    loc.<zone>.prod, .tests                    the lines of the tree (git diff --numstat from the empty tree; lockfiles, gateway.gen.ts and binaries
+                                               left out) by zone: domain, edges (cli and gateway), console, other; in both tracks
     structure                                  not a number: the closed key of card 310 (ADR 0072, D4 amended), the edges and interface names
                                                the branch added and removed and the files it touched, by brick, and what is not measured
 
@@ -500,6 +502,41 @@ def structure_figures(runner: Runner, core: Path, say: Callable[[str], None]) ->
         }
 
 
+LOC_LEFT_OUT = {"uv.lock", "pnpm-lock.yaml", "gateway.gen.ts"}
+LOC_ZONES = ("domain", "edges", "console", "other")
+
+
+def zone_of(path: str) -> tuple[str, bool]:
+    """The zone of a tracked file (`domain`, `edges`, `console`, `other`) and whether it is a test."""
+    parts = path.split("/")
+    name = parts[-1]
+    is_test = (
+        bool(set(parts[:-1]) & {"tests", "__tests__", "e2e", "test"})
+        or name.startswith("test_")
+        or ".test." in name
+        or name == "conftest.py"
+    )
+    zone = (
+        {"domain": "domain", "cli": "edges", "gateway": "edges", "console": "console"}.get(parts[1], "other")
+        if parts[0] == "core" and len(parts) > 2
+        else "other"
+    )
+    return zone, is_test
+
+
+def loc_figures(runner: Runner, core: Path) -> dict[str, int]:
+    """The lines of the tree by zone, production and tests: `git diff --numstat` from the empty tree to HEAD, the criteria's own method."""
+    empty = runner(["git", "hash-object", "-t", "tree", "/dev/null"], core).strip()
+    found = {f"loc.{z}.{kind}": 0 for z in LOC_ZONES for kind in ("prod", "tests")}
+    for line in runner(["git", "diff", "--numstat", empty, "HEAD", "--", "."], core).splitlines():
+        added, _, path = line.split("\t", 2)
+        if added == "-" or path.rsplit("/", 1)[-1] in LOC_LEFT_OUT:  # a binary file has no lines
+            continue
+        zone, is_test = zone_of(path)
+        found[f"loc.{zone}.{'tests' if is_test else 'prod'}"] += int(added)
+    return found
+
+
 # ----------------------------------------------------------------------------------------------------------------------------- report
 
 
@@ -534,6 +571,7 @@ def report(
     take("the lists", lambda: debts_lists(core))
     take("the escapes", lambda: debts_escapes(runner, core))
     take("structure", lambda: structure_figures(runner, core, say))
+    take("lines", lambda: loc_figures(runner, core))
     return found
 
 
