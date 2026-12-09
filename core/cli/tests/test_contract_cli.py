@@ -84,13 +84,45 @@ AGENT = [
     ("library source remove --source ghost", 1, "NO_SOURCE"),
     ("library source update", 0, "no library"),
 ]
-CASES = CARD + AGENT
+BOARD = [
+    ("board create --name Flux --brief b", 0, "« Flux »: started steward-"),
+    ("board check --file /dev/null", 2, "DEFINITION"),
+    ("board edit --id {board} --file /dev/null", 2, "DEFINITION"),
+    ("board show --id {board}", 0, "idea  « Produit »"),
+    ("board file --id {board}", 0, "idea.toml"),
+    ("board list", 0, "idea"),
+    ("board recruit --id {board}", 0, ""),
+    ("board dismiss --id {board} --agent ghost", 1, "RECRUIT"),
+    ("board set --id {board}", 2, "NOTHING"),
+    ("board type --id {board} --type Two_Words", 2, "STATE"),
+    ("board tell --id {board} hi", 0, "started steward-idea"),
+    ("board talk --id {board} --agent ghost hi", 3, "NOT_RECRUIT"),
+    ("board note --id {board} x", 3, "NOT_AN_ACT"),
+    ("board incident --id {board} x", 3, "NOT_AN_ACT"),
+    ("board designate --id {board} --path rel", 2, "PATH"),
+    ("board capacity --id {board}", 0, "capacity idea: no limit"),
+    ("board preset --id {board}", 0, "idea: no preset"),
+    ("board queue-share --id {board}", 0, "queue share idea: none"),
+    ("board delete --id {board}", 2, "YES"),
+    ("board stewards --id {board}", 0, "idea: no steward"),
+    ("board routines --id {board}", 0, "idea: no routine"),
+    ("board group --id {board} --group x --state opened", 2, "STATE"),
+    ("board ungroup --id {board} --group x", 1, "GROUP"),
+    ("board sync", 0, "registered"),
+    ("board routine run --id {board} --routine ghost", 1, "ROUTINE"),
+    ("board routine on --id {board} --routine ghost", 1, "ROUTINE"),
+    ("board routine off --id {board} --routine ghost", 1, "ROUTINE"),
+    ("board steward on --id {board} --post ghost", 1, "STEWARD"),
+    ("board steward off --id {board} --post ghost", 1, "STEWARD"),
+    ("board steward relieve --id {board} --post ghost --reason r", 1, "STEWARD"),
+]
+CASES = CARD + AGENT + BOARD
 
 FILL = {"card": "1", "board": "idea", "agent": "ravel"}
 
 # the nouns whose cases a later ticket brings: the guard skips their verbs until then
 NOT_YET = {
-    "account", "board", "director", "host", "instance", "journal",
+    "account", "director", "host", "instance", "journal",
     "plan", "runner", "session", "timing", "whoami",
 }  # fmt: skip
 
