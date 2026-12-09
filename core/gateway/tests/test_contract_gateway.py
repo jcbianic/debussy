@@ -188,19 +188,65 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/library/boards", None, 409, {"code": "NO_INSTANCE"}),
     ("GET", "/library/boards/{word}/preview?source=x", None, 409, {"code": "NO_INSTANCE"}),
     ("POST", "/library/boards/{word}/pull", {"source": "/nulle/part"}, 409, {"code": "NO_INSTANCE"}),
+    ("GET", "/sessions", None, 200, {"sessions": [{"name": "card-1", "owner": "assignment:1"}]}),
+    ("POST", "/sessions", {"name": "alpha", "text": "salut"}, 201, {"outcome": "started", "name": "alpha"}),
+    ("GET", "/sessions/ceilings", None, 200, {"cap": 4, "cap_source": "default"}),
+    ("PUT", "/sessions/ceilings", {"cap": 3}, 200, {"cap": 3, "cap_source": "ledger"}),
+    ("GET", "/sessions/{key}", None, 200, {"session": {"name": "card-1"}, "runs": [{"n": 1}]}),
+    ("GET", "/sessions/{key}/trace", None, 200, {"session": "id-0001", "runs": [{"n": 1}]}),
+    ("GET", "/sessions/{key}/verbatim", None, 200, {"session": "id-0001", "runs": [{"n": 1}]}),
+    ("GET", "/sessions/{key}/tree", None, 200, {"sessions": [{"name": "card-1"}]}),
+    ("POST", "/sessions/{key}/annotate", {"title": "T"}, 200, {"name": "card-1", "title": "T"}),
+    ("POST", "/sessions/{key}/messages", {"text": "x"}, 200, {"outcome": "queued", "name": "card-1"}),
+    ("GET", "/sessions/{key}/files/{name}", None, 404, {"code": "FILE"}),
+    ("POST", "/sessions/{key}/stop", {"reason": "r"}, 200, {"name": "card-1", "killed": "id-0002"}),
+    ("POST", "/sessions/{key}/archive", {"reason": "r"}, 200, {"name": "card-1"}),
+    ("GET", "/plan", None, 200, {"cut": {"columns": "horizon"}}),
+    ("GET", "/plan/issues", None, 200, {"issues": [], "failure": ""}),
+    ("POST", "/plan/issues", {"board": "idea", "group": "g", "number": 1}, 422, {"code": "GROUP"}),
+    ("GET", "/plan/intakes/{id}/arming", None, 404, {"code": "NOT_FOUND"}),
+    ("POST", "/plan/intakes/{id}/arm", None, 404, {"code": "NOT_FOUND"}),
+    ("POST", "/plan/ideas", {"title": "x"}, 201, {"key": "intake:1", "title": "x", "triage": "raw"}),
+    ("POST", "/plan/features", {"title": "x"}, 201, {"key": "feature:1", "title": "x"}),
+    ("POST", "/plan/releases", {"name": "x"}, 201, {"key": "release:1", "name": "x"}),
+    ("GET", "/plan/addressees", None, 200, []),
+    ("GET", "/plan/recruits", None, 200, []),
+    ("POST", "/plan/recruits/{agent}/conversations", {"text": "x"}, 409, {"code": "NOT_RECRUIT"}),
+    ("GET", "/plan/recruits/{agent}/conversations", None, 200, {"conversations": []}),
+    ("POST", "/plan/changes", {"key": "intake:9", "change": {"kind": "dropped"}}, 404, {"code": "NOT_FOUND"}),
+    ("GET", "/journal?scope=card:1", None, 200, {"lines": [{"owner": "card:1", "kind": "created"}, {"kind": "state", "text": "framing"}]}),
+    ("GET", "/journal/digest?scope=*", None, 200, {"owners": [{"owner": "card:1"}]}),
+    ("GET", "/host", None, 200, {"cores": 4, "level": "ok"}),
+    ("GET", "/host/history", None, 200, {"period": "24h", "step": 300, "points": []}),
+    ("GET", "/queue/jobs", None, 200, []),
+    ("GET", "/queue/jobs/{id}", None, 404, {"code": "JOB"}),
+    ("GET", "/queue/jobs/{id}/output", None, 404, {"code": "JOB"}),
+    ("GET", "/queue/jobs/{id}/output/raw", None, 404, {"code": "JOB"}),
+    ("POST", "/queue/jobs/{id}/cancel", None, 404, {"code": "JOB"}),
+    ("GET", "/queue/ceilings", None, 200, {"cap": 1, "cap_source": "default"}),
+    ("PUT", "/queue/ceilings", {"cap": 2}, 200, {"cap": 2, "cap_source": "ledger"}),
+    ("POST", "/queue/pause", None, 200, {"cap": 1}),
+    ("POST", "/queue/resume", None, 200, {"cap": 1}),
+    ("GET", "/account", None, 200, {"logged_in": True, "method": "claude.ai"}),
+    ("POST", "/account/check", None, 200, {"account": {"logged_in": True}}),
+    ("POST", "/account/login", {}, 200, {"wants": "code"}),
+    ("POST", "/account/mcp/{name}/login", None, 404, {"code": "NO_SERVER"}),
+    ("DELETE", "/account/mcp/{name}/login", None, 204, None),
+    ("POST", "/account/mcp/{name}/login/code", {"code": "c"}, 404, {"code": "NO_LOGIN"}),
+    ("POST", "/account/login/code", {"code": "c"}, 404, {"code": "NO_LOGIN"}),
+    ("POST", "/account/logout", None, 409, {"code": "RUNNING"}),
+    ("PUT", "/account/expected", {"email": "a@b.c"}, 200, {"logged_in": True}),
+    ("GET", "/account/quota", None, 200, {"level": "neutral", "fresh": False}),
+    ("POST", "/account/quota/probe", {}, 200, {"level": "neutral"}),
+    ("PUT", "/account/pace", {"mode": "x", "kind": "y"}, 422, {"code": "PACING"}),
+    ("GET", "/account/quota/history", None, 200, {"period": "24h", "series": []}),
 ]
 
 # The modules of the routes whose bricks have not passed yet: each leaves with its ticket, and the list with the last.
 NOT_YET = {
     "debussy_gateway.instance",
-    "debussy_gateway.session",
-    "debussy_gateway.plan",
-    "debussy_gateway.account",
-    "debussy_gateway.queue",
     "debussy_gateway.director",
     "debussy_gateway.runners",
-    "debussy_gateway.journal",
-    "debussy_gateway.host",
     "debussy_gateway.app",
     "debussy_gateway.limits",
     "debussy_gateway.changes",
@@ -265,9 +311,18 @@ def test_every_route_keeps_its_contract(at_work, method, template, body, status,
     got = at_work.request(
         method,
         template.format(
-            **FILL | ({"id": "reviewer"} if template.startswith("/agents") else {"id": "idea"} if template.startswith("/boards") else {})
+            **FILL
+            | (
+                {"id": "reviewer"}
+                if template.startswith("/agents")
+                else {"id": "idea"}
+                if template.startswith("/boards")
+                else {"key": "card-1"}
+                if template.startswith("/sessions")
+                else {}
+            )
         ),
         json=body,
     )
     assert got.status_code == status, got.text
-    assert part(expected, got.json()), got.text
+    assert part(expected, got.json() if got.content else None), got.text
