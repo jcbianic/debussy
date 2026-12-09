@@ -9,8 +9,9 @@ const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
 const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
-const { full, zoning, source, outline, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, authorArchived, authorPrefill, lines, feedback } = page;
+const { full, zoning, view, outline, outlineCounts, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, authorArchived, authorPrefill, read, feedback } = page;
 const { t } = useI18n();
+const aside = useAside();   // under 1100 px the rail is a panel: the review's bar opens it
 const now = useNow();
 const served = useCardServer(() => id.value, () => type.value, () => shelf.value?.form === "server");   // a server's page: its state, read while it starts or runs
 const host = useRequestURL().hostname;   // the console's own host: the server opens on the other one (ADR 0097)
@@ -38,12 +39,13 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       <CardFeedbackRegion :card="id" />
     </template>
     <CardArtifactPage
-      v-model:source="source" v-model:full="full" v-model:zoning="zoning" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
+      v-model:view="view" v-model:full="full" v-model:zoning="zoning" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value"
-      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :lines="lines" :feedback="feedback.items.value" :who="who"
+      :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :read="read" :review="feedback.review.value" :who="who"
       :server="served.server.value" :server-url="serverUrl" :server-busy="served.busy.value" :server-failure="served.failure.value" :server-full="served.full.value" :now="now"
       @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype" @start-server="served.start" @stop-server="served.stop" @stop-other-server="served.stopOther" @copy-server="copyServerLog"
     />
+    <CardReviewBar :count="feedback.count.value" @open="aside.open.value = true"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <CardArtifactTalk v-if="deposit?.actor_kind === 'session'" v-model:open="talking" :name="deposit.actor_name" :session="deposit.actor" :prefill="authorPrefill" @archived="authorArchived = $event" />
     <span v-if="feedback.count.value" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>
@@ -51,12 +53,12 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
         <UButton v-if="back" :to="back" size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-left" :label="t('card.artifactPage.backToCard')" data-test="artifact-back" />
       </BaseFold>
       <BaseFold name="card-artifact-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedback.count.value" :tone="feedback.count.value ? 'active' : undefined">
-        <CardFeedback :groups="feedback.rows.value" :who="who" @discard="feedback.discard" @amend="feedback.amend" @open="(g, item) => navigateTo(cardFeedbackPath(data!.card, g, item))">
+        <CardFeedback :groups="feedback.rows.value" :numbers="feedback.numbers.value" :focus="feedback.focus.value" :who="who" @discard="feedback.discard" @amend="feedback.amend" @focus="feedback.hover" @open="(g, item, i) => (g.type === shelf?.type && g.version === version?.n ? feedback.go(i) : navigateTo(cardFeedbackPath(data!.card, g, item)))">
           <template #finish><CardFeedbackRegion :card="id" shape="block" /></template>
         </CardFeedback>
       </BaseFold>
       <BaseFold v-if="outline.length" name="card-artifact-outline" :title="t('card.artifactPage.outline')" icon="i-lucide-list-tree">
-        <CardOutline :entries="outline" />
+        <CardOutline :entries="outline" :counts="outlineCounts" />
       </BaseFold>
       <BaseFold v-if="deposit" name="card-artifact-author" :title="t('card.artifactPage.author')" icon="i-lucide-user-round">
         <CardArtifactAuthor :name="deposit.actor_name" :kind="deposit.actor_kind" :archived="authorArchived" @discuss="talking = true" />

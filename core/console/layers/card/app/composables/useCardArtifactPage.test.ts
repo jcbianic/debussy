@@ -71,9 +71,9 @@ test("a markdown of 3 sections has an outline, none in its source view, none for
   const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
   await settle();
   assert.deepEqual(result.outline.value.map((e) => e.id), ["md-probleme", "md-solution", "md-perimetre"]);
-  result.source.value = true;
+  nuxt.route.query = { view: "source" };
   assert.deepEqual(result.outline.value, []);
-  result.source.value = false;
+  nuxt.route.query = {};
   gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage\n## Problème\n## Solution");
   await unmount();
 
@@ -158,4 +158,49 @@ test("`z` on the page of a version of captures toggles the zone mode; no other v
   await settle();
   assert.equal(acts().at(-1), undefined, "an image has no zone");
   await image.unmount();
+});
+
+const REVISION = { against: 1, added: 1, removed: 0, rows: [{ kind: "ctx", old: 1, new: 1, text: "# Cadrage" }, { kind: "add", old: null, new: 2, text: "- deux" }] };
+
+test("415:C8 ?view=changes is the page's view while the source is not read, and stays once it brings a revision", async () => {
+  nuxt.route.query = { vue: "framing", view: "changes" };
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage\n- deux");
+  gateway.on("GET /api/cards/1/artifacts/5/source", { lines: ["# Cadrage", "- deux"], revision: REVISION });
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  assert.equal(result.view.value, "changes");
+  await settle();
+  assert.equal(result.view.value, "changes");
+  assert.deepEqual(result.read.value?.revision, REVISION);
+  assert.equal(nuxt.navigations.length, 0, "the address was never rewritten");
+  await unmount();
+});
+
+test("a version with nothing to compare with falls back on Formaté once its source is read, and the address follows", async () => {
+  nuxt.route.query = { vue: "framing", view: "changes" };
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage");
+  gateway.on("GET /api/cards/1/artifacts/5/source", { lines: ["# Cadrage"], revision: null });
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.equal(result.view.value, "formatted");
+  assert.deepEqual(nuxt.navigations.at(-1), { query: { vue: "framing", view: undefined } });
+  await unmount();
+});
+
+test("415:C10 the outline counts the items waiting in each section of the file shown", async () => {
+  gateway.on("GET /api/cards/1", card);
+  gateway.on("GET /api/cards/1/artifacts/5", "# Cadrage\n## Problème\nx\n## Solution\ny\n## Périmètre");
+  const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.deepEqual(result.outlineCounts.value, {});
+  result.feedback.add({ artifact: 5, type: "framing", version: 2, line: 3, text: "a" });
+  result.feedback.add({ artifact: 5, type: "framing", version: 2, line: 5, text: "b" });
+  result.feedback.add({ artifact: 5, type: "framing", version: 2, text: "whole file" });
+  assert.deepEqual(result.outlineCounts.value, { "md-probleme": 1, "md-solution": 1 });
+  result.feedback.discard(0);
+  result.feedback.discard(0);
+  result.feedback.discard(0);
+  await unmount();
+  globalThis.sessionStorage?.removeItem("debussy:card:1:feedback");
 });

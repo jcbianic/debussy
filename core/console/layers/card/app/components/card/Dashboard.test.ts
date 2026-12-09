@@ -26,7 +26,7 @@ afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
-const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, texts: {}, lines: [], ...more });
+const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, reading: { texts: {} }, lines: [], ...more });
 
 test("a card's page draws its course, its tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
   const { find } = await mount(Dashboard, props());
@@ -607,7 +607,7 @@ test("the tree draws the Director's column and the engine's, and what a delegati
 
 test("the version shown is given to the open type, and the one a chip asks for is told to the page", async () => {
   const framing = answered({ awaited: [] });
-  const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, texts: { 3: "# v1", 5: "# v2" } }));
+  const { find, emitted } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, reading: { texts: { 3: "# v1", 5: "# v2" } } }));
   assert.equal(find("[data-test=card-version-tab-1]")!.getAttribute("aria-selected"), "true");
   assert.equal(find("[data-test=card-versions] .md h3")!.textContent, "v1");
   (find("[data-test=card-version-tab-2]") as HTMLElement).click();
@@ -616,7 +616,7 @@ test("the version shown is given to the open type, and the one a chip asks for i
 
 test("the fresh versions are given to the open type", async () => {
   const framing = answered({ awaited: [] });
-  const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], texts: {} }));
+  const { find } = await mount(Dashboard, props({ detail: framing, tab: "framing", shown: 1, fresh: [2], reading: { texts: {} } }));
   assert.match(find("[data-test=card-version-tab-2]")!.textContent!, /nouvelle/);
   assert.ok(find("[data-test=card-version-old]"));
 });

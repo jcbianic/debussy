@@ -7,8 +7,9 @@
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen } from "../../utils/cardRelations";
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
-import type { CardAnswers, CardChoice, CardRefusal, CardDetail, CardLinkState, CardReply, CardCost, CardRecap } from "../../utils/cards";
-import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardTextView } from "../../utils/cardText";
+import type { CardAnswers, CardSource, CardChoice, CardRefusal, CardDetail, CardLinkState, CardReply, CardCost, CardRecap } from "../../utils/cards";
+import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardForYouEntry } from "../../utils/cardForYou";
 import type { CardPrototypeMessage } from "../../utils/cardPrototype";
 import type { CardTimelineView } from "../../utils/cardTimeline";
@@ -18,11 +19,11 @@ import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, readonly string[]>>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; now: number; reading: Readonly<{ texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>> }>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
-  deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; feedbackItems?: readonly CardFeedbackItem[]; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
+  deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
 }>();
@@ -35,6 +36,7 @@ const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: ()
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
+const view = defineModel<CardTextView>("view", { default: "formatted" });   // Formaté, Source or Changements of the texts of the version shown: the page holds it, in the address (`?view=`)
 // The party whose conversation is joined from the star (its key; null: none): the page holds it.
 const joined = defineModel<string | null>("joined", { default: null });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
@@ -93,13 +95,13 @@ watch(() => props.detail.card.id, () => { early.value = false; });
             :busy="answering ?? false" :failure="answerFailure ?? ''" :working="!!detail.handler && isOngoing(detail.handler.status)" shortcut
             @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
           />
-          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :pending="feedbackItems ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
+          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :pending="review?.items ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
               <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups, tongue)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
               <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ prototypeFailure }}</BaseNotice>
             </template>
-            <CardVersions :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="texts" :sources="sources" :links="links" :shown="shown" :fresh="fresh" :feedback="feedbackItems" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)" />
+            <CardVersions v-model:view="view" :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="reading.texts" :sources="reading.sources" :links="links" :shown="shown" :fresh="fresh" :review="review" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)" />
           </template>
         </template>
         <CardTalk

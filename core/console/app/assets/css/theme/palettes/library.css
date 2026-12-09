@@ -34,6 +34,7 @@ html[data-palette^="library:"] {
   --sk-warn: var(--sk-lib-warn);
   --sk-bad: var(--sk-lib-bad);
   --sk-info: var(--sk-lib-info);
+  --sk-strike: var(--sk-lib-strike, color-mix(in srgb, var(--sk-bad) 55%, var(--sk-info)));   /* a deletion proposed: the bad and the info mixed, unless the palette gives its own */
   --sk-rail-bg: var(--sk-lib-rail-bg);
   --sk-rail-ink: var(--sk-lib-rail-ink);
   --sk-rail-ink2: var(--sk-lib-rail-ink2);
@@ -103,6 +104,7 @@ html.dark[data-palette^="library:"] {
   --sk-warn: var(--sk-lib-dark-warn);
   --sk-bad: var(--sk-lib-dark-bad);
   --sk-info: var(--sk-lib-dark-info);
+  --sk-strike: var(--sk-lib-dark-strike, color-mix(in srgb, var(--sk-bad) 55%, var(--sk-info)));
   --sk-rail-bg: var(--sk-lib-dark-rail-bg);
   --sk-rail-ink: var(--sk-lib-dark-rail-ink);
   --sk-rail-ink2: var(--sk-lib-dark-rail-ink2);

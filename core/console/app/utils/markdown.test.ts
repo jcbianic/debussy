@@ -209,3 +209,8 @@ test("329:C13 a line that only begins with the fence's marks does not close it: 
   assert.deepEqual(list.items[0]!.code, [{ lang: "", text: "```py\nx" }]);
   assert.deepEqual([after?.kind, (after as { text?: string }).text], ["code", "```"]);
 });
+
+test("415:C10 an outline entry says the line of its heading", () => {
+  const outline = markdownOutline("# T\n\n## A\ntext\n### a1\n## B\n");
+  assert.deepEqual(outline.map((e) => [e.from, e.under.map((u) => u.from)]), [[3, [5]], [6, []]]);
+});

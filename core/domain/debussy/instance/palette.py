@@ -22,7 +22,7 @@ from debussy.kernel.views import View
 
 MODES = ("light", "dark")
 DERIVED = (
-    "accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b",
+    "accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b", "strike",
 )  # fmt: skip  # composed from the colours by the console, unless a palette gives one
 TOKENS = (
     "ground", "surface", "sunk", "raised", "docked", "ink", "ink2", "ink3", "line", "line2",

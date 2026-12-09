@@ -52,3 +52,11 @@ test("the window says it opens, once, so that the way back is worked out as of t
   await tick();
   assert.equal(emitted.open?.length, 1);
 });
+
+test("415:C11 what the handler will read lists each item's place and the words that go, « Supprimer “…” » on its line", async () => {
+  const { find, findAll } = await mount(ReviewFinish, { count: 2, to: "Vivaldi", reads: [{ anchor: "L43", text: "Supprimer “trois choses”." }, { anchor: "L5", text: "à revoir" }] });
+  assert.equal(find("[data-test=review-finish-reads-title]")!.textContent, "Ce que Vivaldi lira");
+  assert.deepEqual(findAll("[data-test=review-finish-read]").map((r) => r.textContent!.replace(/\s+/g, " ").trim()), ["L43 Supprimer “trois choses”.", "L5 à revoir"]);
+  const none = await mount(ReviewFinish, { count: 1, to: "Vivaldi" });
+  assert.equal(none.find("[data-test=review-finish-reads]"), null, "no list without the items");
+});

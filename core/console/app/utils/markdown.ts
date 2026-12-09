@@ -11,7 +11,7 @@ export type MdInline =
   | { kind: "link"; href: string; children: MdInline[] };
 
 /** One entry of a document's outline: a section's id and title, the sections of the next level under it. */
-export interface MdOutlineEntry { id: string; text: string; under: MdOutlineEntry[] }
+export interface MdOutlineEntry { id: string; text: string; /** the line of its heading */ from: number; under: MdOutlineEntry[] }
 
 /** The lines of the text a block or an item takes, numbered from 1, both ends included: what a comment's `line` and `end_line` count. */
 export interface MdSpan { from: number; to: number }
@@ -229,7 +229,7 @@ export function markdownOutline(source: string): MdOutlineEntry[] {
   const out: MdOutlineEntry[] = [];
   for (const h of heads) {
     if (h.level > top + 1) continue;
-    const entry = { id: h.id, text: plain(h.inline), under: [] };
+    const entry = { id: h.id, text: plain(h.inline), from: h.from, under: [] };
     if (h.level === top || !out.length) out.push(entry);
     else out[out.length - 1]!.under.push(entry);
   }

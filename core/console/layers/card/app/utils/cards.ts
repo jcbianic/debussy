@@ -24,6 +24,10 @@ export type CardAwaiting = Schemas["AwaitingCard"];
 export type CardsAwaiting = Schemas["AwaitingCards"];
 /** A file deposited on the card. */
 export type CardArtifact = Schemas["ArtifactView"];
+/** A text compared with the version before it: its rows, kept, added or removed (`revision` of the brick's `ArtifactSource`). */
+export type CardRevision = Schemas["Revision"];
+/** The text of a file line by line, and its revision when it has a version before it. */
+export type CardSource = Schemas["ArtifactSource"];
 /** What GitHub says now of a link deposited on the card, by the line of its journal (`state`: open, merged, closed; none: it cannot say). */
 export type CardLinkState = Schemas["LinkState"];
 /** A decision its board declares, which the card awaits: its options, each green or not, with a note or not. */

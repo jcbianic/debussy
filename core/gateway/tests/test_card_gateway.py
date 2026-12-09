@@ -565,7 +565,7 @@ def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
     f = tmp_path / "notes.md"
     f.write_text("un\ndeux\n")
     n = world.cards.deposit("1", "demo", [f])[0].id
-    assert client.get(f"/cards/1/artifacts/{n}/source").json() == {"lines": ["un", "deux"]}
+    assert client.get(f"/cards/1/artifacts/{n}/source").json() == {"lines": ["un", "deux"], "revision": None}
     assert client.get("/cards/1/artifacts/99/source").status_code == 404
     whole = client.post("/cards/1/comments", json={"artifact": n, "line": 0, "text": "Dans l'ensemble."})
     assert whole.status_code == 200 and whole.json()["count"] == 1

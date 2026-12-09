@@ -1,13 +1,11 @@
 <script setup lang="ts">
 // A card's rail, from « where is it? » to the settings: what it is doing or awaits, where it is on its course and what it cost
-// (RailSummary), its split when it is in one (RailSplit, ADR 0069), its description (a fold of four lines, files included), the Director's feedback waiting to be sent (CardFeedback, opened again whenever one joins it), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), the tuning it was given at its creation, locked (RailTuning, ADR 0115), its figures (CardFigures in rail mode, read when opened): the signal in the fold's head, open by itself when one is out of range, and in it only what is out or the value that sums a section up (cost, targets, time, measure: one fold, as the Metrics tab reads them), what the Director asked for
+// (RailSummary), its split when it is in one (RailSplit, ADR 0069), its description (a fold of four lines, files included), the Director's feedback waiting to be sent (its slot `feedback`: the page draws it, the rail counts it, `pending`, and opens it again whenever one joins it), the conversations: the agents that intervened, the handler first, each one a click from a conversation with the card in its context and unfolding on its sessions (RailAgents), the tuning it was given at its creation, locked (RailTuning, ADR 0115), its figures (CardFigures in rail mode, read when opened): the signal in the fold's head, open by itself when one is out of range, and in it only what is out or the value that sums a section up (cost, targets, time, measure: one fold, as the Metrics tab reads them), what the Director asked for
 // (Demandes), and, folded, its settings: its facts (no move: its handler moves it, ADR 0065), its type (a stray says so, its board's steward puts it back), a line to its journal, and archiving it
 // (BaseArchive, in two steps; it is kept with its journal, but its state no longer changes), or, archived, unarchiving it (one step).
 import type { CardCost, CardDetail, CardLinkState, CardWrite } from "../../utils/cards";
-import type { CardFeedbackGroup, CardFeedbackItem } from "../../utils/cardFeedback";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { AskBody } from "../../../../../app/utils/ask";
-import type { Voice } from "~/utils/persona";
 const { shortTime } = useFormat();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -16,14 +14,14 @@ const props = withDefaults(
   defineProps<{
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
     now?: number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
-    feedback?: readonly CardFeedbackGroup[]; feedbackWho?: Voice;
+    pending?: number;
     unread?: boolean; evolve?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
   }>(),
-  { feedback: () => [], feedbackWho: () => directorVoice(null), unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
+  { pending: 0, unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
-const emit = defineEmits<{ evolve: []; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string]; discardFeedback: [index: number]; amendFeedback: [index: number, text: string, files?: File[]]; openFeedback: [group: CardFeedbackGroup, item: CardFeedbackItem] }>();
+const emit = defineEmits<{ evolve: []; type: [to: string]; archive: []; unarchive: []; write: []; demand: [ask: AskBody]; open: [tab: string]; decide: []; talk: [say: { agent: string; text: string; files?: File[] }]; relieve: [reason: string] }>();
 const lineFiles = computed({ get: () => line.value.files ?? [], set: (files: File[]) => { line.value = { ...line.value, files }; } });
 const lineText = computed({ get: () => line.value.text, set: (text: string) => { line.value = { ...line.value, text }; } });
 function pickKind(e: Event) { line.value = { ...line.value, kind: (e.target as HTMLSelectElement).value }; }
@@ -34,7 +32,7 @@ const askable = computed(() => !!card.value.board && !card.value.archived_at && 
 function submitAsk() { if (asked.value) emit("demand", asked.value); }
 watch(() => props.asking, (now, was) => { if (was && !now && !props.askFailure) ask.value = emptyAsk(); });   // done: empty again; refused: kept, to be corrected
 const card = computed(() => props.detail.card);
-const feedbackCount = computed(() => props.feedback.reduce((n, g) => n + g.rows.length, 0));
+const feedbackCount = computed(() => props.pending);
 const feedbackOpen = ref(true);   // the buffer's section, right under « where is it? »: opened again whenever a comment joins it
 watch(feedbackCount, (n, was) => { if (n > was) feedbackOpen.value = true; });
 const agentsFlag = computed(() => (props.detail.handler?.awaits ? { kind: "awaits" as const, label: t("card.rail.awaitsOne") } : props.unread ? { kind: "new" as const, label: t("card.rail.newMessage") } : undefined));   // what waits, said in the head even folded: the handler awaits the Director, else it spoke unread
@@ -64,9 +62,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
     </BaseClamp>
   </BaseFold>
   <BaseFold v-if="card.board" v-model:open="feedbackOpen" name="card-rail-feedback" :title="t('card.feedback.title')" icon="i-lucide-message-square-text" :count="feedbackCount" :tone="feedbackCount ? 'active' : undefined">
-    <CardFeedback :groups="feedback" :who="feedbackWho" @discard="(i) => emit('discardFeedback', i)" @amend="(i, text, files) => emit('amendFeedback', i, text, files)" @open="(g, item) => emit('openFeedback', g, item)">
-      <template #finish><CardFeedbackRegion :card="String(detail.card.id)" shape="block" /></template>
-    </CardFeedback>
+    <slot name="feedback" />
   </BaseFold>
   <BaseFold v-if="card.board" name="card-rail-agents" :title="t('card.rail.agents')" icon="i-lucide-message-circle" :count="detail.agents.length" :flag="agentsFlag">
     <CardRailAgents :agents="detail.agents" :handler="detail.activity.handler_agent" :card="detail.card.id" :busy="talking" :failure="talkFailure" :told="talked" @talk="(say) => emit('talk', say)" @open="(tab) => emit('open', tab)" />

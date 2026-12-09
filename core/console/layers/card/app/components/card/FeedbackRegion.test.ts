@@ -239,3 +239,13 @@ test("a refusal STALE then « Envoyer seulement » that goes through closes the 
   assert.equal((find(".card-review-pop textarea") as HTMLTextAreaElement).value, "", "the summary that went is not kept");
   unmount();
 });
+
+test("415:C11 the window lists what the handler will read, a strike worded as it is sent", async () => {
+  keep("7", [{ ...item("trop long"), line: 43, strike: true, excerpt: "trois choses" }, { ...item("à revoir"), line: 5 }]);
+  gateway.on("GET /api/cards/7", DETAIL);
+  const { find, findAll, unmount } = await mount(FeedbackRegion, { card: "7" });
+  await settle();
+  assert.equal(find("[data-test=review-finish-reads-title]")!.textContent, "Ce que Vivaldi lira");
+  assert.deepEqual(findAll("[data-test=review-finish-read]").map((r) => r.textContent!.replace(/\s+/g, " ").trim()), ["L43 Supprimer “trois choses”. trop long", "L5 à revoir"]);
+  unmount();
+});

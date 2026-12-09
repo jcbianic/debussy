@@ -4,11 +4,13 @@
 // (`notes`: the threads, the field). On a file's form (`margin`) the gutter is the gesture's: hovering the row shows a blue « + » on its
 // number; a press on the number or the « + » may begin a drag (`press`, with whether it was on the « + »), a click on the number marks the
 // unit (`mark`), a click on the « + » asks for the field (`ask`). The row says where it sits (`data-from`, `data-to`: what a drag reads) and
-// is an anchor, `L<n>` of its first line. With `numbered` false (the Formatted view) there is no gutter at all: no number, no « + », the row is its content alone. What is marked (`marked`), what a note covers (`noted`) and a diff's line (`kind`) are tinted. A `proposal` (`[Pn]`, ADR 0113) is tinted by its state (`open`, or the mark that settles it) and carries ✓ ✗ set back from it, which say their mark (`judge`). A bullet of the Formatted view (`item`) carries the same group and a 💬 (`talk`), whatever it says, and is tinted by the mark it holds (`mark`, `data-mark`), which is no proposal: `data-proposal` stays the `[Pn]`'s.
+// is an anchor, `L<n>` of its first line. With `old` (the Changements view: a number of the version before, null for an added line) the gutter says two numbers, the version before's first, and the line's sign (`+`, `−`) comes with its `kind`. With `numbered` false (the Formatted view) there is no gutter at all: no number, no « + », the row is its content alone. What is marked (`marked`), what a note covers (`noted`) and a diff's line (`kind`) are tinted. A `proposal` (`[Pn]`, ADR 0113) is tinted by its state (`open`, or the mark that settles it) and carries ✓ ✗ set back from it, which say their mark (`judge`). A bullet of the Formatted view (`item`) carries the same group and a 💬 (`talk`), whatever it says, and is tinted by the mark it holds (`mark`, `data-mark`), which is no proposal: `data-proposal` stays the `[Pn]`'s.
 import type { CardUnit } from "../../utils/cardText";
+/** A passage that waits in the review: lit when its card is hovered, pulsing when the rail asked for it, and, on its last unit, the numbers of its cards (`index`: the place in the buffer). */
+type Waiting = { lit: boolean; pulse: boolean; words?: boolean; strike?: boolean; tags: readonly { index: number; n: number; kind: string }[] };
 const { t } = useI18n();
-const props = withDefaults(defineProps<{ unit: CardUnit; margin: boolean; numbered?: boolean; marked?: boolean; noted?: boolean; kind?: string; item?: boolean; mark?: "conform" | "adjust"; proposal?: "open" | "conform" | "adjust"; carry?: { version: number; rejudge: boolean; was: "conform" | "adjust" | null; note: string } }>(), { numbered: true, marked: false, noted: false, kind: undefined, item: false, mark: undefined, proposal: undefined, carry: undefined });
-const emit = defineEmits<{ press: [e: PointerEvent, plus: boolean]; mark: [e: MouseEvent]; ask: [e: MouseEvent]; judge: [mark: "conform" | "adjust"]; talk: [] }>();
+const props = withDefaults(defineProps<{ unit: CardUnit; margin: boolean; numbered?: boolean; marked?: boolean; noted?: boolean; waiting?: Waiting; kind?: string; old?: number | null; item?: boolean; strikes?: "can" | "set"; mark?: "conform" | "adjust"; proposal?: "open" | "conform" | "adjust"; carry?: { version: number; rejudge: boolean; was: "conform" | "adjust" | null; note: string } }>(), { numbered: true, marked: false, noted: false, waiting: undefined, kind: undefined, old: undefined, item: false, strikes: undefined, mark: undefined, proposal: undefined, carry: undefined });
+const emit = defineEmits<{ press: [e: PointerEvent, plus: boolean]; mark: [e: MouseEvent]; ask: [e: MouseEvent]; judge: [mark: "conform" | "adjust"]; strike: []; talk: []; reveal: [index: number] }>();
 const earlier = computed(() => {
   const c = props.carry;
   if (!c?.version) return "";
@@ -22,18 +24,20 @@ const label = computed(() => (many.value ? t("card.review.commentLines", { from:
 </script>
 
 <template>
-  <div :id="`L${unit.from}`" class="source__row" role="row" :data-from="unit.from" :data-to="unit.to" :data-kind="kind" :data-range="marked || undefined" :data-noted="noted || undefined" :data-proposal="proposal" :data-item="item || undefined" :data-mark="mark" data-test="source-row">
+  <div :id="`L${unit.from}`" class="source__row" role="row" :data-from="unit.from" :data-to="unit.to" :data-kind="kind" :data-range="marked || undefined" :data-noted="noted || undefined" :data-pending="waiting ? true : undefined" :data-words="waiting?.words || undefined" :data-focus="waiting?.lit || undefined" :data-pulse="waiting?.pulse || undefined" :data-proposal="proposal" :data-item="item || undefined" :data-strike="waiting?.strike || undefined" :data-mark="mark" data-test="source-row">
+    <span v-if="old !== undefined" class="source__o" role="cell">{{ old ?? "" }}</span>
     <template v-if="!numbered" />
     <span v-else-if="margin" class="source__n" role="cell" data-test="source-n" @pointerdown="emit('press', $event, false)" @click="emit('mark', $event)">
       {{ number }}
       <button type="button" class="source__add" :aria-label="label" :title="label" data-test="source-add" @pointerdown.stop="emit('press', $event, true)" @click.stop="emit('ask', $event)"><UIcon name="i-lucide-plus" /></button>
     </span>
     <span v-else class="source__n" role="cell">{{ number }}</span>
-    <div class="source__cell" role="cell"><slot /></div>
+    <div class="source__cell" role="cell"><i v-if="old !== undefined" class="source__sign" aria-hidden="true">{{ kind === "add" ? "+" : "" }}</i><slot /><button v-for="g in waiting?.tags" :key="g.index" type="button" class="source__tag" :data-kind="g.kind" data-test="source-tag" @click.stop="emit('reveal', g.index)">{{ g.n }}</button><button v-if="margin && strikes && numbered && !proposal" type="button" class="source__strike" :aria-pressed="strikes === 'set'" :aria-label="t('card.review.strike')" :title="t('card.review.strike')" data-test="source-strike" @click.stop="emit('strike')"><UIcon name="i-lucide-strikethrough" class="icon-s" /></button></div>
     <span v-if="margin && (proposal || item)" class="source__judge" role="group">
       <button type="button" data-mark="conform" :aria-pressed="(proposal ?? mark) === 'conform'" :aria-label="t('card.review.validate')" :title="t('card.review.validate')" data-test="proposal-conform" @click="emit('judge', 'conform')"><UIcon name="i-lucide-thumbs-up" class="icon-s" /></button>
       <span v-if="earlier" class="source__carry" :data-rejudge="carry?.rejudge || undefined" data-test="proposal-carry"><b v-if="carry?.rejudge">{{ t("card.proposal.rejudge") }}</b> {{ earlier }}</span>
       <button type="button" data-mark="adjust" :aria-pressed="(proposal ?? mark) === 'adjust'" :aria-label="t('card.review.invalidate')" :title="t('card.review.invalidate')" data-test="proposal-adjust" @click="emit('judge', 'adjust')"><UIcon name="i-lucide-thumbs-down" class="icon-s" /></button>
+      <button v-if="strikes" type="button" data-mark="strike" :aria-pressed="strikes === 'set'" :aria-label="t('card.review.strike')" :title="t('card.review.strike')" data-test="source-strike" @click="emit('strike')"><UIcon name="i-lucide-strikethrough" class="icon-s" /></button>
       <button v-if="item" type="button" :aria-label="label" :title="label" data-test="source-talk" @click="emit('talk')"><UIcon name="i-lucide-message-square" class="icon-s" /></button>
     </span>
   </div>

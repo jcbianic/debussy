@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The versions of a type as a row of chips, the newest on the left: a number, a short time, a dot for what is said of the version (a
-// decision taken, or awaited) and « nouvelle » on a version that arrived while reading, else « dernière » on the newest. The one shown is the one selected; a click, or the arrows in the row,
+// decision taken, or awaited), the number of items of the review waiting on it (`pending`, by version) and « nouvelle » on a version that arrived while reading, else « dernière » on the newest. The one shown is the one selected; a click, or the arrows in the row,
 // choose another (→ the older neighbour, ← the newer, Home the newest, End the oldest: no wrap, the focus follows). It knows nothing of the address: it says which version is asked for.
 // With many versions the row scrolls sideways (never wraps), keeps the shown chip in view, and shows a chevron on each side where chips are left to see: it scrolls
 // by one width and changes nothing else. The vertical wheel is not taken: it scrolls the page. What is said of the version shown (the `aside` slot: who, the decision, a way to its page...) sits to the right of the strip, held to its width, out of what scrolls.
@@ -10,14 +10,16 @@ import type { ScrollEdges } from "~/utils/scroll";
 const { t } = useI18n();
 const label = useLabel();
 const { shortTime } = useFormat();
-const props = defineProps<{ shelf: CardShelf; shown: number; fresh?: readonly number[] }>();
+const props = defineProps<{ shelf: CardShelf; shown: number; fresh?: readonly number[]; pending?: Readonly<Record<number, number>> }>();
 const emit = defineEmits<{ show: [n: number] }>();
 
 const STATES = { ok: tk("card.versions.ok"), bad: tk("card.versions.bad"), awaited: tk("card.versions.awaited") } as const;
 const chips = computed(() => [...props.shelf.versions].reverse().map((v) => {
   const state = cardVersionState(props.shelf, v);
   const time = shortTime(v.deposits[0]?.at);
-  return { n: v.n, time, state, fresh: !!props.fresh?.includes(v.n), label: state ? t("card.versions.chipState", { n: v.n, time, state: label(STATES[state]) }) : t("card.versions.chip", { n: v.n, time }) };
+  const waiting = props.pending?.[v.n] ?? 0;
+  const said = state ? t("card.versions.chipState", { n: v.n, time, state: label(STATES[state]) }) : t("card.versions.chip", { n: v.n, time });
+  return { n: v.n, time, state, waiting, fresh: !!props.fresh?.includes(v.n), label: waiting ? `${said}, ${t("card.versions.pending", { n: waiting })}` : said };
 }));
 const root = ref<HTMLElement | null>(null);
 const edges = ref<ScrollEdges>();
@@ -65,6 +67,7 @@ function onKey(e: KeyboardEvent, i: number) {
         <span v-if="c.state" class="card-version-chip__dot" :data-state="c.state" />
         <b>{{ `v${c.n}` }}</b>
         <span class="card-version-chip__time">{{ c.time }}</span>
+        <span v-if="c.waiting" class="card-version-chip__pending" data-test="card-version-pending">{{ c.waiting }}</span>
         <span v-if="c.fresh" class="card-version-chip__new">{{ t("card.versions.new") }}</span>
         <span v-else-if="i === 0" class="card-version-chip__latest">{{ t("card.versions.last") }}</span>
       </button>

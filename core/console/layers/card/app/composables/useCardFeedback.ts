@@ -2,13 +2,14 @@
 // puts it all in one batch (`POST /cards/{id}/comments`, all or none, the handler told once). It is kept in `sessionStorage` per card, and shared by every
 // mount on the same card (the card's tab and an artifact's page), so that going between them loses nothing; the files of an item are not kept (a browser
 // keeps none): their names are, to say they were lost. An item marked pruned or gone stays in the buffer and is left out of the send.
-import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackGroups, cardFeedbackRead, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem } from "../utils/cardFeedback";
+import { cardFeedbackAdded, cardFeedbackBack, cardFeedbackComment, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackRead, cardFeedbackReading, cardFeedbackStore, cardFeedbackTo, type CardFeedbackItem, type CardReview } from "../utils/cardFeedback";
 import { cardKept } from "../utils/cardDrafts";
+import type { Tongue } from "../../../../app/utils/format";
 import type { CardComment, CardDetail, CardRefusal } from "../utils/cards";
 
 /** The cards whose review is going out: a second send of the same card (another button of the page) waits for nothing, it does not start. */
 const going = new Set<string>();
-const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; users: number; read: boolean }>();
+const shared = new Map<string, { items: Ref<CardFeedbackItem[]>; focus: Ref<number | null>; target: Ref<{ index: number } | null>; strike: Ref<(() => void) | null>; users: number; read: boolean }>();
 
 const stored = (card: string): CardFeedbackItem[] => {
   try { return cardFeedbackRead(globalThis.sessionStorage?.getItem(cardFeedbackStore(card)) ?? null); } catch { return []; }
@@ -19,19 +20,20 @@ const keep = (card: string, items: CardFeedbackItem[]) => {
     else globalThis.sessionStorage?.removeItem(cardFeedbackStore(card));
   } catch { /* a browser that keeps nothing: the buffer lives as long as the page */ }
 };
-/** What goes to the gateway: the comment alone, without where it was made nor what it quotes. */
-const toComment = ({ artifact, text, mark, line, end_line, box, zone, files }: CardFeedbackItem): CardComment => ({ artifact, text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(zone ? { zone } : {}), ...(files?.length ? { files } : {}) });
+/** What goes to the gateway: the comment alone, without where it was made nor what it quotes; its words are `cardFeedbackComment`'s (a strike says « Supprimer “…” »). */
+const toComment = (item: CardFeedbackItem, tongue: Tongue): CardComment => (({ artifact, mark, line, end_line, box, zone, files }) => ({ artifact, text: cardFeedbackComment(item, tongue).text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(zone ? { zone } : {}), ...(files?.length ? { files } : {}) }))(item);
 
 /** `card` is the card's identifier. The composable reads the card itself, under the key the page reads (`card-<n>`: same data, same timer, not a request more,
  *  as useCardContract does) for the groups that say what an item is on and the handler it is sent to; sent, the card is read again. */
 export function useCardFeedback(card: () => string) {
   const api = useCardsApi();
+  const tongue = useTongue();
   const read = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
   const detail = () => read.data.value as CardDetail | null | undefined;
   const refresh = () => read.refresh();
   const sending = useAct();
   const acquire = (c: string) => {
-    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), users: 0, read: false };
+    const found = shared.get(c) ?? { items: ref<CardFeedbackItem[]>([]), focus: ref<number | null>(null), target: ref<{ index: number } | null>(null), strike: ref<(() => void) | null>(null), users: 0, read: false };
     found.users += 1;
     shared.set(c, found);
     return found;
@@ -48,7 +50,19 @@ export function useCardFeedback(card: () => string) {
   watch(card, (c) => { release(at); at = c; buffer.value = acquire(c); load(); });
   onBeforeUnmount(() => release(at));
   const items = computed(() => buffer.value.items.value);
+  /** The item the rail and the text have lit up, by its place in the buffer: shared by every mount of the card, and put out whenever the buffer changes (the places move when an item goes). */
+  const focus = computed({ get: () => buffer.value.focus.value, set: (i: number | null) => { buffer.value.focus.value = i; } });
+  const numbers = computed(() => cardFeedbackNumbers(items.value));
+  /** The rail asks the text to go to an item (a new object each time, so that the same one twice is heard twice); a click on a number in the text lights its card at the rail and brings it into view. */
+  const target = computed(() => buffer.value.target.value);
+  const go = (index: number) => { buffer.value.target.value = { index }; };
+  const hover = (index: number | null) => { buffer.value.focus.value = index; };
+  const reveal = (index: number) => { buffer.value.focus.value = index; globalThis.document?.getElementById(`note-${index}`)?.scrollIntoView?.({ block: "nearest" }); };
+  /** The act of striking the text's selection (⌫), given by the text while it holds one (`review.pick`), shared by the mounts of the card; none otherwise, so that ⌫ is the browser's. */
+  const strike = computed(() => buffer.value.strike.value ?? undefined);
+  const pick = (act: (() => void) | null) => { buffer.value.strike.value = act; };
   const commit = (next: CardFeedbackItem[]) => {
+    buffer.value.focus.value = null;
     buffer.value.items.value = next.map((i) => (i.files?.length ? { ...i, attached: i.files.map((f) => f.name) } : i));
     keep(at, buffer.value.items.value);
   };
@@ -85,8 +99,8 @@ export function useCardFeedback(card: () => string) {
     const sent = new Set(sendable.value.map((r) => r.index));
     const way = withBack ? back.value : null;
     const done = way
-      ? await decider.decide({ decision: way.decision, option: way.option.id, note: summary.trim(), comments: sendable.value.map((r) => toComment(r.item)) })
-      : await sending.run(async () => { await api.comment(at, [...(summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : []), ...sendable.value.map((r) => toComment(r.item))]); decider.dismiss(); });   // a refusal STALE left before is over once this went: said before `busy` falls, which is when the window looks
+      ? await decider.decide({ decision: way.decision, option: way.option.id, note: summary.trim(), comments: sendable.value.map((r) => toComment(r.item, tongue.value)) })
+      : await sending.run(async () => { await api.comment(at, [...(summary.trim() ? [{ artifact: sendable.value[0]!.item.artifact, text: summary.trim() }] : []), ...sendable.value.map((r) => toComment(r.item, tongue.value))]); decider.dismiss(); });   // a refusal STALE left before is over once this went: said before `busy` falls, which is when the window looks
     if (decider.stale.value) work();
     if (done) { commit(items.value.filter((_, j) => !sent.has(j))); back.value = null; await refresh(); }
     return done;
@@ -97,5 +111,9 @@ export function useCardFeedback(card: () => string) {
     const deposit = detail()?.groups.flatMap((g) => g.types).flatMap((s) => s.versions).flatMap((v) => v.deposits).find((d) => d.id === first);
     return cardFeedbackTo(detail()?.handler, deposit?.actor_kind === "session" ? deposit.actor_name : "");
   });
-  return { items, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
+  /** What the handler will read: each item that goes, its place and its words (`cardFeedbackReading`), the same rule as the send's. */
+  const reading = computed(() => cardFeedbackReading(sendable.value.map((r) => r.item), tongue.value));
+  /** The buffer as a text takes it (`CardReview`). */
+  const review = computed<CardReview>(() => ({ items: items.value, numbers: numbers.value, focus: focus.value, target: target.value, hover, reveal, pick }));
+  return { items, numbers, reading, strike, focus, target, go, hover, reveal, review, rows, to, count: computed(() => items.value.length), sendable: computed(() => sendable.value.length), add, amend, discard, send, back, open, stale: decider.stale as Ref<CardRefusal | null>, dismissStale: decider.dismiss, sending: computed(() => sending.busy.value || decider.deciding.busy.value), sendFailure: computed(() => sending.failure.value || decider.deciding.failure.value) };
 }

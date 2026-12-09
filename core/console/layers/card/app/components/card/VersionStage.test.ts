@@ -7,7 +7,7 @@ import { select, textIn } from "../../../../../test/selection.ts";
 
 const click = (el: Element | null) => (el as HTMLButtonElement).click();
 const stage = (shelf: typeof FRAMING, n: number, more: Record<string, unknown> = {}) =>
-  mount(VersionStage, { shelf, version: shelf.versions.find((v) => v.n === n)!, card: 1, texts: {}, source: false, ...more });
+  mount(VersionStage, { shelf, version: shelf.versions.find((v) => v.n === n)!, card: 1, texts: {}, view: "formatted", ...more });
 
 test("a version is drawn with its decision's note folded to a line, and no head and no fold: the row above says the rest", async () => {
   const { find } = await stage(FRAMING, 1, { texts: { 3: "- un" } });
@@ -20,11 +20,11 @@ test("a version is drawn with its decision's note folded to a line, and no head 
 });
 
 test("a text of a file's form, once its source is read, is drawn with its margin in the tab; a comment goes to the buffer with its type and version", async () => {
-  const { find, findAll, emitted } = await stage(FRAMING, 2, { texts: { 5: "# Titre\n\nLe but" }, sources: { 5: ["# Titre", "", "Le but"] }, feedback: [{ artifact: 5, type: "framing", version: 2, line: 3, text: "Préciser", quote: "Le but" }] });
+  const { find, findAll, emitted } = await stage(FRAMING, 2, { texts: { 5: "# Titre\n\nLe but" }, sources: { 5: { lines: ["# Titre", "", "Le but"] } }, review: { items: [{ artifact: 5, type: "framing", version: 2, line: 3, text: "Préciser", quote: "Le but" }], numbers: [1] } });
   assert.equal(findAll("[data-test=source-add]").length, 0);
   assert.equal(findAll("[data-test=source-n]").length, 0);
   assert.match(find("[data-test=source-hint]")!.textContent!, /Sélectionnez/, "the page says how to comment");
-  assert.match(find("[data-test=source-note-queued]")!.textContent!, /Préciser/);
+  assert.equal(find("[data-test=source-tag]")!.textContent, "1", "a pending comment is at the rail: the text keeps its number");
   const title = findAll("[data-view=formatted] [data-test=source-row]")[0]!;
   await select(textIn(title, "Titre"), 0, textIn(title, "Titre"), 5);
   click(find("[data-test=source-ask]"));
@@ -34,9 +34,7 @@ test("a text of a file's form, once its source is read, is drawn with its margin
   field.dispatchEvent(new Event("input"));
   await new Promise((r) => setTimeout(r, 0));
   click(find("[data-test=review-form-add]"));
-  assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 5, line: 1, quote: "# Titre", text: "Garder", type: "framing", version: 2 });
-  click(find("[data-test=source-note-queued] [data-test=review-note-delete]"));
-  assert.deepEqual(emitted.discardFeedback, [[0]], "a pending comment is deleted from the tab, by its place in the buffer");
+  assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 5, line: 1, quote: "# Titre", text: "Garder", excerpt: "Titre", type: "framing", version: 2 });
 });
 
 test("without its source read, a text is drawn as it is, with no margin", async () => {
@@ -84,15 +82,15 @@ test("a video is drawn in a player that reads the artifact, not as an image or a
 });
 
 test("a markdown is read as its source when the version asks for it (`source`), and a text that is not markdown is always shown as it is; the stage has no selector of its own", async () => {
-  const { find, findAll, set } = await stage(FRAMING, 2, { texts: { 5: "# Cadrage v2" }, source: false });
+  const { find, findAll, set } = await stage(FRAMING, 2, { texts: { 5: "# Cadrage v2" }, view: "formatted" });
   assert.ok(find(".segmented") === null);
   assert.ok(find(".md") && find("pre") === null);
-  await set({ source: true });
+  await set({ view: "source" });
   assert.equal(find("pre")!.textContent, "# Cadrage v2");
   assert.ok(find(".md") === null);
 
   const txt = { ...FRAMING, versions: [{ ...FRAMING.versions[1]!, deposits: [{ ...FRAMING.versions[1]!.deposits[0]!, name: "notes.txt" }] }] };
-  const other = await stage(txt, 2, { texts: { 5: "# brut" }, source: false });
+  const other = await stage(txt, 2, { texts: { 5: "# brut" }, view: "formatted" });
   assert.equal(other.find("pre")!.textContent, "# brut");
   assert.equal(findAll(".segmented").length, 0);
 });

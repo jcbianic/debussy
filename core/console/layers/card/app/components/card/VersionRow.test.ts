@@ -172,3 +172,10 @@ test("what is said of the version is drawn to the right of the chips, out of the
   assert.deepEqual(emitted.show, [[1]]);
   assert.ok((await mount(VersionRow, { shelf: three, shown: 2 })).find(".card-version-aside") === null, "no slot, no group");
 });
+
+test("415:C10 a version's chip counts its pending items, and its name says so", async () => {
+  const { findAll } = await mount(VersionRow, { shelf: three, shown: 3, pending: { 2: 3 } });
+  assert.deepEqual(chips(findAll).map((c) => c.querySelector(".card-version-chip__pending")?.textContent ?? null), [null, "3", null]);
+  assert.match(chips(findAll)[1]!.getAttribute("aria-label")!, /, 3 en attente$/);
+  assert.doesNotMatch(chips(findAll)[0]!.getAttribute("aria-label")!, /en attente/);
+});

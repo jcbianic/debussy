@@ -300,3 +300,58 @@ test("the way back is not worked out before the window or the form asks for it, 
   assert.equal((gateway.to("POST /api/cards/15/decisions")[0]!.body as { seen: number }).seen, 3);
   await unmount();
 });
+
+test("415:C10 the focus is shared by two mounts of the same card, and goes when the buffer changes", async () => {
+  fresh();
+  const a = await mountComposable(() => use("8"));
+  const b = await mountComposable(() => use("8"));
+  a.result.add(item({ line: 4 }));
+  a.result.add(item({ line: 2 }));
+  assert.deepEqual(a.result.numbers.value, [2, 1]);
+  a.result.focus.value = 1;
+  assert.equal(b.result.focus.value, 1);
+  a.result.discard(0);   // an index in the buffer moves when an item goes: the focus would point at another item
+  assert.equal(b.result.focus.value, null);
+  await a.unmount();
+  await b.unmount();
+});
+
+test("415:C10 going to an item asks for it by a new target each time, and revealing one lights it", async () => {
+  fresh();
+  const { result, unmount } = await mountComposable(() => use("9"));
+  result.add(item({ line: 4 }));
+  result.go(0);
+  const first = result.target.value;
+  assert.equal(first?.index, 0);
+  result.go(0);
+  assert.notEqual(result.target.value, first, "the same item again is a new ask");
+  result.reveal(0);
+  assert.equal(result.focus.value, 0);
+  result.hover(null);
+  assert.equal(result.focus.value, null);
+  await unmount();
+});
+
+test("415:C11 a strike goes as a comment « Supprimer “…”. reason » on its lines, with no field the gateway does not know", async () => {
+  fresh();
+  gateway.on("POST /api/cards/8/comments", { count: 1 });
+  const { result, unmount } = await mountComposable(() => use("8"));
+  result.add(item({ text: "trop long", line: 43, end_line: 44, quote: "a", excerpt: "trois choses", strike: true }));
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Supprimer “trois choses”. trop long", line: 43, end_line: 44 }]);
+  await unmount();
+});
+
+test("415:C11 the text offers its strike while a selection is picked, and takes it back: ⌫ has an act only then", async () => {
+  fresh();
+  const { result, unmount } = await mountComposable(() => use("8"));
+  assert.equal(result.strike.value, undefined);
+  let struck = 0;
+  const act = () => { struck += 1; };
+  result.review.value.pick!(act);
+  result.strike.value!();
+  assert.equal(struck, 1);
+  result.review.value.pick!(null);
+  assert.equal(result.strike.value, undefined);
+  await unmount();
+});

@@ -161,7 +161,25 @@
 .source__row[data-kind="add"] { background: color-mix(in oklab, var(--sk-ok) 10%, var(--sk-raised)); }
 .source__row[data-kind="del"] { background: color-mix(in oklab, var(--sk-bad) 10%, var(--sk-raised)); }
 .source__row[data-kind="hunk"] { color: var(--sk-ink3); }
+/* Changements: the version before's number, the line's, then its sign; a removed line is no gesture's */
+.source__table--changes .source__row { grid-template-columns: var(--sk-source-old, 44px) var(--sk-source-gutter) minmax(0, 1fr); }
+.source__table--changes .source__row[data-kind="ctx"] { background: transparent; }
+.source__o { padding: 0 6px 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; user-select: none; opacity: .75; }
+.source__sign { display: inline-block; width: 1.5ch; margin-left: 8px; font-style: normal; font-weight: 700; user-select: none; }
+.source__row[data-kind="add"] .source__sign { color: var(--sk-ok); }
+.source__row[data-kind="del"] .source__sign { color: var(--sk-bad); }
+.source__table--changes .source__cell code { padding-left: 6px; }
+.source__row[data-kind="del"] .source__cell { opacity: .85; }
+.source__same { margin: 0; padding: 14px 16px; color: var(--sk-ink2); font-size: 13px; }
 .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__row[data-pending] { background: color-mix(in oklab, var(--sk-warn) 9%, transparent); }   /* a passage that waits for the review's send: tinted, its number at the end */
+.source__row[data-pending][data-focus] { background: color-mix(in oklab, var(--sk-warn) 24%, transparent); box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__row[data-pulse] { animation: source-pulse 1.2s ease-out 1; }
+@keyframes source-pulse { from { background: color-mix(in oklab, var(--sk-warn) 45%, transparent); } }
+.source__tag { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border: 0; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-bg); font: 600 11px/1 var(--sk-font-ui); cursor: pointer; vertical-align: 1px; }
+.source__tag[data-kind="conform"] { background: var(--sk-ok); }
+.source__tag[data-kind="adjust"] { background: var(--sk-bad); }
+.source__tag[data-kind="strike"] { background: var(--sk-strike); }
 .source__tally { margin-left: auto; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); }
 .source__row:is([data-proposal], [data-item]) { position: relative; }
 .source__row:is([data-proposal="conform"], [data-mark="conform"]) { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }
@@ -175,6 +193,7 @@
 .source__judge button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); cursor: pointer; }
 .source__judge button[data-mark="conform"][aria-pressed="true"] { border-color: var(--sk-ok); color: var(--sk-ok); }
 .source__judge button[data-mark="adjust"][aria-pressed="true"] { border-color: var(--sk-bad); color: var(--sk-bad); }
+.source__judge button[data-mark="strike"][aria-pressed="true"] { border-color: var(--sk-strike); color: var(--sk-strike); }
 .source__judge button:hover { background: color-mix(in oklab, var(--sk-ink) 8%, var(--sk-raised)); }
 .source__judge button:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 .source__table--lines .source__row[data-proposal] { grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr) auto; }
@@ -183,7 +202,9 @@
 .source__table--md .source__row[data-range] { background: color-mix(in oklch, var(--sk-tint-yellow) 30%, transparent); }
 .source__row[data-range] .source__n { color: var(--sk-ink); }
 .source__add { position: absolute; top: 0; right: -11px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--sk-info); color: var(--sk-tint-on); font-size: 14px; cursor: pointer; opacity: 0; transform: scale(.85); transition: opacity .1s, transform .1s; }
-.source__ask { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 0; border-radius: 8px; background: var(--sk-info); color: var(--sk-tint-on); font: 500 12.5px/1 var(--sk-font-ui); white-space: nowrap; cursor: pointer; transform: translateX(-50%); user-select: none; box-shadow: var(--sk-elevation); }
+.source__bar { position: absolute; z-index: 3; display: inline-flex; gap: 4px; transform: translateX(-50%); }   /* the selection's gestures: Commenter, Supprimer */
+.source__ask { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 7px; border: 0; border-radius: 8px; background: var(--sk-info); color: var(--sk-tint-on); font: 500 12.5px/1 var(--sk-font-ui); white-space: nowrap; cursor: pointer; user-select: none; box-shadow: var(--sk-elevation); }
+.source__ask--strike { background: var(--sk-strike); }
 .source__ask b { font: 500 11.5px var(--sk-font-mono); opacity: .85; }
 .source__ask:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 .source__add:hover { transform: scale(1); }
@@ -215,9 +236,7 @@
 .card-thread__item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
 .card-thread__item:hover { background: var(--sk-sunk); }
 .card-thread__item[data-danger] { color: var(--sk-bad); }
-.card-thread > .card-buffer__quote { padding: 6px 12px 0; }
 .card-thread > .card-buffer__flags { padding: 2px 12px 0; }
-.card-thread:not([data-sendable]) .card-buffer__at { color: var(--sk-ink3); }
 .card-review-form { border-color: var(--sk-line2); }
 .card-review-form__body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 .card-thread__body > .card-review-form__body { padding: 0; }
@@ -231,6 +250,11 @@
 .card-review-pop { display: flex; flex-direction: column; gap: 10px; width: min(440px, calc(100vw - 24px)); padding: 14px; }
 .card-review-pop__title { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 600; }
 .card-review-pop__lead { margin: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-review-pop__reads { display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow: auto; }
+.card-review-pop__reads-title { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
+.card-review-pop__reads ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--sk-ink); }
+.card-review-pop__reads li { display: flex; gap: 8px; overflow-wrap: anywhere; }
+.card-review-pop__reads li b { flex: none; min-width: 5ch; color: var(--sk-accent); font-size: 11.5px; }
 .card-review-pop__back, .card-seen__back { margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 600; }
 .card-seen__acts { display: inline-flex; gap: 8px; }
 .card-whole > .card-thread { align-self: stretch; }
@@ -262,3 +286,28 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 }
 .source__carry { font-size: 12px; color: var(--sk-ink3); margin-right: 8px; }   /* the version a proposal's mark comes from, or the mark it had before being reworded */
 .source__carry[data-rejudge] b { color: var(--sk-warn, var(--sk-ink2)); font-weight: 600; }
+
+/* Changements: the unchanged lines folded into a band, and the changed words of a pair */
+.source__fold { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; margin: 4px 0; padding: 0 14px 0 var(--sk-source-gutter); border: 0; border-block: 1px solid var(--sk-line); background: color-mix(in oklab, var(--sk-ink) 3.5%, transparent); color: var(--sk-ink2); font-size: 12.5px; text-align: left; cursor: pointer; }
+.source__fold:hover { background: color-mix(in oklab, var(--sk-accent) 8%, transparent); color: var(--sk-ink); }
+.source__fold-in { min-width: 0; margin-left: auto; overflow: hidden; color: var(--sk-ink3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.source__all { margin-left: auto; border: 0; background: none; color: var(--sk-accent); font-size: 12px; cursor: pointer; }
+.source__all:hover { text-decoration: underline; }
+.source__row[data-kind="add"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-ok) 30%, transparent); }
+.source__row[data-kind="del"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-bad) 30%, transparent); }
+
+/* The words a pending item cites, highlighted in the text (CSS Custom Highlight API, `paint` in ArtifactSource): the passage itself is no longer tinted as a whole. */
+.source__row[data-pending][data-words]:not([data-focus]) { background: none; }
+::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); }
+::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); }
+::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); }
+::highlight(card-strike) { background-color: color-mix(in oklab, var(--sk-strike) 24%, transparent); text-decoration: line-through; text-decoration-color: var(--sk-strike); }
+
+/* A deletion proposed (a flag of the buffer, sent as a comment): the passage is struck through, magenta; the button of a line shows on hover like the « + ». */
+.source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
+.source__row[data-strike]:not([data-words]) .source__cell > :is(code, .md) { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
+.source__strike { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 8px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); vertical-align: middle; cursor: pointer; opacity: 0; user-select: none; }
+.source__row:is(:hover, :focus-within) .source__strike, .source__strike:focus-visible, .source__strike[aria-pressed="true"] { opacity: 1; }
+.source__strike[aria-pressed="true"] { border-color: var(--sk-strike); color: var(--sk-strike); }
+.source__strike:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+@media (hover: none) { .source__strike { opacity: .55; } }

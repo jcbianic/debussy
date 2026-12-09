@@ -19,6 +19,8 @@
 .segmented__dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sk-bad); vertical-align: 1px; }
 .segmented__tag { margin-left: 6px; font-size: 11px; opacity: .7; }
 .segmented button:disabled, .segmented > a[aria-disabled="true"] { cursor: progress; }
+.segmented .seg-add { color: var(--sk-ok); font-family: var(--sk-font-mono); font-size: 12px; }
+.segmented .seg-del { color: var(--sk-bad); font-family: var(--sk-font-mono); font-size: 12px; }
 .segmented button:disabled:not([aria-pressed="true"]), .segmented > a[aria-disabled="true"]:not([aria-current]) { opacity: .55; }
 .segmented button[data-busy], .segmented > a[data-busy] { animation: segmented-beat 1s ease-in-out 6;   /* a write lasts a moment: it beats a few times, not for ever */ }
 .segmented > a { text-decoration: none; }

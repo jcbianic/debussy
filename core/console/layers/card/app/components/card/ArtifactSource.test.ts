@@ -47,14 +47,14 @@ test("a file dropped on the field goes up with the comment on its line", async (
   assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "Voir.", files: [photo] }]]);
 });
 
-test("sent comments show under their line, queued ones apart from them", async () => {
+test("sent comments show under their line, the pending ones are at the rail", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent, { ...sent, text: "Sur le fichier entier.", line: 0, anchor: "" }] };
   const { find, findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "À envoyer." }, { artifact: 6, line: 4, text: "D'un autre fichier." }] }));
   const notes = findAll("[data-test=source-notes]");
   assert.equal(notes.length, 1, "only line 4 has notes");
   assert.match(notes[0]!.closest(".source__inset")!.previousElementSibling!.textContent!, /- deux/);
   assert.match(notes[0]!.querySelector("[data-test=source-note-sent]")!.textContent!, /Pourquoi deux \?/);
-  assert.match(notes[0]!.querySelector("[data-test=source-note-queued]")!.textContent!, /À envoyer\./);
+  assert.ok(notes[0]!.querySelector("[data-test=source-note-queued]") === null, "a pending thread is at the rail");
   assert.ok(!notes[0]!.textContent!.includes("autre fichier"));
   assert.ok(!find("[data-test=source]")!.textContent!.includes("fichier entier"), "a comment of the artifact as a whole is not a line's");
 });
@@ -239,26 +239,52 @@ test("a click on a number marks its line, shift-click on another marks the range
   assert.equal(findAll("[data-range]").length, 0, "a second click on the one line marked unmarks it");
 });
 
-test("a pending comment is drawn as a review's, « En attente », and is edited or deleted in place by its place in the buffer", async () => {
+/** What a page gives of its buffer (`review`): the items, their numbers, the one lit, the one asked for, and what the text says back (hover, reveal). `give` puts a new state in. */
+const reviewing = (items: object[], numbers: number[], focus: number | null = null) => {
+  const said: { hover: (number | null)[]; reveal: number[] } = { hover: [], reveal: [] };
+  const review = (f: number | null, target: { index: number } | null = null) => ({ items, numbers, focus: f, target, hover: (i: number | null) => { said.hover.push(i); }, reveal: (i: number) => { said.reveal.push(i); } });
+  return { review: review(focus), said, give: (f: number | null, target: { index: number } | null = null) => review(f, target) };
+};
+
+test("415:C10 a pending thread is no longer drawn under its line, its number is", async () => {
   const queued = [{ artifact: 6, line: 1, text: "D'un autre fichier.", type: "framing", version: 1 }, { artifact: 5, line: 3, end_line: 4, text: "À reprendre.", type: "framing", version: 1 }];
-  const { find, emitted } = await mount(ArtifactSource, of({ queued, who: { name: "jc", face: null } }));
-  const note = find("[data-test=source-note-queued]")!;
-  assert.match(note.textContent!, /jc/);
-  assert.match(note.querySelector("[data-test=review-note-pending]")!.textContent!, /En attente/);
-  assert.match(note.querySelector("[data-test=review-note-span]")!.textContent!, /Commentaire sur les lignes 3 à 4/);
+  const { find, findAll } = await mount(ArtifactSource, of({ queued, review: reviewing(queued, [7, 3]).review }));
+  assert.ok(find("[data-test=source-note-queued]") === null);
+  assert.ok(find("[data-test=source-notes]") === null, "nothing is inserted under a unit for a pending thread");
   assert.equal(find("[data-test=source-waiting]")!.textContent, "1 en attente");
-  await click(note.querySelector("[data-test=review-note-delete]"));
-  assert.deepEqual(emitted.discard, [[1]]);
-  await click(note.querySelector("[data-test=review-note-edit]"));
-  const field = find("[data-test=review-note-editing] textarea") as HTMLTextAreaElement;
-  assert.equal(field.value, "À reprendre.");
-  field.value = "À reprendre, vite.";
-  field.dispatchEvent(new Event("input"));
-  await tick();
-  find("[data-test=review-note-editing]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await tick();
-  assert.deepEqual(emitted.amend, [[1, "À reprendre, vite.", undefined]]);
-  assert.equal(find("[data-test=review-note-editing]"), null);
+  const tags = findAll("[data-test=source-tag]");
+  assert.deepEqual(tags.map((t) => t.textContent), ["3"], "the number of the item, at the end of its unit, none for another file's");
+  assert.equal(tags[0]!.closest("[data-test=source-row]")!.getAttribute("data-from"), "4", "at the end of the passage");
+  assert.deepEqual(findAll("[data-pending]").map((e) => e.getAttribute("data-from")), ["3", "4"], "the whole passage is tinted");
+});
+
+test("415:C10 focus from the rail tints the passage ; hovering the passage emits its items", async () => {
+  const queued = [{ artifact: 5, line: 3, text: "À reprendre.", type: "framing", version: 1 }, { artifact: 5, line: 3, text: "Et ça.", type: "framing", version: 1 }, { artifact: 5, line: 4, text: "Autre.", type: "framing", version: 1 }];
+  const r = reviewing(queued, [1, 2, 3]);
+  const { findAll, set } = await mount(ArtifactSource, of({ queued, review: r.review }));
+  assert.equal(findAll("[data-focus]").length, 0);
+  await set({ review: r.give(1) });
+  assert.deepEqual(findAll("[data-focus]").map((e) => e.getAttribute("data-from")), ["3"]);
+  rows(findAll)[2]!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  assert.deepEqual(r.said.hover, [0], "the first item of the passage");
+  rows(findAll)[0]!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  assert.deepEqual(r.said.hover, [0, null]);
+  await click(findAll("[data-test=source-tag]")[0]!);
+  assert.deepEqual(r.said.reveal, [0]);
+});
+
+test("415:C10 the rail asking for an item brings its unit up, and a band that holds it unfolds", async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}`);
+  const revision = { against: 1, added: 1, removed: 0, rows: lines.map((text, i) => ({ kind: i === 0 ? "add" : "ctx", old: i === 0 ? null : i, new: i + 1, text, words: [] })) };
+  const queued = [{ artifact: 5, line: 15, text: "Là.", type: "framing", version: 2 }];
+  const r = reviewing(queued, [1]);
+  const { find, findAll, set } = await mount(ArtifactSource, of({ lines, queued, revision, version: 2, review: r.review }));
+  assert.ok(findAll("[data-test=source-fold]").length > 0, "the unchanged lines are folded");
+  assert.ok(find("#L15") === null);
+  await set({ review: r.give(null, { index: 0 }) });
+  await new Promise((res) => setTimeout(res, 0));
+  assert.ok(find("#L15") !== null, "the band is unfolded");
+  assert.equal(find("#L15")!.getAttribute("data-pulse"), "true");
 });
 
 // Selecting text: a button « Commenter » near the end of the selection, in both views.
@@ -282,7 +308,7 @@ test("a selection from the middle of a paragraph to a list item offers « Commen
   assert.equal(cellOf(findAll, "7").nextElementSibling!.contains(find("[data-test=source-composer]")), true);
   assert.equal(ask(find), null, "the button goes once used");
   await write(find, "Du para à l'item.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à l'item." }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Du para à l'item.", excerpt: "paragraphe.\nun\nde" }]]);
 });
 
 test("the next block taken at offset 0 by a triple-click is not taken", async () => {
@@ -296,7 +322,7 @@ test("in the Source view the selection of lines 2 to 4 gives line 2, end_line 4"
   await select(textIn(rows(findAll)[1]!, "bb"), 0, textIn(rows(findAll)[3]!, "dd"), 2);
   await click(ask(find));
   await write(find, "Trois lignes.");
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "Trois lignes." }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "Trois lignes.", excerpt: "bb\ncc\ndd" }]]);
 });
 
 test("Escape, or a selection that ends, takes the button away", async () => {
@@ -372,7 +398,7 @@ test("Formatted: a selection, « Commenter », 👎 and Échap emit the passage 
   await click(find("[data-test=review-form-adjust]"));
   find("[data-test=source-composer] textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", mark: "adjust" }]]);
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", mark: "adjust", excerpt: "paragraphe.\nun\nde" }]]);
 });
 
 test("Source: « + » then 👍 emits the line with its mark at once", async () => {
@@ -393,11 +419,11 @@ test("a diff, and a text that is not markdown, offer no 👍 👎", async () => 
   assert.equal(plain.find("[data-test=review-form-adjust]"), null);
 });
 
-test("a waiting mark on a line says « invalidée », a sent one too", async () => {
+test("a sent mark on a line says « validée » in the text, a waiting one is at the rail", async () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [{ ...sent, text: "", mark: "conform" }] };
   const { findAll } = await mount(ArtifactSource, of({ deposit, queued: [{ artifact: 5, line: 4, text: "", mark: "adjust" }] }));
   const words = findAll(".card-thread__mark").map((m) => m.textContent!.trim());
-  assert.deepEqual(words, ["validée", "invalidée"]);
+  assert.deepEqual(words, ["validée"]);
 });
 
 const PROPOSED = ["# Cadrage", "", "- [P1] un", "- [P2] deux", "- [P3] trois"];
@@ -607,9 +633,8 @@ test("329:C11 a gesture on another bullet leaves the field open elsewhere as it 
   field.value = "En cours.";
   field.dispatchEvent(new Event("input"));
   await tick();
-  const note = find("[data-test=source-note-queued]");
   await hit(gesture(group(findAll, 1), "adjust"));
-  assert.ok(find("[data-test=source-note-queued]") === note, "the waiting note under another bullet is not made again");
+  assert.equal(findAll("[data-test=source-composer]").length, 1, "the field open elsewhere stays");
 });
 
 test("329:C12 ✓ on a bullet whose ✓ is already sent adds nothing; over a waiting ✗ it still replaces it", async () => {
@@ -630,4 +655,229 @@ test("329:C10 the group of a proposal that recalls an earlier mark is beside the
   const row = group(findAll, 1);
   assert.ok(row.querySelector(":scope > .source__judge [data-test=proposal-carry]"), "the label is in the group, a child of the row");
   assert.equal(row.querySelector(".source__cell [data-test=proposal-carry]"), null);
+});
+
+// ---- Changements (card 415): v2 drawn against v1, commentable on its v2 lines
+const NEW = ["# Cadrage", "- un", "- DEUX", "- trois"];
+const REVISION = {
+  against: 1, added: 1, removed: 1,
+  rows: [
+    { kind: "ctx", old: 1, new: 1, text: "# Cadrage" },
+    { kind: "ctx", old: 2, new: 2, text: "- un" },
+    { kind: "del", old: 3, new: null, text: "- deux" },
+    { kind: "add", old: null, new: 3, text: "- DEUX" },
+    { kind: "ctx", old: 4, new: 4, text: "- trois" },
+  ],
+};
+const changed = (more = {}) => of({ lines: NEW, revision: REVISION, version: 2, ...more });
+const all = (findAll: (s: string) => Element[]) => findAll("[data-view=changes] [role=row][data-kind]");
+
+test("415:C2 rows carry + and − and their kind, a double number and the header says v1 → v2", async () => {
+  const { find, findAll } = await mount(ArtifactSource, changed());
+  assert.match(find("[data-test=source-head-changes]")!.textContent!, /v1\s*→\s*v2/);
+  assert.deepEqual(all(findAll).map((r) => r.getAttribute("data-kind")), ["ctx", "ctx", "del", "add", "ctx"]);
+  assert.deepEqual(all(findAll).map((r) => [r.querySelector(".source__o")!.textContent!.trim(), r.querySelector(".source__n")!.textContent!.trim()]), [["1", "1"], ["2", "2"], ["3", ""], ["", "3"], ["4", "4"]]);
+  assert.deepEqual(all(findAll).map((r) => r.querySelector(".source__sign")!.textContent!.trim()), ["", "", "−", "+", ""]);
+});
+
+test("415:C7 a removed row offers no + nor ✓ ✗ ; an added row comments on its v2 line", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, changed({ lines: NEW }));
+  const removed = findAll("[data-kind=del]")[0]!;
+  assert.ok(removed.querySelector("[data-test=source-add]") === null && removed.querySelector("[data-test=proposal-conform]") === null);
+  assert.equal(removed.getAttribute("data-from"), null, "no gesture reads it");
+  await click(findAll("[data-kind=add]")[0]!.querySelector("[data-test=source-add]"));
+  await write(find, "Pourquoi en majuscules ?");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- DEUX", text: "Pourquoi en majuscules ?" }]]);
+});
+
+test("415:C4 no change says so and offers to read v2 formatted", async () => {
+  const { find, emitted } = await mount(ArtifactSource, changed({ revision: { against: 1, added: 0, removed: 0, rows: NEW.map((text, i) => ({ kind: "ctx", old: i + 1, new: i + 1, text })) } }));
+  assert.match(find("[data-test=source-nochange]")!.textContent!, /v1/);
+  assert.ok(find("[data-test=source-row]") === null);
+  (find("[data-test=source-nochange] button") as HTMLElement).click();
+  assert.deepEqual(emitted.formatted, [[]]);
+});
+
+// ---- Changements: the unchanged lines fold (card 415, T3) and the changed words are marked (T4)
+const LONG = [...Array.from({ length: 12 }, (_, i) => `a${i + 1}`), "CHANGED", ...Array.from({ length: 12 }, (_, i) => `b${i + 1}`)];
+const LONG_REVISION = {
+  against: 1, added: 1, removed: 0,
+  rows: LONG.map((text, i) => ({ kind: text === "CHANGED" ? "add" : "ctx", old: text === "CHANGED" ? null : i + 1 - (i > 12 ? 1 : 0), new: i + 1, text })),
+};
+const folded = (more = {}) => changed({ lines: LONG, revision: LONG_REVISION, ...more });
+const drawn = (findAll: (s: string) => Element[]) => findAll("[data-view=changes] [data-test=source-row]").map((r) => r.getAttribute("data-from"));
+
+test("415:C2 a band folds the unchanged lines beyond 3 of context, and says how many", async () => {
+  const { find, findAll } = await mount(ArtifactSource, folded());
+  assert.deepEqual(drawn(findAll), ["10", "11", "12", "13", "14", "15", "16"]);
+  const bands = findAll("[data-test=source-fold]");
+  assert.equal(bands.length, 2);
+  assert.match(bands[0]!.textContent!, /9/);
+  assert.ok(find("[data-test=source-fold-all]") !== null);
+});
+
+test("415:C2 a click unfolds a band, « Tout déplier » all of them, and again folds them", async () => {
+  const { find, findAll } = await mount(ArtifactSource, folded());
+  await click(findAll("[data-test=source-fold]")[0]!);
+  assert.equal(drawn(findAll).length, 7 + 9);
+  assert.equal(findAll("[data-test=source-fold]").length, 1);
+  await click(find("[data-test=source-fold-all]"));
+  assert.equal(drawn(findAll).length, 25);
+  await click(find("[data-test=source-fold-all]"));
+  assert.equal(drawn(findAll).length, 7);
+});
+
+test("415:C2 a band that holds the line the address names is unfolded", async () => {
+  globalThis.location.hash = "#L3";
+  try {
+    const { findAll } = await mount(ArtifactSource, folded());
+    assert.ok(drawn(findAll).includes("3"));
+    assert.equal(findAll("[data-test=source-fold]").length, 1);
+  } finally { globalThis.location.hash = ""; }
+});
+
+test("415:T4 the changed words of a pair are marked, the rest is not", async () => {
+  const revision = { against: 1, added: 1, removed: 1, rows: [
+    { kind: "del", old: 1, new: null, text: "le chat dort", words: [[3, 7]] },
+    { kind: "add", old: null, new: 1, text: "le chien dort", words: [[3, 8]] },
+  ] };
+  const { findAll } = await mount(ArtifactSource, changed({ lines: ["le chien dort"], revision }));
+  assert.deepEqual(findAll("[data-changed]").map((e) => e.textContent), ["chat", "chien"]);
+  assert.equal(findAll("[data-kind=add] .source__cell code")[0]!.textContent, "le chien dort");
+});
+
+test("415:C2 the passage in focus unfolds the band that holds it, and the band folds back when the focus goes", async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}`);
+  const revision = { against: 1, added: 1, removed: 0, rows: lines.map((text, i) => ({ kind: i === 0 ? "add" : "ctx", old: i === 0 ? null : i, new: i + 1, text, words: [] })) };
+  const queued = [{ artifact: 5, line: 15, text: "Là.", type: "framing", version: 2 }];
+  const r = reviewing(queued, [1]);
+  const { find, set } = await mount(ArtifactSource, of({ lines, queued, revision, version: 2, review: r.review }));
+  assert.ok(find("#L15") === null, "folded");
+  await set({ review: r.give(0) });
+  assert.ok(find("#L15") !== null, "the focus unfolds its band");
+  await set({ review: r.give(null) });
+  assert.ok(find("#L15") === null, "and it folds back");
+});
+
+// The CSS Custom Highlight API, reduced to what the text asks of it: happy-dom has none, so a test brings its own.
+class FakeHighlight { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } }
+const withHighlights = async (run: (registry: Map<string, FakeHighlight>) => Promise<void>) => {
+  const g = globalThis as Record<string, unknown>;
+  const [css, highlight] = [g.CSS, g.Highlight];   // what the DOM of the tests already has (`CSS.escape`) is put back
+  const registry = new Map<string, FakeHighlight>();
+  g.CSS = Object.assign(Object.create(css ?? null), { highlights: registry });
+  g.Highlight = FakeHighlight;
+  try { await run(registry); } finally { g.CSS = css; g.Highlight = highlight; }
+};
+const waiting = (extra = {}) => ({ artifact: 5, line: 3, quote: "- un", text: "Pourquoi ?", type: "framing", version: 2, ...extra });
+const settled = () => new Promise((r) => setTimeout(r, 0));
+
+test("415:T7 the words cited are highlighted in the text, and the unit is no longer tinted as a whole", async () => {
+  await withHighlights(async (registry) => {
+    const { find, findAll } = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
+    await settled();
+    assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()), ["un"]);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), true);
+    assert.equal(find("[data-test=source-row][data-pending]") !== null, true, "its number stays");
+  });
+});
+
+test("415:T7 a mark is highlighted in its own colour; an excerpt that cannot be found tints the whole unit, as before", async () => {
+  await withHighlights(async (registry) => {
+    const queued = [waiting({ excerpt: "deux", line: 4, quote: "- deux", mark: "adjust" }), waiting({ excerpt: "introuvable" })];
+    const { findAll } = await mount(ArtifactSource, of({ queued }));
+    await settled();
+    assert.deepEqual(registry.get("card-excerpt-adjust")!.ranges.map((r) => r.toString()), ["deux"]);
+    assert.equal(registry.has("card-excerpt-comment"), false);
+    assert.equal(rows(findAll)[3]!.hasAttribute("data-words"), true);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), false);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-pending"), true);
+  });
+});
+
+test("415:T7 without the highlight API, or without an excerpt, the whole unit is tinted", async () => {
+  const none = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
+  await settled();
+  assert.equal(rows(none.findAll)[2]!.hasAttribute("data-words"), false);
+  await withHighlights(async (registry) => {
+    const { findAll } = await mount(ArtifactSource, of({ queued: [waiting()] }));
+    await settled();
+    assert.equal(registry.size, 0);
+    assert.equal(rows(findAll)[2]!.hasAttribute("data-words"), false);
+  });
+});
+
+// 415:C11, proposing a deletion.
+const strikeBtn = (find: (s: string) => Element | null) => find("[data-test=source-strike-sel]") as HTMLButtonElement | null;
+
+test("415:C11 Supprimer on a selection buffers a strike on the selected words, with no field opened", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+  assert.equal(strikeBtn(find), null);
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  assert.match(strikeBtn(find)!.textContent!, /Supprimer/);
+  await click(strikeBtn(find));
+  assert.equal(find("[data-test=source-composer]"), null, "the reason is asked at the rail, not here");
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", excerpt: "paragraphe.\nun\nde", strike: true }]]);
+  assert.equal(strikeBtn(find), null, "the bar goes once used");
+});
+
+test("415:C11 a line of the Source view has a Supprimer button that strikes the whole line, and a second click takes the strike out", async () => {
+  const queued = [{ artifact: 5, line: 3, text: "", quote: "- un", excerpt: "- un", strike: true, type: "framing", version: 1 }];
+  const fresh = await mount(ArtifactSource, of());
+  await click(rows(fresh.findAll)[2]!.querySelector("[data-test=source-strike]"));
+  assert.deepEqual(fresh.emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "", excerpt: "- un", strike: true }]]);
+  const struck = await mount(ArtifactSource, of({ queued }));
+  assert.equal(rows(struck.findAll)[2]!.querySelector("[data-test=source-strike]")!.getAttribute("aria-pressed"), "true");
+  assert.equal(rows(struck.findAll)[2]!.getAttribute("data-strike"), "true", "the passage is struck");
+  await click(rows(struck.findAll)[2]!.querySelector("[data-test=source-strike]"));
+  assert.deepEqual(struck.emitted.discard, [[0]]);
+});
+
+test("415:C11 a removed row offers no Supprimer, an added or kept row does, on its v2 line", async () => {
+  const { findAll, emitted } = await mount(ArtifactSource, changed());
+  assert.equal(findAll("[data-kind=del]")[0]!.querySelector("[data-test=source-strike]"), null);
+  await click(findAll("[data-kind=add]")[0]!.querySelector("[data-test=source-strike]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- DEUX", text: "", excerpt: "- DEUX", strike: true }]]);
+});
+
+test("415:C11 a bullet of the Formatted view gains ⌫ with its ✓ ✗ 💬, and a file with no margin offers none", async () => {
+  const bullets = await mount(ArtifactSource, bulleted(BULLETS));
+  assert.ok(group(bullets.findAll, 1).querySelector("[data-test=source-strike]"));
+  const plain = await mount(ArtifactSource, of({ form: "capture" }));
+  assert.equal(plain.find("[data-test=source-strike]"), null);
+});
+
+test("415:C11 a strike's number is magenta at the end of its unit", async () => {
+  const queued = [{ artifact: 5, line: 3, text: "", strike: true, type: "framing", version: 1 }];
+  const { find } = await mount(ArtifactSource, of({ queued, review: reviewing(queued, [1]).review }));
+  assert.equal(find("[data-test=source-tag]")!.getAttribute("data-kind"), "strike");
+});
+
+test("415:C11 a selection gives the page an act that strikes it (⌫), and gives it back when the selection goes", async () => {
+  const acts: (null | (() => void))[] = [];
+  const r = reviewing([], []);
+  const review = { ...r.review, pick: (a: null | (() => void)) => { acts.push(a); } };
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true, review }));
+  await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+  assert.equal(typeof acts.at(-1), "function");
+  acts.at(-1)!();
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "", excerpt: "paragraphe.\nun\nde", strike: true }]]);
+  await unselect();
+  assert.equal(acts.at(-1), null);
+  assert.equal(strikeBtn(find), null);
+});
+
+test("415:B1 two texts of one version highlight their words side by side: one's paint or leaving never wipes the other's", async () => {
+  await withHighlights(async (registry) => {
+    const first = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
+    const second = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "deux", line: 4, quote: "- deux" })] }));
+    const bare = await mount(ArtifactSource, of());   // a text with nothing waiting
+    await settled();
+    assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()).sort(), ["deux", "un"]);
+    second.unmount();
+    assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()), ["un"]);
+    first.unmount();
+    bare.unmount();
+    assert.equal(registry.has("card-excerpt-comment"), false);
+  });
 });

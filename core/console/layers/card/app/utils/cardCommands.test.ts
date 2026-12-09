@@ -133,3 +133,7 @@ test("the parent card's command has an act only when one is given, and its key i
   const others: { label: string; keys?: readonly string[] }[] = [...CARD_COMMANDS.list.filter((c) => c.id !== parent.id), ...Object.values(CONSOLE_COMMANDS)];   // widened: the console's keys are literal tuples, none of which holds "shift+u" by type
   assert.deepEqual(others.filter((c) => c.keys?.includes("shift+u")).map((c) => c.label), []);
 });
+
+test("415:C11 card.text.strike is ⌫ on the card and on the artifact page, and no act of cardActs: the text gives it", () => {
+  for (const list of [CARD_COMMANDS.list, CARD_ARTIFACT_COMMANDS.list]) assert.deepEqual(list.find((c) => c.id === "card.text.strike")?.keys, ["backspace"]);
+});

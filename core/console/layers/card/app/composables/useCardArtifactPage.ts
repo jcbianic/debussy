@@ -29,13 +29,16 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** Shows another file of the version; the address keeps it. */
   const select = (file: number) => navigateTo({ query: { ...route.query, f: String(file) } }, { replace: true });
   const texts = useCardTexts(() => id.value, () => (deposit.value && !deposit.value.pruned && shelf.value?.form !== "link" ? [deposit.value] : []));
-  /** Formatted or source, for a markdown: the page's own choice, which the rail's outline follows. */
-  const source = ref(false);
-  /** The sections of the file shown, for the rail: only for a markdown read formatted, and when it has enough of them to be worth it. */
-  const outline = computed(() => (!source.value && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(texts.value[deposit.value.id] ?? "") : []));
   /** The file of the version is read line by line, to be commented, when it is a text of a file's form (a capture, a prototype, a questionnaire, a link have no line). */
   const margin = computed(() => !!deposit.value && !deposit.value.pruned && cardArtifactIsText(deposit.value) && cardLineCommentable(shelf.value?.form ?? ""));
   const sourced = useCardSource(() => id.value, () => deposit.value?.id ?? 0, () => margin.value);
+  /** Formatted, source or changes, for a text: the page's own choice, kept in the address (`?view=`), which the rail's outline follows. What the file offers is known once its source is read (Changements needs a version before it): until then the address is believed. */
+  const offered = computed(() => (deposit.value ? cardViewsOf([deposit.value], shelf.value?.form ?? "", sourced.source.value ? { [deposit.value.id]: sourced.source.value } : {}) : null));
+  const { view } = useCardView(() => offered.value);
+  /** The sections of the file shown, for the rail: only for a markdown read formatted, and when it has enough of them to be worth it. */
+  const outline = computed(() => (view.value === "formatted" && deposit.value && !deposit.value.pruned && cardArtifactIsMarkdown(deposit.value) ? markdownOutline(texts.value[deposit.value.id] ?? "") : []));
+  /** The items of the review waiting in each section of that outline (`Outline` says them). */
+  const outlineCounts = computed(() => (deposit.value ? cardFeedbackBySection(feedback.items.value, deposit.value.id, outline.value) : {}));
   const crumbs = computed(() => (data.value ? cardArtifactCrumbs(data.value.card, data.value.board_name, type.value, shelf.value?.label ?? type.value, n.value, tongue.value) : undefined));
   /** Where « Retour » leads: the card, on the tab of the type (the same place the command `up` leads to). */
   const back = computed(() => parentPath(crumbs.value ?? []) ?? undefined);
@@ -50,7 +53,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
     const to = cardDagReady(version.value?.deposits.at(-1)?.nodes ?? [], box.value, 1);
     return shelf.value?.form === "dag" && to ? () => { box.value = to; } : undefined;
   };
-  useCommands(() => ({ "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value) ? () => { full.value = !full.value; } : undefined, "card.viewer.zone": version.value && shelf.value?.form === "captures" ? () => { zoning.value = !zoning.value; } : undefined, ...dag.acts() }));
+  useCommands(() => ({ "card.text.strike": feedback.strike.value, "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value) ? () => { full.value = !full.value; } : undefined, "card.viewer.zone": version.value && shelf.value?.form === "captures" ? () => { zoning.value = !zoning.value; } : undefined, ...dag.acts() }));
   /** A box sent, the Director is back at the DAG; a refusal leaves it open. */
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);
@@ -61,5 +64,5 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const authorArchived = ref(false);   // the author's session is archived, said by the panel while it is open: a message wakes it
   /** How the message to the author begins: with the artifact it is about. */
   const authorPrefill = computed(() => (data.value && deposit.value ? cardAuthorMessage(data.value.card, type.value, n.value, deposit.value.name, tongue.value) : ""));
-  return { full, zoning, source, outline, lines: sourced.lines, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
+  return { full, zoning, view, outline, outlineCounts, read: sourced.source, feedback, talking, authorArchived, authorPrefill, back, data: card.data, error: card.error, ready: card.ready, answering: card.answering, answer, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, prototyping: card.prototyping, answerDrafts: drafts.answers, contexts: widened.contexts, frame: inbox.frame, proposal, dropPrototype: inbox.drop, sendPrototype, shelf, version, latest, deposit, select, texts, crumbs };
 }

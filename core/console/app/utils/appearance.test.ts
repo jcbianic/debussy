@@ -92,6 +92,7 @@ const PALETTE_TOKENS = [
   "--sk-logo-tile",
   "--sk-ok",
   "--sk-on-accent",
+  "--sk-strike",
   "--sk-rail-bad",
   "--sk-rail-bg",
   "--sk-rail-info",
@@ -395,7 +396,7 @@ test("library.css is imported, reads every colour of a palette from the variable
   assert.ok(css("main.css").includes('@import "./theme/palettes/library.css";'));
   const { light, dark } = libraryCss();
   const orbite = paletteModes("orbite");
-  const derived = ["accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b"].map((t) => `--sk-${t}`);
+  const derived = ["accent-fill", "glow", "float", "key-edge", "cast", "hilite", "texture", "aura-a", "aura-b", "strike"].map((t) => `--sk-${t}`);
   for (const token of Object.keys(orbite.light)) {
     assert.ok(token in light, `${token}: given in light mode`);
     const name = token.replace("--sk-", "");

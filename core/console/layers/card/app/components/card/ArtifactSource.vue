@@ -10,20 +10,22 @@
 // in the last unit it touches, opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
 // gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
-// buffer, « En attente », edited and deleted in place: `amend`, `discard`, by their place in the buffer): both views show the same threads. One
+// buffer, « En attente »: those are at the rail, a card each, and the unit keeps their tint and, at its end, their number (`review.numbers`); hovering a unit lights its card
+// and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads. One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
-import type { CardArtifact } from "../../utils/cards";
-import type { CardFeedbackItem } from "../../utils/cardFeedback";
+import type { CardArtifact, CardRevision } from "../../utils/cards";
+import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
-type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark">;
+type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark" | "excerpt" | "strike">;
 type Range = { line: number; end_line: number };
+type Words = ReturnType<Document["createRange"]>;   // a DOM range (`Range` is a span of lines here)
 const { t } = useI18n();
 
-const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; who?: Voice; diff?: boolean; formatted?: boolean }>();
-const emit = defineEmits<{ comment: [c: SourceComment]; amend: [index: number, text: string, files?: File[]]; discard: [index: number] }>();
+const props = defineProps<{ form: string; deposit: Pick<CardArtifact, "id" | "name" | "comments" | "proposals">; lines: readonly string[]; queued?: readonly CardFeedbackItem[]; review?: CardReview; who?: Voice; diff?: boolean; formatted?: boolean; revision?: CardRevision | null; version?: number }>();
+const emit = defineEmits<{ comment: [c: SourceComment]; discard: [index: number]; formatted: [] }>();
 const margin = computed(() => cardLineCommentable(props.form));
 /** A passage of a markdown text, not of a diff, can be validated or invalidated (👍 👎), not only commented. */
 const marks = computed(() => margin.value && !props.diff && cardArtifactIsMarkdown(props.deposit));
@@ -36,6 +38,7 @@ const dragging = ref(false);
 const root = ref<HTMLElement | null>(null);
 const { picked, clear: unpick } = trackCardTextSelection(root, computed(() => margin.value && !composing.value));
 let fromPick = false;   // the range marked is the selection's: it goes with it
+let excerpt = "";   // the words the selection took, kept with the range it marked until the comment is added
 let before: { range: Range | null; composing: boolean } | null = null;   // what was there when the drag began, put back if it is cancelled
 let opens = false;   // the drag began on a « + »: a range it marks opens the field
 let travelled = false;   // the drag left its first unit: it marks a range
@@ -43,8 +46,11 @@ let suppress = false;   // the click that follows a drag over several units is t
 const mine = computed(() => (props.queued ?? []).map((c, index) => ({ ...c, index })).filter((c) => c.artifact === props.deposit.id));
 /** A line of a diff deposited is tinted by what it begins with (`diffKind`); context and the lines of any other text are not. */
 const tint = (text: string) => { const k = props.diff ? diffKind(text) : undefined; return k === "ctx" ? undefined : k; };
-/** Each line cut into tokens by the language of the deposit's name, read once per text. */
-const tokens = computed(() => highlight(props.lines, props.deposit.name));
+/** The Changements view (`revision`: the text compared with the version before it) draws every line of both, a removed one with no gesture. A text with nothing changed says so instead. */
+const changing = computed(() => !!props.revision && !props.formatted);
+const unchanged = computed(() => !!props.revision && props.revision.added + props.revision.removed === 0);
+/** Each line cut into tokens by the language of the deposit's name, read once per text (in Changements, per row: the removed lines too). */
+const tokens = computed(() => highlight(changing.value ? props.revision!.rows.map((r) => r.text) : props.lines, props.deposit.name));
 const endOf = (c: { line: number; end_line?: number | null }) => c.end_line || c.line;
 const whole = (c: { line: number; end_line?: number | null }) => c.line >= 1 && endOf(c) >= c.line && endOf(c) <= props.lines.length;
 /** The sent comments whose first line is still as it was; the others (another text under that number, or none) close the file. */
@@ -64,7 +70,63 @@ const stateOf = (u: CardUnit) => { const s = proposalAt.value.get(u.from); retur
 const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
 const armed = ref(false);   // the field was opened by the ✗ of a bullet or a proposal: its mark is armed
 const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
-const queuedAt = computed(() => cardNotesByUnit(units.value, queuedHere.value));
+/** The pending items by the unit that ends them: their numbers are drawn there. */
+const tagsAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ index: c.index, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.strike ? "strike" : c.mark ?? "comment" })).sort((a, b) => a.n - b.n)])));
+const pendingOn = (u: CardUnit) => queuedHere.value.filter((c) => u.from <= endOf(c) && u.to >= c.line);
+const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c) => c.index === props.review!.focus);
+const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
+/** The pending items whose words are highlighted in the text (`paint`): their unit is no longer tinted as a whole. Without the highlight API, or when the words are not found, none: the unit is tinted, as it was. */
+const cited = ref<ReadonlySet<number>>(new Set());
+const self = Symbol("ArtifactSource");
+/** The range of an item's words in the text drawn: its units' own text (a line apart), where the words are found again (`cardExcerptSpan`), cut at the text nodes that hold them. */
+function locate(c: { line: number; end_line?: number | null; excerpt?: string }): Words | null {
+  const cells = [...(root.value?.querySelectorAll("[data-from]") ?? [])].filter((u) => Number(u.getAttribute("data-from")) <= endOf(c) && Number(u.getAttribute("data-to")) >= c.line).map((u) => u.querySelector(".source__cell") ?? u);
+  const chunks: { node: Text; from: number }[] = [];
+  let text = "";
+  for (const cell of cells) {
+    if (text) text += "\n";
+    const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) { chunks.push({ node: n as Text, from: text.length }); text += n.textContent; }
+  }
+  const span = c.excerpt ? cardExcerptSpan(text, c.excerpt) : null;
+  if (!span) return null;
+  const at = (offset: number, end: boolean) => chunks.findLast((k) => (end ? k.from < offset : k.from <= offset));
+  const [first, last] = [at(span.start, false), at(span.end, true)];
+  if (!first || !last) return null;
+  const range = document.createRange();
+  range.setStart(first.node, span.start - first.from);
+  range.setEnd(last.node, span.end - last.from);
+  return range;
+}
+/** The words of the pending items, highlighted by the CSS Custom Highlight API (`CSS.highlights`, one highlight per kind): it adds nothing to the DOM that BaseMarkdown draws. */
+function paint() {
+  const registry = globalThis.CSS?.highlights;
+  if (!registry || typeof Highlight === "undefined") return;
+  const ranges: Record<string, Words[]> = {};
+  const found = new Set<number>();
+  for (const c of queuedHere.value) {
+    const range = c.excerpt ? locate(c) : null;
+    if (!range) continue;
+    (ranges[c.strike ? "strike" : c.mark ?? "comment"] ??= []).push(range);
+    found.add(c.index);
+  }
+  cardHighlightsPublish(self, ranges);
+  cited.value = found;
+}
+const unpaint = () => cardHighlightsPublish(self, null);
+onMounted(paint);
+watch([queuedHere, () => props.lines, () => props.formatted, () => props.revision], paint, { flush: "post" });
+onBeforeUnmount(unpaint);
+/** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
+let hovered: number | null = null;
+function hover(e: Event) {
+  const u = unitOf(e.target as Element | null);
+  const index = u ? pendingOn(u)[0]?.index ?? null : null;
+  if (index === hovered) return;
+  hovered = index;
+  props.review?.hover(index);
+}
+const pulsing = ref(0);   // the line the rail asked to go to: its unit pulses once
 const lost = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && !whole({ line: c.line!, end_line: c.end_line })));
 const noted = computed(() => [...live.value, ...queuedHere.value].filter((c) => endOf(c) > c.line));
 /** The unit the field is open under, by its first line: the one that holds the range's last line. */
@@ -98,11 +160,32 @@ function pick() {
   start.value = first ?? null;
   range.value = { line: p.line, end_line: p.end_line };
   fromPick = false;
+  excerpt = p.excerpt;
   composing.value = true;
   unpick();
   document.getSelection()?.removeAllRanges();
 }
-function close() { range.value = null; start.value = null; composing.value = false; armed.value = false; }
+/** « Supprimer » on the selection: the passage goes into the buffer as a strike on the words taken (the reason, if any, is written at the rail), and the selection goes. */
+function strikePick() {
+  const p = picked.value;
+  if (!p) return;
+  emit("comment", { artifact: props.deposit.id, line: p.line, ...(p.end_line > p.line ? { end_line: p.end_line } : {}), quote: props.lines[p.line - 1] ?? "", text: "", ...(p.excerpt ? { excerpt: p.excerpt } : {}), strike: true });
+  unpick();
+  document.getSelection()?.removeAllRanges();
+}
+/** The selection's strike is the page's ⌫: given while a selection is picked, taken back when it goes or the text does. */
+watch(picked, (p) => props.review?.pick?.(p ? strikePick : null));
+onBeforeUnmount(() => props.review?.pick?.(null));
+/** The strike waiting on a whole unit, if the buffer holds one. */
+const struckAt = (u: CardUnit) => mine.value.find((c) => c.strike && c.line === u.from && endOf(c) === u.to);
+/** The button of a unit: strikes it whole (its line's words, in a text shown as it is written), or takes the strike out when it is there. */
+function strike(u: CardUnit) {
+  const was = struckAt(u);
+  if (was) { emit("discard", was.index); return; }
+  const line = props.lines[u.from - 1] ?? "";
+  emit("comment", { artifact: props.deposit.id, line: u.from, ...(u.to > u.from ? { end_line: u.to } : {}), quote: line, text: "", ...(!props.formatted && line.trim() ? { excerpt: line.trim() } : {}), strike: true });
+}
+function close() { excerpt = ""; range.value = null; start.value = null; composing.value = false; armed.value = false; }
 /** ✓ or ✗ on a bullet or a proposal: ✓ puts the mark in the buffer at once (on a bare ✓ already waiting, takes it out; over a ✗ it only emits its mark, the buffer's rule takes the ✗'s place); ✗ opens the field on the whole item with « invalidée » armed; 💬 opens it with no mark. */
 function judge(u: CardUnit, mark: "conform" | "adjust") {
   if (mark === "conform") {
@@ -174,55 +257,110 @@ function leave() {
 function add(text: string, files: File[], mark?: "conform" | "adjust") {
   const r = range.value;
   if (!r) return;
-  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
+  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(excerpt ? { excerpt } : {}), ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
   close();
 }
-const rows = computed(() => units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "" })));
-const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: queuedAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
-const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
+const rows = computed(() => (changing.value
+  ? props.revision!.rows.map((r, i) => ({ u: r.new ? { from: r.new, to: r.new } : null, text: r.text, kind: r.kind, old: r.old, tokens: cardTokensMarked(tokens.value[i]!, r.words ?? []) }))
+  : units.value.map((u) => ({ u, text: props.lines[u.from - 1] ?? "", kind: tint(props.lines[u.from - 1] ?? ""), old: undefined, tokens: tokens.value[u.from - 1]! }))));
+/** The Changements view folds the lines that did not change (`cardRevisionFold`): a band is unfolded by a click on it, by « Tout déplier », and while it holds the field's lines, the passage in focus or the line the address names. */
+const bands = computed(() => (changing.value ? cardRevisionFold(props.revision!.rows, { context: 3, least: 4 }) : []));
+const folds = computed(() => bands.value.filter((b) => "fold" in b).length);
+const unfolded = ref<ReadonlySet<number>>(new Set());   // the bands a click opened, by their first row
+const everything = ref(false);   // « Tout déplier »
+const hashed = ref(0);   // the line the address names (`#L12`)
+const focused = computed(() => { const c = props.review?.focus != null ? mine.value.find((x) => x.index === props.review!.focus) : undefined; return c?.line ? { line: c.line, end_line: c.end_line } : undefined; });   // the pending item whose card is lit: its passage is shown
+const holds = (b: { from: number; to: number }) => props.revision!.rows.slice(b.from, b.to + 1).some((r) => !!r.new && (r.new === hashed.value || (composing.value && !!range.value && r.new >= range.value.line && r.new <= range.value.end_line) || (!!focused.value && r.new >= focused.value.line && r.new <= endOf(focused.value))));
+const entries = computed(() => {
+  type Entry = { key: string | number; x?: (typeof rows.value)[number]; band?: Extract<(typeof bands.value)[number], { fold: true }> };
+  if (!changing.value) return rows.value.map((x): Entry => ({ x, key: x.u!.from }));
+  return bands.value.flatMap((b, k): Entry[] => {
+    if ("row" in b) return [{ x: rows.value[b.row]!, key: `r${b.row}` }];
+    if (everything.value || unfolded.value.has(b.from) || holds(b)) return rows.value.slice(b.from, b.to + 1).map((x, j) => ({ x, key: `r${b.from + j}` }));
+    return [{ band: b, key: `b${k}` }];
+  });
+});
+const unfold = (from: number) => { unfolded.value = new Set([...unfolded.value, from]); };
+const foldAll = () => { everything.value = !everything.value; unfolded.value = new Set(); };
+const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
+const shown = (from: number) => here(from).sent.length > 0 || here(from).open;
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
-const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, armed: armed.value, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
+const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, armed: armed.value, who: director.value, sent: here(from).sent, queued: [], range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
 const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
 /** The Source view's gutter fits the longest number it says, the same for every row (the Formatted view has none). */
 const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
 /** The address names a line (`#L12`, from the buffer): the unit that holds it is brought up, in either view. */
-onMounted(() => {
+onMounted(async () => {
   const hash = globalThis.location?.hash ?? "";
   if (!/^#L\d+$/.test(hash)) return;
+  hashed.value = Number(hash.slice(2));
+  await nextTick();   // the band that holds it is unfolded first
   const u = units.value[cardUnitAt(units.value, Number(hash.slice(2)))];
   if (u) document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
+});
+/** The rail asked to go to an item (`review.target`): the band that holds its line unfolds, the unit is brought up and pulses. */
+watch(() => props.review?.target, async (target) => {
+  const item = target ? mine.value.find((c) => c.index === target.index) : undefined;
+  if (!item?.line) return;
+  hashed.value = item.line;
+  pulsing.value = 0;
+  await nextTick();
+  const u = units.value[cardUnitAt(units.value, item.line)];
+  if (!u) return;
+  document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
+  pulsing.value = u.from;
 });
 watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
 
 <template>
-  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @mouseover="hover" @animationend="pulsing = 0" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
       <span v-if="mine.length" class="card-thread__pending" data-test="source-waiting">{{ t("card.source.waiting", { n: mine.length }, mine.length) }}</span>
       <small v-if="tally.total" class="source__tally" data-test="source-tally">{{ t("card.source.tally", { total: tally.total, open: tally.open }, tally.total) }}</small>
-      <small v-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
+      <button v-if="folds && changing" type="button" class="source__all" data-test="source-fold-all" @click="foldAll">{{ everything ? t("card.source.foldAll") : t("card.source.unfoldAll") }}</button>
+      <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
+      <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :item="itemOf(x)" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @talk="open(x, false)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
-          <button v-if="picked && askAt === x.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
+          <span v-if="picked && askAt === x.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
+            <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
+            <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
+          </span>
           <template v-if="shown(x.from)" #notes>
-            <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+            <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" />
           </template>
         </CardTextUnit>
       </template>
     </BaseMarkdown>
-    <div v-else class="source__table source__table--lines" role="table">
-      <CardTextUnit v-for="x in rows" :key="x.u.from" :unit="x.u" :margin="margin" :marked="inRange(x.u)" :noted="covered(x.u)" :kind="tint(x.text)" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @press="(e, plus) => down(x.u, e, plus)" @mark="(e) => clicked(() => mark(x.u, e))" @ask="(e) => clicked(() => ask(x.u, e))">
-        <code><BaseTokens v-if="x.text" :tokens="tokens[x.u.from - 1]!" /><template v-else>{{ " " }}</template></code>
-        <button v-if="picked && askAt === x.u.from" type="button" class="source__ask" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
-        <template v-if="shown(x.u.from)" #notes>
-          <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" />
+    <p v-else-if="unchanged" class="source__same" data-test="source-nochange">{{ t("card.source.changesSame", { from: revision!.against }) }} · <button type="button" class="card-version-old__latest" @click="emit('formatted')">{{ t("card.source.changesRead", { to: version }) }}</button></p>
+    <div v-else class="source__table source__table--lines" :class="{ 'source__table--changes': changing }" role="table">
+      <template v-for="{ x, band, key } in entries" :key="key">
+        <button v-if="band" type="button" class="source__fold" :aria-label="t('card.source.unfold', { n: band.count }, band.count)" data-test="source-fold" @click="unfold(band.from)">
+          <UIcon name="i-lucide-unfold-vertical" class="icon-s" /><span>{{ t("card.source.folded", { n: band.count }, band.count) }}</span><small v-if="band.title" class="source__fold-in">{{ band.title }}</small>
+        </button>
+        <template v-else-if="x">
+        <div v-if="!x.u" class="source__row" data-kind="del" role="row" data-test="source-removed">
+          <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
+          <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
+        </div>
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :strikes="margin ? (struckAt(x.u) ? 'set' : 'can') : undefined" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @strike="strike(x.u!)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+          <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
+          <span v-if="picked && askAt === x.u.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
+            <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
+            <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
+          </span>
+          <template v-if="shown(x.u.from)" #notes>
+            <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" />
+          </template>
+        </CardTextUnit>
         </template>
-      </CardTextUnit>
+      </template>
     </div>
     <div v-if="old.length || lost.length" class="card-notes" data-test="source-old">
       <p v-for="(c, j) in old" :key="`o${j}`" class="card-thread card-thread__span" data-test="source-note-old">{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }} — {{ c.text }}</p>

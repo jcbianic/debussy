@@ -6,8 +6,8 @@ import { detail as fixture } from "../../../test/fixtures.ts";
 import Rail from "./Rail.vue";
 import Dashboard from "./Dashboard.vue";
 // As they were before T5b (the `…Modifiers` of a model are Vue's, not ours).
-const RAIL_NAMES = [["askFailure", "asking", "busy", "cost", "detail", "evolve", "failure", "feedback", "feedbackWho", "line", "links", "metrics", "now", "relieveFailure", "relieving", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["amendFeedback", "archive", "decide", "demand", "discardFeedback", "evolve", "open", "openFeedback", "relieve", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
-const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "box", "boxDrafts", "centre", "consequences", "contexts", "cost", "dagFresh", "dagLast", "decideFailure", "decideOpen", "deciding", "detail", "feedbackItems", "feedbackWho", "files", "forYou", "fresh", "instruments", "joined", "journalBusy", "journalDigest", "journalFailure", "lecture", "lines", "links", "linksBusy", "message", "more", "newPieces", "now", "pair", "proposal", "prototypeFailure", "prototyping", "recap", "relations", "replyFailure", "replying", "shown", "sources", "stale", "tab", "telling", "texts", "timeline", "told", "who"], ["amendFeedback", "answer", "buffer", "closeStale", "decide", "discardFeedback", "dropPrototype", "frame", "links", "older", "reply", "sendPrototype", "session", "tab", "tell", "tidy", "update:answerDrafts", "update:box", "update:boxDrafts", "update:centre", "update:consequences", "update:contexts", "update:dagLast", "update:decideOpen", "update:files", "update:joined", "update:lecture", "update:message", "update:pair", "update:who", "version", "want"]];
+const RAIL_NAMES = [["askFailure", "asking", "busy", "cost", "detail", "evolve", "failure", "line", "links", "metrics", "now", "pending", "relieveFailure", "relieving", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["archive", "decide", "demand", "evolve", "open", "relieve", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
+const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "box", "boxDrafts", "centre", "consequences", "contexts", "cost", "dagFresh", "dagLast", "decideFailure", "decideOpen", "deciding", "detail", "feedbackWho", "files", "forYou", "fresh", "instruments", "joined", "journalBusy", "journalDigest", "journalFailure", "lecture", "lines", "links", "linksBusy", "message", "more", "newPieces", "now", "pair", "proposal", "prototypeFailure", "prototyping", "reading", "recap", "relations", "replyFailure", "replying", "review", "shown", "stale", "tab", "telling", "timeline", "told", "view", "who"], ["amendFeedback", "answer", "buffer", "closeStale", "decide", "discardFeedback", "dropPrototype", "frame", "links", "older", "reply", "sendPrototype", "session", "tab", "tell", "tidy", "update:answerDrafts", "update:box", "update:boxDrafts", "update:centre", "update:consequences", "update:contexts", "update:dagLast", "update:decideOpen", "update:files", "update:joined", "update:lecture", "update:message", "update:pair", "update:view", "update:who", "version", "want"]];
 
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
@@ -322,14 +322,12 @@ test("« Décider » is passed on, so that the page unfolds its verdict band", a
 });
 
 test("the buffer's section opens again when a comment joins it, and its count is drawn filled", async () => {
-  const row = (index: number) => ({ index, item: { artifact: 5, type: "framing", version: 1, line: 1, text: "Garder", quote: "# Titre" }, flags: [], sendable: true });
-  const group = (n: number) => [{ type: "framing", label: "Le cadrage", version: 1, latest: 1, rows: Array.from({ length: n }, (_, i) => row(i)) }];
-  const { find, set } = await mount(Rail, { detail: detail(null, "b"), busy: false, failure: "", feedback: [] });
+  const { find, set } = await mount(Rail, { detail: detail(null, "b"), busy: false, failure: "", pending: 0 });
   const fold = () => find("[data-test=card-rail-feedback]")!;
   (fold().querySelector(".fold__head") as HTMLButtonElement).click();
   await set({});
   assert.equal(fold().getAttribute("data-open"), null, "folded by hand");
-  await set({ feedback: group(1) });
+  await set({ pending: 1 });
   assert.equal(fold().getAttribute("data-open"), "true");
   assert.equal(fold().querySelector(".fold__head b")!.getAttribute("data-tone"), "active");
 });
