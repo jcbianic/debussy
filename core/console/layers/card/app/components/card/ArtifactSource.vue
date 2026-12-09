@@ -77,8 +77,7 @@ const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c
 const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
 /** The pending items whose words are highlighted in the text (`paint`): their unit is no longer tinted as a whole. Without the highlight API, or when the words are not found, none: the unit is tinted, as it was. */
 const cited = ref<ReadonlySet<number>>(new Set());
-const KINDS = ["comment", "conform", "adjust", "strike"] as const;
-const highlightOf = (k: string) => (k === "strike" ? "card-strike" : `card-excerpt-${k}`);
+const self = Symbol("ArtifactSource");
 /** The range of an item's words in the text drawn: its units' own text (a line apart), where the words are found again (`cardExcerptSpan`), cut at the text nodes that hold them. */
 function locate(c: { line: number; end_line?: number | null; excerpt?: string }): Words | null {
   const cells = [...(root.value?.querySelectorAll("[data-from]") ?? [])].filter((u) => Number(u.getAttribute("data-from")) <= endOf(c) && Number(u.getAttribute("data-to")) >= c.line).map((u) => u.querySelector(".source__cell") ?? u);
@@ -111,10 +110,10 @@ function paint() {
     (ranges[c.strike ? "strike" : c.mark ?? "comment"] ??= []).push(range);
     found.add(c.index);
   }
-  for (const k of KINDS) { if (ranges[k]) registry.set(highlightOf(k), new Highlight(...ranges[k]!)); else registry.delete(highlightOf(k)); }
+  cardHighlightsPublish(self, ranges);
   cited.value = found;
 }
-const unpaint = () => { for (const k of KINDS) globalThis.CSS?.highlights?.delete(highlightOf(k)); };
+const unpaint = () => cardHighlightsPublish(self, null);
 onMounted(paint);
 watch([queuedHere, () => props.lines, () => props.formatted, () => props.revision], paint, { flush: "post" });
 onBeforeUnmount(unpaint);

@@ -866,3 +866,18 @@ test("415:C11 a selection gives the page an act that strikes it (⌫), and gives
   assert.equal(acts.at(-1), null);
   assert.equal(strikeBtn(find), null);
 });
+
+test("415:B1 two texts of one version highlight their words side by side: one's paint or leaving never wipes the other's", async () => {
+  await withHighlights(async (registry) => {
+    const first = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
+    const second = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "deux", line: 4, quote: "- deux" })] }));
+    const bare = await mount(ArtifactSource, of());   // a text with nothing waiting
+    await settled();
+    assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()).sort(), ["deux", "un"]);
+    second.unmount();
+    assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()), ["un"]);
+    first.unmount();
+    bare.unmount();
+    assert.equal(registry.has("card-excerpt-comment"), false);
+  });
+});
