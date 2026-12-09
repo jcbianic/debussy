@@ -1,6 +1,7 @@
 """The World's catalogue of boards (`BOARDS`, `world.board`): each entry defines and reads back, and what a test adds lands where TOML wants it."""
 
 import pytest
+
 from conftest import BOARDS
 
 

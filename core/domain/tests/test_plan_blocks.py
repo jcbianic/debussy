@@ -10,31 +10,10 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewFeature, NewIdea, PlanChange
 
-BOARD = """
-[board]
-name = "Produit"
-
-[[types]]
-id = "idea"
-label = "Idée"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "done"
-end = "success"
-
-[[states]]
-id = "closed"
-end = "failure"
-"""
-
 
 @pytest.fixture
 def w(world):
-    world.define("p", BOARD)
+    world.board("idea", "p")
     return world
 
 

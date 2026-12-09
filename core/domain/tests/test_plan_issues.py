@@ -10,18 +10,6 @@ from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 from debussy.plan import Cut, NewIdea, PlanChange, TakeIssue
 
-BOARD = """
-[board]
-name = "Produit"
-
-[[types]]
-id = "idea"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-"""
-
 TABLEAU = Issue(12, "Le tableau", "https://github.com/acme/produit/issues/12", "Une page qui liste les cartes.")
 AUTRE = Issue(7, "Une autre", "https://github.com/acme/produit/issues/7")
 BUG = Issue(3, "Un bogue", "https://github.com/acme/produit/issues/3")
@@ -29,7 +17,7 @@ BUG = Issue(3, "Un bogue", "https://github.com/acme/produit/issues/3")
 
 @pytest.fixture
 def world_with_issues(world):
-    world.define("p", BOARD)
+    world.board("idea", "p")
     world.boards.group("p", GroupIssues(id="backlog", label="À cadrer"))
     world.boards.group("p", GroupIssues(id="bugs", label="Bogues", assignee=""))
     world.on_github["acme/produit"] = [TABLEAU, AUTRE]
