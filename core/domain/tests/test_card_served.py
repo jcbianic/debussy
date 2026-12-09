@@ -23,7 +23,7 @@ def delegate(world, owner, role, name):
 
 
 def make(world, title="Une carte"):
-    world.board("work", "ms")
+    world.board("build", "ms")
     return world.cards.create(NewCard(title=title, board="ms")).id
 
 
@@ -55,7 +55,7 @@ def test_an_agent_serving_a_card_twice_counts_it_once_and_another_board_is_not_r
     _, key = delegate(world, f"card:{n}", "reviewer", "revue")
     delegate(world, key, "reviewer", "encore")
     assert world.cards.served("ms")["reviewer"][0] == [n]
-    world.board("work", "other")
+    world.board("build", "other")
     assert world.cards.served("other") == {}
 
 

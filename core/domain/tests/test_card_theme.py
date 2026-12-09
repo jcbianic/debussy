@@ -34,7 +34,7 @@ def written(w, card):
 @pytest.fixture
 def themes(world):
     """Three cards on the board `themes`; the first two are the handlers' (sessions `card-1`, `card-2`)."""
-    world.board("work", "themes")
+    world.board("build", "themes")
     for title in ("Une", "Deux", "Trois"):
         world.cards.create(NewCard(title=title, board="themes"))
     return world

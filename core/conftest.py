@@ -491,7 +491,7 @@ class Later:
 
 BOARDS = {
     # a board whose type `work` is held by `card-handler`: build, then done (success)
-    "work": """[board]
+    "build": """[board]
 name = "Travail"
 
 [[types]]
