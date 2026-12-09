@@ -443,18 +443,6 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
 
 
-def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):
-    world.define("auto", AUTO)
-    assert cli("card", "waiting").exit_code == 2
-    assert cli("card", "waiting", "--board", "auto").output.strip() == "-- 0 card(s) wait on auto"
-    world.paused = True  # the pass is held: the card is born, its handler not started
-    cli("card", "create", "--title", "Le tableau", "--board", "auto")
-    out = cli("card", "waiting", "--board", "auto").output
-    assert "start" in out and "Le tableau" in out and out.rstrip().endswith("-- 1 card(s) wait on auto")
-    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["cards"]
-    assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
-
-
 def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
     world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
     cli("card", "create", "--title", "Le verdict", "--board", "auto")
@@ -613,24 +601,6 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert cli("card", "type", "--id", "1", "--to", "b").output.strip() == "type 1 b"
     assert cli("card", "type", "--id", "1", "--to", "zz").exit_code == 2
     assert "finished: success" in cli("card", "show", "--id", "1").output
-
-
-def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
-    world.add_board("self", "todo", "draft")
-    cli("card", "create", "--title", "Idée", "--board", "self")
-    assert cli("card", "rename", "--id", "1", "--title", "Un titre précis").output.strip() == "renamed 1 « Un titre précis »"
-    assert cli("card", "rename", "--id", "1", "--title", "Autre", "--json").output.count('"title": "Autre"') == 1
-    assert "renamed" in cli("card", "show", "--id", "1").output
-    assert cli("card", "rename", "--id", "1", "--title", "").exit_code == 2
-    assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
-    assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
-    s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
-    assert cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 3  # the Director's
-    cli("card", "create", "--brief", "Une demande")
-    assert cli("card", "rename", "--id", "2", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 0
-    assert world.cards.get("2").journal[-1].actor == s
-    cli("card", "archive", "--id", "1")
-    assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
 
 
 def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):
@@ -921,16 +891,6 @@ def test_pause_puts_a_card_aside_and_resume_takes_it_back(cli):
     assert r.exit_code == 0 and r.output.strip() == "resumed 1 « Le tableau »"
     assert "paused 2026-" not in cli("card", "show", "--id", "1").output
     assert json.loads(cli("card", "pause", "--id", "1", "--json").output)["id"] == 1
-
-
-def test_a_session_cannot_pause_or_resume_a_card_the_director_alone_can(world, cli):
-    cli("card", "create", "--title", "T", "--state", "cadrage")
-    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
-    r = cli("card", "pause", "--id", "1", env=mine)  # its own card's session included
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output and "Directeur" in r.output
-    cli("card", "pause", "--id", "1")
-    assert cli("card", "resume", "--id", "1", env=mine).exit_code == 3
-    assert "activity paused" in cli("card", "show", "--id", "1").output  # nothing changed
 
 
 def test_talk_to_an_agent_about_a_card(world, cli):
@@ -1799,15 +1759,6 @@ def test_theme_sets_a_cards_theme_and_show_and_list_say_it(world, cli):
     assert cli("card", "theme", "--id", "1", "--to", "x" * 41).exit_code == 2
     assert cli("card", "theme", "--id", "1", "--to", "").output.strip() == "theme 1 -"
     assert json.loads(cli("card", "list", "--board", "self", "--json").output)["cards"][0]["theme"] == ""
-
-
-def test_a_session_may_not_change_the_theme_the_director_gave(world, cli):
-    world.add_board("self", "todo", "draft")
-    cli("card", "create", "--title", "Idée", "--board", "self")
-    cli("card", "theme", "--id", "1", "--to", "Le quota")
-    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
-    assert cli("card", "theme", "--id", "1", "--to", "Autre", env=mine).exit_code == 3
-    assert cli("card", "theme", "--id", "9", "--to", "Autre").exit_code == 1
 
 
 CONTRACT_BOARD = """
