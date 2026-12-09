@@ -293,6 +293,7 @@ PROVED_ELSEWHERE: dict[tuple[str, str], str] = {
     ("GET", "/runners/{id}/files/{key:path}"): "test_runners_door.py and test_hub_http.py",
 }
 
+
 def uncontracted(verbs, cases, elsewhere):
     """The routes with no case that no other test proves."""
     return sorted(v for v in verbs if v not in cases and v not in elsewhere)
