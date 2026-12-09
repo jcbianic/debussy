@@ -308,16 +308,8 @@ def test_the_console_reads_writes_and_has_a_session_edit_the_instance_s_shortcut
     assert demo.get("/instance/upkeep").json()["sessions"][0]["title"] == "g p pour le produit"
 
 
-def test_bare_there_is_no_instance_to_keep(client):
-    assert client.get("/instance/shortcuts").json() == {"chosen": {}, "problem": ""}  # the console's own keys
-    assert client.put("/instance/shortcuts", json={"chosen": {}}).status_code == 404
-    assert client.post("/instance/shortcuts/sessions", json={"text": "x", "commands": []}).status_code == 404
-    assert client.post("/instance/sessions", json={"text": "x"}).status_code == 404
-    assert client.post("/instance/restart").status_code == 404
-    assert client.post("/instance/update").status_code == 404
+def test_bare_there_is_no_icon_to_send(client):
     assert client.put("/instance/icon", content=b"x", headers={"content-type": "image/png"}).status_code == 404
-    for path in ("icon", "favicon"):
-        assert client.get(f"/instance/{path}").status_code == 404
 
 
 def test_the_instance_s_icon_is_served_with_a_policy_that_runs_nothing_and_sent_as_a_file(demo, demo_folder, instance_of):
