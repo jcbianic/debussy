@@ -531,6 +531,32 @@ when = { children = "ended" }
 id = "closed"
 end = "failure"
 """,
+    # a type `work` held by `card-handler`, framing and nothing else: the caller adds the artifacts it needs in `extra`
+    "bare": """[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+""",
+    # the same, framing then done (success)
+    "work": """[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+""",
     # two states, the first free to leave for the second, a steward, and no type: the caller adds the types it needs in `extra`
     "two": """[board]
 name = "Deux"

@@ -10,14 +10,7 @@ from debussy.card import journal as j
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
-BOARD = """
-[board]
-name = "Auto"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
+ARTIFACTS = """
 [[types.artifacts]]
 id = "notes"
 label = "Les notes"
@@ -37,14 +30,6 @@ id = "screens"
 label = "Les écrans"
 form = "captures"
 axes = { device = ["mobile"] }
-
-[[states]]
-id = "framing"
-label = "Cadrage"
-
-[[states]]
-id = "done"
-end = "success"
 """
 
 HANDLER = Caller("session", "id-0001")
@@ -59,7 +44,7 @@ def kind_of(fn):
 
 @pytest.fixture
 def card(world, tmp_path):
-    world.define("self", BOARD)
+    world.board("work", "self", extra=ARTIFACTS)
     world.cards.create(NewCard(title="Le tri", board="self"))
     shots = {}
     for side in ("before", "after"):
