@@ -1,4 +1,4 @@
-# ADR 0118 — La remise entre équipes : un destinataire sur l'entrée, une carte née chez lui, une version figée
+# ADR 0119 — La remise entre équipes : un destinataire sur l'entrée, une carte née chez lui, une version figée
 
 **Statut** : proposé (2026-12-08), carte 424 de l'instance medicis. Architecte : Farrenc. Construit en six tickets (T1 à T6).
 

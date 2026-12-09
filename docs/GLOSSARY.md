@@ -812,11 +812,11 @@ _Avoid_: Entry (a gate's), item, ticket, issue (GitHub's)
 
 **Handoff**:
 The passage of a feature from one team to the next in hub mode: a dependency of the plan, crossed when a Director arms the next card, which
-carries the dossier the sending team deposited before its gate. Never a state or a mechanism of its own (ADR 0118). French: *remise*.
+carries the dossier the sending team deposited before its gate. Never a state or a mechanism of its own (ADR 0119). French: *remise*.
 _Avoid_: Passation (the word of a steward's relief), handover
 
 **Addressee**:
-The Director an intake names, optional: the card armed from it is born in his name and runs at his runner, whoever arms it (ADR 0118).
+The Director an intake names, optional: the card armed from it is born in his name and runs at his runner, whoever arms it (ADR 0119).
 French: *destinataire*.
 _Avoid_: Assignee, owner, recipient
 
