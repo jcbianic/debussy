@@ -389,3 +389,55 @@ def test_a_kit_that_is_not_isolated_is_given_none_of_the_isolation(wired):
     (wired.tmp / "claude-dir" / "settings.json").write_text(json.dumps({"hooks": HOOKS}))
     runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir")  # type: ignore[arg-type]
     assert runner.translate(Kit(agent="lead", context="x", folders={"a": PlaceKey("local:a")})) == []
+
+
+# ---- whole plugins (card 427): a `--plugin-dir` each, the pinned folder itself
+
+
+def plugin_dirs(args: list[str]) -> list[str]:
+    return [args[i + 1] for i, a in enumerate(args) if a == "--plugin-dir"]
+
+
+@pytest.fixture
+def folders(tmp_path):
+    """Two plugins' folders and a skill's, as a runner finds them (a root of the runner, `here`)."""
+    for n in ("impeccable", "second"):
+        (tmp_path / "pinned" / n / ".claude-plugin").mkdir(parents=True)
+        (tmp_path / "pinned" / n / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": n}))
+    (tmp_path / "skills" / "tdd").mkdir(parents=True)
+    (tmp_path / "skills" / "tdd" / "SKILL.md").write_text("---\nname: tdd\n---\n")
+    return tmp_path
+
+
+def plugged(folders: Path) -> Kit:
+    return Kit(
+        agent="lead",
+        isolated=True,
+        folders={"tdd": PlaceKey("here:skills/tdd")},
+        plugins={n: PlaceKey(f"here:pinned/{n}") for n in ("impeccable", "second")},
+    )
+
+
+@pytest.mark.proves("427:C5")
+def test_an_isolated_kit_with_two_plugins_passes_a_plugin_dir_each_after_the_debussy_plugin(wired, folders):
+    runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir", roots={"here": folders})  # type: ignore[arg-type]
+    dirs = plugin_dirs(runner.translate(plugged(folders)))
+    assert [Path(d).name for d in dirs[1:]] == ["impeccable", "second"]
+    assert (Path(dirs[0]) / "skills" / "tdd").is_dir() and Path(dirs[0]).parent == wired.logs.parent / "skills" / "plugins"
+
+
+def test_a_kit_with_a_plugin_and_no_skill_passes_the_plugin_alone(wired, folders):
+    runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir", roots={"here": folders})  # type: ignore[arg-type]
+    kit = plugged(folders).model_copy(update={"folders": {}})
+    assert [Path(d).name for d in plugin_dirs(runner.translate(kit))] == ["impeccable", "second"]
+
+
+def test_a_plugin_is_passed_at_its_pinned_folder_never_copied(wired, folders):
+    runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir", roots={"here": folders})  # type: ignore[arg-type]
+    assert plugin_dirs(runner.translate(plugged(folders)))[1] == str(folders / "pinned" / "impeccable")
+
+
+def test_a_kit_with_a_plugin_asks_the_stream_for_its_hook_events(wired, folders):
+    runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir", roots={"here": folders})  # type: ignore[arg-type]
+    assert "--include-hook-events" in runner.translate(plugged(folders))
+    assert "--include-hook-events" not in runner.translate(plugged(folders).model_copy(update={"plugins": {}}))

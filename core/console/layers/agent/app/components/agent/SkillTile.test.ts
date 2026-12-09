@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { LibrarySkill } from "../../utils/agentSkills.ts";
 import SkillTile from "./SkillTile.vue";
 
-const skill = { name: "tdd", description: "Test first", source: "acme/s", path: "tdd", folder: "dev", state: "pulled", version: "abc1234", update: "", origin: "", agents: [], installed: false } as LibrarySkill;
+const skill = { name: "tdd", description: "Test first", source: "acme/s", path: "tdd", folder: "dev", state: "pulled", version: "abc1234", update: "", origin: "", agents: [], installed: false, form: "skill", brings: {} } as LibrarySkill;
 
 test("a tile says its name, description, source with folder, and state", async () => {
   const { find } = await mount(SkillTile, { name: "tdd", skill, folder: "dev" });
@@ -48,4 +48,15 @@ test("data-tone follows the tone", async () => {
   assert.equal(find("[data-test=skill-tile]")!.getAttribute("data-tone"), "warn");
   await set({ tone: undefined });
   assert.equal(find("[data-test=skill-tile]")!.hasAttribute("data-tone"), false);
+});
+
+const plugin = { ...skill, name: "impeccable", form: "plugin", brings: { skills: 1, hooks: 3, agents: 5 } } as LibrarySkill;
+
+test("427:C2 a plugin's tile carries its pill and says what it brings, a skill's tile neither", async () => {
+  const on = await mount(SkillTile, { name: "impeccable", skill: plugin });
+  assert.match(on.find("[data-test=skill-tile-plugin]")!.textContent!, /plugin/);
+  assert.match(on.find("[data-test=skill-tile-brings]")!.textContent!, /1 skill, 3 hooks, 5 agents/);
+  const off = await mount(SkillTile, { name: "tdd", skill });
+  assert.equal(off.find("[data-test=skill-tile-plugin]"), null);
+  assert.equal(off.find("[data-test=skill-tile-brings]"), null);
 });

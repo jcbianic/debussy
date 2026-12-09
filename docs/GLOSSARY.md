@@ -312,7 +312,11 @@ _Avoid_: Runtime, provider, engine
 
 **Connector**:
 An MCP server the instance defines and an agent may be given (ADR 0098). French: *connecteur*.
-_Avoid_: Plugin, tool
+_Avoid_: tool
+
+**Plugin**:
+A Claude Code plugin (a folder with `.claude-plugin/plugin.json`), pinned whole at a commit and installed on an agent like a skill (ADR 0093). French: *plugin*.
+_Avoid_: Extension, brick, layer, module (none of these is a Debussy plugin)
 
 **Hook**:
 A guard the instance defines in `hooks.toml` and an agent names, never defines; its runs are given it (ADR 0118). French: *hook*.

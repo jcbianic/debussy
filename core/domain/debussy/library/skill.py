@@ -88,8 +88,10 @@ def skills_of(text: str) -> list[str]:
 
 
 def bare(name: str) -> str:
-    """A skill's name as the catalogue says it: Claude Code calls an installed one `debussy:<name>`, after the plugin that holds it."""
-    return name.removeprefix("debussy:")
+    """A skill's name as the catalogue says it: Claude Code calls an installed one `<plugin>:<name>`, after the plugin that holds it. A
+    skill of the plugin `debussy` is the skill itself; a skill of another plugin counts for that plugin, installed whole (card 427)."""
+    plugin, sep, skill = name.partition(":")
+    return skill if plugin == "debussy" else plugin if sep else name
 
 
 def funnel(ref: str, lines: list[Line], held: Collection[str], called: Collection[str] | None = None) -> tuple[int, int, int | None]:
@@ -159,6 +161,12 @@ class LibrarySkill(View):
     origin: str = ""
     agents: list[str] = []
     installed: bool = False  # on the agent the catalogue was read for
+    form: Literal["skill", "plugin"] = (
+        "skill"  # a plugin is pinned whole (card 427): its `path` is its folder, its `brings` what it carries
+    )
+    brings: dict[
+        str, int
+    ] = {}  # a plugin's components by kind (`skills`, `hooks`, `agents`, `commands`, `servers`, `others`), the non-zero ones
 
 
 class SkillDetail(View):

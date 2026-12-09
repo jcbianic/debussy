@@ -12,7 +12,7 @@ const usage = [
 ] as SkillUsage[];
 const catalogue = [
   { name: "tdd", description: "Test first", source: "acme/s", path: "tdd", folder: "", state: "pulled", version: "abc1234", update: "", origin: "", agents: ["lead"], installed: true },
-  { name: "review", description: "Review a diff", source: "acme/s", path: "review", folder: "", state: "library", version: "", update: "", origin: "", agents: [], installed: false },
+  { name: "review", description: "Review a diff", source: "acme/s", path: "review", folder: "", state: "library", version: "", update: "", origin: "", agents: [], installed: false, form: "skill", brings: {} },
 ] as LibrarySkill[];
 const props = { usage, catalogue, detail: null, open: "" };
 const names = (root: Element | null) => [...root!.querySelectorAll("[data-test=skill-tile]")].map((c) => c.querySelector(".agent-skill-name")!.textContent!.trim());

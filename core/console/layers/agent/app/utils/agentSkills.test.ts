@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import {
   agentSkillTiles, agentSkillGroups, agentSkillSources, candidatesMatching, skillAgents, skillBody, skillCandidates, skillHolders, skillPath, skillState, skillUncallable, skillUpdate, skillUpdates, skillUse, skillsFiltered,
   skillMatch, skillsGrouped, skillsHeld, skillsLibraryRows, skillsOffered, skillsTally, sourceMatch, sourcesTally, toNewSkill, type LibrarySkill, type SkillSource,
+  skillBrings,
 } from "./agentSkills.ts";
 import type { AgentListing } from "./assignments.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
-  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, form: "skill", brings: {}, ...more }) as LibrarySkill;
 
 const LISTING = { agents: [
   { id: "lead", name: "Lea", shown: "Lea", title: "Cheffe", description: "Mène.", department: "Direction", face: "lead.png" }, { id: "dev", name: "Dora", shown: "Dora", title: "", description: "", department: "Atelier", face: "" },
@@ -317,4 +318,12 @@ test("a term opens nothing by itself in the sections' data: it narrows them as t
   const catalogue = [{ name: "a", description: "justesse", source: "x/s", state: "library", folder: "", path: "a" }, { name: "c", description: "", source: "y/t", state: "library", folder: "", path: "c" }] as LibrarySkill[];
   const sources = [{ source: "x/s" }, { source: "y/t" }] as SkillSource[];
   assert.deepEqual(skillsGrouped(catalogue, sources, "JUSTESSE", "all").map((s) => s.source), ["x/s"]);
+});
+
+test("427:C2 la ligne d'un plugin dit « 1 skill, 3 hooks, 5 agents » et celle d'un skill reste vide", () => {
+  const plugin = skill("impeccable", "pulled", { form: "plugin", brings: { skills: 1, hooks: 3, agents: 5 } });
+  assert.equal(skillBrings(plugin, FR_TONGUE), "1 skill, 3 hooks, 5 agents");
+  assert.equal(skillBrings(plugin, tongueOf("en")), "1 skill, 3 hooks, 5 agents");
+  assert.equal(skillBrings(skill("tdd", "pulled"), FR_TONGUE), "");
+  assert.equal(skillBrings({ form: "plugin", brings: { commands: 2, servers: 1, others: 1 } }, FR_TONGUE), "2 commandes, 1 serveur, 1 autre");
 });

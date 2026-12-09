@@ -7,7 +7,7 @@ import type { AgentListing } from "../../utils/assignments.ts";
 import SkillsCatalogue from "./SkillsCatalogue.vue";
 
 const skill = (name: string, state: LibrarySkill["state"], more: Partial<LibrarySkill> = {}) =>
-  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, ...more }) as LibrarySkill;
+  ({ name, description: `${name} skill`, source: "acme/s", path: name, folder: "", state, version: "", update: "", origin: "", agents: [], installed: false, form: "skill", brings: {}, ...more }) as LibrarySkill;
 const catalogue = [
   skill("mine", "own", { source: "skills/" }),
   skill("tdd", "pulled", { version: "abc1234", update: "def5678", agents: ["lead"] }),

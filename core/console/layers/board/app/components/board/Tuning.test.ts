@@ -39,12 +39,12 @@ test("353:C3 open, a model is pressed and a click on another says it; a choice h
 });
 
 test("353:C4 a harness that holds no model locks the two others and warns of what it does not hold; the card is posted all the same", async () => {
-  const { find, set, emitted } = await mount(Tuning, props({ shown: shown({ harness: "vibe", model: "", effort: "", count: 1, locked: true, origin: { harness: "chosen", model: "harness", effort: "harness" } }), unheld: [{ kind: "pattern", name: "Bash(rm *)" }, { kind: "connector", name: "github" }, { kind: "relief", name: "" }] }));
+  const { find, set, emitted } = await mount(Tuning, props({ shown: shown({ harness: "vibe", model: "", effort: "", count: 1, locked: true, origin: { harness: "chosen", model: "harness", effort: "harness" } }), unheld: [{ kind: "pattern", name: "Bash(rm *)" }, { kind: "connector", name: "github" }, { kind: "plugin", name: "impeccable" }, { kind: "relief", name: "" }] }));
   (find("[aria-expanded]") as HTMLElement).click();
   await set({});
   assert.equal(find("[data-test=board-tuning-model]"), null);
   assert.match(text(find("[data-test=board-tuning-lock]"))!, /Modèle et effort : défauts de Mistral Vibe/);
-  assert.match(text(find("[data-test=board-tuning-unheld]"))!, /Mistral Vibe ne tiendra pas.*l'interdit Bash\(rm \*\).*le connecteur github.*la relève au seuil de contexte.*La carte se pose quand même/);
+  assert.match(text(find("[data-test=board-tuning-unheld]"))!, /Mistral Vibe ne tiendra pas.*l'interdit Bash\(rm \*\).*le connecteur github.*le plugin impeccable.*la relève au seuil de contexte.*La carte se pose quand même/);
   assert.equal(text(find("[data-test=board-tuning-summary]")), "Mistral Vibe · défauts de Mistral Vibe — 1 choisi pour cette carte");
   (find("[data-test=board-tuning-harness] button:first-child") as HTMLElement).click();
   assert.deepEqual(emitted.pick, [["harness", "claude"]]);

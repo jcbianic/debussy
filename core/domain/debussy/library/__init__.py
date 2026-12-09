@@ -14,7 +14,7 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
                                     `.list()`, `.write(word, name, face, personality, caller)`, `.rename`, `.drop`, `.cast(agent, word, caller)`, `.offered()`, `.pull(words, caller,
                                     version=)`, `.updates()`, `.upstream(word)`, `.replace`, `.keep`, `.stamp()`; the ports `names` and `files` come from `build.py`
     Upstream.skills; LibrarySkill, SkillDetail, SkillNeed, SkillSource    the catalogue of the skills (`skills.py`, `skill.py`): `.sources()`, `.add`, `.remove`, `.update`,
-                                    `.catalogue(id)`, `.show`, `.pull`, `.upgrade`, `.drop`, `.own`, `.unlock`, `.write`, `.edit`, and for an agent `.director`, `.unpulled`,
+                                    `.catalogue(id)`, `.show`, `.pull`, `.upgrade`, `.drop`, `.own`, `.unlock`, `.write`, `.edit`, `.pin_plugin(source, folder, caller)` (a folder of a source pinned whole as a plugin, card 427), and for an agent `.director`, `.unpulled`,
                                     `.installable`, `.needs`, `.pin`, `.locked`, `.folders`; the port `holders` comes from `build.py` (`inverted`: from the skills each agent installs)
     Avatars.kind; .FOLDER; .SUFFIXES    the kind `avatar` on the upstream (what a persona pulled brings its avatar by), where an instance keeps them, the suffixes of an image
     parse_source, Line, FILE, SHORT    the words of a source and of a line pulled
@@ -22,6 +22,7 @@ source, a line of the lockfile and the kinds of item an owner declares; it hides
 `avatars.py`: the images an instance pulls from a library (ADR 0088).
 `skill.py`: the words of a skill of the catalogue, and its views (pure).
 `skills.py`: the catalogue of the skills: the libraries plugged in, the skills pulled from them or the instance's own (ADR 0077, ADR 0116).
+`plugin.py`: what a pinned Claude Code plugin says of itself (its manifest) and what it brings, read from its folder (card 427).
 `persona.py`: the words of a persona and its views (pure).
 `personas.py`: who plays each agent of the instance and the persona files it pulls (ADR 0096), `cast.toml` and `personas/`.
 `model.py`: the words of what an instance pulls from a repository, and the file that says it (pure; the upstream reads and

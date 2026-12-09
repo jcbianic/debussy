@@ -9,14 +9,14 @@ in. What the catalogue holds is the fonds' (`Upstream.skills`); this reads and w
                                     instance has not pulled is pulled first. NOT_FOUND (NO_SKILL) naming those no library holds, before anything is
                                     written. In the same write `Skill` joins the `allowed_tools` the file writes, unless the agent or `denied` forbids it
     .uninstall(id, names, caller)   skills taken off an agent's file; NOT_FOUND (NOT_INSTALLED) for one it does not install
-    .isolation(role, cwd)           what keeps a session of `role` to its own skills (`Isolation`): the folder of each skill installed on it, and what the
+    .isolation(role, cwd)           what keeps a session of `role` to its own skills (`Isolation`): the folder of each skill installed on it, each plugin at its pinned folder, and what the
                                     repository's `CLAUDE.md` files say, given back as text, written nowhere"""
 
 from __future__ import annotations
 
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -34,9 +34,11 @@ from debussy.library import Upstream, skills_of
 class Isolation:
     """What keeps a session to its own skills: `folders`, each skill installed on the agent at its folder, and `context`, the text of
     the repository's instructions given back ('' for none); `missing`, the skills installed that have no folder (neither the
-    instance's nor pinned, or pinned and gone), which the session goes without."""
+    instance's nor pinned, or pinned and gone), which the session goes without. `plugins`: the plugins installed on it, each at its pinned
+    folder, passed whole."""
 
     folders: dict[str, str]
+    plugins: dict[str, str] = field(default_factory=dict)
     context: str = ""
     missing: tuple[str, ...] = ()
 
@@ -73,9 +75,9 @@ class Installed:
 
     def isolation(self, role: Agent, cwd: str) -> Isolation:
         """Read at every launch; a skill pulled and not on this machine yet is downloaded, and left out when it cannot be."""
-        folders, missing = self._skills.folders(role.skills or ())
+        folders, plugins, missing = self._skills.folders(role.skills or ())
         text = context.gathered(Path(cwd or (self._agents.parent if self._agents else ".")))
-        return Isolation(folders, text, tuple(missing))
+        return Isolation(folders, plugins, text, tuple(missing))
 
     def _text(self, id: str, drafted: bool = False) -> str:
         path = self._w.at(self._agents) if drafted and self._agents is not None else self._agents

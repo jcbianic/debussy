@@ -4,6 +4,10 @@
 Code; no harness-adapter layer »). **Amende** l'ADR 0013 D10 (un adaptateur d'`AgentRunner` par harnais), l'ADR 0066 (l'isolation des
 skills se dit par harnais) et, au ticket 4 de la carte 101, l'ADR 0020 (le compte d'un harnais).
 
+**Amendé par la carte 427** : `unheld` gagne `plugin`, que Vibe ne tient pas. Installer un plugin sur un agent dont le
+harnais ne le tient pas est refusé (`UNHELD`, le message nomme le trait). Le changement de harnais et le Réglage le disent
+comme les connecteurs. Le format d'un plugin est celui de Claude Code, et la Library le lit : c'est une dette, comme D4.
+
 ## Le contexte
 
 L'ADR 0009 couplait la Guildery à Claude Code et refusait toute couche d'abstraction : une migration serait une réécriture des scripts.

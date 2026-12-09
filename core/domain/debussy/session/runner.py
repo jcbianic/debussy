@@ -39,7 +39,7 @@ class Traits:
     person calls its CLI. `own_id`: it gives a session an id of its own, which a resume goes by (ADR 0090, D6). `models`: its models and
     efforts are the ones Debussy names (the instance's default model, those an agent's settings offer). `holds_birth`: a resume keeps
     the system prompt of the session's birth. `unheld`: what a Kit declares that it does not hold (D7), among `pattern` (a denied tool
-    with an argument), `connector` (the MCP servers, which it reads nothing of either), `hook` (the hooks of an agent, ADR 0118) and `relief` (it reads no context fill)."""
+    with an argument), `connector` (the MCP servers, which it reads nothing of either), `hook` (the hooks of an agent, ADR 0118), `plugin` (the plugins of a Kit) and `relief` (it reads no context fill)."""
 
     harness: str
     name: str
@@ -80,6 +80,7 @@ class Launch:
         keys = [("cwd", self.cwd)]
         keys += [("fichier joint", k) for _, files in self.told for k in files]
         keys += [(f"skill {n}", k) for n, k in (self.kit.folders if self.kit else {}).items()]
+        keys += [(f"plugin {n}", k) for n, k in (self.kit.plugins if self.kit else {}).items()]
         for what, k in keys:
             if not well_formed(k):
                 raise invalid("PLACE", f"{what} {k!r} : une clé de lieu (`racine:relatif`) est attendue, jamais un chemin absolu")

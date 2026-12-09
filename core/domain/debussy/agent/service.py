@@ -915,6 +915,7 @@ class Assignments:
         if req.instructions is not None and hashlib.sha256(raw).hexdigest() != req.fingerprint:
             raise refused("CHANGED", f"{AGENTS}/{id}.toml a changé depuis que vous l'avez ouvert : rien n'a été écrit")
         keys, dropped = self._settings(id, req)
+        self._plugins_held(id, req)
         keys.update({k: getattr(req, k) for k in ("title", "description") if k in sets})
         keys.update(self._mcp_key(id, raw, req))
         keys.update(self._hooks_key(id, raw, req))
@@ -943,6 +944,19 @@ class Assignments:
             skills=skills,
             uncallable=uncallable,
         )
+
+    def _plugins_held(self, id: str, req: AgentEdit) -> None:
+        """REFUSED (`UNHELD`) when `req` installs a plugin on an agent whose harness, the one `req` switches it to or else its own, does not
+        hold plugins (ADR 0090, D7): nothing is written then. Reads `library.toml`, the lock released."""
+        mine = self._read(id)
+        held = self._runs_on()
+        on = next((h for h in held if h.harness == (req.harness or held[0].harness)), None) if req.harness is not None else self._on(mine)
+        assert on is not None  # a harness the instance does not run is `_settings`'s INVALID, raised before
+        if "plugin" in on.unheld and (named := self._upstream.skills.plugins(req.install)):
+            raise refused(
+                "UNHELD",
+                f"{on.name or on.harness} ne tient pas les plugins (trait « plugin ») : {', '.join(named)} n'est pas installé sur {id}",
+            )
 
     def _mcp_key(self, id: str, raw: bytes, req: AgentEdit) -> dict[str, Callable[[str], list[str] | None] | None]:
         """The key `mcp` `req` writes, none when it leaves it as it is. Refused before anything is written, in this order: INVALID `MCP`
@@ -1059,6 +1073,10 @@ class Assignments:
             raise refused("HARNESS", f"{id} tourne sur {target} : son modèle et son effort restent ceux du harnais")
         return keys, dropped
 
+    def _plugins_of(self, agent: Agent | None) -> list[str]:
+        """The plugins `agent` installs (`Skills.plugins`): one read of `library.toml`, with the lock released."""
+        return self._upstream.skills.plugins(agent.skills or ()) if agent is not None and agent.skills else []
+
     def _missing(self, agent: Agent | None) -> list[str]:
         """The skills `agent` installs that the instance does not hold (`Skills.needs`: not `here`). Read for an agent's page alone,
         with the lock released: a listing, which the console polls, touches no file."""
@@ -1131,7 +1149,9 @@ class Assignments:
                 harness=h.harness,
                 why=h.why,
                 drops=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(mine, k))] if h.harness != on else [],
-                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.unheld, relief)] if h.harness != on else [],
+                unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(mine, h.unheld, relief, self._plugins_of(mine))]
+                if h.harness != on
+                else [],
             )
             for h in self._sessions.harnesses()
         ]
@@ -2009,7 +2029,9 @@ class Assignments:
             effort=laid.effort or "",
             effort_from=origin(laid.effort, asked.effort, agent.effort, "harness"),
             harnesses=[TunedHarness(harness=h.harness, name=h.name, default=h.default, models=h.models, why=h.why) for h in views],
-            unheld=[AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True)],
+            unheld=[
+                AgentUnheld(kind=u.kind, name=u.name) for u in identity.unheld(laid, on.unheld, relief=True, plugins=self._plugins_of(laid))
+            ],
             cleared=[AgentKey(key=k, value=v) for k in ("model", "effort") if (v := getattr(merged, k)) and not getattr(laid, k)],
             agent_file=file is not None,
         )
@@ -2133,7 +2155,14 @@ class Assignments:
             replace(role, skills=None)
             .kit(self._denied, reads, persona)
             .model_copy(
-                update={"isolated": True, "folders": isolation.folders, "context": isolation.context, "mcp": servers, "hooks": hooks}
+                update={
+                    "isolated": True,
+                    "folders": isolation.folders,
+                    "plugins": isolation.plugins,
+                    "context": isolation.context,
+                    "mcp": servers,
+                    "hooks": hooks,
+                }
             )
         )
 

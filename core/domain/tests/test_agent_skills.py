@@ -447,3 +447,10 @@ def test_a_hidden_folder_of_a_repository_is_a_library_and_its_skills_are_offered
     repo.mkdir()
     _, kit = isolated(world, library, repo)
     assert (Path(kit.folders["hid"]) / "SKILL.md").is_file()
+
+
+@pytest.mark.proves("427:C8")
+def test_a_call_of_a_plugin_s_skill_counts_for_the_plugin_installed():
+    from debussy.library import bare
+
+    assert (bare("impeccable:impeccable"), bare("debussy:tdd"), bare("tdd")) == ("impeccable", "tdd", "tdd")

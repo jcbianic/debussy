@@ -409,10 +409,15 @@ class Declared:
     def commit(self, ref: str) -> str:
         return (self.head(ref) or "")[:SHORT]
 
+    def _key(self, line: Line) -> str:
+        """The folder a line is kept in under `pulled/`: its name and commit, and its kind when it is a plugin, whose folder is not the skill's
+        of the same name at the same commit."""
+        return f"{line.name}{'+plugin' if self._kind == 'plugin' else ''}@{line.version[:12]}"
+
     def at(self, line: Line) -> Path | None:
         """The folder of a line at its version in the runtime, downloaded when it is not there; None when it cannot be (no copy of its
         source, its commit gone)."""
-        target = self._pulled / f"{line.name}@{line.version[:12]}"
+        target = self._pulled / self._key(line)
         if target.is_dir():
             return target
         copy = self.copy(line.source)
@@ -432,7 +437,7 @@ class Declared:
     def local(self, line: Line, file: str) -> bytes | None:
         """A file of a line's folder read where it already is, never downloaded: its kept folder in the runtime, else the source's copy at
         the line's version. None when neither says it (no copy, a commit that copy lacks, no such file, one over 64 KiB)."""
-        kept = self._pulled / f"{line.name}@{line.version[:12]}" / file
+        kept = self._pulled / self._key(line) / file
         try:
             if kept.is_file():
                 return kept.read_bytes() if kept.stat().st_size <= LOCAL_LIMIT else None
@@ -442,7 +447,7 @@ class Declared:
             return None
 
     def shown(self, line: Line) -> Path | None:
-        kept = self._pulled / f"{line.name}@{line.version[:12]}"
+        kept = self._pulled / self._key(line)
         if kept.is_dir():
             return kept
         here = self.copy(line.source) / line.path

@@ -262,6 +262,7 @@
         "pattern": "l'interdit",
         "connector": "le connecteur",
         "hook": "le hook",
+        "plugin": "le plugin",
         "relief": "la relève au seuil de contexte"
       },
       "status": {
@@ -499,7 +500,18 @@
       "clear": "Effacer",
       "retry": "Réessayer",
       "openLibrary": "Ouvrir dans la Bibliothèque",
-      "calledFull": "appelé {n} fois sans être installé"
+      "calledFull": "appelé {n} fois sans être installé",
+      "brings": {
+        "skills": "{n} skill | {n} skills",
+        "hooks": "{n} hook | {n} hooks",
+        "agents": "{n} agent | {n} agents",
+        "commands": "{n} commande | {n} commandes",
+        "servers": "{n} serveur | {n} serveurs",
+        "others": "{n} autre | {n} autres"
+      },
+      "form": {
+        "plugin": "plugin"
+      }
     },
     "libraryAvatars": {
       "count": "{n} avatar | {n} avatars",

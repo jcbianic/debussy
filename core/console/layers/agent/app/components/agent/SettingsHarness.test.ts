@@ -7,7 +7,7 @@ import SettingsHarness from "./SettingsHarness.vue";
 type Harness = AgentDetail["harnesses"][number];
 const agent = (o: Partial<AgentView> = {}): AgentView => ({ id: "lead", shown: "Léa", harness: "claude", ...o }) as AgentView;
 const claude: Harness = { harness: "claude", why: "", drops: [], unheld: [] };
-const vibe = (o: Partial<Harness> = {}): Harness => ({ harness: "vibe", why: "", drops: [{ key: "model", value: "opus" }, { key: "effort", value: "xhigh" }], unheld: [{ kind: "pattern", name: "Bash(rm *)" }, { kind: "connector", name: "github" }, { kind: "connector", name: "linear" }, { kind: "relief", name: "" }], ...o });
+const vibe = (o: Partial<Harness> = {}): Harness => ({ harness: "vibe", why: "", drops: [{ key: "model", value: "opus" }, { key: "effort", value: "xhigh" }], unheld: [{ kind: "pattern", name: "Bash(rm *)" }, { kind: "connector", name: "github" }, { kind: "connector", name: "linear" }, { kind: "plugin", name: "impeccable" }, { kind: "relief", name: "" }], ...o });
 const props = (o: Record<string, unknown> = {}) => ({ agent: agent(), harnesses: [claude, vibe()], busy: false, refused: "", dropped: [], ...o });
 const buttons = (el: Element | null) => [...el!.querySelectorAll<HTMLButtonElement>("[data-test=agent-harness] button")];
 
@@ -47,6 +47,7 @@ test("clicking the other harness opens the confirmation, with what is dropped an
   assert.match(box.textContent!, /Bash\(rm \*\)/);
   assert.match(box.textContent!, /github/);
   assert.match(box.textContent!, /linear/);
+  assert.match(box.textContent!, /le plugin\s*impeccable/);
   assert.match(box.textContent!, /seuil/);
   assert.equal(document.activeElement, find("[data-test=agent-harness-go]"));
 });
