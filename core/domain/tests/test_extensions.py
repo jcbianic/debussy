@@ -137,6 +137,6 @@ def test_an_extension_s_folder_is_made_under_extensions_and_refuses_a_name_outsi
     assert extension.folder(tmp_path, "usage") == tmp_path / "extensions" / "usage"
     assert (tmp_path / "extensions" / "usage").is_dir()
     for bad in ("../x", "X", "a/b", ""):
-        with pytest.raises(ValueError, match="nom d.une extension"):
+        with pytest.raises(ValueError, match=r"le nom d.une extension"):
             extension.folder(tmp_path, bad)
     assert not (tmp_path.parent / "x").exists()
