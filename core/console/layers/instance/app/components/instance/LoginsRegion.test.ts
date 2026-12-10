@@ -9,9 +9,9 @@ startEach(import.meta.url);
 
 const logins = (manages: boolean) => ({
   logins: [
-    { login: "jc", name: "Jean-Claude", state: "active" },
-    { login: "bob", name: "Bob", state: "invited" },
-    { login: "eve", name: "Eve", state: "revoked" },
+    { login: "jc", name: "Jean-Claude", state: "active", last: true },
+    { login: "bob", name: "Bob", state: "invited", last: false },
+    { login: "eve", name: "Eve", state: "revoked", last: false },
   ],
   manages,
   you: "jc",
@@ -99,8 +99,8 @@ test("449:C6 away from the hub's machine there is no form and no « Nouveau lien
   assert.equal(find("[data-test=logins-renew]"), null);
 });
 
-const after = (bob: string) => ({ ...logins(true), logins: logins(true).logins.map((l) => (l.login === "bob" ? { ...l, state: bob } : l)) });
-const activeBob = () => ({ ...logins(true), logins: logins(true).logins.map((l) => (l.login === "bob" ? { ...l, state: "active" } : l)) });
+const after = (bob: string) => ({ ...logins(true), logins: logins(true).logins.map((l) => (l.login === "bob" ? { ...l, state: bob, last: bob === "active" } : { ...l, last: l.login === "jc" && bob !== "active" })) });
+const activeBob = () => ({ ...logins(true), logins: logins(true).logins.map((l) => (l.login === "bob" ? { ...l, state: "active" } : { ...l, last: false })) });
 
 test("449:C3 revoking asks first, then posts and shows the login revoked", async () => {
   gateway.on("GET /api/director/logins", activeBob());

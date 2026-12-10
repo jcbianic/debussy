@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { invitationLink, invitedAlready, isLoopback } from "./instanceLogins.ts";
 
 const logins = [
-  { login: "jc", name: "Jean-Claude", state: "active" as const },
-  { login: "bob", name: "Bob", state: "invited" as const },
-  { login: "eve", name: "Eve", state: "revoked" as const },
+  { login: "jc", name: "Jean-Claude", state: "active" as const, last: true },
+  { login: "bob", name: "Bob", state: "invited" as const, last: false },
+  { login: "eve", name: "Eve", state: "revoked" as const, last: false },
 ];
 
 test("449:C2 the link is the page's origin, /welcome and the secret in the fragment", () => {

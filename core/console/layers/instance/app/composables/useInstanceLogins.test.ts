@@ -8,8 +8,8 @@ startEach(import.meta.url);
 
 const logins = {
   logins: [
-    { login: "jc", name: "Jean-Claude", state: "active" },
-    { login: "bob", name: "Bob", state: "invited" },
+    { login: "jc", name: "Jean-Claude", state: "active", last: true },
+    { login: "bob", name: "Bob", state: "invited", last: false },
   ],
   manages: true,
   you: "jc",
