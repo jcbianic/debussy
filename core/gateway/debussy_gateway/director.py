@@ -311,6 +311,7 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
     def logins(request: Request) -> Logins:
         """The logins and their state, as `debussy director list` gives them, whoever the badge: the console reads them to draw the region."""
         you = _who(request, directors) if directors else None
-        return Logins(logins=directors.logins() if directors else [], manages=bool(directors) and at_hub(request), you=you or "")
+        lines = [LoginLine.model_validate(x) for x in directors.logins()] if directors else []
+        return Logins(logins=lines, manages=bool(directors) and at_hub(request), you=you or "")
 
     return r
