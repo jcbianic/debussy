@@ -6162,6 +6162,26 @@ test("a card that deposited a stack of three pull requests opens on the last, an
   await page.locator("[data-test=card-diff-seen][aria-checked=true]").first().waitFor();
 });
 
+test("442:C2 a card armed from a pull request says it in its header, and its title is the pull request's", EACH, async () => {
+  writeFileSync(join(instance, "boards", "reprise.toml"),
+    '[board]\nname = "Reprise"\n[[repositories]]\nid = "reprise"\nrepository = "acme/reprise"\ndefault = true\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  for (let i = 0; i < 150 && !(await gateway("/boards/reprise")).ok; i++) await new Promise((r) => setTimeout(r, 200));
+  const url = "https://github.com/acme/reprise/pull/7";
+  const file = join(tmp, "runtime", "pulls.json");
+  const named = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  writeFileSync(file, JSON.stringify({ ...named, [url]: { state: "OPEN", title: "Reprendre la pile", head: "equipe/pile", base: "main" } }));
+  const armed = await gateway("/cards/arm", { method: "POST", headers: json, body: JSON.stringify({ board: "reprise", pull: "#7" }) });
+  assert.equal(armed.status, 201);
+  const { id, title } = await armed.json();
+  assert.equal(title, "Reprendre la pile");
+  const [name, value] = cookie.split("=");
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  await page.goto(`${BASE}/cards/${id}`);
+  await hydrated();
+  assert.equal(await page.locator("[data-test=card-pull]").innerText(), "PR acme/reprise#7");
+  assert.equal(await page.locator("[data-test=card-pull]").getAttribute("href"), url);
+});
+
 test("from the rail of a board of two repositories, the clone's page dates the last fetch, counts the branches and passes from one repository to the other", EACH, async () => {
   const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
   const api = join(aside, "github", "acme", "api.git");   // the second repository, as in « a board of two repositories »

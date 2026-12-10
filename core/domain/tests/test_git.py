@@ -97,10 +97,27 @@ def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tm
     url = "https://github.com/acme/app/pull/12"
     gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
     assert gh.pull(url) == Pull("merged", "Le tableau")
-    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title,headRefName,baseRefName"]
+    assert (tmp_path / "args").read_text().splitlines() == [
+        "pr",
+        "view",
+        url,
+        "--json",
+        "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository",
+    ]
     assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
     assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
     assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
+
+
+def test_gh_says_the_body_the_draft_and_the_fork_of_a_pull_request(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    said = (
+        '{"state": "OPEN", "title": "t", "headRefName": "h", "baseRefName": "b", "number": 12, "url": "' + url + '",'
+        ' "body": "Le contexte.", "author": {"login": "octocat"}, "isDraft": true, "isCrossRepository": true}'
+    )
+    assert Gh(fake_gh(tmp_path, said)).pull(url) == Pull("open", "t", "h", "b", 12, url, "Le contexte.", "octocat", True, True)
+    plain = Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(url)
+    assert plain is not None and (plain.draft, plain.cross, plain.body, plain.author) == (False, False, "", "")
 
 
 def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
@@ -718,7 +735,9 @@ def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_pa
     said = '{"state": "OPEN", "title": "T", "headRefName": "fix/4575-y", "baseRefName": "feature/4569-x"}'
     gh = Gh(fake_gh(tmp_path, said))
     assert gh.pull(PR_URL) == Pull("open", "T", "fix/4575-y", "feature/4569-x")
-    assert (tmp_path / "args").read_text().splitlines()[-1] == "state,title,headRefName,baseRefName"
+    assert (tmp_path / "args").read_text().splitlines()[
+        -1
+    ] == "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"
     (tmp_path / "args").unlink()
     assert (
         (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()

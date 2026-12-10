@@ -106,3 +106,27 @@ refusé à la lecture, pas lu ailleurs. `card issues` et `card arm` ne changent 
 naissance, comme `origin` garde l'issue. C'est la carte d'un apprentissage (*Learning card*), et seulement sur le board `self`
 (`Boards.own`). Une seule carte ouverte par agent : la suivante est refusée `LEARNING`, sur le modèle de `ARMED` ; une carte terminée
 par son board ou archivée n'est plus ouverte.
+
+## Amendement : armer depuis une pull request (carte 442, 2026-12-10)
+
+Une carte naît aussi d'une **pull request qui existe**, au point du processus où elle en est. Une PR ouverte par une autre équipe, une
+autre instance ou à la main entre ainsi dans un board sans recopier son contexte, sans nouvelle branche et sans hub (ADR 0119).
+
+- **Reprendre seulement.** La carte pousse sur la tête de la PR ; on n'empile pas de PR sur elle. Elle garde `owner/name#N` (`cards.pull`,
+  un index partiel comme `cards.issue`), son titre est celui de la PR et son brief est le corps de la PR suivi du brief ajouté. Elle
+  déclare à sa naissance une ligne `branch` (la tête et la base de la PR, dans le dépôt du board) : sa diff montre la PR dès sa naissance,
+  et le handler ne crée pas `card-<n>`. Une naissance de plus sous `Cards.create` (`Pulled`), pas un verbe.
+- **L'adresse** : `42`, `#42` (le dépôt par défaut du board), `owner/name#42` ou l'URL de la PR. Le dépôt est celui d'un dépôt du board,
+  écrit comme le board le déclare.
+- **Les refus.** `PULL` (adresse illisible : INVALID ; PR inconnue de GitHub : NOT_FOUND), `REPOSITORY` (INVALID), puis REFUSED :
+  `FORK` (pousser sur un fork demande des droits que Debussy ne gère pas), `CLOSED`, `MERGED` (rouvrir se fait sur GitHub), `ARMED` (une
+  carte non archivée l'a déjà ; archivée, la PR peut en armer une autre) et `HELD` (une carte ouverte la tient par un artefact `pr` :
+  deux handlers sur une branche se marchent dessus). Une PR en brouillon est armée. `--pull` et `--issue` ensemble sont refusés.
+- **Un état d'entrée par un type de reprise**, pas par une option : le type déclare son chemin (`states = [...]`, `docs/examples/reprise.toml`
+  naît en revue) et ses gates suivantes (`demo`, `pr`). Le core ne change pas et les gates restent cohérentes. Le corps de la PR tient lieu
+  de cadrage.
+- **Des groupes de PR** : un groupe se déclare par labels (et un assigné, un dépôt ; l'état « ouverte » est fixé) à côté des groupes
+  d'issues, pour qu'un board voie les PR qu'une autre équipe lui adresse en posant un label. Ils sont livrés après la reprise par adresse.
+
+Écartés : empiler une PR sur la PR (le besoin est de reprendre) ; une option « état d'entrée » sur l'armement (elle casserait les gates
+et `verdicts()`) ; reprendre une PR de fork ou fermée ; transférer la tenue d'une PR tenue par une autre carte.

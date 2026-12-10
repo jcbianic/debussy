@@ -740,7 +740,8 @@ wanted, a **target** set by hand (ADR 0078). It asks nothing of the pass and sen
 _Avoid_: KPI
 
 **Arm**:
-Creating a card from a GitHub issue, through the same creation as any card (ADR 0029). French: *armer*.
+Creating a card from a GitHub issue, or from a pull request that exists, through the same creation as any card (ADR 0029). A card armed
+from a pull request takes it up: it pushes on its head and opens no other. French: *armer*.
 _Avoid_: Import, sync
 
 **Repository**:
