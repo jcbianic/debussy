@@ -164,10 +164,19 @@ class Directors:
         return None
 
     def revoke(self, login: str) -> None:
+        """Closes a login for good. The last active login is refused (`LAST_LOGIN`), at the terminal as on the console: its badges are
+        closed by resetting it (`invite`), so the seat is never left without a Director."""
         with self._edit() as kept:
             account = kept["logins"].get(login)
             if account is None:
                 raise not_found("LOGIN", f"aucun login {login}")
+            if account["state"] == "active" and not any(
+                a["state"] == "active" for k, a in kept["logins"].items() if k != login
+            ):
+                raise refused(
+                    "LAST_LOGIN",
+                    f"{login} est le dernier login actif : pour fermer ses badges, `debussy director invite {login}` le réinitialise",
+                )
             account.pop("invitation", None)
             account.update(password="", state="revoked", generation=account["generation"] + 1)
 

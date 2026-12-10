@@ -117,6 +117,7 @@ def test_once_a_login_exists_found_is_409_without_comparing_the_key(door, direct
     for key in (directors.key(), "une autre"):
         r = door.post("/director/found", json={"key": key, "login": "bob", "password": PASSWORD})
         assert r.status_code == 409 and r.json()["code"] == "EXISTS" and not r.cookies
+    directors.welcome(directors.invite("bob"), PASSWORD)
     directors.revoke("jc")  # a revoked login counts
     assert door.post("/director/found", json={"key": directors.key(), "login": "bob", "password": PASSWORD}).status_code == 409
 
@@ -170,6 +171,7 @@ def test_once_a_login_exists_it_opens_the_door_and_the_key_no_more(door, directo
 
 def test_a_revoked_login_s_badge_is_refused_at_the_next_request(door, directors):
     directors.found("jc", "JC", PASSWORD)
+    directors.welcome(directors.invite("bob"), PASSWORD)
     door.post("/director", json={"login": "jc", "password": PASSWORD})
     assert door.get("/sessions").status_code == 200
     directors.revoke("jc")  # by the terminal, in another process

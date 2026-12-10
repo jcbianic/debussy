@@ -86,8 +86,26 @@ def test_a_forged_badge_opens_nothing(d, clock, tmp_path):
     assert d.reads(other.opens("jc", PASSWORD)) is None
 
 
-def test_revoking_a_login_closes_its_badges_at_once(d):
+def with_bob(d):
+    """jc founded, and bob active beside them: either one may be revoked, the other stays."""
     d.found("jc", "JC", PASSWORD)
+    d.welcome(d.invite("bob", "Bob"), PASSWORD)
+
+
+def test_the_last_active_login_is_never_revoked(d):
+    d.found("jc", "JC", PASSWORD)
+    d.invite("alice")  # invited, not active: does not count
+    refusal(Kind.REFUSED, "LAST_LOGIN", d.revoke, "jc")
+    assert d.reads(d.opens("jc", PASSWORD)) == "jc"
+    d.revoke("alice")  # an invited login may fall
+    d.welcome(d.invite("bob"), PASSWORD)
+    d.revoke("jc")  # bob is active
+    refusal(Kind.REFUSED, "LAST_LOGIN", d.revoke, "bob")
+    assert [(x.login, x.state) for x in d.logins()] == [("jc", "revoked"), ("alice", "revoked"), ("bob", "active")]
+
+
+def test_revoking_a_login_closes_its_badges_at_once(d):
+    with_bob(d)
     badge = d.opens("jc", PASSWORD)
     d.revoke("jc")
     assert d.reads(badge) is None and d.opens("jc", PASSWORD) is None
@@ -96,7 +114,7 @@ def test_revoking_a_login_closes_its_badges_at_once(d):
 
 def test_a_revocation_made_by_another_process_closes_the_badge_at_the_next_read(tmp_path, clock):
     gateway, terminal = Directors(tmp_path, clock), Directors(tmp_path, clock)
-    gateway.found("jc", "JC", PASSWORD)
+    with_bob(gateway)
     badge = gateway.opens("jc", PASSWORD)
     assert gateway.reads(badge) == "jc"
     terminal.revoke("jc")
@@ -136,18 +154,18 @@ def test_an_invitation_serves_once_and_for_a_day(d, clock):
 
 
 def test_a_revoked_login_is_never_given_again(d):
-    d.found("jc", "JC", PASSWORD)
+    with_bob(d)
     d.revoke("jc")
     refusal(Kind.REFUSED, "REVOKED", d.invite, "jc")
     refusal(Kind.REFUSED, "REVOKED", d.found, "jc", "JC", PASSWORD)
-    assert [x.state for x in d.logins()] == ["revoked"]
-    secret = d.invite("bob")
-    d.revoke("bob")
+    assert [x.state for x in d.logins()] == ["revoked", "active"]
+    secret = d.invite("alice")
+    d.revoke("alice")
     refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # its invitation fell with it
 
 
 def test_an_unreadable_file_is_refused_not_rewritten(d, tmp_path):
-    d.found("jc", "JC", PASSWORD)
+    with_bob(d)
     d.revoke("jc")
     path = tmp_path / "state" / module.FILE
     path.write_text("{ not json")
@@ -211,8 +229,9 @@ def test_found_makes_the_first_login_and_no_other(d):
     d.found("jc", "Jean-Claude", PASSWORD)
     assert d.reads(d.opens("jc", PASSWORD)) == "jc" and d.opens("jc", "autre mot de passe") is None
     refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)
+    d.welcome(d.invite("bob"), PASSWORD)
     d.revoke("jc")
-    refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)  # revoked ones count
+    refusal(Kind.REFUSED, "EXISTS", d.found, "alice", "Alice", PASSWORD)  # revoked ones count
 
 
 def test_found_gives_the_badge_of_the_first_login(d):
@@ -272,7 +291,7 @@ def test_the_key_founds_while_no_login_exists_and_never_after(d):
     d.invite("bob")
     assert d.asks() == "login"  # an invited login counts
     d2 = Directors(d.runtime / "elsewhere")
-    d2.found("jc", "JC", PASSWORD)
+    with_bob(d2)
     d2.revoke("jc")
     assert d2.asks() == "login"  # revoked ones too
 

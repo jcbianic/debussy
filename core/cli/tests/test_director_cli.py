@@ -75,10 +75,21 @@ def test_invite_and_revoke_are_refused_without_a_terminal(tmp_path, director):
 
 
 def test_revoke_closes_the_login_and_an_unknown_one_exits_1(tmp_path, director):
-    directors(tmp_path).found("jc", "JC", PASSWORD)
+    d = directors(tmp_path)
+    d.found("jc", "JC", PASSWORD)
+    d.welcome(d.invite("bob", "Bob"), PASSWORD)
     assert director("revoke", "jc").exit_code == 0
-    assert [x.state for x in directors(tmp_path).logins()] == ["revoked"]
+    assert [x.state for x in d.logins()] == ["revoked", "active"]
     assert director("revoke", "inconnu").exit_code == 1
+
+
+@pytest.mark.proves("449:C4")
+def test_revoke_refuses_the_last_active_login_with_exit_3(tmp_path, director):
+    d = directors(tmp_path)
+    d.found("jc", "JC", PASSWORD)
+    r = director("revoke", "jc")
+    assert r.exit_code == 3 and "LAST_LOGIN" in r.output and "debussy director invite jc" in r.output, r.output
+    assert [x.state for x in d.logins()] == ["active"]
 
 
 def test_list_prints_no_secret(tmp_path, director):

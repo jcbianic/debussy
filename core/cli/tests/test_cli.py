@@ -386,7 +386,7 @@ def test_start_refuses_a_listen_address_it_must_not_serve_on_and_says_why(tmp_pa
 
 def test_start_refuses_to_listen_off_loopback_without_an_active_login(tmp_path, start_cmd, FakeStack):
     Directors(tmp_path / "runtime").found("directeur", "Directeur", "un mot de passe")
-    Directors(tmp_path / "runtime").revoke("directeur")  # a login exists, none is active
+    Directors(tmp_path / "runtime").invite("directeur")  # a login exists, none is active: it is reset
     fake = FakeStack()
     r = start_cmd(fake, "--listen", PRIVATE)
     assert r.exit_code == 1 and "no Director has an active login" in r.output and "debussy director invite" in r.output
