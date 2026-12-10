@@ -13,7 +13,7 @@ import { solid } from "../png.mjs";
 
 const BOARD = "mentns";   // an id of the emitted form (6 characters), adopted below
 const AGENTS = { xm7fc1: ["Vivaldi", "vivaldi"], g22xge: ["Tchaïkovski", "tchaikovsky"], d2sxs8: ["Schubert", "schubert"] };
-const TOML = '[board]\nname = "Mentions"\n[[types]]\nid = "work"\n[[states]]\nid = "framing"\n';
+const TOML = '[board]\nname = "Mentions"\nsteward = { agents = "d2sxs8", brief = "Tu es le steward." }\n[[types]]\nid = "work"\n[[states]]\nid = "framing"\n';
 
 let instance, browser;
 const stopAll = async () => { await browser?.close(); await instance?.stop(); };
