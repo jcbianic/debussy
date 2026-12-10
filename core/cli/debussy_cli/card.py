@@ -477,8 +477,8 @@ def arm(
         raise invalid("ARM", "--pull et --issue ensemble : une carte est armée depuis une issue ou depuis une PR, pas les deux")
     debussy = wiring.debussy()
     if pull:
-        req = Pulled.model_validate({"board": board, "pull": pull, "type": type, "brief": brief})
-        output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.pull}")
+        taken = Pulled.model_validate({"board": board, "pull": pull, "type": type, "brief": brief})
+        output(debussy.cards.create(taken, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.pull}")
         return
     req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type})
     output(debussy.cards.create(req, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.issue}")
