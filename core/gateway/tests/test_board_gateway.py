@@ -1,6 +1,8 @@
 """The Board brick over HTTP: each route calls `Boards` as the Director and serves its view; refusals become 404, 422, 409. A card moves
 on its board through `/cards`."""
 
+import pytest
+
 from conftest import write_agent
 from debussy.card import Change, NewCard
 from debussy.ids import is_issued
@@ -538,3 +540,17 @@ def test_hiding_without_a_login_is_refused_whatever_the_board(client, world):
     assert client.delete("/boards/livraison/hidden").status_code == 409
     assert not any(b["hidden"] for b in client.get("/boards").json()["boards"])
     assert client.put("/boards/zz/hidden").status_code == 409  # no login comes before the board is looked for
+
+
+@pytest.mark.proves("442:C7")
+def test_a_pull_group_is_put_by_its_labels_and_read_apart_from_the_issue_groups(client, world):
+    world.define("b", FLOW)
+    r = client.put("/boards/b/groups", json={"id": "remises", "kind": "pulls", "labels": ["remise:backend"]})
+    assert r.status_code == 200 and [(g["kind"], g["labels"], g["assignee"]) for g in r.json()["groups"]] == [
+        ("pulls", ["remise:backend"], "")
+    ]
+    client.put("/boards/b/groups", json={"id": "back"})
+    board = client.get("/boards/b").json()["board"]
+    assert ([g["id"] for g in board["issues"]], [g["id"] for g in board["pulls"]]) == (["back"], ["remises"])
+    assert client.put("/boards/b/groups", json={"id": "x", "kind": "pulls", "labels": ["a"], "milestone": "v5"}).status_code == 422
+    assert client.put("/boards/b/groups", json={"id": "x", "kind": "pulls"}).status_code == 422

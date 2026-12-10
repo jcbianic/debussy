@@ -398,7 +398,10 @@ class BoardStore:
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""
         sql = "SELECT id, label, state, assignee, milestone, status, repository, kind, labels FROM board_issue_groups WHERE board=? ORDER BY rowid"
-        return [IssueGroup(*r[:8], tuple(r[8].split("\n")) if r[8] else ()) for r in self._db.execute(sql, (board,))]
+        return [
+            IssueGroup(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], tuple(r[8].split("\n")) if r[8] else ())
+            for r in self._db.execute(sql, (board,))
+        ]
 
     def set_group(self, board: str, g: IssueGroup) -> None:
         """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""

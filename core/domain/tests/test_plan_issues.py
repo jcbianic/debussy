@@ -100,4 +100,4 @@ def test_a_pull_group_brings_nothing_into_the_plan(world_with_issues):
     world_with_issues.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
     assert shown(world_with_issues)[0][:3] == ("acme/produit#12", "p", "backlog")
     assert {i.group for i in world_with_issues.plans.issues().issues} == {"backlog"}
-    assert {g for _, g in world_with_issues.github_asked} == {"backlog", "bugs"}
+    assert {g.id for _, g in world_with_issues.github_asked} == {"backlog", "bugs"}

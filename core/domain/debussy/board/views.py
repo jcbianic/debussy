@@ -379,7 +379,9 @@ class BoardView(View):
     issues: list[
         IssueGroupView
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
-    pulls: list[IssueGroupView] = []  # its pull request groups (card 442), kept by the ledger like `issues`, which holds only the issue groups
+    pulls: list[
+        IssueGroupView
+    ] = []  # its pull request groups (card 442), kept by the ledger like `issues`, which holds only the issue groups
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
