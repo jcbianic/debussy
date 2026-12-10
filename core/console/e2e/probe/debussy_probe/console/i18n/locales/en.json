@@ -1,6 +1,10 @@
 {
   "probe": {
     "fill": "Write in the active field (probe)",
-    "write": "Write in the field (probe)"
+    "write": "Write in the field (probe)",
+    "title": "Probe",
+    "page": "The probe's page.",
+    "settings": "Settings",
+    "settingsHint": "The probe has nothing to set."
   }
 }
