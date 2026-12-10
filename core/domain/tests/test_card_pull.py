@@ -6,6 +6,7 @@ import subprocess
 import pytest
 
 from debussy.card import Change, NewCard, Pulled
+from debussy.card import model as d
 from debussy.git import Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
@@ -165,6 +166,29 @@ def test_its_handler_is_told_the_pull_request_as_data_and_never_card_n(pulled):
     told = first(pulled, card.id)
     assert f"acme/produit#42 : {URL}" in told
     assert f"`card-{card.id}`" not in told
+
+
+@pytest.mark.proves("442:C3")
+def test_its_handler_is_told_the_head_and_the_base_and_to_push_on_it_and_open_no_pull_request(pulled):
+    pulled.define("h", PRODUIT.replace('label = "Idée"', 'handler = "card-handler"\nlabel = "Idée"'))
+    told = first(pulled, pulled.cards.create(Pulled(board="h", pull="42")).id)
+    assert "`equipe/tableau`" in told and "`main`" in told
+    assert "n'ouvre aucune" in told and "`card-<n>`" in told and "pr" in told
+
+
+@pytest.mark.proves("442:C3")
+def test_the_work_folders_of_a_card_that_takes_up_a_pull_request_announce_no_card_n_branch():
+    work = [(Repo(), "/w/produit")]
+    resumed = d.CardEntry("t", "", id=7, board="b", pull="acme/produit#42")
+    assert "`card-7`" not in d.workplaces_brief(resumed, work)
+    assert "`card-8`" in d.workplaces_brief(d.CardEntry("t", "", id=8, board="b"), work)  # a card that does not: as before
+    several = [Repo(), Repo()]
+    assert "`card-7`" not in d.repositories_brief(resumed, several)
+    assert "`card-8`" in d.repositories_brief(d.CardEntry("t", "", id=8, board="b"), several)
+
+
+class Repo:
+    id, repository, role, default, path, present = "produit", "acme/produit", "", True, "/clones/produit", True
 
 
 def test_a_session_names_no_director_of_a_card_it_arms_from_a_pull_request(pulled):
