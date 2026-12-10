@@ -79,6 +79,16 @@
       "change": "Changer l'image",
       "remove": "Retirer l'image"
     },
+    "logins": {
+      "label": "Logins",
+      "title": "Logins",
+      "count": "aucun login | {n} login | {n} logins",
+      "you": "vous",
+      "state": { "active": "Actif", "invited": "Invité", "revoked": "Révoqué" },
+      "away": "Les logins se gèrent depuis le poste du siège",
+      "error": "Les logins ne se lisent pas.",
+      "retry": "Relire"
+    },
     "setup": {
       "label": "Mise en route",
       "title": "Mise en route",
