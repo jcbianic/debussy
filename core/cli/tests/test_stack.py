@@ -1009,3 +1009,44 @@ def test_start_refuses_without_openssl_and_says_why(tmp_path, monkeypatch):
 )
 def test_a_site_is_local_when_nothing_listens_off_loopback(tmp_path, listen, runners, local):
     assert stack.Site(None, tmp_path, listen=listen, runners_listen=runners).local is local
+
+
+def door_site(tmp_path):
+    return replace(settings(tmp_path), runners_listen="127.0.0.1", runners_port=4152)
+
+
+@pytest.mark.proves("445:C4")
+def test_the_door_of_the_runners_of_this_runtime_is_an_orphan_too(tmp_path):
+    s = door_site(tmp_path)
+    proc = fake_proc(tmp_path, s)
+    (proc / "30").mkdir()
+    (proc / "30" / "environ").write_text(f"DEBUSSY_RUNTIME={s.runtime}\0")
+    (proc / "31").mkdir()
+    (proc / "31" / "environ").write_text("DEBUSSY_RUNTIME=/elsewhere\0")
+    owners = lambda port: {s.gateway_port: [10], 4152: [30, 31], s.console_port: [20]}.get(port, [])  # noqa: E731
+    assert stack.orphans(s, owners=owners, proc=proc) == [10, 30, 20]
+
+
+@pytest.mark.proves("445:C4")
+def test_without_proc_the_door_of_the_runners_is_found_too(tmp_path):
+    s = door_site(tmp_path)
+    env = lambda pid: ("ps", "eww", "-o", "command=", "-p", str(pid))  # noqa: E731
+    answers = {
+        ("lsof", "-nP", "-iTCP:4152", "-sTCP:LISTEN", "-t"): "30\n31\n",
+        env(30): f"python3 -m x DEBUSSY_RUNTIME={s.runtime}\n",
+        env(31): "python3 -m x DEBUSSY_RUNTIME=/elsewhere\n",
+    }
+    asked = lambda argv: answers.get(tuple(argv), "")  # noqa: E731
+    assert stack.orphans(s, proc=tmp_path / "no-proc", ask=asked) == [30]
+
+
+def test_without_runners_listen_the_door_s_port_is_not_searched(tmp_path):
+    s = settings(tmp_path)
+    seen = []
+
+    def owners(port):
+        seen.append(port)
+        return []
+
+    assert stack.orphans(s, owners=owners, proc=tmp_path / "no-proc") == []
+    assert set(seen) == {s.gateway_port, s.console_port}

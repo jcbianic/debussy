@@ -755,11 +755,12 @@ def _link(fd: Path) -> str:
 
 def orphans(s: Site, *, owners: Callable[[int], list[int]] | None = None, proc: Path = Path("/proc"), ask: Ask = _ask) -> list[int]:
     """The services of a `debussy start` that is gone (killed, its terminal closed), still listening where Debussy would: the gateway
-    that has this runtime (its environment) and the console that runs in this site's console folder (its working directory, both sides
+    and the door of the runners (when `[runners] listen` is written) that have this runtime (their environment) and the console that runs in this site's console folder (its working directory, both sides
     resolved: macOS reports `/private/tmp` for `/tmp`). Whatever else listens on those ports is not ours, and is left alone."""
     t = _processes(proc, ask)
     owners = owners or t.listening
-    out = [pid for pid in owners(s.gateway_port) if t.carries(pid, f"DEBUSSY_RUNTIME={s.runtime}")]
+    ports = [s.gateway_port, *([s.runners_port] if s.runners_listen else [])]
+    out = [pid for port in ports for pid in owners(port) if t.carries(pid, f"DEBUSSY_RUNTIME={s.runtime}")]
     console = s.console_dir.resolve()
     for pid in owners(s.console_port):
         where = t.cwd(pid)
