@@ -1097,7 +1097,7 @@ def test_the_occupant_of_a_port_is_this_process_with_or_without_proc(tmp_path):
 
 
 def test_without_proc_the_occupant_is_named_by_ps(tmp_path):
-    out = {
+    out: dict[tuple[str, ...], str] = {
         ("lsof", "-nP", "-iTCP:80", "-sTCP:LISTEN", "-t"): "4242\n",
         ("ps", "-o", "comm=", "-p", "4242"): "/opt/homebrew/bin/python3\n",
     }
