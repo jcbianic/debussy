@@ -28,6 +28,9 @@ POST /director/logins/{login}/invite {name}
                        {login, secret}: an invitation, from the hub's machine alone (else 409 NOT_AT_HUB): a new login, or an invited one
                        whose link is made again. An active login is refused (409 ACTIVE: its password is reset at the terminal), a revoked
                        one too (409 REVOKED), a login or a name that will not do 422. The console composes the link from the secret (card 449)
+POST /director/logins/{login}/revoke
+                       the logins as GET gives them, the login revoked: its badges are refused at the next request. From the hub's machine
+                       alone (else 409 NOT_AT_HUB); the last active login is refused (409 LAST_LOGIN: it is reset instead), an unknown one 404
 GET  /director/persona {name, has_avatar}: how the badge's Director is shown in a conversation: their name, else « Directeur », and
                        whether they have an image
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
@@ -333,5 +336,13 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         if not directors or not at_hub(request):
             raise refusal("NOT_AT_HUB", "les logins se gèrent depuis le poste du siège")
         return Invited(login=login, secret=directors.invite(login, body.name, reset=False))
+
+    @r.post("/director/logins/{login}/revoke", response_model=Logins, responses={404: {}, 409: {}})
+    def revoke(login: str, request: Request) -> Logins:
+        """A revocation from the hub's machine alone; the last active login is refused (409 LAST_LOGIN), here as at the terminal."""
+        if not directors or not at_hub(request):
+            raise refusal("NOT_AT_HUB", "les logins se gèrent depuis le poste du siège")
+        directors.revoke(login)
+        return logins(request)
 
     return r

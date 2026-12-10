@@ -106,3 +106,43 @@ def test_without_a_badge_inviting_is_401_even_from_the_hub(door, directors):
     r = door.post("/director/logins/carl/invite", json={}, headers={AT_HUB: "1", "authorization": "Bearer un-jeton-de-run"})
     assert r.status_code == 401
     assert "carl" not in [x.login for x in directors.logins()]
+
+
+@pytest.mark.proves("449:C3")
+def test_the_hub_revokes_a_login_and_its_badge_is_refused_at_the_next_request(opened, directors, gateway):
+    badge = directors.welcome(directors.invite("carl", "Carl"), PASSWORD)
+    carl = gateway(directors=directors)
+    carl.cookies.set(director.cookie(directors.key()), badge)
+    assert carl.get("/sessions").status_code == 200
+    r = opened.post("/director/logins/carl/revoke", headers={AT_HUB: "1"})
+    assert r.status_code == 200 and {x["login"]: x["state"] for x in r.json()["logins"]}["carl"] == "revoked"
+    assert r.json()["you"] == "jc" and r.json()["manages"] is True
+    assert carl.get("/sessions").status_code == 401
+    assert [x.state for x in directors.logins() if x.login == "carl"] == ["revoked"]
+
+
+@pytest.mark.proves("449:C4")
+def test_the_last_active_login_is_not_revoked_from_the_console_either(opened, directors):
+    r = opened.post("/director/logins/jc/revoke", headers={AT_HUB: "1"})
+    assert r.status_code == 409 and r.json()["code"] == "LAST_LOGIN"
+    assert opened.post("/director/logins/nobody/revoke", headers={AT_HUB: "1"}).status_code == 404
+    assert opened.get("/sessions").status_code == 200 and directors.opens("jc", PASSWORD)
+
+
+@pytest.mark.proves("449:C6")
+def test_off_the_hub_nothing_is_revoked(opened, directors):
+    directors.welcome(directors.invite("carl"), PASSWORD)
+    before = directors.logins()
+    for headers in ({AT_HUB: "0"}, {}):
+        r = opened.post("/director/logins/carl/revoke", headers=headers)
+        assert r.status_code == 409 and r.json()["code"] == "NOT_AT_HUB"
+    assert directors.logins() == before
+
+
+@pytest.mark.proves("449:C5")
+def test_without_a_badge_revoking_is_401_even_from_the_hub(door, directors):
+    directors.found("jc", "Jean-Claude", PASSWORD)
+    directors.welcome(directors.invite("carl"), PASSWORD)
+    r = door.post("/director/logins/carl/revoke", headers={AT_HUB: "1", "authorization": "Bearer un-jeton-de-run"})
+    assert r.status_code == 401
+    assert [x.state for x in directors.logins()] == ["active", "active"]
