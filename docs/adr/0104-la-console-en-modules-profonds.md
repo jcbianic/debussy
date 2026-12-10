@@ -92,7 +92,7 @@ couche (`useInstanceApi().curtain`, `useInstanceCurtain`), conformément à D2. 
 - **Les accroches de l'ADR 0057 D11** : `provideExtensionActs`, `provideOverlay`, `useActiveField`, `writeField`, `onConsoleEvent`.
 - **Les clés d'`app.config` qu'une couche remplit** : `extensionCommands`, `extensionNav`.
 
-Épinglé veut dire : le nom et sa signature (paramètres et retour d'une fonction ; props, événements et slots d'un composant). Ajouter, retirer ou changer l'un d'eux est une décision : un amendement de cet ADR, et une note de version qui dit aux extensions publiées ce qui change, puisque leur borne `debussy>=X,<Y` en dépend. `lint/interface.test.mjs` tient la liste et son compte. `test/shell-interface.contract.ts`, vérifié par `pnpm typecheck`, fige chaque signature.
+Épinglé veut dire : le nom et sa signature (paramètres et retour d'une fonction ; props, événements et slots d'un composant). Ajouter, retirer ou changer l'un d'eux est une décision : un amendement de cet ADR, et une note de version qui dit aux extensions publiées ce qui change, puisque leur borne `debussy>=X,<Y` en dépend. `lint/interface.test.mjs` tient la liste et son compte. `test/nuxt/shell-interface.contract.ts`, vérifié par `pnpm typecheck`, fige chaque signature.
 
 `layer-calls` se reprend hors du cœur. La roue embarque `lint/debussy.mjs` et `lint/nuxt-maps.mjs`, mais pas parmi les sources du build. Un dépôt d'extension les charge depuis le Debussy qu'il déclare, en mode extension : un nom de la coque absent de `app/interface.json` y est refusé, comme tout nom d'une couche de brique. En v1, une couche d'extension n'emploie que la coque et Nuxt UI. Cela règle « l'accroche d'ESLint aux couches hors de `core/console/` » que l'ADR 0057 laissait ouverte.
 
@@ -238,7 +238,7 @@ troisième apparaît, ce sera l'option de trop.
 | Une couche n'emploie d'une autre que son interface | `debussy/layer-calls`, sur les cartes de Nuxt |
 | Une interface ne grandit que par décision | `lint/interface.test.mjs` (comptes épinglés) |
 | Une couche d'extension n'emploie de la coque que sa part offerte | `debussy/layer-calls` (mode extension) |
-| La part offerte ne change que par décision | `lint/interface.test.mjs`, `test/shell-interface.contract.ts` |
+| La part offerte ne change que par décision | `lint/interface.test.mjs`, `test/nuxt/shell-interface.contract.ts` |
 | Seules les pages et les régions ont des effets ; une région ne sort pas de sa couche | `debussy/components-present`, `debussy/region-layer` |
 | Un présentateur a 20 entrées au plus | `debussy/narrow-interface`, avec `WIDE` qui ne fait que rétrécir |
 | Un util par concept | la revue |
