@@ -248,6 +248,7 @@
     "page": {
       "number": "n° {id}",
       "issue": "issue {issue}",
+      "pull": "PR {pull}",
       "archived": "archivée",
       "director": "Directeur {login}",
       "shared": "partagée",

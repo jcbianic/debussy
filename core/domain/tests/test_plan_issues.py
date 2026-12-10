@@ -82,3 +82,10 @@ def test_when_github_fails_it_says_so_and_the_ideas_are_still_served(world_with_
     got = plans.issues()
     assert got.issues == [] and "gh auth login" in got.failure
     assert [i.key for i in plans.read(Cut()).triage] == [idea]
+
+
+def test_a_pull_group_brings_nothing_into_the_plan(world_with_issues):
+    world_with_issues.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
+    assert shown(world_with_issues)[0][:3] == ("acme/produit#12", "p", "backlog")
+    assert {i.group for i in world_with_issues.plans.issues().issues} == {"backlog"}
+    assert {g.id for _, g in world_with_issues.github_asked} == {"backlog", "bugs"}

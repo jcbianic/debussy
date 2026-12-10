@@ -97,10 +97,27 @@ def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tm
     url = "https://github.com/acme/app/pull/12"
     gh = Gh(fake_gh(tmp_path, '{"state": "MERGED", "title": " Le tableau "}'))
     assert gh.pull(url) == Pull("merged", "Le tableau")
-    assert (tmp_path / "args").read_text().splitlines() == ["pr", "view", url, "--json", "state,title,headRefName,baseRefName"]
+    assert (tmp_path / "args").read_text().splitlines() == [
+        "pr",
+        "view",
+        url,
+        "--json",
+        "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository",
+    ]
     assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
     assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
     assert Gh(fake_gh(tmp_path, '{"state": "DRAFT"}')).pull(url) is None and Gh(fake_gh(tmp_path, "[]")).pull(url) is None
+
+
+def test_gh_says_the_body_the_draft_and_the_fork_of_a_pull_request(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    said = (
+        '{"state": "OPEN", "title": "t", "headRefName": "h", "baseRefName": "b", "number": 12, "url": "' + url + '",'
+        ' "body": "Le contexte.", "author": {"login": "octocat"}, "isDraft": true, "isCrossRepository": true}'
+    )
+    assert Gh(fake_gh(tmp_path, said)).pull(url) == Pull("open", "t", "h", "b", 12, url, "Le contexte.", "octocat", True, True)
+    plain = Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(url)
+    assert plain is not None and (plain.draft, plain.cross, plain.body, plain.author) == (False, False, "", "")
 
 
 def test_gh_is_not_asked_about_an_address_that_is_not_a_pull_request_of_github(tmp_path):
@@ -718,7 +735,9 @@ def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_pa
     said = '{"state": "OPEN", "title": "T", "headRefName": "fix/4575-y", "baseRefName": "feature/4569-x"}'
     gh = Gh(fake_gh(tmp_path, said))
     assert gh.pull(PR_URL) == Pull("open", "T", "fix/4575-y", "feature/4569-x")
-    assert (tmp_path / "args").read_text().splitlines()[-1] == "state,title,headRefName,baseRefName"
+    assert (tmp_path / "args").read_text().splitlines()[
+        -1
+    ] == "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"
     (tmp_path / "args").unlink()
     assert (
         (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()
@@ -850,3 +869,32 @@ def test_a_refresh_that_fails_says_so_and_raises_nothing(tmp_path):
     clone(f"file://{origin}", copy, whole=True)
     origin.rename(tmp_path / "moved")
     assert refresh(copy) is False
+
+
+def test_gh_lists_open_pull_requests_by_all_their_labels_and_their_assignee(tmp_path):
+    said = (
+        '[{"state": "OPEN", "title": " Reprise ", "headRefName": "equipe/x", "baseRefName": "main", "number": 7,'
+        ' "url": "https://github.com/acme/app/pull/7", "body": "Le corps.", "author": {"login": "octocat"}, "isDraft": true,'
+        ' "isCrossRepository": false}, {"title": "sans numéro"}, "odd"]'
+    )
+    gh = Gh(fake_gh(tmp_path, said))
+    (one,) = gh.pulls("acme/app", ("remise:backend", "equipe"), "octocat")
+    assert one == Pull("open", "Reprise", "equipe/x", "main", 7, "https://github.com/acme/app/pull/7", "Le corps.", "octocat", True, False)
+    assert (tmp_path / "args").read_text().splitlines() == [
+        *("pr", "list", "--repo", "acme/app", "--state", "open", "--label", "remise:backend", "--label", "equipe"),
+        *("--assignee", "octocat", "--limit", "100"),
+        *("--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"),
+    ]
+    gh.pulls("acme/app", ("remise:backend",), "octocat")  # another question: another key, asked anew
+    assert "equipe" not in (tmp_path / "args").read_text()
+
+
+def test_the_pull_requests_of_a_group_are_kept_like_its_issues_and_read_anew_when_fresh(tmp_path):
+    t = [0.0]
+    gh = Gh(fake_gh(tmp_path, '[{"state": "OPEN", "number": 1}]'), clock=lambda: t[0])
+    gh.pulls("acme/app", ("a",))
+    (tmp_path / "args").unlink()
+    gh.pulls("acme/app", ("a",))
+    assert not (tmp_path / "args").exists()
+    gh.pulls("acme/app", ("a",), fresh=True)
+    assert (tmp_path / "args").exists()

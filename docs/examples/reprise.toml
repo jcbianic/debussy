@@ -1,0 +1,132 @@
+# Un board qui reprend des pull requests (carte 442) : le type `m` est le cycle complet, le type `reprise` naît en revue, là où en est une PR
+# qui existe déjà. Le corps de la PR tient lieu de cadrage ; la carte pousse sur sa tête (`debussy card arm --board reprise --pull 42 --type reprise`).
+# Le type de reprise déclare ce que ses états demandent (`demo`, `pr`, la décision `validation`) et rien de ce que les états sautés demandaient.
+# Un groupe de PR liste celles qu'on remet à ce board par un label (réglage de l'instance, pas du fichier) :
+#   debussy board group --id reprise --group remises --pulls --labels remise:backend ; puis `debussy card pulls --board reprise`.
+# Une instance le reprend dans son dépôt sous `boards/<id>.toml` ; `debussy board check --file docs/examples/reprise.toml` le vérifie.
+[board]
+name = "Reprise"
+description = "Le cycle complet, et une reprise qui naît en revue : une PR déjà ouverte ne repasse pas par le cadrage."
+icon = "rocket"
+color = "orange"
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "go"
+label = "En attente du Go"
+from = ["framing"]
+when = { artifact = "framing" }
+
+[[states]]
+id = "build"
+label = "Construction"
+from = ["go", "review"]
+when = { decision = "framing" }
+
+[[states]]
+id = "review"
+label = "Revue"
+from = ["build"]
+
+[[states]]
+id = "validation"
+label = "À valider"
+from = ["review"]
+when = { artifact = "demo" }
+
+[[states]]
+id = "landing"
+label = "Atterrissage"
+from = ["validation"]
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+label = "Livrée"
+from = ["landing"]
+end = "success"
+fold = true
+
+[[states]]
+id = "closed"
+label = "Fermée"
+from = ["framing", "go", "build", "review", "validation", "landing"]
+end = "failure"
+fold = true
+
+# M : le cycle complet, de l'idée à la PR.
+[[types]]
+id = "m"
+label = "M"
+handler = { agents = "card-handler", brief = """
+Tu mènes cette carte, de l'idée à la PR : cadrage déposé, « Verdict de cadrage » du Directeur, construction, revue, démo, « Validation »,
+PR. Tu ne décides jamais à sa place.
+""" }
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+group = "Verdict"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+group = "Revue"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+group = "Livraison"
+form = "link"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [
+  { id = "go", label = "Go", green = true },
+  { id = "drop", label = "Abandonner", note = true },
+]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [
+  { id = "ok", label = "Validé", green = true },
+  { id = "fix", label = "Corriger", note = true },
+]
+
+# Reprise : une PR qui existe. La carte naît en revue ; elle n'a pas de cadrage (le corps de la PR en tient lieu), elle pousse sur la tête de la PR.
+[[types]]
+id = "reprise"
+label = "Reprise"
+states = ["review", "validation", "landing", "delivered", "closed"]
+from = { validation = ["review"] }
+handler = { agents = "card-handler", brief = """
+Tu reprends une PR qui existe : tu pousses sur sa tête, tu n'ouvres pas de PR et tu ne crées pas de branche. Tu relis le travail, tu le complètes,
+tu déposes la démo (`demo`), puis la « Validation » du Directeur et le lien de la PR (`pr`) livrent la carte.
+""" }
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+group = "Revue"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+group = "Livraison"
+form = "link"
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [
+  { id = "ok", label = "Validé", green = true },
+  { id = "fix", label = "Corriger", note = true },
+]

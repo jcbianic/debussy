@@ -84,7 +84,7 @@ export const journalLine = (id: number, more: Partial<CardDetail["journal"][numb
 });
 export const ADVICE: CardWaitingLine = { ...WAITING, id: 16, label: "Avis demandé", text: "Quel tri ?", by: "session", answerable: [] };
 export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
-  card: { tuning: null, id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", board_name: "Soi", requester: "director", director: "", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "", parent: 0, brief_files: [], learns: "", theme: "", learns_name: "", asked_from: "", asked_from_name: "" },
+  card: { tuning: null, pull: "", pull_url: "", id: 1, title: "Le tri", brief: "Trier par activité.", state: "validation", state_at: "2026-11-09T09:06:00Z", board: "self", board_name: "Soi", requester: "director", director: "", requester_name: "director", created_at: "2026-11-07T14:02:00Z", updated_at: "", archived_at: null, type: "work", issue: "", issue_url: "", routine: "", parent: 0, brief_files: [], learns: "", theme: "", learns_name: "", asked_from: "", asked_from_name: "" },
   board_name: "Self",
   board_icon: "rocket",
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },

@@ -285,7 +285,7 @@ WITHOUT_ID = {
     "account": "expected seen seen_at",
     "artifacts": "owner_kind at actor_kind type commit_sha commit_at",
     "assignments": "born_at owner_kind requester_kind model effort outcome runner",  # runner: the uuid a runner is given (ADR 0106)
-    "board_issue_groups": "id label state assignee milestone status repository",
+    "board_issue_groups": "id label state assignee milestone status repository kind labels",  # kind, labels: born after the rekey (card 442): what a group reads and the labels a pull group reads by, citing no board nor agent
     "board_repository_clones": "repository path",
     "board_clones": "path",
     "board_state_capacity": "state",
@@ -300,7 +300,7 @@ WITHOUT_ID = {
     "card_pause": "since reason held",
     "card_told": "kind key",
     "board_watch": "board watcher",  # born after the rekey (card 410): it took over `card_watch`, which the rekey emptied; the board is an id already emitted
-    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning",  # theme: a short name of the product, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
+    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning pull",  # pull: a pull request's reference `owner/name#42`, born after the rekey, citing no board nor agent (card 442); theme: a short name of the product, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
     "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit (card 77)
     "events": "at actor_kind verb outcome",
     "host_samples": "at",

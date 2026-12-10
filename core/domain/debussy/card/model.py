@@ -28,7 +28,7 @@ from collections.abc import Callable, Collection, Container, Iterable, Mapping, 
 from dataclasses import dataclass
 from typing import Literal, NamedTuple, Protocol, get_args
 
-from debussy.git import Issue
+from debussy.git import Issue, pulled
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import shifted
@@ -109,6 +109,7 @@ class CardEntry:
     )
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
+    pull: str = ""  # the pull request it takes up, `owner/name#42`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
@@ -240,6 +241,29 @@ def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
 def issue_ref(repository: str, number: int) -> str:
     """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
     return f"{repository}#{number}"
+
+
+def pull_ref(repository: str, number: int) -> str:
+    """A pull request's reference, what a card that takes it up keeps: `owner/name#42`, the repository as its board declares it."""
+    return f"{repository}#{number}"
+
+
+def pull_url(ref: str) -> str:
+    """Where a pull request a card takes up is read on GitHub (`owner/name#42`: `https://github.com/owner/name/pull/42`)."""
+    repository, _, number = ref.partition("#")
+    return f"https://github.com/{repository}/pull/{number}" if number else ""
+
+
+def pull_address(text: str) -> tuple[str, int]:
+    """The pull request a typed address names, `(repository, number)`, the repository empty when none is said (the board's default): `42`,
+    `#42`, `owner/name#42` or the address of a pull request (its files, its commits). INVALID `PULL` when it is none of those."""
+    t = text.strip()
+    if (found := pulled(t)) is not None and found[1] >= 1:
+        return found
+    m = re.fullmatch(r"(?:([\w.-]+/[\w.-]+)#|#)?(\d+)", t)
+    if m is None or int(m[2]) < 1:
+        raise invalid("PULL", f"{t or '(vide)'} n'est pas une pull request : un numéro (42, #42), owner/name#42 ou son adresse")
+    return (m[1] or "").casefold(), int(m[2])
 
 
 def statuses(issues: Iterable[Issue]) -> list[str]:
@@ -483,8 +507,11 @@ class Cloned(Protocol):
     present: bool
 
 
-def diff_brief(n: int) -> str:
-    """What a handler is told of the diff of its card, as data (ADR 0103, ADR 0017 A12): no command, its file has it."""
+def diff_brief(n: int, pulled: bool = False) -> str:
+    """What a handler is told of the diff of its card, as data (ADR 0103, ADR 0017 A12): no command, its file has it. A card that takes up
+    a pull request has its head and base declared: it is never told of `card-<n>`, which does not exist for it."""
+    if pulled:
+        return "Debussy lit la diff de la carte, dans chaque dépôt, sur la tête et la base que la carte déclare pour ce dépôt, celles de la PR."
     return (
         f"Debussy lit la diff de la carte, dans chaque dépôt, sur la tête et la base que la carte déclare pour ce dépôt, "
         f"sinon sur la tête et la base de la PR déposée pour ce dépôt, sinon sur `card-{n}` contre la branche par défaut du dépôt distant."
@@ -507,9 +534,13 @@ def repositories_brief(c: CardEntry, repositories: Sequence[Cloned], at_runner: 
     n = c.id
     lines = [
         "## Les dépôts du board",
-        f"Une carte touche les dépôts où sa branche `card-{n}` existe, dans leur clone ; une carte qui touche deux dépôts a une branche "
-        f"`card-{n}` dans chacun. L'ordre de fusion des PR est à toi : dis-le au journal.",
-        diff_brief(n),
+        (
+            "Une carte qui reprend une PR touche le dépôt de cette PR, sur sa tête ; aucune branche `card-<n>` n'existe pour elle."
+            if c.pull
+            else f"Une carte touche les dépôts où sa branche `card-{n}` existe, dans leur clone ; une carte qui touche deux dépôts a une branche "
+            f"`card-{n}` dans chacun. L'ordre de fusion des PR est à toi : dis-le au journal."
+        ),
+        diff_brief(n, bool(c.pull)),
     ]
     for r in repositories:
         where = (
@@ -541,8 +572,13 @@ def workplaces_brief(c: CardEntry, places: Sequence[tuple[Cloned, str]], at_runn
         return ""
     lines = [
         "## Ses dossiers de travail",
-        f"Un par dépôt, à la carte {c.id} seule, hors du clone du board, vides à sa naissance ; sa branche `card-{c.id}` est dans le clone.",
-        diff_brief(c.id),
+        f"Un par dépôt, à la carte {c.id} seule, hors du clone du board, vides à sa naissance ; "
+        + (
+            "elle reprend une PR : sa branche est celle de la PR, déclarée à Debussy, et aucune branche `card-<n>` n'existe."
+            if c.pull
+            else f"sa branche `card-{c.id}` est dans le clone."
+        ),
+        diff_brief(c.id, bool(c.pull)),
     ]
     for r, work in places:
         clone = (
@@ -574,12 +610,13 @@ def briefed(
     provisional: bool = False,
     files: Sequence[str] = (),
     heads: Mapping[str, tuple[str, str]] | None = None,
+    declared: Mapping[str, tuple[str, str]] | None = None,
 ) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
     when the card is a sub-card its parent card (`mother`): her number, title and brief, and where to read her (ADR 0069). What to do
     with it is its agent's instructions, never here (ADR 0017, A12). `heads`: what the parent card declared, repository by repository, that
-    the sub-card is told as data (ADR 0109). `files`: where the files of its brief are, said under it (ADR 0080)."""
+    the sub-card is told as data (ADR 0109). `declared`: what the card itself declared (the head and base of the pull request it takes up). `files`: where the files of its brief are, said under it (ADR 0080)."""
     n = c.id
     return "\n".join(
         [
@@ -590,6 +627,7 @@ def briefed(
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
+            *_pulled(c, declared or {}),
             *_mothered(mother, heads or {}),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
@@ -610,6 +648,23 @@ def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list
         m.brief or "(pas de brief : le titre dit ce qui est demandé)",
         f"Relis-la : `debussy card show --id {m.id}`.",
         *(f"Sa branche : `{h}`{f' (dépôt `{r}`)' if r else ''}." for r, h in named),
+    ]
+
+
+def _pulled(c: CardEntry, declared: Mapping[str, tuple[str, str]]) -> list[str]:
+    """The pull request a card takes up, for its handler: where it is, the head and base declared for it (its branch is the pull request's, no
+    `card-<n>` exists), and that no pull request is to be opened: this one is its own. Data and what is forbidden; how to push is the agent's (ADR 0063)."""
+    if not c.pull:
+        return []
+    named = [(r, h, b) for r, (h, b) in declared.items() if h]
+    return [
+        "",
+        f"Elle reprend la PR {c.pull} : {pull_url(c.pull)}.",
+        *(
+            f"Sa branche est celle de la PR : `{h}` contre `{b}`{f' (dépôt `{r}`)' if r else ''}, déjà déclarée à Debussy."
+            for r, h, b in named
+        ),
+        "Aucune branche `card-<n>` n'existe : n'en crée pas, pousse sur la tête de la PR, n'ouvre aucune autre PR ; dépose l'adresse de celle-ci en artefact `pr` si ton type en demande un.",
     ]
 
 

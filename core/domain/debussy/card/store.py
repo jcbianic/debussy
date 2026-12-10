@@ -253,6 +253,12 @@ SCHEMA_V29 = """
     DROP TABLE card_watch;
 """
 
+# The pull request a card takes up (`owner/name#42`, card 442), fixed at creation; empty for any other. What finds the card a pull request armed.
+SCHEMA_V30 = """
+    ALTER TABLE cards ADD COLUMN pull TEXT NOT NULL DEFAULT '';
+    CREATE INDEX cards_pull ON cards(pull) WHERE pull != '';
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -324,8 +330,8 @@ class CardStore:
 
     def add_card(self, c: CardEntry) -> CardEntry:
         cur = self._db.execute(
-            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, routine, parent, brief_files, learns, asked_from, director, tuning)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO cards (title, brief, board, state, state_at, created_at, updated_at, requester_kind, requester_ref, type, issue, pull, routine, parent, brief_files, learns, asked_from, director, tuning)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 c.title,
                 c.brief,
@@ -338,6 +344,7 @@ class CardStore:
                 c.requester.ref,
                 c.type,
                 c.issue,
+                c.pull,
                 c.routine,
                 c.parent,
                 c.brief_files,
@@ -353,7 +360,7 @@ class CardStore:
         """The names the media keeps the files of a card's brief under, written once, as the card is born (ADR 0080)."""
         self._db.execute("UPDATE cards SET brief_files=? WHERE id=?", ("\n".join(names), id))
 
-    # `parent != 0`, `issue != ''` and `learns != ''` in the reads below are the WHERE of the partial indexes `cards_parent`, `cards_issue` and `cards_learns`, word for word:
+    # `parent != 0`, `issue != ''`, `pull != ''` and `learns != ''` in the reads below are the WHERE of the partial indexes `cards_parent`, `cards_issue`, `cards_pull` and `cards_learns`, word for word:
     # without them SQLite cannot know that a bound value is not the one the index leaves out, and scans every card.
     def sub_states(self, parents: Iterable[int]) -> dict[int, list[tuple[int, str, str]]]:
         """Of each of `parents`, its sub-cards not archived, in order, each with its state and its type (a parent with none is left out)."""
@@ -476,16 +483,21 @@ class CardStore:
         sql = f"SELECT COUNT(*) FROM cards WHERE board=? AND archived_at IS NULL AND state NOT IN ({marks})"
         return int(self._db.execute(sql, (board, *ended)).fetchone()[0])
 
-    def armed(self, issues: Iterable[str]) -> dict[str, int]:
-        """The cards not archived armed from these issues: an issue's reference -> its card (the first, if ever there were two)."""
-        refs = list(issues)
+    def armed(self, refs: Iterable[str], by: Literal["issue", "pull"] = "issue") -> dict[str, int]:
+        """The cards not archived armed from these issues (or pull requests, `by="pull"`): a reference -> its card (the first, if ever there were two)."""
+        refs = list(refs)
         found: dict[str, int] = {}
         if refs:
             marks = ",".join("?" * len(refs))
-            sql = f"SELECT issue, id FROM cards WHERE archived_at IS NULL AND issue != '' AND issue IN ({marks}) ORDER BY id"
+            sql = f"SELECT {by}, id FROM cards WHERE archived_at IS NULL AND {by} != '' AND {by} IN ({marks}) ORDER BY id"
             for r in self._db.execute(sql, refs):
-                found.setdefault(r["issue"], r["id"])
+                found.setdefault(r[by], r["id"])
         return found
+
+    def last_pull_type(self, board: str) -> str:
+        """The type of the newest card of `board` armed from a pull request, archived ones too; empty when there is none."""
+        row = self._db.execute("SELECT type FROM cards WHERE board=? AND pull != '' ORDER BY id DESC LIMIT 1", (board,)).fetchone()
+        return str(row["type"]) if row else ""
 
     def issued(self, issues: Iterable[str]) -> dict[str, int]:
         """The card of each of these issues, archived ones too, a card not archived first (the first of those, if ever there were two)."""
@@ -584,6 +596,7 @@ def _card(r: sqlite3.Row) -> CardEntry:
         archived_at=r["archived_at"],
         type=r["type"],
         issue=r["issue"],
+        pull=r["pull"],
         routine=r["routine"],
         parent=r["parent"],
         brief_files=r["brief_files"],

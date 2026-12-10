@@ -50,6 +50,8 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/cards/board/{board}/quality", None, 200, {"board": "idea", "points": []}),
     ("GET", "/cards/board/{board}/waiting", None, 200, {"board": "idea", "cards": []}),
     ("GET", "/cards/board/{board}/issues", None, 422, {"code": "GROUP"}),
+    ("GET", "/cards/board/{board}/pulls", None, 422, {"code": "GROUP"}),
+    ("GET", "/cards/board/{board}/pull?address=x", None, 422, {"code": "PULL"}),
     ("GET", "/cards/home?session=id-0001", None, 200, {"card": 1, "board": "idea"}),
     ("GET", "/cards/{id}", None, 200, {"card": {"id": 1, "board": "idea"}}),
     ("GET", "/cards/{id}/diff", None, 200, {"card": 1, "files": []}),

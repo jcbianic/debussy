@@ -14,8 +14,9 @@ POST   /cards/requests                          {text, files?, asked_from?}  a r
                                                  empty while the board's capacity holds it back): a card of the instance's own board, asked from `board:<id>`,
                                                  `agent:<id>`, `card:<n>` or `instance` (the default); 409 NO_SELF_BOARD, 404 ORIGIN (an unknown place),
                                                  422 ORIGIN (a wrong form), 422 TEXT
-POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
-                                                 (201); 409 ARMED, NOT_IN_GROUP, GITHUB
+POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups;
+                                                 {board, pull, type?, brief?}  or from a pull request that exists (card 442), not both
+                                                 (201); 409 ARMED, HELD, NOT_IN_GROUP, GITHUB
 POST   /agents/{id}/learn                       {among?, last?}  a card of the instance's own board that makes the agent learn (201, `learning_router`);
                                                  404 UNKNOWN; 409 NOTHING, NO_SELF_BOARD, LEARNING
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its activity;
@@ -32,6 +33,10 @@ GET    /cards/awaiting?board=                    the cards not archived that awa
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone
 GET    /cards/board/{board}/issues?group=&fresh= the issues of one of its groups, kept a minute by the module Git, read anew with `fresh` (a read of its own, never polled),
                                                  each with the card armed from it
+GET    /cards/board/{board}/pulls?group=&fresh=  the open pull requests of one of its pull groups (card 442), read like its issues, each with the card that arms or holds it
+                                                 or its refusal (FORK, ARMED, HELD…) and `last_type`, the type of the last card armed from a pull request on the board
+GET    /cards/board/{board}/pull?address=        one pull request read by its address (42, #42, owner/name#42 or its URL), the same row: a refusal is said, nothing is armed;
+                                                 404 PULL when GitHub does not know it, 422 for an address that is none (a read of its own, never polled)
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 GET    /cards/{id}/files/{name}                 a file its brief was created with (`brief_files`), shown inline in a sandbox; 404 for a name it does not carry
 GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
@@ -97,6 +102,8 @@ from debussy.card import (
     Answers,
     Arm,
     ArmableIssues,
+    ArmablePull,
+    ArmablePulls,
     Ask,
     AwaitingCards,
     BoardDelivered,
@@ -126,6 +133,7 @@ from debussy.card import (
     NewCard,
     NewRequest,
     Pruned,
+    Pulled,
     QualityTrend,
     RecapView,
     Requested,
@@ -238,7 +246,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.create(body, who)
 
     @r.post("/arm", response_model=CardView, status_code=201)
-    def arm_card(body: Arm, who: Who) -> CardView:
+    def arm_card(body: Arm | Pulled, who: Who) -> CardView:
         return bricks().cards.create(body, who)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
@@ -284,6 +292,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "", fresh: bool = Query(False)) -> ArmableIssues:
         return bricks().cards.armable(board, group, fresh)
+
+    @r.get("/board/{board}/pulls", response_model=ArmablePulls)
+    def armable_pulls(board: str, group: str = "", fresh: bool = Query(False)) -> ArmablePulls:
+        return bricks().cards.pullables(board, group, fresh)
+
+    @r.get("/board/{board}/pull", response_model=ArmablePull)
+    def armable_pull(board: str, address: str) -> ArmablePull:
+        return bricks().cards.pullable(board, address)
 
     @r.get("/home", response_model=SessionHome)
     def session_home(session: str) -> SessionHome:

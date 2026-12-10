@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -855,3 +856,36 @@ def test_check_accepts_a_project_and_show_json_gives_it_with_its_statuses(world,
     f.write_text(named.replace('project = "acme/3"\n', ""))
     out = cli("board", "check", "--file", str(f))
     assert out.exit_code == 2 and "states[1].project_status" in out.output
+
+
+@pytest.mark.proves("442:C7")
+def test_board_group_pulls_with_labels(world, cli):
+    world.add_board("p", "todo")
+    r = cli("board", "group", "--id", "p", "--group", "remises", "--pulls", "--labels", "remise:backend", "--labels", "equipe")
+    assert r.exit_code == 0 and r.output.strip() == "remises « remises »: PR ouvertes avec remise:backend, equipe"
+    assert "pull group remises « remises »: PR ouvertes avec remise:backend, equipe" in cli("board", "show", "--id", "p").output
+    assert "issue group remises" not in cli("board", "show", "--id", "p").output
+    assert cli("board", "group", "--id", "p", "--group", "bugs").exit_code == 0  # an issue group keeps its @me default beside it
+    assert "bugs « bugs »: ouvertes · assignées à vous (@me)" in cli("board", "ungroup", "--id", "p", "--group", "remises").output
+
+
+@pytest.mark.proves("442:C7")
+def test_board_group_pulls_with_a_milestone_exits_2(world, cli):
+    world.add_board("p", "todo")
+    assert cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--labels", "a", "--milestone", "v5").exit_code == 2
+    assert cli("board", "group", "--id", "p", "--group", "r", "--pulls").exit_code == 2  # no label
+    assert cli("board", "group", "--id", "p", "--group", "r", "--labels", "a").exit_code == 2  # labels read pull requests only
+
+
+@pytest.mark.proves("442:C7")
+def test_a_pull_group_without_labels_says_the_flag_to_give_them(world, cli):
+    world.add_board("p", "todo")
+    r = cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--label", "remise:backend")  # --label is the group's name
+    assert r.exit_code == 2 and "--labels" in r.output
+
+
+@pytest.mark.proves("442:C4")
+def test_the_resume_example_passes_board_check(cli):
+    example = Path(__file__).resolve().parents[3] / "docs" / "examples" / "reprise.toml"
+    r = cli("board", "check", "--file", str(example))
+    assert r.exit_code == 0 and r.output.startswith("ok "), r.output

@@ -740,8 +740,15 @@ wanted, a **target** set by hand (ADR 0078). It asks nothing of the pass and sen
 _Avoid_: KPI
 
 **Arm**:
-Creating a card from a GitHub issue, through the same creation as any card (ADR 0029). French: *armer*.
+Creating a card from a GitHub issue, or from a pull request that exists, through the same creation as any card (ADR 0029). A card armed
+from a pull request takes it up: it pushes on its head and opens no other. French: *armer*.
 _Avoid_: Import, sync
+
+**Pull group**:
+A group of a board that reads the open pull requests carrying all its labels (`debussy board group --pulls --labels`), kept by the ledger
+beside the issue groups, which it never joins: `debussy card pulls` lists them, each with the card that arms or holds it. Arming one is arming
+its address. French: *groupe de PR*.
+_Avoid_: PR filter
 
 **Repository**:
 A git repository a board's cards move forward, declared in its file with its role: its **default** one, the Product unless it names

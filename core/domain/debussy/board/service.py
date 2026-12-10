@@ -46,7 +46,8 @@ and, for the Card brick, which asks its card's board before it writes a state, a
   repositories(key)         its repositories, the default one first, each with its clone's path and whether it is there (the Card brick tells its
                             handlers)
   workdir(board)            where its cards' handlers work: its clone's folder once there, else the instance's repository
-  issue_group(board, group)   one of its issue groups ("" the first) and the repository it reads: what the Card brick reads GitHub by
+  issue_group(board, group, kind)   one of its issue groups, or pull request groups (`kind`; "" the first of that kind) and the repository it
+                            reads: what the Card brick reads GitHub by
 
 Its **journal** is what happened to the board, each line signed by who declared it, kept by the module Journal as the owner
 `board:<id>` with no state (ADR 0065, D7), written in the transaction that decides it: registered (`created`), a definition adopted,
@@ -1279,13 +1280,22 @@ class Boards:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
-        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status, req.repository)
+        g = d.checked_group(
+            req.id, req.label, req.state, self._assignee_of(req), req.milestone, req.status, req.repository, req.kind, req.labels
+        )
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
+            if any(x.id == g.id and x.kind != g.kind for x in self._store.groups(id)):
+                raise invalid("GROUP", f"le groupe {g.id!r} existe, d'un autre genre (issues ou PR) : retirez-le d'abord (`board ungroup`)")
             which, _, _ = self._which(b, g.repository, tolerant=True)  # the default one is kept as '', whatever its id
             self._store.set_group(id, replace(g, repository=which))
             return self._group_views(b)
+
+    @staticmethod
+    def _assignee_of(req: GroupIssues) -> str:
+        """Whom a group is assigned to: what the caller said, else `@me` for an issue group and anyone for a pull request group."""
+        return req.assignee if req.assignee is not None else "" if req.kind == "pulls" else "@me"
 
     def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""
@@ -1574,17 +1584,20 @@ class Boards:
             t = found
         return CardTypeText(board=id, type=t.id, text=prompts.card_type(t, x.recipes))
 
-    def issue_group(self, board: str, group: str = "") -> IssueSource:
-        """One of the board's issue groups ("" its first) and the repository it reads on GitHub: what a card is armed from, which the Card
-        brick reads (ADR 0065, D8). Refused when the board has no such group or no repository."""
+    def issue_group(self, board: str, group: str = "", kind: str = "issues") -> IssueSource:
+        """One of the board's groups of `kind` (`issues`, or `pulls`; "" the first of that kind) and the repository it reads on GitHub: what a
+        card is armed from, which the Card brick reads (ADR 0065, D8). Refused when the board has no such group (a group of the other kind
+        is none) or no repository."""
         with self._lock:
             b = self._need(board)
             groups = self._store.groups(b.id)
         x = _read(b)
+        groups = [y for y in groups if y.kind == kind]
         g = next((y for y in groups if y.id == group.strip() or not group.strip()), None)
         if g is None:
             known = ", ".join(y.id for y in groups) or "il n'en a aucun : réglez-les dans sa configuration"
-            raise invalid("GROUP", f"le board « {x.name} » n'a pas de groupe d'issues {group!r} : {known}")
+            what = "groupe de PR" if kind == "pulls" else "groupe d'issues"
+            raise invalid("GROUP", f"le board « {x.name} » n'a pas de {what} {group!r} : {known}")
         found_in = definition.repositories_of(x, self._product)
         if g.repository and not any(r.id == g.repository for r in found_in):
             raise refused(

@@ -194,7 +194,9 @@ class Pass:
             owner=f"card:{c.id}",
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
-            brief=d.briefed(c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother)),
+            brief=d.briefed(
+                c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother), self._declared(c)
+            ),
             threshold=o.threshold,
             runner=runner,
             tuning=Tuning.model_validate_json(c.tuning)
@@ -206,6 +208,10 @@ class Pass:
     def _heads(self, mother: CardEntry | None) -> dict[str, tuple[str, str]]:
         """What the parent card declared in her journal, repository by repository (ADR 0109); empty for a card that has none."""
         return j.declared(self._journals.of(d.owner(mother.id))) if mother else {}
+
+    def _declared(self, c: CardEntry) -> dict[str, tuple[str, str]]:
+        """What the card declared itself (the head and base of the pull request it takes up); empty for a card with no pull request."""
+        return j.declared(self._journals.of(d.owner(c.id))) if c.pull else {}
 
     def _files(self, c: CardEntry) -> builtins.list[str]:
         """Where the files of the card's brief are, for its handler to read at their paths (ADR 0080)."""

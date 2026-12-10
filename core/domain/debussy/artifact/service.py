@@ -173,6 +173,11 @@ class Artifacts:
                 raise RuntimeError("an artifact's row is removed in its owner's transaction, with its line")
             return self._store.purge(owners)
 
+    def linked(self, type: str, addresses: str) -> list[tuple[str, str]]:
+        """The owners (`<kind>:<ref>`) that deposited a link of `type` whose address contains `addresses`, each with that address."""
+        with self._lock:
+            return self._store.linked(type, addresses)
+
     def drop(self, owner: str, places: Sequence[int]) -> None:
         """The files of the artifacts at `places` that `owner` holds removed from its media (a link has none), the lock released: once
         the transaction that pruned them is over."""

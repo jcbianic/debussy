@@ -136,6 +136,8 @@ from debussy.card.views import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    ArmablePull,
+    ArmablePulls,
     Ask,
     AwaitingBoard,
     AwaitingCard,
@@ -198,6 +200,7 @@ from debussy.card.views import (
     Produced,
     Progress,
     Pruned,
+    Pulled,
     QualityTrend,
     RecapView,
     RecipeRun,
@@ -245,7 +248,7 @@ from debussy.cycle import (
     Targets,
     WaitingView,
 )
-from debussy.git import Gh, Issue, Pull, Ref, is_pull
+from debussy.git import Gh, Issue, Pull, Ref, is_pull, pulled
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -413,6 +416,7 @@ class Cards:
         history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
         github: Callable[[str, IssueGroupView, bool], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str, bool], Pull | None] | None = None,
+        pull_list: Callable[[str, tuple[str, ...], str, bool], tuple[Pull, ...]] | None = None,
         folders: Path | None = None,
         env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
         copies: Path | None = None,
@@ -426,7 +430,7 @@ class Cards:
         D10); `post_of`: the post a steward holds by the thread it was born with (`Boards`' rule, handed by the composition root: Card composes no name and cuts none), read for the route of an answer and for who worked on a card; `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
+        (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `pull_list`: the open pull requests of a repository that carry labels, for an assignee (default: `Gh().pulls`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (a test's; else `runners`' say: its handler's, else its Director's: ADR 0106), `runners`: the register where a card's Director has its atelier (`Runners.of`) and the orders of its folder are written, `copy_url`: where a copy comes from
@@ -437,6 +441,8 @@ class Cards:
         gh = Gh()
         self._github = github or issues_by(gh)
         self._said_where = where
+        self._pulls = pulls or gh.pull
+        self._pull_list = pull_list or pulls_listed(gh)
         self._worksite = Worksites(
             folders,
             pulls or gh.pull,
@@ -484,6 +490,7 @@ class Cards:
         self._births: dict[type, Callable[[Any, Caller], bi.Newborn]] = {
             NewCard: self._plain,
             Arm: self._armed,
+            Pulled: self._pulled,
             Learn: self._learning,
             NewRequest: self._requested,
             RoutineRun: self._of_routine,
@@ -559,6 +566,16 @@ class Cards:
         """Read first for a card armed from an issue: its board's group and that group's issues, on GitHub now (`_issues`)."""
         board = checked_id(req.board)
         return bi.armed(req, board, *self._issues(board, req.group, fresh=True), caller)
+
+    def _pulled(self, req: Pulled, caller: Caller) -> bi.Newborn:
+        """Read first for a card armed from a pull request: the address read into one of the board's repositories, then the pull request on
+        GitHub now (`fresh`), the lock released. NOT_FOUND `PULL` when GitHub does not know it; ARMED is judged in the transaction (`_born`)."""
+        board = checked_id(req.board)
+        repo_id, repository, number = bi.located(req.pull, [(r.id, r.repository) for r in self._boards.repositories(board)])
+        url = d.pull_url(d.pull_ref(repository, number))
+        if (found := self._pulls(url, True)) is None:
+            raise not_found("PULL", f"GitHub ne connaît pas la PR {d.pull_ref(repository, number)}")
+        return bi.pulled(req, board, (repo_id, repository), number, found, caller)
 
     def _learning(self, req: Learn, caller: Caller) -> bi.Newborn:
         """Read first for a learning: the instance's own board (NO_SELF_BOARD), the brief Agent composes from the assignments chosen
@@ -2421,6 +2438,44 @@ class Cards:
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in found],
         )
 
+    def pullables(self, board: str, group: str = "", fresh: bool = False) -> ArmablePulls:
+        """The open pull requests of one of the board's pull groups ("" its first), read on GitHub now with the lock released (a read of its
+        own, never polled), each with what arming it would meet (`_annotated`); one GitHub says closed or merged anyway is not listed."""
+        source = self._boards.issue_group(board, group, "pulls")
+        found = [
+            p for p in self._pull_list(source.repository, tuple(source.group.labels), source.group.assignee, fresh) if p.state == "open"
+        ]
+        with self._lock:
+            pulls = [self._annotated(source.repository, p) for p in found]
+            last = self._store.last_pull_type(source.board)
+        return ArmablePulls(board=source.board, group=source.group, repository=source.repository, pulls=pulls, last_type=last)
+
+    def pullable(self, board: str, pull: str) -> ArmablePull:
+        """The pull request a typed address names (as `Pulled.pull` is read), read on GitHub now (`fresh`) with the lock released, with what
+        arming it would meet: the refusal is said, not raised, and nothing is armed. NOT_FOUND `PULL` when GitHub does not know it."""
+        board = checked_id(board)
+        _, repository, number = bi.located(pull, [(r.id, r.repository) for r in self._boards.repositories(board)])
+        ref = d.pull_ref(repository, number)
+        if (found := self._pulls(d.pull_url(ref), True)) is None:
+            raise not_found("PULL", f"GitHub ne connaît pas la PR {ref}")
+        with self._lock:
+            return self._annotated(repository, found, self._store.last_pull_type(board))
+
+    def _annotated(self, repository: str, p: Pull, last_type: str = "") -> ArmablePull:
+        """`p` with what arming it would meet: `bi.pull_refusal` first, then the card not archived that arms it (ARMED), then the open card
+        that holds it (HELD, `_pull_held`); inside the lock."""
+        ref = d.pull_ref(repository, p.number)
+        refusal, why = bi.pull_refusal(p, ref) or ("", "")
+        card = self._store.armed([ref], by="pull").get(ref)
+        if card and not refusal:
+            refusal, why = "ARMED", f"la PR {ref} a déjà sa carte : {card}"
+        elif not refusal and (card := self._pull_held(ref)):
+            refusal, why = "HELD", f"la PR {ref} est tenue par la carte {card}, qui l'a déposée en artefact « pr »"
+        return ArmablePull(
+            ref=ref, number=p.number, title=p.title, url=p.url, body=p.body, state=p.state, head=p.head, base=p.base, author=p.author,
+            draft=p.draft, card=card or None, refusal=refusal, why=why, last_type=last_type,
+        )  # fmt: skip
+
     def _only(self, board: str, ids: Sequence[int] | None, agent: str) -> Sequence[int] | None:
         """`ids` narrowed to the cards `agent` serves on the board (the same `served` as its count); `ids` itself when no agent is named."""
         if not agent:
@@ -3864,7 +3919,9 @@ class Cards:
             new.entry, director=d.born_director(caller, self._home_director(caller), None, new.entry.routine, new.entry.director)
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
-            c, cycles = self._born(entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning)
+            c, cycles = self._born(
+                entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning, branch=new.branch
+            )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
         return self._card(c, self._names([caller]))
@@ -3879,14 +3936,22 @@ class Cards:
         provisional: bool = False,
         files: Sequence[Attachment] = (),
         warning: str = "",
+        branch: tuple[str, str, str] | None = None,
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
-        born at the state its type is born in (another is refused); armed from an issue, refused if that issue armed a card not archived.
+        born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth.
         The journal says who created it (`text`, else its title or its routine) and its first state, then what is asked for its next
         step (`ask`: refused, no card is born). `provisional`: its title is derived from its brief. `files`: kept in its media, as Session keeps those of a message, and named on the card (ADR 0080). Its board's cycles, for the handler the caller starts once the transaction is kept."""
         cycles = None
         if c.issue and (other := self._store.armed([c.issue]).get(c.issue)):
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
+        if c.pull and (other := self._store.armed([c.pull], by="pull").get(c.pull)):
+            raise refused("ARMED", f"la PR {c.pull} a déjà sa carte : {other}")
+        if c.pull and (other := self._pull_held(c.pull)):
+            raise refused(
+                "HELD",
+                f"la PR {c.pull} est tenue par la carte {other}, qui l'a déposée en artefact « pr » : deux handlers sur une branche se marchent dessus",
+            )
         if c.learns and (other := self._learning_open(c.learns)):
             raise refused("LEARNING", f"une carte d'apprentissage de cet agent est ouverte : la carte {other}")
         if c.board:
@@ -3908,6 +3973,8 @@ class Cards:
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))
         if c.state:
             self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
+        if branch is not None:  # a card that takes up a pull request declares its head and base: its diff shows the pull request at birth
+            self._journals.write(j.branch_declared(c.id, at, caller, *branch, c.state))
         if warning:  # what the harness of its tuning does not hold: the core says it, not the Director
             self._journals.write(Entry(d.owner(c.id), at, engine("tuning"), "comment", warning, state=c.state))
         if ask is not None:
@@ -4039,6 +4106,20 @@ class Cards:
             return not self._cycle_for(c.board).cards.outcome(c.state)
         except DomainError:
             return True
+
+    def _open_card(self, id: int) -> bool:
+        c = self._store.card(id)
+        return c is not None and self._is_open(c)
+
+    def _pull_held(self, ref: str) -> int:
+        """The number of an open card (see `_is_open`) that holds the pull request `ref` by a deposit of type `pr` whose address is its
+        own, 0 when none; inside the caller's transaction."""
+        repository, _, number = ref.partition("#")
+        for owner, url in self._artifacts.linked("pr", f"/pull/{number}"):
+            kind, _, id = owner.partition(":")
+            if kind == "card" and pulled(url) == (repository.casefold(), int(number)) and self._open_card(int(id)):
+                return int(id)
+        return 0
 
     def _learning_open(self, agent: str) -> int:
         """The number of a card not archived that makes `agent` learn and has not ended (see `_is_open`), 0 when none; inside the caller's
@@ -4394,6 +4475,11 @@ def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, li
                 )
             )
     return out
+
+
+def pulls_listed(gh: Gh) -> Callable[[str, tuple[str, ...], str, bool], tuple[Pull, ...]]:
+    """The pull requests of a repository that carry labels, read by `gh` (`Gh.pulls`)."""
+    return lambda repository, labels, assignee, fresh: gh.pulls(repository, labels, assignee, fresh)
 
 
 def issues_by(gh: Gh) -> Callable[[str, IssueGroupView, bool], tuple[Issue, ...]]:

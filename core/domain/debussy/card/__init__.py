@@ -9,6 +9,8 @@ another brick, an extension):
     cards.create(NewCard(title="Le tableau des sessions", board="self"), caller)     # CardView: id, title, state…
     cards.create(NewCard(title="Pour Boris", board="self", director="boris"), caller)  # born in boris's name, its handler at his runner, never the creator's;
                                                                        # a session that fixes `director` is refused (`DIRECTOR`), `Arm` takes it too (card 424)
+    cards.pullables("self", "remises")             # the open pull requests of one of its pull groups (by labels), each with the card that arms or holds it (ARMED, HELD) or its refusal (FORK…)
+    cards.pullable("self", "42")                   # one pull request read by its address (a number, owner/name#42 or its URL): the same row, a refusal said and nothing armed
     cards.armable("self", "backlog")               # the issues of one of its board's groups, read on GitHub now, each with its card
     cards.write("12", Ask(required=["shots"], optional=["proto"]))    # the Director asks for artifacts for the next step (`to`: another ahead); a gate's
                                                                        # decision may carry it (`Decide.ask`), a new card too (`NewCard.ask`): the board judges the entry
@@ -68,7 +70,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V29               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V30               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -144,6 +146,7 @@ from debussy.card.store import (
     SCHEMA_V27,
     SCHEMA_V28,
     SCHEMA_V29,
+    SCHEMA_V30,
 )
 from debussy.card.views import (
     AgentWork,
@@ -153,6 +156,8 @@ from debussy.card.views import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    ArmablePull,
+    ArmablePulls,
     Ask,
     AwaitingCards,
     BoardDelivered,
@@ -188,6 +193,7 @@ from debussy.card.views import (
     NewRequest,
     Progress,
     Pruned,
+    Pulled,
     QualityTrend,
     RecapView,
     Released,
@@ -295,6 +301,7 @@ __all__ = [
     "SCHEMA_V27",
     "SCHEMA_V28",
     "SCHEMA_V29",
+    "SCHEMA_V30",
     "TARGET_PROOF",
     "TRACKABLE",
     "WORD",
@@ -305,6 +312,8 @@ __all__ = [
     "Arm",
     "ArmableIssue",
     "ArmableIssues",
+    "ArmablePull",
+    "ArmablePulls",
     "Ask",
     "AwaitingCards",
     "BoardDelivered",
@@ -345,6 +354,7 @@ __all__ = [
     "NewRequest",
     "Progress",
     "Pruned",
+    "Pulled",
     "QualityTrend",
     "RecapView",
     "Released",

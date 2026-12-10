@@ -37,12 +37,19 @@ class Issue:
 @dataclass(frozen=True)
 class Pull:
     """A pull request as GitHub tells it, when it is read: whether it is open, merged or closed, its title, and the branches it
-    compares (`head`, `base`: names as GitHub says them, empty when it said none)."""
+    compares (`head`, `base`: names as GitHub says them, empty when it said none), its number, address and text, who wrote it, whether
+    it is a draft and whether it comes from a fork (`cross`)."""
 
     state: str  # open | merged | closed
     title: str = ""
     head: str = ""
     base: str = ""
+    number: int = 0
+    url: str = ""
+    body: str = ""
+    author: str = ""
+    draft: bool = False
+    cross: bool = False  # from a fork: its head is in another repository
 
 
 def is_pull(url: str) -> bool:

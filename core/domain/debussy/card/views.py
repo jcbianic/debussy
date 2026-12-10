@@ -7,14 +7,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from debussy.agent import Tuned, Tuning
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric, Tracked
-from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, running
+from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, pull_url, running
 from debussy.cycle import (
     USUAL_MIN,
     ActivityWord,
@@ -50,6 +50,8 @@ class IssueGroupView(View):
     criteria: str = ""
     repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
     connected: bool = False  # it reads a connected repository, not the default one
+    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels` (card 442)
+    labels: list[str] = []
 
 
 class Writes[R]:
@@ -120,12 +122,28 @@ class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first). `director`: the login it is born in the name of, as a new card's."""
 
+    model_config = ConfigDict(extra="forbid")  # a body that says an issue and a pull request is neither (`Arm | Pulled`)
+
     board: str = Field(min_length=1)
     group: str = ""
     issue: int = Field(ge=1)
     type: str = ""
     director: str = ""
     brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives, card 424)
+
+
+class Pulled(BaseModel, Born["CardView"]):
+    """A card armed from a pull request that exists (card 442): its board, the pull request as typed (`42`, `#42`, `owner/name#42` or its
+    address: the board's repository), and its card type (default: the board's first; a type of reprise is born further along). The card
+    pushes on the head of the pull request. `director`, `brief`: as `Arm`'s, the brief written after the pull request's text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    board: str = Field(min_length=1)
+    pull: str
+    type: str = ""
+    director: str = ""
+    brief: str = ""
 
 
 class CardView(View):
@@ -144,6 +162,8 @@ class CardView(View):
     type: str = ""  # its card type on its board; empty on no board
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
+    pull: str = ""  # the pull request it takes up, owner/name#42; empty: none
+    pull_url: str = ""  # where that pull request is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
@@ -181,6 +201,8 @@ class CardView(View):
             type=c.type,
             issue=c.issue,
             issue_url=issue_url(c.issue),
+            pull=c.pull,
+            pull_url=pull_url(c.pull),
             routine=c.routine,
             parent=c.parent,
             brief_files=brief_files(c),
@@ -329,6 +351,39 @@ class ArmableIssue(View):
 
     issue: IssueView
     card: int | None = None
+
+
+class ArmablePull(View):
+    """A pull request of a board's repository as GitHub told it when it was read, and what arming it would meet: `ref` (`owner/name#42`) is what
+    a card armed from it keeps; `card`, the card that arms it (`refusal` ARMED) or holds it by its `pr` artifact (HELD); `refusal`, the code
+    that says why it may not be armed (FORK, CLOSED, MERGED, HEAD, ARMED, HELD; empty: it may; a draft may), `why` its words. `last_type`:
+    the type of the last card armed from a pull request on this board, empty when none (what a person is offered first)."""
+
+    ref: str
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"
+    head: str = ""
+    base: str = ""
+    author: str = ""
+    draft: bool = False
+    card: int | None = None
+    refusal: str = ""
+    why: str = ""
+    last_type: str = ""
+
+
+class ArmablePulls(View):
+    """The pull requests of one of a board's pull groups, read on GitHub now in the board's repository, the newest first, each with the card
+    that arms or holds it: what a card is armed from, as `ArmableIssues` are. `last_type`: see `ArmablePull`."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    pulls: list[ArmablePull]
+    last_type: str = ""
 
 
 class ArmableIssues(View):
