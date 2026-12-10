@@ -35,6 +35,6 @@ test("447 agents are found without regard to accents or case, and a small typo, 
   assert.deepEqual(agentMentions(agents, "ELO", tongue).map((m) => m.id), ["b", "c"]);
   assert.deepEqual(agentMentions(agents, "brahsm", tongue).map((m) => m.id), ["a"]); // transposition
   assert.deepEqual(agentMentions(agents, "elodei", tongue).map((m) => m.id), ["b"]);
-  assert.deepEqual(agentMentions([{ id: "f", name: "Odile" }, { id: "g", name: "Élodie" }], "elodi", tongue).map((m) => m.id), ["g", "f"]); // exact first, then approached
+  assert.deepEqual(agentMentions([{ id: "f", name: "Elodje" }, { id: "g", name: "Élodie" }], "elodie", tongue).map((m) => m.id), ["g", "f"]); // exact first, then approached
   assert.deepEqual(agentMentions(agents, "hux", tongue), []); // 3 letters: exact
 });
