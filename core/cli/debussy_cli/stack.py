@@ -38,6 +38,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -489,6 +490,15 @@ def _ask(argv: Sequence[str]) -> str:
         return ""
 
 
+def occupant(port: int, proc: Path = Path("/proc"), *, ask: Ask = _ask) -> tuple[int, str] | None:
+    """The pid and the command name of what listens on `port`, or None when nobody does or it cannot be read."""
+    reader = _processes(proc, ask)
+    for pid in reader.listening(port)[:1]:
+        if name := reader.name(pid):
+            return pid, name
+    return None
+
+
 class Stack:
     def __init__(
         self,
@@ -497,6 +507,7 @@ class Stack:
         popen: Callable[..., subprocess.Popen[bytes]] = subprocess.Popen,
         run: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run,
         probe: Callable[[str], bool] = http_ok,
+        occupant: Callable[[int], tuple[int, str] | None] = occupant,
         which: Callable[[str], str | None] = shutil.which,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
@@ -505,6 +516,7 @@ class Stack:
     ):
         self._logs = Path(logs)
         self._popen, self._run, self._probe, self._which = popen, run, probe, which
+        self._occupant = occupant
         self._clock, self._sleep, self._kill, self._say = clock, sleep, kill, say
         self._procs: dict[str, subprocess.Popen[bytes]] = {}
 
@@ -539,6 +551,13 @@ class Stack:
                 self._need(sv)
                 if sv.url and self._probe(sv.url):
                     where = f" (port from {sv.origin})" if sv.origin else ""
+                    port = urllib.parse.urlsplit(sv.url).port
+                    held = self._occupant(port) if port else None
+                    if held:
+                        raise StartError(
+                            f"{sv.name}: {sv.url} already answers: pid {held[0]} ({held[1]}), not this instance's; "
+                            f"free the port or set another{where}"
+                        )
                     raise StartError(f"{sv.name}: {sv.url} already answers, something else is running there{where}")
                 log = self._logs / f"{sv.name}.log"
                 with open(log, "ab") as out:
@@ -710,6 +729,11 @@ class _Proc:
             return Path(os.readlink(self.proc / str(pid) / "cwd"))
         return None
 
+    def name(self, pid: int) -> str | None:
+        with contextlib.suppress(OSError):
+            return (self.proc / str(pid) / "comm").read_text().strip() or None
+        return None
+
 
 class _Lsof:
     """The processes as `lsof` and `ps` tell them (macOS has no `/proc`)."""
@@ -731,6 +755,11 @@ class _Lsof:
             if line.startswith("n"):
                 return Path(line[1:])
         return None
+
+    def name(self, pid: int) -> str | None:
+        """`ps` may print the whole path of the command on macOS: keep its name."""
+        out = self.ask(["ps", "-o", "comm=", "-p", str(pid)]).strip()
+        return Path(out).name if out else None
 
 
 def _processes(proc: Path, ask: Ask) -> _Proc | _Lsof:

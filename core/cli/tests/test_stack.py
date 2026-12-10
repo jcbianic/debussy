@@ -419,6 +419,36 @@ def svc(name, url="http://x/", **kw):
     return Command(name, (name,), kw.pop("cwd", None) or __import__("pathlib").Path("/"), url=url, **kw)
 
 
+@pytest.mark.proves("445:C3")
+def test_a_port_another_program_holds_says_its_pid_and_not_debussy_stop(tmp_path):
+    f = Fakes(tmp_path)
+    f.answers["http://127.0.0.1:3451/health"] = True
+    st = Stack(tmp_path / "logs", probe=f.probe, which=lambda e: "/bin/" + e, occupant={3451: (4242, "python3")}.get)
+    with pytest.raises(StartError) as e:
+        st.up([svc("gateway", "http://127.0.0.1:3451/health", origin="debussy.toml")])
+    assert str(e.value) == (
+        "gateway: http://127.0.0.1:3451/health already answers: pid 4242 (python3), not this instance's; "
+        "free the port or set another (port from debussy.toml)"
+    )
+    assert "debussy stop" not in str(e.value)
+
+
+def test_a_port_held_by_what_cannot_be_read_keeps_the_message_as_it_was(tmp_path):
+    f = Fakes(tmp_path)
+    f.answers["http://127.0.0.1:3451/health"] = True
+    asked = []
+    st = Stack(tmp_path / "logs", probe=f.probe, which=lambda e: "/bin/" + e, occupant=lambda p: asked.append(p))
+    with pytest.raises(StartError) as e:
+        st.up([svc("gateway", "http://127.0.0.1:3451/health", origin="debussy.toml")])
+    assert str(e.value) == (
+        "gateway: http://127.0.0.1:3451/health already answers, something else is running there (port from debussy.toml)"
+    )
+    f.answers["http://c/"] = True
+    with pytest.raises(StartError, match="something else is running there"):
+        st.up([svc("console", "http://c/")])
+    assert asked == [3451]  # a URL without a port asks nobody
+
+
 def test_a_port_that_already_answers_says_where_it_was_set(tmp_path):
     f = Fakes(tmp_path)
     f.answers["http://c/"] = True
@@ -1050,3 +1080,28 @@ def test_without_runners_listen_the_door_s_port_is_not_searched(tmp_path):
 
     assert stack.orphans(s, owners=owners, proc=tmp_path / "no-proc") == []
     assert set(seen) == {s.gateway_port, s.console_port}
+
+
+@pytest.mark.proves("445:C3")
+def test_the_occupant_of_a_port_is_this_process_with_or_without_proc(tmp_path):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        port = sock.getsockname()[1]
+        if sys.platform == "linux":
+            held = stack.occupant(port)
+            assert held and held[0] == os.getpid() and held[1]
+        if shutil.which("lsof"):
+            held = stack.occupant(port, tmp_path / "no-proc")
+            assert held and held[0] == os.getpid() and held[1]
+
+
+def test_without_proc_the_occupant_is_named_by_ps(tmp_path):
+    out = {
+        ("lsof", "-nP", "-iTCP:80", "-sTCP:LISTEN", "-t"): "4242\n",
+        ("ps", "-o", "comm=", "-p", "4242"): "/opt/homebrew/bin/python3\n",
+    }
+    no = tmp_path / "no-proc"
+    assert stack.occupant(80, no, ask=lambda a: out.get(tuple(a), "")) == (4242, "python3")
+    assert stack.occupant(80, no, ask=lambda a: "") is None
+    assert stack.occupant(80, no, ask=lambda a: out.get(tuple(a), "") if a[0] == "lsof" else "") is None
