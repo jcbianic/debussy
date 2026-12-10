@@ -155,6 +155,7 @@
       "none_said": "aucune déclarée",
       "declared": "{n} déclarée | {n} déclarées",
       "loadedCount": "{n} chargée | {n} chargées",
+      "faultCount": "{n} extension en faute | {n} extensions en faute",
       "table": "debussy.toml · [extensions.{'<'}nom{'>'}]",
       "intro": "Ce qui est branché sur l'instance, tel qu'au démarrage. On les gère en parlant à l'agent : choisissez une extension, ou ouvrez une discussion libre. C'est lui qui édite {file} pour vous ; la console ne l'écrit jamais.",
       "restartNeed": "{need} pour appliquer : {what}.",
