@@ -159,13 +159,15 @@ def located(address: str, repositories: Sequence[tuple[str, str]]) -> tuple[str,
 
 
 def pull_refusal(pull: Pull, ref: str) -> tuple[str, str] | None:
-    """Why a pull request cannot be taken up, as a code and its words: from a fork, closed, merged; None when it may (a draft may)."""
+    """Why a pull request cannot be taken up, as a code and its words: from a fork, closed, merged, with no head; None when it may (a draft may)."""
     if pull.cross:
         return "FORK", f"la PR {ref} vient d'un fork : pousser sur un fork demande des droits que Debussy ne gère pas"
     if pull.state == "merged":
         return "MERGED", f"la PR {ref} est fusionnée : on n'arme pas une carte depuis une PR fermée"
     if pull.state != "open":
         return "CLOSED", f"la PR {ref} est fermée : la rouvrir se fait sur GitHub, ce n'est pas un armement"
+    if not pull.head:
+        return "HEAD", f"la PR {ref} ne dit pas sa branche de tête : la carte n'aurait rien où pousser"
     return None
 
 

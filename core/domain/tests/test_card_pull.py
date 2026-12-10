@@ -68,7 +68,10 @@ def test_a_number_a_reference_and_an_address_arm_the_same_pull_request(pulled, t
     assert (card.pull, card.pull_url) == ("acme/produit#42", URL)
 
 
-@pytest.mark.parametrize("typed", ["", "quarante-deux", "#0", "https://example.com/acme/produit/pull/42", "acme/produit"])
+@pytest.mark.parametrize(
+    "typed",
+    ["", "quarante-deux", "#0", "https://github.com/acme/produit/pull/0", "https://example.com/acme/produit/pull/42", "acme/produit"],
+)
 def test_an_address_that_names_no_pull_request_is_invalid(pulled, typed):
     e = refusal(lambda: pulled.cards.create(Pulled(board="p", pull=typed)))
     assert (e.kind.name, e.code) == ("INVALID", "PULL")
@@ -140,6 +143,7 @@ def test_a_pull_request_armed_is_refused_until_its_card_is_archived(pulled):
         ("42", {"cross": True}, "REFUSED", "FORK"),
         ("42", {"state": "closed"}, "REFUSED", "CLOSED"),
         ("42", {"state": "merged"}, "REFUSED", "MERGED"),
+        ("42", {"head": ""}, "REFUSED", "HEAD"),
         ("42", {"draft": True}, None, None),
     ],
 )

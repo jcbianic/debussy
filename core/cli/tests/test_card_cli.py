@@ -2109,6 +2109,16 @@ def test_card_show_says_the_pull_request_and_its_address(world, cli):
     assert f"resumes acme/produit#42  {PULL}" in cli("card", "show", "--id", "1").output
 
 
+def test_card_arm_with_a_pull_refuses_a_group_and_with_an_issue_keeps_its_brief(world, cli):
+    world.define("p", ISSUES)
+    world.boards.group("p", GroupIssues(id="backlog", label="À cadrer", assignee=""))
+    world.on_github["acme/produit"] = [Issue(12, "Le tableau", body="Une page.")]
+    r = cli("card", "arm", "--board", "p", "--pull", "42", "--group", "backlog")
+    assert r.exit_code == 2 and "ARM" in r.output
+    assert cli("card", "arm", "--board", "p", "--issue", "12", "--brief", "Vite.").exit_code == 0
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["card"]["brief"] == "Une page.\n\nVite."
+
+
 @pytest.mark.proves("442:C5")
 def test_card_arm_with_pull_and_issue_is_invalid(world, cli):
     world.define("p", ISSUES)
