@@ -48,10 +48,12 @@ class GroupIssues(BaseModel):
     id: str = Field(min_length=1)
     label: str = ""
     state: str = "open"
-    assignee: str = "@me"
+    assignee: str | None = None  # empty: anyone; none said: `@me` for an issue group, anyone for a pull request group
     milestone: str = ""
     status: str = ""
     repository: str = ""  # the id of one of the board's repositories; empty: its default one
+    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels` (card 442)
+    labels: list[str] = []
 
 
 CAPACITY_MAX = d.CAPACITY_MAX
@@ -305,6 +307,8 @@ def issue_group_view(g: d.IssueGroup, repositories: Sequence[definition.Reposito
         assignee=g.assignee,
         milestone=g.milestone,
         status=g.status,
+        kind=g.kind,
+        labels=list(g.labels),
         criteria=d.criteria(g),
         repository=read,
         connected=bool(g.repository) and not any(r.id == g.repository and r.default for r in repositories),
@@ -375,6 +379,7 @@ class BoardView(View):
     issues: list[
         IssueGroupView
     ] = []  # its issue groups, kept by the ledger, the first the default: what a card may be armed from, each on its repository
+    pulls: list[IssueGroupView] = []  # its pull request groups (card 442), kept by the ledger like `issues`, which holds only the issue groups
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
@@ -439,7 +444,8 @@ class BoardView(View):
             start="",
             states=[],
             columns=[],
-            issues=[issue_group_view(g) for g in groups],
+            issues=[issue_group_view(g) for g in groups if g.kind == "issues"],
+            pulls=[issue_group_view(g) for g in groups if g.kind == "pulls"],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),
@@ -483,7 +489,8 @@ class BoardView(View):
             states=[StateView.of(s, x.cards) for s in x.cards.states],
             columns=[ColumnView.of(c) for c in x.columns],
             types=[CardTypeView.of(y, x.cards) for y in x.cards.types],
-            issues=[issue_group_view(g, repositories) for g in groups],
+            issues=[issue_group_view(g, repositories) for g in groups if g.kind == "issues"],
+            pulls=[issue_group_view(g, repositories) for g in groups if g.kind == "pulls"],
             capacity=capacity,
             state_capacity=dict(state_capacity or {}),
             state_pause=dict(state_pause or {}),

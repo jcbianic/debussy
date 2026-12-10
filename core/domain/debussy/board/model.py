@@ -9,6 +9,7 @@ its reader, `grammar`'s; what the board tells its agents, `prompts`'s."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -29,6 +30,7 @@ SHELL_OPERATORS = frozenset(
     {"&&", "||", "|", "|&", ";", "&", ">", ">>", "<", "<<", "2>&1", ">&", "&>", "<&"}
 )  # a step is run without a shell: these are refused
 CAPACITY_MAX = 99  # the most a board's capacity may be (`SetCapacity`), so the most places a routine may ask
+GROUP_KINDS = ("issues", "pulls")  # what a group reads
 ISSUE_STATES = {"open": "ouvertes", "closed": "fermées", "all": "ouvertes ou fermées"}  # an issue group's state, in words
 LABEL_MAX = 60
 DESCRIPTION_MAX = 600  # what a type of artifact may say of what it holds
@@ -132,6 +134,8 @@ class IssueGroup:
         ""  # a status on a GitHub Project (its column); empty: none. What the arming dialog first shows: a choice, not a filter of the read
     )
     repository: str = ""
+    kind: str = "issues"  # what it reads: `issues`, or `pulls` (open pull requests that carry all its `labels`; card 442)
+    labels: tuple[str, ...] = ()
 
 
 def key(text: str) -> str:
@@ -150,12 +154,27 @@ def checked_repository(text: str) -> str:
 
 
 def checked_group(
-    id: str, label: str = "", state: str = "open", assignee: str = "", milestone: str = "", status: str = "", repository: str = ""
+    id: str,
+    label: str = "",
+    state: str = "open",
+    assignee: str | None = None,
+    milestone: str = "",
+    status: str = "",
+    repository: str = "",
+    kind: str = "issues",
+    labels: Sequence[str] = (),
 ) -> IssueGroup:
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
     `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
-    its status one line (empty: none), its repository a repository's id in the board (empty: the default one)."""
-    id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
+    its status one line (empty: none), its repository a repository's id in the board (empty: the default one). Its `kind` is `issues` or
+    `pulls`: a group of pull requests reads the open ones that carry all its `labels` (at least one), has no milestone, no status, no other
+    state than open, and its assignee, when none is said, is anyone (an issue group's is `@me`)."""
+    if kind not in GROUP_KINDS:
+        raise invalid("KIND", f"ce que lit un groupe : {', '.join(GROUP_KINDS)}, pas {kind!r}")
+    pulls = kind == "pulls"
+    assignee = (assignee if assignee is not None else "" if pulls else "@me").strip()
+    id, label, milestone = id.strip(), label.strip() or id.strip(), milestone.strip()
+    labels = tuple(dict.fromkeys(x.strip() for x in labels if x.strip()))
     status, repository = status.strip(), repository.strip()
     if not WORD.fullmatch(id):
         raise invalid("GROUP", f"id de groupe invalide {id!r} : un mot, minuscules, chiffres, _ - (40 au plus)")
@@ -171,12 +190,23 @@ def checked_group(
         raise invalid("STATUS", f"le statut d'une issue sur son projet : une ligne, {LABEL_MAX} caractères au plus")
     if repository and not WORD.fullmatch(repository):
         raise invalid("REPOSITORY", f"l'id d'un dépôt du board : un mot, minuscules, chiffres, _ - (40 au plus), pas {repository!r}")
-    return IssueGroup(id, label, state, assignee, milestone, status, repository)
+    if pulls:
+        if not labels:
+            raise invalid("LABELS", "un groupe de PR lit les PR par leurs labels : au moins un")
+        if state != "open" or milestone or status:
+            raise invalid("KIND", "un groupe de PR lit les PR ouvertes, sans milestone ni statut : ses labels seuls les choisissent")
+    elif labels:
+        raise invalid("LABELS", "seul un groupe de PR se lit par ses labels")
+    if any(len(x) > LABEL_MAX or "\n" in x for x in labels):
+        raise invalid("LABELS", f"un label : une ligne, {LABEL_MAX} caractères au plus")
+    return IssueGroup(id, label, state, assignee, milestone, status, repository, kind, labels)
 
 
 def criteria(g: IssueGroup) -> str:
     """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
     who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
+    if g.kind == "pulls":
+        return " · ".join(x for x in (f"PR ouvertes avec {', '.join(g.labels)}", who) if x)
     return " · ".join(
         x
         for x in (

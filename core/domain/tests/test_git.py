@@ -869,3 +869,32 @@ def test_a_refresh_that_fails_says_so_and_raises_nothing(tmp_path):
     clone(f"file://{origin}", copy, whole=True)
     origin.rename(tmp_path / "moved")
     assert refresh(copy) is False
+
+
+def test_gh_lists_open_pull_requests_by_all_their_labels_and_their_assignee(tmp_path):
+    said = (
+        '[{"state": "OPEN", "title": " Reprise ", "headRefName": "equipe/x", "baseRefName": "main", "number": 7,'
+        ' "url": "https://github.com/acme/app/pull/7", "body": "Le corps.", "author": {"login": "octocat"}, "isDraft": true,'
+        ' "isCrossRepository": false}, {"title": "sans numéro"}, "odd"]'
+    )
+    gh = Gh(fake_gh(tmp_path, said))
+    (one,) = gh.pulls("acme/app", ("remise:backend", "equipe"), "octocat")
+    assert one == Pull("open", "Reprise", "equipe/x", "main", 7, "https://github.com/acme/app/pull/7", "Le corps.", "octocat", True, False)
+    assert (tmp_path / "args").read_text().splitlines() == [
+        *("pr", "list", "--repo", "acme/app", "--state", "open", "--label", "remise:backend", "--label", "equipe"),
+        *("--assignee", "octocat", "--limit", "100"),
+        *("--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"),
+    ]
+    gh.pulls("acme/app", ("remise:backend",), "octocat")  # another question: another key, asked anew
+    assert "equipe" not in (tmp_path / "args").read_text()
+
+
+def test_the_pull_requests_of_a_group_are_kept_like_its_issues_and_read_anew_when_fresh(tmp_path):
+    t = [0.0]
+    gh = Gh(fake_gh(tmp_path, '[{"state": "OPEN", "number": 1}]'), clock=lambda: t[0])
+    gh.pulls("acme/app", ("a",))
+    (tmp_path / "args").unlink()
+    gh.pulls("acme/app", ("a",))
+    assert not (tmp_path / "args").exists()
+    gh.pulls("acme/app", ("a",), fresh=True)
+    assert (tmp_path / "args").exists()
