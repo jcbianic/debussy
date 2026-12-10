@@ -499,7 +499,9 @@ def arm(
     if pull and issue:
         raise invalid("ARM", "--pull et --issue ensemble : une carte est armée depuis une issue ou depuis une PR, pas les deux")
     if pull and group:
-        raise invalid("ARM", "--group ne va pas avec --pull : un groupe est un groupe d'issues")
+        raise invalid(
+            "ARM", "--group ne va pas avec --pull : un groupe sert à armer depuis une issue ; une PR s'arme par son numéro ou son adresse"
+        )
     debussy = wiring.debussy()
     if pull:
         taken = Pulled.model_validate({"board": board, "pull": pull, "type": type, "brief": brief})

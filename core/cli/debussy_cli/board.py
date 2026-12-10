@@ -831,6 +831,10 @@ def group(
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups, or with --pulls one of its pull request groups (a new one, or its filters): a card may be armed from them."""
+    if pulls and not labels:
+        raise invalid(
+            "LABELS", "un groupe de PR lit les PR par leurs labels : au moins un, donné par --labels (--label est le nom du groupe)"
+        )
     req = GroupIssues.model_validate(
         {
             "id": group,

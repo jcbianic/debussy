@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -874,3 +875,17 @@ def test_board_group_pulls_with_a_milestone_exits_2(world, cli):
     assert cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--labels", "a", "--milestone", "v5").exit_code == 2
     assert cli("board", "group", "--id", "p", "--group", "r", "--pulls").exit_code == 2  # no label
     assert cli("board", "group", "--id", "p", "--group", "r", "--labels", "a").exit_code == 2  # labels read pull requests only
+
+
+@pytest.mark.proves("442:C7")
+def test_a_pull_group_without_labels_says_the_flag_to_give_them(world, cli):
+    world.add_board("p", "todo")
+    r = cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--label", "remise:backend")  # --label is the group's name
+    assert r.exit_code == 2 and "--labels" in r.output
+
+
+@pytest.mark.proves("442:C4")
+def test_the_resume_example_passes_board_check(cli):
+    example = Path(__file__).resolve().parents[3] / "docs" / "examples" / "reprise.toml"
+    r = cli("board", "check", "--file", str(example))
+    assert r.exit_code == 0 and r.output.startswith("ok "), r.output
