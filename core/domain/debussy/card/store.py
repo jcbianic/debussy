@@ -10,10 +10,12 @@ the migrations below, is the table it was until SCHEMA_V14 handed its lines over
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
+from itertools import islice
 from typing import Any, Literal
 
 from debussy.card.model import CardEntry, fold
@@ -263,6 +265,29 @@ SCHEMA_V30 = """
 _SEARCHED = ("title", "brief")
 
 
+def _distance(a: str, b: str) -> int:
+    """Edit distance between two texts: a letter added, missing, substituted, or two neighbours swapped, is one."""
+    rows = [list(range(len(b) + 1))]
+    for i, x in enumerate(a, 1):
+        row = [i]
+        for j, y in enumerate(b, 1):
+            d = min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and a[i - 2] == y:
+                d = min(d, rows[i - 2][j - 2] + 1)
+            row.append(d)
+        rows.append(row)
+    return rows[-1][-1]
+
+
+def _near(folded: str, text: str) -> bool:
+    """Whether a word of `text` (folded) is a typo away from `folded`, or from the start of one: 1 typo for 4 to 7 letters, 2 beyond; 3 or fewer, none."""
+    allowed = 0 if len(folded) <= 3 else 1 if len(folded) <= 7 else 2
+    if not allowed:
+        return False
+    words = re.findall(r"\w+", text)
+    return any(_distance(folded, w) <= allowed or _distance(folded, w[: len(folded)]) <= allowed for w in words)
+
+
 def _where(
     board: str,
     state: str,
@@ -434,7 +459,7 @@ class CardStore:
     def search(self, text: str, limit: int) -> list[CardEntry]:
         """The cards that match `text` (its number, its title, its brief), the archived ones too, in one query: the exact number first,
         then the cards not archived before the archived, the title that starts with the text before the title that has it inside before
-        the brief, then the latest modified. No text: the cards not archived, the latest modified."""
+        the brief, then the latest modified; then, room left, the cards a small typo away (`_near`), in the same order. No text: the cards not archived, the latest modified."""
         where, args = _where("", "", text, None if text else False)
         number = text.removeprefix("#")
         exact = int(number) if number.isascii() and number.isdigit() else 0
@@ -444,7 +469,13 @@ class CardStore:
             " updated_at DESC, id DESC"
         )
         sql = f"SELECT * FROM cards{where} ORDER BY {order} LIMIT ?"
-        return [_card(r) for r in self._db.execute(sql, [*args, exact, folded, folded, limit])]
+        found = [_card(r) for r in self._db.execute(sql, [*args, exact, folded, folded, limit])]
+        if text and len(found) < limit and len(folded) > 3:  # the exact ones first, then those a small typo away: not archived first, the latest modified
+            seen = {c.id for c in found}
+            rows = self._db.execute("SELECT * FROM cards ORDER BY archived_at IS NOT NULL, updated_at DESC, id DESC")
+            near = (c for c in map(_card, rows) if c.id not in seen and (_near(folded, fold(c.title)) or _near(folded, fold(c.brief))))
+            found += list(islice(near, limit - len(found)))
+        return found
 
     def boards(self) -> list[str]:
         """The boards that have cards not archived, by id."""
