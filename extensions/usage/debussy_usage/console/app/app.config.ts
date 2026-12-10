@@ -1,4 +1,4 @@
-// The command that opens the page: its id is the extension's own, chosen by the instance in `[shortcuts]` like any other; its act is the plugin's.
+// The page's entry in the sidebar, under the Home (ADR 0057, D11): its keys, `g u`, are chosen by the instance in `[shortcuts]` by the id `go.usage`. The extension has no settings: the instance's `board` is the agent's to edit.
 export default defineAppConfig({
-  extensionCommands: [{ id: "usage.open", label: tk("usage.open"), icon: "i-lucide-chart-no-axes-column", keys: ["g u"] }],
+  extensionNav: [{ extension: "usage", to: "/usage", label: tk("usage.title"), icon: "i-lucide-chart-no-axes-column", keys: ["g u"] }],
 });

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { goId } from "./keys.ts";
-import { HOME_NAV, homeEntry, isCurrent, navItems, navPath, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
+import { HOME_NAV, extensionEntries, homeEntry, isCurrent, navItems, navPath, parentPath, resolveCrumbs, shapeCrumbs, type NavSection } from "./nav.ts";
 import { tk } from "./i18n.ts";
 import { tongueOf } from "../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -102,4 +102,28 @@ test("the Home's entry carries the hand as a warn badge that a screen reader hea
   assert.equal(homeEntry(0, FR_TONGUE).badge, undefined, "nothing waits: no badge");
   assert.equal(homeEntry(null, FR_TONGUE).badge, undefined, "not read yet: no badge");
   assert.equal(homeEntry(2, tongueOf("en")).badgeLabel, "2 to deal with");
+});
+
+const WALK = { extension: "walk", to: "/walk", label: tk("shell.home.title"), icon: "i-lucide-footprints", keys: ["g w"] };
+const LOADED = [{ name: "walk", state: "loaded" }, { name: "late", state: "failed" }];
+
+test("an extension's entry shows only when that extension is loaded, said in the reader's language, its keys carried", () => {
+  const [entry] = extensionEntries([WALK], LOADED, french);
+  assert.deepEqual([entry!.to, entry!.match, entry!.label, entry!.icon, entry!.keys], ["/walk", "/walk", "Accueil", "i-lucide-footprints", ["g w"]]);
+  assert.equal(goId(entry!.to), "go.walk");
+  assert.deepEqual(extensionEntries([WALK], [{ name: "walk", state: "failed" }], french), []);   // its wire failed: nothing drawn (ADR 0057 D10)
+  assert.deepEqual(extensionEntries([WALK], [{ name: "walk", state: "off" }], french), []);
+  assert.deepEqual(extensionEntries([WALK], undefined, french), [], "not read yet");
+  assert.deepEqual(extensionEntries([{ ...WALK, extension: "late" }], LOADED, french), []);
+});
+
+test("an entry that leads out of the console is dropped, and so is one whose settings address does", () => {
+  assert.deepEqual(extensionEntries([{ ...WALK, to: "https://example.com/" }, { ...WALK, to: "//example.com" }], LOADED, french), []);
+  assert.equal(extensionEntries([{ ...WALK, settings: "https://example.com/" }], LOADED, french).length, 0, "an entry with a bad settings address is dropped whole");
+  assert.equal(extensionEntries([{ ...WALK, settings: "/walk#settings" }], LOADED, french).length, 1);
+});
+
+test("the extensions' entries come between the Home and Planification, in the order declared", () => {
+  const items = [homeEntry(null, french), ...extensionEntries([WALK, { ...WALK, extension: "late", to: "/late" }], [...LOADED, { name: "late", state: "loaded" }], french), { ...HOME_NAV, id: "plan", to: "/plan", match: "/plan" }];
+  assert.deepEqual(items.map((i) => i.to), ["/", "/walk", "/late", "/plan"]);
 });

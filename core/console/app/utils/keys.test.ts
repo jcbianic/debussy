@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { tk } from "./i18n.ts";
+import { extensionEntries } from "./nav.ts";
 import { CONSOLE_COMMANDS, announced, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -205,6 +206,17 @@ test("the Instance Steward's destination names its command, and its keys collide
   assert.deepEqual(went, ["/instance#instance-sessions"]);
   const others = ["g i", "g o", "g a", "g b", "g c", "g s"];
   assert.ok(!others.includes(steward.keys[0]!));
+});
+
+test("an extension's entry is a destination like the sidebar's: its command is go.<path>, its keys the instance's to rebind by that id", () => {
+  const [usage] = extensionEntries([{ extension: "usage", to: "/usage", label: tk("shell.home.title"), icon: "i-lucide-chart-no-axes-column", keys: ["g u"] }], [{ name: "usage", state: "loaded" }], FR_TONGUE);
+  const went: string[] = [];
+  const c = goCommand(usage!, (to) => went.push(to));
+  assert.equal(c.id, "go.usage");
+  c.run();
+  assert.deepEqual(went, ["/usage"]);
+  assert.deepEqual(keymap([c])[0]!.keys, ["g u"]);
+  assert.deepEqual(keymap([c], { "go.usage": ["g j"] })[0]!.keys, ["g j"]);   // the instance's choice, by id
 });
 
 test("in English, the palette's groups and the catalogue's sections are named in English", () => {

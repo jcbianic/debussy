@@ -173,12 +173,11 @@ test("the Director's gestures leave a trace of words of the code: no text they w
 const posted = () => requests.filter((u) => u.includes("/api/usage/analyses"));
 const files = () => (existsSync(usageDir()) ? readdirSync(usageDir()).filter((f) => f.endsWith(".jsonl")) : []);
 
-test("usage.open, from the palette, shows the digest, which says the page of the card by its route name", EACH, async () => {
+test("`g u`, the sidebar entry's key, shows the digest, which says the page of the card by its route name", EACH, async () => {
   await page.goto(`${BASE}/`);
   await hydrated();
-  await page.keyboard.press(`${metaKey()}+k`);
-  await page.keyboard.type("usage");
-  await page.getByRole("option", { name: /Ouvrir l'usage de la console/ }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("u");
   await page.waitForURL(`${BASE}/usage`);
   await hydrated();
   const digest = page.locator("[data-test=usage-digest]");

@@ -53,4 +53,4 @@ core only offers a hook that nobody hears.
 ## The code skeleton
 `debussy_usage/`: `events` (the vocabulary), `catalogue` (the words of the sources), `store` (the day files, retention), `digest`
 (pure: aggregates, `figures` and Markdown), `service` (`Usage`), `views`, `gateway` (the routes); `console/` is its Nuxt layer (plugin, page `/usage`,
-command `usage.open`, catalogues `usage.`).
+sidebar entry `g u` (`extensionNav`), catalogues `usage.`).
