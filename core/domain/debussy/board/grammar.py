@@ -28,6 +28,8 @@ whose grammar is this module's:
     recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0079), each declared by the
                                         # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
                                         # of the team; an empty list says the holders alone
+    project = "acme/3"                  # optional: its GitHub project, owner/<number> (the number from 1, no leading zero): data the core checks
+                                        # and applies nowhere; an agent of the instance sets the status of each state on the card's issue
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no steward. The file then says only name, description, icon and color (and `for`,
                                         # whose requests it holds, which only the core writes); any other key or table is the model's,
@@ -47,6 +49,8 @@ whose grammar is this module's:
     recruits = ["farrenc"]              # optional: the recruits expected in this state (ADR 0079, amended), drawn on the workflow: an intention,
                                         # no right, no one told when a card enters. Each is a holder or listed in `[board] recruits`, none twice,
                                         # and not this state's own stage steward; dismissing one is refused while a state names it
+    project_status = "In progress"      # optional: the status the card's issue takes in the project while a card is in this state, one line;
+                                        # it supposes `[board] project`, above
 
     [[states]]
     id = "done"
@@ -686,9 +690,24 @@ KEYS: dict[
             "recipes",
         }
     ),
-    "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "model", "for"}),
+    "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "project", "model", "for"}),
     "states": frozenset(
-        {"id", "label", "from", "when", "start", "end", "fold", STEWARD, STEWARD_AFTER, RELIEVE_AFTER, "demandable", "sort", "recruits"}
+        {
+            "id",
+            "label",
+            "from",
+            "when",
+            "start",
+            "end",
+            "fold",
+            STEWARD,
+            STEWARD_AFTER,
+            RELIEVE_AFTER,
+            "demandable",
+            "sort",
+            "recruits",
+            "project_status",
+        }
     ),
     "states.sort": frozenset({"activity", "by"}),  # written in a line: `sort = { … }`
     "columns": frozenset({"id", "label", "states", "drain"}),
@@ -734,6 +753,9 @@ RECIPE_FORMS = ("server", "captures", "file")  # the forms that cite a recipe: t
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 
+_PROJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[1-9][0-9]*")  # `[board] project`: owner/<number>
+
+
 class _Reader:
     """Reads a parsed TOML document as a board, refusing the first thing out of the grammar, with its place (`states[2].from`)."""
 
@@ -747,6 +769,7 @@ class _Reader:
         ] = {}  # the board's `[[recipes]]` by id, each with its place in the file, read before its types
         self.cited: set[str] = set()  # the recipes its artifact types have cited
         self.placed: dict[str, tuple[str, ...]] = {}  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended)
+        self.statuses: dict[str, str] = {}  # the GitHub project status each state names (`[[states]] project_status`, card 444)
         self.served: set[str] = set()  # those of them that a `server` cites: the only ones with a delay to answer in
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
         self.decision_ids: set[str] = set()
@@ -802,6 +825,10 @@ class _Reader:
         targets = self.targets(data["targets"], cards) if "targets" in data else Targets()
         tests = self.tests(data.get("test", []))
         recruits = self.recruits(head["recruits"]) if "recruits" in head else None
+        project = self.project(head["project"]) if "project" in head else ""
+        if self.statuses and not project:
+            first = next(i for i, s in enumerate(cards.states) if s.id in self.statuses)
+            raise self.bad(f"states[{first}].project_status", 'un statut de projet suppose un projet : [board] project = "owner/<numéro>"')
         x = Definition(
             name,
             cards,
@@ -823,6 +850,8 @@ class _Reader:
             targets,
             recipes,
             dict(self.placed),
+            project=project,
+            statuses=dict(self.statuses),
         )
         self.in_team(x)
         return x
@@ -881,6 +910,12 @@ class _Reader:
         found = [self.word(x, f"board.recruits[{i}]") for i, x in enumerate(value)]
         self.unique(found, "board.recruits")
         return tuple(found)
+
+    def project(self, value: Any) -> str:
+        """`[board] project`: a GitHub project, `owner/<number>`."""
+        if not isinstance(value, str) or not _PROJECT.fullmatch(value):
+            raise self.bad("board.project", f"un projet GitHub, owner/<numéro>, pas {value!r}")
+        return value
 
     def placed_recruits(self, value: Any, at: str, state_id: str) -> tuple[str, ...]:
         """The agents a state's `recruits` names: a list of words, none twice. A refusal names the state with the place."""
@@ -1113,6 +1148,8 @@ class _Reader:
                     f"le nombre de cartes après lequel son stage steward est relevé, un entier d'au moins 1, pas {relieve!r}",
                 )
         sort = self.sort(s["sort"], f"{at}.sort", id) if "sort" in s else Sort()
+        if "project_status" in s:
+            self.statuses[id] = self.text(s["project_status"], f"{at}.project_status", required=True)
         if "recruits" in s:
             self.placed[id] = self.placed_recruits(s["recruits"], f"{at}.recruits", id)
         return State(

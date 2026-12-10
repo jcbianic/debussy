@@ -123,6 +123,10 @@ class Definition:
     placed: Mapping[str, tuple[str, ...]] = field(
         default_factory=dict
     )  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended), by state id: an intention, no right; none: absent
+    project: str = ""  # its GitHub project, `owner/<number>` (`[board] project`, card 444): data, the core calls no one; empty: none
+    statuses: Mapping[str, str] = field(
+        default_factory=dict
+    )  # the project status each state names (`[[states]] project_status`), by state id, those that name one only
 
     @property
     def addressee(self) -> tuple[str, str] | None:

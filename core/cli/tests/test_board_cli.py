@@ -856,3 +856,20 @@ def test_board_check_accepts_tracked_figures_and_refuses_an_unknown_name(tmp_pat
     f.write_text(FLOW + '\n[targets.usual]\nfoo = { side = "low" }\n')
     r = cli("board", "check", "--file", str(f))
     assert r.exit_code == 2 and "targets.usual.foo" in r.output and "coverage" in r.output and "structure" in r.output
+
+
+@pytest.mark.proves("444:C1")
+@pytest.mark.proves("444:C2")
+def test_check_accepts_a_project_and_show_json_gives_it_with_its_statuses(world, tmp_path, cli):
+    named = LIVRAISON.replace('icon = "kanban"', 'icon = "kanban"\nproject = "acme/3"').replace(
+        'id = "doing"', 'id = "doing"\nproject_status = "In progress"'
+    )
+    f = tmp_path / "b.toml"
+    f.write_text(named)
+    assert cli("board", "check", "--file", str(f)).output.startswith("ok « Livraison »")
+    world.define("b", named)
+    shown = json.loads(cli("board", "show", "--id", "b", "--json").output)["board"]
+    assert shown["project"] == "acme/3" and shown["statuses"] == {"doing": "In progress"}
+    f.write_text(named.replace('project = "acme/3"\n', ""))
+    out = cli("board", "check", "--file", str(f))
+    assert out.exit_code == 2 and "states[1].project_status" in out.output

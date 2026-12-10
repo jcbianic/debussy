@@ -401,6 +401,8 @@ class BoardView(View):
     modified: bool = False  # a setting that `preset` names has moved since it was applied (computed here, from the ledger's settings)
     post: bool = False  # a post's board (ADR 0051), reached from its post: the sidebar and the card form leave it out
     problem: str = ""  # why its active definition no longer reads; empty: it reads
+    project: str = ""  # its GitHub project, `owner/<number>`, from its file; empty: none (card 444)
+    statuses: dict[str, str] = {}  # the project status each state names, by state, those that name one only
     bounded: bool = False  # its file says `[board] recruits`: the team is those it lists and its holders, no others (ADR 0079)
     file: str = (
         ""  # where its file is in the instance's repository (`boards/<id>.toml`), for a message that says where something was written
@@ -503,6 +505,8 @@ class BoardView(View):
             split_parent=x.cards.parent,
             repositories=[RepositoryView(**vars(r), product=not x.repositories) for r in repositories],
             bounded=x.recruits is not None,
+            project=x.project,
+            statuses=dict(x.statuses),
             file=file,
             icon=x.icon,
             color=x.color,
