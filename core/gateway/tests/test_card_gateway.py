@@ -1363,3 +1363,24 @@ def test_the_diff_reads_the_pull_chosen_and_refuses_a_foreign_one_without_asking
     world.pulls_read.clear()
     foreign = client.get("/cards/1/diff", params={"pull": 999})
     assert foreign.status_code == 404 and foreign.json()["code"] == "PULL" and world.pulls_read == []
+
+
+# Card 442, T1
+@pytest.mark.proves("442:C5")
+def test_post_cards_arm_with_a_pull_creates_its_card(client, world):
+    world.define("p", ISSUES)
+    url = "https://github.com/acme/produit/pull/42"
+    world.on_pulls[url] = Pull("open", "Reprendre le tableau", "equipe/tableau", "main", body="Le contexte.")
+    r = client.post("/cards/arm", json={"board": "p", "pull": "42"})
+    assert r.status_code == 201 and (r.json()["title"], r.json()["pull"], r.json()["pull_url"]) == (
+        "Reprendre le tableau",
+        "acme/produit#42",
+        url,
+    )
+    assert client.post("/cards/arm", json={"board": "p", "pull": "#42"}).status_code == 409  # it has its card
+
+
+@pytest.mark.proves("442:C5")
+def test_post_cards_arm_with_an_issue_and_a_pull_is_refused(client, world):
+    world.define("p", ISSUES)
+    assert client.post("/cards/arm", json={"board": "p", "issue": 12, "pull": "42"}).status_code == 422

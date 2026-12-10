@@ -14,7 +14,8 @@ POST   /cards/requests                          {text, files?, asked_from?}  a r
                                                  empty while the board's capacity holds it back): a card of the instance's own board, asked from `board:<id>`,
                                                  `agent:<id>`, `card:<n>` or `instance` (the default); 409 NO_SELF_BOARD, 404 ORIGIN (an unknown place),
                                                  422 ORIGIN (a wrong form), 422 TEXT
-POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups
+POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups;
+                                                 {board, pull, type?, brief?}  or from a pull request that exists (card 442), not both
                                                  (201); 409 ARMED, NOT_IN_GROUP, GITHUB
 POST   /agents/{id}/learn                       {among?, last?}  a card of the instance's own board that makes the agent learn (201, `learning_router`);
                                                  404 UNKNOWN; 409 NOTHING, NO_SELF_BOARD, LEARNING
@@ -126,6 +127,7 @@ from debussy.card import (
     NewCard,
     NewRequest,
     Pruned,
+    Pulled,
     QualityTrend,
     RecapView,
     Requested,
@@ -238,7 +240,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return bricks().cards.create(body, who)
 
     @r.post("/arm", response_model=CardView, status_code=201)
-    def arm_card(body: Arm, who: Who) -> CardView:
+    def arm_card(body: Arm | Pulled, who: Who) -> CardView:
         return bricks().cards.create(body, who)
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
