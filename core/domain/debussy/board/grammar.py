@@ -692,7 +692,22 @@ KEYS: dict[
     ),
     "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "project", "model", "for"}),
     "states": frozenset(
-        {"id", "label", "from", "when", "start", "end", "fold", STEWARD, STEWARD_AFTER, RELIEVE_AFTER, "demandable", "sort", "recruits", "project_status"}
+        {
+            "id",
+            "label",
+            "from",
+            "when",
+            "start",
+            "end",
+            "fold",
+            STEWARD,
+            STEWARD_AFTER,
+            RELIEVE_AFTER,
+            "demandable",
+            "sort",
+            "recruits",
+            "project_status",
+        }
     ),
     "states.sort": frozenset({"activity", "by"}),  # written in a line: `sort = { … }`
     "columns": frozenset({"id", "label", "states", "drain"}),
@@ -813,9 +828,7 @@ class _Reader:
         project = self.project(head["project"]) if "project" in head else ""
         if self.statuses and not project:
             first = next(i for i, s in enumerate(cards.states) if s.id in self.statuses)
-            raise self.bad(
-                f"states[{first}].project_status", 'un statut de projet suppose un projet : [board] project = "owner/<numéro>"'
-            )
+            raise self.bad(f"states[{first}].project_status", 'un statut de projet suppose un projet : [board] project = "owner/<numéro>"')
         x = Definition(
             name,
             cards,
