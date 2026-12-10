@@ -350,3 +350,16 @@ def test_a_file_that_does_not_read_holds_no_login(tmp_path):
     (tmp_path / "directors.json").write_text("pas du json")
     d = Directors(tmp_path)
     assert d.logins() == [] and d.asks() == "found" and d.reads("a.1.9999999999.b") is None
+
+
+def test_an_invitation_that_does_not_reset_refuses_an_active_login_and_renews_an_invited_one(d):
+    d.found("jc", "Jean-Claude", PASSWORD)
+    err = refusal(Kind.REFUSED, "ACTIVE", d.invite, "jc", reset=False)
+    assert "jc" in err.why
+    assert [(x.login, x.state) for x in d.logins()] == [("jc", "active")]  # untouched: the password still opens
+    assert d.opens("jc", PASSWORD)
+    first = d.invite("bob", "Bob", reset=False)  # a new login
+    second = d.invite("bob", reset=False)  # an invited one: its link is made again
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, first, PASSWORD)
+    assert d.welcome(second, PASSWORD)
+    assert d.invite("jc") and [x.state for x in d.logins() if x.login == "jc"] == ["invited"]  # the terminal still resets
