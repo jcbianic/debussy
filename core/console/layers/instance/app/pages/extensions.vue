@@ -14,6 +14,7 @@ const { about, ready: aboutReady } = useInstance();
 const { upkeep, transition, restarting, restartFailure } = upkept;
 await Promise.all([e.ready, upkept.ready, steward.ready, aboutReady]);
 const now = useNow();
+const settings = computed(() => Object.fromEntries((useAppConfig().extensionNav ?? []).filter((n) => n.settings).map((n) => [n.extension, n.settings!])));   // where each extension's settings are, as its layer declares
 onMounted(() => { void e.refresh(); });
 const restart = computed(() => instanceExtensionsRestart(upkeep.value, tongue.value));
 </script>
@@ -38,7 +39,7 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value, tongue.va
         <InstanceRestart :busy="restarting" :restarting="instanceBusy(upkeep, 'restart')" @restart="upkept.restart" />
       </div>
       <InstanceExtensions v-model="e.draft.value" v-model:files="e.files.value" :extensions="e.extensions.value ?? []" :talking="e.talking.value" :busy="e.asking.value"
-                          :failure="e.askFailure.value" @open="e.open" @close="e.close" @ask="e.ask" />
+                          :failure="e.askFailure.value" :settings="settings" @open="e.open" @close="e.close" @ask="e.ask" />
     </div>
   </AppPage>
 </template>

@@ -132,6 +132,7 @@
     "extension": {
       "none": "L'instance ne déclare aucune extension.",
       "talk": "Discuter",
+      "settings": "Réglages",
       "open": "Ouvrir la conversation",
       "close": "Fermer",
       "placeholder": "Que voulez-vous en faire ? (facultatif)",

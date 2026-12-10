@@ -132,6 +132,7 @@
     "extension": {
       "none": "The instance declares no extension.",
       "talk": "Discuss",
+      "settings": "Settings",
       "open": "Open the conversation",
       "close": "Close",
       "placeholder": "What do you want to do with it? (optional)",
