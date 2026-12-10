@@ -46,9 +46,9 @@ def test_the_list_is_the_one_the_terminal_gives_and_says_who_you_are(opened, dir
     assert r.status_code == 200
     assert r.json() == {
         "logins": [
-            {"login": "jc", "name": "Jean-Claude", "state": "active"},
-            {"login": "bob", "name": "Bob", "state": "invited"},
-            {"login": "eve", "name": "Eve", "state": "revoked"},
+            {"login": "jc", "name": "Jean-Claude", "state": "active", "last": True},  # the only active one: the domain says it
+            {"login": "bob", "name": "Bob", "state": "invited", "last": False},
+            {"login": "eve", "name": "Eve", "state": "revoked", "last": False},
         ],
         "manages": True,
         "you": "jc",

@@ -104,6 +104,17 @@ def test_the_last_active_login_is_never_revoked(d):
     assert [(x.login, x.state) for x in d.logins()] == [("jc", "revoked"), ("alice", "revoked"), ("bob", "active")]
 
 
+def test_the_list_says_which_login_is_the_last_active_one(d):
+    assert d.logins() == []
+    d.found("jc", "JC", PASSWORD)
+    d.invite("alice")
+    assert [(x.login, x.last) for x in d.logins()] == [("jc", True), ("alice", False)]  # an invited login is no active one
+    d.welcome(d.invite("bob"), PASSWORD)
+    assert [x.last for x in d.logins()] == [False, False, False]  # two are active: none is the last
+    d.revoke("jc")
+    assert [(x.login, x.last) for x in d.logins()] == [("jc", False), ("alice", False), ("bob", True)]
+
+
 def test_revoking_a_login_closes_its_badges_at_once(d):
     with_bob(d)
     badge = d.opens("jc", PASSWORD)

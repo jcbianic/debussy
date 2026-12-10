@@ -105,6 +105,7 @@ class LoginLine(View):
     login: str
     name: str
     state: Literal["invited", "active", "revoked"]  # the same words `debussy director list` prints
+    last: bool  # the only active login, which is never revoked (`LAST_LOGIN`): the domain says it, the console shows it
 
 
 class Logins(View):

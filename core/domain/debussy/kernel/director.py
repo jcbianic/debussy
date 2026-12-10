@@ -59,6 +59,7 @@ class Login:
     name: str
     state: str  # invited | active | revoked
     has_avatar: bool
+    last: bool = False  # the only active login: `revoke` refuses it, so the edges show that rather than recompute it
 
 
 @dataclass
@@ -170,7 +171,7 @@ class Directors:
             account = kept["logins"].get(login)
             if account is None:
                 raise not_found("LOGIN", f"aucun login {login}")
-            if account["state"] == "active" and not any(a["state"] == "active" for k, a in kept["logins"].items() if k != login):
+            if _sole(kept["logins"]) == login:
                 raise refused(
                     "LAST_LOGIN",
                     f"{login} est le dernier login actif : pour fermer ses badges, `debussy director invite {login}` le réinitialise",
@@ -179,7 +180,9 @@ class Directors:
             account.update(password="", state="revoked", generation=account["generation"] + 1)
 
     def logins(self) -> list[Login]:
-        return [Login(login, a["name"], a["state"], self.avatar(login) is not None) for login, a in self._read()["logins"].items()]
+        accounts = self._read()["logins"]
+        sole = _sole(accounts)
+        return [Login(login, a["name"], a["state"], self.avatar(login) is not None, login == sole) for login, a in accounts.items()]
 
     def migrated(self) -> str | None:
         """The login made of the former `director.login`, the first time it is asked; None after."""
@@ -308,6 +311,12 @@ class Directors:
         with os.fdopen(os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
             f.write(content.encode() if isinstance(content, str) else content)
         os.replace(aside, path)
+
+
+def _sole(accounts: dict[str, Any]) -> str | None:
+    """The login that is the only active one, else None: the one rule behind `LAST_LOGIN`."""
+    active = [login for login, a in accounts.items() if a["state"] == "active"]
+    return active[0] if len(active) == 1 else None
 
 
 def _check(login: str, name: str) -> None:
