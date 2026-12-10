@@ -69,3 +69,40 @@ def test_without_a_badge_the_list_is_401_even_from_the_hub(door, directors):
     for headers in ({AT_HUB: "1"}, {AT_HUB: "1", "authorization": "Bearer un-jeton-de-run"}):
         r = door.get("/director/logins", headers=headers)
         assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", headers
+
+
+@pytest.mark.proves("449:C2")
+def test_the_hub_invites_and_the_secret_opens_the_welcome_once(opened, directors):
+    r = opened.post("/director/logins/carl/invite", json={"name": "Carl"}, headers={AT_HUB: "1"})
+    assert r.status_code == 200 and set(r.json()) == {"login", "secret"} and r.json()["login"] == "carl"
+    again = opened.post("/director/logins/bob/invite", json={}, headers={AT_HUB: "1"}).json()  # an invited login: its link is made again
+    assert again["secret"] != r.json()["secret"]
+    assert [x.state for x in directors.logins() if x.login == "carl"] == ["invited"]
+    assert opened.post("/director/welcome", json={"secret": r.json()["secret"], "password": PASSWORD}).status_code == 204
+    assert opened.post("/director/welcome", json={"secret": r.json()["secret"], "password": PASSWORD}).status_code == 401
+
+
+def test_the_console_never_resets_an_active_login_nor_gives_a_revoked_one_again(opened, directors):
+    for login, code in (("jc", "ACTIVE"), ("eve", "REVOKED")):
+        r = opened.post(f"/director/logins/{login}/invite", json={}, headers={AT_HUB: "1"})
+        assert r.status_code == 409 and r.json()["code"] == code
+    assert directors.opens("jc", PASSWORD)  # still opens
+    assert opened.post("/director/logins/Bad Login/invite", json={}, headers={AT_HUB: "1"}).status_code == 422
+    assert opened.post("/director/logins/dan/invite", json={"name": "x" * 61}, headers={AT_HUB: "1"}).status_code == 422
+
+
+@pytest.mark.proves("449:C6")
+def test_off_the_hub_nothing_is_invited_and_the_file_is_unchanged(opened, directors):
+    before = directors.logins()
+    for headers in ({AT_HUB: "0"}, {}):
+        r = opened.post("/director/logins/carl/invite", json={}, headers=headers)
+        assert r.status_code == 409 and r.json()["code"] == "NOT_AT_HUB"
+    assert directors.logins() == before
+
+
+@pytest.mark.proves("449:C5")
+def test_without_a_badge_inviting_is_401_even_from_the_hub(door, directors):
+    directors.found("jc", "Jean-Claude", PASSWORD)
+    r = door.post("/director/logins/carl/invite", json={}, headers={AT_HUB: "1", "authorization": "Bearer un-jeton-de-run"})
+    assert r.status_code == 401
+    assert "carl" not in [x.login for x in directors.logins()]
