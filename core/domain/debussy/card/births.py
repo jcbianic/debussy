@@ -27,8 +27,8 @@ from debussy.card import model as d
 from debussy.card.board import Routine, checked_id, checked_state
 from debussy.card.board import Source as IssueSource
 from debussy.card.model import CardEntry
-from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest
-from debussy.git import Issue
+from debussy.card.views import Arm, Ask, Born, CardView, NewCard, NewRequest, Pulled
+from debussy.git import Issue, Pull
 from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import invalid, refused
 from debussy.kernel.text import checked_title, clipped_title, opening_title
@@ -62,6 +62,7 @@ class Newborn:
     ask: Ask | None = None
     provisional: bool = False
     files: Sequence[Attachment] = ()
+    branch: tuple[str, str, str] | None = None  # the repository id, head and base a card declares at birth (a pull request's), None: none
     warning: str = ""  # a line the core writes in its journal right after its birth (what its tuning's harness does not hold), empty: none
 
 
@@ -70,7 +71,7 @@ def permitted(birth: Born[object], caller: Caller) -> None:
     in its own card's name (card 424). Every other birth is free to any caller (creating a card is free: ADR 0047, D4)."""
     if isinstance(birth, Learn) and not is_director(caller):
         raise refused("DIRECTOR", "seul le Directeur fait apprendre un agent, depuis sa page (ADR 0042, D8)")
-    if isinstance(birth, NewCard | Arm) and birth.director.strip() and caller.kind == "session":
+    if isinstance(birth, NewCard | Arm | Pulled) and birth.director.strip() and caller.kind == "session":
         raise refused("DIRECTOR", "une session ne fixe pas le Directeur d'une carte : elle naît au nom de la sienne")
 
 
@@ -143,6 +144,49 @@ def armed(req: Arm, board: str, source: IssueSource, issues: Sequence[Issue], ca
         ),
         req.type,
     )
+
+
+def located(address: str, repositories: Sequence[tuple[str, str]]) -> tuple[str, str, int]:
+    """The pull request a typed address names, in a repository of the board (`repositories`: each its id and its `owner/name`): the
+    repository's id, its name as the board declares it, and the number. No repository said: the default (the first). INVALID `PULL` for
+    an address that is none, INVALID `REPOSITORY` for a repository the board does not have."""
+    said, number = d.pull_address(address)
+    found = next((r for r in repositories if r[1].casefold() == said), None) if said else next(iter(repositories), None)
+    if found is None:
+        held = ", ".join(r[1] for r in repositories) or "aucun"
+        raise invalid("REPOSITORY", f"la PR {address.strip()} n'est pas d'un dépôt du board ({held})")
+    return found[0], found[1], number
+
+
+def pull_refusal(pull: Pull, ref: str) -> tuple[str, str] | None:
+    """Why a pull request cannot be taken up, as a code and its words: from a fork, closed, merged; None when it may (a draft may)."""
+    if pull.cross:
+        return "FORK", f"la PR {ref} vient d'un fork : pousser sur un fork demande des droits que Debussy ne gère pas"
+    if pull.state == "merged":
+        return "MERGED", f"la PR {ref} est fusionnée : on n'arme pas une carte depuis une PR fermée"
+    if pull.state != "open":
+        return "CLOSED", f"la PR {ref} est fermée : la rouvrir se fait sur GitHub, ce n'est pas un armement"
+    return None
+
+
+def pulled(req: Pulled, board: str, repo: tuple[str, str], number: int, pull: Pull, caller: Caller) -> Newborn:
+    """A card armed from a pull request, read on GitHub now (`pull`, at `number` of the board's repository `repo`: its id and its
+    `owner/name` as the board declares it): refused when `pull_refusal` says so. Its title (one line, clipped) and its text, followed
+    by the `brief` the arming adds, become the card's, which keeps the pull request and declares its head and base in that repository
+    as its branch (`Newborn.branch`)."""
+    ref = d.pull_ref(repo[1], number)
+    if (refused_by := pull_refusal(pull, ref)) is not None:
+        raise refused(*refused_by)
+    entry = CardEntry(
+        clipped_title(pull.title) or ref,
+        "",
+        brief=_joined(pull.body.strip(), req.brief.strip()),
+        board=board,
+        requester=caller,
+        pull=ref,
+        director=req.director.strip(),
+    )
+    return Newborn(entry, req.type, branch=(repo[0], pull.head, pull.base))
 
 
 def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> Newborn:

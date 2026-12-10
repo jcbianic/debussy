@@ -68,7 +68,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V29               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V30               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -144,6 +144,7 @@ from debussy.card.store import (
     SCHEMA_V27,
     SCHEMA_V28,
     SCHEMA_V29,
+    SCHEMA_V30,
 )
 from debussy.card.views import (
     AgentWork,
@@ -188,6 +189,7 @@ from debussy.card.views import (
     NewRequest,
     Progress,
     Pruned,
+    Pulled,
     QualityTrend,
     RecapView,
     Released,
@@ -295,6 +297,7 @@ __all__ = [
     "SCHEMA_V27",
     "SCHEMA_V28",
     "SCHEMA_V29",
+    "SCHEMA_V30",
     "TARGET_PROOF",
     "TRACKABLE",
     "WORD",
@@ -345,6 +348,7 @@ __all__ = [
     "NewRequest",
     "Progress",
     "Pruned",
+    "Pulled",
     "QualityTrend",
     "RecapView",
     "Released",

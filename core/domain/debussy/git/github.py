@@ -68,7 +68,10 @@ class Gh:
         return self._read(("pull", url), fresh, lambda: self._pull(url))  # type: ignore[no-any-return]
 
     def _pull(self, url: str) -> Pull | None:
-        said = self._run(["pr", "view", url, "--json", "state,title,headRefName,baseRefName"], f"gh pr view {url}")
+        said = self._run(
+            ["pr", "view", url, "--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"],
+            f"gh pr view {url}",
+        )
         try:
             found = json.loads(said)
         except ValueError:
@@ -81,6 +84,12 @@ class Gh:
             str(found.get("title") or "").strip(),
             str(found.get("headRefName") or "").strip(),
             str(found.get("baseRefName") or "").strip(),
+            number=found["number"] if isinstance(found.get("number"), int) else 0,
+            url=str(found.get("url") or ""),
+            body=str(found.get("body") or ""),
+            author=str((found.get("author") or {}).get("login") or "") if isinstance(found.get("author"), dict) else "",
+            draft=found.get("isDraft") is True,
+            cross=found.get("isCrossRepository") is True,
         )
 
     def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
