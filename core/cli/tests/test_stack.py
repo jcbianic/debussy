@@ -1129,7 +1129,7 @@ def test_a_build_a_layer_breaks_is_made_again_without_layers_and_the_layer_is_re
     c = console(tmp_path, built=True)
     s, layer = with_layer(tmp_path)
     s = replace(s, layer_names=("probe",))
-    ran: list[dict] = []
+    ran: list[dict[str, str]] = []
     breaking_stack(tmp_path, f"x\nERROR  {layer}/pages/a.vue: Unexpected token\n", ran).run(stack.prepare_steps(s))
     assert [stack.LAYERS in e for e in ran] == [True, False]  # the build with layers, then the same one without
     assert (c / ".output" / stack.MARKER).read_text() == stack.sources_key(c)  # what serves is the console alone
@@ -1156,7 +1156,7 @@ def test_the_next_start_on_the_same_sources_does_not_try_the_layers_again(tmp_pa
     assert stack.LAYERS not in next(x for x in stack.commands(s) if x.name == "console").env
     (layer / "nuxt.config.ts").write_text("export default { fixed: 1 }")  # the layer changed: it gets its chance
     [build] = stack.prepare_steps(s)
-    assert stack.LAYERS in build.env and build.marker[1] == stack.sources_key(c, s.layers)
+    assert build.marker and stack.LAYERS in build.env and build.marker[1] == stack.sources_key(c, s.layers)
 
 
 @pytest.mark.proves("446:C3")
@@ -1175,7 +1175,7 @@ def test_the_next_console_of_an_update_falls_back_the_same_way(tmp_path):
     c = console(tmp_path, built=True)
     s, layer = with_layer(tmp_path)
     s = replace(s, layer_names=("probe",))
-    ran: list[dict] = []
+    ran: list[dict[str, str]] = []
     breaking_stack(tmp_path, f"{layer} broke", ran).run(stack.next_console_steps(s))
     assert [stack.LAYERS in e for e in ran] == [True, False] and all(e["CONSOLE_OUTPUT_DIR"] for e in ran)
     assert (c / stack.NEXT / stack.MARKER).read_text() == stack.sources_key(c)

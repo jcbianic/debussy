@@ -152,20 +152,10 @@ class Site:
         listen, listen_from = _listen(s.env, s.instance)
         door = (s.instance.runners_listen, s.instance.runners_port, "debussy.toml") if s.instance and s.instance.runners_listen else ("",)
         layers = named_layers(s.instance)
-        return cls(
-            s.home,
-            s.runtime,
-            gateway,
-            console,
-            folder,
-            gateway_from,
-            console_from,
-            tuple(layers.values()),
-            listen,
-            listen_from,
-            *door,
-            layer_names=tuple(layers),
+        site = cls(
+            s.home, s.runtime, gateway, console, folder, gateway_from, console_from, tuple(layers.values()), listen, listen_from, *door
         )
+        return replace(site, layer_names=tuple(layers))
 
     @property
     def console_dir(self) -> Path:
