@@ -66,7 +66,7 @@ def test_the_boards_the_core_ships_read():
     from debussy.board import poste
 
     shipped = [*EXAMPLES.glob("*.toml")]
-    assert len(shipped) == 6
+    assert len(shipped) == 7
     for file in shipped:
         grammar.parse(file.read_text(encoding="utf-8"))
     grammar.parse(poste.TEXT)
@@ -330,3 +330,23 @@ def test_a_backend_card_waits_for_the_reception_questionnaire_then_the_directors
         build()  # no Go
     world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="go", option="go"), DIRECTOR)
     assert build() == "build"
+
+
+@pytest.mark.proves("442:C4")
+def test_a_resume_card_is_born_in_review_and_delivered_with_its_demo_and_its_pr(world, tmp_path):
+    from debussy.card import Pulled
+    from debussy.git import Pull
+
+    world.define("reprise", (EXAMPLES / "reprise.toml").read_text())
+    url = "https://github.com/acme/produit/pull/42"
+    world.on_pulls[url] = Pull("open", "Reprendre le tableau", "equipe/tableau", "main", body="Le contexte.")
+    c = str(world.cards.create(Pulled(board="reprise", pull="42", type="reprise")).id)
+    assert world.cards.get(c).card.state == "review"
+    f = tmp_path / "demo.md"
+    f.write_text("demo")
+    world.cards.deposit(c, "demo", [f], DIRECTOR)
+    assert world.cards.set(c, Change.to_state("validation"), DIRECTOR).state == "validation"
+    world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="validation", option="ok"), DIRECTOR)
+    world.cards.deposit(c, "pr", caller=DIRECTOR, url=url, title="Reprendre le tableau")
+    assert world.cards.set(c, Change.to_state("landing"), DIRECTOR).state == "landing"
+    assert world.cards.set(c, Change.to_state("delivered"), DIRECTOR).state == "delivered"
