@@ -29,3 +29,12 @@ test("393:C11 agents match by id, name or title and read « name — title » (t
   assert.deepEqual(agentMentions(agents, "h", tongue)[0]!.insert, "agent hr");
   assert.deepEqual(cardMentions([{ id: 7, title: "Surface" }]), [{ id: "7", label: "Surface · carte 7", insert: "carte Surface (id: 7)" }]);
 });
+
+test("447 agents are found without regard to accents or case, and a small typo, the exact ones first; a short word is exact", () => {
+  const agents = [{ id: "a", name: "Brahms" }, { id: "b", name: "Élodie" }, { id: "c", name: "Zélodie Bis" }, { id: "d", name: "Hugo" }];
+  assert.deepEqual(agentMentions(agents, "ELO", tongue).map((m) => m.id), ["b", "c"]);
+  assert.deepEqual(agentMentions(agents, "brahsm", tongue).map((m) => m.id), ["a"]); // transposition
+  assert.deepEqual(agentMentions(agents, "elodei", tongue).map((m) => m.id), ["b"]);
+  assert.deepEqual(agentMentions([{ id: "f", name: "Elodje" }, { id: "g", name: "Élodie" }], "elodie", tongue).map((m) => m.id), ["g", "f"]); // exact first, then approached
+  assert.deepEqual(agentMentions(agents, "hux", tongue), []); // 3 letters: exact
+});

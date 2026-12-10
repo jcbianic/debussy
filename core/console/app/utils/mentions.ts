@@ -3,6 +3,7 @@
 // meaning). Tested by `pnpm test`.
 import type { InjectionKey } from "vue";
 import type { Tongue } from "./format.ts";
+import { matchRank } from "./fuzzy.ts";
 import { nameAndTitle } from "./persona.ts";
 
 export type MentionTrigger = "@" | "#";
@@ -27,12 +28,18 @@ export function mentioned(text: string, start: number, caret: number, insert: st
   return { text: `${text.slice(0, start)}${insert}${gap}${after}`, caret: start + insert.length + 1 };
 }
 
-/** The agents that match what was typed (by id, name or title), each shown as « name — title » (the name alone without a title); the message gets
+/** The agents that match what was typed (by id, name or title; case and accents ignored, a small typo forgiven, the exact ones first), each shown as « name — title » (the name alone without a title); the message gets
  * « agent Name (id: id) », or « agent id » for one with no name. */
 export function agentMentions(agents: { id: string; name: string; title?: string }[], query: string, tongue: Pick<Tongue, "t">, max = 8): Mention[] {
-  const q = query.toLowerCase();
+  const rank = (a: { id: string; name: string; title?: string }) => {
+    const ranks = [a.id, a.name, a.title ?? ""].map((t) => matchRank(t, query)).filter((r) => r !== null);
+    return ranks.length ? Math.min(...ranks) : null;
+  };
   return agents
-    .filter((a) => a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) || (a.title ?? "").toLowerCase().includes(q))
+    .map((a, i) => ({ a, i, r: rank(a) }))
+    .filter((x) => x.r !== null)
+    .sort((x, y) => x.r! - y.r! || x.i - y.i) // exact (accents and case ignored) before approached
+    .map((x) => x.a)
     .slice(0, max)
     .map((a) => ({ id: a.id, label: a.name ? nameAndTitle(a, "option", tongue) : "agent sans nom", insert: a.name ? `agent ${a.name} (id: ${a.id})` : `agent ${a.id}` }));
 }
