@@ -50,6 +50,8 @@ class IssueGroupView(View):
     criteria: str = ""
     repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
     connected: bool = False  # it reads a connected repository, not the default one
+    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels` (card 442)
+    labels: list[str] = []
 
 
 class Writes[R]:

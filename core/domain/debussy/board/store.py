@@ -187,6 +187,13 @@ SCHEMA_V20 = """
         WHERE t.kind IN ('watch', 'target-cost', 'target-lead', 'target-stay') AND c.board != '';
 """
 
+# A group reads pull requests as well as issues (card 442, T4): its `kind` says which (`issues` for the groups there were), and `labels`, which
+# a pull request group reads by (joined by a newline), say what it keeps.
+SCHEMA_V21 = """
+    ALTER TABLE board_issue_groups ADD COLUMN kind TEXT NOT NULL DEFAULT 'issues';
+    ALTER TABLE board_issue_groups ADD COLUMN labels TEXT NOT NULL DEFAULT '';
+"""
+
 # What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
@@ -390,16 +397,17 @@ class BoardStore:
 
     def groups(self, board: str) -> list[IssueGroup]:
         """The board's issue groups, in the order they were first set: the first is the default."""
-        sql = "SELECT id, label, state, assignee, milestone, status, repository FROM board_issue_groups WHERE board=? ORDER BY rowid"
-        return [IssueGroup(*r) for r in self._db.execute(sql, (board,))]
+        sql = "SELECT id, label, state, assignee, milestone, status, repository, kind, labels FROM board_issue_groups WHERE board=? ORDER BY rowid"
+        return [IssueGroup(*r[:8], tuple(r[8].split("\n")) if r[8] else ()) for r in self._db.execute(sql, (board,))]
 
     def set_group(self, board: str, g: IssueGroup) -> None:
         """The board's group `g.id` set to `g`: a new one comes last, one set again keeps its place."""
         self._db.execute(
-            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status, repository) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO board_issue_groups (board, id, label, state, assignee, milestone, status, repository, kind, labels)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(board, id) DO UPDATE SET label=excluded.label, state=excluded.state, assignee=excluded.assignee,"
-            " milestone=excluded.milestone, status=excluded.status, repository=excluded.repository",
-            (board, g.id, g.label, g.state, g.assignee, g.milestone, g.status, g.repository),
+            " milestone=excluded.milestone, status=excluded.status, repository=excluded.repository, kind=excluded.kind, labels=excluded.labels",
+            (board, g.id, g.label, g.state, g.assignee, g.milestone, g.status, g.repository, g.kind, "\n".join(g.labels)),
         )
 
     def drop_group(self, board: str, id: str) -> bool:

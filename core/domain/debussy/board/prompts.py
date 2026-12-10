@@ -225,14 +225,13 @@ def _team(d: Definition) -> list[str]:
 
 
 def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
-    """A board's issue groups for its steward: each with its filters in words."""
-    if not groups:
-        return []
-    return [
-        "",
-        "Ses groupes d'issues (une carte s'arme depuis l'une d'elles) :",
-        *(f"- `{g.id}` {g.label} : {criteria(g)}" for g in groups),
-    ]
+    """A board's issue groups and pull request groups for its steward: each with its filters in words."""
+    lines: list[str] = []
+    for kind, title in (("issues", "Ses groupes d'issues"), ("pulls", "Ses groupes de PR")):
+        found = [g for g in groups if g.kind == kind]
+        if found:
+            lines += ["", f"{title} (une carte s'arme depuis l'une d'elles) :", *(f"- `{g.id}` {g.label} : {criteria(g)}" for g in found)]
+    return lines
 
 
 _FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)", "dag": " (un DAG)"}

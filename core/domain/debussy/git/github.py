@@ -3,6 +3,8 @@ this machine: Debussy keeps no token of it. The only file of the core that asks 
 
     Gh("gh").issues("acme/app", "open", "@me", "v5")   the issues of a repository by their state, their assignee (empty: anyone) and
                                           their milestone (empty: any), as `gh issue list` gives them: the newest first, `LIMIT` at most
+    Gh("gh").pulls("acme/app", ("remise",), "")   the open pull requests of a repository that carry all the labels (and are assigned to the
+                                          assignee; empty: anyone), the newest first, `LIMIT` at most
     Gh("gh").merges(repository)           the merge commit of every merged pull request of a repository, `{number: commit}`, in one question
     open_pull(gh, folder, head, base, title, body), merge_pull(gh, folder, url)
                                           the pull request of a branch opened (the open one is taken up) and merged as a squash, asked from a
@@ -35,6 +37,7 @@ LIMIT = 100
 MERGED_LIMIT = 100000  # `gh pr list` pages itself up to this many: a repository's merged pull requests, all of them
 TIMEOUT = 30.0
 TTL = 60.0  # seconds what `gh` said is kept in memory
+PULL_FIELDS = "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"
 FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems"
 
 
@@ -69,28 +72,34 @@ class Gh:
 
     def _pull(self, url: str) -> Pull | None:
         said = self._run(
-            ["pr", "view", url, "--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"],
+            ["pr", "view", url, "--json", PULL_FIELDS],
             f"gh pr view {url}",
         )
         try:
             found = json.loads(said)
         except ValueError:
             raise refused("GITHUB", f"gh pr view {url} : une réponse illisible") from None
-        state = str(found.get("state", "")).lower() if isinstance(found, dict) else ""
-        if state not in ("open", "merged", "closed"):
-            return None
-        return Pull(
-            state,
-            str(found.get("title") or "").strip(),
-            str(found.get("headRefName") or "").strip(),
-            str(found.get("baseRefName") or "").strip(),
-            number=found["number"] if isinstance(found.get("number"), int) else 0,
-            url=str(found.get("url") or ""),
-            body=str(found.get("body") or ""),
-            author=str((found.get("author") or {}).get("login") or "") if isinstance(found.get("author"), dict) else "",
-            draft=found.get("isDraft") is True,
-            cross=found.get("isCrossRepository") is True,
-        )
+        return _pull_of(found)
+
+    def pulls(self, repository: str, labels: tuple[str, ...], assignee: str = "", fresh: bool = False) -> tuple[Pull, ...]:
+        """The open pull requests of a repository that carry all of `labels` (and are assigned to `assignee`; empty: anyone), as
+        `gh pr list` gives them: the newest first, `LIMIT` at most. Kept `TTL` seconds like `issues`, `fresh` reads anew."""
+        key = ("pulls", repository, assignee, *labels)
+        return self._read(key, fresh, lambda: self._pulls(repository, labels, assignee))  # type: ignore[no-any-return]
+
+    def _pulls(self, repository: str, labels: tuple[str, ...], assignee: str) -> tuple[Pull, ...]:
+        what = f"gh pr list --repo {repository}"
+        args = ["pr", "list", "--repo", repository, "--state", "open"]
+        for label in labels:
+            args += ["--label", label]
+        args += ["--assignee", assignee] if assignee else []
+        said = self._run([*args, "--limit", str(LIMIT), "--json", PULL_FIELDS], what)
+        try:
+            found = json.loads(said or "[]")
+        except ValueError:
+            raise refused("GITHUB", f"{what} : une réponse illisible") from None
+        pulls = (_pull_of(x) for x in found if isinstance(x, dict) and isinstance(x.get("number"), int)) if isinstance(found, list) else ()
+        return tuple(p for p in pulls if p is not None)
 
     def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
         """The merge commit of every merged pull request of `repository`, `{number: full commit id}`, in one `gh pr list` (which pages
@@ -190,6 +199,25 @@ def merge_pull(gh: Gh, folder: Path, url: str) -> None:
                 "le brouillon est en conflit avec la branche par défaut : il reste en place, sa résolution est un travail d'agent", url
             ) from None
         raise
+
+
+def _pull_of(found: Any) -> Pull | None:
+    """A pull request from what gh says of it; None when its state is not one of open, merged, closed."""
+    state = str(found.get("state", "")).lower() if isinstance(found, dict) else ""
+    if state not in ("open", "merged", "closed"):
+        return None
+    return Pull(
+        state,
+        str(found.get("title") or "").strip(),
+        str(found.get("headRefName") or "").strip(),
+        str(found.get("baseRefName") or "").strip(),
+        number=found["number"] if isinstance(found.get("number"), int) else 0,
+        url=str(found.get("url") or ""),
+        body=str(found.get("body") or ""),
+        author=str((found.get("author") or {}).get("login") or "") if isinstance(found.get("author"), dict) else "",
+        draft=found.get("isDraft") is True,
+        cross=found.get("isCrossRepository") is True,
+    )
 
 
 def _issue(x: dict[str, Any]) -> Issue:
