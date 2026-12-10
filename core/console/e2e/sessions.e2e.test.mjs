@@ -312,6 +312,43 @@ test("449:C2 the Logins region invites bob; his link, opened in another browser,
   assert.equal(revoked.status, 0, revoked.stderr);
 });
 
+test("449:C3/C4 the Logins region revokes carl, whose next request leads back to the door; jc, the only active login, is refused", EACH, async () => {
+  const py = (code) => {
+    const r = spawnSync("uv", ["run", "python", "-c", `from debussy.kernel.settings import Settings; d = Settings.from_env().directors; ${code}`], { cwd: core, env, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout.trim();
+  };
+  const secret = py("print(d.invite('carl', 'Carl'))");   // carl chooses a password: active beside jc
+  const welcomed = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de carl" }) });
+  assert.equal(welcomed.status, 204);
+  const carl = welcomed.headers.getSetCookie()[0].split(";")[0];
+  assert.equal((await fetch(`${BASE}/api/director`, { headers: { cookie: carl } })).status, 200);
+  const [badge, ...value] = cookie.split("=");
+  await page.context().addCookies([{ name: badge, value: value.join("="), url: BASE, httpOnly: true }]);   // the badge, for a browser that has none (run alone)
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=logins]").waitFor();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  // jc is not the only active login while carl is: revoking carl asks first, then closes his badges
+  await page.click("[data-test=logins-row-carl] [data-test=logins-revoke]");
+  await page.locator("[data-test=logins-confirm]").waitFor();
+  await page.click("[data-test=logins-confirm-yes]");
+  await page.locator("[data-test=logins-row-carl][data-state=revoked]").waitFor();
+  assert.equal((await fetch(`${BASE}/api/sessions`, { headers: { cookie: carl } })).status, 401, "carl's badge is refused at the next request");
+  const context = await browser.newContext();
+  await context.addCookies([{ name: carl.split("=")[0], value: carl.split("=").slice(1).join("="), url: BASE, httpOnly: true }]);
+  const visit = await context.newPage();
+  await visit.goto(`${BASE}/instance`);
+  await visit.locator("[data-test=director-door]").waitFor();   // back at the door
+  await context.close();
+  assert.deepEqual(JSON.parse(py("import json; print(json.dumps([x.state for x in d.logins() if x.login == 'carl']))")), ["revoked"]);
+  // jc is now the only active login: « Révoquer » says no, and offers to invite
+  await page.click("[data-test=logins-row-jc] [data-test=logins-revoke]");
+  await page.locator("[data-test=logins-last]").waitFor();
+  assert.equal(await page.locator("[data-test=logins-confirm-yes]").count(), 0);
+  assert.equal(py("print([x.state for x in d.logins() if x.login == 'jc'][0])"), "active");
+  assert.equal((await fetch(`${BASE}/api/director`, { headers: { cookie } })).status, 200);
+});
+
 // What a browser forbids a page to write (`Host`, `Origin`), said by a raw request to the console as served (ADR 0107 D7): the check runs
 // before the relay to the gateway, so /api answers 403 and the gateway never sees the request.
 const rawGet = (path, headers) => new Promise((resolve, reject) => {

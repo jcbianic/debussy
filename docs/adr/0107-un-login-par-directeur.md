@@ -54,6 +54,11 @@ forger l'en-tête comme elle forge un badge, ce que D9 accepte déjà. La consol
 (`ACTIVE`), son mot de passe ne se réinitialise qu'au terminal ; seul un nouveau login, ou le lien refait d'un invité, passe par elle. Le mot de
 passe n'est jamais tapé par celui qui crée le compte, sauf le premier login d'un hub exposé ou sans console, que `debussy start` demande
 au terminal du hub (celui qui le tape est celui qui s'en servira) ; sur un hub local avec console, la console le fonde.
+*Carte 449, révocation* : la console révoque aussi (`POST /director/logins/{login}/revoke`), sous la même condition « au siège » (`409 NOT_AT_HUB`).
+`revoke` refuse le **dernier login actif** (`409 LAST_LOGIN`, code 3 au terminal), **partout** : la règle est écrite une fois dans `Directors`,
+sous son verrou, qui la tient contre deux révocations simultanées. Pour fermer les badges du dernier login, on le réinitialise (`debussy director
+invite`). Un login invité ou déjà révoqué ne compte pas comme actif ; un login révoqué ne se réattribue jamais. La console, sur son propre login,
+revient à la porte à la lecture suivante (401).
 
 **D4. La clé signe, et fonde le premier login ; elle n'ouvre aucune session.** *(Amendé par la carte 413 ; D4 disait : tant qu'aucun login
 n'existe, la clé ouvre encore la porte.)* La porte ne connaît que le badge. Tant qu'aucun login n'existe (révoqués compris) et que le hub

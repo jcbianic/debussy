@@ -2,11 +2,12 @@
 under which name. The accounts are managed by whoever holds the hub's terminal, without an administrator: a session, which has none,
 is refused (3), and so is a command with no terminal (3). The first login is typed at the first `debussy start`; the others are
 invited, and the invited Director chooses their password in their own browser. The console, on the hub's machine, invites too (card 449),
-but never resets an active login: that stays here.
+but never resets an active login: that stays here. It revokes too, and the last active login is revoked by no one.
 
 debussy director invite LOGIN [--name NAME]   print the link `/welcome#<secret>`, good once and for a day; on an existing login it
                                               resets it at once (password gone, badges closed); a revoked login is refused (3)
-debussy director revoke LOGIN                 close the login's badges at once; the login stays, revoked, and is never given again
+debussy director revoke LOGIN                 close the login's badges at once; the login stays, revoked, and is never given again; the last
+                                              active login is refused (3, `LAST_LOGIN`): `invite` resets it, which closes its badges
 debussy director list                         the logins, their name and state (no secret)
 debussy director avatar --login L --file IMAGE   a login's image (PNG, JPEG or WebP, 512 KB at most), shown by the console
 debussy director avatar --login L --clear        remove it"""
@@ -57,7 +58,8 @@ def invite(
 @app.command()
 @guarded
 def revoke(login: Annotated[str, typer.Argument(help="The login to close.")]) -> None:
-    """Revoke a login: its badges close at once, and the login is never given again. On a terminal only (3 otherwise)."""
+    """Revoke a login: its badges close at once, and the login is never given again. The last active login is refused (3): reset it with
+    `debussy director invite LOGIN`. On a terminal only (3 otherwise)."""
     _at_the_terminal()
     wiring.settings().directors.revoke(login)
     typer.echo(f"the login {login} is revoked")
