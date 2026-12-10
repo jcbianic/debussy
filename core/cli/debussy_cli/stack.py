@@ -16,7 +16,7 @@ The console reads the gateway's address when it runs (`NUXT_CORE_URL`), so a bui
 which sources it was made from, and a build from other sources (`sources_key`: after a pull, a change, a new version) is redone,
 and the dependencies are installed again when the lockfile changes (`lock_key`). A build from other sources is set aside rather than
 lost (`reuse_console`), and serves again when its sources do: an e2e that alternates two sets of layers builds each once. The console is built with the layers of the extensions the
-instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0057 D10), whose sources are part of `sources_key`. In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
+instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0057 D10), whose sources are part of `sources_key`. A build those layers break is made again without any (`Command.fallback`), the extensions at fault are recorded (`kernel.extension.condemn`) and the same sources are not tried again with them (`tolerant`); an update falls back the same way (446 C3). In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
 dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
 state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
 
@@ -41,12 +41,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from debussy.kernel.errors import invalid
-from debussy.kernel.extension import console_layers
+from debussy.kernel.extension import condemn, condemned, forgive, named_layers
 from debussy.kernel.instance import (
     CONSOLE_PORT,
     GATEWAY_PORT,
@@ -141,6 +141,7 @@ class Site:
     runners_listen: str = ""  # the address the door of the runners listens on, as written; "" when `[runners]` is left out: no door
     runners_port: int = RUNNERS_PORT
     runners_from: Origin = "default"
+    layer_names: tuple[str, ...] = ()  # the extension each of `layers` belongs to, in the same order
 
     @classmethod
     def of(cls, s: Settings) -> Site:
@@ -153,9 +154,11 @@ class Site:
         folder = s.instance.folder if s.instance else None
         listen, listen_from = _listen(s.env, s.instance)
         door = (s.instance.runners_listen, s.instance.runners_port, "debussy.toml") if s.instance and s.instance.runners_listen else ("",)
-        return cls(
-            s.home, s.runtime, gateway, console, folder, gateway_from, console_from, console_layers(s.instance), listen, listen_from, *door
+        layers = named_layers(s.instance)
+        site = cls(
+            s.home, s.runtime, gateway, console, folder, gateway_from, console_from, tuple(layers.values()), listen, listen_from, *door
         )
+        return replace(site, layer_names=tuple(layers))
 
     @property
     def console_dir(self) -> Path:
@@ -268,6 +271,9 @@ class Command:
     url: str = ""
     marker: tuple[Path, str] | None = None
     origin: Origin | None = None  # for a service: where its port was set, said when something else already answers there
+    fallback: Command | None = None  # a build: the same without the extensions' layers, run when this one fails (C3, 446)
+    on_failure: Callable[[str], None] | None = None  # told this step's log when it fails, before its `fallback` runs
+    on_success: Callable[[], None] | None = None  # called once it succeeded
     inherit: bool = True  # False: `env` is the whole environment of the command, not added to this process's (a test step, ADR 0075)
 
 
@@ -316,9 +322,53 @@ def built_for(s: Site) -> str:
     return sources_key(s.console_dir, s.layers)
 
 
+def tolerant(s: Site) -> Site:
+    """The site to build and serve: without its layers when the record condemns these sources with these layers (a build with them
+    already broke, so it is not tried again until a source or a layer changes)."""
+    broken = s.layers and condemned(s.runtime).get("for") == sources_key(s.console_dir, s.layers)
+    return replace(s, layers=(), layer_names=()) if broken else s
+
+
+def settle(s: Site) -> None:
+    """Once the console is prepared: a record that is not for these sources and layers is dropped. The console that serves is not the
+    one it condemned (a return to sources already built, a layer fixed, an extension removed), so its extensions are not at fault."""
+    record = condemned(s.runtime)
+    if record and record["for"] != sources_key(s.console_dir, s.layers):
+        forgive(s.runtime)
+
+
+def _cause(line: str) -> str:
+    """That line of the log, 300 characters at most, and what happened to the console."""
+    return f"{line.strip()[:300]} — la console a démarré sans aucune couche d'extension (journal : logs/build.log)"
+
+
+def _blame(s: Site, log: str) -> None:
+    """Record the build with the layers as broken, and which extensions' layers the log names (all of them, when it names none)."""
+    lines = log.splitlines()
+    failed: dict[str, str] = {}
+    for name, layer in zip(s.layer_names, s.layers, strict=False):
+        places = {str(layer), str(layer.resolve())}
+        if line := next((x for x in lines if any(p in x for p in places)), None):
+            failed[name] = _cause(line)
+    for name in s.layer_names if not failed else ():
+        failed[name] = _cause("non attribuée")
+    condemn(s.runtime, sources_key(s.console_dir, s.layers), failed)
+
+
+def _build(s: Site, env: Mapping[str, str], marker: Path) -> Command:
+    """The console's build for the site `s` (marker at `marker`): with layers, it carries its fallback, the build without them."""
+    build = Command("build", ("pnpm", "build"), s.console_dir, {**s.build_env, **env}, marker=(marker, built_for(s)))
+    if not s.layers:
+        return build
+    bare = replace(s, layers=(), layer_names=())
+    fallback = Command("build-bare", ("pnpm", "build"), s.console_dir, dict(env), marker=(marker, built_for(bare)))
+    return replace(build, fallback=fallback, on_failure=lambda log: _blame(s, log), on_success=lambda: forgive(s.runtime))
+
+
 def next_console_steps(s: Site) -> list[Command]:
     """For an update, while the console serves: its dependencies if the lockfile changed, and, if its sources changed, the next build
     beside the one that serves (`NEXT`: Nuxt builds where `CONSOLE_OUTPUT_DIR` says), to be switched in once everything is down."""
+    s = tolerant(s)
     c = s.console_dir
     shutil.rmtree(c / NEXT, ignore_errors=True)  # what an interrupted update left aside is not this update's
     steps = []
@@ -328,14 +378,14 @@ def next_console_steps(s: Site) -> list[Command]:
     marker = c / ".output" / MARKER
     if not marker.is_file() or marker.read_text().strip() != built_for(s):
         nxt = c / NEXT
-        env = {**s.build_env, "CONSOLE_OUTPUT_DIR": str(nxt)}
-        steps.append(Command("build", ("pnpm", "build"), c, env, marker=(nxt / MARKER, built_for(s))))
+        steps.append(_build(s, {"CONSOLE_OUTPUT_DIR": str(nxt)}, nxt / MARKER))
     return steps
 
 
 def switch_console(s: Site) -> None:
     """Put the console built aside (`NEXT`) in place of the one that served; nothing built aside, nothing moves, and a build aside that
     is not for these sources (`built_for`) is dropped, not switched in. Everything is down."""
+    s = tolerant(s)
     c = s.console_dir
     if (c / NEXT).is_dir():
         marker = c / NEXT / MARKER
@@ -349,6 +399,7 @@ def switch_console(s: Site) -> None:
 def reuse_console(s: Site) -> bool:
     """Before a start: a build made from other sources is set aside (`ASIDE`, at its fingerprint), and one made from these sources, if
     one was set aside, takes its place; at most `KEPT_ASIDE` stay aside. True when a build set aside serves again, and nothing is built."""
+    s = tolerant(s)
     c, want = s.console_dir, built_for(s)
     served, aside = c / SERVED, c / ASIDE
     marker = served / MARKER
@@ -379,12 +430,12 @@ def install_step(s: Site) -> Command:
 
 def build_step(s: Site) -> Command:
     """The console's build, for these sources (the marker says which)."""
-    marker = s.console_dir / ".output" / MARKER
-    return Command("build", ("pnpm", "build"), s.console_dir, s.build_env, marker=(marker, built_for(s)))
+    return _build(s, {}, s.console_dir / ".output" / MARKER)
 
 
 def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Command]:
     """What the console needs before it can run: its dependencies, and (not in dev) a build made from these sources."""
+    s = tolerant(s)
     c = s.console_dir
     steps = []
     locked = c / "node_modules" / LOCKED
@@ -400,6 +451,7 @@ def prepare_steps(s: Site, *, dev: bool = False, build: bool = False) -> list[Co
 
 def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Command]:
     """The services, in the order they start: the gateway, the door of the runners when `[runners]` asks for one, then the console."""
+    s = s if dev else tolerant(s)  # the dev server shows its own errors: it keeps the layers
     out = [
         Command(
             "gateway",
@@ -540,11 +592,19 @@ class Stack:
                     stderr=subprocess.STDOUT if logged else None,
                     stdin=subprocess.DEVNULL,
                 ).returncode
+            if rc != 0 and st.fallback:  # a build the layers broke: the console is served without them (C3, 446)
+                if st.on_failure:
+                    st.on_failure(log.read_text(errors="replace") if logged else "")
+                self._say("the extensions' layers broke the build: building the console without them…")
+                self.run([st.fallback], logged=logged)
+                continue
             if rc != 0:
                 raise StartError(f"{st.name} failed (exit {rc})" + (f":\n{_tail(log)}" if logged else ""))
             if st.marker:
                 st.marker[0].parent.mkdir(parents=True, exist_ok=True)
                 st.marker[0].write_text(st.marker[1])
+            if st.on_success:
+                st.on_success()
 
     def up(self, services: list[Command], timeout: float = 90.0) -> None:
         """Start each service and wait until it answers. On any failure the ones already started are stopped."""

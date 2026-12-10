@@ -342,6 +342,12 @@ export function stewardText(sessions: readonly InstanceSession[], { t }: Tongue)
 /** The Extensions page, at the sidebar's foot beside the Instance: the extensions the instance declares, and the conversation with its agent. */
 export const EXTENSIONS_NAV: NavItem = { id: "extensions", to: "/extensions", match: "/extensions", label: tk("instance.extensions"), icon: "i-lucide-puzzle", keys: ["g x"] };
 
+/** The Extensions link with a warning badge when extensions are `failed` (a layer that broke the build, an extension that did not start): their count, said aloud. Nothing at none. */
+export function extensionsAlert(nav: NavItem, extensions: readonly Pick<InstanceExtension, "state">[], { t }: Tongue): NavItem {
+  const n = extensions.filter((e) => e.state === "failed").length;
+  return n ? { ...nav, badge: n, badgeTone: "warn", badgeLabel: t("instance.extension.faultCount", { n }) } : nav;
+}
+
 const EXTENSION_STATES: Record<InstanceExtension["state"], { label: MessageKey; tone: Tone }> = {
   loaded: { label: tk("instance.extension.loaded"), tone: "ok" },
   off: { label: tk("instance.extension.off"), tone: "neutral" },

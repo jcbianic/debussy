@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from debussy.kernel import extension
 from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
 from debussy_cli import stack
@@ -1110,3 +1111,100 @@ def test_without_proc_the_occupant_is_named_by_ps(tmp_path):
     assert stack.occupant(80, no, ask=lambda a: out.get(tuple(a), "")) == (4242, "python3")
     assert stack.occupant(80, no, ask=lambda a: "") is None
     assert stack.occupant(80, no, ask=lambda a: out.get(tuple(a), "") if a[0] == "lsof" else "") is None
+
+
+# ---- 446:C3: a build that a layer breaks falls back to the console without any layer
+
+
+def breaking_stack(tmp_path, log_text, ran):
+    """A `Stack` whose build fails whenever the extensions' layers are given, and writes `log_text` to its log."""
+
+    def run(argv, *, cwd, env, stdout, **_):
+        ran.append(dict(env))
+        broken = stack.LAYERS in env
+        if broken and stdout:
+            stdout.write(log_text.encode())
+        return subprocess.CompletedProcess(argv, 1 if broken else 0)
+
+    return Stack(tmp_path / "logs", run=run, which=lambda e: "/bin/" + e)
+
+
+@pytest.mark.proves("446:C3")
+def test_a_build_a_layer_breaks_is_made_again_without_layers_and_the_layer_is_recorded_failed(tmp_path):
+    c = console(tmp_path, built=True)
+    s, layer = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    ran: list[dict[str, str]] = []
+    breaking_stack(tmp_path, f"x\nERROR  {layer}/pages/a.vue: Unexpected token\n", ran).run(stack.prepare_steps(s))
+    assert [stack.LAYERS in e for e in ran] == [True, False]  # the build with layers, then the same one without
+    assert (c / ".output" / stack.MARKER).read_text() == stack.sources_key(c)  # what serves is the console alone
+    [(name, why)] = extension.condemned(s.runtime)["failed"].items()
+    assert name == "probe" and "Unexpected token" in why and "sans aucune couche" in why and "logs/build.log" in why
+
+
+@pytest.mark.proves("446:C3")
+def test_a_log_that_names_no_layer_makes_every_layer_failed_as_not_attributed(tmp_path):
+    console(tmp_path, built=True)
+    s, _ = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    breaking_stack(tmp_path, "something odd\n", []).run(stack.prepare_steps(s))
+    assert "non attribuée" in extension.condemned(s.runtime)["failed"]["probe"]
+
+
+@pytest.mark.proves("446:C3")
+def test_the_next_start_on_the_same_sources_does_not_try_the_layers_again(tmp_path):
+    c = console(tmp_path, built=True)
+    s, layer = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    breaking_stack(tmp_path, f"{layer} broke", []).run(stack.prepare_steps(s))
+    assert stack.prepare_steps(s) == []  # the console alone serves, nothing is built
+    assert stack.LAYERS not in next(x for x in stack.commands(s) if x.name == "console").env
+    (layer / "nuxt.config.ts").write_text("export default { fixed: 1 }")  # the layer changed: it gets its chance
+    [build] = stack.prepare_steps(s)
+    assert build.marker and stack.LAYERS in build.env and build.marker[1] == stack.sources_key(c, s.layers)
+
+
+@pytest.mark.proves("446:C3")
+def test_a_build_with_layers_that_succeeds_clears_the_record(tmp_path):
+    console(tmp_path, built=True)
+    s, layer = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    breaking_stack(tmp_path, f"{layer} broke", []).run(stack.prepare_steps(s))
+    (layer / "nuxt.config.ts").write_text("export default { fixed: 1 }")
+    Fakes(tmp_path).stack.run(stack.prepare_steps(s))
+    assert extension.condemned(s.runtime) == {}
+
+
+@pytest.mark.proves("446:C3")
+def test_the_next_console_of_an_update_falls_back_the_same_way(tmp_path):
+    c = console(tmp_path, built=True)
+    s, layer = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    ran: list[dict[str, str]] = []
+    breaking_stack(tmp_path, f"{layer} broke", ran).run(stack.next_console_steps(s))
+    assert [stack.LAYERS in e for e in ran] == [True, False] and all(e["CONSOLE_OUTPUT_DIR"] for e in ran)
+    assert (c / stack.NEXT / stack.MARKER).read_text() == stack.sources_key(c)
+    stack.switch_console(s)
+    assert (c / ".output" / stack.MARKER).read_text() == stack.sources_key(c)
+
+
+@pytest.mark.proves("446:C3")
+def test_a_return_to_sources_already_built_with_their_layers_drops_the_record_of_the_broken_ones(tmp_path):
+    c = console(tmp_path, built=True)
+    s, layer = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    good = stack.sources_key(c, s.layers)
+    built_with(s, "L1")  # the build of L1, which served
+    (layer / "nuxt.config.ts").write_text("export default { broken: 1 }")  # L2
+    stack.reuse_console(s)  # as `debussy start` does: the build of L1 is set aside
+    (s.console_dir / ".output" / "server").mkdir(parents=True, exist_ok=True)
+    (s.console_dir / ".output" / "server" / "index.mjs").write_text("bare")
+    breaking_stack(tmp_path, f"{layer} broke", []).run(stack.prepare_steps(s))
+    assert extension.condemned(s.runtime)
+    (layer / "nuxt.config.ts").write_text("export default {}")  # back to L1: its build is set aside, and serves again
+    assert stack.sources_key(c, s.layers) == good
+    assert stack.reuse_console(s) and stack.prepare_steps(s) == []  # nothing is built: nothing cleared the record
+    assert extension.condemned(s.runtime)
+    stack.settle(s)
+    assert extension.condemned(s.runtime) == {}
+    stack.settle(s)  # nothing recorded: nothing to do

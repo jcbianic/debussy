@@ -15,6 +15,9 @@ extension: the instance does, in `debussy.toml`, and a package says it provides 
     config(instance, name)                 an extension's own configuration (its table without `enabled`)
     folder(runtime, name)                  the folder an extension keeps its files in, `<runtime>/extensions/<name>/`, made on the way (card 446)
     console_layers(instance)               the console layers the extensions turned on bring, for `debussy start` to build the console with
+    named_layers(instance)                 the same, by extension name (to say which layer broke the build)
+    condemn / condemned / forgive          `<runtime>/extensions/.console.json`: the layers a build broke, `{for: <fingerprint of the sources
+                                           and layers>, failed: {<name>: <cause>}}`; read at start, those extensions are `failed` (C3, 446)
 
     # its console layer, if it has one (a Nuxt layer, ADR 0057 D10): the folder `console/` of its package, found by a third entry point
     [project.entry-points."debussy.console"]
@@ -25,6 +28,7 @@ read does not (ADR 0031, D5): `debussy instance show` says why. One installed an
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from importlib.metadata import entry_points
 from importlib.util import find_spec
@@ -36,6 +40,7 @@ from debussy.kernel.views import View
 
 GROUP = "debussy.extensions"
 CONSOLE_GROUP = "debussy.console"
+RECORD = ".console.json"  # in `<runtime>/extensions/`: the dot cannot collide with an extension's name
 
 Found = Callable[[], Mapping[str, Callable[[], Any]]]  # what provides extensions: their names, each the loader of its `wire`
 
@@ -68,12 +73,41 @@ def discover_layers() -> dict[str, Path]:
     return found
 
 
-def console_layers(instance: Instance | None, found: Callable[[], Mapping[str, Path]] = discover_layers) -> tuple[Path, ...]:
-    """The console layers of the extensions the instance turns on (declared, not `enabled = false`) and whose package brings one, in the
-    order the instance declares them. The console is built with these and no other: an extension turned off adds nothing to it."""
+def named_layers(instance: Instance | None, found: Callable[[], Mapping[str, Path]] = discover_layers) -> dict[str, Path]:
+    """The console layers of the extensions the instance turns on (declared, not `enabled = false`) and whose package brings one, by
+    name, in the order the instance declares them."""
     wanted = {n: t for n, t in declared(instance).items() if isinstance(t, dict) and t.get("enabled", True) is not False}
     provided = found() if wanted else {}
-    return tuple(provided[n] for n in wanted if n in provided)
+    return {n: provided[n] for n in wanted if n in provided}
+
+
+def console_layers(instance: Instance | None, found: Callable[[], Mapping[str, Path]] = discover_layers) -> tuple[Path, ...]:
+    """The folders of `named_layers`. The console is built with these and no other: an extension turned off adds nothing to it."""
+    return tuple(named_layers(instance, found).values())
+
+
+def _record(runtime: Path) -> Path:
+    return runtime / "extensions" / RECORD
+
+
+def condemn(runtime: Path, built_for: str, failed: Mapping[str, str]) -> None:
+    """Record that the console built for `built_for` (the fingerprint of its sources and layers) broke, and which extensions' layers did."""
+    _record(runtime).parent.mkdir(parents=True, exist_ok=True)
+    _record(runtime).write_text(json.dumps({"for": built_for, "failed": dict(failed)}))
+
+
+def condemned(runtime: Path) -> dict[str, Any]:
+    """What `condemn` recorded: `{for, failed}`; nothing recorded, or a record that does not read, is `{}`."""
+    try:
+        record = json.loads(_record(runtime).read_text())
+    except OSError, ValueError:
+        return {}
+    return record if isinstance(record, dict) and isinstance(record.get("for"), str) and isinstance(record.get("failed"), dict) else {}
+
+
+def forgive(runtime: Path) -> None:
+    """A console built with its layers serves: nothing is condemned any more."""
+    _record(runtime).unlink(missing_ok=True)
 
 
 def declared(instance: Instance | None) -> dict[str, dict[str, Any] | str]:
@@ -118,9 +152,10 @@ class Extensions:
     def __init__(self) -> None:
         self.report: tuple[Extension, ...] = ()
 
-    def load(self, instance: Instance | None, debussy: object, found: Found = discover) -> None:
+    def load(self, instance: Instance | None, debussy: object, found: Found = discover, faults: Mapping[str, str] | None = None) -> None:
         """Find and wire each extension the instance declares and turns on, handing it `debussy` (every brick, and the settings).
-        Whatever goes wrong with one is its entry in `report`; the others load all the same."""
+        Whatever goes wrong with one is its entry in `report`; the others load all the same. One in `faults` (its layer broke the
+        console's build, `condemned`) is `failed` with that cause and is not wired."""
         wanted = declared(instance)
         provided = found() if wanted else {}
         report = []
@@ -129,6 +164,8 @@ class Extensions:
                 report.append(Extension(name=name, state="failed", why=table))
             elif table.get("enabled", True) is False:
                 report.append(Extension(name=name, state="off"))
+            elif faults and name in faults:
+                report.append(Extension(name=name, state="failed", why=faults[name]))
             elif name not in provided:
                 why = f"aucun paquet installé n'expose le point d'entrée {name!r} du groupe {GROUP}"
                 report.append(Extension(name=name, state="absent", why=why))

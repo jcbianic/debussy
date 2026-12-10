@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
-  EXTENSIONS_NAV, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
+  EXTENSIONS_NAV, extensionsAlert, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
   INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instancePillTone,
   type About, type Attention, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
@@ -331,4 +331,13 @@ test("the extensions are counted in a line, and a restart is announced only when
 test("the Extensions entry is the current page on its path, not the Instance's", () => {
   assert.equal(isCurrent(EXTENSIONS_NAV, "/extensions"), true);
   assert.equal(isCurrent(EXTENSIONS_NAV, "/instance"), false);
+});
+
+test("446:C3 the Extensions link of the foot carries the count of the extensions at fault as a warning, and nothing at none", () => {
+  const e = (name: string, state: "loaded" | "failed" | "absent" | "off") => ({ name, state, why: "" });
+  const none = extensionsAlert(EXTENSIONS_NAV, [e("a", "loaded"), e("b", "off"), e("c", "absent")], FR_TONGUE);
+  assert.deepEqual([none.badge, none.badgeTone, none.badgeLabel], [undefined, undefined, undefined]);
+  const two = extensionsAlert(EXTENSIONS_NAV, [e("a", "failed"), e("b", "loaded"), e("c", "failed")], FR_TONGUE);
+  assert.deepEqual([two.badge, two.badgeTone, two.badgeLabel], [2, "warn", "2 extensions en faute"]);
+  assert.equal(extensionsAlert(EXTENSIONS_NAV, [e("a", "failed")], FR_TONGUE).badgeLabel, "1 extension en faute");
 });

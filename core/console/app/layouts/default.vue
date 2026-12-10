@@ -27,7 +27,7 @@ provide(MENTIONS, useMentions());   // what every composer suggests after `@` (a
 provide(REWORD, useReword());   // what every composer asks to have a draft reworded (ADR 0081)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
-const extensionsNav = computed(() => ({ ...EXTENSIONS_NAV, label: t("instance.extensions") }));   // the pages apart say their name in the reader's language
+const extensionsNav = computed(() => extensionsAlert({ ...EXTENSIONS_NAV, label: t("instance.extensions") }, about.value?.extensions ?? [], tongue.value));   // the pages apart say their name in the reader's language
 const shortcutsPage = computed(() => ({ ...SHORTCUTS_PAGE, label: t("instance.shortcutsTitle") }));
 const accountPage = computed(() => ({ ...ACCOUNT_PAGE, label: t("account.title") }));
 const route = useRoute();
