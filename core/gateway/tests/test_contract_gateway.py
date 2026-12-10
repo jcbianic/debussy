@@ -283,6 +283,7 @@ PROVED_ELSEWHERE: dict[tuple[str, str], str] = {
     ("POST", "/director"): "test_director_gateway.py",
     ("POST", "/director/found"): "test_director_gateway.py",
     ("POST", "/director/welcome"): "test_director_gateway.py",
+    ("GET", "/director/logins"): "test_logins_gateway.py",
     ("PUT", "/instance/icon"): "test_gateway.py::test_the_instance_s_icon_is_served_with_a_policy_that_runs_nothing_and_sent_as_a_file",
     ("POST", "/palettes/{word}/pull"): "test_palette_gateway.py",
     ("POST", "/styles/{word}/pull"): "test_style_gateway.py",

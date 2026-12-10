@@ -20,6 +20,10 @@ POST /director/welcome {secret, password}
                        the password set from an invitation (the link `debussy director invite` prints), which is spent: the badge's
                        cookie is set (204); an invitation spent or over, 401; a password under 12 characters, 422
 
+GET  /director/logins  {logins: [{login, name, state}], manages, you}: the logins and their state (invited, active, revoked), the same as
+                       `debussy director list`; `manages` is the console's fact that the browser is at the hub's machine (the header
+                       `x-debussy-at-hub: 1`, set by the console on every request it relays and overwritten when a browser sends it;
+                       without it, no), false too without directors; `you` the login of the badge (card 449)
 GET  /director/persona {name, has_avatar}: how the badge's Director is shown in a conversation: their name, else « Directeur », and
                        whether they have an image
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
@@ -90,6 +94,18 @@ class Persona(View):
     has_avatar: bool
 
 
+class LoginLine(View):
+    login: str
+    name: str
+    state: Literal["invited", "active", "revoked"]  # the same words `debussy director list` prints
+
+
+class Logins(View):
+    logins: list[LoginLine]
+    manages: bool  # whether the browser is at the hub's machine: the console's fact (`at_hub`), the only place logins are managed from
+    you: str  # the login of the badge
+
+
 class Opening(BaseModel):
     """What opens the door: a login and its password."""
 
@@ -141,6 +157,14 @@ def cookie(key: str) -> str:
 
 def same(given: str, key: str) -> bool:
     return hmac.compare_digest(given.encode(), key.encode())
+
+
+AT_HUB = "x-debussy-at-hub"  # the console sets it on every request it relays: `1` when the browser is at the hub's machine, else `0`
+
+
+def at_hub(request: Request) -> bool:
+    """Whether the console says the browser is at the hub's machine. Without the header: no (refused by default)."""
+    return request.headers.get(AT_HUB) == "1"
 
 
 def presents(request: Request, directors: Directors | None) -> bool:
@@ -282,5 +306,11 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         assert directors
         directors.clear_avatar(login)
         return persona(request)
+
+    @r.get("/director/logins", response_model=Logins)
+    def logins(request: Request) -> Logins:
+        """The logins and their state, as `debussy director list` gives them, whoever the badge: the console reads them to draw the region."""
+        you = _who(request, directors) if directors else None
+        return Logins(logins=directors.logins() if directors else [], manages=bool(directors) and at_hub(request), you=you or "")
 
     return r
