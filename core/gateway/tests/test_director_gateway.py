@@ -117,8 +117,9 @@ def test_once_a_login_exists_found_is_409_without_comparing_the_key(door, direct
     for key in (directors.key(), "une autre"):
         r = door.post("/director/found", json={"key": key, "login": "bob", "password": PASSWORD})
         assert r.status_code == 409 and r.json()["code"] == "EXISTS" and not r.cookies
-    directors.welcome(directors.invite("bob"), PASSWORD)
-    directors.revoke("jc")  # a revoked login counts
+    directors.invite("jc")  # reset, then revoked: no login is active, and a revoked one still counts
+    directors.revoke("jc")
+    assert [x.state for x in directors.logins()] == ["revoked"]
     assert door.post("/director/found", json={"key": directors.key(), "login": "bob", "password": PASSWORD}).status_code == 409
 
 

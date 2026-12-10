@@ -92,6 +92,14 @@ def with_bob(d):
     d.welcome(d.invite("bob", "Bob"), PASSWORD)
 
 
+def only_revoked(d):
+    """jc founded, then reset (`invite`, which closes their badges and makes them invited), then revoked: no login is active, none is left but a revoked one."""
+    d.found("jc", "JC", PASSWORD)
+    d.invite("jc")
+    d.revoke("jc")
+    assert [x.state for x in d.logins()] == ["revoked"]
+
+
 def test_the_last_active_login_is_never_revoked(d):
     d.found("jc", "JC", PASSWORD)
     d.invite("alice")  # invited, not active: does not count
@@ -240,9 +248,10 @@ def test_found_makes_the_first_login_and_no_other(d):
     d.found("jc", "Jean-Claude", PASSWORD)
     assert d.reads(d.opens("jc", PASSWORD)) == "jc" and d.opens("jc", "autre mot de passe") is None
     refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)
-    d.welcome(d.invite("bob"), PASSWORD)
+    d.invite("jc")  # reset, then revoked: nothing is active, and a revoked login still counts
     d.revoke("jc")
-    refusal(Kind.REFUSED, "EXISTS", d.found, "alice", "Alice", PASSWORD)  # revoked ones count
+    assert [x.state for x in d.logins()] == ["revoked"]
+    refusal(Kind.REFUSED, "EXISTS", d.found, "alice", "Alice", PASSWORD)
 
 
 def test_found_gives_the_badge_of_the_first_login(d):
@@ -302,9 +311,8 @@ def test_the_key_founds_while_no_login_exists_and_never_after(d):
     d.invite("bob")
     assert d.asks() == "login"  # an invited login counts
     d2 = Directors(d.runtime / "elsewhere")
-    with_bob(d2)
-    d2.revoke("jc")
-    assert d2.asks() == "login"  # revoked ones too
+    only_revoked(d2)
+    assert d2.asks() == "login"  # revoked ones too: not a single login is active
 
 
 def test_an_exposed_seat_never_asks_to_found(tmp_path):
