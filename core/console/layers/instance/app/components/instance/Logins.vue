@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // The logins, as the terminal's `debussy director list` gives them (card 449): each login, its name and its state (active, invited,
 // revoked), « vous » on the badge's, an initial in place of an image (the gateway serves only one's own). Away from the hub's machine
-// it says where logins are managed. It holds no rule: the gateway says `manages`.
+// it says where logins are managed. It holds no rule: the gateway says `manages`. An invited login's row has « Nouveau lien »
+// (which the region answers), at the hub's machine alone.
 import type { InstanceLogins } from "../../utils/instance";
 
 defineProps<{ logins: InstanceLogins }>();
+defineEmits<{ renew: [login: string] }>();
 const { t } = useI18n();
 const states = computed(() => ({ active: t("instance.logins.state.active"), invited: t("instance.logins.state.invited"), revoked: t("instance.logins.state.revoked") }));
 </script>
@@ -21,6 +23,7 @@ const states = computed(() => ({ active: t("instance.logins.state.active"), invi
         <span class="instance-logins__who"><b>{{ l.name }}</b> <code>{{ l.login }}</code></span>
         <span v-if="l.login === logins.you" class="instance-logins__you" data-test="logins-you">{{ t("instance.logins.you") }}</span>
         <span class="instance-logins__state">{{ states[l.state] }}</span>
+        <UButton v-if="logins.manages && l.state === 'invited'" size="xs" color="neutral" variant="outline" :label="t('instance.logins.renew')" data-test="logins-renew" @click="$emit('renew', l.login)" />
       </li>
     </ul>
     <BaseNotice v-if="!logins.manages" icon="i-lucide-monitor" data-test="logins-away">{{ t("instance.logins.away") }}</BaseNotice>
