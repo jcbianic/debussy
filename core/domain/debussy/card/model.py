@@ -258,7 +258,7 @@ def pull_address(text: str) -> tuple[str, int]:
     """The pull request a typed address names, `(repository, number)`, the repository empty when none is said (the board's default): `42`,
     `#42`, `owner/name#42` or the address of a pull request (its files, its commits). INVALID `PULL` when it is none of those."""
     t = text.strip()
-    if (found := pulled(t)) is not None:
+    if (found := pulled(t)) is not None and found[1] >= 1:
         return found
     m = re.fullmatch(r"(?:([\w.-]+/[\w.-]+)#|#)?(\d+)", t)
     if m is None or int(m[2]) < 1:
