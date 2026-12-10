@@ -1,6 +1,8 @@
 // Arming a card from a pull request, without Vue or Nuxt (card 442): what the list of a pull group and a pull read by its address say,
 // which rows may be chosen, the type offered first and the state each type is born in. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
+import type { Tongue } from "../../../../app/utils/format.ts";
+import { tk } from "../../../../app/utils/i18n.ts";
 
 /** A pull request of the board's repository as GitHub told it, and what arming it would meet (`refusal`: ARMED, HELD, FORK…; empty: it may). */
 export type BoardPull = Schemas["ArmablePull"];
@@ -16,3 +18,8 @@ export const boardPullTypeChosen = (types: readonly { id: string }[], last: stri
 export const boardPullBirth = (states: readonly { id: string; label: string }[], type: { birth: string }): string => states.find((s) => s.id === type.birth)?.label ?? type.birth;
 /** Whether the address typed holds something to read. */
 export const boardPullAddressReadable = (address: string): boolean => address.trim() !== "";
+const STATES = { open: tk("board.arm.pull.state.open"), draft: tk("board.arm.pull.state.draft"), merged: tk("board.arm.pull.state.merged"), closed: tk("board.arm.pull.state.closed") };
+/** The word of a pull request's state (a draft is an open one that says so). */
+export const boardPullStateText = (p: Pick<BoardPull, "state" | "draft">, { label }: Tongue): string => label(STATES[p.draft ? "draft" : (p.state as keyof typeof STATES)] ?? STATES.open);
+/** Its state as a style hook: `draft`, `open`, `merged` or `closed`. */
+export const boardPullStateOf = (p: Pick<BoardPull, "state" | "draft">): string => (p.draft ? "draft" : p.state);

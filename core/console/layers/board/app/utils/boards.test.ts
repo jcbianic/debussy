@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardView } from "./boards.ts";
-import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
+import { boardLineSpan, boardsOpenToCards, cardFabBoard, boardCapacityText, boardStateLineText, boardLimitedState, boardStateChip, boardStewardText, boardIcon, boardCloneText, boardConfigPath, boardPath, emptyNewBoardCard, canCreateBoardCard, toBoardCardRequest, boardDraft, boardFileText, boardSources, boardUnreadableText, canCreateBoard, emptyNewBoard, toBoardRequest, canAskBoardType, emptyNewBoardType, toBoardTypeRequest, BOARD_COMMANDS, boardActs, boardLookOf, canSetBoardLook, toBoardLookRequest, boardIsPost, boardsOwn, boardsOfPosts, boardCardWord, canRemoveBoard, boardRemovalText, BOARD_LIST_PATH, boardArmOffered, boardArmPullOffered, BOARD_POST_MODEL_TEXT } from "./boards.ts";
 import { boardNavItems } from "./boardNav.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD, state } from "../../test/fixtures.ts";
@@ -180,12 +180,17 @@ test("a board's look form starts from its words, needs a name, and is sent trimm
   assert.deepEqual(toBoardLookRequest({ ...form, name: " Autre ", description: " Dit. " }), { name: "Autre", description: "Dit.", icon: "kanban", color: "blue" });
 });
 
-test("a card is armed from an issue only on a board that has issue groups and a card type", () => {
-  const group = { id: "backlog", label: "À cadrer", criteria: "", state: "open", assignee: "", milestone: "", status: "", repository: "app", connected: false };
+test("a card is armed from an issue only on a board that has issue groups and a card type; from a pull request on one that has a repository, groups or not", () => {
+  const group = { id: "backlog", label: "À cadrer", criteria: "", state: "open", assignee: "", milestone: "", status: "", repository: "app", connected: false, kind: "issues", labels: [] };
   const type = { id: "carte" } as BoardView["types"][number];
-  assert.equal(boardArmOffered({ ...BOARD, issues: [group], types: [type] }), true);
-  assert.equal(boardArmOffered({ ...BOARD, issues: [], types: [type] }), false);   // no issue group: nothing to arm from
-  assert.equal(boardArmOffered({ ...BOARD, issues: [group], types: [] }), false);   // no type: no card is put before one is asked
+  const bare = { ...BOARD, repositories: [] };
+  assert.equal(boardArmOffered({ ...bare, issues: [group], types: [type] }), true);
+  assert.equal(boardArmOffered({ ...bare, issues: [], types: [type] }), false);   // no issue group, no repository: nothing to arm from
+  assert.equal(boardArmOffered({ ...bare, issues: [group], types: [] }), false);   // no type: no card is put before one is asked
+  assert.equal(boardArmPullOffered({ ...bare, types: [type] }), false);
+  assert.equal(boardArmPullOffered({ ...BOARD, types: [type] }), true);   // a repository: an address can be read, even with no group
+  assert.equal(boardArmOffered({ ...BOARD, issues: [], types: [type] }), true);
+  assert.equal(boardArmPullOffered({ ...BOARD, types: [] }), false);
 });
 
 test("a board is deleted only once its name is typed exactly", () => {

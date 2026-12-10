@@ -107,8 +107,11 @@ export const boardsOwn = <B extends Pick<BoardView, "post">>(boards: readonly B[
 /** The boards the core gives the posts: the page of the instance's boards lists them apart, read only. */
 export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
 
-/** Whether a board offers to arm a card from an issue: it has issue groups, and a type its cards can take (as « Nouvelle carte » asks). */
-export const boardArmOffered = (b: Pick<BoardView, "issues" | "types">): boolean => b.issues.length > 0 && b.types.length > 0;
+/** Whether a board offers to arm a card from a pull request (card 442): it has a repository (an address can be read, a group or not) and a type its cards can take. */
+export const boardArmPullOffered = (b: Pick<BoardView, "repositories" | "types">): boolean => b.repositories.length > 0 && b.types.length > 0;
+
+/** Whether a board offers to arm a card: from an issue, when it has issue groups, or from a pull request; and a type its cards can take (as « Nouvelle carte » asks). */
+export const boardArmOffered = (b: Pick<BoardView, "issues" | "types" | "repositories">): boolean => b.types.length > 0 && (b.issues.length > 0 || boardArmPullOffered(b));
 
 /** The words of a card on a board: a post's board holds requests, any other cards. */
 export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue): { new: string } => ({ new: boardIsPost(b) ? t("board.card.newRequest") : t("board.card.new") });

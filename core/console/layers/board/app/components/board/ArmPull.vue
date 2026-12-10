@@ -3,13 +3,14 @@
 // group read on GitHub, each with the card that arms or holds it (a row an armed card, a held branch or a fork makes cannot be chosen),
 // and the address of one outside the list. Presenter: the region reads and arms (useBoardArmPull).
 import type { BoardIssueGroup } from "../../utils/boardArming";
-import { boardPullAddressReadable, boardPullChoosable, type BoardPulls } from "../../utils/boardArmPull.ts";
+import { boardPullAddressReadable, boardPullChoosable, boardPullStateOf, boardPullStateText, type BoardPulls } from "../../utils/boardArmPull.ts";
 
 const props = defineProps<{ groups: BoardIssueGroup[]; list: BoardPulls | null; reading: boolean; listFailure: string; addressFailure: string; chosen: string }>();
 const group = defineModel<string>("group", { required: true });
 const address = defineModel<string>("address", { required: true });
 const emit = defineEmits<{ read: []; look: [address: string]; choose: [number: number] }>();
 const { t } = useI18n();
+const tongue = useTongue();
 const shown = computed(() => props.groups.find((g) => g.id === group.value) ?? props.groups[0]);
 const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.label, tag: g.labels.join(", ") })));
 const tab = computed({ get: () => shown.value?.id ?? "", set: (g: string) => { group.value = g; } });
@@ -27,13 +28,13 @@ function look() { if (boardPullAddressReadable(address.value)) emit("look", addr
       <UAlert v-if="listFailure" color="error" variant="subtle" :title="listFailure" data-test="board-pull-list-failure" />
       <p v-else-if="!list" class="board-arm__empty">{{ t("board.arm.pull.reading") }}</p>
       <p v-else-if="!list.pulls.length" class="board-arm__empty" data-test="board-pull-none">{{ t("board.arm.pull.none", { labels: list.group.labels.join(", "), repository: list.repository }) }}</p>
-      <ul v-else class="pr-list" data-test="board-pull-list">
+      <ul v-else class="pull-list" data-test="board-pull-list">
         <li v-for="x in list.pulls" :key="x.number" :data-off="boardPullChoosable(x) ? undefined : true" :data-chosen="chosen === x.ref || undefined">
-          <button type="button" class="pr-row" :disabled="!boardPullChoosable(x)" :aria-pressed="chosen === x.ref" :aria-description="x.why || undefined" data-test="board-pull-row" @click="emit('choose', x.number)">
-            <span class="pr-row__top"><span :data-state="x.draft ? 'draft' : x.state" class="pr-row__state">{{ t(`board.arm.pull.state.${x.draft ? "draft" : x.state}`) }}</span><span class="num">#{{ x.number }}</span><b>{{ x.title }}</b></span>
-            <span class="pr-row__sub">@{{ x.author }} <span class="mono">{{ x.head }} → {{ x.base }}</span></span>
+          <button type="button" class="pull-row" :disabled="!boardPullChoosable(x)" :aria-pressed="chosen === x.ref" :aria-description="x.why || undefined" data-test="board-pull-row" @click="emit('choose', x.number)">
+            <span class="pull-row__top"><span :data-state="boardPullStateOf(x)" class="pull-row__state">{{ boardPullStateText(x, tongue) }}</span><span class="num">#{{ x.number }}</span><b>{{ x.title }}</b></span>
+            <span class="pull-row__sub">@{{ x.author }} <span class="mono">{{ x.head }} → {{ x.base }}</span></span>
           </button>
-          <div v-if="x.refusal" class="pr-row__mark" data-test="board-pull-mark">
+          <div v-if="x.refusal" class="pull-row__mark" data-test="board-pull-mark">
             <span>{{ x.refusal }}</span>
             <NuxtLink v-if="x.card" :to="cardPath({ id: x.card })" data-test="board-pull-card">{{ t("board.arm.card", { id: x.card }) }}</NuxtLink>
             <template v-else>{{ x.why }}</template>

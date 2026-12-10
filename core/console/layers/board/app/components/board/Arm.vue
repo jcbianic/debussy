@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Arm a card from an issue, one at a time, in a dialog of two panes. On the left, the board's issue groups (to choose when there are
+// Arm a card from an issue, or from a pull request (card 442: the `pull` slot, the region of that tab), one at a time, in a dialog of two panes. On the left, the board's issue groups (to choose when there are
 // several) and their filters in words, as the brick computed them, a search and a filter on the status the issues have on their GitHub
 // Project (the group's own at first, another chosen here), then the group's issues, read by the page when the dialog
 // opens (from a minute of memory; anew on « Relire »); an issue already armed shows its card and cannot be chosen. On the right, the issue chosen, seen before it is
@@ -7,7 +7,7 @@
 // sends (useBoard).
 import type { BoardArmable, BoardArming, BoardIssueGroup } from "../../utils/boardArming";
 
-const props = defineProps<{ board: string; groups: BoardIssueGroup[]; armable: BoardArmable | null; reading: boolean; readFailure: string; busy: boolean; error: string }>();
+const props = defineProps<{ board: string; pull: boolean; groups: BoardIssueGroup[]; armable: BoardArmable | null; reading: boolean; readFailure: string; busy: boolean; error: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const form = defineModel<BoardArming>("form", { required: true });
 defineEmits<{ submit: []; read: [] }>();
@@ -17,11 +17,15 @@ const status = computed(() => boardArmingStatus(props.groups, form.value));
 const shown = computed(() => (props.armable ? boardArmableIssues(props.armable, form.value, status.value) : []));
 const statuses = computed(() => (props.armable ? props.armable.statuses : []));
 function setForm(change: Partial<BoardArming>) { form.value = { ...form.value, ...change }; }
-const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.connected ? `${g.label} · ${g.repository}` : g.label })));
+const groupTabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.connected ? `${g.label} · ${g.repository}` : g.label })));
 /** Another group: the issue chosen in the one before is dropped. */
-const tab = computed({ get: () => group.value?.id ?? "", set: (g: string) => { form.value = { ...form.value, group: g, issue: 0, status: null }; } });
+const groupTab = computed({ get: () => group.value?.id ?? "", set: (g: string) => { form.value = { ...form.value, group: g, issue: 0, status: null }; } });
 const { t } = useI18n();
 const tongue = useTongue();
+/** The tab: the one chosen, else the issues' when the board has issue groups, else the pull requests'. Both are offered only when both can be used. */
+const chosenTab = ref<"issue" | "pull" | null>(null);
+const shownTab = computed(() => chosenTab.value ?? (props.groups.length || !props.pull ? "issue" : "pull"));
+const armTabs = computed(() => [{ id: "issue", label: t("board.arm.tabIssue") }, { id: "pull", label: t("board.arm.tabPull") }]);
 function choose(issue: number) { form.value = { ...form.value, issue }; }
 </script>
 
@@ -29,9 +33,11 @@ function choose(issue: number) { form.value = { ...form.value, issue }; }
   <UModal v-model:open="open" :title="t('board.arm.title')" :ui="{ content: 'board-arm-dialog' }">
     <UButton icon="i-lucide-git-pull-request-arrow" :label="t('board.arm.trigger')" color="neutral" variant="outline" data-test="board-arm" />
     <template #body>
-      <form class="board-arm" @submit.prevent="$emit('submit')">
+      <BaseSegmented v-if="pull && groups.length" :model-value="shownTab" :options="armTabs" :label="t('board.arm.tabsLabel')" data-test="board-arm-tab" @update:model-value="(v: string) => (chosenTab = v as 'issue' | 'pull')" />
+      <slot v-if="shownTab === 'pull'" name="pull" />
+      <form v-else class="board-arm" @submit.prevent="$emit('submit')">
         <div class="board-arm__list">
-          <BaseSegmented v-if="groups.length > 1" v-model="tab" :options="tabs" :label="t('board.arm.groupLabel')" data-test="board-arm-group" />
+          <BaseSegmented v-if="groups.length > 1" v-model="groupTab" :options="groupTabs" :label="t('board.arm.groupLabel')" data-test="board-arm-group" />
           <div class="board-arm__head">
             <p class="board-arm__criteria" data-test="board-arm-criteria">
               <b v-if="groups.length === 1">{{ group?.label }} : </b>{{ group?.criteria }}<span v-if="armable"> — {{ armable.repository }}</span>

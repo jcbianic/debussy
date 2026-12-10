@@ -636,8 +636,8 @@
       "milestone": "milestone {name}"
     },
     "arm": {
-      "title": "Arm a card from an issue",
-      "trigger": "Arm from an issue",
+      "title": "Arm a card",
+      "trigger": "Arm a card",
       "groupLabel": "Issue group",
       "reread": "Reread",
       "searchLabel": "Search an issue",

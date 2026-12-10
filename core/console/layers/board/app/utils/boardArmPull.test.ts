@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardPullChoosable, boardPullRequest, boardPullTypeChosen, boardPullBirth, boardPullAddressReadable } from "./boardArmPull.ts";
+import { boardPullChoosable, boardPullRequest, boardPullTypeChosen, boardPullBirth, boardPullAddressReadable, boardPullStateText, boardPullStateOf } from "./boardArmPull.ts";
 import type { BoardPull } from "./boardArmPull.ts";
 
 const pull = (number: number, more: Partial<BoardPull> = {}): BoardPull =>
@@ -30,4 +30,11 @@ test("442:C9 the type offered first is the last one armed from a pull request, e
 test("442:C9 an address is read once it holds something", () => {
   assert.equal(boardPullAddressReadable("  "), false);
   assert.equal(boardPullAddressReadable("#418"), true);
+});
+
+test("442:C9 a pull request says its state in words, a draft being an open one that says so", async () => {
+  const { tongueOf } = await import("../../../../test/i18n.ts");
+  const fr = tongueOf("fr");
+  assert.deepEqual([pull(1), pull(2, { draft: true }), pull(3, { state: "merged" }), pull(4, { state: "closed" })].map((p) => boardPullStateText(p, fr)), ["ouverte", "brouillon", "fusionnée", "fermée"]);
+  assert.equal(boardPullStateOf(pull(2, { draft: true })), "draft");
 });

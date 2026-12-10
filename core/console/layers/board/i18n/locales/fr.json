@@ -636,8 +636,8 @@
       "milestone": "milestone {name}"
     },
     "arm": {
-      "title": "Armer une carte depuis une issue",
-      "trigger": "Armer depuis une issue",
+      "title": "Armer une carte",
+      "trigger": "Armer une carte",
       "groupLabel": "Groupe d'issues",
       "reread": "Relire",
       "searchLabel": "Chercher une issue",

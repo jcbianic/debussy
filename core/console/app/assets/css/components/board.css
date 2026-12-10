@@ -41,6 +41,44 @@
 .board-groups__add .board-move { height: 28px; font-size: 12px; }   /* as high and as small as the inputs beside it (UInput size sm) */
 
 /* BoardArm: arm a card from an issue, a wide dialog of two panes: the groups and their issues, the issue chosen and its button. */
+/* The « Depuis une PR » tab (card 442): the list of a group's pull requests, the row that cannot be chosen, the one read before it is armed. */
+.board-arm__or { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--sk-line); }
+.pull-list { display: flex; flex-direction: column; max-height: 34vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--sk-line); }
+.pull-list li { display: flex; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--sk-line); }
+.pull-list li[data-chosen] { background: var(--sk-sunk); box-shadow: inset 3px 0 0 var(--sk-accent); }
+.pull-list li[data-off] .pull-row { opacity: .6; }
+.pull-row { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border: 0; background: none; color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; }
+.pull-row:disabled { cursor: default; }
+.pull-row:not(:disabled):hover { background: var(--sk-surface); }
+.pull-row__top { display: flex; align-items: baseline; gap: 7px; font-size: 13.5px; }
+.pull-row__top .num { color: var(--sk-ink2); font-size: 12px; }
+.pull-row__top b { font-weight: 600; overflow-wrap: anywhere; }
+.pull-row__sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; }
+.pull-row__mark { flex: none; max-width: 15ch; padding: 9px 10px 0 0; color: var(--sk-ink2); font-size: 12px; text-align: right; }
+.pull-row__mark a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pull-row__mark span { display: block; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .06em; }
+.pull-row__state, .pill[data-state] { font: 600 11px var(--sk-font-mono); }
+[data-state="open"] { color: var(--sk-ok); }
+[data-state="draft"] { color: var(--sk-ink2); }
+[data-state="merged"] { color: var(--sk-violet); }
+[data-state="closed"] { color: var(--sk-bad); }
+.pull-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.pull-branches { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sk-sunk); font-size: 12px; }
+.pull-branches dt { color: var(--sk-ink3); }
+.pull-branches dd { margin: 0; min-width: 0; font-family: var(--sk-font-mono); overflow-wrap: anywhere; }
+.types { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; }
+.types legend { margin-bottom: 5px; padding: 0; font-size: 12.5px; font-weight: 600; }
+.types__opts { border: 1px solid var(--sk-line2); border-radius: 8px; overflow: hidden; }
+.types label { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+.types label + label { border-top: 1px solid var(--sk-line); }
+.types label:has(input:checked) { background: var(--sk-sunk); }
+.types input { margin: 0; accent-color: var(--sk-accent); }
+.types label span { margin-left: auto; color: var(--sk-ink2); font-size: 12px; }
+.types label:has(input:checked) span { color: var(--sk-ink); font-weight: 600; }
+.more > summary { color: var(--sk-ink2); font-size: 12.5px; cursor: pointer; }
+.more[open] > summary { margin-bottom: 6px; }
+.more small { display: block; margin-top: 4px; color: var(--sk-ink3); font-size: 12px; }
+.pull-consequence { margin: 0; color: var(--sk-ink2); font-size: 12.5px; line-height: 1.45; }
 .board-arm-dialog { max-width: min(64rem, calc(100vw - 2rem)); }
 .board-arm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; min-height: 420px; }
 .board-arm__list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

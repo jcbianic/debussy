@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { h } from "vue";
 import Arm from "./Arm.vue";
 
 const group = (id: string, label: string, criteria: string, more = {}) => ({ id, label, criteria, state: "open", assignee: "", milestone: "", status: "", repository: "app", connected: false, ...more });
@@ -13,7 +14,7 @@ const ARMABLE = {
   issues: [{ issue: issue(12, "Le tableau", { labels: ["ui"], assignees: ["octocat"], milestone: "v5", body: "Une page." }), card: null }, { issue: issue(7, "Une autre"), card: 3 }],
 };
 const props = (more = {}) => ({
-  board: "p", groups: GROUPS, armable: ARMABLE, reading: false, readFailure: "", busy: false, error: "", open: true, form: { group: "", issue: 0, query: "", status: null }, ...more,
+  board: "p", pull: false, groups: GROUPS, armable: ARMABLE, reading: false, readFailure: "", busy: false, error: "", open: true, form: { group: "", issue: 0, query: "", status: null }, ...more,
 });
 
 test("a group's issues are listed, one already armed shows its card and cannot be chosen, and nothing is armed before one is chosen", async () => {
@@ -123,4 +124,30 @@ test("the tabs of groups that read a connected repository say which", async () =
   assert.match(tabs, /À cadrer/);
   assert.match(tabs, /Le back · api/);
   assert.doesNotMatch(tabs, /À cadrer · /);
+});
+
+const pullSlot = { pull: () => h("p", { "data-test": "pull-slot" }, "onglet PR") };
+
+test("442:C9 a board with issue groups opens on the issues and offers the pull request tab beside them", async () => {
+  const { find, findAll } = await mount(Arm, props({ pull: true }), pullSlot);
+  assert.deepEqual((findAll("[data-test=board-arm-tab] button") as HTMLButtonElement[]).map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Depuis une issue", "true"], ["Depuis une PR", "false"]]);
+  assert.ok(find("[data-test=board-arm-issues]"));
+  assert.equal(find("[data-test=pull-slot]"), null);
+  (findAll("[data-test=board-arm-tab] button")[1] as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(find("[data-test=pull-slot]"));
+  assert.equal(find("[data-test=board-arm-issues]"), null);
+});
+
+test("442:C9 a board without issue group opens on the pull request tab, alone", async () => {
+  const { find } = await mount(Arm, props({ pull: true, groups: [], armable: null }), pullSlot);
+  assert.ok(find("[data-test=pull-slot]"));
+  assert.equal(find("[data-test=board-arm-tab]"), null);   // one tab: nothing to choose
+  assert.equal(find("[data-test=board-arm-preview]"), null);
+});
+
+test("442:C9 without the pull request tab, the dialog is the issues' as before", async () => {
+  const { find } = await mount(Arm, props(), pullSlot);
+  assert.equal(find("[data-test=board-arm-tab]"), null);
+  assert.ok(find("[data-test=board-arm-issues]"));
 });

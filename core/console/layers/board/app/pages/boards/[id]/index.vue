@@ -216,9 +216,13 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
             </template>
           </BoardNewCard>
           <BoardArm
-            v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :groups="data.board.issues"
+            v-if="boardArmOffered(data.board)" v-model:open="armOpen" v-model:form="arming" :board="data.board.id" :pull="boardArmPullOffered(data.board)" :groups="data.board.issues"
             :armable="armable" :reading="reading.busy.value" :read-failure="reading.failure.value" :busy="armed.busy.value" :error="armed.failure.value" @read="b.readIssues(true)" @submit="b.arm"
-          />
+          >
+            <template #pull>
+              <BoardArmPullRegion :board="data.board.id" :open="armOpen" @armed="armOpen = false; b.refresh()" />
+            </template>
+          </BoardArm>
         </template>
       </BaseColumns>
     </template>
