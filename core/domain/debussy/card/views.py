@@ -7,14 +7,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from debussy.agent import Tuned, Tuning
 from debussy.artifact import ArtifactView, Mark, ProofView, Zone
 from debussy.card import stats as st
 from debussy.card import timeline as tl
 from debussy.card.measure import Metric, Tracked
-from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, running
+from debussy.card.model import CardEntry, Part, brief_files, clipped, issue_ref, issue_url, pull_url, running
 from debussy.cycle import (
     USUAL_MIN,
     ActivityWord,
@@ -120,12 +120,28 @@ class Arm(BaseModel, Born["CardView"]):
     """A card armed from an issue: its board, one of the board's issue groups (default: its first), the issue's number in the board's
     repository, and its card type (default: the board's first). `director`: the login it is born in the name of, as a new card's."""
 
+    model_config = ConfigDict(extra="forbid")  # a body that says an issue and a pull request is neither (`Arm | Pulled`)
+
     board: str = Field(min_length=1)
     group: str = ""
     issue: int = Field(ge=1)
     type: str = ""
     director: str = ""
     brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives, card 424)
+
+
+class Pulled(BaseModel, Born["CardView"]):
+    """A card armed from a pull request that exists (card 442): its board, the pull request as typed (`42`, `#42`, `owner/name#42` or its
+    address: the board's repository), and its card type (default: the board's first; a type of reprise is born further along). The card
+    pushes on the head of the pull request. `director`, `brief`: as `Arm`'s, the brief written after the pull request's text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    board: str = Field(min_length=1)
+    pull: str
+    type: str = ""
+    director: str = ""
+    brief: str = ""
 
 
 class CardView(View):
@@ -144,6 +160,8 @@ class CardView(View):
     type: str = ""  # its card type on its board; empty on no board
     issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
     issue_url: str = ""  # where that issue is read on GitHub
+    pull: str = ""  # the pull request it takes up, owner/name#42; empty: none
+    pull_url: str = ""  # where that pull request is read on GitHub
     routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
@@ -181,6 +199,8 @@ class CardView(View):
             type=c.type,
             issue=c.issue,
             issue_url=issue_url(c.issue),
+            pull=c.pull,
+            pull_url=pull_url(c.pull),
             routine=c.routine,
             parent=c.parent,
             brief_files=brief_files(c),

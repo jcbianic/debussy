@@ -28,7 +28,7 @@ from collections.abc import Callable, Collection, Container, Iterable, Mapping, 
 from dataclasses import dataclass
 from typing import Literal, NamedTuple, Protocol, get_args
 
-from debussy.git import Issue
+from debussy.git import Issue, pulled
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import shifted
@@ -109,6 +109,7 @@ class CardEntry:
     )
     state_at: str = ""
     issue: str = ""  # the issue it was armed from, `owner/name#12`, fixed at creation; empty: none
+    pull: str = ""  # the pull request it takes up, `owner/name#42`, fixed at creation; empty: none
     routine: str = ""  # the routine of its board it was opened by (ADR 0041), fixed at creation; empty: none
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
     brief_files: str = ""  # the names its media keeps the files of its brief under, one per line (ADR 0080), fixed at birth
@@ -240,6 +241,29 @@ def own_card(home: int, card: int, kin: tuple[int, int] | None = None) -> None:
 def issue_ref(repository: str, number: int) -> str:
     """An issue's reference, what a card armed from it keeps: `owner/name#12`."""
     return f"{repository}#{number}"
+
+
+def pull_ref(repository: str, number: int) -> str:
+    """A pull request's reference, what a card that takes it up keeps: `owner/name#42`, the repository as its board declares it."""
+    return f"{repository}#{number}"
+
+
+def pull_url(ref: str) -> str:
+    """Where a pull request a card takes up is read on GitHub (`owner/name#42`: `https://github.com/owner/name/pull/42`)."""
+    repository, _, number = ref.partition("#")
+    return f"https://github.com/{repository}/pull/{number}" if number else ""
+
+
+def pull_address(text: str) -> tuple[str, int]:
+    """The pull request a typed address names, `(repository, number)`, the repository empty when none is said (the board's default): `42`,
+    `#42`, `owner/name#42` or the address of a pull request (its files, its commits). INVALID `PULL` when it is none of those."""
+    t = text.strip()
+    if (found := pulled(t)) is not None:
+        return found
+    m = re.fullmatch(r"(?:([\w.-]+/[\w.-]+)#|#)?(\d+)", t)
+    if m is None or int(m[2]) < 1:
+        raise invalid("PULL", f"{t or '(vide)'} n'est pas une pull request : un numéro (42, #42), owner/name#42 ou son adresse")
+    return (m[1] or "").casefold(), int(m[2])
 
 
 def statuses(issues: Iterable[Issue]) -> list[str]:
@@ -590,6 +614,7 @@ def briefed(
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
+            *_pulled(c),
             *_mothered(mother, heads or {}),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
@@ -611,6 +636,13 @@ def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list
         f"Relis-la : `debussy card show --id {m.id}`.",
         *(f"Sa branche : `{h}`{f' (dépôt `{r}`)' if r else ''}." for r, h in named),
     ]
+
+
+def _pulled(c: CardEntry) -> list[str]:
+    """The pull request a card takes up, for its handler: where it is (how to read it, and to push on its head, is the agent's, ADR 0063)."""
+    if not c.pull:
+        return []
+    return ["", f"Elle reprend la PR {c.pull} : {pull_url(c.pull)}."]
 
 
 def _armed(c: CardEntry) -> list[str]:

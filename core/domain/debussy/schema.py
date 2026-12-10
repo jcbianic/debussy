@@ -218,6 +218,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V20,  # 128. board_watch and the `watch` and `target-*` proofs in board_told: the task stewards' memory, taken over from Card (card 410, T3)
     card.SCHEMA_V29,  # 129. the `watch` and `target-*` rows of card_told and card_watch dropped: they are Board's (card 410, T3)
     plan.SCHEMA_V4,  # 130. plan_intakes.addressee: the login of the Director an intake's card is born in the name of, empty for whoever arms it (card 424)
+    card.SCHEMA_V30,  # 131. cards.pull: the pull request a card takes up, `owner/name#42`; empty for any other (card 442)
 )
 
 
