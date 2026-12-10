@@ -53,3 +53,48 @@ test("a login list that cannot be read says so and reads again on demand", async
   assert.equal(m.find("[data-test=logins-error]"), null);
   assert.equal(m.findAll("[data-test^=logins-row-]").length, 3);
 });
+
+const typed = async (find: (s: string) => Element | null, login: string, name = "") => {
+  for (const [s, v] of [["invite-login", login], ["invite-name", name]] as const) {
+    const i = find(`[data-test=${s}]`) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event("input"));
+  }
+  await settle();
+};
+
+test("449:C2 inviting sends the login and the name, shows the link from the page's origin, and reads the list again", async () => {
+  gateway.on("POST /api/director/logins/carl/invite", { login: "carl", secret: "s3cret" });
+  const { find } = await shown(logins(true));
+  await typed(find, "carl", "Carl");
+  (find("[data-test=invite-submit]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/director/logins/carl/invite").map((c) => c.body), [{ name: "Carl" }]);
+  assert.equal((find("[data-test=invite-link]") as HTMLInputElement).value, `${location.origin}/welcome#s3cret`);
+  assert.equal(gateway.to("GET /api/director/logins").length, 2);
+});
+
+test("449:C2 « Nouveau lien » on an invited row makes its link again; an active or revoked row has none", async () => {
+  gateway.on("POST /api/director/logins/bob/invite", { login: "bob", secret: "again" });
+  const { find } = await shown(logins(true));
+  assert.equal(find("[data-test=logins-row-jc] [data-test=logins-renew]"), null);
+  assert.equal(find("[data-test=logins-row-eve] [data-test=logins-renew]"), null);
+  (find("[data-test=logins-row-bob] [data-test=logins-renew]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/director/logins/bob/invite").map((c) => c.body), [{ name: "" }]);
+  assert.match((find("[data-test=invite-link]") as HTMLInputElement).value, /\/welcome#again$/);
+});
+
+test("449:C2 a refusal of the gateway is shown under the form and no link is", async () => {
+  gateway.on("POST /api/director/logins/jc/invite", () => { throw gateway.failure(409, "le login jc est actif", "ACTIVE"); });
+  const { find } = await shown(logins(true));
+  await typed(find, "jc");
+  (find("[data-test=invite-submit]") as HTMLElement).click();
+  await settle();
+  assert.equal(find("[data-test=invite-refused]")!.textContent!.trim(), "le login jc est actif");
+  assert.equal(find("[data-test=invite-link]"), null);
+});
+
+test("449:C6 away from the hub's machine there is no form and no « Nouveau lien »", async () => {
+  const { find } = await shown(logins(false));
+  assert.equal(find("[data-test=invite-submit]"), null);
+  assert.equal(find("[data-test=logins-renew]"), null);
+});

@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceLogins, InstanceSetup, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -51,6 +51,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
     gateway<Instance>("/api/instance/icon", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
   /** The logins and their state, and whether the browser is at the hub's machine (the only place they are managed from). */
   logins: () => gateway<InstanceLogins>("/api/director/logins"),
+  /** An invitation, from the hub's machine alone: its secret (the console composes the link); 409 `NOT_AT_HUB`, `ACTIVE`, `REVOKED`; 422 `LOGIN`, `NAME`. */
+  invite: (login: string, name: string) => gateway<InstanceInvited>(`/api/director/logins/${encodeURIComponent(login)}/invite`, { method: "POST", body: { name } }),
   /** How the Director is shown (their login's name, else « Directeur », and whether they have an image): read with the page. */
   persona: () => gateway<DirectorPersona>("/api/director/persona"),
   /** The Director's image, the image as the body (PNG, JPEG or WebP, 512 KB at most; the gateway refuses the rest). */

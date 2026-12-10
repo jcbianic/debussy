@@ -87,7 +87,20 @@
       "state": { "active": "Actif", "invited": "Invité", "revoked": "Révoqué" },
       "away": "Les logins se gèrent depuis le poste du siège",
       "error": "Les logins ne se lisent pas.",
-      "retry": "Relire"
+      "retry": "Relire",
+      "renew": "Nouveau lien"
+    },
+    "invite": {
+      "label": "Inviter un Directeur",
+      "title": "Inviter un Directeur",
+      "login": "Login",
+      "name": "Nom affiché",
+      "submit": "Inviter",
+      "already": "{login} est déjà invité : son lien se refait depuis sa ligne.",
+      "issued": "Lien d'invitation de {login} :",
+      "copy": "Copier",
+      "rules": "Ce lien sert une fois et pendant 24 h. Transmettez-le par un canal qui n'est qu'à vous : qui l'ouvre choisit le mot de passe du login.",
+      "loopback": "Ce siège n'écoute que sur cette machine : le lien ne s'ouvre que sur elle."
     },
     "setup": {
       "label": "Mise en route",
