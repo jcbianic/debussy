@@ -950,15 +950,20 @@ def test_reap_kills_what_resists_and_does_nothing_without_orphans(tmp_path):
 
 
 def test_the_console_sources_are_the_wheels_force_include_and_exist_in_the_checkout():
-    """What `debussy start` stages is what the wheel ships, and both are in the checkout: a source missing from either breaks the build of
-    an installed Debussy (the i18n folder's catalogues once were)."""
+    """What `debussy start` stages is what the wheel ships (plus the lint tools an extension's repository reuses, which the build does not
+    read, so out of `SOURCES`: a change to them must not rebuild the console), and all are in the checkout: a source missing from either
+    breaks the build of an installed Debussy (the i18n folder's catalogues once were)."""
+    import re
     import tomllib
 
     cli = Path(stack.__file__).parents[1]
     forced = tomllib.loads((cli / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
     shipped = {dest.removeprefix("debussy_cli/console/") for dest in forced.values()}
-    assert shipped == set(stack.SOURCES)
-    assert all((cli.parent / "console" / name).exists() for name in stack.SOURCES)
+    assert shipped == set(stack.SOURCES) | set(stack.LINT_TOOLS)
+    assert all((cli.parent / "console" / name).exists() for name in shipped)
+    for tool in stack.LINT_TOOLS:  # they stand alone: node's own modules, the Vue compiler, and each other
+        imports = re.findall(r'from "([^"]+)"', (cli.parent / "console" / tool).read_text())
+        assert all(i.startswith(("node:", "./")) or i == "vue/compiler-sfc" for i in imports), (tool, imports)
 
 
 # ---- the door of the runners: its certificate (card 300, ADR 0106 D6)

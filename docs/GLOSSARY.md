@@ -107,6 +107,10 @@ An optional capability an instance declares and turns on or off: it names the co
 Debussy whole (ADR 0057). French: *extension*.
 _Avoid_: Module, plugin, integration
 
+**Service extension**:
+An extension that brings no page and that a page depends on, a client of Slack or GitHub say; none exists yet (ADR 0057). French: *extension de service*.
+_Avoid_: Connector (an MCP server's word, ADR 0098), integration
+
 **Instance**:
 What configures Debussy for one context so that its behaviour can be reproduced: a repository of its own, versioned, holding its
 definition, its boards, its agents and its library, which may edit itself. Its Data live outside that repository and change through
