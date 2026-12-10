@@ -829,6 +829,77 @@ def test_what_else_listens_on_those_ports_is_left_alone(tmp_path):
     assert stack.orphans(s, owners=owners_of(s), proc=proc) == []
 
 
+@pytest.mark.proves("445:C4")
+def test_without_proc_the_orphans_are_found_by_lsof_and_ps(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)
+    s = replace(settings(tmp_path / "link"), runtime=tmp_path / "run time")
+    # the console folder as lsof reports it: the real path behind the link
+    cwd_real = Path(os.path.realpath(s.console_dir))
+    mine = f"DEBUSSY_RUNTIME={s.runtime}"
+    listening = lambda port: ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"]  # noqa: E731
+    env = lambda pid: ["ps", "eww", "-o", "command=", "-p", str(pid)]  # noqa: E731
+    cwd = lambda pid: ["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"]  # noqa: E731
+    answers = {
+        tuple(listening(s.gateway_port)): "10\n11\n12\n13\n",
+        tuple(env(10)): f"python3 -m x A=1 {mine}\n",
+        tuple(env(11)): "python3 -m x DEBUSSY_RUNTIME=/elsewhere\n",
+        tuple(env(12)): f"python3 -m x {mine}-old A=1\n",
+        tuple(env(13)): "",
+        tuple(listening(s.console_port)): "20\n21\n22\n",
+        tuple(cwd(20)): f"p20\nfcwd\nn{cwd_real}\n",
+        tuple(cwd(21)): f"p21\nfcwd\nn{tmp_path}\n",
+        tuple(cwd(22)): "",
+    }
+    asked = lambda argv: answers.get(tuple(argv), "")  # noqa: E731
+    assert stack.orphans(s, proc=tmp_path / "no-proc", ask=asked) == [10, 20]
+
+
+needs_lsof = pytest.mark.skipif(shutil.which("lsof") is None, reason="lsof is not installed")
+
+
+@needs_lsof
+@pytest.mark.proves("445:C5")
+def test_without_proc_lsof_finds_the_process_that_listens_on_a_port(tmp_path):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        assert os.getpid() in stack.listeners(sock.getsockname()[1], tmp_path / "no-proc")
+
+
+@needs_lsof
+@pytest.mark.proves("445:C5")
+def test_without_proc_the_console_is_found_by_its_real_working_directory(tmp_path, monkeypatch):
+    s = settings(tmp_path)
+    s.console_dir.mkdir(parents=True)
+    monkeypatch.chdir(s.console_dir)
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        free = closed.getsockname()[1]
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        s = replace(s, console_port=sock.getsockname()[1], gateway_port=free)
+        assert stack.orphans(s, proc=tmp_path / "no-proc") == [os.getpid()]
+
+
+def test_without_proc_or_lsof_nobody_is_found(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    assert stack.listeners(3000, tmp_path / "no-proc") == []
+
+
+def test_reap_without_orphans_looks_once(tmp_path):
+    s, h, looked = settings(tmp_path), Host(), []
+
+    def find(_):
+        looked.append(1)
+        return []
+
+    assert stack.reap(s, find=find, kill=h.kill, sleep=h.sleep) == []
+    assert looked == [1] and h.signals == []
+
+
 def test_reap_stops_the_orphans_by_their_process_group(tmp_path):
     s, h, gone = settings(tmp_path), Host(alive={10, 20}), [10, 20]
 
