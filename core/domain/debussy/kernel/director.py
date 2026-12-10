@@ -115,7 +115,10 @@ class Directors:
             if account and account["state"] == "revoked":
                 raise refused("REVOKED", f"le login {login} est révoqué, et un login révoqué ne se réattribue jamais")
             if account and account["state"] == "active" and not reset:
-                raise refused("ACTIVE", f"le login {login} est actif : son mot de passe se réinitialise au terminal, `debussy director invite {login}`")
+                raise refused(
+                    "ACTIVE",
+                    f"le login {login} est actif : son mot de passe se réinitialise au terminal, `debussy director invite {login}`",
+                )
             if account is None:
                 account = kept["logins"][login] = {"name": name.strip() or login, "generation": 0}
             elif name.strip():
