@@ -108,8 +108,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   retell: (card: number, line: number) => gateway<BoardTold>(`/api/cards/${card}/journal/${line}/retell`, { method: "POST", body: {} }),
   /** A card relaunched: its handler asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
-  /** One of the board's issue groups set (a new one, or its filters): kept by the ledger, this machine's. */
-  group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: { ...f, id: f.id.trim(), label: f.label.trim() } }),
+  /** One of the board's groups, of issues or of pull requests, set (a new one, or its filters): kept by the ledger, this machine's. */
+  group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: toBoardGroupRequest(f) }),
   /** One of the board's issue groups removed. */
   ungroup: (id: string, group: string) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups/${encodeURIComponent(group)}`, { method: "DELETE" }),
   /** The issues of one of the board's groups (kept a minute by the module Git, anew when `fresh`; a read of its own, never polled), each with the card armed from it. */

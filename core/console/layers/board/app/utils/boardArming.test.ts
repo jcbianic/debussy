@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest } from "./boardArming.ts";
+import { boardArmingGroup, boardArmingStatus, boardIssueStatus, boardArmableIssues, boardChosenIssue, boardGroupForm, boardIssueStateText, emptyBoardGroup, boardIssueFacts, emptyBoardArming, toBoardArmRequest, toBoardGroupRequest } from "./boardArming.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -29,9 +29,20 @@ test("the arming form names its group, the board's first by default, its issue c
 });
 
 test("an issue group's form starts on open issues assigned to @me, is filled from a group, and says its state in words", () => {
-  assert.deepEqual(emptyBoardGroup(), { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
-  const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »", repository: "app", connected: false };
-  assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", repository: "" });
+  assert.deepEqual(emptyBoardGroup(), { id: "", label: "", kind: "issues", labels: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
+  const g = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "v5", status: "Todo", criteria: "ouvertes ou fermées · milestone « v5 »", repository: "app", connected: false, kind: "issues", labels: [] as string[] };
+  assert.deepEqual(boardGroupForm(g), { id: "bugs", label: "Bugs", kind: "issues", labels: "", state: "all", assignee: "", milestone: "v5", status: "Todo", repository: "" });
   assert.equal(boardGroupForm({ ...g, repository: "api", connected: true }).repository, "api");
   assert.deepEqual(["open", "closed", "all", "odd"].map((s) => boardIssueStateText(s, FR_TONGUE)), ["ouvertes", "fermées", "ouvertes ou fermées", "odd"]);
+});
+
+test("442:C9 a pull request group's form starts with no assignee and no label, is filled from a group, and sends its labels as a list without milestone nor status", () => {
+  assert.deepEqual(emptyBoardGroup("pulls"), { id: "", label: "", kind: "pulls", labels: "", state: "open", assignee: "", milestone: "", status: "", repository: "" });
+  const g = { id: "remises", label: "Remises", state: "open", assignee: "", milestone: "", status: "", criteria: "", repository: "app", connected: false, kind: "pulls", labels: ["remise:backend", "api"] };
+  const form = boardGroupForm(g);
+  assert.deepEqual(form, { id: "remises", label: "Remises", kind: "pulls", labels: "remise:backend, api", state: "open", assignee: "", milestone: "", status: "", repository: "" });
+  assert.deepEqual(toBoardGroupRequest({ ...form, id: " remises ", labels: " remise:backend , api,, ", milestone: "v2", status: "Todo" }),
+    { id: "remises", label: "Remises", kind: "pulls", labels: ["remise:backend", "api"], state: "open", assignee: "", milestone: "", status: "", repository: "" });
+  assert.deepEqual(toBoardGroupRequest({ ...emptyBoardGroup(), id: "todo", label: " À faire ", labels: "ignored", milestone: "v2" }),
+    { id: "todo", label: "À faire", kind: "issues", labels: [], state: "open", assignee: "@me", milestone: "v2", status: "", repository: "" });
 });
