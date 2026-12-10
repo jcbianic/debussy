@@ -11,7 +11,7 @@ test("an issue says, besides its title, whether it is closed, its labels, whom i
 });
 
 test("the arming form names its group, the board's first by default, its issue chosen among those read, and is sent with its board", () => {
-  const groups = ["backlog", "v5"].map((id) => ({ id, label: id, state: "open", assignee: "", milestone: "", status: "Todo", criteria: "ouvertes", repository: "app", connected: false }));
+  const groups = ["backlog", "v5"].map((id) => ({ id, label: id, state: "open", assignee: "", milestone: "", status: "Todo", criteria: "ouvertes", repository: "app", connected: false, kind: "issues", labels: [] }));
   assert.equal(boardArmingGroup(groups, emptyBoardArming())?.id, "backlog");
   assert.equal(boardArmingGroup(groups, { group: "v5", issue: 0, query: "", status: null })?.id, "v5");
   assert.equal(boardArmingGroup([], emptyBoardArming()), undefined);

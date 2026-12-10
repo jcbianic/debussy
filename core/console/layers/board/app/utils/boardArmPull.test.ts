@@ -24,7 +24,7 @@ test("442:C9 the type offered first is the last one armed from a pull request, e
   assert.equal(boardPullTypeChosen(types, "gone"), "std");   // a type the board no longer has
   assert.equal(boardPullTypeChosen([], "resume"), "");
   assert.equal(boardPullBirth(states, types[1]!), "Revue");
-  assert.equal(boardPullBirth(states, { id: "x", label: "X", birth: "unknown" }), "unknown");
+  assert.equal(boardPullBirth(states, { birth: "unknown" }), "unknown");
 });
 
 test("442:C9 an address is read once it holds something", () => {
