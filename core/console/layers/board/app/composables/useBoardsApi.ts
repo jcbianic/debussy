@@ -6,6 +6,7 @@ import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
 import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardAgentWork } from "../utils/boardTeam";
 import type { BoardArmable, BoardArming, BoardGroupForm } from "../utils/boardArming";
+import type { BoardPull, BoardPulls } from "../utils/boardArmPull";
 import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 import type { BoardStats } from "../utils/boardStats";
 import type { BoardDelivered, BoardReleases } from "../utils/boardDelivered";
@@ -116,5 +117,11 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   issues: (id: string, group: string, fresh = false) => gateway<BoardArmable>(`/api/cards/board/${encodeURIComponent(id)}/issues`, { query: { group, fresh: fresh ? 1 : undefined } }),
   /** A card armed from an issue of one of the board's groups: its title and text, the issue kept (409: it has its card, or left the group). */
   arm: (id: string, f: BoardArming) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: toBoardArmRequest(id, f) }),
+  /** The pull requests of one of the board's pull groups (kept a minute by the module Git, anew when `fresh`; never polled), each with the card that arms or holds it. */
+  pulls: (id: string, group: string, fresh = false) => gateway<BoardPulls>(`/api/cards/board/${encodeURIComponent(id)}/pulls`, { query: { group, fresh: fresh ? 1 : undefined } }),
+  /** One pull request read by its address (`#42`, `owner/name#42`, its URL): what it says and what arming it would meet, 404 when GitHub knows none. */
+  pull: (id: string, address: string) => gateway<BoardPull>(`/api/cards/board/${encodeURIComponent(id)}/pull`, { query: { address } }),
+  /** A card armed from a pull request, which it takes up where it stands (409: armed, held, a fork, closed or merged). */
+  armPull: (id: string, address: string, type: string, brief: string) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: boardPullRequest(id, address, type, brief) }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
 });
