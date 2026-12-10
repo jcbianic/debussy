@@ -1954,3 +1954,52 @@ def test_the_help_of_the_tuning_flags_names_no_harness(cli):
     text = cli("card", "create", "--help").output
     assert "--harness" in text and "--model" in text and "--effort" in text
     assert "claude" not in text.lower() and "vibe" not in text.lower()
+
+
+# Card 442, T1: a card armed from a pull request that exists.
+PULL = "https://github.com/acme/produit/pull/42"
+
+
+def pull(**kw):
+    return Pull(
+        **{"state": "open", "title": "Reprendre le tableau", "head": "equipe/tableau", "base": "main", "body": "Le contexte.", **kw}
+    )
+
+
+@pytest.mark.proves("442:C1")
+def test_card_arm_pull_prints_the_card_armed(world, cli):
+    world.define("p", ISSUES)
+    world.on_pulls[PULL] = pull()
+    r = cli("card", "arm", "--board", "p", "--pull", "#42", "--brief", "Reprends-la.")
+    assert r.exit_code == 0 and r.output.strip() == "armed 1 « Reprendre le tableau » from acme/produit#42"
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["card"]["brief"] == "Le contexte.\n\nReprends-la."
+
+
+@pytest.mark.proves("442:C2")
+def test_card_show_says_the_pull_request_and_its_address(world, cli):
+    world.define("p", ISSUES)
+    world.on_pulls[PULL] = pull()
+    cli("card", "arm", "--board", "p", "--pull", PULL)
+    assert f"resumes acme/produit#42  {PULL}" in cli("card", "show", "--id", "1").output
+
+
+@pytest.mark.proves("442:C5")
+def test_card_arm_with_pull_and_issue_is_invalid(world, cli):
+    world.define("p", ISSUES)
+    r = cli("card", "arm", "--board", "p", "--pull", "42", "--issue", "12")
+    assert r.exit_code == 2 and "ARM" in r.output
+
+
+@pytest.mark.proves("442:C6")
+@pytest.mark.parametrize(
+    ("typed", "state", "exit_code", "code"),
+    [("acme/autre#42", {}, 2, "REPOSITORY"), ("quarante", {}, 2, "PULL"), ("43", {}, 1, "PULL"), ("42", {"cross": True}, 3, "FORK"),
+     ("42", {"state": "closed"}, 3, "CLOSED"), ("42", {"state": "merged"}, 3, "MERGED")],
+)  # fmt: skip
+def test_card_arm_pull_refusals_exit_with_their_kind(world, cli, typed, state, exit_code, code):
+    world.define("p", ISSUES)
+    world.on_pulls[PULL] = pull(**state)
+    r = cli("card", "arm", "--board", "p", "--pull", typed)
+    assert r.exit_code == exit_code and code in r.output
+    if code == "FORK":  # nothing was born
+        assert cli("card", "show", "--id", "1").exit_code == 1

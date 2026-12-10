@@ -1008,3 +1008,24 @@ def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):
     assert client.post("/cards/1/resume").status_code == 200
     assert client.get("/cards/1").json()["activity"]["paused_since"] == ""
     assert [x["kind"] for x in client.get("/cards/1").json()["journal"][-2:]] == ["paused", "resumed"]
+
+
+# Card 442, T1
+@pytest.mark.proves("442:C5")
+def test_post_cards_arm_with_a_pull_creates_its_card(client, world):
+    world.define("p", ISSUES)
+    url = "https://github.com/acme/produit/pull/42"
+    world.on_pulls[url] = Pull("open", "Reprendre le tableau", "equipe/tableau", "main", body="Le contexte.")
+    r = client.post("/cards/arm", json={"board": "p", "pull": "42"})
+    assert r.status_code == 201 and (r.json()["title"], r.json()["pull"], r.json()["pull_url"]) == (
+        "Reprendre le tableau",
+        "acme/produit#42",
+        url,
+    )
+    assert client.post("/cards/arm", json={"board": "p", "pull": "#42"}).status_code == 409  # it has its card
+
+
+@pytest.mark.proves("442:C5")
+def test_post_cards_arm_with_an_issue_and_a_pull_is_refused(client, world):
+    world.define("p", ISSUES)
+    assert client.post("/cards/arm", json={"board": "p", "issue": 12, "pull": "42"}).status_code == 422
