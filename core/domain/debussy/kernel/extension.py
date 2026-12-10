@@ -13,6 +13,7 @@ extension: the instance does, in `debussy.toml`, and a package says it provides 
     Extensions().load(instance, debussy)   at start (`build`): each extension the instance declares is found and wired with `debussy`
     Extensions().report                    each declared extension and how it went: loaded, off, absent or failed, and why
     config(instance, name)                 an extension's own configuration (its table without `enabled`)
+    folder(runtime, name)                  the folder an extension keeps its files in, `<runtime>/extensions/<name>/`, made on the way (card 446)
     console_layers(instance)               the console layers the extensions turned on bring, for `debussy start` to build the console with
 
     # its console layer, if it has one (a Nuxt layer, ADR 0057 D10): the folder `console/` of its package, found by a third entry point
@@ -99,6 +100,16 @@ def config(instance: Instance | None, name: str) -> dict[str, Any]:
     """An extension's own configuration: its table as written, without `enabled`. Empty when it is not declared."""
     table = declared(instance).get(name)
     return {k: v for k, v in table.items() if k != "enabled"} if isinstance(table, dict) else {}
+
+
+def folder(runtime: Path, name: str) -> Path:
+    """`<runtime>/extensions/<name>/`, made: the one place an extension keeps its files. The core holds the convention, the extension
+    keeps to it (writing elsewhere stays possible, ADR 0018: review holds it). A name outside `ID` is refused: no `../`."""
+    if not ID.fullmatch(name):
+        raise ValueError(f"le nom d'une extension : minuscules, chiffres et -, selon [a-z0-9][a-z0-9-]*, pas {name!r}")
+    path = runtime / "extensions" / name
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 class Extensions:

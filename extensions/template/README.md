@@ -50,6 +50,9 @@ extension's own configuration, which its `wire` validates and refuses by raising
 `wire(debussy)` receives `Debussy`: every brick's interface, `debussy.settings` (the runtime, the instance) and
 `debussy.extensions`. It is called once, at start. An extension that is not declared is not loaded, installed or not.
 A route is added by a second entry point (`debussy.gateway`, ADR 0057 D8).
+A route that acts takes `who: Who` (`from debussy_gateway import Who`, in the `gateway` module only) and hands it to the verb it calls
+(`caller=who`): the card it creates is signed by the Director who asked. The files it keeps go in `kernel.extension.folder(runtime, NAME)`,
+`<runtime>/extensions/<name>/`.
 
 A console layer is added by a third, `debussy.console`, whose value is the package: the layer is the folder `debussy_<name>/console/`
 of the package, a Nuxt layer (the wheel carries it, being in the package):

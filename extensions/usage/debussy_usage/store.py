@@ -1,4 +1,4 @@
-"""store: the day's files of the trace, `<runtime>/usage/AAAA-MM-JJ.jsonl`, appended to and never rewritten (D3 and D8 of ADR 0086)."""
+"""store: the day's files of the trace, `<runtime>/extensions/usage/AAAA-MM-JJ.jsonl`, appended to and never rewritten (D3 and D8 of ADR 0086)."""
 
 from __future__ import annotations
 

@@ -28,7 +28,7 @@ const requests = [];
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
-const usageDir = () => join(tmp, "runtime", "usage");
+const usageDir = () => join(tmp, "runtime", "extensions", "usage");
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {

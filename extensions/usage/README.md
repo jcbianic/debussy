@@ -31,12 +31,12 @@ is (ADR 0057 D11 d).
 - Let anything leave the machine without the Director's act: the trace stays here, there is no routine and no automatic analysis. « Analyser »
   hands the summary to an agent through a card, after a plain-text preview; the agent reads exactly that preview (attached to the card's
   brief, ADR 0080), in a model session like any agent.
-- Write in the instance's repository, which is pushed: the trace lives in `<runtime>/usage/`.
+- Write in the instance's repository, which is pushed: the trace lives in `<runtime>/extensions/usage/`.
 - Reach another origin: the layer talks to the gateway only.
 
 ## Off and removed
 Off (the default: the instance turns it on in `debussy.toml`): no code in the built console, no listener, `/usage/*` answers 404, no
-file under `<runtime>/usage/`. Removed: the folder `<runtime>/usage/` may stay, the Director deletes it; Debussy is whole, since the
+file under `<runtime>/extensions/usage/`. Removed: the folder `<runtime>/extensions/usage/` may stay, the Director deletes it; Debussy is whole, since the
 core only offers a hook that nobody hears.
 
 ## Decided

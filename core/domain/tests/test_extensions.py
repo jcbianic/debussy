@@ -7,6 +7,8 @@ from importlib.metadata import EntryPoint
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from debussy.build import build
 from debussy.kernel import extension
 from debussy.kernel.extension import Extension, Extensions, config, console_layers, discover_layers
@@ -128,3 +130,13 @@ def test_a_layer_is_the_console_folder_of_the_package_an_entry_point_names(tmp_p
     points = [EntryPoint(n, f"debussy_{n}", extension.CONSOLE_GROUP) for n in ("with", "without", "missing")]
     monkeypatch.setattr(extension, "entry_points", lambda group: points)
     assert discover_layers() == {"with": tmp_path / "debussy_with" / "console"}
+
+
+@pytest.mark.proves("446:C2")
+def test_an_extension_s_folder_is_made_under_extensions_and_refuses_a_name_outside_the_id(tmp_path):
+    assert extension.folder(tmp_path, "usage") == tmp_path / "extensions" / "usage"
+    assert (tmp_path / "extensions" / "usage").is_dir()
+    for bad in ("../x", "X", "a/b", ""):
+        with pytest.raises(ValueError):
+            extension.folder(tmp_path, bad)
+    assert not (tmp_path.parent / "x").exists()
