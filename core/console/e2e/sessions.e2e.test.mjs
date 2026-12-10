@@ -274,6 +274,8 @@ test("449:C1 the Logins region lists the logins as the terminal does, and the co
   assert.equal(forged.manages, true);
   assert.deepEqual(forged.logins.map((x) => [x.login, x.name, x.state]), terminal);
   assert.equal(forged.you, "jc");
+  const [badge, ...value] = cookie.split("=");
+  await page.context().addCookies([{ name: badge, value: value.join("="), url: BASE, httpOnly: true }]);   // the badge, for a browser that has none (run alone)
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=logins]").waitFor();
   assert.deepEqual(await page.locator("[data-test^=logins-row-]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-test").slice("logins-row-".length))), terminal.map(([login]) => login));
