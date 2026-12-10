@@ -28,14 +28,18 @@ export function useBoardArmPull(board: MaybeRefOrGetter<string>, open: MaybeRefO
     const found = await api.pulls(toValue(board), asked, fresh);
     if (asked === group.value) list.value = found;
   });
-  watch(() => toValue(open), (opened) => { if (opened) void read(); });
+  // at once too: the region is drawn inside the open dialog, with the board already read by the page, so nothing changes after it is mounted
+  watch(() => toValue(open), (opened) => { if (opened) void read(); }, { immediate: true });
   watch(group, () => { list.value = null; if (toValue(open)) void read(); });
   watch(groups, (now, before) => { if (!before.length && now.length && toValue(open)) void read(); });
 
   /** A pull request read by its address: what it says, and the refusal arming it would meet; the type offered first is the last one armed from a pull request. */
+  let looked = 0;
   const look = (found: string) => previewing.run(async () => {
+    const mine = ++looked;
     preview.value = null;
     const pull = await api.pull(toValue(board), found);
+    if (mine !== looked) return;   // another was asked since: its answer is the one that counts
     preview.value = pull;
     type.value = boardPullTypeChosen(types.value, pull.last_type);
   });

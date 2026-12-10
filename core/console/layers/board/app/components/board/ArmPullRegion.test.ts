@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shallowRef } from "vue";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, reset } from "../../../../../test/nuxt.ts";
+import { gateway, nuxt, reset } from "../../../../../test/nuxt.ts";
 import { BOARD, state } from "../../../test/fixtures.ts";
 import ArmPullRegion from "./ArmPullRegion.vue";
 
@@ -110,4 +111,33 @@ test("442:C9 each type says the state its card is born in; the last type armed i
   assert.match(labels[1]!, /^Reprise\s*naît en En cours$/);
   assert.deepEqual((findAll("[data-test=board-pull-type]") as HTMLInputElement[]).map((i) => i.checked), [false, true]);
   assert.match(find("[data-test=board-pull-consequence]")!.textContent!, /naîtra en En cours sur branche-418/);
+});
+
+test("442:C9 on the page, where the board is already read, the list is read as the tab shows: no click on « Relire »", async () => {
+  serve();
+  nuxt.data.set("board-flux", { data: shallowRef(structuredClone(DETAIL)), error: shallowRef(undefined) });   // what the page has read before the dialog
+  const { findAll } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => findAll("[data-test=board-pull-row]").length === 2);
+  assert.equal(gateway.to("GET /api/cards/board/flux/pulls").length, 1);   // once: neither twice, nor on a click
+});
+
+test("442:C9 two pull requests read one after the other: the preview is of the last one asked, whatever answers last", async () => {
+  serve();
+  let release!: () => void;
+  const held = new Promise<void>((r) => { release = r; });
+  gateway.on("GET /api/cards/board/flux/pull", async (c: { query?: Record<string, unknown> }) => {
+    const n = Number(String(c.query?.address).replace(/\D/g, ""));
+    if (n === 418) await held;   // the first answers last
+    return pull(n);
+  });
+  const { find, findAll, set } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => findAll("[data-test=board-pull-row]").length === 2);
+  const input = find("[data-test=board-pull-address]") as HTMLInputElement;
+  const look = async (a: string) => { input.value = a; input.dispatchEvent(new Event("input", { bubbles: true })); await set({}); click(find("[data-test=board-pull-look]")); };
+  await look("#418");
+  await look("#425");
+  await wait(() => /PR 425/.test(find("[data-test=board-pull-preview]")!.textContent!));
+  release();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.match(find("[data-test=board-pull-preview]")!.textContent!, /PR 425/);
 });
