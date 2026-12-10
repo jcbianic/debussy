@@ -166,7 +166,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" @preview="previewing = true" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
