@@ -80,3 +80,12 @@ def test_the_board_view_lists_issue_groups_and_pull_groups_apart(board):
     view = board.boards.get("p").board
     assert ([g.id for g in view.issues], [g.id for g in view.pulls]) == (["backlog"], ["remises"])
     assert view.issues[0].assignee == "@me" and view.pulls[0].assignee == ""
+
+
+def test_a_group_set_again_as_the_other_kind_is_refused_and_left_as_it_was(board):
+    board.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise"]))
+    with pytest.raises(DomainError) as e:
+        board.boards.group("p", GroupIssues(id="remises"))
+    assert (e.value.kind.name, e.value.code) == ("INVALID", "GROUP")
+    (g,) = board.boards.get("p").board.pulls
+    assert g.labels == ["remise"] and board.boards.get("p").board.issues == []

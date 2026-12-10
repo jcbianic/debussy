@@ -1606,6 +1606,9 @@ def test_a_ledger_before_the_repository_clones_keeps_its_designated_paths_as_the
     path = tmp_path / "d.sqlite"
     _ledger_before_the_repository_clones(path)
     ledger = before_the_rekey(path)
+    ledger.db.executescript(
+        board_brick.SCHEMA_V21
+    )  # the groups' kind and labels, which a migration after the rekey adds: Boards reads them
     assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert _rows(ledger, "SELECT board, repository, path FROM board_repository_clones ORDER BY board") == [
         ("a", "", "/srv/a"),
@@ -1681,6 +1684,9 @@ def test_groups_of_a_ledger_before_they_name_a_repository_read_the_default_one_a
     before = [tuple(r) for r in old.db.execute(GROUP_FIELDS).fetchall()]
     del old
     ledger = before_the_rekey(path)
+    ledger.db.executescript(
+        board_brick.SCHEMA_V21
+    )  # the groups' kind and labels, which a migration after the rekey adds: Boards reads them
     assert ledger.version == MIGRATIONS.index(ids.SCHEMA_V2)
     assert [tuple(r) for r in ledger.db.execute(GROUP_FIELDS).fetchall()] == before  # every filter intact
     assert _rows(ledger, "SELECT board, id, repository FROM board_issue_groups ORDER BY board, rowid") == [

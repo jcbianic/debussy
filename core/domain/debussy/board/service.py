@@ -1284,6 +1284,8 @@ class Boards:
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
+            if any(x.id == g.id and x.kind != g.kind for x in self._store.groups(id)):
+                raise invalid("GROUP", f"le groupe {g.id!r} existe, d'un autre genre (issues ou PR) : retirez-le d'abord (`board ungroup`)")
             which, _, _ = self._which(b, g.repository, tolerant=True)  # the default one is kept as '', whatever its id
             self._store.set_group(id, replace(g, repository=which))
             return self._group_views(b)
