@@ -61,7 +61,7 @@
             <pre id="cmd-prompt" tabindex="0"><code>{{PROMPT}}</code></pre>
             <button class="cmd__copy" type="button" data-copy="cmd-prompt" data-what="prompt"><span data-t="copy">Copy</span></button>
           </div>
-          <p class="step__note" data-t="p_n">Paste it into a session of your code agent. It checks the requirements, asks you before installing any of them and before creating the instance, then hands back to you: <code>debussy start</code> runs in your own terminal, where you choose your login and password.</p>
+          <p class="step__note" data-t="p_n">Paste it into a session of your code agent. It checks the requirements and asks you before installing any of them, then whether you start a new instance or run an existing one. It hands back to you before the end: <code>debussy start</code> runs in your own terminal, where you choose your login and password.</p>
         </div>
 
         <div class="byhand">
@@ -83,6 +83,15 @@
               <button class="cmd__copy" type="button" data-copy="cmd-start" data-what="command"><span data-t="copy">Copy</span></button>
             </div>
             <p class="step__note" data-t="s2n">The first <code>start</code> builds the console, then prints its link: open it.</p>
+          </li>
+          <li class="step">
+            <h3 class="step__h"><span data-t="s3h">Or run an existing instance</span></h3>
+            <div class="cmd">
+              <pre id="cmd-clone" tabindex="0"><code>git clone <span class="nw">&lt;the instance’s repository&gt;</span> my-instance</code>
+<code>cd my-instance &amp;&amp; debussy start</code></pre>
+              <button class="cmd__copy" type="button" data-copy="cmd-clone" data-what="command"><span data-t="copy">Copy</span></button>
+            </div>
+            <p class="step__note" data-t="s3n">The repository holds the instance: its boards, its agents, the version it pins. Its cards and logins are not in it: on your machine, you become its first Director.</p>
           </li>
           </ol>
         </div>

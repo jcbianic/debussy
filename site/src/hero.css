@@ -23,8 +23,10 @@
 .title { --u: round(calc(1.5 * var(--px)), 1px); align-self: start; display: grid; gap: calc(5 * var(--px)); width: min(100%, calc(90 * var(--u) + 14 * var(--px))); padding: calc(7 * var(--px)) calc(7 * var(--px)) calc(6 * var(--px)); }
 .title h1 { display: grid; gap: calc(3 * var(--u)); color: var(--moon); font-size: 2rem; line-height: 1.15; }
 .title__promise { max-width: 44ch; color: var(--status); }
-.title__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: calc(1 * var(--px)); }
-.title__gh { font-size: 14px; }
+/* Two calls, a new instance and an existing one: side by side when they fit, each on its own row when not; View on GitHub under them. */
+.title__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: calc(1 * var(--px)); }
+.title__actions .btn { flex: 1 1 auto; }
+.title__gh { flex-basis: 100%; margin-top: 4px; font-size: 14px; }
 
 /* It keeps to the right half, under the moon; the boat and the lit window stay in view on its left. Its height (the 16:10 film, the
    caption, the bar and the note) fits the water under the moon. */
