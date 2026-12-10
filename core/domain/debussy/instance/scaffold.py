@@ -1,5 +1,5 @@
 """scaffold: a new instance in a folder (`debussy instance init`, and `debussy start` where it finds none): its `debussy.toml` (id
-from the name, version 0.1.0) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `library.toml` that plugs in the default library (unless one is there, or `library=False`), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
+from the name, version 0.1.0) and, unless one is there, a `.gitignore` that keeps `.env.local` and the Claude Code folder out of git (appended to the one there), a `library.toml` that plugs in the default library (unless one is there, or `library=False`), a `README.md` that says how to start it (unless one is there; French or English by `language`, the installed or the dev start), a `pyproject.toml` that pins the running Debussy (`debussy-cli` from
 Debussy's repository, tag v<version>), or, for a dev instance, Debussy's checkout (an editable path: `git pull` there updates it, no
 tag). No board: a board's id is emitted by the ledger (ADR 0076), so the first one is made by `debussy board create --name`. Refused: in Debussy's checkout (IN_CHECKOUT), a dev instance with no checkout (NO_CHECKOUT), EXISTS when one is defined there
 already. It writes files only: making the folder a repository is whoever creates the instance's, not Debussy's. No ledger: nothing marks an instance as dev."""
@@ -25,6 +25,54 @@ IGNORED = (
     f"/{CLAUDE_FOLDER}/",
     f"/{VIBE_FOLDER}/",
 )  # what an instance's repository never versions: this machine's settings, the Claude Code and Mistral Vibe folders
+
+
+README = {
+    "fr": """# {name}
+
+Instance Debussy du Product `{product}`.
+
+## Démarrage
+
+{start}
+
+## Ports (facultatif)
+
+Par défaut, la passerelle écoute sur 3151 et la console sur 3150. Pour donner à cette instance ses propres ports (deux instances sur une machine), décommentez la table `[ports]` de `debussy.toml`.
+
+## État
+
+L'état de l'instance (le registre, les journaux des sessions) vit hors de ce dépôt, sous le dossier d'état de Debussy : il ne change que par la commande `debussy`.
+""",
+    "en": """# {name}
+
+Debussy instance for the Product `{product}`.
+
+## Getting started
+
+{start}
+
+## Ports (optional)
+
+By default the gateway listens on 3151 and the console on 3150. To give this instance ports of its own (two instances on one machine), uncomment the `[ports]` table of `debussy.toml`.
+
+## State
+
+The instance's state (the ledger, the session logs) lives outside this repository, under Debussy's state folder: it only changes through the `debussy` command.
+""",
+}
+START = {
+    ("fr", False): "Depuis ce dossier : `uv sync`, puis `uv run debussy start`.",
+    ("en", False): "From this folder: `uv sync`, then `uv run debussy start`.",
+    (
+        "fr",
+        True,
+    ): "Instance de dev : elle tourne depuis le checkout de Debussy, `{checkout}`. Mettez-la à jour depuis ce checkout avec `debussy update apply`.",
+    (
+        "en",
+        True,
+    ): "Dev instance: it runs from Debussy's checkout, `{checkout}`. Bring it up to date from that checkout with `debussy update apply`.",
+}
 
 
 class Created(View):
@@ -115,4 +163,8 @@ def init(
     if library and not (folder / "library.toml").exists():
         (folder / "library.toml").write_text(f"[[source]]\nsource = {q(DEFAULT_LIBRARY)}\n")
         files.append("library.toml")
+    if not (folder / "README.md").exists():
+        start = START[language, checkout is not None].format(checkout=checkout)
+        (folder / "README.md").write_text(README[language].format(name=name, product=product, start=start))
+        files.append("README.md")
     return Created(instance=read(folder), files=files)

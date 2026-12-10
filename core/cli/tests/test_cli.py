@@ -1138,7 +1138,8 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
     # made: the first login is founded by `debussy start`, not here
     assert r.exit_code == 0 and "no Director has a login" not in r.output, r.output
     assert (
-        f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml; product acme/shop" in r.output
+        f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml, README.md; product acme/shop"
+        in r.output
     )
     assert "debussy board create" not in r.output  # the console guides the first board now (ADR 0117)
     assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()

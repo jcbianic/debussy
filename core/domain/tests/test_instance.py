@@ -148,7 +148,7 @@ def test_init_writes_the_definition_and_a_pyproject_pinning_the_running_debussy(
     made = init(folder, "Acme Shop", "acme/shop", debussy="0.3.0", upstream="https://example.org/debussy.git")
     i = made.instance
     assert (i.id, i.name, i.version, i.product, i.folder) == ("acme-shop", "Acme Shop", "0.1.0", "acme/shop", folder)
-    assert made.files == ["debussy.toml", "pyproject.toml", ".gitignore", "library.toml"]
+    assert made.files == ["debussy.toml", "pyproject.toml", ".gitignore", "library.toml", "README.md"]
     pin = tomllib.loads((folder / "pyproject.toml").read_text())
     assert pin["project"]["name"] == "acme-shop" and pin["project"]["dependencies"] == ["debussy-cli"]
     src = pin["tool"]["uv"]["sources"]["debussy-cli"]
@@ -197,10 +197,33 @@ def test_a_new_definition_shows_the_ports_commented_so_the_key_is_found_and_the_
     assert "ports" not in tomllib.loads(text) and made.instance.ports.model_dump() == {"gateway": 3151, "console": 3150}
 
 
+def test_init_writes_a_readme_that_says_how_to_start_an_installed_instance(tmp_path):
+    made = init(tmp_path / "a", "Acme Shop", "acme/shop", debussy="0.3.0", upstream="u")
+    text = (tmp_path / "a" / "README.md").read_text()
+    assert "README.md" in made.files and text.startswith("# Acme Shop")
+    assert "acme/shop" in text and "uv sync" in text and "uv run debussy start" in text and "[ports]" in text
+    assert "debussy update apply" not in text
+
+
+def test_init_writes_the_dev_readme_from_the_checkout_and_in_english_when_asked(tmp_path):
+    init(tmp_path / "d", "Dev", "a/b", debussy="0.0.0", upstream="u", home=Path("/src/debussy"), dev=True, language="en")
+    text = (tmp_path / "d" / "README.md").read_text()
+    assert "debussy update apply" in text and "/src/debussy" in text and "uv sync" not in text and "Getting started" in text
+
+
+def test_init_keeps_a_readme_already_there(tmp_path):
+    (tmp_path / "README.md").write_text("# mine\n")
+    made = init(tmp_path, "Acme", "acme/shop", debussy="0.3.0", upstream="u")
+    assert (tmp_path / "README.md").read_text() == "# mine\n" and "README.md" not in made.files
+
+
 def test_init_keeps_a_pyproject_already_there_and_refuses_an_instance_already_defined(tmp_path):
     (tmp_path / "pyproject.toml").write_text("# mine\n")
     made = init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
-    assert made.files == ["debussy.toml", ".gitignore", "library.toml"] and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
+    assert (
+        made.files == ["debussy.toml", ".gitignore", "library.toml", "README.md"]
+        and (tmp_path / "pyproject.toml").read_text() == "# mine\n"
+    )
     assert made.instance.id == "demo"
     with pytest.raises(DomainError) as e:
         init(tmp_path, "Démo", "acme/app", debussy="0.0.0", upstream="u")
@@ -237,7 +260,7 @@ def test_an_instance_is_refused_in_debussy_s_checkout_and_a_dev_one_without_a_ch
 def test_the_instance_is_files_only_making_its_folder_a_repository_is_not_debussy_s(tmp_path):
     made = init(tmp_path / "new", "A", "a/b", debussy="0.0.0", upstream="u")
     assert ".git" not in made.files and not (tmp_path / "new" / ".git").exists()
-    assert entries(tmp_path / "new") == 4 and entries(tmp_path / "nowhere") == 0
+    assert entries(tmp_path / "new") == 5 and entries(tmp_path / "nowhere") == 0
 
 
 def test_about_says_when_debussy_runs_from_a_checkout(world, tmp_path):
