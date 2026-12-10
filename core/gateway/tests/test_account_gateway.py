@@ -65,6 +65,7 @@ def test_the_quota_s_history_is_asked_for_a_period_and_an_unknown_one_is_422(cli
     world.debussy.sweep()
     h = client.get("/account/quota/history", params={"period": "30d"}).json()
     assert h["period"] == "30d" and h["series"][0]["kind"] == "five_hour"
+    assert client.get("/account/quota/history", params={"period": "1y"}).status_code == 422
 
 
 def test_the_expected_account_is_set_and_cleared_and_a_bad_one_is_422(client):
@@ -78,6 +79,7 @@ def test_the_pace_is_set_and_comes_back_in_the_quota_and_a_bad_one_is_422(client
     q = client.put("/account/pace", json={"mode": "target", "kind": "five_hour"})
     assert q.status_code == 200 and (q.json()["pacing"]["mode"], q.json()["pacing"]["kind"]) == ("target", "five_hour")
     assert client.get("/account/quota").json()["pacing"]["mode"] == "target"
+    assert client.put("/account/pace", json={"mode": "sprint", "kind": "five_hour"}).status_code == 422
 
 
 def test_showing_the_account_keeps_who_was_seen_on_a_ledger_in_a_file(file_world, gateway):

@@ -37,6 +37,8 @@ def test_a_job_is_read_with_its_place_and_why_it_waits_and_an_unknown_one_is_404
         "1 job en cours sur 1 : en attente d'une place",
         job["requested_at"],
     )
+    gone = client.get("/queue/jobs/99")
+    assert gone.status_code == 404 and gone.json()["code"] == "JOB"
 
 
 def test_the_output_of_a_job_is_read_from_an_offset_by_a_verb_of_its_own(client, world):

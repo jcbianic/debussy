@@ -102,7 +102,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/agents/{id}/delegations", None, 200, {"given": 0, "partners": []}),
     ("GET", "/agents/{id}/costs", None, 200, {"agent": "reviewer", "own_usd": 0.0}),
     ("GET", "/agents/{id}/skills/usage", None, 200, []),
-    ("GET", "/connectors", None, 200, {}),
+    ("GET", "/connectors", None, 200, {"entries": [], "to_fix": 0}),
     ("GET", "/connectors/{name}", None, 404, {"code": "NO_SERVER"}),
     ("GET", "/skills/sources", None, 200, []),
     ("GET", "/skills/sources/usage", None, 200, []),

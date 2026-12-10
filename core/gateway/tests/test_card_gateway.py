@@ -936,3 +936,75 @@ def test_the_diff_reads_the_pull_chosen_and_refuses_a_foreign_one_without_asking
     world.pulls_read.clear()
     foreign = client.get("/cards/1/diff", params={"pull": 999})
     assert foreign.status_code == 404 and foreign.json()["code"] == "PULL" and world.pulls_read == []
+
+
+CLONED = """
+[board]
+name = "Cloned"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[repositories]]
+id = "app"
+repository = "acme/app"
+default = true
+
+[[repositories]]
+id = "api"
+repository = "acme/api"
+"""
+
+
+def test_a_boards_clone_is_read_by_repository_and_an_unknown_board_or_repository_is_a_404(client, world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("cloned", CLONED)
+    assert client.get("/cards/board/cloned/clone").json()["state"] == "missing"  # not cloned yet: said, not raised
+    world.clone("cloned"), world.clone("cloned", repository="api")
+    got = client.get("/cards/board/cloned/clone")
+    assert got.status_code == 200
+    body = got.json()
+    assert (body["state"], body["board_name"], body["repository"], body["repositories"]) == ("read", "Cloned", "app", ["app", "api"])
+    assert client.get("/cards/board/cloned/clone", params={"repository": "api"}).json()["repository"] == "api"
+    assert client.get("/cards/board/cloned/clone", params={"repository": "nope"}).status_code == 404
+    assert client.get("/cards/board/nobody/clone").status_code == 404  # and `clone` is not taken for a card's id
+
+
+def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "Le tableau", "board": "auto"})
+    me = world.sessions.get("card-1").session.id
+    key = world.assignments.owned_by(["card:1"])["card:1"].assignments[0].key
+    for name in ("dev-1", "dev-2"):
+        world.assignments.tell(AssignmentTell(name=name, text="Fais-le.", birth=Birth(role="developer", owner=key)), Caller("session", me))
+    newer = world.assignments.get("dev-2").assignment.key
+    got = client.get("/cards/1/instruments", params={"party": newer}).json()
+    assert got["party_name"] == "dev-1"
+
+
+def test_an_handler_is_relieved_as_the_director_and_refused_while_it_works(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
+    last = client.get("/cards/1").json()["journal"][-1]
+    assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
+
+
+def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):
+    world.add_board("self", "todo")
+    client.post("/cards", json={"title": "Le tableau", "board": "self"})
+    assert client.post("/cards/1/pause", json={"reason": "le temps de réfléchir"}).status_code == 200
+    activity = client.get("/cards/1").json()["activity"]
+    assert (activity["word"], activity["paused_reason"]) == ("paused", "le temps de réfléchir") and activity["paused_since"]
+    assert client.post("/cards/1/pause").status_code == 200  # a reason is optional, a second pause changes nothing
+    assert client.post("/cards/1/resume").status_code == 200
+    assert client.get("/cards/1").json()["activity"]["paused_since"] == ""
+    assert [x["kind"] for x in client.get("/cards/1").json()["journal"][-2:]] == ["paused", "resumed"]

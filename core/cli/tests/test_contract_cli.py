@@ -91,7 +91,7 @@ BOARD = [
     ("board show --id {board}", 0, "idea  « Produit »"),
     ("board file --id {board}", 0, "idea.toml"),
     ("board list", 0, "idea"),
-    ("board recruit --id {board}", 0, ""),
+    ("board recruit --id {board}", 0, "reviewer"),
     ("board dismiss --id {board} --agent ghost", 1, "RECRUIT"),
     ("board set --id {board}", 2, "NOTHING"),
     ("board type --id {board} --type Two_Words", 2, "STATE"),
@@ -233,6 +233,8 @@ def contract(world, cli):
     """The world of the contract: a board `idea` and its card 1, whose handler `card-handler` runs."""
     world.board("idea")
     cli("card", "create", "--title", "T", "--board", "idea")
+    (world.folder.parent / "agents").mkdir(exist_ok=True)
+    (world.folder.parent / "agents" / "reviewer.toml").write_text('instructions = "Tu relis."\n')  # an agent the board could recruit
     return cli
 
 
