@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hostsOf, judge } from "../utils/hub.ts";
+import { atHub, hostsOf, judge } from "../utils/hub.ts";
 
 const hosts = hostsOf("192.168.1.20:3150");
 
@@ -32,4 +32,17 @@ test("a foreign Origin is refused on /api, the same origin and an absent one pas
 test("the Origin is read on /api alone", () => {
   assert.deepEqual(judge({ host: "192.168.1.20:3150", origin: "http://evil.example", path: "/cards/1" }, hosts), { ok: true });
   assert.deepEqual(judge({ host: "192.168.1.20:3150", origin: "http://evil.example", path: "/apiary" }, hosts), { ok: true });
+});
+
+test("the browser is at the hub when it comes from the loopback or from the address it connected to", () => {
+  for (const remote of ["127.0.0.1", "::1", "::ffff:127.0.0.1", "127.0.0.5"]) assert.equal(atHub(remote, "192.168.1.20"), true, remote);
+  assert.equal(atHub("192.168.1.20", "192.168.1.20"), true);
+  assert.equal(atHub("::ffff:192.168.1.20", "::ffff:192.168.1.20"), true);
+  assert.equal(atHub("::ffff:192.168.1.20", "192.168.1.20"), true);
+});
+
+test("another machine, or an unknown address, is not at the hub", () => {
+  assert.equal(atHub("192.168.1.31", "192.168.1.20"), false);
+  assert.equal(atHub(undefined, "192.168.1.20"), false);
+  assert.equal(atHub("192.168.1.31", undefined), false);
 });

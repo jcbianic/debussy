@@ -21,3 +21,18 @@ export function judge(request: { host?: string; origin?: string; path: string },
   }
   return { ok: true };
 }
+
+/** The header the console sets on every request that has a socket: `1` when the browser is at the hub's machine, `0` otherwise. */
+export const AT_HUB = "x-debussy-at-hub";
+
+function bare(address: string): string {
+  return address.toLowerCase().replace(/^::ffff:/, "");
+}
+
+/** Whether the browser's machine is the hub's: its address is a loopback, or the very address it connected to (the hub's own desk). */
+export function atHub(remote: string | undefined, local: string | undefined): boolean {
+  if (!remote) return false;
+  const r = bare(remote);
+  if (r === "::1" || r.startsWith("127.")) return true;
+  return !!local && r === bare(local);
+}
