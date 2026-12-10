@@ -16,7 +16,7 @@ The console reads the gateway's address when it runs (`NUXT_CORE_URL`), so a bui
 which sources it was made from, and a build from other sources (`sources_key`: after a pull, a change, a new version) is redone,
 and the dependencies are installed again when the lockfile changes (`lock_key`). A build from other sources is set aside rather than
 lost (`reuse_console`), and serves again when its sources do: an e2e that alternates two sets of layers builds each once. The console is built with the layers of the extensions the
-instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0057 D10), whose sources are part of `sources_key`. In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
+instance turns on (`Site.layers`, `DEBUSSY_CONSOLE_LAYERS`: nuxt.config.ts extends them; ADR 0057 D10), whose sources are part of `sources_key`. A build those layers break is made again without any (`Command.fallback`), the extensions at fault are recorded (`kernel.extension.condemn`) and the same sources are not tried again with them (`tolerant`); an update falls back the same way (446 C3). In a checkout it is built where it lives (`core/console`); an installed Debussy (a pinned
 dependency of an instance, ADR 0015) carries its sources in its wheel (`SHIPPED`), and `stage_console` lays them out in the instance's
 state (`<runtime>/console`) once per version of Debussy, before they are installed and built there.
 
