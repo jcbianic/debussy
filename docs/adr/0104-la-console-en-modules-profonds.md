@@ -3,7 +3,7 @@
 **Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur) ; D3 et la part de T2 qui l'admet : construits par la carte 265
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
 couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
-deux régions. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
 (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
@@ -85,6 +85,18 @@ Pourquoi ces noms vont dans la coque : le rideau y est déjà (ADR 0014, carte 1
 et seule la coque est là au démarrage à froid. La lecture de la scène reste hors de la coque : c'est une route de l'instance, relayée par sa
 couche (`useInstanceApi().curtain`, `useInstanceCurtain`), conformément à D2. Quand l'interface de la coque sera épinglée, `useCurtain`,
 `sceneOr`, `pixelWord`, `coldCurtain` et `CURTAINS` y figureront.
+
+*Amendement de la carte 446 : la part de la coque offerte aux extensions est épinglée.* Une couche du cœur emploie toujours toute la coque. Une couche d'extension (ADR 0057, D10 et D11), elle, n'en emploie que la part que liste `core/console/app/interface.json`. Ce fichier a la forme de l'interface d'une couche (D2), et cette part est épinglée, parce qu'une extension publiée la consomme d'une version de Debussy à l'autre.
+
+- **Lire, agir, cadrer, écrire, temps, clavier** : `AppPage`, `BaseFold`, `usePolledRead`, `useGateway`, `useAct`, `BaseComposer`, `useFormat`, `useNow`, `useCommands`, `tk`.
+- **Les accroches de l'ADR 0057 D11** : `provideExtensionActs`, `provideOverlay`, `useActiveField`, `writeField`, `onConsoleEvent`.
+- **Les clés d'`app.config` qu'une couche remplit** : `extensionCommands`, `extensionNav`.
+
+Épinglé veut dire : le nom et sa signature (paramètres et retour d'une fonction ; props, événements et slots d'un composant). Ajouter, retirer ou changer l'un d'eux est une décision : un amendement de cet ADR, et une note de version qui dit aux extensions publiées ce qui change, puisque leur borne `debussy>=X,<Y` en dépend. `lint/interface.test.mjs` tient la liste et son compte. `test/shell-interface.contract.ts`, vérifié par `pnpm typecheck`, fige chaque signature.
+
+`layer-calls` se reprend hors du cœur. La roue embarque `lint/debussy.mjs` et `lint/nuxt-maps.mjs`, mais pas parmi les sources du build. Un dépôt d'extension les charge depuis le Debussy qu'il déclare, en mode extension : un nom de la coque absent de `app/interface.json` y est refusé, comme tout nom d'une couche de brique. En v1, une couche d'extension n'emploie que la coque et Nuxt UI. Cela règle « l'accroche d'ESLint aux couches hors de `core/console/` » que l'ADR 0057 laissait ouverte.
+
+Les noms que les amendements des cartes 304 et 317 promettaient « quand l'interface de la coque sera épinglée » n'entrent pas dans cette liste. Ils relèvent de l'interface de la coque envers les couches du cœur, qui reste à épingler, et aucune extension ne les emploie.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
@@ -225,6 +237,8 @@ troisième apparaît, ce sera l'option de trop.
 |---|---|
 | Une couche n'emploie d'une autre que son interface | `debussy/layer-calls`, sur les cartes de Nuxt |
 | Une interface ne grandit que par décision | `lint/interface.test.mjs` (comptes épinglés) |
+| Une couche d'extension n'emploie de la coque que sa part offerte | `debussy/layer-calls` (mode extension) |
+| La part offerte ne change que par décision | `lint/interface.test.mjs`, `test/shell-interface.contract.ts` |
 | Seules les pages et les régions ont des effets ; une région ne sort pas de sa couche | `debussy/components-present`, `debussy/region-layer` |
 | Un présentateur a 20 entrées au plus | `debussy/narrow-interface`, avec `WIDE` qui ne fait que rétrécir |
 | Un util par concept | la revue |
