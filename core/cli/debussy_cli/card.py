@@ -22,6 +22,9 @@
         its reason, its rank and since when
     debussy card issues --board B [--group G] [--json]
         the issues of one of the board's groups (default: its first), read on GitHub now, each with the card armed from it
+    debussy card pulls --board B [--group G] [--json]
+        the open pull requests of one of the board's pull groups (default: its first), read on GitHub now, each with the card that arms
+        or holds it, or why it cannot be armed (FORK, ARMED, HELD…); arming one is `debussy card arm --pull`
     debussy card arm --board B --issue N [--group G] [--type T] [--json]
         a card armed from the issue N of one of the board's groups: its title and text the issue's, which it keeps
     debussy card arm --board B --pull 42|#42|owner/name#42|URL [--type T] [--brief B] [--json]
@@ -138,6 +141,8 @@ from debussy.card import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    ArmablePull,
+    ArmablePulls,
     Ask,
     AwaitingCards,
     BoardStats,
@@ -437,6 +442,24 @@ def request(
 
 Board = Annotated[str, typer.Option("--board", help="The board, by id.")]
 Group = Annotated[str, typer.Option("--group", help="One of the board's issue groups (default: its first).")]
+
+
+@app.command()
+@guarded
+def pulls(board: Board = "", group: Group = "", as_json: Json = False) -> None:
+    """The pull requests of one of a board's pull groups, read on GitHub now, each with the card that arms or holds it, or its refusal."""
+    if not board:
+        raise invalid("BOARD", "give --board")
+
+    def row(a: ArmablePull) -> str:
+        card = f"card {a.card}" if a.card else "-"
+        return f"#{a.number:<5} {card:<10} {a.refusal:<6} {a.title}"
+
+    def text(x: ArmablePulls) -> str:
+        head = f"group {x.group.id} « {x.group.label} » of {x.repository}: {x.group.criteria}"
+        return "\n".join([head, *(row(a) for a in x.pulls), f"-- {len(x.pulls)} pull request(s)"])
+
+    output(wiring.debussy().cards.pullables(board, group), as_json, text)
 
 
 @app.command()

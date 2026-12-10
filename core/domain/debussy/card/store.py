@@ -494,6 +494,11 @@ class CardStore:
                 found.setdefault(r[by], r["id"])
         return found
 
+    def last_pull_type(self, board: str) -> str:
+        """The type of the newest card of `board` armed from a pull request, archived ones too; empty when there is none."""
+        row = self._db.execute("SELECT type FROM cards WHERE board=? AND pull != '' ORDER BY id DESC LIMIT 1", (board,)).fetchone()
+        return str(row["type"]) if row else ""
+
     def issued(self, issues: Iterable[str]) -> dict[str, int]:
         """The card of each of these issues, archived ones too, a card not archived first (the first of those, if ever there were two)."""
         refs = list(issues)

@@ -2139,3 +2139,20 @@ def test_card_arm_pull_refusals_exit_with_their_kind(world, cli, typed, state, e
     assert r.exit_code == exit_code and code in r.output
     if code == "FORK":  # nothing was born
         assert cli("card", "show", "--id", "1").exit_code == 1
+
+
+@pytest.mark.proves("442:C8")
+def test_card_pulls_lists_a_pull_group_with_its_cards(world, cli):
+    world.define("p", ISSUES)
+    world.boards.group("p", GroupIssues(id="remises", label="Remises", kind="pulls", labels=["remise"]))
+    for n, kw in ((7, {}), (8, {"cross": True})):
+        url = f"https://github.com/acme/produit/pull/{n}"
+        world.on_pulls[url] = Pull("open", f"PR {n}", "equipe/x", "main", n, url, **kw)
+        world.pull_labels[url] = ("remise",)
+    assert cli("card", "arm", "--board", "p", "--pull", "7").exit_code == 0
+    out = cli("card", "pulls", "--board", "p").output
+    assert out.splitlines()[0] == "group remises « Remises » of acme/produit: PR ouvertes avec remise"
+    assert "#7     card 1     ARMED  PR 7" in out and "#8     -          FORK   PR 8" in out and "-- 2 pull request(s)" in out
+    assert json.loads(cli("card", "pulls", "--board", "p", "--json").output)["pulls"][1]["refusal"] == "FORK"
+    assert cli("card", "pulls", "--board", "p", "--group", "nope").exit_code == 2
+    assert cli("card", "pulls").exit_code == 2  # no board

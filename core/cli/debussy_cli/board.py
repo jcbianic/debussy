@@ -67,6 +67,9 @@
         board's file
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
                         [--repository RID] [--json]
+    debussy board group --id ID --group G --pulls --labels A [--labels B …] [--assignee LOGIN] [--repository RID] [--json]
+        a pull request group instead (card 442): the open pull requests that carry all its labels (--labels is repeated; at least one),
+        assigned to anyone unless --assignee says; no milestone, no status, no state (exit 2); `debussy card pulls` lists them
         one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of one of its repositories (--repository:
         its id in the board; default: the default one; exit 2 for one it does not have) by their
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
@@ -177,6 +180,7 @@ def board_text(b: BoardView) -> str:
             + ", ".join(f"{u.type}/{u.artifact}" for u in r.cited_by)
         )
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
+    lines += [f"pull group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.pulls]
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
         agents = named(b.watch.steward.agent, b.watch.steward.agent_name)
@@ -811,7 +815,10 @@ def group(
     group: Group = "",
     label: Annotated[str, typer.Option(help="What the console calls it (default: its id).")] = "",
     state: Annotated[str, typer.Option(help="The issues' state: open, closed or all.")] = "open",
-    assignee: Annotated[str, typer.Option(help='Whom they are assigned to: a GitHub login, @me, or "" for anyone.')] = "@me",
+    assignee: Annotated[
+        str | None,
+        typer.Option(help='Whom they are assigned to: a GitHub login, @me, or "" for anyone (default: @me; for pull requests, anyone).'),
+    ] = None,
     milestone: Annotated[str, typer.Option(help="Their milestone's title (default: any).")] = "",
     status: Annotated[
         str, typer.Option(help="The status their GitHub Project gives them, shown first in the arming dialog (default: none).")
@@ -819,9 +826,11 @@ def group(
     repository: Annotated[
         str, typer.Option(help="The id of the board's repository whose issues it reads (default: the default one).")
     ] = "",
+    pulls: Annotated[bool, typer.Option("--pulls", help="A group of open pull requests, read by --labels, instead of issues.")] = False,
+    labels: Annotated[list[str] | None, typer.Option("--labels", help="A label the pull requests all carry (repeat it).")] = None,
     as_json: Json = False,
 ) -> None:
-    """Set one of a board's issue groups (a new one, or its filters): a card may be armed from its issues."""
+    """Set one of a board's issue groups, or with --pulls one of its pull request groups (a new one, or its filters): a card may be armed from them."""
     req = GroupIssues.model_validate(
         {
             "id": group,
@@ -831,6 +840,8 @@ def group(
             "milestone": milestone,
             "status": status,
             "repository": repository,
+            "kind": "pulls" if pulls else "issues",
+            "labels": labels or [],
         }
     )
     debussy = wiring.debussy()
