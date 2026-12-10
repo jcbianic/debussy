@@ -43,3 +43,71 @@ test("442:C9 arms a pull request chosen in its group", async () => {
   assert.deepEqual(gateway.to("POST /api/cards/arm").map((c) => c.body), [{ board: "flux", pull: "acme/app#418", type: "resume", brief: "" }]);
   assert.equal(emitted.armed!.length, 1);
 });
+
+test("442:C9 arms a pull request from its address after its preview, with the brief added", async () => {
+  serve();
+  gateway.on("POST /api/cards/arm", { id: 452 });
+  const { find, findAll, set } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => findAll("[data-test=board-pull-row]").length === 2);
+  const input = find("[data-test=board-pull-address]") as HTMLInputElement;
+  input.value = "#425"; input.dispatchEvent(new Event("input", { bubbles: true }));
+  await set({});
+  click(find("[data-test=board-pull-look]"));
+  await wait(() => !!find("[data-test=board-pull-submit]"));
+  assert.deepEqual(gateway.to("GET /api/cards/board/flux/pull").map((c) => c.query), [{ address: "#425" }]);
+  const brief = find("[data-test=board-pull-brief]") as HTMLTextAreaElement;
+  brief.value = "Reste le HTTP."; brief.dispatchEvent(new Event("input", { bubbles: true }));
+  await set({});
+  click(find("[data-test=board-pull-submit]"));
+  await wait(() => gateway.to("POST /api/cards/arm").length > 0);
+  assert.deepEqual(gateway.to("POST /api/cards/arm").map((c) => c.body), [{ board: "flux", pull: "acme/app#425", type: "resume", brief: "Reste le HTTP." }]);
+});
+
+test("442:C9 a refusal shows in the tab, with no button, and arms nothing; an unreadable address says so", async () => {
+  serve();
+  const { find, findAll, set } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => findAll("[data-test=board-pull-row]").length === 2);
+  const rows = findAll("[data-test=board-pull-row]") as HTMLButtonElement[];
+  assert.equal(rows[1]!.disabled, true);   // armed by card 312: not chosen from the list
+  assert.equal(find("[data-test=board-pull-card]")!.getAttribute("href"), "/cards/312");
+  const input = find("[data-test=board-pull-address]") as HTMLInputElement;
+  input.value = "#409"; input.dispatchEvent(new Event("input", { bubbles: true }));
+  await set({});
+  click(find("[data-test=board-pull-look]"));
+  await wait(() => !!find("[data-test=board-pull-refusal]"));
+  assert.match(find("[data-test=board-pull-refusal]")!.textContent!, /Déjà armée par la carte 312/);
+  assert.equal(find("[data-test=board-pull-submit]"), null);
+  assert.equal(gateway.to("POST /api/cards/arm").length, 0);
+  gateway.on("GET /api/cards/board/flux/pull", () => { throw gateway.failure(404, "acme/app#9999 : aucune PR à cette adresse sur GitHub."); });
+  input.value = "#9999"; input.dispatchEvent(new Event("input", { bubbles: true }));
+  await set({});
+  click(find("[data-test=board-pull-look]"));
+  await wait(() => !!find("[data-test=board-pull-address-failure]"));
+  assert.match(find("[data-test=board-pull-address-failure]")!.textContent!, /aucune PR à cette adresse/);
+});
+
+test("442:C9 a refusal of the arming itself (409 HELD) stays in the tab, and the dialog is not told", async () => {
+  serve();
+  gateway.on("POST /api/cards/arm", () => { throw gateway.failure(409, "Sa branche est tenue par la carte 298.", "HELD"); });
+  const { find, findAll, emitted } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => findAll("[data-test=board-pull-row]").length === 2);
+  click(findAll("[data-test=board-pull-row]")[0]!);
+  await wait(() => !!find("[data-test=board-pull-submit]"));
+  click(find("[data-test=board-pull-submit]"));
+  await wait(() => !!find("[data-test=board-pull-error]"));
+  assert.match(find("[data-test=board-pull-error]")!.textContent!, /tenue par la carte 298/);
+  assert.equal(emitted.armed, undefined);
+});
+
+test("442:C9 each type says the state its card is born in; the last type armed is chosen first", async () => {
+  serve();
+  const { find, findAll } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => findAll("[data-test=board-pull-row]").length === 2);
+  click(findAll("[data-test=board-pull-row]")[0]!);
+  await wait(() => findAll("[data-test=board-pull-type]").length === 2);
+  const labels = findAll("[data-test=board-pull-types] label").map((l) => l.textContent!.replace(/\s+/g, " ").trim());
+  assert.match(labels[0]!, /^Standard\s*naît en À faire$/);
+  assert.match(labels[1]!, /^Reprise\s*naît en En cours$/);
+  assert.deepEqual((findAll("[data-test=board-pull-type]") as HTMLInputElement[]).map((i) => i.checked), [false, true]);
+  assert.match(find("[data-test=board-pull-consequence]")!.textContent!, /naîtra en En cours sur branche-418/);
+});
