@@ -2019,9 +2019,9 @@ def test_card_arm_pull_refusals_exit_with_their_kind(world, cli, typed, state, e
 def test_card_pulls_lists_a_pull_group_with_its_cards(world, cli):
     world.define("p", ISSUES)
     world.boards.group("p", GroupIssues(id="remises", label="Remises", kind="pulls", labels=["remise"]))
-    for n, kw in ((7, {}), (8, {"cross": True})):
+    for n, cross in ((7, False), (8, True)):
         url = f"https://github.com/acme/produit/pull/{n}"
-        world.on_pulls[url] = Pull("open", f"PR {n}", "equipe/x", "main", n, url, **kw)
+        world.on_pulls[url] = Pull("open", f"PR {n}", "equipe/x", "main", n, url, cross=cross)
         world.pull_labels[url] = ("remise",)
     assert cli("card", "arm", "--board", "p", "--pull", "7").exit_code == 0
     out = cli("card", "pulls", "--board", "p").output

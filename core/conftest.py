@@ -710,13 +710,17 @@ class World:
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
-        self.pull_labels: dict[str, tuple[str, ...]] = {}  # the labels each of them carries, by address: what `gh pr list --label` filters by
+        self.pull_labels: dict[
+            str, tuple[str, ...]
+        ] = {}  # the labels each of them carries, by address: what `gh pr list --label` filters by
         self.atelier: dict[str, str] = {}  # the atelier a card's key works at (card 226); none: the seat
         self.copy_of: dict[str, Path] = {}  # where the seat's copy of a repository (`owner/name`) comes from
         self.merges: dict[
             str, dict[int, str]
         ] = {}  # the merge commit of each merged pull request GitHub knows, by repository (`owner/name`)
-        self.pull_lists: list[tuple[str, tuple[str, ...], str]] = []  # the pull request lists GitHub was asked: repository, labels, assignee
+        self.pull_lists: list[
+            tuple[str, tuple[str, ...], str]
+        ] = []  # the pull request lists GitHub was asked: repository, labels, assignee
         self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
         self.fresh_asked: list[str] = []  # what GitHub was asked anew (`fresh`): a repository for issues, an address for a pull request
         files = BoardFiles(self.folder)
@@ -957,8 +961,7 @@ class World:
         return tuple(
             p
             for url, p in self.on_pulls.items()
-            if (found := pulled_at(url)) and found[0] == repository.casefold()
-            and set(labels) <= set(self.pull_labels.get(url, ()))
+            if (found := pulled_at(url)) and found[0] == repository.casefold() and set(labels) <= set(self.pull_labels.get(url, ()))
         )
 
     def _merges(self, repository, fresh=False):

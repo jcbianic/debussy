@@ -1029,3 +1029,22 @@ def test_post_cards_arm_with_a_pull_creates_its_card(client, world):
 def test_post_cards_arm_with_an_issue_and_a_pull_is_refused(client, world):
     world.define("p", ISSUES)
     assert client.post("/cards/arm", json={"board": "p", "issue": 12, "pull": "42"}).status_code == 422
+
+
+@pytest.mark.proves("442:C8")
+def test_a_pull_groups_pull_requests_and_one_by_its_address_are_read_with_their_refusal(client, world):
+    world.define("p", ISSUES)
+    client.put("/boards/p/groups", json={"id": "remises", "kind": "pulls", "labels": ["remise"]})
+    for n, cross in ((7, False), (8, True)):
+        url = f"https://github.com/acme/produit/pull/{n}"
+        world.on_pulls[url] = Pull("open", f"PR {n}", "equipe/x", "main", n, url, cross=cross)
+        world.pull_labels[url] = ("remise",)
+    found = client.get("/cards/board/p/pulls", params={"fresh": True}).json()
+    assert (found["repository"], found["group"]["kind"], found["last_type"]) == ("acme/produit", "pulls", "")
+    assert [(x["ref"], x["refusal"]) for x in found["pulls"]] == [("acme/produit#7", ""), ("acme/produit#8", "FORK")]
+    assert "acme/produit" in world.fresh_asked
+    one = client.get("/cards/board/p/pull", params={"address": "#8"}).json()
+    assert (one["ref"], one["refusal"], one["card"]) == ("acme/produit#8", "FORK", None)
+    assert client.get("/cards/board/p/pull", params={"address": "#99"}).status_code == 404
+    assert client.get("/cards/board/p/pull", params={"address": "nope"}).status_code == 422
+    assert client.get("/cards/board/p/pulls", params={"group": "nope"}).status_code == 422

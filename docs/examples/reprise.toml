@@ -1,6 +1,8 @@
 # Un board qui reprend des pull requests (carte 442) : le type `m` est le cycle complet, le type `reprise` naît en revue, là où en est une PR
 # qui existe déjà. Le corps de la PR tient lieu de cadrage ; la carte pousse sur sa tête (`debussy card arm --board reprise --pull 42 --type reprise`).
 # Le type de reprise déclare ce que ses états demandent (`demo`, `pr`, la décision `validation`) et rien de ce que les états sautés demandaient.
+# Un groupe de PR liste celles qu'on remet à ce board par un label (réglage de l'instance, pas du fichier) :
+#   debussy board group --id reprise --group remises --pulls --labels remise:backend ; puis `debussy card pulls --board reprise`.
 # Une instance le reprend dans son dépôt sous `boards/<id>.toml` ; `debussy board check --file docs/examples/reprise.toml` le vérifie.
 [board]
 name = "Reprise"

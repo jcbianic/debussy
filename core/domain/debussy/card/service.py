@@ -442,7 +442,7 @@ class Cards:
         self._github = github or issues_by(gh)
         self._said_where = where
         self._pulls = pulls or gh.pull
-        self._pull_list = pull_list or gh.pulls
+        self._pull_list = pull_list or pulls_listed(gh)
         self._worksite = Worksites(
             folders,
             pulls or gh.pull,
@@ -2442,7 +2442,9 @@ class Cards:
         """The open pull requests of one of the board's pull groups ("" its first), read on GitHub now with the lock released (a read of its
         own, never polled), each with what arming it would meet (`_annotated`); one GitHub says closed or merged anyway is not listed."""
         source = self._boards.issue_group(board, group, "pulls")
-        found = [p for p in self._pull_list(source.repository, tuple(source.group.labels), source.group.assignee, fresh) if p.state == "open"]
+        found = [
+            p for p in self._pull_list(source.repository, tuple(source.group.labels), source.group.assignee, fresh) if p.state == "open"
+        ]
         with self._lock:
             pulls = [self._annotated(source.repository, p) for p in found]
             last = self._store.last_pull_type(source.board)
@@ -4473,6 +4475,11 @@ def _asked(card: CardEntry, journal: Sequence[Entry], words: Words, end: str, li
                 )
             )
     return out
+
+
+def pulls_listed(gh: Gh) -> Callable[[str, tuple[str, ...], str, bool], tuple[Pull, ...]]:
+    """The pull requests of a repository that carry labels, read by `gh` (`Gh.pulls`)."""
+    return lambda repository, labels, assignee, fresh: gh.pulls(repository, labels, assignee, fresh)
 
 
 def issues_by(gh: Gh) -> Callable[[str, IssueGroupView, bool], tuple[Issue, ...]]:

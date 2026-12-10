@@ -55,7 +55,9 @@ LABELS = ("remise:backend",)
 
 
 def put(world, n, labels=LABELS, **kw):
-    world.on_pulls[f"{REPO}{n}"] = Pull(**{"state": "open", "title": f"PR {n}", "head": f"equipe/{n}", "base": "main", "number": n, "url": f"{REPO}{n}", **kw})
+    world.on_pulls[f"{REPO}{n}"] = Pull(
+        **{"state": "open", "title": f"PR {n}", "head": f"equipe/{n}", "base": "main", "number": n, "url": f"{REPO}{n}", **kw}
+    )
     world.pull_labels[f"{REPO}{n}"] = labels
 
 
