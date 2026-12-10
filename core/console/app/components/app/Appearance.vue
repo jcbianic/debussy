@@ -26,7 +26,7 @@ defineEmits<{ open: []; preview: [] }>();
         <BaseSegmented v-model="mode" :options="modes" :label="$t('shell.appearance.mode')" data-test="appearance-mode" />
         <span class="appearance__label">{{ $t('shell.appearance.curtain.title') }}</span>
         <BaseSegmented v-model="curtain" :options="curtains" :label="$t('shell.appearance.curtain.title')" data-test="appearance-curtain" />
-        <button type="button" class="appearance__label" data-test="appearance-curtain-preview" @click="$emit('preview')">{{ $t('shell.commands.curtainPreview') }}</button>
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-moon" :label="$t('shell.commands.curtainPreview')" data-test="appearance-curtain-preview" @click="$emit('preview')" />
         <p v-if="reduced" class="appearance__label" data-test="appearance-reduced">{{ $t('shell.appearance.curtain.reduced') }}</p>
         <span class="appearance__label">{{ $t('shell.appearance.language') }}</span>
         <BaseSegmented v-model="language" :options="languages" :label="$t('shell.appearance.language')" data-test="appearance-language" />
