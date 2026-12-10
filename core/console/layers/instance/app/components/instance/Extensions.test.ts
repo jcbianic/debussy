@@ -45,3 +45,11 @@ test("an instance without extension says so, and still talks of them", async () 
   assert.match(find("[data-test=extensions-none]")!.textContent!, /aucune extension/);
   assert.ok(find("[data-test=extensions-general-talk]"));
 });
+
+test("« Réglages » leads to the address an extension declares for them, and appears nowhere else", async () => {
+  const { find, findAll } = await mount(Extensions, { ...props, settings: { "demo-ext": "/demo#reglages" } });
+  const link = find("[data-test=extension-demo-ext-settings]") as HTMLAnchorElement;
+  assert.equal(link.getAttribute("href"), "/demo#reglages");
+  assert.match(link.textContent!, /Réglages/);
+  assert.equal(findAll("[data-test$=-settings]").length, 1);
+});

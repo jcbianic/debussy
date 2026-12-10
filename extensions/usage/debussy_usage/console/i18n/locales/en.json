@@ -1,6 +1,5 @@
 {
   "usage": {
-    "open": "Open the console's usage",
     "title": "Console usage",
     "meta": "Stays on this machine: {kept} days kept, since {since} (UTC)",
     "metaEmpty": "Stays on this machine: {kept} days kept, nothing traced",

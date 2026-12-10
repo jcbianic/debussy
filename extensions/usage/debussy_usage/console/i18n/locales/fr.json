@@ -1,6 +1,5 @@
 {
   "usage": {
-    "open": "Ouvrir l'usage de la console",
     "title": "Usage de la console",
     "meta": "Reste sur cette machine : {kept} jours gardés, depuis le {since} (UTC)",
     "metaEmpty": "Reste sur cette machine : {kept} jours gardés, rien de tracé",

@@ -1,6 +1,10 @@
 {
   "probe": {
     "fill": "Écrire dans le champ actif (sonde)",
-    "write": "Écrire dans le champ (sonde)"
+    "write": "Écrire dans le champ (sonde)",
+    "title": "Sonde",
+    "page": "La page de la sonde.",
+    "settings": "Réglages",
+    "settingsHint": "La sonde n'a rien à régler."
   }
 }
