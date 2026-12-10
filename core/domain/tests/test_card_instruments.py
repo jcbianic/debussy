@@ -3,6 +3,7 @@ and read from their traces, on demand. Through the interface, on an in-memory le
 
 import pytest
 
+from conftest import BOARDS
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.card import relations as rel
@@ -10,27 +11,10 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
-BOARD = """
-[board]
-name = "Instruments"
-
-[[types]]
-id = "work"
-label = "Travail"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "done"
-end = "success"
-"""
-
 
 @pytest.fixture
 def card(world):
-    world.define("instruments", BOARD)
+    world.board("work", "instruments")
     world.at = "2026-11-08T10:00:00Z"
     return world.cards.create(NewCard(title="Une carte", board="instruments")).id
 
@@ -191,7 +175,7 @@ def test_a_party_that_is_no_assignment_of_the_card_is_not_found(world, card):
 
 
 def test_a_card_without_handler_has_no_party_to_default_to(world):
-    world.define("plain", BOARD.replace('handler = "card-handler"\n', ""))
+    world.define("plain", BOARDS["work"].replace('handler = "card-handler"\n', ""))
     n = world.cards.create(NewCard(title="x", board="plain")).id
     with pytest.raises(DomainError) as e:
         world.cards.instruments(str(n))

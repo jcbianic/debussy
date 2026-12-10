@@ -9,22 +9,6 @@ from debussy.card import model as d
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError
 
-BOARD = """
-[board]
-name = "Missions"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
-[[states]]
-id = "build"
-
-[[states]]
-id = "done"
-end = "success"
-"""
-
 
 def test_an_agent_serves_each_card_once_and_works_when_any_of_its_links_does():
     links = [(2, "bach", False), (1, "bach", True), (2, "bach", False), (3, "satie", False)]
@@ -39,7 +23,7 @@ def delegate(world, owner, role, name):
 
 
 def make(world, title="Une carte"):
-    world.define("ms", BOARD)
+    world.board("build", "ms")
     return world.cards.create(NewCard(title=title, board="ms")).id
 
 
@@ -71,7 +55,7 @@ def test_an_agent_serving_a_card_twice_counts_it_once_and_another_board_is_not_r
     _, key = delegate(world, f"card:{n}", "reviewer", "revue")
     delegate(world, key, "reviewer", "encore")
     assert world.cards.served("ms")["reviewer"][0] == [n]
-    world.define("other", BOARD)
+    world.board("build", "other")
     assert world.cards.served("other") == {}
 
 

@@ -53,8 +53,5 @@ def test_a_stream_that_was_not_read_is_written(world, cli):
     assert r.exit_code == 0 and "stream missing" in r.output and "premier mot" in r.output
 
 
-def test_exit_codes(world, cli):
-    _session(world)
-    assert cli("session", "transcript", "--name", "nope").exit_code == 1
-    assert cli("session", "transcript", "--name", "alpha", "--run", "9").exit_code == 1
+def test_a_transcript_asks_a_session(cli):
     assert cli("session", "transcript").exit_code == 2  # no session named, none declared

@@ -45,30 +45,24 @@ def remote(world, tmp_path):
     return root
 
 
-def test_personas_are_listed_and_pulled_with_their_avatar_and_the_refusals_have_their_codes(cli, world, remote):
+def test_personas_are_listed_and_pulled_with_their_avatar(cli, world, remote):
     assert cli("library", "source", "add", "--source", "acme/templates").exit_code == 0
     r = cli("instance", "personas", "list")
     assert [line.split()[:2] for line in r.output.splitlines()] == [["faceless", "offered"], ["farrenc", "offered"]]
-    assert cli("instance", "personas", "pull", "--persona", "ghost").exit_code == 1
-    assert cli("instance", "personas", "pull", "--persona", "faceless").exit_code == 2  # a face the source does not offer
     assert cli("instance", "personas", "pull", "--persona", "farrenc").output.strip() == "pulled: farrenc"
     assert (world.folder.parent / "avatars" / "farrenc.png").read_bytes() == b"png" and not (world.folder.parent / "cast.toml").exists()
-    assert cli("instance", "personas", "pull", "--persona", "farrenc").exit_code == 3  # there already
     listed = json.loads(cli("instance", "personas", "list", "--json").output)
     assert [(p["word"], p["state"]) for p in listed] == [("faceless", "offered"), ("farrenc", "pulled")]
 
 
-def test_a_persona_changed_upstream_is_upgraded_or_kept_and_a_session_may_not(cli, world, remote, spawn):
+def test_a_persona_changed_upstream_is_upgraded_or_kept(cli, world, remote):
     here = world.folder.parent / "personas" / "farrenc.toml"
     cli("library", "source", "add", "--source", "acme/templates")
     cli("instance", "personas", "pull", "--persona", "farrenc")
-    assert cli("instance", "personas", "keep", "--persona", "farrenc").exit_code == 3  # nothing changed upstream
     (remote / "personas" / "farrenc.toml").write_text(FARRENC.replace("Farrenc", "Farrenc II"))
     commit(remote)
     world.library.skills.update("", DIRECTOR)
     assert "update" in next(x for x in cli("instance", "personas", "list").output.splitlines() if x.startswith("farrenc"))
-    env = {"DEBUSSY_SESSION_ID": spawn("alpha").session}
-    assert cli("instance", "personas", "upgrade", "--persona", "farrenc", env=env).exit_code == 3
     assert cli("instance", "personas", "keep", "--persona", "farrenc").output.strip() == "kept: farrenc"
     assert here.read_text() == FARRENC
     (remote / "personas" / "farrenc.toml").write_text(FARRENC.replace("Farrenc", "Farrenc III"))

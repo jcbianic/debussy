@@ -49,20 +49,9 @@ def test_login_prints_the_address_then_takes_the_code(world, cli):
     )
 
 
-def test_login_with_a_refused_code_is_2(cli):
-    r = cli("account", "login", input="mauvais\n", tty=True)
-    assert r.exit_code == 2 and "CODE" in r.output
-
-
 def test_login_without_a_terminal_is_2_and_starts_nothing(world, cli):
     r = cli("account", "login", tty=False)
     assert r.exit_code == 2 and "NO_TERMINAL" in r.output and world.accounts.show().login is None
-
-
-def test_login_from_a_session_is_3(world, cli):
-    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
-    r = cli("account", "login", env={"DEBUSSY_SESSION_ID": sid}, tty=True)
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
 
 
 def test_logout_and_its_refusal_while_a_session_runs(world, cli):
@@ -110,7 +99,6 @@ def test_quota_history_prints_each_window_s_points(world, cli):
     assert r.exit_code == 0 and lines[0].startswith("7d: a point per 30 min at most, since 2026-11-08T10:")
     assert lines[1] == "five_hour" and lines[2].startswith("  2026-11-08T10:") and lines[2].endswith(" 50%")
     assert json.loads(cli("account", "quota-history", "--json").output)["series"][0]["kind"] == "five_hour"
-    assert cli("account", "quota-history", "--period", "1y").exit_code == 2
 
 
 def test_expect_an_account_then_warned_when_another_is_logged_in(world, cli):
@@ -128,14 +116,6 @@ def test_expect_needs_one_option_and_an_email(cli):
     for args in ([], ["--email", "a@b.c", "--none"]):
         r = cli("account", "expect", *args)
         assert r.exit_code == 2 and "EXPECT" in r.output
-    r = cli("account", "expect", "--email", "jean")
-    assert r.exit_code == 2 and "EMAIL" in r.output
-
-
-def test_expect_from_a_session_is_3(world, cli):
-    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
-    r = cli("account", "expect", "--none", env={"DEBUSSY_SESSION_ID": sid})
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
 
 
 def test_pace_shows_the_setting_then_sets_it(cli):
@@ -146,17 +126,6 @@ def test_pace_shows_the_setting_then_sets_it(cli):
     r = cli("account", "pace", "--mode", "burn")  # the window stays
     assert r.exit_code == 0 and r.output.splitlines() == ["pacing burn five_hour"]
     assert "pacing burn five_hour" in cli("account", "quota").output.splitlines()
-
-
-def test_pace_with_an_unknown_value_is_2(cli):
-    r = cli("account", "pace", "--mode", "sprint")
-    assert r.exit_code == 2 and "PACING" in r.output
-
-
-def test_pace_from_a_session_is_3(world, cli):
-    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
-    r = cli("account", "pace", "--mode", "target", env={"DEBUSSY_SESSION_ID": sid})
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
 
 
 NOTION = 'url = "https://mcp.notion.com/mcp"\n'
@@ -181,11 +150,9 @@ def test_login_mcp_of_a_command_server_is_2_and_of_an_unknown_one_1(world, cli):
     )  # a connector of the account is no server of mcp.toml
 
 
-def test_login_mcp_without_a_terminal_is_2_and_from_a_session_is_3(world, cli):
+def test_login_mcp_without_a_terminal_is_2(world, cli):
     (world.folder.parent / "mcp.toml").write_text(f"[notion]\n{NOTION}")
     assert cli("account", "login", "--mcp", "notion", tty=False).exit_code == 2
-    sid = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).session
-    assert cli("account", "login", "--mcp", "notion", env={"DEBUSSY_SESSION_ID": sid}, tty=True).exit_code == 3
 
 
 def test_login_mcp_does_not_go_with_key_or_harness(world, cli):

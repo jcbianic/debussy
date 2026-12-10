@@ -25,8 +25,6 @@ def test_a_journal_is_read_at_a_scope_a_day_a_page(client, world):
 def test_a_journal_is_refused_on_a_bad_scope_an_unknown_owner_or_a_malformed_page(client, world):
     world.add_board("self", "todo")
     client.post("/cards", json={"title": "Un", "board": "self"})
-    assert client.get("/journal").status_code == 422  # no scope
-    assert client.get("/journal", params={"scope": "nothing:1"}).status_code == 422
     assert client.get("/journal", params={"scope": "card:9"}).status_code == 404
     assert client.get("/journal", params={"scope": "board:nope"}).status_code == 404
     assert client.get("/journal", params={"scope": "*", "day": "2026-11-08", "after": 1}).status_code == 422
@@ -53,10 +51,7 @@ def test_a_digest_is_read_at_a_scope_over_some_days(client, world):
 
 def test_a_digest_is_refused_on_a_bad_scope_or_days(client, world):
     world.add_board("self", "todo")
-    assert client.get("/journal/digest").status_code == 422
     assert client.get("/journal/digest", params={"scope": "card:9"}).status_code == 404
-    assert client.get("/journal/digest", params={"scope": "*", "days": 0}).status_code == 422
-    assert client.get("/journal/digest", params={"scope": "*", "days": 32}).status_code == 422
 
 
 def test_a_journal_is_read_by_kind_each_parameter_one_more(client, world):

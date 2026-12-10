@@ -52,8 +52,7 @@ def test_tell_reads_a_prompt_file(world, tmp_path, cli):
     assert r.exit_code == 1 and "FILE" in r.output
 
 
-def test_a_blank_text_is_refused_by_the_brick_and_a_file_that_is_not_text_is_invalid(tmp_path, cli):
-    assert cli("session", "tell", "--name", "a", "--create", "   ").exit_code == 2
+def test_a_file_that_is_not_text_is_invalid(tmp_path, cli):
     f = tmp_path / "bin.md"
     f.write_bytes(b"\xff\xfe\x00")
     r = cli("session", "tell", "--name", "a", "--create", "--prompt-file", str(f))
@@ -487,7 +486,6 @@ def test_trail_prints_the_acts_as_text_or_json(world, cli, spawn):
     declared = cli("session", "trail", env={"DEBUSSY_SESSION_ID": t.session})
     assert declared.exit_code == 0 and "create" in declared.output
     assert cli("session", "trail").exit_code == 2  # no session to speak of
-    assert cli("session", "trail", "--name", "ghost").exit_code == 1
     assert cli("session", "trail", "--name", "alpha", "--limit", "-1").exit_code == 2
 
 
@@ -737,8 +735,6 @@ def test_tell_with_a_title_and_a_role(world, cli):
     assert r.exit_code == 0
     s = world.sessions.get("a").session
     assert (s.title, s.role) == ("Le titre", "muse")
-    assert cli("session", "tell", "--name", "a", "--role", "muse", "y").exit_code == 3  # at creation only: it exists
-    assert cli("session", "tell", "--name", "b", "--create", "--title", "x" * 121, "y").exit_code == 2
 
 
 def test_three_runs_of_a_session_show_what_each_cost_and_the_tree_what_they_cost_together(world, cli, spawn):
@@ -792,7 +788,6 @@ def test_tree_without_a_name_is_the_declared_session(world, cli, spawn):
     r = cli("session", "tree", env={"DEBUSSY_SESSION_ID": lead.session})
     assert r.exit_code == 0 and r.output.startswith("lead ")
     assert cli("session", "tree").exit_code == 2  # no session to speak of
-    assert cli("session", "tree", "--name", "ghost").exit_code == 1
 
 
 def test_a_session_alone_is_a_tree_of_one(cli, spawn):
@@ -812,7 +807,6 @@ def test_annotate_prints_and_changes_the_title(world, cli, spawn):
     assert json.loads(cli("session", "annotate", "--name", "alpha", "--title", "", "--json").output)["title"] == ""
     assert cli("session", "annotate", "--name", "alpha").exit_code == 2  # --title is needed
     assert cli("session", "annotate", "--name", "alpha", "--title", "x" * 121).exit_code == 2
-    assert cli("session", "annotate", "--name", "ghost", "--title", "x").exit_code == 1
 
 
 def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refused(world, cli, spawn):

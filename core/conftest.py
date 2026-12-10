@@ -489,6 +489,104 @@ class Later:
         return getattr(self._make(), name)
 
 
+BOARDS = {
+    # a board whose type `work` is held by `card-handler`: build, then done (success)
+    "build": """[board]
+name = "Travail"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "done"
+end = "success"
+""",
+    # a board whose type `idea` is held by `card-handler`: framing, then done (success) or closed (failure)
+    "idea": """[board]
+name = "Produit"
+
+[[types]]
+id = "idea"
+label = "Idée"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "closed"
+end = "failure"
+""",
+    # the same, `done` waiting for the children of the card to end
+    "parent": """[board]
+name = "Produit"
+
+[[types]]
+id = "idea"
+label = "Idée"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+when = { children = "ended" }
+
+[[states]]
+id = "closed"
+end = "failure"
+""",
+    # a type `work` held by `card-handler`, framing and nothing else: the caller adds the artifacts it needs in `extra`
+    "bare": """[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+""",
+    # the same, framing then done (success)
+    "work": """[board]
+name = "Auto"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+""",
+    # two states, the first free to leave for the second, a steward, and no type: the caller adds the types it needs in `extra`
+    "two": """[board]
+name = "Deux"
+steward = "ravel"
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "done"
+from = ["todo"]
+""",
+}
+
+
 class World:
     """The bricks on one `:memory:` ledger and a FakeAgent, with a clock and ids a test can read: `world.sessions`, `world.assignments`, `world.boards` (their
     files in `world.folder`, the instance's `boards/`), `world.cards`, `world.host` (the machine it reads is `world.machine`), and `world.debussy` for the CLI and the gateway (`world.debussy_for(settings)` for an instance; `published` and `upstream_down` play
@@ -999,6 +1097,14 @@ class World:
         first is where its cards are born."""
         text = f'[board]\nname = "{name or id}"\n' + "".join(f'[[states]]\nid = "{s}"\n' for s in states)
         return self.define(id, text + '[[types]]\nid = "card"\nlabel = "Carte"\n')
+
+    def board(self, kind, id=None, *, keys="", extra=""):
+        """The catalogue's board `kind` (`BOARDS`), defined as `id` (`kind` by default). `keys` are lines added to its `[board]` table and `extra`
+        tables added at its end: the caller never has to know that a table's keys come before any other table."""
+        text = BOARDS[kind]
+        cut = text.index("[[")  # the `[board]` table ends where the first other table begins
+        keys = keys + "\n" if keys and not keys.endswith("\n") else keys
+        return self.define(id or kind, text[:cut] + keys + text[cut:] + extra)
 
     @property
     def store(self):

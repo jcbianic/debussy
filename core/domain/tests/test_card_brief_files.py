@@ -10,25 +10,13 @@ from debussy.session import Attachment
 
 FILES_MAX, FILE_MAX = 5, 25 * 1024 * 1024  # Session's bounds, by text
 
-BOARD = """
-[board]
-name = "Fichiers"
-
-[[types]]
-id = "work"
-label = "Travail"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-"""
 
 PNG = b"\x89PNG\r\n\x1a\nfake"
 
 
 @pytest.fixture
 def board(world):
-    world.define("f", BOARD)
+    world.board("bare", "f")
     return world
 
 

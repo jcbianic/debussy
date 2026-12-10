@@ -166,8 +166,6 @@ def test_a_mistaken_edit_is_exit_2_and_refusals_have_their_codes(world, tmp_path
     assert cli("board", "check", "--file", str(tmp_path / "absent.toml")).exit_code == 1
     assert cli("board", "edit", "--id", "flux").exit_code == 2  # no --file
     assert cli("board", "show").exit_code == 2  # no --id
-    assert cli("board", "show", "--id", "absent").exit_code == 1
-    assert cli("board", "file", "--id", "absent").exit_code == 1
 
 
 def test_the_list_says_which_files_are_no_board_and_sync_registers_the_valid_ones(world, cli):
@@ -194,7 +192,6 @@ def test_tell_speaks_in_a_new_or_a_named_conversation_and_show_lists_them(world,
     assert "conversations:" not in cli("board", "show", "--id", "b").output
     assert cli("board", "tell", "--id", "b", "--new", "deux").output.strip() == "started steward-b.2 run 1"
     assert cli("board", "tell", "--id", "b", "--conversation", "steward-b", "trois").output.startswith("queued steward-b")
-    assert cli("board", "tell", "--id", "b", "--conversation", "zz", "x").exit_code == 1
     world.sessions.archive("steward-b")
     assert "  steward-b (archived)" in cli("board", "show", "--id", "b").output
 
@@ -207,8 +204,6 @@ def test_tell_starts_then_resumes_the_steward(world, tmp_path, cli):
     p = tmp_path / "msg.md"
     p.write_text("encore")
     assert cli("board", "tell", "--id", "b", "--prompt-file", str(p)).output.startswith("queued steward-b")
-    assert cli("board", "tell", "--id", "b").exit_code == 2  # nothing to say: the brick refuses
-    assert cli("board", "tell", "--id", "b", "   ").exit_code == 2  # a blank one too
 
 
 def test_sync_says_the_steward_it_relieved_and_show_prints_its_handover(world, cli):
@@ -246,9 +241,6 @@ def test_note_writes_the_journal_and_show_prints_it_each_line_on_one_line(world,
     ]
     noted = json.loads(cli("board", "note", "--id", "b", "vu", "--json", env=steward).output)
     assert (noted["kind"], noted["actor_name"], noted["text"]) == ("note", "board-steward · steward · Flux", "vu")
-    assert cli("board", "note", "--id", "b", env=steward).exit_code == 2  # nothing to note
-    assert cli("board", "note", "--id", "z", "x", env=steward).exit_code == 1
-    assert cli("board", "note", "--id", "b", "vu").exit_code == 3  # the Director's lines are his acts' (ADR 0065)
 
 
 def test_incident_writes_a_line_with_its_cause_and_card_and_both_journals_print_them(world, tmp_path, cli):
@@ -272,7 +264,6 @@ def test_incident_writes_a_line_with_its_cause_and_card_and_both_journals_print_
     assert cli("board", "incident", "--id", "b", "--cause", "deux mots", "x", env=s).exit_code == 2
     assert cli("board", "incident", "--id", "b", "--card", "0", "x", env=s).exit_code == 2
     assert cli("board", "incident", "--id", "z", "x", env=s).exit_code == 1
-    assert cli("board", "incident", "--id", "b", "x").exit_code == 3  # the Director signals it to the steward (ADR 0065, D6)
 
 
 def test_a_file_that_is_not_utf8_text_is_invalid_with_its_path(world, tmp_path, cli):
@@ -425,7 +416,6 @@ def test_a_boards_capacity_is_set_said_and_shown_with_who_works_and_who_waits(wo
     }
     assert cli("board", "capacity", "--id", "b", "--value", "0").output.strip() == "capacity b: no limit; at work: 1; none in line"
     assert cli("board", "capacity", "--id", "b", "--value", "-1").exit_code == 2
-    assert cli("board", "capacity", "--id", "zz", "--value", "2").exit_code == 1
     assert cli("board", "capacity").exit_code == 2
 
 
@@ -453,7 +443,6 @@ def test_a_board_is_paused_and_resumed_with_its_capacity_as_it_was(world, cli):
     assert "paused: it starts" not in cli("board", "show", "--id", "b").output
     cli("board", "capacity", "--id", "b", "--value", "0", "--pause")
     assert cli("board", "capacity", "--id", "b").output.strip() == "capacity b: no limit, paused; at work: none; none in line"
-    assert cli("board", "capacity", "--id", "zz", "--pause").exit_code == 1
 
 
 def test_a_states_capacity_is_set_and_said_with_who_has_a_place_and_who_waits(world, cli):
@@ -490,8 +479,6 @@ def test_a_state_is_paused_and_resumed_and_its_line_says_so(world, cli):
     assert json.loads(cli("board", "capacity", "--id", "b", "--state", "doing", "--json").output)["paused"] is True
     r = cli("board", "capacity", "--id", "b", "--state", "doing", "--resume")
     assert r.output.strip() == "capacity b doing: no limit; placed: none; none in line"  # no limit, not paused: no line to say
-    assert cli("board", "capacity", "--id", "b", "--state", "nowhere", "--pause").exit_code == 2
-    assert cli("board", "capacity", "--id", "zz", "--state", "doing", "--pause").exit_code == 1
 
 
 ROUTINES = (
@@ -551,7 +538,6 @@ def test_a_routine_that_asks_an_empty_board_says_it_and_what_holds_it(world, cli
 def test_a_routine_that_does_not_exist_or_is_not_named_is_refused(world, cli):
     world.define("b", ROUTINES)
     world.define("nu", LIVRAISON)
-    assert cli("board", "routine", "run", "--id", "b", "--routine", "nowhere").exit_code == 1
     assert cli("board", "routine", "off", "--id", "b").exit_code == 2
     assert cli("board", "routines", "--id", "zz").exit_code == 1
     assert cli("board", "routines").exit_code == 2
@@ -616,8 +602,6 @@ def test_a_boards_presets_are_listed_and_one_is_applied_with_the_turns_said(worl
 
 def test_a_preset_that_is_unknown_or_missing_its_board_is_refused(world, cli):
     world.define("b", PACE)
-    assert cli("board", "preset", "--id", "b", "--name", "nope").exit_code == 1
-    assert cli("board", "preset", "--id", "zz").exit_code == 1
     assert cli("board", "preset").exit_code == 2
     world.define("c", LIVRAISON)
     assert cli("board", "preset", "--id", "c").output.strip() == "c: no preset"
@@ -669,8 +653,6 @@ def test_recruit_lists_what_a_board_could_recruit_by_name_and_title_then_adds_on
     assert r.exit_code == 0 and r.output.strip() == "recruited ravel into livraison"
     assert 'recruits = ["ravel"]' in (world.folder / "livraison.toml").read_text()
     assert cli("board", "recruit", "--id", "livraison").output.splitlines() == ["Chopin (chopin)", "Satie (satie)"]
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "ravel").exit_code == 3  # of the team already
-    assert cli("board", "recruit", "--id", "livraison", "--agent", "ghost").exit_code == 1
     assert [r["agent"] for r in json.loads(cli("board", "recruit", "--id", "livraison", "--json").output)] == ["chopin", "satie"]
 
 

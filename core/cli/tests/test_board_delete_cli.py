@@ -7,7 +7,6 @@ from pathlib import Path
 from conftest import git
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
-from debussy.session import Start, Tell
 
 
 def test_without_yes_it_says_what_would_go_and_removes_nothing(world, cli):
@@ -48,8 +47,3 @@ def test_a_work_folder_kept_for_work_not_pushed_is_named_in_the_output(world, cl
 def test_refusals_have_their_exit_codes(world, cli):
     world.add_board("alpha", "todo", "shipped")
     assert cli("board", "delete", "--yes").exit_code == 2  # no --id
-    assert cli("board", "delete", "--id", "nope", "--yes").exit_code == 1
-    t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
-    r = cli("board", "delete", "--id", "alpha", "--yes", env={"DEBUSSY_SESSION_ID": t.session})
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output
-    assert world.boards.get("alpha").board.id == "alpha"

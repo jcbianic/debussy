@@ -13,14 +13,7 @@ from debussy.card.model import Reply
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
-BOARD = """
-[board]
-name = "Cadrage"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
+ARTIFACTS = """
 [[types.artifacts]]
 id = "plan"
 label = "Le DAG"
@@ -40,9 +33,6 @@ form = "link"
 id = "screens"
 label = "Captures"
 form = "captures"
-
-[[states]]
-id = "framing"
 """
 
 Q = "[[nodes.questions]]\nid = '{}'\ntext = '{}'\ncontext = 'Ce qui est demandé.'\noptions = [{{id='x',label='X'}},{{id='y',label='Y'}}]\n"
@@ -65,7 +55,7 @@ def kind_of(fn):
 
 @pytest.fixture
 def auto(world):
-    world.define("cadrage", BOARD)
+    world.board("bare", "cadrage", extra=ARTIFACTS)
     world.cards.create(NewCard(title="Le DAG", board="cadrage"))
     return world
 

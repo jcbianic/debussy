@@ -4,11 +4,10 @@ and renaming changes the name alone. The board and the agent are named by the vi
 import pytest
 from pydantic import BaseModel
 
-from conftest import write_agent
+from conftest import BOARDS, write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard
 
-TWO = '[board]\nname = "Deux"\nsteward = "ravel"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n'
 CARD = '[[types]]\nid = "carte"\nhandler = "lucie"\n[watch]\nsteward = "faure"\nstalled = "30m"\n'
 
 
@@ -34,10 +33,10 @@ def test_an_agent_with_no_cast_line_is_named_by_its_id(world):
 
 
 def test_a_card_names_its_board_and_renaming_the_board_changes_the_name_alone(world):
-    world.define("b", TWO + '[[types]]\nid = "carte"\n')
+    world.board("two", "b", extra='[[types]]\nid = "carte"\n')
     world.cards.create(NewCard(title="T", board="b"))
     assert [(c.board, c.board_name) for c in world.cards.list().cards] == [("b", "Deux")]
-    world.define("b", (TWO + '[[types]]\nid = "carte"\n').replace("Deux", "Trois"))
+    world.define("b", (BOARDS["two"] + '[[types]]\nid = "carte"\n').replace("Deux", "Trois"))
     card = world.cards.get("1")
     assert (card.card.board, card.card.board_name, card.board_name) == ("b", "Trois", "Trois")
     assert world.cards.create(NewCard(title="Libre")).board_name == ""
@@ -46,7 +45,7 @@ def test_a_card_names_its_board_and_renaming_the_board_changes_the_name_alone(wo
 def test_the_holders_of_a_post_are_named(world):
     persona(world, "ravel", "Ravel")
     persona(world, "faure", "Fauré")
-    world.define("b", TWO + CARD)
+    world.board("two", "b", extra=CARD)
     b = world.boards.get("b").board
     assert (b.steward.agent, b.steward.agent_name) == ("ravel", "Ravel")
     assert (b.watch.steward.agent, b.watch.steward.agent_name) == ("faure", "Fauré")
@@ -70,7 +69,7 @@ def test_every_view_a_listing_of_boards_or_agents_shows_carries_the_name_beside_
 
 def test_a_card_and_a_board_name_their_assignments_in_list_get_and_the_agents_page_and_renaming_changes_the_name_alone(world):
     persona(world, "lead", "Lena")
-    world.define("b", TWO + '[[types]]\nid = "carte"\n')
+    world.board("two", "b", extra='[[types]]\nid = "carte"\n')
     world.cards.create(NewCard(title="Première", board="b"))
     world.assignments.tell(AssignmentTell(name="on-card", text="x", birth=Birth(role="lead", owner="card:1")))
     world.assignments.tell(AssignmentTell(name="on-board", text="x", birth=Birth(role="lead", owner="board:b")))

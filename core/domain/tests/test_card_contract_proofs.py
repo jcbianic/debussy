@@ -10,14 +10,7 @@ from debussy.card import measure as ms
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
 
-BOARD = """
-[board]
-name = "Auto"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
+ARTIFACTS = """
 [[types.artifacts]]
 id = "framing"
 label = "Cadrage"
@@ -37,14 +30,6 @@ id = "screens"
 label = "Les écrans"
 form = "captures"
 axes = { x = ["y", "z"] }
-
-[[states]]
-id = "framing"
-label = "Cadrage"
-
-[[states]]
-id = "done"
-end = "success"
 """
 
 HANDLER = Caller("session", "id-0001")
@@ -53,7 +38,7 @@ FRAMED = "## Critères d'acceptation\n\n- [C1: test] un\n- [C2: capture] deux\n-
 
 @pytest.fixture
 def framed(world, tmp_path):
-    world.define("self", BOARD)
+    world.board("work", "self", extra=ARTIFACTS)
     world.cards.create(NewCard(title="Le tri", board="self", type="work"))
     f = tmp_path / "cadrage.md"
     f.write_text(FRAMED)

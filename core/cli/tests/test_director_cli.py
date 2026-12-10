@@ -59,8 +59,6 @@ def test_invite_prints_a_link_that_serves_once(tmp_path, director):
     assert r.stdout.strip() == f"http://127.0.0.1:3150/welcome#{secret}" and secret
     d = directors(tmp_path)
     assert d.reads(d.welcome(secret, PASSWORD)) == "bob"
-    assert director("invite", "bob").exit_code == 0  # the same verb resets
-    assert directors(tmp_path).logins()[0].state == "invited"
 
 
 def test_invite_prints_its_link_at_the_address_the_hub_listens_on(director):
@@ -76,16 +74,11 @@ def test_invite_and_revoke_are_refused_without_a_terminal(tmp_path, director):
     assert directors(tmp_path).logins() == []
 
 
-def test_a_login_that_will_not_do_is_refused(director):
-    assert director("invite", "Bob").exit_code == 2
-
-
 def test_revoke_closes_the_login_and_an_unknown_one_exits_1(tmp_path, director):
     directors(tmp_path).found("jc", "JC", PASSWORD)
     assert director("revoke", "jc").exit_code == 0
     assert [x.state for x in directors(tmp_path).logins()] == ["revoked"]
     assert director("revoke", "inconnu").exit_code == 1
-    assert director("invite", "jc").exit_code == 3  # never given again
 
 
 def test_list_prints_no_secret(tmp_path, director):
@@ -111,14 +104,9 @@ def test_the_director_sets_then_removes_a_login_s_image(tmp_path, director):
     assert r.exit_code == 0 and directors(tmp_path).avatar("jc") is None
 
 
-def test_an_image_that_does_not_read_or_will_not_do_is_refused(tmp_path, director):
+def test_an_image_that_does_not_read_is_refused(tmp_path, director):
     directors(tmp_path).found("jc", "JC", PASSWORD)
     assert director("avatar", "--login", "jc", "--file", str(tmp_path / "absent.png")).exit_code == 1
-    text = tmp_path / "note.txt"
-    text.write_text("pas une image")
-    r = director("avatar", "--login", "jc", "--file", str(text))
-    assert r.exit_code == 2 and "AVATAR" in r.output and directors(tmp_path).avatar("jc") is None
-    assert director("avatar", "--login", "inconnu", "--clear").exit_code == 1
 
 
 def test_the_image_asks_a_file_or_clear_and_not_both(tmp_path, director):

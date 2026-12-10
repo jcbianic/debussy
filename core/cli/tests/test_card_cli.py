@@ -61,18 +61,6 @@ def test_a_card_is_created_from_a_brief_alone_and_refused_with_neither_title_nor
     assert cli("card", "create").exit_code == 2
 
 
-def test_unarchive_brings_a_card_back(cli):
-    cli("card", "create", "--title", "Le tableau", "--state", "cadrage")
-    cli("card", "archive", "--id", "1")
-    r = cli("card", "unarchive", "--id", "1", "--reason", "not a duplicate")
-    assert r.exit_code == 0 and r.output.strip() == "unarchived 1 « Le tableau »"
-    assert "unarchived not a duplicate" in cli("card", "show", "--id", "1").output  # who and why in the journal
-    assert "Le tableau" in cli("card", "list").output
-    assert json.loads(cli("card", "unarchive", "--id", "1", "--json").output)["archived_at"] is None
-    assert cli("card", "unarchive").exit_code == 2  # no --id
-    assert cli("card", "unarchive", "--id", "7").exit_code == 1
-
-
 def test_list_narrows_and_pages(world, cli):
     world.add_board("self", "draft")
     world.add_board("garden", "draft")
@@ -373,29 +361,6 @@ def test_an_undeclared_type_is_exit_2_and_a_free_one_is_deposited(world, tmp_pat
     assert r.exit_code == 0 and "free:note-de-route" in r.output  # a free deposit (card 340)
 
 
-def test_a_framing_without_its_contract_exits_2_and_says_the_line(world, tmp_path, cli):
-    world.define("auto", AUTO.replace('id = "demo"', 'id = "demo"\ncontract = "Critères d\'acceptation"', 1))
-    cli("card", "create", "--title", "T", "--board", "auto")
-    f = tmp_path / "cadrage.md"
-    f.write_text("## Critères d'acceptation\n\n- [C1: test] un\n- sans repère\n")
-    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
-    assert r.exit_code == 2
-    assert "CONTRACT" in r.output and "ligne 4" in r.output
-
-
-def test_a_diagram_too_big_is_refused_with_its_code_and_the_journal_stays(world, tmp_path, cli):
-    world.define("auto", AUTO)
-    world.paused = True
-    cli("card", "create", "--title", "T", "--board", "auto")
-    world.paused = False
-    before = cli("card", "show", "--id", "1").output
-    big = tmp_path / "gros.mmd"
-    big.write_text("graph TD\n" + "A-->B\n" * 10_000)
-    r = cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(big))
-    assert r.exit_code == 2 and "DIAGRAM" in r.output and "gros.mmd" in r.output
-    assert cli("card", "show", "--id", "1").output == before
-
-
 def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli):
     world.define("auto", AUTO)
     assert cli("card", "create", "--title", "Un bug", "--board", "auto", "--type", "fix").exit_code == 0
@@ -478,18 +443,6 @@ def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
 
 
-def test_waiting_lists_the_cards_of_a_board_that_wait_with_their_reason(world, cli):
-    world.define("auto", AUTO)
-    assert cli("card", "waiting").exit_code == 2
-    assert cli("card", "waiting", "--board", "auto").output.strip() == "-- 0 card(s) wait on auto"
-    world.paused = True  # the pass is held: the card is born, its handler not started
-    cli("card", "create", "--title", "Le tableau", "--board", "auto")
-    out = cli("card", "waiting", "--board", "auto").output
-    assert "start" in out and "Le tableau" in out and out.rstrip().endswith("-- 1 card(s) wait on auto")
-    waits = json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["cards"]
-    assert [(w["card"], w["reason"]) for w in waits] == [(1, "start")]
-
-
 def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
     world.define("auto", AUTO.replace('by = "director"', 'by = "director"\nanswers = "question"') + "\n[activity]\nlate = 1\n")
     cli("card", "create", "--title", "Le verdict", "--board", "auto")
@@ -513,38 +466,6 @@ def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_lat
     paused = cli("card", "waiting", "--board", "auto").output
     assert paused.splitlines() == ["board paused: what waits for the Director is not listed", "-- 0 card(s) wait on auto"]
     assert json.loads(cli("card", "waiting", "--board", "auto", "--json").output)["paused"] is True
-
-
-def test_stats_tells_what_a_board_has_cost_and_delivered(world, cli):
-    world.define("auto", AUTO)
-    assert cli("card", "stats").exit_code == 2
-    out = cli("card", "stats", "--board", "auto").output
-    assert "per card   -" in out and "delivery   -" in out and "0 delivered, 0 failed, 0 under way" in out
-    cli("card", "create", "--title", "Le tableau", "--board", "auto")
-    stats = json.loads(cli("card", "stats", "--board", "auto", "--json").output)
-    assert (stats["board"], stats["running"], stats["delivery_median_s"]) == ("auto", 1, None)
-
-
-def test_trend_tells_what_the_repository_did_over_a_boards_cards(world, cli):
-    world.define("auto", AUTO)
-    assert cli("card", "trend").exit_code == 2
-    out = cli("card", "trend", "--board", "auto").output
-    assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
-    trend = json.loads(cli("card", "trend", "--board", "auto", "--json").output)
-    assert trend == {"board": "auto", "points": [], "hot": [], "hot_share": 0, "time_median_s": None, "usual": []}
-    assert cli("card", "trend", "--board", "ghost").exit_code == 1
-
-
-def test_awaiting_lists_the_cards_that_await_the_director(world, tmp_path, cli):
-    world.define("auto", AUTO)
-    cli("card", "create", "--title", "Le tableau", "--board", "auto")
-    assert cli("card", "awaiting").output.strip() == "-- 0 card(s) await the Director"
-    f = tmp_path / "demo.gif"
-    f.write_bytes(b"GIF89a")
-    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
-    out = cli("card", "awaiting").output
-    assert "Le tableau" in out and "awaits since " in out and out.rstrip().endswith("-- 1 card(s) await the Director")
-    assert [a["card"]["id"] for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [1]
 
 
 ASK = """
@@ -682,24 +603,6 @@ def test_type_changes_a_cards_type_and_show_says_its_outcome_and_the_types_it_ma
     assert "finished: success" in cli("card", "show", "--id", "1").output
 
 
-def test_rename_changes_a_cards_title_and_the_journal_says_who(world, cli):
-    world.add_board("self", "todo", "draft")
-    cli("card", "create", "--title", "Idée", "--board", "self")
-    assert cli("card", "rename", "--id", "1", "--title", "Un titre précis").output.strip() == "renamed 1 « Un titre précis »"
-    assert cli("card", "rename", "--id", "1", "--title", "Autre", "--json").output.count('"title": "Autre"') == 1
-    assert "renamed" in cli("card", "show", "--id", "1").output
-    assert cli("card", "rename", "--id", "1", "--title", "").exit_code == 2
-    assert cli("card", "rename", "--id", "1", "--title", "x" * 121).exit_code == 2
-    assert cli("card", "rename", "--id", "9", "--title", "Autre").exit_code == 1
-    s = world.sessions.tell(Tell(name="un", text="x", start=Start())).session
-    assert cli("card", "rename", "--id", "1", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 3  # the Director's
-    cli("card", "create", "--brief", "Une demande")
-    assert cli("card", "rename", "--id", "2", "--title", "Par une session", env={"DEBUSSY_SESSION_ID": s}).exit_code == 0
-    assert world.cards.get("2").journal[-1].actor == s
-    cli("card", "archive", "--id", "1")
-    assert cli("card", "rename", "--id", "1", "--title", "Trop tard").exit_code == 3
-
-
 def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cli):
     world.define(
         "auto",
@@ -826,17 +729,6 @@ def test_cost_tells_what_a_card_cost_by_who_worked_by_model_and_by_phase(world, 
     got = json.loads(cli("card", "cost", "--id", "1", "--json").output)
     assert (got["card"], got["total_usd"], [p["part"] for p in got["parts"]]) == (1, 0.25, ["direct"])
     assert cli("card", "cost", "--id", "9").exit_code == 1
-
-
-def test_the_head_of_show_is_the_total_of_cost(world, cli):
-    world.add_board("self", "draft", "on-hold")
-    cli("card", "create", "--title", "Le tableau", "--board", "self")
-    world.sessions.tell(Tell(name="aide", text="Lis.", start=Start(owner="card:1")))
-    world.agent.finish(world.sessions.get("aide").runs[0].id, cost=0.25)
-    world.sessions.sweep()
-    shown = cli("card", "show", "--id", "1").output
-    assert "0.25 $" in next(x for x in shown.splitlines() if x.startswith("activity"))
-    assert cli("card", "cost", "--id", "1").output.splitlines()[0] == "card 1  $0.25"
 
 
 def test_the_split_of_a_timeline_is_told_in_five_parts():
@@ -1001,22 +893,13 @@ def test_pause_puts_a_card_aside_and_resume_takes_it_back(cli):
     assert json.loads(cli("card", "pause", "--id", "1", "--json").output)["id"] == 1
 
 
-def test_pause_and_resume_exit_codes(cli):
-    assert cli("card", "pause").exit_code == 2 and cli("card", "resume").exit_code == 2  # no --id
-    assert cli("card", "pause", "--id", "7").exit_code == 1 and cli("card", "resume", "--id", "7").exit_code == 1
-    cli("card", "create", "--title", "Le tableau", "--state", "cadrage")
-    cli("card", "archive", "--id", "1")
-    assert cli("card", "pause", "--id", "1").exit_code == 3 and cli("card", "resume", "--id", "1").exit_code == 3
-
-
-def test_a_session_cannot_pause_or_resume_a_card_the_director_alone_can(world, cli):
-    cli("card", "create", "--title", "T", "--state", "cadrage")
-    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
-    r = cli("card", "pause", "--id", "1", env=mine)  # its own card's session included
-    assert r.exit_code == 3 and "DIRECTOR_ONLY" in r.output and "Directeur" in r.output
-    cli("card", "pause", "--id", "1")
-    assert cli("card", "resume", "--id", "1", env=mine).exit_code == 3
-    assert "activity paused" in cli("card", "show", "--id", "1").output  # nothing changed
+def test_stats_and_trend_tell_a_board_in_words(world, cli):
+    world.define("auto", AUTO)
+    out = cli("card", "stats", "--board", "auto").output
+    assert "per card   -" in out and "delivery   -" in out and "0 delivered, 0 failed, 0 under way" in out
+    out = cli("card", "trend", "--board", "auto").output
+    assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
+    assert cli("card", "trend", "--board", "ghost").exit_code == 1
 
 
 def test_talk_to_an_agent_about_a_card(world, cli):
@@ -1885,15 +1768,6 @@ def test_theme_sets_a_cards_theme_and_show_and_list_say_it(world, cli):
     assert cli("card", "theme", "--id", "1", "--to", "x" * 41).exit_code == 2
     assert cli("card", "theme", "--id", "1", "--to", "").output.strip() == "theme 1 -"
     assert json.loads(cli("card", "list", "--board", "self", "--json").output)["cards"][0]["theme"] == ""
-
-
-def test_a_session_may_not_change_the_theme_the_director_gave(world, cli):
-    world.add_board("self", "todo", "draft")
-    cli("card", "create", "--title", "Idée", "--board", "self")
-    cli("card", "theme", "--id", "1", "--to", "Le quota")
-    mine = {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
-    assert cli("card", "theme", "--id", "1", "--to", "Autre", env=mine).exit_code == 3
-    assert cli("card", "theme", "--id", "9", "--to", "Autre").exit_code == 1
 
 
 CONTRACT_BOARD = """

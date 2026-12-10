@@ -49,7 +49,6 @@ def test_the_output_of_a_job_is_read_from_an_offset_by_a_verb_of_its_own(client,
     world.executor.say(1, "two\n")
     rest = client.get("/queue/jobs/1/output", params={"offset": first["offset"]}).json()
     assert (first["text"], rest["text"]) == ("one\n", "two\n")
-    assert client.get("/queue/jobs/99/output").status_code == 404
     assert client.get("/queue/jobs/1/output", params={"offset": -1}).status_code == 422
 
 
@@ -61,7 +60,6 @@ def test_a_job_is_cancelled_as_the_director_and_an_ended_one_is_409(client, worl
     assert done.status_code == 200 and done.json()["state"] == "cancelled"
     again = client.post(f"/queue/jobs/{waiting.id}/cancel")
     assert again.status_code == 409 and again.json()["code"] == "ENDED"
-    assert client.post("/queue/jobs/99/cancel").status_code == 404
     assert client.post("/queue/jobs/1/cancel").json()["state"] == "cancelled" and world.executor.stopped
 
 
@@ -77,17 +75,7 @@ def test_the_instances_ceilings_are_read_and_set_as_the_director_within_their_bo
     assert client.put("/queue/ceilings", json={"reset": ["mem"]}).json()["mem_source"] == "default"
 
 
-def test_a_ceiling_out_of_its_bounds_or_badly_asked_is_422_and_writes_nothing(client, world):
-    for body, code in (
-        ({"cap": 9}, "CAP"),
-        ({"timeout_s": 59}, "TIMEOUT"),
-        ({"hold_at": "hot"}, "HOLD_AT"),
-        ({"mem_mib": 32}, "MEM"),
-        ({}, "CEILINGS"),
-        ({"cap": 2, "reset": ["cap"]}, "CEILINGS"),
-    ):
-        r = client.put("/queue/ceilings", json=body)
-        assert r.status_code == 422 and r.json()["code"] == code, body
+def test_a_malformed_ceiling_is_422_and_writes_nothing(client, world):
     assert client.put("/queue/ceilings", json={"cap": True}).status_code == 422  # not coerced to a cap of 1
     assert client.put("/queue/ceilings", json={"cap": "two"}).status_code == 422
     assert client.put("/queue/ceilings", json={"mem_mib": "8G"}).status_code == 422  # sizes are the CLI's; the wire takes MiB

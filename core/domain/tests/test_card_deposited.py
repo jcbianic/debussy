@@ -10,14 +10,7 @@ from debussy.card import NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
 
-BOARD = """
-[board]
-name = "Relecture"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
+ARTIFACTS = """
 [[types.artifacts]]
 id = "plan"
 label = "Le plan"
@@ -35,9 +28,6 @@ form = "link"
 id = "screens"
 label = "Captures"
 form = "captures"
-
-[[states]]
-id = "framing"
 """
 
 HANDLER = Caller("session", "id-0001")
@@ -51,7 +41,7 @@ def kind_of(fn):
 
 @pytest.fixture
 def auto(world):
-    world.define("relecture", BOARD)
+    world.board("bare", "relecture", extra=ARTIFACTS)
     world.cards.create(NewCard(title="Le plan", board="relecture"))
     return world
 

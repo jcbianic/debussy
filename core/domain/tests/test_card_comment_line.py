@@ -9,14 +9,7 @@ from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
-BOARD = """
-[board]
-name = "Auto"
-
-[[types]]
-id = "work"
-handler = "card-handler"
-
+ARTIFACTS = """
 [[types.artifacts]]
 id = "notes"
 label = "Les notes"
@@ -46,15 +39,6 @@ id = "screens"
 label = "Les écrans"
 form = "captures"
 axes = { device = ["mobile"] }
-
-[[states]]
-id = "framing"
-label = "Cadrage"
-
-[[states]]
-id = "done"
-end = "success"
-
 """
 
 TEXT = "premier\nsecond\n\ntroisième\n"
@@ -69,7 +53,7 @@ def kind_of(fn):
 
 @pytest.fixture
 def card(world, tmp_path):
-    world.define("self", BOARD)
+    world.board("work", "self", extra=ARTIFACTS)
     world.cards.create(NewCard(title="Le tri", board="self"))  # its handler, id-0001
     f = tmp_path / "notes.md"
     f.write_text(TEXT)
@@ -190,7 +174,7 @@ def test_a_mark_on_a_line_adds_no_note_on_adjust_and_a_capture_adds_it_once(card
 
 
 def test_a_line_on_a_capture_is_refused(world, tmp_path):
-    world.define("self", BOARD)
+    world.board("work", "self", extra=ARTIFACTS)
     world.cards.create(NewCard(title="Le tri", board="self"))
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text("[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nconfig = 'device=mobile'\n")

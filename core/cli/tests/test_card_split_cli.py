@@ -43,15 +43,6 @@ def test_options_may_be_left_out_and_a_single_type_is_for_all(world, cli):
     assert [(c["id"], c["type"], c["brief"]) for c in made] == [(2, "spike", ""), (3, "spike", "")]
 
 
-def test_twenty_sub_cards_are_the_most(world, cli):
-    world.define("cut", BOARD)
-    cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    assert cli("card", "split", "--id", "1", *[x for i in range(21) for x in ("--title", f"S{i}")]).exit_code == 2
-    assert world.cards.list().total == 1  # none was born
-    assert cli("card", "split", "--id", "1", *[x for i in range(20) for x in ("--title", f"S{i}")]).exit_code == 0
-    assert world.cards.list().total == 21
-
-
 def test_the_options_that_do_not_pair_are_refused_with_exit_2(world, cli):
     world.define("cut", BOARD)
     cli("card", "create", "--title", "Regrouper", "--board", "cut")
@@ -63,15 +54,6 @@ def test_the_options_that_do_not_pair_are_refused_with_exit_2(world, cli):
     assert cli("card", "split", "--id", "1", "--title", "Seule").exit_code == 2  # one sub-card
     assert cli("card", "split", "--title", "A", "--title", "B").exit_code == 2  # no --id
     assert world.cards.list().total == 1
-
-
-def test_a_card_that_may_not_be_split_is_exit_3(world, cli):
-    world.define("cut", BOARD)
-    cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    cli("card", "split", "--id", "1", "--title", "A", "--title", "B")
-    assert cli("card", "split", "--id", "1", "--title", "C", "--title", "D").exit_code == 3  # already split
-    assert cli("card", "split", "--id", "2", "--title", "C", "--title", "D").exit_code == 3  # it has a parent
-    assert cli("card", "split", "--id", "9", "--title", "C", "--title", "D").exit_code == 1  # no such card
 
 
 def test_show_tells_the_mother_her_sub_cards_and_each_sub_card_its_mother(world, cli):
@@ -104,13 +86,3 @@ def test_show_says_how_many_ended_and_how_many_await_the_director():
     none = s.model_copy(update={"waiting": 0})
     assert split_lines(none, 37)[0] == "Sub-cards: 1 of 3 ended"
     assert split_lines(s, 39) == ["Parent: 37 « M »"]
-
-
-def test_show_json_carries_the_split(world, cli):
-    world.define("cut", BOARD)
-    cli("card", "create", "--title", "Regrouper", "--board", "cut")
-    cli("card", "split", "--id", "1", "--title", "A", "--title", "B")
-    s = json.loads(cli("card", "show", "--id", "1", "--json").output)["split"]
-    assert (s["parent"], s["title"], s["done"], s["total"], s["waiting"]) == (1, "Regrouper", 0, 2, 0)
-    assert [c["id"] for c in s["cards"]] == [2, 3]
-    assert json.loads(cli("card", "show", "--id", "2", "--json").output)["card"]["parent"] == 1

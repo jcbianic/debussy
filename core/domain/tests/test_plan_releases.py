@@ -10,27 +10,6 @@ from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewFeature, NewIdea, NewRelease, PlanChange
 
-BOARD = """
-[board]
-name = "Produit"
-
-[[types]]
-id = "idea"
-label = "Idée"
-handler = "card-handler"
-
-[[states]]
-id = "framing"
-
-[[states]]
-id = "done"
-end = "success"
-
-[[states]]
-id = "closed"
-end = "failure"
-"""
-
 SESSION = Caller("session", "s1")
 HORIZONS = Cut(columns="horizon", rows="none", scope="all")
 BY_RELEASE = Cut(columns="release", rows="none", scope="all")
@@ -38,7 +17,7 @@ BY_RELEASE = Cut(columns="release", rows="none", scope="all")
 
 @pytest.fixture
 def w(world):
-    world.define("p", BOARD)
+    world.board("idea", "p")
     return world
 
 
