@@ -353,6 +353,39 @@ class ArmableIssue(View):
     card: int | None = None
 
 
+class ArmablePull(View):
+    """A pull request of a board's repository as GitHub told it when it was read, and what arming it would meet: `ref` (`owner/name#42`) is what
+    a card armed from it keeps; `card`, the card that arms it (`refusal` ARMED) or holds it by its `pr` artifact (HELD); `refusal`, the code
+    that says why it may not be armed (FORK, CLOSED, MERGED, HEAD, ARMED, HELD; empty: it may; a draft may), `why` its words. `last_type`:
+    the type of the last card armed from a pull request on this board, empty when none (what a person is offered first)."""
+
+    ref: str
+    number: int
+    title: str
+    url: str = ""
+    body: str = ""
+    state: str = "open"
+    head: str = ""
+    base: str = ""
+    author: str = ""
+    draft: bool = False
+    card: int | None = None
+    refusal: str = ""
+    why: str = ""
+    last_type: str = ""
+
+
+class ArmablePulls(View):
+    """The pull requests of one of a board's pull groups, read on GitHub now in the board's repository, the newest first, each with the card
+    that arms or holds it: what a card is armed from, as `ArmableIssues` are. `last_type`: see `ArmablePull`."""
+
+    board: str
+    group: IssueGroupView
+    repository: str
+    pulls: list[ArmablePull]
+    last_type: str = ""
+
+
 class ArmableIssues(View):
     """The issues of one of a board's groups, read on GitHub now in the board's repository, the newest first, each with the card armed
     from it: what a card is armed from."""

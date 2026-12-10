@@ -30,6 +30,7 @@ from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
+from debussy.git import pulled as pulled_at
 from debussy.git import tree as git_tree
 from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
@@ -709,11 +710,13 @@ class World:
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
+        self.pull_labels: dict[str, tuple[str, ...]] = {}  # the labels each of them carries, by address: what `gh pr list --label` filters by
         self.atelier: dict[str, str] = {}  # the atelier a card's key works at (card 226); none: the seat
         self.copy_of: dict[str, Path] = {}  # where the seat's copy of a repository (`owner/name`) comes from
         self.merges: dict[
             str, dict[int, str]
         ] = {}  # the merge commit of each merged pull request GitHub knows, by repository (`owner/name`)
+        self.pull_lists: list[tuple[str, tuple[str, ...], str]] = []  # the pull request lists GitHub was asked: repository, labels, assignee
         self.pulls_read: list[str] = []  # the addresses GitHub was asked of, in order
         self.fresh_asked: list[str] = []  # what GitHub was asked anew (`fresh`): a repository for issues, an address for a pull request
         files = BoardFiles(self.folder)
@@ -756,6 +759,7 @@ class World:
             ),  # the same, read for a timeline
             github=outside(ledger, "GitHub", self._github),
             pulls=outside(ledger, "GitHub's pull requests", self._pull),
+            pull_list=outside(ledger, "GitHub's pull request lists", self._pull_list),
             merges=outside(ledger, "GitHub's merged pull requests", self._merges),
             copies=self.folder.parent / "runtime" / "copies",
             where=lambda key: self.atelier.get(key, ""),
@@ -941,6 +945,21 @@ class World:
         if self.github_down:
             raise refused("GITHUB", self.github_down)
         return self.on_pulls.get(url)
+
+    def _pull_list(self, repository, labels, assignee, fresh=False):
+        """`gh pr list`: the pull requests of `repository` (as `owner/name`, any case) that carry all `labels`, in the order they were set. It
+        filters no state: a closed one it says anyway is what `Cards` must not list."""
+        if self.github_down:
+            raise refused("GITHUB", self.github_down)
+        self.pull_lists.append((repository, tuple(labels), assignee))
+        if fresh:
+            self.fresh_asked.append(repository)
+        return tuple(
+            p
+            for url, p in self.on_pulls.items()
+            if (found := pulled_at(url)) and found[0] == repository.casefold()
+            and set(labels) <= set(self.pull_labels.get(url, ()))
+        )
 
     def _merges(self, repository, fresh=False):
         if self.github_down:

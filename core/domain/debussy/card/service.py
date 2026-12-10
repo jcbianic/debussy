@@ -136,6 +136,8 @@ from debussy.card.views import (
     Arm,
     ArmableIssue,
     ArmableIssues,
+    ArmablePull,
+    ArmablePulls,
     Ask,
     AwaitingBoard,
     AwaitingCard,
@@ -414,6 +416,7 @@ class Cards:
         history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
         github: Callable[[str, IssueGroupView, bool], tuple[Issue, ...]] | None = None,
         pulls: Callable[[str, bool], Pull | None] | None = None,
+        pull_list: Callable[[str, tuple[str, ...], str, bool], tuple[Pull, ...]] | None = None,
         folders: Path | None = None,
         env: Callable[[], Mapping[str, str]] = lambda: dict(os.environ),
         copies: Path | None = None,
@@ -427,7 +430,7 @@ class Cards:
         D10); `post_of`: the post a steward holds by the thread it was born with (`Boards`' rule, handed by the composition root: Card composes no name and cuts none), read for the route of an answer and for who worked on a card; `media`: where the cards' files are kept (`<runtime>/media/cards`, a folder per card: its artifacts' by the module Artefact,
         its recaps'); `wake`: whom a card entering a state of a board is told to, if anyone (a post, the
         composition root's: Card names no post); `jobs`: the live jobs of the queue (the composition root's: Card names no Queue), read once a read with the lock released; `history`: every job some sessions asked, live or ended, read for a timeline with the lock released; `github`: the issues of a board's group in a repository, read on GitHub by its filters
-        (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
+        (default: `git.Gh().issues`, the `gh` of this machine; its second argument is `fresh`); `pulls`: the state of a pull request at an address (default: `Gh().pull`, same); `pull_list`: the open pull requests of a repository that carry labels, for an assignee (default: `Gh().pulls`, same); `folders`: where each card has its worksite, its handler's folder and its work folders
         (`<runtime>/cards`, ADR 0075, 0083; None: its handler works in the board's clone, as before); `env`: the environment a card's server
         is launched with (`Work.apart`, ADR 0097); `copies`: where the seat keeps its copies of the repositories it reads (`<runtime>/copies`,
         card 226), `where`: the atelier a card's key works at, empty for the seat (a test's; else `runners`' say: its handler's, else its Director's: ADR 0106), `runners`: the register where a card's Director has its atelier (`Runners.of`) and the orders of its folder are written, `copy_url`: where a copy comes from
@@ -439,6 +442,7 @@ class Cards:
         self._github = github or issues_by(gh)
         self._said_where = where
         self._pulls = pulls or gh.pull
+        self._pull_list = pull_list or gh.pulls
         self._worksite = Worksites(
             folders,
             pulls or gh.pull,
@@ -2433,6 +2437,42 @@ class Cards:
             statuses=d.statuses(issues),
             issues=[ArmableIssue(issue=i, card=armed.get(i.ref)) for i in found],
         )
+
+    def pullables(self, board: str, group: str = "", fresh: bool = False) -> ArmablePulls:
+        """The open pull requests of one of the board's pull groups ("" its first), read on GitHub now with the lock released (a read of its
+        own, never polled), each with what arming it would meet (`_annotated`); one GitHub says closed or merged anyway is not listed."""
+        source = self._boards.issue_group(board, group, "pulls")
+        found = [p for p in self._pull_list(source.repository, tuple(source.group.labels), source.group.assignee, fresh) if p.state == "open"]
+        with self._lock:
+            pulls = [self._annotated(source.repository, p) for p in found]
+            last = self._store.last_pull_type(source.board)
+        return ArmablePulls(board=source.board, group=source.group, repository=source.repository, pulls=pulls, last_type=last)
+
+    def pullable(self, board: str, pull: str) -> ArmablePull:
+        """The pull request a typed address names (as `Pulled.pull` is read), read on GitHub now (`fresh`) with the lock released, with what
+        arming it would meet: the refusal is said, not raised, and nothing is armed. NOT_FOUND `PULL` when GitHub does not know it."""
+        board = checked_id(board)
+        _, repository, number = bi.located(pull, [(r.id, r.repository) for r in self._boards.repositories(board)])
+        ref = d.pull_ref(repository, number)
+        if (found := self._pulls(d.pull_url(ref), True)) is None:
+            raise not_found("PULL", f"GitHub ne connaît pas la PR {ref}")
+        with self._lock:
+            return self._annotated(repository, found, self._store.last_pull_type(board))
+
+    def _annotated(self, repository: str, p: Pull, last_type: str = "") -> ArmablePull:
+        """`p` with what arming it would meet: `bi.pull_refusal` first, then the card not archived that arms it (ARMED), then the open card
+        that holds it (HELD, `_pull_held`); inside the lock."""
+        ref = d.pull_ref(repository, p.number)
+        refusal, why = bi.pull_refusal(p, ref) or ("", "")
+        card = self._store.armed([ref], by="pull").get(ref)
+        if card and not refusal:
+            refusal, why = "ARMED", f"la PR {ref} a déjà sa carte : {card}"
+        elif not refusal and (card := self._pull_held(ref)):
+            refusal, why = "HELD", f"la PR {ref} est tenue par la carte {card}, qui l'a déposée en artefact « pr »"
+        return ArmablePull(
+            ref=ref, number=p.number, title=p.title, url=p.url, body=p.body, state=p.state, head=p.head, base=p.base, author=p.author,
+            draft=p.draft, card=card or None, refusal=refusal, why=why, last_type=last_type,
+        )  # fmt: skip
 
     def _only(self, board: str, ids: Sequence[int] | None, agent: str) -> Sequence[int] | None:
         """`ids` narrowed to the cards `agent` serves on the board (the same `served` as its count); `ids` itself when no agent is named."""
