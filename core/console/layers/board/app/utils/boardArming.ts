@@ -7,15 +7,23 @@ import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 /** An issue group of the board: its criteria, and those criteria in words (`criteria`), computed by the brick. */
 export type BoardIssueGroup = Schemas["IssueGroupView"];
 /** An issue group as its form sets it (PUT /boards/{id}/groups): open issues assigned to @me by default. */
-/** The form of an issue group; `repository`: the id of the board's repository it reads, empty: the default one. */
-export interface BoardGroupForm { id: string; label: string; state: string; assignee: string; milestone: string; status: string; repository: string }
+/** The form of a group; `kind`: `issues`, or `pulls` (the open pull requests that carry all its `labels`, typed comma-separated);
+ * `repository`: the id of the board's repository it reads, empty: the default one. */
+export interface BoardGroupForm { id: string; label: string; kind: string; labels: string; state: string; assignee: string; milestone: string; status: string; repository: string }
 export type BoardRepository = Schemas["RepositoryView"];
-export const emptyBoardGroup = (): BoardGroupForm => ({ id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" });
+/** An empty form: issues assigned to @me by default; a pull request group is assigned to no one (a hand-over is not the Director's). */
+export const emptyBoardGroup = (kind = "issues"): BoardGroupForm =>
+  ({ id: "", label: "", kind, labels: "", state: "open", assignee: kind === "pulls" ? "" : "@me", milestone: "", status: "", repository: "" });
 /** The states a group may filter on, in words. */
 export const BOARD_ISSUE_STATES: { value: string; label: MessageKey }[] = [{ value: "open", label: tk("board.issue.states.open") }, { value: "closed", label: tk("board.issue.states.closed") }, { value: "all", label: tk("board.issue.states.all") }];
 export const boardIssueStateText = (state: string, { label }: Tongue): string => { const s = BOARD_ISSUE_STATES.find((x) => x.value === state); return s ? label(s.label) : state; };
 /** A group's form filled from the group, to change its label or filters. */
-export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
+export const boardGroupForm = (g: BoardIssueGroup): BoardGroupForm => ({ id: g.id, label: g.label, kind: g.kind, labels: g.labels.join(", "), state: g.state, assignee: g.assignee, milestone: g.milestone, status: g.status, repository: g.connected ? g.repository : "" });
+/** What the gateway receives (PUT /boards/{id}/groups): the labels as a list, and for a pull request group neither milestone nor status. */
+export const toBoardGroupRequest = (f: BoardGroupForm): Schemas["GroupIssues"] => {
+  const pulls = f.kind === "pulls";
+  return { ...f, id: f.id.trim(), label: f.label.trim(), labels: pulls ? f.labels.split(",").map((l) => l.trim()).filter(Boolean) : [], milestone: pulls ? "" : f.milestone, status: pulls ? "" : f.status };
+};
 /** The issues of one of the board's groups, read on GitHub now, each with the card armed from it (GET /cards/board/{id}/issues). */
 export type BoardArmable = Schemas["ArmableIssues"];
 export type BoardIssue = Schemas["IssueView"];
