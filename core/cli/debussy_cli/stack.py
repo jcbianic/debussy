@@ -79,6 +79,9 @@ SOURCES = (
     "tsconfig.json",
 )
 # ^ what the console is built from; the same list as the wheel's force-include (core/cli/pyproject.toml)
+LINT_TOOLS = ("lint/debussy.mjs", "lint/nuxt-maps.mjs")
+# ^ shipped with the wheel too, outside SOURCES: the build does not read them (a change to them must not rebuild the console), an extension's
+#   repository loads `layer-calls` from them (ADR 0104 D1)
 SHIPPED = Path(__file__).parent / "console"  # the console's sources in the wheel (core/cli/pyproject.toml, force-include)
 STAGED = ".debussy-version"  # in a staged console: the version of Debussy its sources come from
 PIDFILE = "debussy.pid"

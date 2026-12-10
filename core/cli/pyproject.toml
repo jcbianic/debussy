@@ -30,7 +30,7 @@ cache-keys = [{ file = "pyproject.toml" }, { file = "../tools/version.py" }, { g
 packages = ["debussy_cli"]
 
 # The console's sources, carried in the wheel: an installed Debussy has no checkout, so `debussy start` builds the console from them in
-# the instance's state (ADR 0015). Its tests, its lint and its end-to-end run stay in the checkout.
+# the instance's state (ADR 0015). Its tests and its end-to-end run stay in the checkout, and so does its lint, but for the two files an extension's repository loads `layer-calls` from.
 [tool.hatch.build.targets.wheel.force-include]
 "../console/app" = "debussy_cli/console/app"
 "../console/i18n" = "debussy_cli/console/i18n"
@@ -42,3 +42,5 @@ packages = ["debussy_cli"]
 "../console/pnpm-lock.yaml" = "debussy_cli/console/pnpm-lock.yaml"
 "../console/pnpm-workspace.yaml" = "debussy_cli/console/pnpm-workspace.yaml"
 "../console/tsconfig.json" = "debussy_cli/console/tsconfig.json"
+"../console/lint/debussy.mjs" = "debussy_cli/console/lint/debussy.mjs"
+"../console/lint/nuxt-maps.mjs" = "debussy_cli/console/lint/nuxt-maps.mjs"
