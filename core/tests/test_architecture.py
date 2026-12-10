@@ -399,6 +399,10 @@ NAMED_ABOVE = {
     ("domain/debussy/cycle/judge.py", "--to"),
     # The filters `gh issue list` takes, the same words as `debussy board group`'s: the module Git asks GitHub with them, not Board.
     ("domain/debussy/git/github.py", "--assignee"),
+    (
+        "domain/debussy/git/github.py",
+        "--label",
+    ),  # the same, for `gh pr list --label` (a pull group's labels): `debussy board group --label` is the group's own name
     ("domain/debussy/git/github.py", "--milestone"),
     ("domain/debussy/git/github.py", "--state"),
     # Git's own flag, `git checkout --detach`, which the module Git passes to git: the word is the same as `debussy run --detach`'s.
