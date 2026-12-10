@@ -11,6 +11,7 @@ CARD = [
     ("card create --title X --board {board}", 0, "created 2 « X »"),
     ("card request hello", 3, "NO_SELF_BOARD"),
     ("card issues --board {board} --group g", 2, "GROUP"),
+    ("card pulls --board {board} --group g", 2, "GROUP"),
     ("card arm --board {board} --group g --issue 1", 2, "GROUP"),
     ("card show --id {card}", 0, "board idea"),
     ("card timeline --id {card}", 0, "card 1  live"),
