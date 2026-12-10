@@ -57,6 +57,9 @@ debussy director revoke alice                  # ses badges tombent aussitôt, e
 debussy director list                          # les logins, sans aucun secret
 ```
 
+Depuis la console, sur la machine du siège, la région « Logins » de la page Instance invite un Directeur (« Inviter un Directeur ») et refait le lien d'un
+invité (« Nouveau lien ») ; un autre poste voit la liste sans pouvoir agir. La console ne réinitialise jamais un login actif : cela reste au terminal.
+
 Le lien sert une fois, pendant vingt-quatre heures, et vaut un mot de passe tant qu'il n'a pas servi : passez-le par un canal tenu. Le Directeur choisit lui-même
 son mot de passe, de douze caractères au moins, dans son navigateur.
 

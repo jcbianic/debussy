@@ -6,6 +6,7 @@ l'ADR 0018 : D1 se scinde, D2 tient, D3 tient avec une exception nommée.
 *Amendé par la carte 413* (D3, D4, D7) : la clé fonde le premier login et le renouvelle, sans plus ouvrir de session ; sur un hub local
 avec console, `debussy start` ne demande plus le premier login au terminal : il imprime `/login#<clé>` et la console le fonde (D3, et la
 ligne « Taper le mot de passe au terminal » des options pesées).
+*Amendé par la carte 449* (D3) : les logins se gèrent au terminal du siège **ou** depuis la console, sur la machine du siège seulement.
 
 ## Le contexte
 
@@ -45,7 +46,12 @@ et imprime `…/login#<clé>` ; la console le fonde (`POST /director/found`) ave
 exposé, ou sans console, le terminal le demande comme avant. Le même verbe **réinitialise** : sur un login existant, le mot de
 passe est effacé, la génération monte, les badges tombent aussitôt. Sur un login révoqué, il est refusé. `debussy director revoke`
 ferme les badges du compte ; `list` n'imprime aucun secret. `debussy director password` disparaît. Ces commandes sont refusées dans une
-session et hors d'un terminal (3) : quiconque tient le terminal du hub gère les comptes, sans rôle d'administrateur. Le mot de
+session et hors d'un terminal (3) : quiconque tient le terminal du hub gère les comptes, sans rôle d'administrateur.
+*Carte 449* : la console invite aussi (`POST /director/logins/{login}/invite`), à une condition : le navigateur est sur la machine du siège.
+Ce fait, la console seule le voit (le socket du navigateur) ; elle le pose sur chaque requête qu'elle relaie (`x-debussy-at-hub: 1|0`,
+écrasé s'il vient d'un navigateur) et la passerelle le lit, sans l'en-tête comme avec `0` : `409 NOT_AT_HUB`. Une session du siège peut
+forger l'en-tête comme elle forge un badge, ce que D9 accepte déjà. La console n'invite qu'avec `reset=False` : un login **actif** est refusé
+(`ACTIVE`), son mot de passe ne se réinitialise qu'au terminal ; seul un nouveau login, ou le lien refait d'un invité, passe par elle. Le mot de
 passe n'est jamais tapé par celui qui crée le compte, sauf le premier login d'un hub exposé ou sans console, que `debussy start` demande
 au terminal du hub (celui qui le tape est celui qui s'en servira) ; sur un hub local avec console, la console le fonde.
 

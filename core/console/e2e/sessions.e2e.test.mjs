@@ -282,6 +282,36 @@ test("449:C1 the Logins region lists the logins as the terminal does, and the co
   assert.equal(await page.locator("[data-test=logins-away]").count(), 0);
 });
 
+test("449:C2 the Logins region invites bob; his link, opened in another browser, chooses his password once", EACH, async () => {
+  const [badge, ...value] = cookie.split("=");
+  await page.context().addCookies([{ name: badge, value: value.join("="), url: BASE, httpOnly: true }]);   // the badge, for a browser that has none (run alone)
+  await page.goto(`${BASE}/instance`);
+  await page.locator("[data-test=logins]").waitFor();
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // typed before hydration, the form would be drawn again empty
+  await page.fill("[data-test=invite-login]", "bob");
+  await page.fill("[data-test=invite-name]", "Bob");
+  await page.click("[data-test=invite-submit]");
+  const link = await page.locator("[data-test=invite-link]").inputValue();
+  assert.match(link, new RegExp(`^${BASE}/welcome#[\\w-]{40,}$`));
+  await page.locator("[data-test=logins-row-bob]", { hasText: "Invité" }).waitFor();   // the list is read again
+  const context = await browser.newContext();   // no cookie: this browser is bob's
+  const visit = await context.newPage();
+  await visit.goto(link);
+  await visit.locator("[data-test=director-welcome]").waitFor();
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.fill("[data-test=welcome-password]", "le mot de passe de bob");
+  await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
+  await visit.click("[data-test=welcome-give]");
+  await visit.locator("[data-test=director-who]", { hasText: "Bob" }).waitFor();
+  const secret = link.split("#")[1];
+  const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
+  assert.equal(again.status, 401);   // a second use of the link
+  await context.close();
+  // bob goes: with jc alone active, the terminal's `debussy` signs as jc, as the tests after this one expect (cli/common.py)
+  const revoked = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('bob')"], { cwd: core, env, encoding: "utf8" });
+  assert.equal(revoked.status, 0, revoked.stderr);
+});
+
 // What a browser forbids a page to write (`Host`, `Origin`), said by a raw request to the console as served (ADR 0107 D7): the check runs
 // before the relay to the gateway, so /api answers 403 and the gateway never sees the request.
 const rawGet = (path, headers) => new Promise((resolve, reject) => {
