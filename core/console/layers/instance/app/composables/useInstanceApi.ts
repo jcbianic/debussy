@@ -53,6 +53,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   logins: () => gateway<InstanceLogins>("/api/director/logins"),
   /** An invitation, from the hub's machine alone: its secret (the console composes the link); 409 `NOT_AT_HUB`, `ACTIVE`, `REVOKED`; 422 `LOGIN`, `NAME`. */
   invite: (login: string, name: string) => gateway<InstanceInvited>(`/api/director/logins/${encodeURIComponent(login)}/invite`, { method: "POST", body: { name } }),
+  /** A revocation, from the hub's machine alone: the logins as they stand after it; 409 `NOT_AT_HUB`, `LAST_LOGIN` (the last active login is reset, never revoked); 404 `LOGIN`. */
+  revoke: (login: string) => gateway<InstanceLogins>(`/api/director/logins/${encodeURIComponent(login)}/revoke`, { method: "POST" }),
   /** How the Director is shown (their login's name, else « Directeur », and whether they have an image): read with the page. */
   persona: () => gateway<DirectorPersona>("/api/director/persona"),
   /** The Director's image, the image as the body (PNG, JPEG or WebP, 512 KB at most; the gateway refuses the rest). */

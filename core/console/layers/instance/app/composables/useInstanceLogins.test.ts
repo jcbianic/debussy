@@ -33,3 +33,15 @@ test("449:C1 a read that fails is said, and read again on demand", async () => {
   assert.deepEqual(result.logins.value, logins);
   await unmount();
 });
+
+test("449:C3 revoking posts to the login's route and reads the list again; the gateway's refusal is thrown", async () => {
+  gateway.on("GET /api/director/logins", logins);
+  gateway.on("POST /api/director/logins/bob/revoke", { ...logins, logins: [logins.logins[0], { ...logins.logins[1], state: "revoked" }] });
+  const { result, unmount } = await mountComposable(() => useInstanceLogins());
+  await result.revoke("bob");
+  assert.equal(gateway.to("POST /api/director/logins/bob/revoke").length, 1);
+  assert.equal(gateway.to("GET /api/director/logins").length, 2);
+  gateway.on("POST /api/director/logins/jc/revoke", () => { throw gateway.failure(409, "dernier", "LAST_LOGIN"); });
+  await assert.rejects(() => result.revoke("jc"));
+  await unmount();
+});

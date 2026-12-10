@@ -88,7 +88,13 @@
       "away": "Logins are managed from the hub's machine",
       "error": "The logins cannot be read.",
       "retry": "Read again",
-      "renew": "New link"
+      "renew": "New link",
+      "revoke": "Revoke",
+      "cancel": "Cancel",
+      "confirm": "Revoke {name}? Their badges fall at once, and a revoked login is never given again.",
+      "confirmInvited": "Revoke {name}? Their invitation falls, and a revoked login is never given again.",
+      "self": "This is your login: the console will take you back to the door at once.",
+      "last": "{name} is the last active login: it is not revoked. Invite another Director first, or reset this login at the terminal (debussy director invite)."
     },
     "invite": {
       "label": "Invite a Director",

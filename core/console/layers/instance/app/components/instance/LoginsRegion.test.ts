@@ -98,3 +98,39 @@ test("449:C6 away from the hub's machine there is no form and no « Nouveau lien
   assert.equal(find("[data-test=invite-submit]"), null);
   assert.equal(find("[data-test=logins-renew]"), null);
 });
+
+const after = (bob: string) => ({ ...logins(true), logins: logins(true).logins.map((l) => (l.login === "bob" ? { ...l, state: bob } : l)) });
+const activeBob = () => ({ ...logins(true), logins: logins(true).logins.map((l) => (l.login === "bob" ? { ...l, state: "active" } : l)) });
+
+test("449:C3 revoking asks first, then posts and shows the login revoked", async () => {
+  gateway.on("GET /api/director/logins", activeBob());
+  const { find } = await shown(activeBob());
+  gateway.on("POST /api/director/logins/bob/revoke", after("revoked"));
+  gateway.on("GET /api/director/logins", after("revoked"));
+  (find("[data-test=logins-row-bob] [data-test=logins-revoke]") as HTMLElement).click();
+  await settle();
+  assert.equal(gateway.to("POST /api/director/logins/bob/revoke").length, 0);
+  (find("[data-test=logins-confirm-yes]") as HTMLElement).click();
+  await settle();
+  assert.equal(gateway.to("POST /api/director/logins/bob/revoke").length, 1);
+  assert.equal(find("[data-test=logins-row-bob]")!.getAttribute("data-state"), "revoked");
+  assert.equal(find("[data-test=logins-row-bob] [data-test=logins-revoke]"), null);
+});
+
+test("449:C4 the only active login cannot be revoked and the screen offers to invite", async () => {
+  const { find } = await shown(logins(true));
+  (find("[data-test=logins-row-jc] [data-test=logins-revoke]") as HTMLElement).click();
+  await settle();
+  assert.ok(find("[data-test=logins-last]"));
+  assert.equal(gateway.to("POST /api/director/logins/jc/revoke").length, 0);
+});
+
+test("449:C4 a refusal of the gateway (the list was stale) is shown and the login stays", async () => {
+  gateway.on("POST /api/director/logins/bob/revoke", () => { throw gateway.failure(409, "bob est le dernier login actif", "LAST_LOGIN"); });
+  const { find } = await shown(activeBob());
+  (find("[data-test=logins-row-bob] [data-test=logins-revoke]") as HTMLElement).click();
+  await settle();
+  (find("[data-test=logins-confirm-yes]") as HTMLElement).click();
+  await settle();
+  assert.equal(find("[data-test=logins-revoke-refused]")!.textContent!.trim(), "bob est le dernier login actif");
+});

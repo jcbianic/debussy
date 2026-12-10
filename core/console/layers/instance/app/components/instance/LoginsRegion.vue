@@ -3,13 +3,14 @@
 // (`InstanceLogins`), with the form that invites from the hub's machine (`InstanceLoginsInvite`). The link is composed here, from the
 // origin the page was opened at, and only after an invitation (so on the client). A read that fails is said, with a way to read again.
 
-const { logins, error, refresh, invite } = useInstanceLogins();
+const { logins, error, refresh, invite, revoke } = useInstanceLogins();
 const tongue = useTongue();
 const { t } = useI18n();
 const link = ref("");
 const issued = ref("");
 const refused = ref("");
 const busy = ref(false);
+const revokeRefused = ref("");
 const loopback = ref(false);
 
 async function act(login: string, name: string) {
@@ -28,11 +29,29 @@ async function act(login: string, name: string) {
     busy.value = false;
   }
 }
+
+async function drop(login: string) {
+  busy.value = true;
+  revokeRefused.value = "";
+  try {
+    await revoke(login);
+  } catch (e) {
+    revokeRefused.value = errorText(e, tongue.value);
+  } finally {
+    busy.value = false;
+  }
+}
+/** « Inviter un Directeur » from a refusal: the form's first field. */
+function towardInvite() {
+  const field = document.querySelector<HTMLInputElement>("[data-test=invite-login]");
+  field?.scrollIntoView?.({ block: "center" });
+  field?.focus();
+}
 </script>
 
 <template>
   <div v-if="logins" class="instance-logins-region">
-    <InstanceLogins :logins="logins" @renew="(login: string) => act(login, '')" />
+    <InstanceLogins :logins="logins" :refused="revokeRefused" :busy="busy" @renew="(login: string) => act(login, '')" @revoke="drop" @invite="towardInvite" />
     <InstanceLoginsInvite v-if="logins.manages" :logins="logins.logins" :link="link" :issued="issued" :refused="refused" :busy="busy" :loopback="loopback" @invite="act" />
   </div>
   <section v-else-if="error" class="instance-panel" :aria-label="t('instance.logins.label')" data-test="logins-error">

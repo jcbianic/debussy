@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { startEach } from "../../../../../test/composable.ts";
+import { settle, startEach } from "../../../../../test/composable.ts";
 import Logins from "./Logins.vue";
 
 startEach(import.meta.url);
@@ -22,4 +22,56 @@ test("449:C1 a row shows the initial, the name, the login and the state; « vous
 test("449:C6 the notice shows away from the hub, and not at it", async () => {
   assert.ok((await mount(Logins, given(false))).find("[data-test=logins-away]"));
   assert.equal((await mount(Logins, given(true))).find("[data-test=logins-away]"), null);
+});
+
+const three = (you = "jc") => ({
+  logins: {
+    logins: [{ login: "jc", name: "Jean-Claude", state: "active" }, { login: "bob", name: "Bob", state: "active" }, { login: "eve", name: "Eve", state: "revoked" }],
+    manages: true,
+    you,
+  },
+});
+const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
+
+test("449:C3 « Révoquer » is on a login that is not revoked, at the hub's machine alone", async () => {
+  const at = await mount(Logins, three());
+  assert.ok(at.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));
+  assert.equal(at.find("[data-test=logins-row-eve] [data-test=logins-revoke]"), null);
+  assert.equal((await mount(Logins, { logins: { ...three().logins, manages: false } })).find("[data-test=logins-revoke]"), null);
+});
+
+test("449:C3 the confirmation says what falls and asks before it emits", async () => {
+  const m = await mount(Logins, three());
+  await click(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));
+  assert.match(m.find("[data-test=logins-confirm]")!.textContent!, /Bob/);
+  assert.equal(m.find("[data-test=logins-self]"), null);
+  assert.equal(m.emitted.revoke, undefined);
+  await click(m.find("[data-test=logins-confirm-yes]"));
+  assert.deepEqual(m.emitted.revoke, [["bob"]]);
+});
+
+test("449:C3 one's own login is confirmed with the return to the door said", async () => {
+  const m = await mount(Logins, three());
+  await click(m.find("[data-test=logins-row-jc] [data-test=logins-revoke]"));
+  assert.ok(m.find("[data-test=logins-self]"));
+  await click(m.find("[data-test=logins-confirm-no]"));
+  assert.equal(m.find("[data-test=logins-confirm]"), null);
+  assert.equal(m.emitted.revoke, undefined);
+});
+
+test("449:C4 the only active login is refused on screen, with « Inviter un Directeur » and no way to confirm", async () => {
+  const only = { logins: { logins: [{ login: "jc", name: "Jean-Claude", state: "active" }, { login: "bob", name: "Bob", state: "invited" }], manages: true, you: "jc" } };
+  const m = await mount(Logins, only);
+  await click(m.find("[data-test=logins-row-jc] [data-test=logins-revoke]"));
+  assert.ok(m.find("[data-test=logins-last]"));
+  assert.equal(m.find("[data-test=logins-confirm-yes]"), null);
+  await click(m.find("[data-test=logins-last-invite]"));
+  assert.deepEqual(m.emitted.invite, [[]]);
+  assert.ok(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));  // an invited login may fall
+});
+
+test("449:C4 a refusal of the gateway is shown in the confirmation", async () => {
+  const m = await mount(Logins, { ...three(), refused: "dernier login actif" });
+  await click(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));
+  assert.equal(m.find("[data-test=logins-revoke-refused]")!.textContent!.trim(), "dernier login actif");
 });

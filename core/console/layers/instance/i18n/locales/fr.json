@@ -88,7 +88,13 @@
       "away": "Les logins se gèrent depuis le poste du siège",
       "error": "Les logins ne se lisent pas.",
       "retry": "Relire",
-      "renew": "Nouveau lien"
+      "renew": "Nouveau lien",
+      "revoke": "Révoquer",
+      "cancel": "Annuler",
+      "confirm": "Révoquer {name} ? Ses badges tombent aussitôt, et un login révoqué ne se réattribue jamais.",
+      "confirmInvited": "Révoquer {name} ? Son invitation tombe, et un login révoqué ne se réattribue jamais.",
+      "self": "C'est votre login : la console vous ramènera aussitôt à la porte.",
+      "last": "{name} est le dernier login actif : il ne se révoque pas. Invitez d'abord un autre Directeur, ou réinitialisez ce login au terminal (debussy director invite)."
     },
     "invite": {
       "label": "Inviter un Directeur",
