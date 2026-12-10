@@ -16,7 +16,7 @@ POST   /cards/requests                          {text, files?, asked_from?}  a r
                                                  422 ORIGIN (a wrong form), 422 TEXT
 POST   /cards/arm                               {board, group?, issue, type?}  a card armed from an issue of one of its board's groups;
                                                  {board, pull, type?, brief?}  or from a pull request that exists (card 442), not both
-                                                 (201); 409 ARMED, NOT_IN_GROUP, GITHUB
+                                                 (201); 409 ARMED, HELD, NOT_IN_GROUP, GITHUB
 POST   /agents/{id}/learn                       {among?, last?}  a card of the instance's own board that makes the agent learn (201, `learning_router`);
                                                  404 UNKNOWN; 409 NOTHING, NO_SELF_BOARD, LEARNING
 GET    /cards/board/{board}?query=&agent=       a board's cards not archived (those that match `query`, those `agent` serves) in its columns, each with its activity;

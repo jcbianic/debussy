@@ -246,7 +246,7 @@ from debussy.cycle import (
     Targets,
     WaitingView,
 )
-from debussy.git import Gh, Issue, Pull, Ref, is_pull
+from debussy.git import Gh, Issue, Pull, Ref, is_pull, pulled
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.clock import now, seconds, shifted
@@ -3905,6 +3905,11 @@ class Cards:
             raise refused("ARMED", f"l'issue {c.issue} a déjà sa carte : {other}")
         if c.pull and (other := self._store.armed([c.pull], by="pull").get(c.pull)):
             raise refused("ARMED", f"la PR {c.pull} a déjà sa carte : {other}")
+        if c.pull and (other := self._pull_held(c.pull)):
+            raise refused(
+                "HELD",
+                f"la PR {c.pull} est tenue par la carte {other}, qui l'a déposée en artefact « pr » : deux handlers sur une branche se marchent dessus",
+            )
         if c.learns and (other := self._learning_open(c.learns)):
             raise refused("LEARNING", f"une carte d'apprentissage de cet agent est ouverte : la carte {other}")
         if c.board:
@@ -4059,6 +4064,20 @@ class Cards:
             return not self._cycle_for(c.board).cards.outcome(c.state)
         except DomainError:
             return True
+
+    def _open_card(self, id: int) -> bool:
+        c = self._store.card(id)
+        return c is not None and self._is_open(c)
+
+    def _pull_held(self, ref: str) -> int:
+        """The number of an open card (see `_is_open`) that holds the pull request `ref` by a deposit of type `pr` whose address is its
+        own, 0 when none; inside the caller's transaction."""
+        repository, _, number = ref.partition("#")
+        for owner, url in self._artifacts.linked("pr", f"/pull/{number}"):
+            kind, _, id = owner.partition(":")
+            if kind == "card" and pulled(url) == (repository.casefold(), int(number)) and self._open_card(int(id)):
+                return int(id)
+        return 0
 
     def _learning_open(self, agent: str) -> int:
         """The number of a card not archived that makes `agent` learn and has not ended (see `_is_open`), 0 when none; inside the caller's

@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from debussy.card import Change, Pulled
+from debussy.card import Change, NewCard, Pulled
 from debussy.git import Pull
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
@@ -170,3 +170,46 @@ def test_its_handler_is_told_the_pull_request_as_data_and_never_card_n(pulled):
 def test_a_session_names_no_director_of_a_card_it_arms_from_a_pull_request(pulled):
     e = refusal(lambda: pulled.cards.create(Pulled(board="p", pull="42", director="octocat"), Caller("session", "card-1")))
     assert (e.kind.name, e.code) == ("REFUSED", "DIRECTOR")
+
+
+HOLDER = """
+[board]
+name = "Relecture"
+
+[[types]]
+id = "work"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+@pytest.fixture
+def held(pulled):
+    pulled.define("r", HOLDER)
+    pulled.holder = str(pulled.cards.create(NewCard(board="r", title="Une autre carte", type="work")).id)
+    pulled.cards.deposit(pulled.holder, "pr", caller=DIRECTOR, url=URL)
+    return pulled
+
+
+@pytest.mark.proves("442:C6")
+def test_a_pull_request_an_open_card_holds_by_its_pr_artifact_is_refused_held(held):
+    e = refusal(lambda: held.cards.create(Pulled(board="p", pull="42")))
+    assert (e.kind.name, e.code) == ("REFUSED", "HELD") and held.holder in e.why
+    assert [c.title for c in held.cards.list().cards if c.board == "p"] == []
+
+
+@pytest.mark.proves("442:C6")
+@pytest.mark.parametrize("how", [Change.to_state("done"), Change.archived(reason="en double")])
+def test_the_pull_request_is_free_again_when_the_card_that_held_it_is_archived_or_ended(held, how):
+    held.cards.set(held.holder, how, DIRECTOR)
+    assert held.cards.create(Pulled(board="p", pull="42")).pull == "acme/produit#42"
