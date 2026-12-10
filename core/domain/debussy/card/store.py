@@ -470,7 +470,8 @@ class CardStore:
         )
         sql = f"SELECT * FROM cards{where} ORDER BY {order} LIMIT ?"
         found = [_card(r) for r in self._db.execute(sql, [*args, exact, folded, folded, limit])]
-        if text and len(found) < limit and len(folded) > 3:  # the exact ones first, then those a small typo away: not archived first, the latest modified
+        # the exact ones first, then those a small typo away: not archived first, the latest modified
+        if text and len(found) < limit and len(folded) > 3:
             seen = {c.id for c in found}
             rows = self._db.execute("SELECT * FROM cards ORDER BY archived_at IS NOT NULL, updated_at DESC, id DESC")
             near = (c for c in map(_card, rows) if c.id not in seen and (_near(folded, fold(c.title)) or _near(folded, fold(c.brief))))
