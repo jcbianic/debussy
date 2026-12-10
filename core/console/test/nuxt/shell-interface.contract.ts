@@ -3,7 +3,8 @@
 // parameters and its result (a function), its props, events and slots (a component). `Equal` is strict: a type that widens, narrows or
 // moves fails `pnpm typecheck`, as a name that goes fails lint/interface.test.mjs. Changing one is an amendment of the ADR and a release
 // note for the published extensions: edit it here only with them. Nothing runs: the file is read by the type checker alone.
-import type { AllowedComponentProps, ComponentCustomProps, Ref, VNodeProps, WatchSource } from "vue";
+import type { AllowedComponentProps, ComponentCustomProps, MaybeRefOrGetter, Ref, VNodeProps, WatchSource } from "vue";
+import type { NuxtError } from "#app";
 import type AppPage from "../../app/components/app/Page.vue";
 import type BaseComposer from "../../app/components/base/Composer.vue";
 import type BaseFold from "../../app/components/base/Fold.vue";
@@ -24,6 +25,8 @@ import type { ExtensionNavSpec } from "../../app/utils/nav";
 import type { Tone } from "../../app/utils/tone";
 import type { RailFlag } from "../../app/utils/rail";
 
+// What `refresh` takes (Nuxt's own, stated here: `#app` does not export it).
+interface AsyncDataExecuteOptions { dedupe?: "cancel" | "defer"; cause?: "initial" | "refresh:hook" | "refresh:manual" | "watch"; cachedData?: any; signal?: AbortSignal; timeout?: number }
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Expect<T extends true> = T;
 type Flat<T> = { -readonly [K in keyof T]: T[K] };
@@ -44,16 +47,27 @@ type _BaseFoldSlots = Expect<Equal<Slots<typeof BaseFold>, { meta?: Slot; action
 type _BaseComposerProps = Expect<Equal<Props<typeof BaseComposer>, { placeholder?: string; busy?: boolean; failure?: string; label?: string; icon?: string; optional?: boolean; mode?: "conversation" | "form"; surface: ComposerSurface; about?: string; modelValue: string; files?: File[] | undefined; onSubmit?: (() => any) | undefined; "onUpdate:modelValue"?: ((value: string) => any) | undefined; "onUpdate:files"?: ((value: File[] | undefined) => any) | undefined }>>;
 
 // ---- reading, acting, formatting, time
-type _usePolledRead = Expect<Equal<ReturnType<typeof usePolledRead<number>>["data"], Ref<number | undefined>>>;
-type _usePolledReadParameters = Expect<Equal<Parameters<typeof usePolledRead<number>>[2], { watch?: WatchSource[]; ms?: number; when?: (data: number | undefined) => boolean; during?: () => boolean; outside?: boolean; default?: () => undefined } | undefined>>;
+type _usePolledRead = Expect<Equal<typeof usePolledRead, <T, D = undefined>(
+  key: MaybeRefOrGetter<string>,
+  fetch: () => Promise<T>,
+  o?: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; default?: () => D },
+) => { data: Ref<T | D>; error: Ref<NuxtError<unknown> | undefined>; refresh: (opts?: AsyncDataExecuteOptions) => Promise<void>; ready: Promise<undefined> }>>;
 type _useGateway = Expect<Equal<ReturnType<typeof useGateway>, typeof $fetch>>;
 type _useAct = Expect<Equal<ReturnType<typeof useAct>, { busy: Ref<boolean>; failure: Ref<string>; run: (fn: () => Promise<unknown>) => Promise<boolean> }>>;
-type _useFormat = Expect<Equal<keyof ReturnType<typeof useFormat>, "zone" | "hour" | "shortTime" | "dayTime" | "duration" | "lasting" | "ago">>;
+type _useFormat = Expect<Equal<ReturnType<typeof useFormat>, {
+  zone: Ref<string>;
+  hour: (iso: string | null | undefined) => string;
+  shortTime: (iso: string | null | undefined) => string;
+  dayTime: (at: string | number) => string;
+  duration: (start: string, end: string | null, now: number) => string;
+  lasting: (seconds: number) => string;
+  ago: (iso: string | null | undefined, now: number) => string;
+}>>;
 type _useNow = Expect<Equal<ReturnType<typeof useNow>, Ref<number>>>;
-type _tk = Expect<Equal<Parameters<typeof tk>, [key: Parameters<typeof tk>[0]]>>;
+type _tk = Expect<Equal<typeof tk, <K extends MessageKey>(key: K) => K>>;
 
 // ---- the keyboard and the hooks of ADR 0057 D11
-type _useCommands = Expect<Equal<Parameters<typeof useCommands>, [acts: () => Acts]>>;
+type _useCommands = Expect<Equal<typeof useCommands, (acts: () => Acts) => void>>;
 type _provideExtensionActs = Expect<Equal<Parameters<typeof provideExtensionActs>, [acts: () => Acts]>>;
 type _provideOverlay = Expect<Equal<Parameters<typeof provideOverlay>[0], import("vue").Component>>;
 type _useActiveField = Expect<Equal<ReturnType<typeof useActiveField>, Readonly<Ref<TextField | null>>>>;
