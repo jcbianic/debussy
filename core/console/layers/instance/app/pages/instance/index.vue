@@ -88,6 +88,7 @@ async function copy(text: string) {
                             :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />
           <BaseAskEvolutionDialog v-if="about.instance" v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                                   :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
+          <InstanceLoginsRegion v-if="about.instance" />
           <InstanceBoards v-if="about.instance" />
           <InstanceLibrary v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />

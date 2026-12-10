@@ -43,6 +43,16 @@
 .instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
 .instance-panel .facts dd[data-changed]::after { content: " · " attr(data-mark); color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
 
+/* The logins (InstanceLogins): a row per login, its initial, its name, « vous », its state. */
+.instance-logins__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.instance-logins__row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.instance-logins__initial { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11px var(--sk-font-ui); }
+.instance-logins__who { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.instance-logins__who code { color: var(--sk-ink2); font-size: 12px; }
+.instance-logins__you { color: var(--sk-accent); font-size: 12px; }
+.instance-logins__state { color: var(--sk-ink2); font-size: 12.5px; }
+.instance-logins__row[data-state="revoked"] { color: var(--sk-ink3); }
+
 /* The track of versions (InstanceDebussyPanel): the running one, filled; those above, ringed; a line between them. */
 .instance-track { display: flex; align-items: flex-start; margin: 4px 0 0; padding: 0; list-style: none; font: 12px/1.2 var(--sk-font-mono); }
 .instance-track li { display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; position: relative; text-align: center; overflow-wrap: anywhere; }
