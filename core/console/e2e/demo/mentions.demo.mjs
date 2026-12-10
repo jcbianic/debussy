@@ -47,7 +47,7 @@ test("the suggestions after @ and #, with a typo or a missing accent", { timeout
   await page.goto(`${instance.url}/`);
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await page.locator("[data-test=home-demand-open]").click();
-  const text = page.locator("[data-test=home-demand-text] textarea").first();
+  const text = page.locator("[data-test=home-demand-dialog] textarea").first();
   await text.waitFor({ timeout: 60_000 });
 
   const shot = async (key, typed, description, expect) => {
