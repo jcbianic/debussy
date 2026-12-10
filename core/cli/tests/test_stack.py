@@ -1181,3 +1181,25 @@ def test_the_next_console_of_an_update_falls_back_the_same_way(tmp_path):
     assert (c / stack.NEXT / stack.MARKER).read_text() == stack.sources_key(c)
     stack.switch_console(s)
     assert (c / ".output" / stack.MARKER).read_text() == stack.sources_key(c)
+
+
+@pytest.mark.proves("446:C3")
+def test_a_return_to_sources_already_built_with_their_layers_drops_the_record_of_the_broken_ones(tmp_path):
+    c = console(tmp_path, built=True)
+    s, layer = with_layer(tmp_path)
+    s = replace(s, layer_names=("probe",))
+    good = stack.sources_key(c, s.layers)
+    built_with(s, "L1")  # the build of L1, which served
+    (layer / "nuxt.config.ts").write_text("export default { broken: 1 }")  # L2
+    stack.reuse_console(s)  # as `debussy start` does: the build of L1 is set aside
+    (s.console_dir / ".output" / "server").mkdir(parents=True, exist_ok=True)
+    (s.console_dir / ".output" / "server" / "index.mjs").write_text("bare")
+    breaking_stack(tmp_path, f"{layer} broke", []).run(stack.prepare_steps(s))
+    assert extension.condemned(s.runtime)
+    (layer / "nuxt.config.ts").write_text("export default {}")  # back to L1: its build is set aside, and serves again
+    assert stack.sources_key(c, s.layers) == good
+    assert stack.reuse_console(s) and stack.prepare_steps(s) == []  # nothing is built: nothing cleared the record
+    assert extension.condemned(s.runtime)
+    stack.settle(s)
+    assert extension.condemned(s.runtime) == {}
+    stack.settle(s)  # nothing recorded: nothing to do

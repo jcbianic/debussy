@@ -326,6 +326,14 @@ def tolerant(s: Site) -> Site:
     return replace(s, layers=(), layer_names=()) if broken else s
 
 
+def settle(s: Site) -> None:
+    """Once the console is prepared: a record that is not for these sources and layers is dropped. The console that serves is not the
+    one it condemned (a return to sources already built, a layer fixed, an extension removed), so its extensions are not at fault."""
+    record = condemned(s.runtime)
+    if record and record["for"] != sources_key(s.console_dir, s.layers):
+        forgive(s.runtime)
+
+
 def _cause(line: str) -> str:
     """That line of the log, 300 characters at most, and what happened to the console."""
     return f"{line.strip()[:300]} — la console a démarré sans aucune couche d'extension (journal : logs/build.log)"

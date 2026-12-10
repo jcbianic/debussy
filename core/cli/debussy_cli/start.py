@@ -270,6 +270,7 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
                 typer.echo(
                     "console: built without the extensions' layers, one of them broke the build (see /extensions, and logs/build.log)"
                 )
+        stack.settle(s)  # the gateway reads the record at start: a stale one must not fail an extension whose layers serve
         if s.runners_listen:  # the door's certificate: made the first time, read after; a runner pins its fingerprint
             typer.echo(f"runners: the door listens on {s.runners_host}:{s.runners_port}, fingerprint {stack.certificate(s.runtime)}")
         st.up(stack.commands(s, dev=dev, console=console))
