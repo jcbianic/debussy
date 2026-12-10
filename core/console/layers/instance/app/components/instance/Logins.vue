@@ -7,7 +7,7 @@
 // is shown from the list; the gateway holds the rule and says it again if the list was stale (`refused`).
 import type { InstanceLogins } from "../../utils/instance";
 
-const props = defineProps<{ logins: InstanceLogins; refused?: string; busy?: boolean }>();
+const props = defineProps<{ logins: InstanceLogins; refused?: string; refusedFor?: string; busy?: boolean }>();
 const emit = defineEmits<{ renew: [login: string]; revoke: [login: string]; invite: [] }>();
 const { t } = useI18n();
 const asking = ref("");
@@ -41,7 +41,7 @@ const states = computed(() => ({ active: t("instance.logins.state.active"), invi
             <p v-if="l.state === 'invited'">{{ t("instance.logins.confirmInvited", { name: l.name }) }}</p>
             <p v-else>{{ t("instance.logins.confirm", { name: l.name }) }}</p>
             <p v-if="l.login === logins.you" class="instance-panel__hint" data-test="logins-self">{{ t("instance.logins.self") }}</p>
-            <p v-if="refused" class="instance-panel__hint" data-tone="bad" role="alert" data-test="logins-revoke-refused">{{ refused }}</p>
+            <p v-if="refused && refusedFor === l.login" class="instance-panel__hint" data-tone="bad" role="alert" data-test="logins-revoke-refused">{{ refused }}</p>
             <UButton size="xs" color="error" :loading="busy" :label="t('instance.logins.revoke')" data-test="logins-confirm-yes" @click="emit('revoke', l.login)" />
           </template>
           <UButton size="xs" color="neutral" variant="ghost" :label="t('instance.logins.cancel')" data-test="logins-confirm-no" @click="asking = ''" />

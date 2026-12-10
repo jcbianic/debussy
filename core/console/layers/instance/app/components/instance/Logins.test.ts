@@ -71,7 +71,7 @@ test("449:C4 the only active login is refused on screen, with « Inviter un Dire
 });
 
 test("449:C4 a refusal of the gateway is shown in the confirmation", async () => {
-  const m = await mount(Logins, { ...three(), refused: "dernier login actif" });
+  const m = await mount(Logins, { ...three(), refused: "dernier login actif", refusedFor: "bob" });
   await click(m.find("[data-test=logins-row-bob] [data-test=logins-revoke]"));
   assert.equal(m.find("[data-test=logins-revoke-refused]")!.textContent!.trim(), "dernier login actif");
 });

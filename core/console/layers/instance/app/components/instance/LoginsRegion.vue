@@ -11,6 +11,7 @@ const issued = ref("");
 const refused = ref("");
 const busy = ref(false);
 const revokeRefused = ref("");
+const revokeRefusedFor = ref("");
 const loopback = ref(false);
 
 async function act(login: string, name: string) {
@@ -33,6 +34,7 @@ async function act(login: string, name: string) {
 async function drop(login: string) {
   busy.value = true;
   revokeRefused.value = "";
+  revokeRefusedFor.value = login;
   try {
     await revoke(login);
   } catch (e) {
@@ -51,7 +53,7 @@ function towardInvite() {
 
 <template>
   <div v-if="logins" class="instance-logins-region">
-    <InstanceLogins :logins="logins" :refused="revokeRefused" :busy="busy" @renew="(login: string) => act(login, '')" @revoke="drop" @invite="towardInvite" />
+    <InstanceLogins :logins="logins" :refused="revokeRefused" :refused-for="revokeRefusedFor" :busy="busy" @renew="(login: string) => act(login, '')" @revoke="drop" @invite="towardInvite" />
     <InstanceLoginsInvite v-if="logins.manages" :logins="logins.logins" :link="link" :issued="issued" :refused="refused" :busy="busy" :loopback="loopback" @invite="act" />
   </div>
   <section v-else-if="error" class="instance-panel" :aria-label="t('instance.logins.label')" data-test="logins-error">
