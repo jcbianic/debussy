@@ -42,3 +42,11 @@ test("the sentence on reduced motion appears only when the system asks for less 
   const reduced = await mount(Appearance, { ...props, reduced: true });
   assert.match(reduced.find("[data-test=appearance-reduced]")!.textContent!, /moins de mouvement/);
 });
+
+test("under the waiting-screen choice, a button previews the curtain: it emits « preview »", async () => {
+  const { find, emitted } = await mount(Appearance, props);
+  const button = find("[data-test=appearance-curtain-preview]")!;
+  assert.equal(button.textContent!.trim(), "Voir l'écran de chargement");
+  (button as HTMLElement).click();
+  assert.equal(emitted.preview?.length, 1);
+});
