@@ -893,6 +893,15 @@ def test_pause_puts_a_card_aside_and_resume_takes_it_back(cli):
     assert json.loads(cli("card", "pause", "--id", "1", "--json").output)["id"] == 1
 
 
+def test_stats_and_trend_tell_a_board_in_words(world, cli):
+    world.define("auto", AUTO)
+    out = cli("card", "stats", "--board", "auto").output
+    assert "per card   -" in out and "delivery   -" in out and "0 delivered, 0 failed, 0 under way" in out
+    out = cli("card", "trend", "--board", "auto").output
+    assert "-- 0 point(s) on auto" in out and "debussy test   - (median, 7 d)" in out and "hot spots" not in out
+    assert cli("card", "trend", "--board", "ghost").exit_code == 1
+
+
 def test_talk_to_an_agent_about_a_card(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
