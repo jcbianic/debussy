@@ -3555,6 +3555,21 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   assert.equal(await (await gateway("/instance/extensions")).json().then((es) => es.map((e) => `${e.name}:${e.state}`).join()), "probe:loaded,ghost:absent");
   // the agent that manages them is on the page: the instance steward, by its post until a subject has made its persona known
   assert.match(await page.locator("[data-test=extensions-meta] [data-test=agent-pill]").innerText(), /instance-steward|Debussy/);
+  // 446:C1 — the entry the probe's layer declares is in the sidebar, under the Home; a click opens its page; and « Réglages » here leads to the settings it declares
+  const entry = page.locator("#rail [data-test=nav-extension-probe]");
+  assert.match(await entry.innerText(), /Sonde/);
+  assert.equal(await page.locator("#rail [data-test=nav-extension-ghost]").count(), 0, "an extension that is not loaded draws nothing");
+  await page.locator("[data-test=extension-probe-settings]").click();
+  await page.waitForURL(/\/probe$/);
+  await hydrated();
+  await page.locator("[data-test=probe-settings]").waitFor();
+  assert.equal(await page.locator("[data-test=extension-ghost-settings]").count(), 0);
+  await page.goto(`${BASE}/extensions`);
+  await hydrated();
+  await page.locator("#rail [data-test=nav-extension-probe]").click();
+  await page.waitForURL(/\/probe$/);
+  await page.goto(`${BASE}/extensions`);
+  await hydrated();
   // « Discuter » of one extension: its composer, a suggestion that fills it, and a session of the instance told that extension's state
   await page.locator("[data-test=extension-ghost-talk]").click();
   await page.locator("[data-test=extension-ghost] [data-test=extension-suggestion]", { hasText: "Pourquoi" }).click();

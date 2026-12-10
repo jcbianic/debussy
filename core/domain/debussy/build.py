@@ -33,7 +33,7 @@ from debussy.journal import Journal
 from debussy.kernel.caller import Caller, engine, is_director
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError, refused
-from debussy.kernel.extension import Extensions
+from debussy.kernel.extension import Extensions, condemned
 from debussy.kernel.instance import Priority
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger, LedgerTime
@@ -292,7 +292,9 @@ def card_jobs(line: queue.Queue) -> Callable[[], list[card.Job]]:
 def build(settings: Settings | None = None) -> Debussy:
     s = settings or Settings.from_env()
     debussy = _wired(s, open_ledger(s.ledger))
-    debussy.extensions.load(s.instance, debussy)  # a declared extension absent or at fault is reported, never fatal
+    debussy.extensions.load(
+        s.instance, debussy, faults=condemned(s.runtime).get("failed")
+    )  # a declared extension absent or at fault is reported, never fatal
     return debussy
 
 

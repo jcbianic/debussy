@@ -2,11 +2,11 @@
 // least one other layer uses. The lint refuses any other name of another layer (`debussy/layer-calls`); this proves the declarations are true.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import { BRICKS, ROOT } from "./debussy.mjs";
-import { declaredInterface, owners } from "./nuxt-maps.mjs";
+import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
 
 /** What each layer takes from the others, measured by the rule itself on every file of layers/, with every interface empty: `Map<layer, Set<name>>`.
  * `UPDATE_INTERFACES=1 node --test lint/interface.test.mjs` writes the result into the interface.json files (then pin the counts below). */
@@ -49,4 +49,23 @@ test("every name an interface lists has a user in another layer: a name nobody t
   const uses = await crossUses();
   if (process.env.UPDATE_INTERFACES) for (const layer of BRICKS) writeFileSync(resolve(ROOT, "layers", layer, "interface.json"), `${JSON.stringify([...(uses.get(layer) ?? [])].sort(), null, 2)}\n`);
   for (const layer of BRICKS) assert.deepEqual(declaredInterface(layer), [...(uses.get(layer) ?? [])].sort(), layer);
+});
+
+// The shell's part offered to the extensions' console layers (ADR 0104 D1, card 446): app/interface.json, in the form of a layer's. Its names are
+// pinned (a name added, dropped or renamed is an amendment of the ADR and a release note); `test/nuxt/shell-interface.contract.ts` pins their types.
+const OFFERED = ["AppPage", "BaseComposer", "BaseFold", "extensionCommands", "extensionNav", "onConsoleEvent", "provideExtensionActs", "provideOverlay", "tk",
+  "useAct", "useActiveField", "useCommands", "useFormat", "useGateway", "useNow", "usePolledRead", "writeField"];
+const CONFIG_KEYS = ["extensionCommands", "extensionNav"];   // the app.config keys a layer fills: no auto-import, so no entry in Nuxt's maps
+
+test("446:C4 the shell's part offered to extensions is pinned, sorted and without duplicates", () => {
+  assert.deepEqual(shellInterface(), OFFERED);
+});
+
+test("446:C4 every name the shell offers is the shell's according to Nuxt's maps, and every key is declared in its app.config", () => {
+  const { values, components } = owners();
+  const config = readFileSync(resolve(ROOT, "app/app.config.ts"), "utf8");
+  for (const name of shellInterface()) {
+    if (CONFIG_KEYS.includes(name)) assert.match(config, new RegExp(`^  ${name}:`, "m"), `${name} in app/app.config.ts`);
+    else assert.equal(values.get(name) ?? components.get(name), "shell", name);
+  }
 });

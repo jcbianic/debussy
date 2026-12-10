@@ -2,10 +2,11 @@
 
 Its console layer (`console/`) sends batches of closed events to `POST /usage/events` (`gateway`); `events` is their vocabulary,
 checked here, `catalogue` the words of the console's sources an element may be named by, `store` the day's files in
-`<runtime>/usage/`, `service` what records a batch. Interface: `NAME`, `OPTIONS`, `wire`, `options`."""
+`<runtime>/extensions/usage/`, `service` what records a batch. Interface: `NAME`, `OPTIONS`, `wire`, `options`."""
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from debussy.kernel.extension import config
@@ -32,5 +33,15 @@ def options(debussy: Debussy) -> tuple[int, str | None]:
 
 
 def wire(debussy: Debussy) -> None:
-    """What Debussy calls at start: reads and checks the configuration, creates no file."""
+    """What Debussy calls at start: reads and checks the configuration, and takes over once the folder of before (`<runtime>/usage/`)
+    into `<runtime>/extensions/usage/` (card 446). Creates no file: when both exist the new one is kept, the old left, and said."""
     options(debussy)
+    runtime = debussy.settings.runtime
+    old, new = runtime / NAME, runtime / "extensions" / NAME
+    if not old.is_dir():
+        return
+    if new.exists():
+        logging.getLogger(__name__).warning("usage : %s et %s existent ; le second est gardé, le premier laissé", old, new)
+        return
+    new.parent.mkdir(parents=True, exist_ok=True)
+    old.rename(new)

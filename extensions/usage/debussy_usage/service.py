@@ -9,9 +9,11 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from debussy.card import NewCard
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, refused
+from debussy.kernel.extension import folder
 from debussy.session import Attachment
-from debussy_usage import options
+from debussy_usage import NAME, options
 from debussy_usage.catalogue import Catalogue, read
 from debussy_usage.digest import digest, figures, markdown
 from debussy_usage.events import Batch
@@ -29,7 +31,7 @@ class Usage:
         days, self.board = options(debussy)
         self.debussy, self.settings = debussy, debussy.settings
         self.days = days
-        self.store = Store(self.settings.runtime / "usage", days)
+        self.store = Store(folder(self.settings.runtime, NAME), days)
         self.lock = threading.Lock()
         self._catalogue: Catalogue | None = None
 
@@ -89,8 +91,8 @@ class Usage:
         """« Effacer »: every file of the trace is deleted."""
         self.store.clear()
 
-    def analyse(self, days: int, text: str) -> int:
-        """« Analyser »: a card on the configured board, born from the Director's hand, with `text` (the preview, byte for byte) joined to
+    def analyse(self, days: int, text: str, caller: Caller) -> int:
+        """« Analyser »: a card on the configured board, born from the hand of `caller`, the Director who clicked, with `text` (the preview, byte for byte) joined to
         its brief. Refused without a board; an unknown one is Card's own 404. Returns the card's number."""
         self._check(days)
         if not self.board:
@@ -104,6 +106,7 @@ class Usage:
                 f"confié par le Directeur ; joint : {name}",
                 board=self.board,
                 files=[Attachment(name=name, data=text.encode())],
-            )
+            ),
+            caller,
         )
         return int(card.id)

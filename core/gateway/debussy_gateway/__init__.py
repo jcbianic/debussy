@@ -1,6 +1,7 @@
 """debussy_gateway: Debussy over HTTP, for the console. The console holds no rule: it relays these routes.
 
     app.py       `create_app(debussy)`: /health, the translation of a `DomainError` into HTTP, the engine's pass, a router per brick
+    __init__.py  `Who`, the Director who asks: the one name an extension's route takes from this package (card 446)
     session.py   the Session brick's routes, /sessions/…
     director.py  the Director's door before every route: a session of a day, opened by their login or key (ADR 0027)
 
@@ -25,3 +26,7 @@ Adding a brick: its router module here, its line in `app.ROUTERS`.
 `queue.py`: the Queue brick over HTTP.
 `runners.py`: the door of the runners, `/runners/*`: their join, their orders, their streams and the files they fetch, a runner's token its key (card 300, ADR 0106).
 """
+
+from debussy_gateway.director import Who
+
+__all__ = ["Who"]  # the one name an extension takes from here (ADR 0057 D7): `from debussy_gateway import Who`, in its `gateway` module

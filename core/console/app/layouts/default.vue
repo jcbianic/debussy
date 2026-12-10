@@ -13,11 +13,12 @@ import { demandAgents, type DemandAgent } from "~/utils/demand";
 
 const { t } = useI18n();
 const { director: who } = useDirectorSpeaker();   // the badge's Director: their name and image in the header (ADR 0107)
+const { extensionNav } = useAppConfig();   // the entries the extensions' layers declare, shown once the instance reports them loaded
 const boardsNav = useBoardNav();   // a board defined, an entry each
 const planNav = usePlanNav();   // Planification, under the Home: what waits to be sorted is its badge
 const operationNav = [useAgentNav(), useLibraryNav(), useObservabilityNav()];   // an entry each
 const sections = computed<NavSection[]>(() => [   // the sidebar's groups, each under a header: the boards, then what the instance runs on (the Steward closes it)
-  { id: "home", items: [homeEntry(hand.value, tongue.value), planNav.value] },   // the hand: the band's on the Home, counted off it (`homeHandOff`)
+  { id: "home", items: [homeEntry(hand.value, tongue.value), ...extensionEntries(extensionNav, about.value?.extensions, tongue.value), planNav.value] },   // the hand: the band's on the Home, counted off it (`homeHandOff`)
   { id: "boards", label: t("shell.sidebar.boards"), items: boardsNav.value.items },
   { id: "operation", label: t("shell.sidebar.operation"), items: [...operationNav.map((b) => b.value), { ...INSTANCE_STEWARD_NAV, label: t("instance.steward") }] },
 ]);
@@ -26,7 +27,7 @@ provide(MENTIONS, useMentions());   // what every composer suggests after `@` (a
 provide(REWORD, useReword());   // what every composer asks to have a draft reworded (ADR 0081)
 const resumeBoard = useBoardResume();   // a paused board offers to resume from the sidebar
 const instanceLink = useInstanceNav();   // the instance's link, at the very bottom of the sidebar
-const extensionsNav = computed(() => ({ ...EXTENSIONS_NAV, label: t("instance.extensions") }));   // the pages apart say their name in the reader's language
+const extensionsNav = computed(() => extensionsAlert({ ...EXTENSIONS_NAV, label: t("instance.extensions") }, about.value?.extensions ?? [], tongue.value));   // the pages apart say their name in the reader's language
 const shortcutsPage = computed(() => ({ ...SHORTCUTS_PAGE, label: t("instance.shortcutsTitle") }));
 const accountPage = computed(() => ({ ...ACCOUNT_PAGE, label: t("account.title") }));
 const route = useRoute();

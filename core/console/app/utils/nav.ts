@@ -25,6 +25,21 @@ export function homeEntry(hand: number | null, { t }: Tongue): NavItem {
   return hand ? { ...HOME_NAV, label, badge: hand, badgeTone: "warn", badgeLabel: t("shell.home.total", { n: hand }) } : { ...HOME_NAV, label };
 }
 
+/** What an extension's console layer declares in its app config (`extensionNav`, ADR 0057 D11), one per extension: its entry in the sidebar (`to`: a page of the console, `label`: a key of its catalogue,
+ * `keys`: the shortcuts that go to it) and, when it has them, the address of its settings (`settings`: a page of the console, or a place on one; the core knows no field of them). Public from ADR 0057 D11's pinning: its shape holds. */
+export interface ExtensionNavSpec { extension: string; to: string; label: MessageKey; icon: string; keys?: string[]; settings?: string }
+
+/** An address of the console: it starts with a slash, and not with two (`//host` leaves it). */
+const inConsole = (to: string): boolean => to.startsWith("/") && !to.startsWith("//");
+
+/** The entries the extensions give the sidebar, under the Home: only those of an extension the instance reports `loaded` (a layer whose `wire` failed draws nothing, ADR 0057 D10), and only if their address, and their settings', stay in the console. */
+export function extensionEntries(specs: readonly ExtensionNavSpec[], extensions: readonly { name: string; state: string }[] | undefined, { label }: Tongue): NavItem[] {
+  const loaded = new Set((extensions ?? []).filter((e) => e.state === "loaded").map((e) => e.name));
+  return specs
+    .filter((s) => loaded.has(s.extension) && inConsole(s.to) && (s.settings === undefined || inConsole(s.settings)))
+    .map((s) => ({ id: `extension-${s.extension}`, to: s.to, match: s.to, label: label(s.label), icon: s.icon, ...(s.keys ? { keys: s.keys } : {}) }));
+}
+
 /** Every entry of the sections as one list, in the sidebar's order: what the keymap and the palette go through. */
 export const navItems = (sections: readonly NavSection[]): NavItem[] => sections.flatMap((s) => s.items);
 

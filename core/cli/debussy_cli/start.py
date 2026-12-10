@@ -266,6 +266,11 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
             if not dev and not rebuild and stack.reuse_console(s):
                 typer.echo(f"console: the build of these sources set aside serves again ({s.console_dir / stack.SERVED})")
             st.run(stack.prepare_steps(s, dev=dev, build=rebuild))
+            if not dev and stack.tolerant(s).layers != s.layers:
+                typer.echo(
+                    "console: built without the extensions' layers, one of them broke the build (see /extensions, and logs/build.log)"
+                )
+        stack.settle(s)  # the gateway reads the record at start: a stale one must not fail an extension whose layers serve
         if s.runners_listen:  # the door's certificate: made the first time, read after; a runner pins its fingerprint
             typer.echo(f"runners: the door listens on {s.runners_host}:{s.runners_port}, fingerprint {stack.certificate(s.runtime)}")
         st.up(stack.commands(s, dev=dev, console=console))

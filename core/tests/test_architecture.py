@@ -832,7 +832,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_session_transcript_cli.py": 57,
     "cli/tests/test_site_commands.py": 58,
     "cli/tests/test_skill_cli.py": 196,
-    "cli/tests/test_stack.py": 1107,
+    "cli/tests/test_stack.py": 1210,
     "cli/tests/test_timing_cli.py": 220,
     "cli/tests/test_update_installed.py": 243,
     "gateway/tests/gateway_harness.py": 118,
@@ -1599,6 +1599,10 @@ def _chain(node: ast.AST, aliases: dict[str, list[str]]) -> list[str] | None:
         node = node.value
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "bricks":
         return names
+    if isinstance(node, ast.Name) and node.id in ("debussy", "self") and names[:1] == ["debussy"]:  # an extension's `self.debussy`
+        return names[1:]
+    if isinstance(node, ast.Name) and node.id == "debussy":  # an extension's `debussy`, handed to `wire`
+        return names
     if isinstance(node, ast.Name) and node.id in aliases:
         return [*aliases[node.id], *names]
     return None
@@ -1634,15 +1638,16 @@ def verbs_without_who(source: str, debussy: object) -> list[int]:
                 given: ast.expr | None = next((k.value for k in call.keywords if k.arg == param.name), None)
                 if given is None and (at := names.index(param.name)) < len(call.args):
                     given = call.args[at]
-                if not (isinstance(given, ast.Name) and given.id == "who"):
+                if not (isinstance(given, ast.Name) and given.id in ("who", "caller")):
                     found.append(call.lineno)
     return sorted(set(found))
 
 
+@pytest.mark.proves("446:C2")
 def test_the_gateway_passes_its_caller_to_every_verb_that_takes_one(world):
     found = {
-        p.name: lines
-        for p in GATEWAY.glob("*.py")
+        str(p.relative_to(CORE.parent)): lines
+        for p in [*GATEWAY.glob("*.py"), *(f for pkg in extension_packages() for f in pkg.rglob("*.py"))]
         if p.name != "director.py" and (lines := verbs_without_who(p.read_text(encoding="utf-8"), world.debussy))
     }
     assert not found, "a route hands `who` (director.Who) to a verb that takes a caller, else it signs anonymously (ADR 0102): " + str(
@@ -1669,6 +1674,20 @@ def test_the_gateway_caller_guard_bites(world):
     assert verbs_without_who(source, world.debussy) == [6, 8, 11]
 
 
+@pytest.mark.proves("446:C2")
+def test_the_gateway_caller_guard_bites_in_an_extension_service(world):
+    source = (
+        "class S:\n"
+        "    def a(self, x, caller):\n"
+        "        return self.debussy.cards.create(x, caller)\n"  # passed
+        "    def b(self, x):\n"
+        "        return self.debussy.cards.create(x)\n"  # forgotten
+        "def wire(debussy, x):\n"
+        "    return debussy.cards.create(x)\n"  # forgotten, from `wire`
+    )
+    assert verbs_without_who(source, world.debussy) == [5, 7]
+
+
 def anonymous_director_in(source: str) -> list[int]:
     """The lines of `source` that import or name `DIRECTOR`, the anonymous Director."""
     return sorted(
@@ -1678,9 +1697,12 @@ def anonymous_director_in(source: str) -> list[int]:
     )
 
 
+@pytest.mark.proves("446:C2")
 def test_the_gateway_names_no_anonymous_director():
     found = {
-        p.name: lines for p in GATEWAY.glob("*.py") if p.name != "director.py" and (lines := anonymous_director_in(p.read_text("utf-8")))
+        str(p.relative_to(CORE.parent)): lines
+        for p in [*GATEWAY.glob("*.py"), *(f for pkg in extension_packages() for f in pkg.rglob("*.py"))]
+        if p.name != "director.py" and (lines := anonymous_director_in(p.read_text("utf-8")))
     }
     assert not found, "the gateway signs with `who`, never with `DIRECTOR` (ADR 0102; the door, director.py, is where it enters): " + str(
         found
@@ -2146,6 +2168,8 @@ def extension_faults(relative: str, source: str) -> list[str]:
             faults.append(f"{relative}: {module} (an extension is no edge of the CLI)")
         elif top in HTTP and not edge:
             faults.append(f"{relative}: {module} (HTTP is the gateway module's alone)")
+        elif top == "debussy_gateway" and (len(parts) > 1 or not edge):
+            faults.append(f"{relative}: {module} (the gateway is reached as `from debussy_gateway import Who`, from the gateway module)")
         elif top == "debussy" and len(parts) > 2 and parts[1] != "kernel":
             faults.append(f"{relative}: {module} (a brick is reached through its package)")
     return faults
@@ -2172,6 +2196,14 @@ def test_the_extension_import_guard_bites():
     assert [f for f in extension_faults("gateway/routes.py", bad) if "fastapi" in f] == []
     assert not extension_faults("engine.py", "from debussy.session import Sessions\nfrom debussy.kernel.extension import config\n")
     assert len(extension_faults("gateway.py", bad)) == 2  # an edge may speak HTTP, never the CLI
+
+
+@pytest.mark.proves("446:C2")
+def test_the_extension_import_guard_bites_on_the_gateway_package():
+    # `Who` is the extension's one door to the gateway: `from debussy_gateway import Who`, in its `gateway` module, never a file of the package.
+    assert extension_faults("gateway.py", "from debussy_gateway import Who\n") == []
+    assert len(extension_faults("gateway.py", "from debussy_gateway.director import Who\n")) == 1
+    assert len(extension_faults("service.py", "from debussy_gateway import Who\n")) == 1
 
 
 # The core declares no agent (ADR 0017 A12, ADR 0032): an agent is the instance's file, which it pulls from a template of the package. In

@@ -28,7 +28,7 @@ const requests = [];
 const gateway = (path, init = {}) => fetch(`http://127.0.0.1:${GATEWAY}${path}`, { ...init, headers: { ...init.headers, cookie } });
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
-const usageDir = () => join(tmp, "runtime", "usage");
+const usageDir = () => join(tmp, "runtime", "extensions", "usage");
 
 async function until(url, what) {
   for (let i = 0; i < 600; i++) {
@@ -173,12 +173,11 @@ test("the Director's gestures leave a trace of words of the code: no text they w
 const posted = () => requests.filter((u) => u.includes("/api/usage/analyses"));
 const files = () => (existsSync(usageDir()) ? readdirSync(usageDir()).filter((f) => f.endsWith(".jsonl")) : []);
 
-test("usage.open, from the palette, shows the digest, which says the page of the card by its route name", EACH, async () => {
+test("`g u`, the sidebar entry's key, shows the digest, which says the page of the card by its route name", EACH, async () => {
   await page.goto(`${BASE}/`);
   await hydrated();
-  await page.keyboard.press(`${metaKey()}+k`);
-  await page.keyboard.type("usage");
-  await page.getByRole("option", { name: /Ouvrir l'usage de la console/ }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("u");
   await page.waitForURL(`${BASE}/usage`);
   await hydrated();
   const digest = page.locator("[data-test=usage-digest]");

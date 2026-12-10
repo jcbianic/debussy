@@ -132,6 +132,7 @@
     "extension": {
       "none": "The instance declares no extension.",
       "talk": "Discuss",
+      "settings": "Settings",
       "open": "Open the conversation",
       "close": "Close",
       "placeholder": "What do you want to do with it? (optional)",
@@ -155,6 +156,7 @@
       "none_said": "none declared",
       "declared": "{n} declared | {n} declared",
       "loadedCount": "{n} loaded | {n} loaded",
+      "faultCount": "{n} extension at fault | {n} extensions at fault",
       "table": "debussy.toml · [extensions.{'<'}name{'>'}]",
       "intro": "What is plugged into the instance, as at its start. You manage them by talking to the agent: pick an extension, or open a free discussion. It edits {file} for you; the console never writes it.",
       "restartNeed": "{need} to apply: {what}.",

@@ -50,6 +50,9 @@ extension's own configuration, which its `wire` validates and refuses by raising
 `wire(debussy)` receives `Debussy`: every brick's interface, `debussy.settings` (the runtime, the instance) and
 `debussy.extensions`. It is called once, at start. An extension that is not declared is not loaded, installed or not.
 A route is added by a second entry point (`debussy.gateway`, ADR 0057 D8).
+A route that acts takes `who: Who` (`from debussy_gateway import Who`, in the `gateway` module only) and hands it to the verb it calls
+(`caller=who`): the card it creates is signed by the Director who asked. The files it keeps go in `kernel.extension.folder(runtime, NAME)`,
+`<runtime>/extensions/<name>/`.
 
 A console layer is added by a third, `debussy.console`, whose value is the package: the layer is the folder `debussy_<name>/console/`
 of the package, a Nuxt layer (the wheel carries it, being in the package):
@@ -61,3 +64,13 @@ Its `nuxt.config.ts` declares its CSS (`css`: the palettes' tokens only, no colo
 commands (`extensionCommands`, ids `<name>.<verb>`), and a plugin gives them their acts (`provideExtensionActs`), draws over the page
 (`provideOverlay`), hears what the console does (`onConsoleEvent`: a command run, by key or by the palette, and how a draft ended, ADR 0086) and acts on the text field being typed in (`useActiveField`, `writeField`; a field says it takes nothing with
 `data-no-extension`). `core/console/e2e/probe/` is a working one.
+
+A console layer takes of the console only what `core/console/app/interface.json` offers (ADR 0104 D1): the frame (`AppPage`, `BaseFold`),
+reading and acting (`usePolledRead`, `useGateway`, `useAct`, `BaseComposer`), time and words (`useFormat`, `useNow`, `tk`), the keyboard and
+the hooks above (`useCommands`, `provideExtensionActs`, `provideOverlay`, `useActiveField`, `writeField`, `onConsoleEvent`), and the
+`app.config` keys it fills (`extensionCommands`, `extensionNav`), each with the types it has today: they change only by an amendment of the
+ADR and a release note, so that the `debussy>=X,<Y` bound of a published extension holds. Nuxt UI and Vue are free; nothing else of the
+console is, and nothing of a brick's layer. An extension's repository enforces it with the rule the wheel carries, loaded from the Debussy
+it declares (`debussy_cli/console/lint/debussy.mjs`): `plugins: { debussy: plugin }`, `rules: { "debussy/layer-calls": ["error", { extension: true }] }`,
+on its layer's `*.ts` and `*.vue`, where `.nuxt/` is the one of the application that lints, the console being the installed one.
+`core/console/eslint.config.mjs` lints the probe the same way.

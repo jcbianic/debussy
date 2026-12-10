@@ -22,7 +22,7 @@ import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileScript, parse } from "vue/compiler-sfc";
-import { declaredInterface, owners } from "./nuxt-maps.mjs";
+import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -135,20 +135,29 @@ const MESSAGE_CALLS = ["t", "$t", "tk"];
 const layerCalls = {
   meta: { type: "problem", docs: { description: "a layer names nothing of another layer that the other's interface.json does not list" },
     // `interfaces`: a layer's list instead of its interface.json (lint/interface.test.mjs measures with none, to find what is in use).
-    schema: [{ type: "object", properties: { interfaces: { type: "object" } }, additionalProperties: false }],
-    messages: { name: "a layer names nothing of another layer's but its interface: « {{name}} » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ name, or go through the gateway, or list it there if it must be shared",
+    // `extension`: the rule of an extension's repository (ADR 0104 D1): the console's names come from the .nuxt/ of the application that lints, and an
+    // extension's layer takes of them only app/interface.json, and nothing of a brick's layer.
+    schema: [{ type: "object", properties: { interfaces: { type: "object" }, extension: { type: "boolean" } }, additionalProperties: false }],
+    messages: { offered: "an extension's layer names nothing of the console's but what it offers: « {{name}} » is the {{to}}'s and is not in `app/interface.json` (a brick's layer offers nothing to an extension)",
+                name: "a layer names nothing of another layer's but its interface: « {{name}} » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ name, or go through the gateway, or list it there if it must be shared",
                 component: "a layer draws no component of another layer's but its interface: « <{{name}}> » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ component (props in, events out), or list it there",
                 key: "a layer uses no message of another layer: « {{name}} » is the layer « {{to}} »'s; a layer's messages are its own (under its prefix), or the shell's (`shell.`)" } },
   create(context) {
-    const mine = owner(context.filename);   // the config scopes this rule to layers/
+    const extension = context.options[0]?.extension === true;
+    const mine = extension ? null : owner(context.filename);   // the config scopes this rule to layers/
     const others = BRICKS.filter((b) => b !== mine);
     const listed = (layer) => context.options[0]?.interfaces?.[layer] ?? declaredInterface(layer);
-    const { values, components } = owners();
+    const offered = extension ? shellInterface() : [];
+    const { values, components } = owners(extension ? resolve(context.cwd, ".nuxt") : undefined);
     // A name that Nuxt auto-imports from another layer's files, and that this layer's interface does not list.
-    const unlisted = (name, map) => { const to = map.get(name); return to && to !== "shell" && to !== mine && !listed(to).includes(name) ? to : null; };
+    const unlisted = (name, map) => {
+      const to = map.get(name);
+      if (extension) return to && !(to === "shell" && offered.includes(name)) ? to : null;
+      return to && to !== "shell" && to !== mine && !listed(to).includes(name) ? to : null;
+    };
     const value = (node, name) => {
       const to = unlisted(name, values);
-      if (to) context.report({ node, messageId: "name", data: { name, to } });
+      if (to) context.report({ node, messageId: extension ? "offered" : "name", data: { name, to } });
     };
     const foreign = (node, key) => {   // a message key is `<layer>.…`: only the layer's own, or the shell's
       const to = others.find((b) => key.startsWith(`${b}.`));
@@ -171,7 +180,7 @@ const layerCalls = {
       const name = pascal(node.rawName);
       const tag = components.has(name) ? name : eager(name);
       const to = unlisted(tag, components);
-      if (to) context.report({ node, messageId: "component", data: { name, to } });
+      if (to) context.report({ node, messageId: extension ? "offered" : "component", data: { name, to } });
     };
     // A template's name that no `v-for` nor slot declares may be the script's: a prop, or a binding of `<script setup>` (`label`, `icon`), which is the layer's own.
     let bindings;

@@ -50,6 +50,14 @@ export default withNuxt(
     rules: { "debussy/layer-calls": "error" },
   },
   {
+    // What an extension's console layer takes of the console: its offered part only (ADR 0104 D1). The probe is the layer the core lints so; an
+    // extension's repository loads the same rule from the Debussy it declares.
+    name: "debussy/layer-calls-extension",
+    files: ["e2e/probe/*/console/**/*.{ts,vue}"],
+    plugins: { debussy: plugin },
+    rules: { "debussy/layer-calls": ["error", { extension: true }] },
+  },
+  {
     name: "debussy/session-link",
     files: ["app/**/*.{ts,vue}", "layers/**/*.{ts,vue}"],
     ignores: [SESSION_PATH_HOME, "layers/session/nuxt.config.ts", "**/*.test.ts"],

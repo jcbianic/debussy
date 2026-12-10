@@ -8,12 +8,12 @@ import pytest
 from pydantic import ValidationError
 
 import debussy_usage
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, director
 from debussy.kernel.errors import DomainError, Kind, not_found
 from debussy.kernel.extension import console_layers
 from debussy.kernel.instance import read
 from debussy.kernel.settings import Settings
-from debussy_usage import catalogue, events
+from debussy_usage import catalogue, events, wire
 from debussy_usage.service import Usage
 from debussy_usage.store import CAPPED, Store
 
@@ -147,7 +147,7 @@ def test_a_click_on_a_word_outside_the_catalogue_is_kept_with_el_null(tmp_path):
     usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
     usage._catalogue = catalogue.catalogue([("a.vue", '<button data-test="composer"/><BaseFold name="rail-cost"/>')])
     usage.record(batch({**CLICK, "el": "ornithorynque"}, CLICK, {**CLICK, "el": "rail-cost"}, VISIT))
-    (file,) = (tmp_path / "inst" / "r" / "usage").glob("*.jsonl")
+    (file,) = (tmp_path / "inst" / "r" / "extensions" / "usage").glob("*.jsonl")
     lines = [json.loads(line) for line in file.read_text().splitlines()]
     assert [line.get("el", "-") for line in lines] == [None, "composer", "rail-cost", "-"]
     assert "ornithorynque" not in file.read_text()
@@ -213,7 +213,7 @@ def test_a_visit_s_depth_and_blocks_are_bounded():
 
 
 def lines_of(tmp_path):
-    (file,) = (tmp_path / "inst" / "r" / "usage").glob("*.jsonl")
+    (file,) = (tmp_path / "inst" / "r" / "extensions" / "usage").glob("*.jsonl")
     return [json.loads(line) for line in file.read_text().splitlines()]
 
 
@@ -222,7 +222,7 @@ def test_blocks_outside_the_catalogue_are_dropped(tmp_path):
     usage._catalogue = catalogue.catalogue([("a.vue", '<BaseFold name="card-rail-cost"/><BaseFold name="card-rail-targets"/>')])
     usage.record(batch({**VISIT, "depth": 4, "blocks": {"card-rail-cost": 2500, "ornithorynque": 9000, "card-rail-targets": 0}}))
     assert lines_of(tmp_path)[0]["blocks"] == {"card-rail-cost": 2500, "card-rail-targets": 0}
-    assert "ornithorynque" not in (tmp_path / "inst" / "r" / "usage").glob("*.jsonl").__next__().read_text()
+    assert "ornithorynque" not in (tmp_path / "inst" / "r" / "extensions" / "usage").glob("*.jsonl").__next__().read_text()
 
 
 def test_a_visit_of_before_without_depth_still_reads(tmp_path):
@@ -236,7 +236,7 @@ def test_a_visit_of_before_without_depth_still_reads(tmp_path):
 
 
 def days_folder(tmp_path):
-    return tmp_path / "inst" / "r" / "usage"
+    return tmp_path / "inst" / "r" / "extensions" / "usage"
 
 
 def put(folder, day, *lines):
@@ -320,7 +320,7 @@ def with_cards(tmp_path, toml):
 def test_analyse_without_a_board_is_refused(tmp_path):
     usage, cards = with_cards(tmp_path, "[extensions.usage]")
     with pytest.raises(DomainError) as e:
-        usage.analyse(7, "# x")
+        usage.analyse(7, "# x", DIRECTOR)
     assert e.value.kind is Kind.REFUSED and "board" in e.value.why and cards.made == []
     assert usage.digest(7).board == "" and "board" in usage.digest(7).why
 
@@ -329,9 +329,9 @@ def test_analyse_creates_a_card_with_these_exact_bytes(tmp_path):
     usage, cards = with_cards(tmp_path, '[extensions.usage]\nboard = "k3x9ab"')
     usage.store.today = lambda: date(2026, 11, 22)
     text = "# Usage\n\nL'aperçu, tel quel — é\n"
-    assert usage.analyse(7, text) == 7
+    assert usage.analyse(7, text, director("alice")) == 7
     ((req, caller),) = cards.made
-    assert caller == DIRECTOR and req.board == "k3x9ab"
+    assert caller == director("alice") and req.board == "k3x9ab"
     assert req.title == "Analyse de l'usage de la console (7 jours)"
     assert "2026-11-16" in req.brief and "2026-11-22" in req.brief and "usage-7j.md" in req.brief
     (attached,) = req.files
@@ -345,5 +345,19 @@ def test_a_board_that_is_unknown_says_why_before_the_click(tmp_path):
     view = usage.digest(7)
     assert view.board == "" and "zzzzzz" in view.why
     with pytest.raises(DomainError) as e:
-        usage.analyse(7, "# x")
+        usage.analyse(7, "# x", DIRECTOR)
     assert e.value.kind is Kind.NOT_FOUND and cards.made == []
+
+
+@pytest.mark.proves("446:C2")
+def test_the_old_folder_is_taken_over_once_at_wire_and_kept_when_the_new_one_exists(tmp_path):
+    debussy = declaring(tmp_path / "inst", "[extensions.usage]")
+    runtime = debussy.settings.runtime
+    (runtime / "usage").mkdir(parents=True)
+    (runtime / "usage" / "2026-11-22.jsonl").write_text("{}\n")
+    wire(debussy)
+    assert (runtime / "extensions" / "usage" / "2026-11-22.jsonl").read_text() == "{}\n"
+    assert not (runtime / "usage").exists()
+    (runtime / "usage").mkdir()  # an old one comes back while the new exists: the new is kept, the old left
+    wire(debussy)
+    assert (runtime / "usage").is_dir()

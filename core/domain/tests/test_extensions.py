@@ -7,6 +7,8 @@ from importlib.metadata import EntryPoint
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from debussy.build import build
 from debussy.kernel import extension
 from debussy.kernel.extension import Extension, Extensions, config, console_layers, discover_layers
@@ -128,3 +130,40 @@ def test_a_layer_is_the_console_folder_of_the_package_an_entry_point_names(tmp_p
     points = [EntryPoint(n, f"debussy_{n}", extension.CONSOLE_GROUP) for n in ("with", "without", "missing")]
     monkeypatch.setattr(extension, "entry_points", lambda group: points)
     assert discover_layers() == {"with": tmp_path / "debussy_with" / "console"}
+
+
+@pytest.mark.proves("446:C2")
+def test_an_extension_s_folder_is_made_under_extensions_and_refuses_a_name_outside_the_id(tmp_path):
+    assert extension.folder(tmp_path, "usage") == tmp_path / "extensions" / "usage"
+    assert (tmp_path / "extensions" / "usage").is_dir()
+    for bad in ("../x", "X", "a/b", ""):
+        with pytest.raises(ValueError, match=r"le nom d.une extension"):
+            extension.folder(tmp_path, bad)
+    assert not (tmp_path.parent / "x").exists()
+
+
+@pytest.mark.proves("446:C3")
+def test_an_extension_the_console_build_condemned_is_failed_with_its_cause_and_is_not_wired(tmp_path):
+    inst = instance_with(tmp_path / "acme", "[extensions.echo]\n[extensions.other]\n")
+    wired: list[str] = []
+    extensions = Extensions()
+    extensions.load(
+        inst,
+        object(),
+        found=lambda: {"echo": lambda: lambda d: wired.append("echo"), "other": lambda: lambda d: wired.append("other")},
+        faults={"echo": "its layer broke the build"},
+    )
+    assert states(extensions) == {"echo": ("failed", "its layer broke the build"), "other": ("loaded", "")}
+    assert wired == ["other"]
+
+
+@pytest.mark.proves("446:C3")
+def test_the_record_of_the_build_is_kept_beside_the_extensions_and_read_back(tmp_path):
+    assert extension.condemned(tmp_path) == {}
+    extension.condemn(tmp_path, "abc", {"echo": "why"})
+    assert extension.condemned(tmp_path) == {"for": "abc", "failed": {"echo": "why"}}
+    extension.forgive(tmp_path)
+    assert extension.condemned(tmp_path) == {}
+    (tmp_path / "extensions").mkdir(exist_ok=True)
+    (tmp_path / "extensions" / ".console.json").write_text("not json")  # a record that does not read is none
+    assert extension.condemned(tmp_path) == {}

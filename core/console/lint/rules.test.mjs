@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
-import { NARROW, ROOT, WHY, WIDE } from "./debussy.mjs";
+import { NARROW, ROOT, WHY, WIDE, plugin } from "./debussy.mjs";
 import { declaredInterface, owners } from "./nuxt-maps.mjs";
 
 const eslint = new ESLint({ cwd: ROOT });
@@ -426,4 +426,28 @@ test("WIDE names components that exist, and neither Talk nor TalkPane", () => {
   const known = new Set(owners().components.keys());
   for (const name of Object.keys(WIDE)) assert.ok(known.has(name), `${name} is no component of the console`);
   assert.ok(!("SessionTalk" in WIDE) && !("SessionTalkPane" in WIDE), "the conversation is whole");
+});
+
+// `layer-calls` in extension mode (card 446 C4, ADR 0104 D1): what a repository of an extension takes from the console. It is given the .nuxt/ of
+// the application that lints; here the console's own, and the files are placed where an extension's layer lives.
+const extension = new ESLint({ cwd: ROOT, overrideConfig: [{ files: ["**/*.{ts,vue}"], plugins: { debussy: plugin }, rules: { "debussy/layer-calls": ["error", { extension: true }] } }] });
+async function extensionReports(code) {
+  const [r] = await extension.lintText(code, { filePath: resolve(ROOT, "e2e/probe/debussy_probe/console/app/pages/x.vue") });
+  return r.messages.filter((m) => m.ruleId === "debussy/layer-calls").map((m) => m.message);
+}
+
+test("446:C4 an extension's layer names of the shell only what app/interface.json offers", async () => {
+  assert.deepEqual(await extensionReports(vue("const { data } = usePolledRead('k', async () => 1);\nconst act = useAct();", "<AppPage><BaseFold name='x' title='t' icon='i' /><p>{{ data }}{{ act }}</p></AppPage>")), []);
+  assert.equal((await extensionReports(vue("const found = useCardSearch();", "<AppPage><p>{{ found }}</p></AppPage>"))).length, 1, "a composable of the shell, not offered");
+  assert.equal((await extensionReports(vue("", "<AppPage><BaseCardTile /></AppPage>"))).length, 1, "a component of the shell, not offered");
+});
+
+test("446:C4 an extension's layer names nothing of a brick's layer, even what the brick lists for the others", async () => {
+  assert.ok(declaredInterface("card").includes("cardPath"));
+  assert.equal((await extensionReports(vue("const p = cardPath('x');", "<AppPage><p>{{ p }}</p></AppPage>"))).length, 1);
+  assert.equal((await extensionReports(vue("", "<AppPage><SessionLink :session='s' /></AppPage>"))).length, 1);
+});
+
+test("446:C4 the core's own mode does not change: a layer of the core still takes the whole shell", async () => {
+  assert.deepEqual(await eslintRules("layers/board/app/components/board/Good.vue", vue("const found = useCardSearch();", "<p>{{ found }}</p>")).then((r) => r.filter((x) => x === "debussy/layer-calls")), []);
 });

@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
 
 from debussy.kernel.errors import invalid
+from debussy_gateway import Who
 from debussy_usage.events import MAX_EVENTS, Batch
 from debussy_usage.service import Usage
 from debussy_usage.views import Analysed, Analysis, UsageDigest
@@ -55,8 +56,8 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
         return Response(status_code=204)
 
     @r.post("/usage/analyses", status_code=201)
-    async def analyse(body: Analysis) -> Analysed:
+    async def analyse(body: Analysis, who: Who) -> Analysed:
         """« Analyser »: a card on the configured board, the text received joined to its brief byte for byte."""
-        return Analysed(card=await run_in_threadpool(usage().analyse, body.days, body.markdown))
+        return Analysed(card=await run_in_threadpool(usage().analyse, body.days, body.markdown, who))
 
     return r

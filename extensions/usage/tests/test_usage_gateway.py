@@ -42,7 +42,11 @@ def served(make, tmp_path):
 
 
 def written(tmp_path):
-    return list((tmp_path / "state" / "usage").glob("*.jsonl")) if (tmp_path / "state" / "usage").exists() else []
+    return (
+        list((tmp_path / "state" / "extensions" / "usage").glob("*.jsonl"))
+        if (tmp_path / "state" / "extensions" / "usage").exists()
+        else []
+    )
 
 
 @pytest.mark.parametrize("toml", ["", "[extensions.usage]\nenabled = false\n"], ids=["not declared", "off"])
@@ -147,3 +151,23 @@ def test_the_digest_carries_its_figures_the_same_digest_the_text_says(served):
     assert f["commands"] == [{"id": "go.home", "key": 0, "palette": 1}]
     assert f["surfaces"][0]["abandoned_pct"] == 100
     assert f["widths"] == [{"value": "wide", "n": 1}] and isinstance(f["never"], list)
+
+
+@pytest.mark.proves("446:C2")
+def test_an_analysis_is_signed_by_the_director_who_clicked(make):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+
+    from debussy.kernel.caller import director
+    from debussy_gateway import director as door
+
+    made = []
+    cards = SimpleNamespace(create=lambda req, caller: made.append(caller) or SimpleNamespace(id=7))
+    bricks = SimpleNamespace(settings=make('[extensions.usage]\nboard = "auto"\n').settings, cards=cards)
+    app = FastAPI()
+    app.include_router(edge.router(lambda: bricks))
+    app.dependency_overrides[door.caller] = lambda: director("alice")
+    r = TestClient(app).post("/usage/analyses", json={"days": 7, "markdown": "# x"})
+    assert r.status_code == 201, r.text
+    assert made == [director("alice")]

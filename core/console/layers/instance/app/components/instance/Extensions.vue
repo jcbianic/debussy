@@ -2,10 +2,11 @@
 // The extensions the instance declares, one card each: its name, its state as it loaded (loaded, off, absent, failed) and, when it is
 // not loaded as declared, why; « Discuter » opens a composer under it, to talk to the agent with this extension in context. A last
 // entry talks of the extensions in general (install, compare, repair). Nothing here changes a state: that is said to the agent, which
-// edits debussy.toml. The composer sends (`ask`) and the page opens the session. A presenter.
+// edits debussy.toml. The composer sends (`ask`) and the page opens the session. An extension that declares the address of its settings
+// (`settings`, by name: its layer's `extensionNav`) has a « Réglages » link to it. A presenter.
 import type { InstanceExtension } from "../../utils/instance";
 
-defineProps<{ extensions: readonly InstanceExtension[]; talking: string | null | undefined; busy: boolean; failure: string }>();
+defineProps<{ extensions: readonly InstanceExtension[]; talking: string | null | undefined; busy: boolean; failure: string; settings?: Readonly<Record<string, string>> }>();
 const draft = defineModel<string>({ required: true });
 const files = defineModel<File[]>("files", { required: true });
 defineEmits<{ open: [name: string | null]; close: []; ask: [] }>();
@@ -24,6 +25,7 @@ const tongue = useTongue();
             <BasePill :tone="extensionState(e, tongue).tone" :data-test="`extension-${e.name}-state`">{{ extensionState(e, tongue).label }}</BasePill>
             <p v-if="extensionWhy(e, tongue)" class="instance-extension__why" :data-test="`extension-${e.name}-why`">{{ extensionWhy(e, tongue) }}</p>
           </div>
+          <UButton v-if="settings?.[e.name]" size="sm" color="neutral" variant="outline" icon="i-lucide-settings" :label="t('instance.extension.settings')" :to="settings?.[e.name]" :data-test="`extension-${e.name}-settings`" />
           <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-message-square" :label="t('instance.extension.talk')" :data-test="`extension-${e.name}-talk`" @click="$emit('open', e.name)" />
         </div>
         <div v-if="talking === e.name" class="instance-extension__ask">
