@@ -1,7 +1,8 @@
 """director: the Directors' logins in the CLI, `debussy director` (ADR 0027, 0107, `kernel.director`): who may enter the console and
 under which name. The accounts are managed by whoever holds the hub's terminal, without an administrator: a session, which has none,
 is refused (3), and so is a command with no terminal (3). The first login is typed at the first `debussy start`; the others are
-invited, and the invited Director chooses their password in their own browser.
+invited, and the invited Director chooses their password in their own browser. The console, on the hub's machine, invites too (card 449),
+but never resets an active login: that stays here.
 
 debussy director invite LOGIN [--name NAME]   print the link `/welcome#<secret>`, good once and for a day; on an existing login it
                                               resets it at once (password gone, badges closed); a revoked login is refused (3)
