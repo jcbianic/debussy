@@ -11,13 +11,13 @@ import WorkflowFacts from "./WorkflowFacts.vue";
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
 
 test("the issue groups say their words in English: none yet, then a group with its filters", async () => {
-  const form = { id: "", label: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" };
+  const form = { id: "", label: "", kind: "issues", labels: "", state: "open", assignee: "@me", milestone: "", status: "", repository: "" };
   const repositories = [{ id: "app", repository: "acme/app", product: false, default: true, role: "" }];
   await inLanguage("en", async () => {
     const none = await mount(IssueGroups, { groups: [], repositories, busy: false, failure: "", form });
-    assert.equal(text(none.find, "[data-test=board-groups-none]"), "No group: the board does not arm a card from an issue yet.");
+    assert.equal(text(none.find, "[data-test=board-groups-none]"), "No group: the board does not arm a card from an issue or a PR yet.");
     assert.equal(none.find("[data-test=board-group-set]")!.textContent!.trim(), "Set");
-    const group = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "", repository: "app", connected: true, criteria: "", repositories: [] };
+    const group = { id: "bugs", label: "Bugs", state: "all", assignee: "", milestone: "", status: "", repository: "app", connected: true, criteria: "", repositories: [], kind: "issues", labels: [] };
     const some = await mount(IssueGroups, { groups: [group], repositories, busy: false, failure: "", form });
     assert.match(text(some.find, "[data-test=board-group-bugs]"), /open or closed.*anyone.*any.*any/);
   });

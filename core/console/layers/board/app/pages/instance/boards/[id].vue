@@ -94,7 +94,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       </template>
       <template #groups>
         <BoardIssueGroups
-          v-model:form="groupForm" :groups="data.board.issues" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
+          v-model:form="groupForm" :groups="[...data.board.issues, ...data.board.pulls]" :repositories="data.board.repositories" :busy="grouping.busy.value" :failure="grouping.failure.value"
           @set="c.setGroup" @remove="c.removeGroup"
         />
       </template>
