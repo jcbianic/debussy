@@ -105,13 +105,17 @@ class Directors:
             kept["logins"][login] = {"name": name.strip() or login, "password": hashed(password), "generation": 1, "state": "active"}
         return self._badge(login, 1)
 
-    def invite(self, login: str, name: str = "") -> str:
+    def invite(self, login: str, name: str = "", *, reset: bool = True) -> str:
+        """An invitation's secret, spent once within a day. `reset=False` (the console): an active login is refused (`ACTIVE`), not given a
+        new password; only a new login, or an invited one whose link is made again, is invited. The terminal resets."""
         _check(login, name)
         secret = secrets.token_urlsafe(32)
         with self._edit() as kept:
             account = kept["logins"].get(login)
             if account and account["state"] == "revoked":
                 raise refused("REVOKED", f"le login {login} est révoqué, et un login révoqué ne se réattribue jamais")
+            if account and account["state"] == "active" and not reset:
+                raise refused("ACTIVE", f"le login {login} est actif : son mot de passe se réinitialise au terminal, `debussy director invite {login}`")
             if account is None:
                 account = kept["logins"][login] = {"name": name.strip() or login, "generation": 0}
             elif name.strip():
