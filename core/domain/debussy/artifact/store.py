@@ -78,6 +78,11 @@ class ArtifactStore:
         rows = self._db.execute("SELECT * FROM artifacts WHERE owner_kind = ? AND owner_ref = ? ORDER BY place", pair(owner)).fetchall()
         return {r["place"]: _artifact(r) for r in rows}
 
+    def linked(self, type: str, addresses: str) -> list[tuple[str, str]]:
+        """The owners (`<kind>:<ref>`) with a deposit of `type` whose address contains `addresses`, each with that address, in order."""
+        sql = "SELECT owner_kind, owner_ref, url FROM artifacts WHERE type = ? AND pruned = 0 AND instr(url, ?) > 0 ORDER BY owner_kind, owner_ref, place"
+        return [(f"{r['owner_kind']}:{r['owner_ref']}", r["url"]) for r in self._db.execute(sql, (type, addresses))]
+
     def of_each(self, owners: Iterable[str]) -> dict[str, dict[int, Artifact]]:
         found: dict[str, dict[int, Artifact]] = {o: {} for o in owners}
         sql = (

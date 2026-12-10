@@ -27,7 +27,7 @@
     debussy card arm --board B --pull 42|#42|owner/name#42|URL [--type T] [--brief B] [--json]
         a card armed from a pull request that exists (card 442): its title and text the pull request's, followed by --brief; it keeps the pull
         request, declares its head and base as its branch (it pushes on that head), and is born at the state its type is born in;
-        refused: ARMED, REPOSITORY, FORK, CLOSED, MERGED, HEAD
+        refused: ARMED, HELD, REPOSITORY, FORK, CLOSED, MERGED, HEAD
     debussy card show --id N [--json]
         a card: its board, state, what it is doing now (its activity, its last progress), brief, where it may go, the decisions it
         awaits and the lines of its journal that wait for an answer, its artifacts and decisions, its journal, and its assignments' sessions
