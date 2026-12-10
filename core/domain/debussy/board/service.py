@@ -1280,7 +1280,9 @@ class Boards:
         """One of the board's issue groups set: a new one comes after the others, one set again keeps its place and takes its new label
         and filters. Kept by the ledger, the machine's (ADR 0029). Returns the board's groups."""
         del caller  # the machine's setting, not the instance's history: nothing keeps who set it
-        g = d.checked_group(req.id, req.label, req.state, req.assignee, req.milestone, req.status, req.repository, req.kind, req.labels)
+        g = d.checked_group(
+            req.id, req.label, req.state, self._assignee_of(req), req.milestone, req.status, req.repository, req.kind, req.labels
+        )
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
@@ -1289,6 +1291,11 @@ class Boards:
             which, _, _ = self._which(b, g.repository, tolerant=True)  # the default one is kept as '', whatever its id
             self._store.set_group(id, replace(g, repository=which))
             return self._group_views(b)
+
+    @staticmethod
+    def _assignee_of(req: GroupIssues) -> str:
+        """Whom a group is assigned to: what the caller said, else `@me` for an issue group and anyone for a pull request group."""
+        return req.assignee if req.assignee is not None else "" if req.kind == "pulls" else "@me"
 
     def ungroup(self, key: str, group: str, caller: Caller = DIRECTOR) -> IssueGroups:
         """One of the board's issue groups removed; the cards armed from its issues stay as they are. Returns the board's groups."""

@@ -157,7 +157,7 @@ def checked_group(
     id: str,
     label: str = "",
     state: str = "open",
-    assignee: str | None = None,
+    assignee: str = "",
     milestone: str = "",
     status: str = "",
     repository: str = "",
@@ -167,13 +167,12 @@ def checked_group(
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
     `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
     its status one line (empty: none), its repository a repository's id in the board (empty: the default one). Its `kind` is `issues` or
-    `pulls`: a group of pull requests reads the open ones that carry all its `labels` (at least one), has no milestone, no status, no other
-    state than open, and its assignee, when none is said, is anyone (an issue group's is `@me`)."""
+    `pulls`: a group of pull requests reads the open ones that carry all its `labels` (at least one), has no milestone, no status and no
+    other state than open."""
     if kind not in GROUP_KINDS:
         raise invalid("KIND", f"ce que lit un groupe : {', '.join(GROUP_KINDS)}, pas {kind!r}")
     pulls = kind == "pulls"
-    assignee = (assignee if assignee is not None else "" if pulls else "@me").strip()
-    id, label, milestone = id.strip(), label.strip() or id.strip(), milestone.strip()
+    id, label, assignee, milestone = id.strip(), label.strip() or id.strip(), assignee.strip(), milestone.strip()
     labels = tuple(dict.fromkeys(x.strip() for x in labels if x.strip()))
     status, repository = status.strip(), repository.strip()
     if not WORD.fullmatch(id):
