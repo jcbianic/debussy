@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distance, fold, matchRank } from "./fuzzy.ts";
+import { fold, matchRank } from "./fuzzy.ts";
 
 test("case and accents are ignored", () => {
   assert.equal(fold("Éléonore"), "eleonore");
@@ -9,7 +9,6 @@ test("case and accents are ignored", () => {
 });
 
 test("a transposition, a missing, an extra or a wrong letter is forgiven from 4 letters", () => {
-  assert.equal(distance("recrues", "rcerues"), 1);
   assert.equal(matchRank("Recrues", "rcerues"), 1);
   assert.equal(matchRank("Recrues", "recues"), 1);
   assert.equal(matchRank("Recrues", "recrrues"), 1);

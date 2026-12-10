@@ -6,12 +6,12 @@ export function fold(text: string): string {
 }
 
 /** How many typos a query word of this length forgives: none up to 3 letters, one from 4 to 7, two beyond. */
-export function allowedTypos(length: number): number {
+function allowedTypos(length: number): number {
   return length <= 3 ? 0 : length <= 7 ? 1 : 2;
 }
 
 /** The edit distance between two strings (a letter inserted, removed, substituted, or two neighbours swapped). */
-export function distance(a: string, b: string): number {
+function distance(a: string, b: string): number {
   const rows: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) rows[0]![j] = j;
   for (let i = 1; i <= a.length; i++) {
