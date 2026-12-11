@@ -3,7 +3,7 @@
 // (its note, in place: `amend`, by its place in the buffer) and a bin (`discard`); a sent zone is read, not edited. Hovering a row tells which zone is hot (`hot`), as the image does. Presenter.
 import type { CardZoneEntry } from "../../utils/cardFeedback";
 const { t } = useI18n();
-const props = withDefaults(defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null; src?: (artifact: number) => string; of?: "capture" | "prototype" }>(), { of: "capture" });   // `of` says what the zones are on (the title, the empty line); without `src` there is no image to open
+const props = withDefaults(defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null; src?: (artifact: number) => string; of?: "capture" | "prototype" }>(), { of: "capture", src: undefined });   // `of` says what the zones are on (the title, the empty line); without `src` there is no image to open
 const emit = defineEmits<{ show: [zone: CardZoneEntry]; amend: [index: number, text: string]; discard: [index: number]; hot: [n: number | null] }>();
 const editing = ref<number | null>(null);   // the number of the zone whose note is being written
 const text = ref("");

@@ -13,7 +13,7 @@ const KEPT: CardFeedbackItem = { ...TARGET, text: "au tampon", zone: ZONE };
 
 /** The composable as a page holds it: what it emits is recorded, the buffer and the entries are the page's. */
 async function open(entries: CardZoneEntry[] = [SENT], pending: CardFeedbackItem[] = []) {
-  const said = { buffer: [] as CardFeedbackItem[], amend: [] as [number, string][], added: 0 };
+  const said: { buffer: CardFeedbackItem[]; amend: [number, string][]; added: number } = { buffer: [], amend: [], added: 0 };
   const m = await mountComposable(() => cardZoneDraft({
     entries: () => entries, pending: () => pending,
     buffer: (item) => said.buffer.push(item), amend: (i, text) => said.amend.push([i, text]), added: () => { said.added++; },
@@ -35,7 +35,7 @@ test("Enter on an empty note says to write first and emits nothing", async () =>
   result.trace(TARGET, ZONE);
   result.commit();
   assert.equal(result.emptyHit.value, true);
-  assert.deepEqual(said.buffer, []);
+  assert.equal(said.buffer.length, 0);
   assert.notEqual(result.draftOf(7), null);   // the draft stays open
   await unmount();
 });
@@ -62,7 +62,7 @@ test("a reopened zone amends only when its note changed", async () => {
   result.write("autre note");
   result.commit();
   assert.deepEqual(said.amend, [[0, "autre note"]]);
-  assert.deepEqual(said.buffer, []);
+  assert.equal(said.buffer.length, 0);
   await unmount();
 });
 
@@ -70,7 +70,7 @@ test("settling sends a written note and drops an empty one", async () => {
   const { result, said, unmount } = await open();
   result.trace(TARGET, ZONE);
   result.settle();
-  assert.deepEqual(said.buffer, []);
+  assert.equal(said.buffer.length, 0);
   assert.equal(result.draftOf(7), null);
   result.trace(TARGET, ZONE);
   result.write("à garder");
@@ -86,6 +86,6 @@ test("dropping abandons the draft and the hint", async () => {
   result.drop();
   assert.equal(result.draftOf(7), null);
   assert.equal(result.emptyHit.value, false);
-  assert.deepEqual(said.buffer, []);
+  assert.equal(said.buffer.length, 0);
   await unmount();
 });

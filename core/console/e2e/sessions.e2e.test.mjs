@@ -5130,6 +5130,7 @@ test("460:C1 C2 C3 C4 C6 a zone on a prototype: Zone mode freezes the frame with
   assert.equal(await proposal.count(), 0, "the frame is frozen: the click did not reach its button");
   assert.equal(await clicks(), 1);
   // C2: a drag, a note, Enter: one zone in the list, in the buffer, with a pencil and a bin.
+  const size = await page.locator("[data-test=card-prototype]").boundingBox();   // the frame as shown when the zone is traced: the page's layout may move after it (the review bar)
   const layer = await page.locator("[data-test=zone-layer]").boundingBox();
   await page.mouse.move(layer.x + layer.width * 0.1, layer.y + layer.height * 0.2);
   await page.mouse.down();
@@ -5152,7 +5153,6 @@ test("460:C1 C2 C3 C4 C6 a zone on a prototype: Zone mode freezes the frame with
   await page.click("[data-test=card-prototype-ignore]");
   assert.equal(await clicks(), 2, "the frame was not loaded again by the mode");
   // C4: sent with the review, the zone is a line of the journal with the version, the frame's size, the zone and the note.
-  const size = await page.locator("[data-test=card-prototype]").boundingBox();
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
   await page.locator("[data-test=zone-row][data-state=sent]").waitFor();

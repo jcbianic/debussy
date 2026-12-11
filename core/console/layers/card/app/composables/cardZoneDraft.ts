@@ -35,11 +35,12 @@ export function cardZoneDraft(by: {
   }
   /** The zone of the buffer at `index`, its note open: it is its own target. */
   function reopen(index: number) {
-    const { text, zone, ...target } = by.pending()[index] ?? {};
-    if (!zone) return;
+    const item = by.pending()[index];
+    if (!item?.zone) return;
+    const { text, zone, ...target } = item;
     settle();
     emptyHit.value = false;
-    draft.value = { target: { ...target, quote: target.quote ?? "" } as CardZoneTarget, zone, text: text ?? "", index, was: text };
+    draft.value = { target: { ...target, quote: target.quote ?? "" }, zone, text, index, was: text };
   }
   const write = (text: string) => { if (draft.value) draft.value.text = text; emptyHit.value = false; };
   /** The note written goes to the buffer (a reopened zone is amended); an empty one says to write first. */
