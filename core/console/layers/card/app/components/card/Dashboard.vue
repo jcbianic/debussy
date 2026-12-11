@@ -73,7 +73,7 @@ const coursing = ref(false);
 const aside = useAside();
 const close = () => { coursing.value = false; };
 const escape = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-const outside = (e: Event) => { if (!(e.target as Element | null)?.closest?.(".card-course-col")) close(); };
+const outside = (e: Event) => { if (!(e.target as Element | null)?.closest?.(".card-course-col, .card-course-toggle")) close(); };
 watch(coursing, (o) => {
   const on = o ? document.addEventListener.bind(document) : document.removeEventListener.bind(document);
   on("keydown", escape); on("pointerdown", outside);
@@ -87,14 +87,18 @@ watch(() => props.detail.card.id, close);
   <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <!-- The one frieze: the column outside focus; in focus (`.page[data-focus]`, card.css) the column is hidden and « Parcours ▾ » shows it in a popover, over the content. -->
+      <!-- The one frieze: the column outside focus; in focus (`.page[data-focus]`, card.css) the column is hidden and « Parcours ▾ », at the head of the bar of the artifacts, shows it in a popover, over the content. -->
       <div class="card-course-col" :data-open="coursing || undefined">
-        <button type="button" class="card-course-toggle" data-test="card-course-toggle" :aria-expanded="coursing" @click="coursing = !coursing">{{ t("card.dash.course") }} <span aria-hidden="true">▾</span></button>
         <CardCourse :detail="detail" :active="tab" :fresh="newPieces" @select="(t) => { coursing = false; emit('tab', t); }">
           <template #diff-tally><slot name="diff-tally" /></template>
           <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => { coursing = false; emit('tab', t); }" @tidy="emit('tidy')" /></template>
         </CardCourse>
       </div>
+      <!-- The bar of the artifacts, in focus: before the panel, not in it (the panel is the tabpanel the frieze's lines name). The page puts « Revue N » and « Déplier » in `bar-end`. -->
+      <CardArtifactBar :detail="detail" :tab="tab" @tab="(to) => { coursing = false; emit('tab', to); }">
+        <template #lead><button type="button" class="card-course-toggle" data-test="card-course-toggle" :aria-expanded="coursing" @click="coursing = !coursing">{{ t("card.dash.course") }} <span aria-hidden="true">▾</span></button></template>
+        <template #end><slot name="bar-end" /></template>
+      </CardArtifactBar>
       <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures'].includes(shelf.form)" class="card-panel__head">

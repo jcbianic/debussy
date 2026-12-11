@@ -55,6 +55,13 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       <template #diff><CardDiffRegion :card="id" /></template>
       <template #diff-tally><CardDiffTallyRegion :card="id" /></template>
       <template #walkthrough="{ type, n }"><CardWalkthroughRegion :card="id" :type="type" :n="n" /></template>
+      <template #bar-end>
+        <UButton
+          v-if="data.card.board" size="xs" color="neutral" variant="ghost" icon="i-lucide-message-square-text" :label="feedback.count.value ? t('card.bar.reviewCount', { n: feedback.count.value }) : t('card.bar.review')" :title="t('card.bar.reviewTitle')"
+          data-test="card-bar-review" @click="asideShow(aside, 'card-rail-feedback')"
+        />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-minimize-2" :label="t('card.bar.unfold')" :title="t('card.bar.unfoldTitle')" data-test="card-bar-unfold" @click="asideFocus(aside)" />
+      </template>
     </CardDashboard>
     <CardReviewBar :count="feedback.count.value" @open="asideShow(aside, 'card-rail-feedback')"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <template #rail>

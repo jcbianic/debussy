@@ -805,3 +805,40 @@ test("459 css: every rule that reads the mode is written .page[data-focus], neve
   for (const sel of reads) for (const part of sel.split(",")) if (part.includes("[data-focus")) assert.match(part.trim(), /^\.page\[data-focus\]/, part);
   assert.match(cardCss, /prefers-reduced-motion[^{]*\{[^}]*\.page\[data-focus\]/, "no motion when the Director asks for none");
 });
+
+// 459 T2: the bar of the artifacts at the head of the panel, « Parcours ▾ » in it, the page's buttons in its `bar-end` slot.
+test("459 the bar of the artifacts is above the panel, holds « Parcours ▾ » and the page's buttons, and a tab of it emits the tab", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
+  const bar = find("[data-test=card-artifact-bar]")!;
+  assert.ok(bar.compareDocumentPosition(find("[data-test=card-panel]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "above the panel, not in the tabpanel it names");
+  assert.ok(bar.contains(find("[data-test=card-course-toggle]")), "« Parcours ▾ » leads the bar");
+  assert.ok(bar.contains(find("[data-test=page-unfold]")), "what the page puts in bar-end ends it");
+  (find("[data-test=card-bar-tab-demo]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
+});
+
+test("459 a press on « Parcours ▾ » itself is not a press outside: it closes the popover it opened", async () => {
+  const { find } = await mount(Dashboard, props());
+  const toggle = find("[data-test=card-course-toggle]") as HTMLElement;
+  toggle.click(); await nextTick();
+  toggle.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  assert.ok(find(".card-course-col[data-open]"), "the press did not close it before the click");
+  toggle.click(); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+});
+
+test("459 css: the bar of the artifacts is shown in focus only and does not stick; the walkthrough's bar keeps its place under the header", () => {
+  assert.match(rule(".card-artifact-bar").join(""), /display: none/);
+  assert.match(rule(".page[data-focus] .card-artifact-bar").join(""), /display: flex/);
+  assert.doesNotMatch(cardCss.split("}").filter((r) => /\.card-artifact-bar/.test(r.split("{")[0]!)).join("}"), /sticky/);
+  const walk = readFileSync(new URL("../../../../../app/assets/css/components/card-walk.css", import.meta.url), "utf8");
+  assert.match(walk, /\.card-walk__bar \{[^}]*top: var\(--sk-head-bottom/);
+});
+
+test("459 css: in focus a note and a questionnaire keep a reading measure of 76 characters, centred; the others take the width", () => {
+  const sel = ".page[data-focus] .card-doc--md, .page[data-focus] .source[data-view=\"formatted\"], .page[data-focus] .card-questionnaire";
+  const measure = cardCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(sel));
+  assert.ok(measure, "one rule for the three");
+  assert.match(measure!, /max-width: 76ch/);
+  assert.match(measure!, /margin-inline: auto/);
+});

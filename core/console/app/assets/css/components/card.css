@@ -81,11 +81,30 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 /* Focus (459): the shell gives the page `data-focus` (AppPage); the card reads it here and nowhere else. The course steps aside: the split is one column and the frieze, the only one there is, shows in a popover from « Parcours ▾ ». */
 .card-course-col { display: contents; }
 .card-course-toggle { display: none; }
-.page[data-focus] .card-split { grid-template-columns: minmax(0, 1fr); transition: grid-template-columns .25s ease; }
-.page[data-focus] .card-course-col { display: block; position: relative; z-index: 9; }
+.page[data-focus] .card-split { position: relative; grid-template-columns: minmax(0, 1fr); transition: grid-template-columns .25s ease; }
+.page[data-focus] .card-course-col { display: block; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 9; }   /* out of the flow: the popover hangs under the bar, which draws « Parcours ▾ » */
 .page[data-focus] .card-course-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 8px; background: var(--sk-raised); color: var(--sk-ink); font-size: 12.5px; cursor: pointer; }
 .page[data-focus] .card-course-col > .card-course { display: none; }
-.page[data-focus] .card-course-col[data-open] > .card-course { display: block; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(340px, 90vw); max-height: min(70dvh, 640px); padding: 10px; border: 1px solid var(--sk-line); border-radius: 12px; background: var(--sk-raised); box-shadow: var(--sk-elevation); animation: card-course-pop .15s ease; }
+.page[data-focus] .card-course-col[data-open] > .card-course { display: block; position: absolute; top: 46px; left: 0; z-index: 30; width: min(340px, 90vw); max-height: min(70dvh, 640px); padding: 10px; border: 1px solid var(--sk-line); border-radius: 12px; background: var(--sk-raised); box-shadow: var(--sk-elevation); animation: card-course-pop .15s ease; }
+/* The bar of the artifacts (459 T2), in focus only. It does not stick: the walkthrough's bar (card-walk.css) keeps its place under the header. */
+.card-artifact-bar { display: none; }
+.page[data-focus] .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }
+.card-artifact-bar__lead, .card-artifact-bar__end { display: flex; flex: none; align-items: center; gap: 6px; }
+.card-artifact-bar__tabs { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.card-artifact-bar__tabs::-webkit-scrollbar { display: none; }
+.card-artifact-bar__stage { flex: none; margin-left: 4px; padding: 0 4px 0 10px; border-left: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 11px; white-space: nowrap; }
+.card-artifact-bar__stage:first-child { margin-left: 0; padding-left: 4px; border-left: 0; }
+.card-artifact-bar__tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.card-artifact-bar__tab:hover { background: var(--sk-sunk, var(--sk-surface)); color: var(--sk-ink); }
+.card-artifact-bar__tab[aria-selected="true"] { border-color: var(--sk-accent); background: var(--sk-raised); color: var(--sk-ink); }
+.card-artifact-bar__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-accent); }
+.card-artifact-bar__pos { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--sk-ink3); font-size: 12px; }
+.card-artifact-bar__pos > span { min-width: 42px; text-align: center; white-space: nowrap; }
+.card-artifact-bar__pos > button { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
+.card-artifact-bar__pos > button:disabled { opacity: .4; cursor: default; }
+.page[data-focus] .card-panel__head h2 { display: none; }   /* the open tab of the bar says it */
+/* A note and a questionnaire keep a reading measure and are centred; the prototype, the walkthrough, the captures and the diff take the width. */
+.page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { max-width: 76ch; margin-inline: auto; }
 @keyframes card-course-pop { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .page[data-focus] .card-split, .page[data-focus] .card-course-col[data-open] > .card-course { transition: none; animation: none; } }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
