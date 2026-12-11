@@ -840,6 +840,11 @@ test("459 css: in focus a note and a questionnaire keep a reading measure of 76 
   const sel = ".page[data-focus] .card-doc--md, .page[data-focus] .source[data-view=\"formatted\"], .page[data-focus] .card-questionnaire";
   const measure = cardCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(sel));
   assert.ok(measure, "one rule for the three");
-  assert.match(measure!, /max-width: 76ch/);
+  assert.match(measure!, /width: min\(100%, 76ch\)/, "a width: a questionnaire is a container, without one it collapses to a column of 150 px");
   assert.match(measure!, /margin-inline: auto/);
+});
+
+test("459 css: in focus the bar is the split's first row, as tall as it is; the panel takes the rest, so no void lies above the bar", () => {
+  const rows = rule(".page[data-focus] .card-dash > .card-split").join("");
+  assert.match(rows, /grid-template-rows: auto minmax\(0, 1fr\)/);
 });

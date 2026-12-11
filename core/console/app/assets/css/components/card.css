@@ -82,6 +82,8 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-course-col { display: contents; }
 .card-course-toggle { display: none; }
 .page[data-focus] .card-split { position: relative; grid-template-columns: minmax(0, 1fr); transition: grid-template-columns .25s ease; }
+/* The bar is the first row, as tall as it is; the panel takes the rest. The fill rule's single `1fr` row would stretch the bar over the page's height and leave a void above its tabs. */
+.page[data-focus] .card-dash > .card-split { grid-template-rows: auto minmax(0, 1fr); }
 .page[data-focus] .card-course-col { display: block; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 9; }   /* out of the flow: the popover hangs under the bar, which draws « Parcours ▾ » */
 .page[data-focus] .card-course-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: 8px; background: var(--sk-raised); color: var(--sk-ink); font-size: 12.5px; cursor: pointer; }
 .page[data-focus] .card-course-col > .card-course { display: none; }
@@ -104,7 +106,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__pos > button:disabled { opacity: .4; cursor: default; }
 .page[data-focus] .card-panel__head h2 { display: none; }   /* the open tab of the bar says it */
 /* A note and a questionnaire keep a reading measure and are centred; the prototype, the walkthrough, the captures and the diff take the width. */
-.page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { max-width: 76ch; margin-inline: auto; }
+.page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
 @keyframes card-course-pop { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .page[data-focus] .card-split, .page[data-focus] .card-course-col[data-open] > .card-course { transition: none; animation: none; } }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
