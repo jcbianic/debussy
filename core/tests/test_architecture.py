@@ -2252,8 +2252,8 @@ def test_the_agent_guard_bites():
 
 
 # Nor does the core tell an agent what to do (ADR 0017 A12, glossary « Pointer »): no string of a brick names a `debussy <noun> <verb>`
-# but where it points to read. IN_RUN is the closed list of those the core keeps, by file; STILL_SAID, what it still sends as an
-# instruction, which leaves with the next pull request that moves it to a template. Both lists only shrink. What a refusal says (read
+# but where it points to read. IN_RUN is the closed list of those the core keeps, by file, and it only shrinks: an instruction is the
+# template's, never the core's (card 456). What a refusal says (read
 # by whoever was refused) and a docstring are not told to an agent: they are not read.
 
 COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|plan|card|run|instance|test)\b(?: [a-z][a-z-]*)?")
@@ -2270,8 +2270,15 @@ IN_RUN = {
     "agent/identity.py": {
         "debussy agent documents"
     },  # the first message points to the documents the team keeps, one line instead of the list (ticket 420)
-    "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
-    "board/prompts.py": {"debussy board show"},  # where a steward reads its board
+    "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed: a format, drawn from the code
+    "board/prompts.py": {
+        "debussy board show",  # where a steward reads its board
+        "debussy board check",  # the oracle of the grammar: where a board's file is checked, in `unreadable`
+        "debussy test",  # where a handler reads the board's test steps (`TESTING`)
+    },
+    "instance/extensions.py": {"debussy instance show"},  # where one reads the state of the extensions
+    "instance/shortcuts.py": {"debussy instance show"},  # where one reads what the shortcut tables choose
+    "instance/upkeep.py": {"debussy instance show"},  # where one reads the instance's definition, as Debussy reads it
     "board/notices.py": {"debussy card show"},  # the notice a stage steward or the archivist is told points to the card (card 410, T2)
     "board/reliefs.py": {
         "debussy card show"
@@ -2289,22 +2296,6 @@ IN_RUN = {
 # A permission is not a message: the verbs no agent runs, handed to Claude Code as tools its agent never has, and never told to it.
 PERMISSIONS = {
     "card/model.py": {"debussy card decide"},  # a decision is the Director's (ADR 0065, D6): the whole verb, its options in any order
-}
-STILL_SAID = {
-    "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
-    "card/model.py": {"debussy card progress"},  # the nudge to a card's handler
-    "instance/extensions.py": {"debussy instance show"},
-    "instance/shortcuts.py": {"debussy instance show"},
-    "instance/upkeep.py": {  # the instance steward's brief and the verification after an update
-        "debussy board list",
-        "debussy board show",
-        "debussy board sync",
-        "debussy card awaiting",
-        "debussy card list",
-        "debussy instance restart",
-        "debussy instance show",
-        "debussy session list",
-    },
 }
 
 
@@ -2330,20 +2321,21 @@ def commands_told_in(source: str) -> set[str]:
     return found
 
 
+@pytest.mark.proves("456:C5")
 def test_the_core_names_no_command_to_an_agent():
     told = {
         str(p.relative_to(DOMAIN)): found
         for p in sorted(DOMAIN.rglob("*.py"))
         if (found := commands_told_in(p.read_text(encoding="utf-8")))
     }
-    kept = {f: IN_RUN.get(f, set()) | STILL_SAID.get(f, set()) | PERMISSIONS.get(f, set()) for f in {*IN_RUN, *STILL_SAID, *PERMISSIONS}}
+    kept = {f: IN_RUN.get(f, set()) | PERMISSIONS.get(f, set()) for f in {*IN_RUN, *PERMISSIONS}}
     new = {f: sorted(c - kept.get(f, set())) for f, c in told.items() if c - kept.get(f, set())}
     gone = {f: sorted(c - told.get(f, set())) for f, c in kept.items() if c - told.get(f, set())}
     assert not new, f"the core names a command to an agent (a pointer goes in IN_RUN, an instruction in a template): {new}"
-    assert not gone, f"no longer named: remove it from IN_RUN or STILL_SAID: {gone}"
-    assert not any(IN_RUN[f] & STILL_SAID.get(f, set()) for f in IN_RUN), "a command is a pointer or an instruction, not both"
+    assert not gone, f"no longer named: remove it from IN_RUN: {gone}"
 
 
+@pytest.mark.proves("456:C5")
 def test_the_command_to_an_agent_guard_bites():
     source = '"""debussy card show in a docstring"""\nx = f"Lance `debussy card state --id 3` puis debussy run"\nraise refused("X", "debussy board show")\n'
     assert commands_told_in(source) == {"debussy card state", "debussy run"}

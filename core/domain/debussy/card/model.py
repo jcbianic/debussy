@@ -31,7 +31,7 @@ from typing import Literal, NamedTuple, Protocol, get_args
 from debussy.git import Issue, pulled
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
-from debussy.kernel.clock import shifted
+from debussy.kernel.clock import instant, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 from debussy.session import with_files
@@ -475,19 +475,24 @@ def lined(capacity: int, entered: Iterable[tuple[int, str]], paused_since: str =
     return StateLine(capacity, tuple(before[:room]), tuple(before[room:] + held), bool(paused_since))
 
 
-def relieving(c: CardEntry) -> str:
+def relieving(c: CardEntry, since: str) -> str:
     """What a card's new handler is told first when the Director relieves the former one: whose place it takes (data, no order),
     then what a relaunched handler is told."""
-    return f"Tu prends la relève du handler précédent de la carte {c.id}. {relaunched(c)}"
+    return f"Tu prends la relève du handler précédent de la carte {c.id}. {relaunched(c, since)}"
 
 
-def relaunched(c: CardEntry) -> str:
-    """What a card's handler is told when the card is relaunched: say where it is, then go on."""
-    n = c.id
-    return (
-        f"Où en est ta carte {n} « {c.title} » ? Relis-la (`debussy card show --id {n}`), dis où elle en est en une ligne "
-        f'(`debussy card progress --id {n} "…"`), puis reprends où tu en étais.'
-    )
+def readable(at: str) -> str:
+    """A stamp of the ledger (UTC, ISO) as a person reads it: `08/11/2026 à 10:30 UTC`; what does not parse is left as it is."""
+    try:
+        return f"{instant(at):%d/%m/%Y à %H:%M} UTC"
+    except ValueError:
+        return at
+
+
+def relaunched(c: CardEntry, since: str) -> str:
+    """What a card's handler is told when the card is relaunched: since when its journal is silent (`since`: the stamp of its last line,
+    which `updated_at` is not: that one moves with the card's state, not with what is written), and where to read it."""
+    return f"Ta carte {c.id} « {c.title} » est relancée ; son journal est silencieux depuis le {readable(since)}. Relis-la : `debussy card show --id {c.id}`."
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:

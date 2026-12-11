@@ -666,6 +666,7 @@ def test_a_card_is_refused_on_a_board_that_no_longer_reads_until_its_file_is_rep
     assert world.boards.cycles("b").cards.start == "todo"
 
 
+@pytest.mark.proves("456:C3")
 def test_the_steward_of_a_board_that_no_longer_reads_is_started_to_repair_it_and_told_why_until_it_reads(world):
     world.define("b", TWO + "")
     world.outdate("b", OLD + "")
@@ -684,8 +685,9 @@ def test_the_steward_of_a_board_that_no_longer_reads_is_started_to_repair_it_and
     assert (
         "## La grammaire d'un board (TOML)" in first
         and "debussy board check --file boards/b.toml" in first
-        and "Commite `boards/b.toml` seul" in first
+        and "Le skill `manage-board` dit comment" in first
     )
+    assert "Commite" not in first and "Ne touche à aucun autre fichier" not in first and "## Comment le réparer" not in first
     assert first.endswith("---\n\nAide-moi à le réparer.")
     world.boards.tell("b", "Et maintenant ?")
     again = world.sessions.get("steward-b").messages[-1].body

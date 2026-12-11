@@ -4,6 +4,7 @@ journal; relaunching it. Through the interface, on an in-memory ledger shared wi
 
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -276,7 +277,7 @@ def test_a_card_whose_handler_the_pause_refused_is_unstarted_and_relaunching_sta
     told = act.cards.relaunch(c)
     assert (told.outcome, told.name) == ("started", "card-1")
     [first] = act.sessions.get("card-1").messages
-    assert "## Ta carte : 1" in first.body and "Où en est ta carte" not in first.body  # what it is told first, alone
+    assert "## Ta carte : 1" in first.body and "est relancée" not in first.body  # what it is told first, alone
     assert act.cards.get(c).activity.word == "running"
 
 
@@ -452,13 +453,21 @@ def test_the_handler_is_told_where_to_read_its_card_not_how_to_say_where_it_is(a
     assert "`debussy card show --id 1`" in first.body and "card progress" not in first.body  # what to do is its agent's (ADR 0017, A12)
 
 
-def test_relaunching_asks_the_handler_where_the_card_is(act):
+@pytest.mark.proves("456:C2")
+def test_relaunching_tells_the_handler_since_the_last_line_of_the_journal_and_where_to_read_it(act):
     c = new(act)
+    tick(act, 30)
+    line = act.cards.write(c, Progress(text="Je lis la carte."), HANDLER)  # a line of the journal: `updated_at` does not move
+    assert act.cards.get(c).card.updated_at < line.at
+    tick(act, 30)
     end_run(act)
     told = act.cards.relaunch(c, DIRECTOR)
     assert (told.outcome, told.name) == ("resumed", "card-1")
     body = act.sessions.get("card-1").messages[-1].body
-    assert body.startswith("Où en est ta carte 1 « Un tableau » ?") and '`debussy card progress --id 1 "…"`' in body
+    last = datetime.fromisoformat(line.at)
+    assert body.startswith(f"Ta carte 1 « Un tableau » est relancée ; son journal est silencieux depuis le {last:%d/%m/%Y à %H:%M} UTC. ")
+    assert line.at not in body and act.cards.get(c).card.updated_at not in body  # a readable date, from the journal
+    assert "`debussy card show --id 1`" in body and "card progress" not in body and "reprends" not in body
 
 
 def test_a_card_whose_board_gives_no_handler_is_not_relaunched(act):

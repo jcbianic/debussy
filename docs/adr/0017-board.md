@@ -213,3 +213,6 @@ qu'un agent doit faire, et les commandes `debussy …` qui le disent, s'écriven
 plus d'objet et seront supprimés ; `test_a_brick_names_no_command_of_a_brick_above_it` et `…_no_option_that_only_a_brick_above_it_takes`
 restent, contre un prompt réintroduit. `NAMED_ABOVE` ne se vide pas : de trois entrées il passe à une, les deux messages de refus
 `INVALID TO` de `board/definition.py`, que lit le Directeur.
+
+*Amendé par la carte 456.* #536 a été fermée sans suite : les grammaires restent poussées et tirées du code, il n'y a pas de documentation calculée qui les retire.
+La carte 456 a vidé puis supprimé la liste des consignes encore envoyées : la méthode passe dans les skills, et toute commande nommée hors de `IN_RUN` et de `PERMISSIONS` échoue.
