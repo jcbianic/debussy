@@ -75,21 +75,32 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partia
   return [...body, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_TALK_TAB, true), tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
 }
 
-/** The view `by` lines away from `tab` among the lines of the frieze that open one (1 the next, −1 the previous), in the order of the frieze, the Échange among them; none at its ends; from a view the frieze does not hold, the first or the last. */
-function cardCourseStep(rows: readonly CardCourseRow[], tab: string, by: number): string | null {
-  const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
-  const at = tabs.indexOf(tab);
-  if (at < 0) return (by > 0 ? tabs[0] : tabs.at(-1)) ?? null;
-  return tabs[at + Math.sign(by)] ?? null;
-}
-
 /** Whether the open `tab` is an artifact, which puts the card in focus (459): the Diff, or a shelf that holds at least one version. The card's own views (the Échange, the Journal, the Timeline, the Metrics, the Contract) and a piece still expected are not. */
 export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): boolean {
   return tab === CARD_DIFF_TAB || d.groups.some((g) => g.types.some((s) => s.type === tab && s.versions.length > 0));
 }
 
-/** `cardCourseStep` along the artifacts alone (`[` and `]` in focus): the lines of the frieze for which `cardIsArtifact` holds, so the Échange, the Journal and the Metrics are skipped. */
+/** A tab of the bar of the artifacts: the piece's name and whether it waits for the Director (`awaits`, the dot). The Diff has no label of its own: the bar says it. */
+export type CardArtifactTab = { tab: string; label: string; awaits: boolean };
+/** What the bar of the artifacts draws (459): the artifacts of the frieze, in its order, under the stage each belongs to (`""`: a deposit the course does not place); the open tab's place (`at`, from 1, none outside the list) among `count`, and its neighbours. */
+export type CardArtifactBar = { groups: { stage: string; tabs: CardArtifactTab[] }[]; at: number | null; count: number; prev: string | null; next: string | null };
+
+/** The course drawn as a band: the lines of the frieze for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage the course places each piece in, the Diff in the result stage. */
+export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string): CardArtifactBar {
+  const stages = new Map(d.course.flatMap((g) => [...g.pieces, ...g.decisions.flatMap((x) => x.pieces)].map((p) => [p.type, g.label] as const)));
+  const result = d.course.find((g) => g.result)?.label ?? "";
+  const tabs = cardCourseRows(d).flatMap((r) => (r.kind === "piece" || r.kind === "tool") && cardIsArtifact(d, r.tab)
+    ? [{ stage: r.kind === "tool" ? result : stages.get(r.tab) ?? "", item: { tab: r.tab, label: r.kind === "piece" ? r.label : "", awaits: r.kind === "piece" && r.state === "awaits" } }] : []);
+  const groups = tabs.reduce<CardArtifactBar["groups"]>((all, { stage, item }) => {
+    if (all.at(-1)?.stage === stage) all.at(-1)!.tabs.push(item); else all.push({ stage, tabs: [item] });
+    return all;
+  }, []);
+  const at = tabs.findIndex((x) => x.item.tab === tab);
+  return { groups, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
+}
+
+/** The artifact `by` lines away from `tab` (1 the next, −1 the previous: `[` and `]`, ‹ and ›), none at the ends; from a view that is not one (the Échange), the first or the last. */
 export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string, by: number): string | null {
-  const rows = cardCourseRows(d).filter((r) => (r.kind === "piece" || r.kind === "tool") && cardIsArtifact(d, r.tab));
-  return cardCourseStep(rows, tab, by);
+  const bar = cardArtifactBar(d, tab), tabs = bar.groups.flatMap((g) => g.tabs);
+  return bar.at === null ? ((by > 0 ? tabs[0] : tabs.at(-1))?.tab ?? null) : by > 0 ? bar.next : bar.prev;
 }

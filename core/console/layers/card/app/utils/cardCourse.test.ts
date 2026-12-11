@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
+import { cardArtifactBar, cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
 import type { CardCourseRow } from "./cardCourse.ts";
 
@@ -135,4 +135,33 @@ test("459 cardArtifactStep goes along the artifacts only: it skips the Échange,
   assert.equal(cardArtifactStep(d, "echange", 1), arts[0]);
   assert.equal(cardArtifactStep(d, "echange", -1), arts.at(-1));
   for (const tab of arts) for (const by of [1, -1]) assert.ok(!["echange", "journal", "metrics", "timeline"].includes(cardArtifactStep(d, tab, by) ?? ""));
+});
+
+// 459 T2: the bar of the artifacts is the course drawn as a band: the same lines, the artifacts alone, grouped by stage.
+test("459 cardArtifactBar: the artifacts in the order of the frieze, grouped by their stage, none of the card's own views among them", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const bar = cardArtifactBar(d, "framing");
+  assert.deepEqual(bar.groups.flatMap((g) => g.tabs.map((t) => t.tab)), ["questions", "framing", "demo", "diff", "pr"]);
+  assert.deepEqual(bar.groups.map((g) => [g.stage, g.tabs.map((t) => t.tab)]), [["Construction", ["questions", "framing"]], ["À valider", ["demo", "diff", "pr"]]], "the stage of each piece is the course's, the Diff is the result stage's");
+  assert.equal(bar.groups[0]!.tabs[1]!.label, "Le cadrage");
+  for (const tab of ["echange", "journal", "metrics", "timeline", "contract"]) assert.ok(!bar.groups.some((g) => g.tabs.some((t) => t.tab === tab)), tab);
+});
+
+test("459 cardArtifactBar: awaits carries the dot (a piece that waits for the Director), at and count say 3 / 5, the ends have no neighbour", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const all = cardArtifactBar(d, "framing").groups.flatMap((g) => g.tabs);
+  assert.deepEqual(all.filter((t) => t.awaits).map((t) => t.tab), ["questions", "demo"]);
+  const mid = cardArtifactBar(d, "demo");
+  assert.deepEqual([mid.at, mid.count, mid.prev, mid.next], [3, 5, "framing", "diff"]);
+  assert.equal(cardArtifactBar(d, "questions").prev, null);
+  assert.equal(cardArtifactBar(d, "pr").next, null);
+});
+
+test("459 cardArtifactBar: from a view that is not an artifact there is no position, and a deposit the course does not place is under no stage", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const out = cardArtifactBar(d, "echange");
+  assert.deepEqual([out.at, out.count, out.prev, out.next], [null, 5, null, null]);
+  const stray = { ...PR, type: "free:note", label: "Une note" };
+  const bar = cardArtifactBar({ course: COURSE, groups: [{ label: "", types: [...SHELVES, stray] }] } as never, "free:note");
+  assert.deepEqual(bar.groups.at(-1), { stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
 });
