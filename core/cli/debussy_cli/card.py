@@ -1463,25 +1463,26 @@ def comment(
         str,
         typer.Option(
             "--zone",
-            help="A zone of a capture, X,Y,W,H: proportions of the image from 0 to 1, W = H = 0: a point; a text, no mark.",
+            help="A zone of a capture or of a prototype's frame, X,Y,W,H: proportions from 0 to 1, W = H = 0: a point; a text, no mark.",
         ),
     ] = "",
     batch: Annotated[
         Path | None,
         typer.Option(
-            "--batch", help="Several comments in one go: a JSON file, a list of {artifact, text, mark, line, end_line, box, zone}."
+            "--batch",
+            help="Several comments in one go: a JSON file, a list of {artifact, text, mark, line, end_line, box, zone, frame} (frame: {w, h} pixels, with a zone of a prototype).",
         ),
     ] = None,
     as_json: Json = False,
 ) -> None:
-    """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line; a text, --mark conform|adjust read "validée"|"invalidée", or both), or a box of a dag (--box), or a zone of a capture (--zone, with a text and no mark); one, or a --batch; the handler is told once, and nothing moves."""
+    """Comment an artifact deposited on a card: a capture, and mark it (a text, --mark conform|adjust, or both), or a line or a range of lines of a file's text (--line, --end-line; a text, --mark conform|adjust read "validée"|"invalidée", or both), or a box of a dag (--box), or a zone of a capture or of a prototype (--zone, with a text and no mark); one, or a --batch; the handler is told once, and nothing moves."""
     req: Comment | Comments
     if batch is not None:
         try:
             req = Comments(comments=TypeAdapter(list[Comment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid(
-                "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, box, zone}} : {e.errors()[0]['msg']}"
+                "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, box, zone, frame}} : {e.errors()[0]['msg']}"
             ) from None
     else:
         try:

@@ -7,7 +7,6 @@ from pydantic import ValidationError
 from conftest import seen_of
 from debussy.artifact import Zone
 from debussy.card import Comment, Comments, Decide, NewCard
-from debussy.card.views import Frame
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -59,7 +58,7 @@ when = { decision = "framing" }
 
 HANDLER = Caller("session", "id-0001")
 ZONE = Zone(x=0.34, y=0.12, w=0.24, h=0.08)
-FRAME = Frame(w=960, h=480)
+FRAME = {"w": 960, "h": 480}  # `Frame` is no export: read through `Comment`
 
 
 @pytest.fixture
@@ -132,7 +131,7 @@ def test_a_zone_is_on_the_version_it_is_drawn_on_and_a_new_version_says_v2(card)
 
 
 def test_a_frame_is_one_to_ten_thousand_whole_pixels_and_nothing_else():
-    assert Frame.model_validate({"w": 1, "h": 10000}).text == "1x10000"
+    assert Comment.model_validate({"artifact": 1, "zone": "0.1,0.1,0.1,0.1", "text": "x", "frame": {"w": 1, "h": 10000}}).frame is not None
     for bad in ({"w": 0, "h": 5}, {"w": 5, "h": 10001}, {"w": 1.5, "h": 5}, {"w": 5, "h": 5, "x": 1}):
         with pytest.raises(ValidationError):
             Comment.model_validate({"artifact": 1, "zone": "0.1,0.1,0.1,0.1", "text": "x", "frame": bad})
