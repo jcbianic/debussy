@@ -20,6 +20,17 @@ POST /director/welcome {secret, password}
                        the password set from an invitation (the link `debussy director invite` prints), which is spent: the badge's
                        cookie is set (204); an invitation spent or over, 401; a password under 12 characters, 422
 
+GET  /director/logins  {logins: [{login, name, state}], manages, you}: the logins and their state (invited, active, revoked), the same as
+                       `debussy director list`; `manages` is the console's fact that the browser is at the hub's machine (the header
+                       `x-debussy-at-hub: 1`, set by the console on every request it relays and overwritten when a browser sends it;
+                       without it, no), false too without directors; `you` the login of the badge (card 449)
+POST /director/logins/{login}/invite {name}
+                       {login, secret}: an invitation, from the hub's machine alone (else 409 NOT_AT_HUB): a new login, or an invited one
+                       whose link is made again. An active login is refused (409 ACTIVE: its password is reset at the terminal), a revoked
+                       one too (409 REVOKED), a login or a name that will not do 422. The console composes the link from the secret (card 449)
+POST /director/logins/{login}/revoke
+                       the logins as GET gives them, the login revoked: its badges are refused at the next request. From the hub's machine
+                       alone (else 409 NOT_AT_HUB); the last active login is refused (409 LAST_LOGIN: it is reset instead), an unknown one 404
 GET  /director/persona {name, has_avatar}: how the badge's Director is shown in a conversation: their name, else « Directeur », and
                        whether they have an image
 GET  /director/avatar  their image (404 while there is none); PUT: the image as the body, its content type given (PNG, JPEG or
@@ -90,6 +101,28 @@ class Persona(View):
     has_avatar: bool
 
 
+class LoginLine(View):
+    login: str
+    name: str
+    state: Literal["invited", "active", "revoked"]  # the same words `debussy director list` prints
+    last: bool  # the only active login, which is never revoked (`LAST_LOGIN`): the domain says it, the console shows it
+
+
+class Logins(View):
+    logins: list[LoginLine]
+    manages: bool  # whether the browser is at the hub's machine: the console's fact (`at_hub`), the only place logins are managed from
+    you: str  # the login of the badge
+
+
+class Invited(BaseModel):
+    login: str
+    secret: str  # the invitation's secret: the console composes `location.origin + "/welcome#" + secret`
+
+
+class Invitation(BaseModel):
+    name: str = ""  # the display name (the login shows when empty)
+
+
 class Opening(BaseModel):
     """What opens the door: a login and its password."""
 
@@ -141,6 +174,14 @@ def cookie(key: str) -> str:
 
 def same(given: str, key: str) -> bool:
     return hmac.compare_digest(given.encode(), key.encode())
+
+
+AT_HUB = "x-debussy-at-hub"  # the console sets it on every request it relays: `1` when the browser is at the hub's machine, else `0`
+
+
+def at_hub(request: Request) -> bool:
+    """Whether the console says the browser is at the hub's machine. Without the header: no (refused by default)."""
+    return request.headers.get(AT_HUB) == "1"
 
 
 def presents(request: Request, directors: Directors | None) -> bool:
@@ -282,5 +323,27 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
         assert directors
         directors.clear_avatar(login)
         return persona(request)
+
+    @r.get("/director/logins", response_model=Logins)
+    def logins(request: Request) -> Logins:
+        """The logins and their state, as `debussy director list` gives them, whoever the badge: the console reads them to draw the region."""
+        you = _who(request, directors) if directors else None
+        lines = [LoginLine.model_validate(x) for x in directors.logins()] if directors else []
+        return Logins(logins=lines, manages=bool(directors) and at_hub(request), you=you or "")
+
+    @r.post("/director/logins/{login}/invite", response_model=Invited, responses={409: {}, 422: {}})
+    def invite(login: str, body: Invitation, request: Request) -> Invited:
+        """An invitation from the hub's machine alone. The console never resets an active login (`reset=False`): that stays at the terminal."""
+        if not directors or not at_hub(request):
+            raise refusal("NOT_AT_HUB", "les logins se gèrent depuis le poste du siège")
+        return Invited(login=login, secret=directors.invite(login, body.name, reset=False))
+
+    @r.post("/director/logins/{login}/revoke", response_model=Logins, responses={404: {}, 409: {}})
+    def revoke(login: str, request: Request) -> Logins:
+        """A revocation from the hub's machine alone; the last active login is refused (409 LAST_LOGIN), here as at the terminal."""
+        if not directors or not at_hub(request):
+            raise refusal("NOT_AT_HUB", "les logins se gèrent depuis le poste du siège")
+        directors.revoke(login)
+        return logins(request)
 
     return r

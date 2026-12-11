@@ -53,6 +53,9 @@ export type InstanceConsoleCommand = Schemas["ConsoleCommand"];
 export type InstanceExtension = Schemas["Extension"];
 
 /** How the Director is shown in a conversation: their name, and whether they have an image (GET /api/director/avatar). */
+export type InstanceLogins = Schemas["Logins"];
+export type InstanceInvited = Schemas["Invited"];
+export type InstanceLogin = Schemas["LoginLine"];
 export type DirectorPersona = Schemas["Persona"];
 
 export interface Fact { label: string; value: string; mono?: boolean; changed?: boolean }

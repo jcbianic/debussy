@@ -59,6 +59,7 @@ class Login:
     name: str
     state: str  # invited | active | revoked
     has_avatar: bool
+    last: bool = False  # the only active login: `revoke` refuses it, so the edges show that rather than recompute it
 
 
 @dataclass
@@ -105,13 +106,20 @@ class Directors:
             kept["logins"][login] = {"name": name.strip() or login, "password": hashed(password), "generation": 1, "state": "active"}
         return self._badge(login, 1)
 
-    def invite(self, login: str, name: str = "") -> str:
+    def invite(self, login: str, name: str = "", *, reset: bool = True) -> str:
+        """An invitation's secret, spent once within a day. `reset=False` (the console): an active login is refused (`ACTIVE`), not given a
+        new password; only a new login, or an invited one whose link is made again, is invited. The terminal resets."""
         _check(login, name)
         secret = secrets.token_urlsafe(32)
         with self._edit() as kept:
             account = kept["logins"].get(login)
             if account and account["state"] == "revoked":
                 raise refused("REVOKED", f"le login {login} est révoqué, et un login révoqué ne se réattribue jamais")
+            if account and account["state"] == "active" and not reset:
+                raise refused(
+                    "ACTIVE",
+                    f"le login {login} est actif : son mot de passe se réinitialise au terminal, `debussy director invite {login}`",
+                )
             if account is None:
                 account = kept["logins"][login] = {"name": name.strip() or login, "generation": 0}
             elif name.strip():
@@ -157,15 +165,24 @@ class Directors:
         return None
 
     def revoke(self, login: str) -> None:
+        """Closes a login for good. The last active login is refused (`LAST_LOGIN`), at the terminal as on the console: its badges are
+        closed by resetting it (`invite`), so the seat is never left without a Director."""
         with self._edit() as kept:
             account = kept["logins"].get(login)
             if account is None:
                 raise not_found("LOGIN", f"aucun login {login}")
+            if _sole(kept["logins"]) == login:
+                raise refused(
+                    "LAST_LOGIN",
+                    f"{login} est le dernier login actif : pour fermer ses badges, `debussy director invite {login}` le réinitialise",
+                )
             account.pop("invitation", None)
             account.update(password="", state="revoked", generation=account["generation"] + 1)
 
     def logins(self) -> list[Login]:
-        return [Login(login, a["name"], a["state"], self.avatar(login) is not None) for login, a in self._read()["logins"].items()]
+        accounts = self._read()["logins"]
+        sole = _sole(accounts)
+        return [Login(login, a["name"], a["state"], self.avatar(login) is not None, login == sole) for login, a in accounts.items()]
 
     def migrated(self) -> str | None:
         """The login made of the former `director.login`, the first time it is asked; None after."""
@@ -294,6 +311,12 @@ class Directors:
         with os.fdopen(os.open(aside, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
             f.write(content.encode() if isinstance(content, str) else content)
         os.replace(aside, path)
+
+
+def _sole(accounts: dict[str, Any]) -> str | None:
+    """The login that is the only active one, else None: the one rule behind `LAST_LOGIN`."""
+    active = [login for login, a in accounts.items() if a["state"] == "active"]
+    return active[0] if len(active) == 1 else None
 
 
 def _check(login: str, name: str) -> None:

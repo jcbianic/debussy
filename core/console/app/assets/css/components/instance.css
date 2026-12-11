@@ -43,6 +43,18 @@
 .instance-panel .facts dd[data-changed] { color: var(--sk-accent); font-weight: 600; }
 .instance-panel .facts dd[data-changed]::after { content: " · " attr(data-mark); color: var(--sk-ink3); font: 400 11px var(--sk-font-ui); }
 
+/* The logins (InstanceLogins): a row per login, its initial, its name, « vous », its state. */
+.instance-logins__list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.instance-logins__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13.5px; }   /* what does not fit goes under the name */
+.instance-logins__initial { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 11px var(--sk-font-ui); }
+.instance-logins__who { flex: 1 1 8ch; min-width: min(100%, min-content); overflow-wrap: break-word; }   /* never narrower than its longest word: the name and the login are not cut inside a word */
+.instance-logins__confirm { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.instance-logins__confirm p { flex: 1 0 100%; margin: 0; }
+.instance-logins__who code { color: var(--sk-ink2); font-size: 12px; }
+.instance-logins__you { color: var(--sk-accent); font-size: 12px; }
+.instance-logins__state { color: var(--sk-ink2); font-size: 12.5px; }
+.instance-logins__row[data-state="revoked"] { color: var(--sk-ink3); }
+
 /* The track of versions (InstanceDebussyPanel): the running one, filled; those above, ringed; a line between them. */
 .instance-track { display: flex; align-items: flex-start; margin: 4px 0 0; padding: 0; list-style: none; font: 12px/1.2 var(--sk-font-mono); }
 .instance-track li { display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; position: relative; text-align: center; overflow-wrap: anywhere; }
@@ -238,3 +250,8 @@
 .skin__body { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; }
 .skin__main { display: flex; flex: 1 1 150px; flex-direction: column; gap: 4px; min-width: 0; }
 .skin__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--sk-ink2); font-size: 12px; }
+.instance-invite__form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.instance-invite__form label { display: grid; gap: 2px; font-size: 12.5px; color: var(--sk-ink2); }
+.instance-invite__field { padding: 4px 8px; border: 1px solid var(--sk-line); border-radius: 6px; background: var(--sk-bg); color: var(--sk-ink); font: inherit; }
+.instance-invite__copy { display: flex; gap: 8px; }
+.instance-invite__copy .instance-invite__field { flex: 1 1 auto; min-width: 0; font-size: 12px; }

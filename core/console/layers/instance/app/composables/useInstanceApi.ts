@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceSetup, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -49,6 +49,12 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   /** A new icon, the image as the body: written in the instance's folder and named in its definition, as the file now says it. */
   setIcon: (image: Blob) =>
     gateway<Instance>("/api/instance/icon", { method: "PUT", body: image, headers: { "content-type": image.type || "application/octet-stream" } }),
+  /** The logins and their state, and whether the browser is at the hub's machine (the only place they are managed from). */
+  logins: () => gateway<InstanceLogins>("/api/director/logins"),
+  /** An invitation, from the hub's machine alone: its secret (the console composes the link); 409 `NOT_AT_HUB`, `ACTIVE`, `REVOKED`; 422 `LOGIN`, `NAME`. */
+  invite: (login: string, name: string) => gateway<InstanceInvited>(`/api/director/logins/${encodeURIComponent(login)}/invite`, { method: "POST", body: { name } }),
+  /** A revocation, from the hub's machine alone: the logins as they stand after it; 409 `NOT_AT_HUB`, `LAST_LOGIN` (the last active login is reset, never revoked); 404 `LOGIN`. */
+  revoke: (login: string) => gateway<InstanceLogins>(`/api/director/logins/${encodeURIComponent(login)}/revoke`, { method: "POST" }),
   /** How the Director is shown (their login's name, else « Directeur », and whether they have an image): read with the page. */
   persona: () => gateway<DirectorPersona>("/api/director/persona"),
   /** The Director's image, the image as the body (PNG, JPEG or WebP, 512 KB at most; the gateway refuses the rest). */

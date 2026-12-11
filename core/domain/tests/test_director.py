@@ -86,8 +86,45 @@ def test_a_forged_badge_opens_nothing(d, clock, tmp_path):
     assert d.reads(other.opens("jc", PASSWORD)) is None
 
 
-def test_revoking_a_login_closes_its_badges_at_once(d):
+def with_bob(d):
+    """jc founded, and bob active beside them: either one may be revoked, the other stays."""
     d.found("jc", "JC", PASSWORD)
+    d.welcome(d.invite("bob", "Bob"), PASSWORD)
+
+
+def only_revoked(d):
+    """jc founded, then reset (`invite`, which closes their badges and makes them invited), then revoked: no login is active, none is left but a revoked one."""
+    d.found("jc", "JC", PASSWORD)
+    d.invite("jc")
+    d.revoke("jc")
+    assert [x.state for x in d.logins()] == ["revoked"]
+
+
+def test_the_last_active_login_is_never_revoked(d):
+    d.found("jc", "JC", PASSWORD)
+    d.invite("alice")  # invited, not active: does not count
+    refusal(Kind.REFUSED, "LAST_LOGIN", d.revoke, "jc")
+    assert d.reads(d.opens("jc", PASSWORD)) == "jc"
+    d.revoke("alice")  # an invited login may fall
+    d.welcome(d.invite("bob"), PASSWORD)
+    d.revoke("jc")  # bob is active
+    refusal(Kind.REFUSED, "LAST_LOGIN", d.revoke, "bob")
+    assert [(x.login, x.state) for x in d.logins()] == [("jc", "revoked"), ("alice", "revoked"), ("bob", "active")]
+
+
+def test_the_list_says_which_login_is_the_last_active_one(d):
+    assert d.logins() == []
+    d.found("jc", "JC", PASSWORD)
+    d.invite("alice")
+    assert [(x.login, x.last) for x in d.logins()] == [("jc", True), ("alice", False)]  # an invited login is no active one
+    d.welcome(d.invite("bob"), PASSWORD)
+    assert [x.last for x in d.logins()] == [False, False, False]  # two are active: none is the last
+    d.revoke("jc")
+    assert [(x.login, x.last) for x in d.logins()] == [("jc", False), ("alice", False), ("bob", True)]
+
+
+def test_revoking_a_login_closes_its_badges_at_once(d):
+    with_bob(d)
     badge = d.opens("jc", PASSWORD)
     d.revoke("jc")
     assert d.reads(badge) is None and d.opens("jc", PASSWORD) is None
@@ -96,7 +133,7 @@ def test_revoking_a_login_closes_its_badges_at_once(d):
 
 def test_a_revocation_made_by_another_process_closes_the_badge_at_the_next_read(tmp_path, clock):
     gateway, terminal = Directors(tmp_path, clock), Directors(tmp_path, clock)
-    gateway.found("jc", "JC", PASSWORD)
+    with_bob(gateway)
     badge = gateway.opens("jc", PASSWORD)
     assert gateway.reads(badge) == "jc"
     terminal.revoke("jc")
@@ -136,18 +173,18 @@ def test_an_invitation_serves_once_and_for_a_day(d, clock):
 
 
 def test_a_revoked_login_is_never_given_again(d):
-    d.found("jc", "JC", PASSWORD)
+    with_bob(d)
     d.revoke("jc")
     refusal(Kind.REFUSED, "REVOKED", d.invite, "jc")
     refusal(Kind.REFUSED, "REVOKED", d.found, "jc", "JC", PASSWORD)
-    assert [x.state for x in d.logins()] == ["revoked"]
-    secret = d.invite("bob")
-    d.revoke("bob")
+    assert [x.state for x in d.logins()] == ["revoked", "active"]
+    secret = d.invite("alice")
+    d.revoke("alice")
     refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # its invitation fell with it
 
 
 def test_an_unreadable_file_is_refused_not_rewritten(d, tmp_path):
-    d.found("jc", "JC", PASSWORD)
+    with_bob(d)
     d.revoke("jc")
     path = tmp_path / "state" / module.FILE
     path.write_text("{ not json")
@@ -211,8 +248,10 @@ def test_found_makes_the_first_login_and_no_other(d):
     d.found("jc", "Jean-Claude", PASSWORD)
     assert d.reads(d.opens("jc", PASSWORD)) == "jc" and d.opens("jc", "autre mot de passe") is None
     refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)
+    d.invite("jc")  # reset, then revoked: nothing is active, and a revoked login still counts
     d.revoke("jc")
-    refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)  # revoked ones count
+    assert [x.state for x in d.logins()] == ["revoked"]
+    refusal(Kind.REFUSED, "EXISTS", d.found, "alice", "Alice", PASSWORD)
 
 
 def test_found_gives_the_badge_of_the_first_login(d):
@@ -272,9 +311,8 @@ def test_the_key_founds_while_no_login_exists_and_never_after(d):
     d.invite("bob")
     assert d.asks() == "login"  # an invited login counts
     d2 = Directors(d.runtime / "elsewhere")
-    d2.found("jc", "JC", PASSWORD)
-    d2.revoke("jc")
-    assert d2.asks() == "login"  # revoked ones too
+    only_revoked(d2)
+    assert d2.asks() == "login"  # revoked ones too: not a single login is active
 
 
 def test_an_exposed_seat_never_asks_to_found(tmp_path):
@@ -350,3 +388,16 @@ def test_a_file_that_does_not_read_holds_no_login(tmp_path):
     (tmp_path / "directors.json").write_text("pas du json")
     d = Directors(tmp_path)
     assert d.logins() == [] and d.asks() == "found" and d.reads("a.1.9999999999.b") is None
+
+
+def test_an_invitation_that_does_not_reset_refuses_an_active_login_and_renews_an_invited_one(d):
+    d.found("jc", "Jean-Claude", PASSWORD)
+    err = refusal(Kind.REFUSED, "ACTIVE", d.invite, "jc", reset=False)
+    assert "jc" in err.why
+    assert [(x.login, x.state) for x in d.logins()] == [("jc", "active")]  # untouched: the password still opens
+    assert d.opens("jc", PASSWORD)
+    first = d.invite("bob", "Bob", reset=False)  # a new login
+    second = d.invite("bob", reset=False)  # an invited one: its link is made again
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, first, PASSWORD)
+    assert d.welcome(second, PASSWORD)
+    assert d.invite("jc") and [x.state for x in d.logins() if x.login == "jc"] == ["invited"]  # the terminal still resets
