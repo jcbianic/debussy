@@ -1020,7 +1020,7 @@ class Cards:
         ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
         cwd, repositories, runner = self._pass.workplace(c)
-        tell = self._pass.address(c, o, cwd, d.relieving(c), repositories, runner=runner)
+        tell = self._pass.address(c, o, cwd, d.relieving(c, self._silent_since(c)), repositories, runner=runner)
         told = self._agents.tell(AgentRelief(key=old.key, tell=tell, why=reason), caller)
         new = self._pass.handler(c.id)
         with self._lock, self._store.transaction():
@@ -1847,7 +1847,12 @@ class Cards:
         with self._lock:
             c = self._need(key)
         o = self._pass.handler(c.id)
-        return self._tell(key, d.relaunched(c) if o is not None and o.current is not None else "", caller)
+        return self._tell(key, d.relaunched(c, self._silent_since(c)) if o is not None and o.current is not None else "", caller)
+
+    def _silent_since(self, c: CardEntry) -> str:
+        """The stamp of the last line of the card's journal, whatever its kind: since when it has said nothing."""
+        last = self._journals.last([d.owner(c.id)])
+        return last[d.owner(c.id)].at if last else c.state_at
 
     def _final_measures(self, board: str, but: int = 0, suite: str | None = None) -> builtins.list[tuple[CardEntry, Entry]]:
         """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of

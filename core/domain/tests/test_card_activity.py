@@ -4,6 +4,7 @@ journal; relaunching it. Through the interface, on an in-memory ledger shared wi
 
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -453,13 +454,19 @@ def test_the_handler_is_told_where_to_read_its_card_not_how_to_say_where_it_is(a
 
 
 @pytest.mark.proves("456:C2")
-def test_relaunching_tells_the_handler_since_when_the_journal_is_still_and_where_to_read_it(act):
+def test_relaunching_tells_the_handler_since_the_last_line_of_the_journal_and_where_to_read_it(act):
     c = new(act)
+    tick(act, 30)
+    line = act.cards.write(c, Progress(text="Je lis la carte."), HANDLER)  # a line of the journal: `updated_at` does not move
+    assert act.cards.get(c).card.updated_at < line.at
+    tick(act, 30)
     end_run(act)
     told = act.cards.relaunch(c, DIRECTOR)
     assert (told.outcome, told.name) == ("resumed", "card-1")
     body = act.sessions.get("card-1").messages[-1].body
-    assert body.startswith("Ta carte 1 « Un tableau » est relancée ; son journal n'a pas bougé depuis ")
+    last = datetime.fromisoformat(line.at)
+    assert body.startswith(f"Ta carte 1 « Un tableau » est relancée ; son journal est silencieux depuis le {last:%d/%m/%Y à %H:%M} UTC. ")
+    assert line.at not in body and act.cards.get(c).card.updated_at not in body  # a readable date, from the journal
     assert "`debussy card show --id 1`" in body and "card progress" not in body and "reprends" not in body
 
 

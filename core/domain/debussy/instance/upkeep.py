@@ -49,7 +49,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import Field
 
@@ -72,7 +72,7 @@ from debussy.instance.setup import SETUP_THREAD
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
-from debussy.kernel.instance import FILE, Instance, read
+from debussy.kernel.instance import FILE, ID, INSTANCE_KEYS, VERSION, Channel, Instance, Language, read
 from debussy.kernel.text import clipped_title, opening_title
 from debussy.kernel.views import View
 from debussy.library import AvatarView, Miscast, PersonaView, Upstream
@@ -167,13 +167,11 @@ INSTANCE_STEWARD = "instance-steward"  # the post the instance gives, its stewar
 FUNCTIONS = {INSTANCE_STEWARD: "Instance Steward"}  # the posts the instance gives, an agent's function among them, with its label
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
-VERIFY = (
-    "Debussy a redémarré en version {version}. Le skill `fix-instance` dit comment vérifier que les boards et leurs cartes sont repartis."
-)
+VERIFY = "Debussy a redémarré en version {version} (la version d'avant la mise à jour n'est pas gardée : seule celle-ci est connue). Le skill `fix-instance` dit comment vérifier que les boards et leurs cartes sont repartis."
 
 
 def verify_subject(version: str) -> str:
-    """What the check after an update is told, pure: the version that runs, and the skill that says how to check."""
+    """What the check after an update is told, pure: the version that runs (the one before is kept nowhere: card 456), and the skill that says how to check."""
     return VERIFY.format(version=version)
 
 
@@ -190,13 +188,32 @@ def discussion(agent: str, board: tuple[str, str] | None) -> str:
     return DISCUSSION.format(id=agent, own=own)
 
 
+def instance_table() -> str:
+    """The grammar of the `[instance]` table, drawn from what `kernel.instance.read` accepts: its keys, the form each one takes, and the
+    choices it offers. A key `read` accepts that is not said here fails (`KeyError`), so that the two do not drift."""
+    said = {
+        "id": f"`id` (stable : il nomme le dossier de l'état de l'instance), de la forme `{ID.pattern}`",
+        "name": "`name`, ce que montre la console",
+        "version": f"`version`, la version de l'instance elle-même, de la forme `{VERSION.pattern}` (X.Y.Z)",
+        "channel": f"`channel` (facultatif), {' ou '.join(f'`{c}`' for c in get_args(Channel))} : les tags de Debussy que l'instance prend",
+        "icon": "`icon` (facultatif), le chemin relatif d'un fichier du dépôt",
+        "product": "`product` (facultatif), le dépôt `owner/name` que l'instance fait avancer",
+        "language": f"`language` (facultatif), {' ou '.join(f'`{c}`' for c in get_args(Language))} : la langue de la console pour un navigateur qui n'a rien choisi",
+        "steward": "`steward` (facultatif), les agents du poste d'Instance Steward : un agent, une liste, ou des poids `{ ravel = 2, satie = 1 }` ; sans, l'agent `instance-steward`",
+        "curtain": "`curtain` (facultatif), la scène du rideau de la console",
+    }
+    return "\n".join(f"  - {said[k]}" for k in INSTANCE_KEYS)
+
+
 def brief(i: Instance, runtime: Path, own: str = "") -> str:
     """What the instance's session is told before anything else, its role saying what it is: data only, the instance's folder, its id, its
     Product, whether `pyproject.toml` pins Debussy, where its state lives and its own board when it has one (`own`: its id, ADR 0101). What
     to do with them is the skill `manage-instance`'s."""
     product = i.product or "(aucun : à demander au Directeur)"
     told = f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition : `id` « {i.id} » (il nomme le dossier de son état) ; son Product : {product}. Sa définition, telle que Debussy la lit : `debussy instance show`.
+- `{FILE}`, sa définition : `id` « {i.id} » ; son Product : {product}. Sa définition, telle que Debussy la lit : `debussy instance show`. Sa table `[instance]` dit, et n'accepte que :
+{instance_table()}
+  Qu'elle tourne en instance de dev (Debussy tiré d'un checkout) ou en production n'y est pas : c'est le choix de la machine, gardé dans son registre.
 - `pyproject.toml` épingle la version de Debussy qu'elle fait tourner.
 - Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime}.
 
