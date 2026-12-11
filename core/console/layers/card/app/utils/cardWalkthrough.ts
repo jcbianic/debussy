@@ -11,7 +11,7 @@ export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "mis
 export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean };
 
 /** The rows from the first line anchored to the last, those of the other side caught between the two included, like a range of the Diff tab; `null` when the file is not in `files` or a line is not whole there. */
-export function cardWalkthroughRows(files: readonly CardChange[], a: Pick<Anchor, "path" | "side" | "line" | "end">): CardDiffRow[] | null {
+function rowsOf(files: readonly CardChange[], a: Pick<Anchor, "path" | "side" | "line" | "end">): CardDiffRow[] | null {
   const file = files.find((f) => f.path === a.path);
   if (!file || !cardSpotRange(file.rows, { line: a.line, side: a.side }, { line: a.end, side: a.side })) return null;
   const side = a.side as "new" | "old";
@@ -26,7 +26,7 @@ export function cardWalkthroughSteps(deposit: CardWalkthroughDeposit, diff: Card
   return deposit.steps.map((s, i) => {
     const anchors = s.anchors.map((a, j): CardWalkthroughAnchor => {
       if (moved.has(`${i + 1}:${j + 1}`)) return { ...a, state: "outdated", rows: [] };
-      const rows = diff ? cardWalkthroughRows(diff.files, a) : null;
+      const rows = diff ? rowsOf(diff.files, a) : null;
       return rows ? { ...a, state: "rows", rows } : { ...a, state: "missing", rows: [] };
     });
     return { ...s, anchors, outdated: anchors.some((a) => a.state === "outdated") };

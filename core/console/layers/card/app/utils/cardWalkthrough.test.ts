@@ -1,23 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardIsWalkthrough, cardWalkthroughActs, cardWalkthroughRows, cardWalkthroughSteps, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
+import { cardIsWalkthrough, cardWalkthroughActs, cardWalkthroughSteps, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
 import { CHANGES } from "../../test/fixtures.ts";
 import type { CardDiff } from "./cards.ts";
 
 const anchor = (path: string, line: number, end = line, side = "new") => ({ path, side, line, end });
 const step = (over: Record<string, unknown> = {}) => ({ title: "Un", line: 3, why: "Parce que.", attention: "", anchors: [], contexts: [], ...over });
 const deposit = (steps: unknown[]) => ({ id: 7, steps }) as unknown as CardWalkthroughDeposit;
+const read = (a: ReturnType<typeof anchor>) => cardWalkthroughSteps(deposit([step({ anchors: [a] })]), diff())[0]!.anchors[0]!;
 const diff = (outdated: CardDiff["outdated"] = []) => ({ card: 42, branch: "card-42", files: CHANGES, sources: [], outdated }) as CardDiff;
 
 test("457:C4 a range anchored rows exactly its lines, the ones of the other side caught between its ends included", () => {
-  assert.deepEqual(cardWalkthroughRows(CHANGES, anchor("core/tri.py", 4, 5))?.map((r) => r.text), ["def tri(xs):", "    return xs", "    return sorted(xs)"]);
-  assert.deepEqual(cardWalkthroughRows(CHANGES, anchor("core/tri.py", 5, 5))?.map((r) => r.text), ["    return sorted(xs)"]);
-  assert.deepEqual(cardWalkthroughRows(CHANGES, anchor("core/tri.py", 5, 5, "old"))?.map((r) => r.text), ["    return xs"]);
+  assert.deepEqual(read(anchor("core/tri.py", 4, 5)).rows.map((r) => r.text), ["def tri(xs):", "    return xs", "    return sorted(xs)"]);
+  assert.deepEqual(read(anchor("core/tri.py", 5, 5)).rows.map((r) => r.text), ["    return sorted(xs)"]);
+  assert.deepEqual(read(anchor("core/tri.py", 5, 5, "old")).rows.map((r) => r.text), ["    return xs"]);
 });
 
 test("a file or lines the diff no longer holds are no rows", () => {
-  assert.equal(cardWalkthroughRows(CHANGES, anchor("absent.py", 1)), null);
-  assert.equal(cardWalkthroughRows(CHANGES, anchor("core/tri.py", 40, 41)), null);
+  assert.equal(read(anchor("absent.py", 1)).state, "missing");
+  assert.equal(read(anchor("core/tri.py", 40, 41)).state, "missing");
 });
 
 test("457:C4 a step carries its why, its attention and its contexts, and each anchor its rows", () => {
