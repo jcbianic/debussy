@@ -97,3 +97,46 @@ test("458:C11 the room is asked only on the tab of a walkthrough", () => {
   assert.equal(cardWalkthroughNeeds(groups, "plan"), undefined);
   assert.equal(cardWalkthroughNeeds(groups, "absent"), undefined);
 });
+
+// A file of two hunks: lines 10–24 (an add at 17, context around) then 40–41, so that the jumps have something to count.
+const ctxRows = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "ctx" as const, old: from + i, new: from + i, text: `l${from + i}` }));
+const BIG = { path: "big.py", nature: "source", kind: "edit", added: 1, removed: 0, truncated: false, comments: [], repository: "app", pull: 0, rows: [
+  { kind: "hunk", old: null, new: null, text: "@@ a @@" }, ...ctxRows(10, 16), { kind: "add", old: null, new: 17, text: "neuf" }, ...ctxRows(17, 23).map((r) => ({ ...r, old: r.old, new: r.new + 1 })),
+  { kind: "hunk", old: null, new: null, text: "@@ b @@" }, ...ctxRows(40, 41),
+] } as unknown as CardDiff["files"][number];
+const bigDiff = { card: 42, branch: "card-42", files: [BIG], sources: [], outdated: [] } as CardDiff;
+const parts = (a: ReturnType<typeof anchor>, d: CardDiff = bigDiff) => stepsOf(deposit([step({ anchors: [a] })]), d)[0]!.anchors[0]!.parts;
+
+test("458:C6 3 rows stay around the anchor and the rest of its hunk folds into a band that counts them", () => {
+  const p = parts(anchor("big.py", 17));
+  const kept = p.flatMap((x) => ("row" in x ? [x.row] : []));
+  assert.deepEqual(kept, [4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(p.filter((x) => "fold" in x), [{ fold: [0, 3], unchanged: true }]);
+  assert.equal(p.find((x) => "row" in x && x.row === 7)!.edge, "only");
+});
+
+test("458:C6 a band of only context rows is unchanged, a mixed one is not", () => {
+  const mixed = parts(anchor("big.py", 10, 10));   // the add (row 7) is beyond the 3 rows kept, in a run of 3 or more
+  assert.equal(mixed.some((x) => "fold" in x && !x.unchanged), true);
+});
+
+test("458:C6 a run of one or two rows beyond the 3 kept stays drawn", () => {
+  const p = parts(anchor("big.py", 14));   // row 4 is the anchor; before it 4 rows: 1 beyond the 3 kept
+  assert.equal(p.some((x) => "fold" in x && x.fold[0] === 0 && x.fold[1] === 0), false);
+  assert.equal(p.some((x) => "row" in x && x.row === 0), true);
+});
+
+test("458:C6 the jump above counts from the line 1 for the first hunk, below up to the next hunk, and nothing under the last", () => {
+  const first = parts(anchor("big.py", 17));
+  assert.deepEqual(first[0], { gap: 9 });   // lines 1–9
+  assert.deepEqual(first.at(-1), { gap: 15 });   // lines 25–39 between the hunks
+  const last = parts(anchor("big.py", 40, 41));
+  assert.deepEqual(last[0], { gap: 15 });
+  assert.equal(last.some((x) => "gap" in x && x !== last[0]), false);
+});
+
+test("458:C6 an anchor on the old side counts on the old numbers", () => {
+  const p = parts(anchor("big.py", 16, 16, "old"));
+  assert.deepEqual(p[0], { gap: 9 });
+  assert.equal(p.some((x) => "row" in x && x.edge === "only"), true);
+});
