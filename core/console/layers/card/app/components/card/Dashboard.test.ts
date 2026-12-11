@@ -848,3 +848,8 @@ test("459 css: in focus the bar is the split's first row, as tall as it is; the 
   const rows = rule(".page[data-focus] .card-dash > .card-split").join("");
   assert.match(rows, /grid-template-rows: auto minmax\(0, 1fr\)/);
 });
+
+test("459 css: the artifact page's rail rests on the page's foot padding, so the document does not scroll past the window", () => {
+  const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
+  assert.match(artifact, /\.page:has\(\.card-artifact\) \.page__rail \{ margin-bottom: calc\(-1 \* var\(--sk-fab-clear\)\); \}/);
+});
