@@ -369,6 +369,8 @@ class TrailLine(View):
 class StepView(View):
     kind: str
     text: str
+    at: str = ""
+    line: str = ""
 
 
 @dataclass(frozen=True)

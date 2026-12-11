@@ -263,3 +263,24 @@ def test_341_the_steps_of_a_detail_keep_their_bound():
 
     _, steps, _ = parse_stream([json.dumps(e) for e in call("Write", {"file_path": "/w/a", "content": "x" * 5000})])
     assert len(steps[0].text) == 300
+
+
+def steps_of(*events):
+    from debussy.session.stream import parse_stream
+
+    return parse_stream([json.dumps(e) for e in events])[1]
+
+
+def test_453_a_tool_step_reads_as_one_would_write_it_and_is_dated_by_its_event():
+    ev = {
+        "type": "assistant",
+        "timestamp": "2026-11-08T10:00:03.250Z",
+        "message": {"content": [{"type": "tool_use", "id": "t", "name": "Read", "input": {"file_path": "docs/GLOSSARY.md", "limit": 5}}]},
+    }
+    [step] = steps_of(ev)
+    assert (step.line, step.at) == ("Read docs/GLOSSARY.md", "2026-11-08T10:00:03Z")
+
+
+def test_453_a_say_step_reads_as_its_text_and_an_event_without_a_time_leaves_at_empty():
+    [step] = steps_of({"type": "assistant", "message": {"content": [{"type": "text", "text": "Je lis le glossaire."}]}})
+    assert (step.line, step.at) == ("Je lis le glossaire.", "")
