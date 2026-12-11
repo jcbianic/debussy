@@ -145,7 +145,11 @@ class Runtime:
             except DomainError:
                 end = running
         found = select(parse(self._notes()), start, end)
-        unread = f"les notes au-dessus de {running} ne se lisent qu'une fois la version prise : lues jusqu'à {running}, pas jusqu'à {end}" if key(end) > key(running) else ""
+        unread = (
+            f"les notes au-dessus de {running} ne se lisent qu'une fois la version prise : lues jusqu'à {running}, pas jusqu'à {end}"
+            if key(end) > key(running)
+            else ""
+        )
         return UpdateNotes(running=running, since=start, until=end, notes=found, partial=unread)
 
     def phase(self) -> Phase:

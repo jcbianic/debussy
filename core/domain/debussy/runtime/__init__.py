@@ -40,7 +40,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.lock import locked
-from debussy.runtime.notes import Note, UpdateNotes, shipped_text
+from debussy.runtime.notes import UpdateNotes, shipped_text
 from debussy.runtime.service import Restart, Runtime
 from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
@@ -67,7 +67,17 @@ def wire(
     updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
-    return Runtime(ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock, notes=notes, running=running or debussy_version())
+    return Runtime(
+        ledger,
+        settings.home,
+        updates,
+        cycle,
+        pyproject=pyproject,
+        backups=settings.runtime / "backups",
+        clock=clock,
+        notes=notes,
+        running=running or debussy_version(),
+    )
 
 
 __all__ = [
@@ -76,7 +86,6 @@ __all__ = [
     "SCHEMA_V3",
     "UPSTREAM",
     "Cycle",
-    "Note",
     "Phase",
     "Restart",
     "Runtime",

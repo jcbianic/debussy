@@ -89,6 +89,10 @@ says why for each entry, and only shrinks.
 
 - **Every verb of an edge has its contract case.** A brick's behaviour is proved once, by its own tests; the CLI and the gateway each prove they are wired to it with one case a verb. `test_every_verb_has_a_contract_case`.
 - **The edges' tests grow by decision.** Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned (`EDGE_TESTS`); a file that grows raises its pin in a commit that says why, one that shrinks lowers it. `test_the_edges_tests_grow_only_by_decision`.
+- **A pull request that makes the core refuse what a published version read writes its note.** The note goes in
+  `core/domain/debussy/runtime/notes.toml` (what is refused, the gestures one by one, how to check; the `version` is the first one, in the
+  order of versions, above every version that still reads the form), and the refusal points to `debussy update notes`. Nothing but the review
+  holds it (ADR 0064, amendment of card 455): without it the command empties at the next break.
 - **Debussy only.** The core (its packages, commands, `DEBUSSY_*` variables, UI and docs) names Debussy and nothing else; an instance's
   name lives under `instance/` alone. `test_the_core_names_no_instance`; the rest, the review.
 - **One language per surface.** The console speaks French and English through each layer's catalogues (`i18n/locales/{fr,en}.json`,

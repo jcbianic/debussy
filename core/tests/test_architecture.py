@@ -809,7 +809,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_request_cli.py": 27,
     "cli/tests/test_card_split_cli.py": 88,
     "cli/tests/test_checkout.py": 624,
-    "cli/tests/test_cli.py": 1496,
+    "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 129,
     "cli/tests/test_contract_cli.py": 258,
     "cli/tests/test_director_cli.py": 114,
@@ -835,6 +835,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_stack.py": 1210,
     "cli/tests/test_timing_cli.py": 220,
     "cli/tests/test_update_installed.py": 243,
+    "cli/tests/test_update_notes_cli.py": 43,  # card 455: `debussy update notes`
     "gateway/tests/gateway_harness.py": 118,
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,

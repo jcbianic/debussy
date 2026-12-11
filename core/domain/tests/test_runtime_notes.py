@@ -1,9 +1,9 @@
 """`Runtime.notes` (card 455, T1): what a version asks of the instance, from the notes the package ships (`runtime/notes.toml`), between two
 versions: `since < version <= until`, oldest first. The runtime is played on the tests' world; the file the package ships is read as it is."""
 
-from importlib import resources
 import re
 import tomllib
+from importlib import resources
 
 import pytest
 
@@ -61,7 +61,7 @@ def test_the_same_version_twice_has_no_note(world, tmp_path):
     assert wired(world, tmp_path).notes("0.2.0", "0.2.0").notes == []
 
 
-@pytest.mark.parametrize("since,until", [("0.3.0-nightly.1", "0.1.0"), ("pas une version", "0.2.0"), ("0.1.0", "")])
+@pytest.mark.parametrize(("since", "until"), [("0.3.0-nightly.1", "0.1.0"), ("pas une version", "0.2.0"), ("0.1.0", "")])
 def test_a_range_upside_down_or_not_a_version_is_invalid(world, tmp_path, since, until):
     with pytest.raises(DomainError) as e:
         wired(world, tmp_path).notes(since, until or "x")
@@ -81,8 +81,9 @@ def test_notes_above_the_running_version_are_not_readable_yet_and_it_says_so(wor
     assert wired(world, tmp_path, running="0.3.0-nightly.1").notes("0.1.0", "0.3.0-nightly.1").partial == ""
 
 
-def shipped() -> list[dict]:
-    return tomllib.loads(resources.files("debussy.runtime").joinpath("notes.toml").read_text())["note"]
+def shipped() -> list[dict[str, str]]:
+    notes: list[dict[str, str]] = tomllib.loads(resources.files("debussy.runtime").joinpath("notes.toml").read_text())["note"]
+    return notes
 
 
 def test_the_package_ships_the_note_of_card_318(world, tmp_path):
