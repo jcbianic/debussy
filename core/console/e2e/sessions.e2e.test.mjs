@@ -5724,6 +5724,59 @@ test("what an agent's sessions cost is read in its Coûts tab, and what a card t
   assert.ok((await page.locator("[data-test=card-cost-phases] [data-test=card-cost-row]").count()) >= 1);   // by phase
 });
 
+test("453:C9 the handler of a card delegates: its conversation shows the delegation at work, then having given back, then gives the hand back to the result", EACH, async () => {
+  // the faked delegate is held (`[tenu:<path>]`, fake-claude.py) after its first tool, then the handler after it: the clock decides nothing
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  mkdirSync(join(instance, "agents"), { recursive: true });
+  writeFileSync(join(instance, "agents", "writer.toml"), 'instructions = "Tu écris."\ntitle = "Rédactrice"\n');
+  const gate = join(tmp, "tenu-453");
+  const brief = `Livre.\nASSIGN to=writer name=tenu-sous brief=[tenu:${gate}] Fais la partie.`;
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte qui délègue, tenue", board: "livraison", brief }) })).json();
+  const before = errors.length;
+  const block = page.locator("[data-test=card-delegation]");
+  const url = `${BASE}/boards/livraison/cards/${id}`;
+  let ssr = "";
+  for (let i = 0; i < 100 && !ssr.includes("data-test=\"card-delegation\""); i++) {   // the block is in the first HTML, drawn by the server
+    ssr = await (await page.context().request.get(url)).text();
+    if (!ssr.includes("data-test=\"card-delegation\"")) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.match(ssr, /data-test="card-delegation"/, "the delegation at work is in the first HTML");
+  await page.goto(url);
+  if (page.url().includes("/login")) {
+    await page.goto(`${BASE}/login#${key}`);
+    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+    await page.goto(url);
+  }
+  await hydrated();
+  await block.first().waitFor();
+  assert.equal(await block.first().getAttribute("data-state"), "running");
+  const text = await block.first().innerText();
+  assert.match(text, /travaille/);
+  assert.match(text, /\d+ s|\d+ min/, "its time");
+  assert.equal(await block.first().locator("[data-test=card-delegation-open]").getAttribute("href").then((h) => /\/observability\/sessions\//.test(h ?? "")), true, "the link leads to its conversation");
+  const first = await block.first().locator("time").innerText();
+  await page.waitForFunction((was) => document.querySelector("[data-test=card-delegation] time")?.textContent !== was, first, { timeout: 5000 });   // the time moves without a reload
+  await page.setViewportSize({ width: 390, height: 800 });   // a narrow screen: the block is drawn, and it covers neither the field nor the badge
+  const boxes = async () => {
+    const of = async (selector) => { const el = page.locator(selector).first(); return (await el.count()) && (await el.isVisible()) ? await el.boundingBox() : null; };
+    return [await of("[data-test=card-delegation]"), await of("[data-test=card-tell]"), await of("[data-test=card-talk-badge]")].filter(Boolean);
+  };
+  const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5;
+  const found = await boxes();
+  assert.ok(found.length >= 2, "the block and the field are on screen");
+  for (let i = 0; i < found.length; i++) for (let j = i + 1; j < found.length; j++) assert.ok(apart(found[i], found[j]), `the boxes ${i} and ${j} are disjoint`);
+  await page.setViewportSize({ width: 1200, height: 800 });
+  writeFileSync(gate, "");   // the delegate gives back; the handler, held, has not taken the hand back
+  await page.locator("[data-test=card-delegation][data-state=done]").waitFor({ timeout: 30_000 });
+  const done = await block.first().innerText();
+  assert.match(done, /a rendu/);
+  assert.match(done, /\$0\.03/, "its cost");
+  writeFileSync(`${gate}.handler`, "");   // the handler goes on: its next run reads the result, and the block gives way
+  await block.first().waitFor({ state: "detached", timeout: 30_000 });
+  assert.deepEqual(errors.slice(before).filter((e) => !/40[14]/.test(e)), [], "no error, no hydration warning");
+});
+
 test("the Director converses with an agent from its page: a message and its answer, a new conversation, one archived", EACH, async () => {
   // last of the file: the agent it plays stays listed on the Agents page; every agent is conversed with (ADR 0050)
   mkdirSync(join(instance, "agents"), { recursive: true });
