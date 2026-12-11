@@ -805,7 +805,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 111,
-    "cli/tests/test_card_cli.py": 2084,
+    "cli/tests/test_card_cli.py": 2085,
     "cli/tests/test_card_clone_cli.py": 98,
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
