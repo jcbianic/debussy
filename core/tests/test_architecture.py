@@ -2270,7 +2270,10 @@ def migrations_in(source: str) -> list[int]:
         or (
             isinstance(n, ast.Call)
             and getattr(n.func, "attr", "") == "command"
-            and any(isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith("migrate") for a in n.args[:1])
+            and any(
+                isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith("migrate")
+                for a in [*n.args[:1], *(k.value for k in n.keywords if k.arg == "name")]
+            )
         )
     ]
 
@@ -2291,6 +2294,7 @@ def test_the_core_has_no_migration_verb_but_the_ledgers():
 def test_the_migration_guard_bites():
     assert migrations_in("def migrate_x(): ...\nclass A:\n    def _migrate(self): ...\n    async def migrate(self): ...") == [1, 3, 4]
     assert migrations_in("app.command('migrate-personas')(f)\napp.command('list')(g)") == [1]
+    assert migrations_in("@app.command(name='migrate-personas')\ndef f(): ...\n@app.command(name='list')\ndef g(): ...") == [1]
     assert migrations_in("def migrated(self): ...\ndef migration(self): ...\nx = 'migrate'") == []
     assert all("sqlite.py" in p for p in MIGRATES)
 
