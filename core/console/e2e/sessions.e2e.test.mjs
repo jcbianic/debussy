@@ -2520,7 +2520,8 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   assert.ok(Math.abs((t.x - p.x) - (p.x + p.width - t.x - t.width)) < 4, "centred");
   // C6: « Revue » opens the review in a popover of the folded rail, the page staying in focus.
   await page.click("[data-test=card-bar-review]");
-  await page.locator("[data-test=rail-peek] [data-test=card-rail-feedback]").waitFor({ state: "visible" });
+  await page.locator("[data-test=rail-peek]").waitFor({ state: "visible" });
+  assert.match(await page.locator("#page-rail-peek-title").innerText(), /revue/i, "the popover holds the review's section");
   assert.equal(await focused(), true);
   await page.keyboard.press("Escape");
   assert.equal(await focused(), true, "Escape closes the popover and leaves the focus");
