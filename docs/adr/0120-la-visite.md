@@ -1,6 +1,6 @@
 # ADR 0120 — La visite : un récit de revue qui désigne la diff au lieu de la copier
 
-**Statut** : proposé (2026-12-11), carte 457 de l'instance medicis. Architecte : Farrenc. Construit en quatre tickets (T1 à T4).
+**Statut** : proposé (2026-12-11), carte 457 de l'instance medicis. Architecte : Farrenc. Construit en quatre tickets (T1 à T4). D2 amendé par la carte 458 (2026-12-11) : le préambule est gardé.
 
 ## Le problème
 
@@ -14,8 +14,8 @@ La condition `{ artifact = "walkthrough" }` d'un état vaut pour tout type qui d
 donc la visite facultative sur un type en ne la lui déclarant pas, ou en la lui déclarant sous un autre id : ce type entre dans l'état sans
 visite, alors qu'un type qui la déclare sous `walkthrough` y est refusé tant qu'il n'en a pas déposé une.
 
-**D2. La grammaire est lue une seule fois, par Artefact (`steps`).** Une étape s'ouvre sur `## titre` (hors d'un bloc clôturé) ; le préambule
-est ignoré. Elle porte :
+**D2. La grammaire est lue une seule fois, par Artefact (`walkthrough`).** Une étape s'ouvre sur `## titre` (hors d'un bloc clôturé) ; le préambule
+est gardé (voir l'amendement ci-dessous). Elle porte :
 - un **pourquoi** (le reste du texte, obligatoire) ;
 - des **ancres** : ```` ```diff chemin:début[-fin] [old] ````, corps vide, côté `new` par défaut ;
 - des **contextes** : ```` ```langage chemin:début[-fin] ````, corps non vide (un bloc sans `chemin:lignes` reste du code du pourquoi) ;
@@ -25,6 +25,14 @@ est ignoré. Elle porte :
 Refusé `WALKTHROUGH` (sortie 2), avec la ligne : aucune étape, une étape sans pourquoi, une ancre avec un corps ou mal écrite, un contexte
 vide, deux points d'attention, une clôture non fermée, plus de 64 Ko ou de 40 étapes. La console ne lit jamais le markdown : elle dessine des
 champs.
+
+> *Amendement de la carte 458 (2026-12-11) : le préambule est gardé.* Le texte qui précède la première étape n'est plus ignoré : c'est le
+> **préambule**, ce que la visite dit d'elle-même avant de commencer. Artefact le lit dans la même passe que les étapes (`walkthrough(texte)`
+> rend le préambule et les étapes), si bien que la règle qui dit où s'ouvre la première étape reste écrite une fois. Il le garde dans `content`
+> (`preamble`, omis quand il est vide) et le renvoie dans la vue (`ArtifactView.preamble`). Une première ligne de titre de niveau 1 (`# …`)
+> n'en fait pas partie : c'est le titre du fichier, et la console montre déjà celui de la carte. Le préambule est facultatif. Il n'ajoute ni
+> refus ni borne, puisque celle du fichier (64 Ko) suffit. Un dépôt d'avant se relit sans préambule. La console le rend en Markdown en tête de
+> la visite, comme le pourquoi d'une étape : elle ne lit toujours pas la grammaire.
 
 **D3. Une ancre désigne, elle ne copie pas** (ADR 0053 D2/D4). Elle porte chemin, côté et lignes ; son empreinte (le texte des lignes au
 dépôt) est gardée dans `content`, jamais montrée. Une version par commit, sans rien ajouter.

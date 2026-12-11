@@ -1,13 +1,14 @@
-"""The walkthrough (card 457, T1): a markdown file read as steps (`steps`), each with its why, its point of attention, the anchors that
+"""The walkthrough (card 457, T1; preamble: card 458, T1): a markdown file read as a preamble and steps (`walkthrough`), each with its why, its point of attention, the anchors that
 designate lines of the diff and the contexts it quotes; refused `WALKTHROUGH` with its line when ill written; kept with the deposit and
-read back, shown by `ArtifactView`. Through `steps` and the module's `Artifacts`."""
+read back, shown by `ArtifactView`. Through `walkthrough` and the module's `Artifacts`."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from debussy.artifact import Artifacts, ArtifactType
-from debussy.artifact.model import STEPS_MAX, WALKTHROUGH_MAX, Anchor, Context, Step, steps
+from debussy.artifact.model import STEPS_MAX, WALKTHROUGH_MAX, Anchor, Context, Step, content, held, walkthrough
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.schema import open_ledger
@@ -17,7 +18,7 @@ AT = "2026-12-11T10:00:00Z"
 
 FULL = """# La visite
 
-Un préambule, ignoré.
+Un préambule, gardé.
 
 ## Passer `gh` en async
 
@@ -49,7 +50,7 @@ Rien d'autre.
 
 @pytest.mark.proves("457:C1")
 def test_a_walkthrough_is_read_as_steps_in_the_order_of_the_file():
-    assert steps(FULL) == (
+    assert walkthrough(FULL)[1] == (
         Step(
             "Passer `gh` en async",
             5,
@@ -81,7 +82,7 @@ def test_a_walkthrough_is_read_as_steps_in_the_order_of_the_file():
 @pytest.mark.proves("457:C1")
 def test_a_walkthrough_ill_written_is_refused_with_its_line(text, line):
     with pytest.raises(DomainError) as e:
-        steps(text)
+        walkthrough(text)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "WALKTHROUGH")
     assert line == 0 or f"ligne {line}" in e.value.why
 
@@ -103,7 +104,7 @@ def deposit(artifacts, type, name, text):
 @pytest.mark.proves("457:C1")
 def test_the_steps_of_a_deposit_are_kept_and_read_back(artifacts):
     deposit(artifacts, TOUR, "visite.md", FULL)
-    assert artifacts[0].of("ticket:1")[1].deposit.steps == steps(FULL)
+    assert artifacts[0].of("ticket:1")[1].deposit.steps == walkthrough(FULL)[1]
 
 
 def test_a_type_not_marked_reads_no_step(artifacts):
@@ -134,3 +135,41 @@ def test_the_view_shows_the_steps_without_the_print_of_an_anchor(artifacts):
     assert [(x.path, x.side, x.line, x.end) for x in first.anchors] == [("core/gh.py", "new", 40, 43), ("core/old.py", "old", 7, 7)]
     assert "text" not in first.anchors[0].model_dump()
     assert (first.contexts[0].lang, first.contexts[0].body) == ("python", "def run():\n    pass")
+
+
+STEP = "## Une\n\nPourquoi.\n"
+
+
+@pytest.mark.proves("458:C1")
+@pytest.mark.parametrize(
+    ("text", "preamble"),
+    [
+        ("Ce que dit la visite.\n\n" + STEP, "Ce que dit la visite."),
+        ("# Titre du fichier\n\nRésumé.\n\n" + STEP, "Résumé."),
+        ("Avant.\n\n```python\n## pas une étape\n```\n\nAprès.\n\n" + STEP, "Avant.\n\n```python\n## pas une étape\n```\n\nAprès."),
+        ("### Un sous-titre\n\nTexte.\n\n" + STEP, "### Un sous-titre\n\nTexte."),
+        ("# Titre seul\n\n" + STEP, ""),
+        (STEP, ""),
+    ],
+)
+def test_the_preamble_is_what_comes_before_the_first_step_a_first_title_apart(text, preamble):
+    assert walkthrough(text)[0] == preamble
+
+
+def test_the_preamble_is_kept_and_read_back(artifacts):
+    deposit(artifacts, TOUR, "visite.md", FULL)
+    assert artifacts[0].of("ticket:1")[1].deposit.preamble == "Un préambule, gardé."
+    d = artifacts[0].of("ticket:1")[1].deposit
+    assert held("walkthrough", "v.md", "", "", False, content(d), "", "").preamble == d.preamble
+    assert "preamble" not in content(replace(d, preamble=""))
+
+
+def test_a_line_from_before_the_preamble_is_read_with_none():
+    assert held("walkthrough", "v.md", "", "", False, "{}", "", "").preamble == ""
+
+
+def test_the_view_shows_the_preamble(artifacts):
+    from debussy.artifact import ArtifactView
+
+    a = deposit(artifacts, TOUR, "visite.md", FULL)[0]
+    assert ArtifactView.of(a, "La visite", {}, {}, []).preamble == "Un préambule, gardé."

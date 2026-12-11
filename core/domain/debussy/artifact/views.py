@@ -217,6 +217,7 @@ class ArtifactView(View):
     path: str = ""  # a server: the page its tab opens on
     comments: list[CommentView] = []
     proposals: list[ProposalView] = []  # a markdown text: its `[Pn]` bullets, each with the mark made on its line; empty with none
+    preamble: str = ""  # a walkthrough: what it says before its first step, markdown
     steps: list[StepView] = []  # a walkthrough: its steps, in the order of its file
     nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
     tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
@@ -272,6 +273,7 @@ class ArtifactView(View):
             path=d.path,
             comments=list(comments),
             proposals=list(proposals),
+            preamble=d.preamble,
             steps=[
                 StepView(
                     title=t.title,
