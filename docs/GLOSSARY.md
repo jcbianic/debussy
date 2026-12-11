@@ -968,3 +968,22 @@ _Avoid_: Loading screen, splash, loader
 The drawing of the waiting screen: data in the curtain's vocabulary, layers of colour roles and motions (ADR 0114), which an instance
 declares (`[instance] curtain`) and the core checks and rewrites; without one, the lake. French: *scène*.
 _Avoid_: Background, wallpaper, theme
+
+**Walkthrough** (*la visite*):
+The narrative a developer deposits with their pull request: steps that say why the diff changes, each drawn on it by anchors (ADR 0120). A board declares its type with `walkthrough = true`. French: *la visite*.
+_Avoid_: Tour, review notes, changelog
+
+**Step** (of a walkthrough):
+A part of the walkthrough, opened by a level-2 heading: its title, its why, at most one point of attention (`> [!WARNING]`), its anchors and
+the contexts it quotes. French: *étape*.
+_Avoid_: Section, slide
+
+**Anchor** (of a walkthrough):
+What a step designates in the diff: a file, a side and lines, written ```` ```diff path:from-to ```` with no body. It points, it never
+copies; its print is the text of the lines at the deposit, which tells when it is **outdated**. French: *ancre*.
+_Avoid_: Excerpt, snippet
+
+**Outdated** (a step or anchor):
+Said of an anchor whose lines no longer hold, on the card's branch, the text they held at the deposit; the step stays readable. The rule is
+the one of a review comment's line. French: *périmée*.
+_Avoid_: Stale, broken

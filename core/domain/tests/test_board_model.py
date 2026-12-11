@@ -2076,3 +2076,25 @@ def test_a_handoff_is_refused_twice_in_a_type_on_a_form_that_cannot_hold_it_or_w
 def test_a_former_form_is_an_unknown_key_at_its_place(text, place):
     why = refused(text)
     assert why.startswith(f"{place} : clé inconnue"), why
+
+
+WALKTHROUGH_TYPE = 'id = "visite"\nwalkthrough = true\n'
+
+
+@pytest.mark.proves("457:C1")
+def test_a_board_marks_the_type_that_carries_the_walkthrough():
+    d = grammar.parse(minimal(FRAMING + "\n[[types.artifacts]]\n" + WALKTHROUGH_TYPE))
+    assert [a.walkthrough for a in d.cards.types[0].artifacts] == [False, True]
+    from debussy.cycle import ArtifactTypeView
+
+    assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).walkthrough is True
+
+
+@pytest.mark.proves("457:C1")
+def test_a_walkthrough_is_refused_outside_a_file_twice_in_a_type_beside_a_plan_a_review_or_a_contract_and_with_another_value_than_a_flag():
+    body = FRAMING + "\n[[types.artifacts]]\n" + WALKTHROUGH_TYPE
+    assert "file" in refused(minimal(body + 'form = "link"\n'))
+    assert "une seule visite" in refused(minimal(body + '[[types.artifacts]]\nid = "other"\nwalkthrough = true\n'))
+    assert "walkthrough" in refused(minimal(body.replace("true", "3")))
+    for other in ("plan = true\n", "findings = true\n", 'contract = "Critères"\n'):
+        assert "visite" in refused(minimal(body + other))

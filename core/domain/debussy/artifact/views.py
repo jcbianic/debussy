@@ -143,6 +143,37 @@ class NodeView(View):
     taken: int = 0
 
 
+class AnchorView(View):
+    """What a step designates in the diff: a file, a side (`new` or `old`) and lines `line` to `end`. Its print is the domain's."""
+
+    path: str
+    side: str
+    line: int
+    end: int
+
+
+class StepContextView(View):
+    """The code a step quotes: its language, where it comes from (`path`, lines `line` to `end`) and its `body`."""
+
+    lang: str
+    path: str
+    line: int
+    end: int
+    body: str
+
+
+class StepView(View):
+    """A step of a walkthrough: its title, the line of its heading, its why (markdown), its point of attention (empty: none), the
+    anchors that designate its diff and the contexts it quotes."""
+
+    title: str
+    line: int
+    why: str
+    attention: str = ""
+    anchors: list[AnchorView] = []
+    contexts: list[StepContextView] = []
+
+
 class ProposalView(View):
     """A proposal of a markdown text as its owner shows it: its marker (`id`, `Pn`), the line it stands on, what it says and the mark
     that settles it (None: open), the last one made on its line. From a version to the next it is followed (by its owner): `version`,
@@ -186,6 +217,7 @@ class ArtifactView(View):
     path: str = ""  # a server: the page its tab opens on
     comments: list[CommentView] = []
     proposals: list[ProposalView] = []  # a markdown text: its `[Pn]` bullets, each with the mark made on its line; empty with none
+    steps: list[StepView] = []  # a walkthrough: its steps, in the order of its file
     nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
     tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
     pruned: bool = False  # its file was dropped by pruning (`Artifacts.prune`): its line stays, there is nothing to open
@@ -240,6 +272,17 @@ class ArtifactView(View):
             path=d.path,
             comments=list(comments),
             proposals=list(proposals),
+            steps=[
+                StepView(
+                    title=t.title,
+                    line=t.line,
+                    why=t.why,
+                    attention=t.attention,
+                    anchors=[AnchorView(path=x.path, side=x.side, line=x.line, end=x.end) for x in t.anchors],
+                    contexts=[StepContextView(lang=c.lang, path=c.path, line=c.line, end=c.end, body=c.body) for c in t.contexts],
+                )
+                for t in d.steps
+            ],
             nodes=nodes,
             tally={s: sum(n.state == s for n in nodes) for s in NODE_STATES} if nodes else {},
             pruned=bool(a.pruned),

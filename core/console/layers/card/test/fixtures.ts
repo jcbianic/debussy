@@ -2,7 +2,7 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardChange, CardDetail, CardDiffSource, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0, proposals: [], ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0, proposals: [], steps: [], ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
@@ -177,3 +177,14 @@ export const COURSE = [
   { stage: "validation", label: "À valider", status: "current", seconds: 0, result: true, decisions: [COURSE_AWAITS], pieces: [{ type: "pr", role: "entry" }], steps: [courseStep("validation", "current"), courseStep("landing", "never")] },
 ] as unknown as CardDetail["course"];
 export const SHELVES = [FRAMING, QUESTIONS, DEMO, PR];
+
+/** A walkthrough of two steps (deposit 21, version 1), anchored on `CHANGES`: the first on `core/tri.py` (its point of attention, one context), the second on `notes.md` and on `core/tri.py` again. */
+export const WALKTHROUGH: CardShelf = {
+  type: "walkthrough", label: "La visite", form: "file", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0,
+  versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(21, "walkthrough", "visite.md", { steps: [
+    { title: "Le tri devient stable", line: 3, why: "Le tri **garde** l'ordre.", attention: "Un `sorted` copie la liste.", anchors: [{ path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [{ lang: "python", path: "core/tri.py", line: 1, end: 2, body: "def f():\n    pass" }] },
+    { title: "Les notes", line: 12, why: "On le dit.", attention: "", anchors: [{ path: "notes.md", side: "new", line: 1, end: 2 }, { path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [] },
+  ] })] }],
+};
+/** The diff of the card with the second anchor of the second step moved since the deposit. */
+export const WALKTHROUGH_OUTDATED = [{ artifact: 21, step: 2, anchor: 1 }];

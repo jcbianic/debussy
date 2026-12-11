@@ -22,11 +22,11 @@ what it is made on (`remark`: a box, a line, the whole, a zone, a mark, a functi
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
-from typing import Literal
+from typing import Any, Literal
 
-from debussy.artifact import Artifact, Mark, Zone, applicable
+from debussy.artifact import Artifact, Mark, Step, Zone, applicable
 from debussy.card import journal as j
 from debussy.card.model import COMMENT_MAX, LINE_MAX, REVIEW_MAX, TEXT_MAX, checked_progress, checked_ref
 from debussy.card.views import (
@@ -48,7 +48,7 @@ from debussy.cycle import GateView
 from debussy.git import FilePatch, Tree, locate
 from debussy.journal import Entry
 from debussy.kernel.caller import Caller, is_director
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.session import Attachment
 
 DIRECTORS: Mapping[type, str] = {  # the kinds only the Director writes, and what a session that tries is told
@@ -302,6 +302,28 @@ class Spotted:
     files: Sequence[Attachment]
 
 
+def _read(card: int, branch: str, gap: str) -> None:
+    """A diff to place lines in: the card has a branch that was read, else refused `DIFF_FILE` with what stopped the read."""
+    if not branch:
+        raise invalid("DIFF_FILE", f"carte {card} : {gap or 'pas de branche'}, rien à relire")
+
+
+def _no_file(who: str, path: str, branch: str, gap: str) -> DomainError:
+    """What is said of a file the diff of `branch` does not hold, by `who` (« commentaire 2 », « étape 1, ancre a.py:3 »)."""
+    return invalid("DIFF_FILE", f"{who} : {path} n'est pas dans le diff de la branche {branch}{f' ({gap})' if gap else ''}")
+
+
+def _placed(
+    who: str, files: Sequence[FilePatch], path: str, side: Literal["new", "old"], line: int, end: int
+) -> tuple[tuple[int, int], Sequence[Any]]:
+    """Where lines `line` to `end` of `path` stand in the diff (`locate`), or refused `DIFF_LINE` by `who`: the rule of a review comment
+    and of a walkthrough's anchor."""
+    if (at := locate(files, path, side, line, end)) is None:
+        what = f"de ligne {line}" if end == line else f"les lignes {line} à {end}"
+        raise invalid("DIFF_LINE", f"{who} : {path} n'a pas {what} ({side}) dans le diff de la branche")
+    return at
+
+
 def spotted(
     card: int,
     batch: Sequence[ReviewComment],
@@ -315,26 +337,23 @@ def spotted(
     `gap`: what stopped the read, in words): a text, a file of the diff, lines the side holds (none for a comment on the file: `line` 0).
     `ranks`: the place of each comment in the whole send when `batch` is only the part read on one pull request (card 319): a refusal says
     « commentaire n » by it."""
-    if not branch:
-        raise invalid("DIFF_FILE", f"carte {card} : {gap or 'pas de branche'}, rien à relire")
+    _read(card, branch, gap)
     found = []
     for n, x in zip(ranks or range(1, len(batch) + 1), batch, strict=True):
         text = x.text.strip()
         if not text or len(text) > TEXT_MAX:
             raise invalid("TEXT", f"commentaire {n} : un texte de 1 à {TEXT_MAX} caractères")
+        who = f"commentaire {n}"
         if x.path not in {f.path for f in files}:
-            lacking = f" ({gap})" if gap else ""
-            raise invalid("DIFF_FILE", f"commentaire {n} : {x.path} n'est pas dans le diff de la branche {branch}{lacking}")
+            raise _no_file(who, x.path, branch, gap)
         if x.line == 0:  # the file: no end, no side, no lines to find (and the cut of a long file does not matter)
             if x.end_line or x.side == "old":
-                raise invalid("DIFF_LINE", f"commentaire {n} : un commentaire de fichier n'a ni fin ni côté")
+                raise invalid("DIFF_LINE", f"{who} : un commentaire de fichier n'a ni fin ni côté")
             at_file = next(i for i, f in enumerate(files) if f.path == x.path)
             found.append(Spotted((at_file, -1), j.Spot(x.path, 0, "new", "", commit, 0), text, x.files))
             continue
         end = x.end_line or x.line
-        if (at := locate(files, x.path, x.side, x.line, end)) is None:
-            what = f"de ligne {x.line}" if end == x.line else f"les lignes {x.line} à {end}"
-            raise invalid("DIFF_LINE", f"commentaire {n} : {x.path} n'a pas {what} ({x.side}) dans le diff de la branche")
+        at = _placed(who, files, x.path, x.side, x.line, end)
         found.append(Spotted(at[0], j.Spot(x.path, x.line, x.side, j.anchor(r.text for r in at[1]), commit, end), text, x.files))
     return found
 
@@ -374,3 +393,25 @@ def answers_told(said: Sequence[tuple[str, str]], word: str, due: str, box: str 
         body = "Réponses :\n" + "\n".join(f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
     body += f"\n{due}" if due else ""
     return body + (f"\nMessage du Directeur : {word}" if word and not box else "")
+
+
+# ------------------------------------------------------------------------------------------ a walkthrough's anchors
+
+
+def told(card: int, steps: Sequence[Step], branch: str, files: Sequence[FilePatch], gap: str) -> tuple[Step, ...]:
+    """The steps of a walkthrough with each anchor checked against the diff of the card's branch as it was just read (`branch`, `files`;
+    `gap`: what stopped the read, in words) and printed: its `text` is the lines it designates (`journal.anchor`). A refusal names the
+    step and the anchor, as a review names its comment."""
+    _read(card, branch, gap)
+    out = []
+    for n, step in enumerate(steps, 1):
+        anchors = []
+        for a in step.anchors:
+            where = f"{a.path}:{a.line}" + (f"-{a.end}" if a.end > a.line else "") + (" old" if a.side == "old" else "")
+            who = f"étape {n}, ancre {where}"
+            if a.path not in {f.path for f in files}:
+                raise _no_file(who, a.path, branch, gap)
+            at = _placed(who, files, a.path, "old" if a.side == "old" else "new", a.line, a.end)
+            anchors.append(replace(a, text=j.anchor(r.text for r in at[1])))
+        out.append(replace(step, anchors=tuple(anchors)))
+    return tuple(out)

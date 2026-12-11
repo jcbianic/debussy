@@ -78,11 +78,12 @@
     debussy card artifact --id N --type T --show [--version V] [--json]
         the last version (or the version V, from 1: the one a brief cites) of the type T as it was deposited: the text of each file (a header per file when there are several), where a
         capture is kept, the address of a link; refused with --file or --url; --version only with --show
-    debussy card artifact --id N --type T --file F [--file F2 …] | --url U [--title X] | --commit C [--path P] [--interactive] [--json]
+    debussy card artifact --id N --type T --file F [--file F2 …] [--commit C] | --url U [--title X] | --commit C [--path P] [--interactive] [--json]
         the file F, or the https address U (a pull request, a ticket; X its title), or the commit C (a server: "ready to look at, at this
         commit", P the page it opens on, `/…`), deposited on the card as an artifact of type T (its board declares it, and its form says
         which): a file is kept by Debussy, an address stays in the journal, which says it. A server is deposited with neither file nor
-        address; Debussy launches none, the Director does, in the console.
+        address; Debussy launches none, the Director does, in the console. A walkthrough is a file deposited with --commit, the head of the pushed
+        branch: each anchor is checked against the diff there (exit 2 for one outside it, 3 for a commit that is not the branch's)
         --interactive: the deposit suspends the verdict until it is answered (exit 2 for a type its board does not declare interactive)
         T = free:<word>: a deliverable the board does not declare, a file or an address, never interactive; it opens no gate and the
         console shows it apart, « Hors déclaration ». A type without the prefix that the board does not declare is refused (exit 2)
@@ -1139,7 +1140,10 @@ def artifact(
     url: Annotated[str, typer.Option("--url", help="The https address to deposit, for a type that is a link.")] = "",
     title: Annotated[str, typer.Option("--title", help="The title of a link, on one line (default: its address).")] = "",
     commit: Annotated[
-        str, typer.Option("--commit", help="For a type that is a server: the commit the work is ready to be looked at.")
+        str,
+        typer.Option(
+            "--commit", help="A server, or a walkthrough: the commit the work is ready to be looked at, or the one the walkthrough tells."
+        ),
     ] = "",
     path: Annotated[str, typer.Option("--path", help="For a server, with --commit: the page the application opens on (`/…`).")] = "",
     interactive: Annotated[
@@ -1195,8 +1199,10 @@ def artifact(
         raise invalid("ARTIFACT", "--version choisit la version que --show lit : donnez --show")
     if not type or not (file or url or commit or path):
         raise invalid("ARTIFACT", "give --type, and --file, --url or --commit")
-    if (commit or path) and (file or url):
-        raise invalid("ARTIFACT", "--commit and --path say a server's deposit: with neither --file nor --url")
+    if ((commit or path) and url) or (path and file):
+        raise invalid(
+            "ARTIFACT", "--path says a server's deposit and --commit a server's or a walkthrough's: no --url, and --path with no --file"
+        )
     debussy = wiring.debussy()
     for a in debussy.cards.deposit(
         _needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive, commit=commit, path=path

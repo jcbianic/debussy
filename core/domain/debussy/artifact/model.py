@@ -66,6 +66,9 @@ class ArtifactType:
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
     plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
     findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
+    walkthrough: bool = (
+        False  # file: its markdown is the walkthrough, read at the deposit as steps (`steps`), each anchored to lines of the diff
+    )
     handoff: bool = False  # file, link or captures: what its owner hands to the team that follows it; the one cited by its last green version (ADR 0119)
 
     @property
@@ -134,6 +137,42 @@ class Finding:
     line: int
     criteria: tuple[str, ...]
     text: str
+
+
+@dataclass(frozen=True)
+class Anchor:
+    """What a step of a walkthrough designates in the diff, without copying it: a file (`path`), a `side` (`new` or `old`) and the lines
+    `line` to `end`. `text` is its print, the text of those lines when the deposit was made (empty until its owner reads the diff)."""
+
+    path: str
+    side: str
+    line: int
+    end: int
+    text: str = ""
+
+
+@dataclass(frozen=True)
+class Context:
+    """The code a step quotes to be understood: its language, the `path` and lines `line` to `end` it comes from, and its `body`."""
+
+    lang: str
+    path: str
+    line: int
+    end: int
+    body: str
+
+
+@dataclass(frozen=True)
+class Step:
+    """A step of a walkthrough: its `title`, the line (from 1) of its heading, its `why` (markdown), the `attention` it draws (empty:
+    none), the `anchors` that designate its diff and the `contexts` it quotes."""
+
+    title: str
+    line: int
+    why: str
+    attention: str = ""
+    anchors: tuple[Anchor, ...] = ()
+    contexts: tuple[Context, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -218,6 +257,7 @@ class Deposit:
         Criterion, ...
     ] = ()  # a file whose type declares a contract: the criteria of its section, read at the deposit and kept in `content`
     findings: tuple[Finding, ...] = ()  # a file whose type marks a review: its `[Rn]` findings, read at the deposit and kept in `content`
+    steps: tuple[Step, ...] = ()  # a file whose type declares a walkthrough: its steps, read at the deposit and kept in `content`
     tickets: tuple[Ticket, ...] = ()  # a file whose type declares a plan: the tickets of its `toml contract` block, kept in `content`
 
     @property
@@ -355,6 +395,18 @@ def content(d: Deposit) -> str:
         found["criteria"] = [{"id": c.id, "line": c.line, "proofs": list(c.proofs), "text": c.text} for c in d.criteria]
     if d.findings:
         found["findings"] = [{"id": f.id, "line": f.line, "criteria": list(f.criteria), "text": f.text} for f in d.findings]
+    if d.steps:
+        found["steps"] = [
+            {
+                "title": t.title,
+                "line": t.line,
+                "why": t.why,
+                "attention": t.attention,
+                "anchors": [{"path": a.path, "side": a.side, "line": a.line, "end": a.end, "text": a.text} for a in t.anchors],
+                "contexts": [{"lang": c.lang, "path": c.path, "line": c.line, "end": c.end, "body": c.body} for c in t.contexts],
+            }
+            for t in d.steps
+        ]
     if d.tickets:
         found["tickets"] = [
             {"id": t.id, "criteria": list(t.criteria), "bricks": list(t.bricks), "edges": list(t.edges), "interfaces": list(t.interfaces)}
@@ -401,6 +453,17 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
         proposals=tuple(Proposal(p["id"], p["line"], p["text"]) for p in x.get("proposals", ())),
         criteria=tuple(Criterion(c["id"], c["line"], tuple(c["proofs"]), c["text"]) for c in x.get("criteria", ())),
         findings=tuple(Finding(f["id"], f["line"], tuple(f["criteria"]), f["text"]) for f in x.get("findings", ())),
+        steps=tuple(
+            Step(
+                t["title"],
+                t["line"],
+                t["why"],
+                t["attention"],
+                tuple(Anchor(a["path"], a["side"], a["line"], a["end"], a["text"]) for a in t["anchors"]),
+                tuple(Context(c["lang"], c["path"], c["line"], c["end"], c["body"]) for c in t["contexts"]),
+            )
+            for t in x.get("steps", ())
+        ),
         tickets=tuple(
             Ticket(t["id"], tuple(t["criteria"]), tuple(t["bricks"]), tuple(t["edges"]), tuple(t["interfaces"]))
             for t in x.get("tickets", ())
@@ -455,6 +518,91 @@ def findings(text: str) -> tuple[Finding, ...]:
             named = tuple(c.strip() for c in m.group(2).split(",")) if m.group(2) else ()
             found[m.group(1)] = Finding(m.group(1), n, named, m.group(3))
     return tuple(found.values())
+
+
+WALKTHROUGH_MAX = 64 * 1024  # bytes: the size of a walkthrough's file
+STEPS_MAX = 40
+_STEP = re.compile(r"##[ \t]+(.*\S)\s*")
+_OPEN = re.compile(r"(```+|~~~+)(.*)")
+_RANGE = r"(\S+):(\d+)(?:-(\d+))?"
+_ANCHOR = re.compile(rf"diff {_RANGE}( old)?")
+_CONTEXT = re.compile(rf"(\S+) {_RANGE}")
+_ATTENTION = re.compile(r">[ \t]*\[!WARNING\][ \t]*(.*)")
+
+
+def _refused(line: int, why: str) -> DomainError:
+    return invalid("WALKTHROUGH", f"ligne {line} : {why}" if line else why)
+
+
+def steps(text: str) -> tuple[Step, ...]:
+    """The steps of a walkthrough: each opens on a level-2 heading outside a fenced block; what comes before the first is its
+    preamble, ignored. A step holds its **why** (the markdown that is none of the following, required), its **anchors** (a fenced block
+    `diff <path>:<from>[-<to>] [old]` with no body: it designates lines of the diff, never copies them; side `new` unless `old`), its
+    **contexts** (a fenced block `<lang> <path>:<from>[-<to>]` with a body; one with no `path:lines` stays code in the why) and at most
+    one **point of attention** (a quote that opens with `> [!WARNING]`). Refused `WALKTHROUGH`, with its line, on the first fault."""
+    if len(text.encode()) > WALKTHROUGH_MAX:
+        raise _refused(0, f"la visite dépasse {WALKTHROUGH_MAX // 1024} Ko")
+    lines = text.splitlines()
+    out: list[dict[str, Any]] = []
+    i = 0
+    while i < len(lines):
+        n, line = i + 1, lines[i]
+        if m := _OPEN.match(line.lstrip()):
+            fence, info = m.group(1), m.group(2).strip()
+            j = i + 1
+            while j < len(lines) and lines[j].strip() != fence:
+                j += 1
+            if j == len(lines):
+                raise _refused(n, "un bloc de code n'est pas fermé")
+            body = lines[i + 1 : j]
+            i = j + 1
+            if not out:
+                continue
+            step = out[-1]
+            if info.startswith("diff "):
+                a = _ANCHOR.fullmatch(info)
+                if not a:
+                    raise _refused(n, f"une ancre s'écrit `diff chemin:début-fin` (ou `old` après), pas `{info}`")
+                if any(b.strip() for b in body):
+                    raise _refused(n, "une ancre n'a pas de corps : elle désigne la diff, elle ne la recopie pas")
+                path, a_from, a_to = a.group(1), int(a.group(2)), int(a.group(3) or a.group(2))
+                if a_from < 1 or a_to < a_from:
+                    raise _refused(n, f"les lignes d'une ancre vont de 1 à la fin, dans l'ordre : {a_from}-{a_to}")
+                step["anchors"].append(Anchor(path, "old" if a.group(4) else "new", a_from, a_to))
+            elif (c := _CONTEXT.fullmatch(info)) and c.group(1) != "diff":
+                c_from, c_to = int(c.group(3)), int(c.group(4) or c.group(3))
+                if c_from < 1 or c_to < c_from:
+                    raise _refused(n, f"les lignes d'un contexte vont de 1 à la fin, dans l'ordre : {c_from}-{c_to}")
+                if not any(b.strip() for b in body):
+                    raise _refused(n, "un contexte n'est pas vide : il cite le code qu'il désigne")
+                step["contexts"].append(Context(c.group(1), c.group(2), c_from, c_to, "\n".join(body)))
+            else:
+                step["why"].extend(lines[n - 1 : j + 1])
+            continue
+        if m := _STEP.fullmatch(line.strip()) if not line.startswith("###") else None:
+            out.append({"title": m.group(1), "line": n, "why": [], "attention": None, "anchors": [], "contexts": []})
+        elif out and (a := _ATTENTION.fullmatch(line.strip())):
+            if out[-1]["attention"] is not None:
+                raise _refused(n, "une étape n'a qu'un point d'attention")
+            quoted = [a.group(1)] if a.group(1) else []
+            while i + 1 < len(lines) and lines[i + 1].lstrip().startswith(">"):
+                i += 1
+                quoted.append(lines[i].lstrip()[1:].strip())
+            out[-1]["attention"] = "\n".join(quoted).strip()
+        elif out:
+            out[-1]["why"].append(line)
+        i += 1
+    if not out:
+        raise _refused(0, "aucune étape : une étape s'ouvre sur un titre de niveau 2 (`## …`)")
+    if len(out) > STEPS_MAX:
+        raise _refused(out[STEPS_MAX]["line"], f"{STEPS_MAX} étapes au plus")
+    found: list[Step] = []
+    for s in out:
+        why = "\n".join(s["why"]).strip()
+        if not why:
+            raise _refused(s["line"], f"l'étape « {s['title']} » n'a pas de pourquoi")
+        found.append(Step(s["title"], s["line"], why, s["attention"] or "", tuple(s["anchors"]), tuple(s["contexts"])))
+    return tuple(found)
 
 
 _HEADING = re.compile(r"(#{1,6})[ \t]+(.*\S)\s*")

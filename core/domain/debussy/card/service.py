@@ -1128,16 +1128,41 @@ class Cards:
                 f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",
             )
         interactive = self._interactive(a, interactive)
+        walk = a.form == "file" and a.walkthrough
+        if walk and len(commit.strip()) < 7:
+            raise invalid(
+                "COMMIT",
+                f"« {a.label} » raconte un commit : donnez --commit, au moins 7 caractères (celui de la tête poussée de la branche)",
+            )
         if a.form == "link" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
         if a.form not in ("link", "server") and (url.strip() or title.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         with self._artifacts.prepare(
-            f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit=commit, path=path
+            f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit="" if walk else commit, path=path
         ) as ready:
             if a.plan:
                 self._cross(c, ready)
+            if walk:
+                sha, ready = self._toured(c, ready, commit.strip())
+                return self._put(key, a, ready, caller, {"commit": sha})
             return self._put(key, a, ready, caller)
+
+    def _toured(self, c: CardEntry, ready: Sequence[tuple[str, Any]], commit: str) -> tuple[str, builtins.list[tuple[str, Any]]]:
+        """A walkthrough prepared for deposit, read against the diff of the card's branch as git says it now, the lock released: `commit` is
+        the branch's last one (refused `COMMIT`: it moved, or nothing is pushed) and each anchor falls in the diff (`lines.told`, refused
+        `DIFF_FILE` or `DIFF_LINE`). Returns the commit read and the deposits with their anchors printed."""
+        with self._lock:
+            journal, held = self._journal(c.id)
+        wants, changes = self._branch(c, journal, held)
+        if changes.branch and not (changes.commit and (commit.startswith(changes.commit) or changes.commit.startswith(commit))):
+            raise refused(
+                "COMMIT",
+                f"carte {c.id} : la branche {changes.branch} est au commit {changes.commit[:12] or '(rien de poussé)'}, pas à {commit}",
+            )
+        gap = self._nothing(wants, changes)
+        told = [(name, replace(x, steps=ln.told(c.id, x.steps, changes.branch, changes.files, gap))) for name, x in ready]
+        return changes.commit, told
 
     def _cross(self, c: CardEntry, ready: Sequence[tuple[str, Any]]) -> None:
         """A plan prepared for deposit, crossed with the criteria the card's last framing promises (card 311); a framing that promises none
@@ -2142,6 +2167,7 @@ class Cards:
         }
         with self._lock:
             reviewed = j.reviews(journal, files, self._names(e.actor for e in journal), self._read_on(wants, changes), self._named(c, held))
+            outdated = j.outdated_anchors(held, files)
         return CardDiff(
             card=c.id,
             branch=branch,
@@ -2161,6 +2187,7 @@ class Cards:
                 bs.said(w, read, copied, fresh).model_copy(update={"runner_name": at if copied else ""})
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
             ],
+            outdated=outdated,
         )
 
     def clone(self, board: str, repository: str = "") -> CloneTree:

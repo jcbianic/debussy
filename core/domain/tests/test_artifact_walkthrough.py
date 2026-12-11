@@ -1,0 +1,136 @@
+"""The walkthrough (card 457, T1): a markdown file read as steps (`steps`), each with its why, its point of attention, the anchors that
+designate lines of the diff and the contexts it quotes; refused `WALKTHROUGH` with its line when ill written; kept with the deposit and
+read back, shown by `ArtifactView`. Through `steps` and the module's `Artifacts`."""
+
+from pathlib import Path
+
+import pytest
+
+from debussy.artifact import Artifacts, ArtifactType
+from debussy.artifact.model import STEPS_MAX, WALKTHROUGH_MAX, Anchor, Context, Step, steps
+from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.errors import DomainError, Kind
+from debussy.schema import open_ledger
+
+TOUR = ArtifactType("walkthrough", "La visite", walkthrough=True)
+AT = "2026-12-11T10:00:00Z"
+
+FULL = """# La visite
+
+Un préambule, ignoré.
+
+## Passer `gh` en async
+
+Pourquoi : on ne tient plus le verrou.
+
+```python
+x = 1  # un code ordinaire reste dans le pourquoi
+```
+
+> [!WARNING]
+> Un arbitrage assumé.
+
+```diff core/gh.py:40-43
+```
+
+```diff core/old.py:7 old
+```
+
+```python core/gh.py:10-12
+def run():
+    pass
+```
+
+## Deuxième étape
+
+Rien d'autre.
+"""
+
+
+@pytest.mark.proves("457:C1")
+def test_a_walkthrough_is_read_as_steps_in_the_order_of_the_file():
+    assert steps(FULL) == (
+        Step(
+            "Passer `gh` en async",
+            5,
+            "Pourquoi : on ne tient plus le verrou.\n\n```python\nx = 1  # un code ordinaire reste dans le pourquoi\n```",
+            "Un arbitrage assumé.",
+            (Anchor("core/gh.py", "new", 40, 43), Anchor("core/old.py", "old", 7, 7)),
+            (Context("python", "core/gh.py", 10, 12, "def run():\n    pass"),),
+        ),
+        Step("Deuxième étape", 27, "Rien d'autre.", "", (), ()),
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("# Rien\n", 0),
+        ("## Une\n\n```diff a.py:1\n```\n", 1),
+        ("## Une\n\nPourquoi.\n\n```diff a.py:1\nune ligne\n```\n", 5),
+        ("## Une\n\nPourquoi.\n\n```diff a.py:5-2\n```\n", 5),
+        ("## Une\n\nPourquoi.\n\n```diff a.py:0\n```\n", 5),
+        ("## Une\n\nPourquoi.\n\n```diff mon fichier.py:1\n```\n", 5),
+        ("## Une\n\nPourquoi.\n\n```python a.py:1-3\n```\n", 5),
+        ("## Une\n\nPourquoi.\n\n> [!WARNING]\n> a\n\n> [!WARNING]\n> b\n", 8),
+        ("## Une\n\nPourquoi.\n\n```python\nnon fermé\n", 5),
+        ("## " + "x" * 10 + "\n" + "y" * WALKTHROUGH_MAX, 0),
+        ("".join(f"## E{i}\n\nPourquoi.\n\n" for i in range(STEPS_MAX + 1)), 0),
+    ],
+)
+@pytest.mark.proves("457:C1")
+def test_a_walkthrough_ill_written_is_refused_with_its_line(text, line):
+    with pytest.raises(DomainError) as e:
+        steps(text)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "WALKTHROUGH")
+    assert line == 0 or f"ligne {line}" in e.value.why
+
+
+@pytest.fixture
+def artifacts(tmp_path):
+    ledger = open_ledger(":memory:")
+    return Artifacts(ledger, media=tmp_path / "media"), ledger, tmp_path
+
+
+def deposit(artifacts, type, name, text):
+    store, ledger, root = artifacts
+    f: Path = root / name
+    f.write_text(text)
+    with store.prepare("ticket:1", type, [f]) as ready, ledger.lock, ledger.transaction():
+        return [store.add("ticket:1", 1 + i, AT, DIRECTOR, n, d) for i, (n, d) in enumerate(ready)]
+
+
+@pytest.mark.proves("457:C1")
+def test_the_steps_of_a_deposit_are_kept_and_read_back(artifacts):
+    deposit(artifacts, TOUR, "visite.md", FULL)
+    assert artifacts[0].of("ticket:1")[1].deposit.steps == steps(FULL)
+
+
+def test_a_type_not_marked_reads_no_step(artifacts):
+    deposit(artifacts, ArtifactType("notes", "Notes"), "n.md", FULL)
+    assert artifacts[0].of("ticket:1")[1].deposit.steps == ()
+
+
+def test_a_walkthrough_is_one_markdown_file(artifacts):
+    store, _ledger, root = artifacts
+    (root / "a.md").write_text(FULL)
+    (root / "b.md").write_text(FULL)
+    (root / "c.txt").write_text(FULL)
+    for files in ([root / "a.md", root / "b.md"], [root / "c.txt"]):
+        with pytest.raises(DomainError) as e, store.prepare("ticket:1", TOUR, files):
+            pass
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "WALKTHROUGH")
+    assert store.of("ticket:1") == {}
+
+
+def test_the_view_shows_the_steps_without_the_print_of_an_anchor(artifacts):
+    from debussy.artifact import ArtifactView
+
+    a = deposit(artifacts, TOUR, "visite.md", FULL)[0]
+    v = ArtifactView.of(a, "La visite", {}, {}, [])
+    assert [s.title for s in v.steps] == ["Passer `gh` en async", "Deuxième étape"]
+    first = v.steps[0]
+    assert first.why.startswith("Pourquoi") and first.attention == "Un arbitrage assumé."
+    assert [(x.path, x.side, x.line, x.end) for x in first.anchors] == [("core/gh.py", "new", 40, 43), ("core/old.py", "old", 7, 7)]
+    assert "text" not in first.anchors[0].model_dump()
+    assert (first.contexts[0].lang, first.contexts[0].body) == ("python", "def run():\n    pass")

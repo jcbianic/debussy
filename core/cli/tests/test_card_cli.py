@@ -2030,3 +2030,36 @@ def test_card_pulls_lists_a_pull_group_with_its_cards(world, cli):
     assert json.loads(cli("card", "pulls", "--board", "p", "--json").output)["pulls"][1]["refusal"] == "FORK"
     assert cli("card", "pulls", "--board", "p", "--group", "nope").exit_code == 2
     assert cli("card", "pulls").exit_code == 2  # no board
+
+
+WALK = """
+[board]
+name = "Visite"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "visite"
+label = "La visite"
+walkthrough = true
+
+[[states]]
+id = "implement"
+"""
+
+
+@pytest.mark.proves("457:C1")
+@pytest.mark.proves("457:C2")
+def test_a_walkthrough_is_deposited_with_a_file_and_a_commit_and_an_anchor_outside_the_diff_is_refused(world, tmp_path, cli):
+    world.define("walk", WALK)
+    cli("card", "create", "--title", "T", "--board", "walk")
+    head = git(card_branch(world, "1"), "rev-parse", "HEAD").strip()
+    f = tmp_path / "v.md"
+    f.write_text("## Étape\n\nPourquoi.\n\n```diff a.py:2\n```\n")
+    deposit = lambda *a: cli("card", "artifact", "--id", "1", "--type", "visite", "--file", str(f), *a)  # noqa: E731
+    assert deposit("--commit", head).exit_code == 0
+    assert deposit("--commit", "0" * 40).exit_code == 3 and deposit().exit_code == 2
+    f.write_text("## Étape\n\nPourquoi.\n\n```diff a.py:9\n```\n")
+    assert deposit("--commit", head).exit_code == 2
