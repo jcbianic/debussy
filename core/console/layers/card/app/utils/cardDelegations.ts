@@ -2,9 +2,14 @@
 // an icon, whom a delegation that gave back still waits for, the head that counts them, and what its owner will do. The rule of which delegation is shown is the domain's (`Cards.delegations`).
 import type { Schemas } from "~/utils/gateway.gen";
 import { duration, type Tongue } from "../../../../app/utils/format.ts";
+import { tk } from "../../../../app/utils/i18n.ts";
 
 export type Delegation = Schemas["CardDelegation"];
 
+const WORDS = { running: tk("card.delegations.state.running"), done: tk("card.delegations.state.done"), failed: tk("card.delegations.state.failed") } as const;
+const HEADS = { running: tk("card.delegations.head.running"), done: tk("card.delegations.head.done"), failed: tk("card.delegations.head.failed") } as const;
+const ANNOUNCED = { running: tk("card.delegations.announce.running"), done: tk("card.delegations.announce.done"), failed: tk("card.delegations.announce.failed") } as const;
+const AFTER = { done: tk("card.delegations.after.done"), failed: tk("card.delegations.after.failed") } as const;
 const ICONS = { running: "i-lucide-loader-circle", done: "i-lucide-check", failed: "i-lucide-triangle-alert" } as const;
 
 /** The order they were given, a delegation of the second level right after the one that gave it (a third level, and any whose giver is gone, by its date). */
@@ -25,7 +30,7 @@ export const delegationFor = (d: Delegation): string => (d.depth > 1 ? `pour ${d
 export const delegationTime = (d: Delegation, now: number, tongue: Tongue): string => duration(d.since, d.state === "running" ? null : d.ended_at ?? null, now, tongue);
 
 /** Its state in a word and an icon: the colour is never alone. */
-export const delegationState = (d: Delegation, { t }: Tongue): { word: string; icon: string } => ({ word: t(`card.delegations.state.${d.state}`), icon: ICONS[d.state] });
+export const delegationState = (d: Delegation, { t }: Tongue): { word: string; icon: string } => ({ word: t(WORDS[d.state]), icon: ICONS[d.state] });
 
 /** For each delegation that gave back and has a delegate still shown, the line « attend X »: the engine says it is done, the list says it waits. */
 export function delegationWaits(all: readonly Delegation[], { t }: Tongue): Map<string, string> {
@@ -41,9 +46,12 @@ export function delegationWaits(all: readonly Delegation[], { t }: Tongue): Map<
 export function delegationsHead(all: readonly Delegation[], { t }: Tongue): string[] {
   return (["running", "done", "failed"] as const).flatMap((state) => {
     const n = all.filter((d) => d.state === state).length;
-    return n ? [t(`card.delegations.head.${state}`, { n })] : [];
+    return n ? [t(HEADS[state], { n })] : [];
   });
 }
 
 /** What the owner does with it, once it is over: nothing while it works. */
-export const delegationAfter = (d: Delegation, { t }: Tongue): string => (d.state === "running" ? "" : t(`card.delegations.after.${d.state}`, { name: d.by_name }));
+export const delegationAfter = (d: Delegation, { t }: Tongue): string => (d.state === "running" ? "" : t(AFTER[d.state], { name: d.by_name }));
+
+/** What the live status says when it comes or changes state: « Clara Schumann travaille ». Never the time. */
+export const delegationAnnounce = (d: Delegation, { t }: Tongue): string => t(ANNOUNCED[d.state], { name: delegationName(d) });
