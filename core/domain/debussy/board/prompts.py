@@ -25,41 +25,31 @@ from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text` (le titre, une ligne),"
-    ' `context`, `options` (deux au moins, `{ id = "…", label = "…" }`) et, au choix, `background`, `recommend` (l\'option que tu'
-    " conseilles) et `why`. `context` est la description, toujours affichée sous le titre, en Markdown : 2 à 3 lignes, environ 250"
-    f" caractères ({CONTEXT_MAX} au plus), qui disent ce qui est demandé et ce qu'engage chaque option. `background` est le contexte"
-    f" élargi : du Markdown, {BACKGROUND_MAX} caractères au plus, que la console replie sous la description et que le Directeur ouvre"
-    " s'il en a besoin ; une question simple n'en a pas. Le titre et `context` se suffisent, le contexte élargi replié : le Directeur"
-    " répond souvent plus tard, sans ta session ni le cadrage sous les yeux. `context` ne renvoie pas à `background` (pas de « voir plus"
-    " bas ») : le contexte élargi ajoute, il ne remplace pas. `text` ne commence pas par un numéro (« Q1. », « 2) ») : le dépôt le"
-    " refuse. Aucun renvoi (« Q1 », « S1 ») sans dire ce qu'il désigne, ni dans `text` ni dans `context` : le dépôt ne le voit pas, ta"
-    " relecture le tient. Le Directeur répond"
-    " question par question ; chaque réponse t'est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
-    " dépôt suspend le verdict tant qu'une question n'a pas de réponse ; après la réponse, redépose les pièces du verdict."
+    ' `context`, `options` (deux au moins, `{ id = "…", label = "…" }`) et, au choix, `background`, `recommend` (l\'option conseillée)'
+    f" et `why`. `context` est la description, toujours affichée sous le titre, en Markdown ({CONTEXT_MAX} caractères au plus)."
+    f" `background` est le contexte élargi : du Markdown, {BACKGROUND_MAX} caractères au plus, que la console replie sous la"
+    " description. `text` ne commence pas par un numéro (« Q1. », « 2) ») : le dépôt le refuse. Le Directeur répond"
+    " question par question ; chaque réponse est dite par un message, et ne déplace pas la carte. Un questionnaire est interactif : son"
+    " dépôt suspend le verdict tant qu'une question n'a pas de réponse. Le skill `manage-card` dit comment l'écrire."
 )
 
 DAG = (
     f"Un DAG se dépose comme un fichier TOML, toujours entier : des `[[nodes]]`, les boîtes ({NODES_MAX} au plus), chacune avec `id` (un"
     " mot), `label` (son titre, une ligne), `needs` (les boîtes à traiter avant elle : trois au plus, la console n'en montre pas davantage)"
-    " et, au choix, `context` (ce que la boîte décide, en Markdown, court), puis ses questions, des `[[nodes.questions]]` (de 1 à"
+    " et, au choix, `context` (ce que la boîte décide, en Markdown), puis ses questions, des `[[nodes.questions]]` (de 1 à"
     f" {NODE_QUESTIONS_MAX}), chacune au format d'une question de questionnaire ; `after` n'y vise qu'une question de la même boîte, et un"
-    " id de question est unique dans tout le fichier. Une boîte sans questions est en pointillé : tu la précises quand les boîtes dont elle"
-    " a besoin sont traitées. Le Directeur répond souvent plus tard, sans ta session ni le cadrage sous les yeux : un `label`, un `context`"
-    " et un texte de question se suffisent. Aucun renvoi (« S1 », « T3 », « la tranche 2 ») sans dire ce qu'il désigne : le dépôt ne le"
-    " voit pas, ta relecture le tient. Le Directeur envoie une boîte entière ; tu reçois un message par boîte, avec ses réponses et ce"
-    " qu'elle débloque. Relis alors l'état de la carte et le fichier courant, puis redépose le fichier entier, une fois par run : précise"
-    " les pointillés débloqués, ne touche pas sans raison aux autres boîtes. Une boîte traitée garde ses réponses tant que ses questions"
+    " id de question est unique dans tout le fichier. Une boîte sans questions est en pointillé. Le Directeur envoie une boîte entière ;"
+    " un message est dit par boîte, avec ses réponses et ce qu'elle débloque. Une boîte traitée garde ses réponses tant que ses questions"
     " ne changent pas (id, texte, options, `after`) ; leur ordre, son titre, ses besoins et les textes d'aide restent libres. Pour changer"
-    ' ses questions, écris `reopen = true` sur la boîte ; pour la retirer, `dropped = ["<id>"]` en tête du fichier ; sans cela, le dépôt'
-    " est refusé, et un `reopen` ou un `dropped` sans objet aussi. Une note seule est une réponse : si tu y lis un refus, rouvre la boîte."
-    " Renvoyer une boîte ne rouvre rien d'autre : rouvre toi-même ce qui ne tient plus. Toi seul déposes le DAG : un délégué t'en rend le"
-    " contenu. Le verdict n'est demandé que lorsque chaque boîte est traitée et que tes pièces ont été redéposées après le dernier envoi."
+    ' ses questions, `reopen = true` sur la boîte ; pour la retirer, `dropped = ["<id>"]` en tête du fichier ; sans cela, le dépôt'
+    " est refusé, et un `reopen` ou un `dropped` sans objet aussi. Seul l'agent de la carte dépose le DAG. Le verdict n'est demandé que"
+    " lorsque chaque boîte est traitée et que les pièces ont été redéposées après le dernier envoi. Le skill `manage-card` dit comment le tenir."
 )
 
 SERVER = (
-    "Un serveur n'est pas un fichier : tu y dépose seulement « prêt à regarder, à ce commit » (le commit, et en option le chemin de la page"
-    " où s'ouvre l'application, `/…`). Pousse ce commit, et installe ce que le serveur demande : Debussy ne le fait pas. Le Directeur lance"
-    " lui-même le serveur dans la console, sur le dossier de travail de la carte tel qu'il est, et l'arrête ; tu ne le lances ni ne l'arrêtes."
+    "Un serveur n'est pas un fichier : on y dépose seulement « prêt à regarder, à ce commit » (le commit, et en option le chemin de la"
+    " page où s'ouvre l'application, `/…`). Debussy n'installe rien. Le Directeur lance lui-même le serveur dans la console, sur le dossier"
+    " de travail de la carte tel qu'il est, et l'arrête. Le skill `manage-card` dit comment le préparer."
 )
 
 PROTOTYPE = (
@@ -67,27 +57,26 @@ PROTOTYPE = (
     " dedans, ses images en `data:`). La console la joue dans un cadre isolé : sans requête réseau (ni fetch, ni ressource, ni script"
     ' externes), sans accès à la console. Le Directeur l\'essaie, et la page lui propose une réponse par `parent.postMessage(message, "*")`'
     " (la cible est `*` : un cadre isolé n'a pas d'origine, et n'envoie que des données) : un choix, `{type: \"choice\", artifact: <la"
-    ' ligne du questionnaire que tu as déposé avant>, question: "<id>", option: "<id>", note: "…"}` (la note est facultative), qui'
+    ' ligne du questionnaire déposé avant>, question: "<id>", option: "<id>", note: "…"}` (la note est facultative), qui'
     ' répond à la question de ce questionnaire ; ou une note libre, `{type: "note", text: "…"}`, une ligne `prototype-answer` du journal'
-    " (si le type de ta carte la déclare). `question` et `option` font 200 caractères au plus, une note 4000 ; un autre message est ignoré."
+    " (si le type de la carte la déclare). `question` et `option` font 200 caractères au plus, une note 4000 ; un autre message est ignoré."
     " Rien n'est écrit sur le seul message : la console montre au Directeur ce que le prototype propose, et le retour ne part qu'à son clic"
-    " sur Envoyer. Un seul message attend à la fois, le dernier remplace le précédent : n'en envoie pas deux d'affilée. La page ne sait"
-    " pas si son message a été accepté ou refusé (le refus du core n'est montré qu'au Directeur) : ne bâtis pas sur un accusé. Chaque retour"
-    " envoyé t'est dit par un message ; le dernier compte ; il ne déplace pas la carte. Dépose-le avec l'indicateur « interactive » du dépôt (voir l'aide de `card artifact`) quand tu attends le"
-    " retour du Directeur : le verdict est suspendu jusqu'à son choix ou sa note, puis redépose les pièces du verdict."
+    " sur Envoyer. Un seul message attend à la fois, le dernier remplace le précédent. La page ne sait pas si son message a été accepté ou"
+    " refusé (le refus du core n'est montré qu'au Directeur). Chaque retour envoyé est dit par un message ; le dernier compte ; il ne"
+    " déplace pas la carte. Déposé avec l'indicateur « interactive » du dépôt (voir l'aide de `card artifact`), le verdict est suspendu"
+    " jusqu'au choix ou à la note du Directeur. Le skill `manage-card` dit comment le tenir."
 )
 
 CAPTURES = (
     "Des captures se déposent par un fichier TOML, le manifeste, et les images qu'il décrit : un `[[shots]]` par image (`file`, `key` : un"
     " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `expect` : ce qu'on"
     " doit y voir, `ref` : le commit ou la branche dont elle est tirée). L'ordre des `[[shots]]` est l'ordre du flux : la console parcourt"
-    " les clés dans cet ordre, l'avant et l'après de chacune côte à côte. N'écris pas de `config` : sans elle, la capture est prise dans la"
-    " config de référence que le board déclare (`default` de l'artefact) ; n'en donne une (`\"axe=valeur,…\"`, une valeur pour chaque axe"
-    " déclaré dans `axes`) que pour une capture hors du flux que le Directeur a demandée. En tête du manifeste, `commit` dit le commit où"
-    " les captures sont prises, tel que tu le déclares : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre"
-    " une autre ; sans `commit`, chaque dépôt est sa propre version. Le Directeur commente une capture ; chaque"
-    " commentaire t'est dit par un message. Corriger des écrans, c'est redéposer tout le flux des captures au nouveau commit : un commit nouveau"
-    " ouvre une nouvelle version, et un dépôt partiel laisserait manquer les écrans conformes."
+    " les clés dans cet ordre, l'avant et l'après de chacune côte à côte. Sans `config`, la capture est prise dans la config de référence"
+    " que le board déclare (`default` de l'artefact) ; une `config` (`\"axe=valeur,…\"`, une valeur pour chaque axe déclaré dans `axes`)"
+    " est celle d'une capture hors du flux. En tête du manifeste, `commit` dit le commit où les captures sont prises, tel qu'il est"
+    " déclaré : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre une autre ; sans `commit`, chaque dépôt est"
+    " sa propre version. Le Directeur commente une capture ; chaque commentaire est dit par un message. Le skill `manage-card` dit comment"
+    " les tenir."
 )
 
 
@@ -210,7 +199,7 @@ def _described(id: str, d: Definition) -> list[str]:
             line += f" ; il faut {' et '.join(d.cards.describe(c) for c in s.when)}"
         lines.append(line)
     if not d.cards.types:
-        return [*lines, "", "Pas encore de type de carte : aucune carte ne s'y pose (`debussy board type` en demande un)."]
+        return [*lines, "", "Pas encore de type de carte : aucune carte ne s'y pose."]
     lines += ["", "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :"]
     for x in d.cards.types:
         own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
@@ -313,9 +302,7 @@ def unreadable(id: str, problem: str) -> str:
 
 def repair(id: str, problem: str) -> str:
     """What the steward of a board whose definition no longer reads is told first, in place of its brief: why, the grammar (this
-    module's), and how to repair the file with the Director, check it and commit it. Its file's instructions no longer read either:
-    its role is the core's."""
-    path = f"boards/{id}.toml"
+    module's) and where its method is. Its file's instructions no longer read either: its role is the core's."""
     return "\n".join(
         [
             unreadable(id, problem),
@@ -323,22 +310,18 @@ def repair(id: str, problem: str) -> str:
             "## La grammaire d'un board (TOML)",
             _grammar(),
             "",
-            "## Comment le réparer",
-            f"1. Lis `{path}` et dis au Directeur, en quelques lignes, ce qui ne se lit plus et ce que tu proposes d'y changer.",
-            f"2. Une fois d'accord, corrige `{path}` et vérifie-le : `debussy board check --file {path}` ; jusqu'à ce qu'il passe.",
-            f"3. Commite `{path}` seul, sur la branche courante.",
-            "Ne touche à aucun autre fichier.",
+            "Le skill `manage-board` dit comment le réparer.",
         ]
     )
 
 
 def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
-    """What a board's steward is told when the Director asks for a card type: the entry to write in the board's file (the first type is
-    the home type, and stays so), what the Director wants, the grammar, how to check the file and to commit it."""
+    """What a board's steward is told when the Director asks for a card type: the file, what the Director wants, the grammar, two facts
+    (the first type is the home type, Debussy adopts the file at its next pass) and where its method is."""
     path = f"boards/{id}.toml"
     return "\n".join(
         [
-            f"Le Directeur demande un type de carte pour ce board : `{type}` (« {label} »). Écris-le dans `{path}`, avec lui si besoin.",
+            f"Le Directeur demande un type de carte pour ce board : `{type}` (« {label} »). Il s'écrit dans `{path}`.",
             "",
             "## Ce qu'il veut",
             wanted.strip() or f"Un type « {label} » : propose-lui son chemin parmi les états du board et ce qu'une carte de ce type porte.",
@@ -346,13 +329,8 @@ def type_prompt(id: str, type: str, label: str, wanted: str) -> str:
             "## La grammaire d'un board (TOML)",
             _grammar(),
             "",
-            "## Comment faire",
-            f"1. Ajoute une entrée `[[types]]` à la fin de `{path}`, `id = \"{type}\"` : le premier type reste celui d'une carte qui n'en"
-            " nomme pas. Si son chemin demande un état que le board n'a pas, dis-le au Directeur avant de l'ajouter.",
-            f"2. Vérifie-le : `debussy board check --file {path}` ; corrige jusqu'à ce qu'il passe (une erreur dit sa place).",
-            f"3. Commite `{path}` seul, sur la branche courante.",
-            "4. Debussy l'adopte à sa prochaine passe. Réponds en quelques lignes : son chemin, et ce qu'une carte de ce type porte.",
-            "Ne touche à aucun autre fichier.",
+            "Le premier type reste celui d'une carte qui n'en nomme pas. Debussy l'adopte à sa prochaine passe.",
+            "Le skill `manage-board` dit comment l'écrire.",
         ]
     )
 

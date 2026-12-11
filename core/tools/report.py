@@ -55,7 +55,6 @@ LISTS = {
         "NAMED_ABOVE",
         "IN_RUN",
         "PERMISSIONS",
-        "STILL_SAID",
     ),
     "tests/test_polled.py": ("TOUCHING",),
 }

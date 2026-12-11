@@ -1195,11 +1195,14 @@ def test_a_path_out_of_the_grammar_is_refused_with_its_place(types, where):
     assert where in refused(minimal(types, states=states))
 
 
+@pytest.mark.proves("456:C3")
 def test_a_board_without_a_type_tells_its_sessions_and_the_steward_is_asked_for_one():
     text = prompts.type_prompt("livraison", "analyse", "Analyse", "Une question, une réponse.")
     assert text.startswith("Le Directeur demande un type de carte pour ce board : `analyse` (« Analyse »)")
-    assert "Une question, une réponse." in text and "à la fin de `boards/livraison.toml`" in text
-    assert "3. Commite `boards/livraison.toml` seul, sur la branche courante." in text
+    assert "Une question, une réponse." in text and "`boards/livraison.toml`" in text
+    assert "Commite" not in text and "## Comment faire" not in text and "1. " not in text  # the method is the skill's
+    assert "Le skill `manage-board` dit comment" in text and "## La grammaire d'un board (TOML)" in text
+    assert "Le premier type reste celui d'une carte qui n'en nomme pas" in text and "Debussy l'adopte à sa prochaine passe" in text
     assert "propose-lui son chemin" in prompts.type_prompt("b", "analyse", "Analyse", "")
     assert [t.id for t in grammar.parse(grammar.starter("B")).cards.types] == ["carte"]
 
@@ -1551,16 +1554,16 @@ def test_a_steward_delay_without_a_stage_steward_says_to_add_the_steward_key():
     assert "steward_after" in why and 'steward = "<agent>"' in why
 
 
-def test_the_grammar_of_a_dag_cites_its_bounds_the_self_standing_rule_and_names_no_command():
+@pytest.mark.proves("456:C3")
+def test_the_grammar_of_a_dag_cites_its_bounds_its_refusals_and_says_no_method():
     from debussy.artifact import NODE_QUESTIONS_MAX, NODES_MAX
 
     typed = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "plan"\nlabel = "Le DAG"\nform = "dag"\ninteractive = "always"\n'
     text = prompts.card_type(grammar.parse(minimal(typed)).cards.types[0])
     assert "`plan` Le DAG (un DAG)" in text and "[[nodes]]" in text and "[[nodes.questions]]" in text
     assert f"{NODES_MAX} au plus" in text and f"de 1 à {NODE_QUESTIONS_MAX}" in text  # the constants, not figures copied by hand
-    assert (
-        "sans dire ce qu'il désigne" in prompts.DAG and "reopen = true" in prompts.DAG and "dropped" in prompts.DAG
-    )  # self-standing; the rewrite rules
+    assert "reopen = true" in prompts.DAG and "dropped" in prompts.DAG  # the refusals
+    assert not any(w in prompts.DAG for w in ("une fois par run", "sans raison", "rouvre toi-même", "ta relecture", "se suffisent"))
     assert "debussy " not in prompts.DAG
     plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
     assert "[[nodes]]" not in prompts.card_type(plain.cards.types[0])
@@ -1572,20 +1575,28 @@ def test_the_questionnaire_grammar_describes_the_background_and_cites_its_bound(
     assert "`background`" in prompts.QUESTIONNAIRE and str(BACKGROUND_MAX) in prompts.QUESTIONNAIRE
 
 
-def test_the_questionnaire_grammar_asks_for_a_context_of_about_250_characters_and_cites_its_bound():
+@pytest.mark.proves("456:C3")
+def test_the_questionnaire_grammar_cites_the_bound_of_the_context_and_not_a_length_to_aim_at():
     from debussy.artifact import CONTEXT_MAX
 
-    assert (
-        "`context`" in prompts.QUESTIONNAIRE
-        and str(CONTEXT_MAX) in prompts.QUESTIONNAIRE
-        and "environ 250 caractères" in prompts.QUESTIONNAIRE
-    )
+    assert "`context`" in prompts.QUESTIONNAIRE and str(CONTEXT_MAX) in prompts.QUESTIONNAIRE
+    assert "environ 250" not in prompts.QUESTIONNAIRE
 
 
-def test_the_questionnaire_grammar_says_the_title_and_the_context_read_alone():
+@pytest.mark.proves("456:C3")
+def test_the_questionnaire_grammar_says_only_what_the_deposit_checks():
     text = prompts.QUESTIONNAIRE
-    assert "se suffisent" in text and "ne renvoie pas à `background`" in text and "ne commence pas par un numéro" in text
-    assert "Aucun renvoi" in text and "ta relecture" in text
+    assert "ne commence pas par un numéro" in text and "le dépôt le refuse" in text and "suspend le verdict" in text
+    assert not any(w in text for w in ("se suffisent", "ta relecture", "Aucun renvoi", "ne renvoie pas à `background`"))
+
+
+@pytest.mark.proves("456:C3")
+def test_the_prototype_captures_and_server_grammars_keep_their_behaviour_and_say_no_method():
+    assert "un seul message attend" in prompts.PROTOTYPE.lower() and "le dernier remplace" in prompts.PROTOTYPE
+    assert not any(w in prompts.PROTOTYPE for w in ("n'en envoie pas deux", "ne bâtis pas sur un accusé"))
+    assert "une seule version" in prompts.CAPTURES and "config de référence" in prompts.CAPTURES
+    assert not any(w in prompts.CAPTURES for w in ("N'écris pas de `config`", "redéposer tout le flux"))
+    assert "Le Directeur lance" in prompts.SERVER and "Pousse ce commit" not in prompts.SERVER
 
 
 # ---- { children = "ended" } (ADR 0069, D7)

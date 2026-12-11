@@ -199,7 +199,7 @@ says why for each entry, and only shrinks.
 - **The core declares no agent and tells none what to do** (ADR 0017 A12, ADR 0032). The core carries the mechanism (posts, reliefs,
   templates), never an identity nor an instruction: an agent is the instance's file, pulled from a template, and a message of the core
   carries data and pointers (`Relis-la : debussy card show --id n`), listed by file in `IN_RUN`. `test_the_core_declares_no_agent`,
-  `test_the_core_names_no_command_to_an_agent` (`IN_RUN`, `STILL_SAID`, `PERMISSIONS`),
+  `test_the_core_names_no_command_to_an_agent` (`IN_RUN`, `PERMISSIONS`),
   `test_an_agents_version_does_not_move_when_only_the_package_changes`, `test_every_template_cites_commands_this_cli_has`.
 - **The work knows only a URL and a run token** (ADR 0075, amended by card 221). What Debussy launches for an agent (a session, a job, a
   step run in line) goes through `Work.env`: its caller's environment less every `DEBUSSY_*` but `DEBUSSY_TOKEN` and `DEBUSSY_JOB_ID`, less
