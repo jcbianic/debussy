@@ -30,7 +30,7 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
 }
 
 /** Whether a value is the size of a frame: two whole numbers of pixels, 1 to 10 000 (what the brick accepts). */
-export const cardFrameValid = (frame: unknown): frame is CardFrame =>
+const cardFrameValid = (frame: unknown): frame is CardFrame =>
   cardIsRecord(frame) && [frame.w, frame.h].every((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10000);
 
 /** Whether a value is a zone: four numbers in 0..1 that stay in the image (what the brick accepts). */
