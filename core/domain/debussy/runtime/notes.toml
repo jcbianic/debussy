@@ -1,0 +1,60 @@
+# What a version asks of the instance (card 455): one note per gesture. See notes.py for the rules, and AGENTS.md: a pull request that makes
+# the core refuse what a published version read writes its note here, and its refusal points to `debussy update notes`.
+
+[[note]]
+version = "0.3.0-nightly.1"
+title = "Le board, l'instance, la bibliothèque et l'agent ne lisent plus que leur forme actuelle (carte 318)"
+text = '''
+Les anciennes formes ne se lisent plus : elles sont refusées (« clé inconnue », ou un message qui dit où écrire), sans lecture de secours. Remets l'instance d'équerre dans cet ordre, un fichier à la fois. **Commence par l'agent steward** : s'il porte encore un bloc `[persona]`, il ne démarre plus, et c'est alors le Directeur qui lance la commande et corrige ce premier fichier.
+
+### Agents (`agents/<id>.toml`)
+- Le bloc `[persona]` n'existe plus. Il se découpe en trois gestes :
+  1. un fichier `personas/<mot>.toml` (le mot : minuscules, chiffres, `-`, `_`) avec trois clés : `name`, `face`, `personality` ;
+  2. une ligne `<id de l'agent> = "<mot>"` dans `cast.toml`, à la racine de l'instance ;
+  3. le bloc `[persona]` retiré du fichier de l'agent.
+- `title` et `description`, s'ils étaient dans `[persona]`, remontent au premier niveau du fichier de l'agent, avant la première table. Les deux endroits à la fois sont une erreur.
+- Le `face` est le chemin d'une image du dépôt de l'instance. Pour un avatar venu d'une bibliothèque, il s'écrit à plat : `avatars/<nom>.png` (et non `avatars/musiciens/<nom>.png`).
+- Une persona sans nom n'existe pas : `name` est obligatoire dans `personas/<mot>.toml`.
+- Exemple. Avant, dans `agents/kjm604.toml` :
+  ```toml
+  [persona]
+  name = "Chaminade"
+  face = "avatars/musiciens/chaminade.png"
+  personality = "…"
+  title = "Relectrice"
+  ```
+  Après : `agents/kjm604.toml` porte `title = "Relectrice"` en tête et plus de bloc ; `personas/chaminade.toml` porte `name = "Chaminade"`, `face = "avatars/chaminade.png"`, `personality = "…"` ; `cast.toml` porte `kjm604 = "chaminade"`.
+- La commande `debussy instance personas migrate` est retirée : le découpage se fait à la main, avec cette note.
+
+### Board (`boards/<id>.toml`)
+- `master` devient `steward`, et `master_after` devient `steward_after` (dans un état et dans `[watch]`). Les deux clés à la fois étaient refusées, l'ancienne seule l'est maintenant aussi.
+- `orchestrator` (dans un `[[types]]`) devient `handler`.
+- `[board] master = "…"` (des instructions en ligne) n'existe plus : nomme un agent avec `steward = "<agent>"`.
+- `[board] repository = "owner/name"` devient une table `[[repositories]]` : `id = "<mot>"`, `repository = "owner/name"`, `default = true`. Les deux formes à la fois sont refusées.
+- Sur un artefact de forme `server`, les clés `run`, `cwd` et `repository` ne se posent plus sur l'artefact : elles passent dans une table `[[recipes]]` du board (`id`, `run`, `cwd`, `repository`), et l'artefact la cite par `recipe = "<id>"`.
+- Sur une décision, la clé `by` est retirée : une décision est toujours prise par le Directeur.
+- Dans `[priority]`, `functions` devient `posts`, et les anciens mots de poste deviennent les actuels : `orchestrator` → `handler`, `board-master` → `board-steward`, `stage-master` → `stage-steward`, `task-master` → `task-steward`, `instance-master` → `instance-steward`.
+
+### Instance (`debussy.toml`)
+- `[instance] master` devient `steward`.
+- `[instance]` ne connaît plus que : `id`, `name`, `version`, `channel`, `icon`, `product`, `language`, `steward`, `curtain`. Toute autre clé est refusée.
+
+### Bibliothèque
+- `skills.toml` devient `library.toml` (même contenu : renomme le fichier). L'ancien nom n'est plus lu.
+- `debussy skills source …` devient `debussy library source …`.
+
+### Vérifier
+- `debussy agent list` : aucune erreur de lecture.
+- `debussy agent show --id <agent>` : « as <Nom> » et `face avatars/…` pour chaque agent qui avait une persona.
+- `debussy board list` : chaque board se lit, sans refus.
+- `debussy instance orphans` : rien d'anormal.
+'''
+
+[[note]]
+version = "0.3.0-nightly.1"
+title = "Un board qui découpe une carte doit avoir, devant la mère, un état qui attend ses sous-cartes (carte 418)"
+text = '''
+Dans un board, `[split] parent = "<type>"` désigne la carte mère d'un découpage. Le board est maintenant refusé (`split.parent`) quand une carte de ce type, à son état de naissance, n'a devant elle aucun état qui lise ses sous-cartes : elle ne serait jamais réveillée. Découper une telle carte est aussi refusé (`NO_REUNION`).
+
+Geste : dans `boards/<id>.toml`, ouvre un état, atteignable depuis l'état de naissance de la mère (`from`), dont la porte lit les sous-cartes : `when = { children = "ended" }` (ou `children = "decided"`). Vérifie avec `debussy board list` : le board se lit sans refus.
+'''

@@ -34,15 +34,16 @@ from pathlib import Path
 from pydantic import Field
 
 from debussy.kernel.clock import now
-from debussy.kernel.errors import invalid, not_found, refused
+from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import debussy_build, debussy_version
 from debussy.kernel.sqlite import Ledger
 from debussy.kernel.views import View
 from debussy.runtime import backup
 from debussy.runtime.cycle import Cycle, Phase
+from debussy.runtime.notes import UpdateNotes, parse, select, version
 from debussy.runtime.pin import CLI, NOT_PINNED, pinned, pins, repinned
 from debussy.runtime.store import Engine, RuntimeStore
-from debussy.runtime.update import UpdateCheck, Updates, head
+from debussy.runtime.update import UpdateCheck, Updates, head, key
 
 
 def _discordant(text: str) -> list[str]:
@@ -88,6 +89,8 @@ class Runtime:
         pyproject: Path | None = None,
         backups: Path = Path("backups"),
         clock: Callable[[], str] = now,
+        notes: Callable[[], str] = lambda: "",
+        running: str = "",
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
         has no mode, and nothing to update. `backups`: where the ledger is kept before an update."""
@@ -96,6 +99,7 @@ class Runtime:
         self._checkout, self._updates, self._cycle, self._pyproject = checkout, updates, cycle, pyproject
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
+        self._notes, self._running = notes, running or debussy_version()
 
     def about(self) -> RuntimeView:
         if self._about is None:
@@ -126,6 +130,23 @@ class Runtime:
 
     def last(self) -> UpdateCheck | None:
         return self._updates.last
+
+    def notes(self, since: str | None = None, until: str | None = None) -> UpdateNotes:
+        """What the versions above `since` (default: the running one) and up to `until` (default: the newest of the channel, the running one
+        when it does not answer) ask of the instance. The notes are the package's: those of a version above the running one are not readable
+        here, and `partial` says so."""
+        running = version(self._running)
+        start = version(since) if since else running
+        if until:
+            end = version(until)
+        else:
+            try:
+                end = self._updates.known().latest or running
+            except DomainError:
+                end = running
+        found = select(parse(self._notes()), start, end)
+        unread = f"les notes au-dessus de {running} ne se lisent qu'une fois la version prise : lues jusqu'à {running}, pas jusqu'à {end}" if key(end) > key(running) else ""
+        return UpdateNotes(running=running, since=start, until=end, notes=found, partial=unread)
 
     def phase(self) -> Phase:
         return self._cycle.phase()

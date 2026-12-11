@@ -9,6 +9,8 @@ instance's module):
                                             # version now (`ledger`) and the one this code reads up to (`reads`)
     runtime.updates(fresh=False)            # UpdateCheck: the versions above the running one (the gateway checks at start and every 6 h)
     runtime.last()                          # the last check that answered, or None
+    runtime.notes(since=None, until=None)   # UpdateNotes: what the versions in `since < v <= until` ask of the instance (default: the running one
+                                            # to the newest of its channel), from the package's notes.toml (notes.py); `partial` says what is not readable
     runtime.phase(); runtime.restart(); runtime.update(version)
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
     runtime.repin(folder, lock, version=None)
@@ -22,7 +24,7 @@ instance's module):
                                             # ledger names, version equal or not; read as a plain file, never migrating: the Director is free
     upstream(settings)                      # Debussy's repository, where its versions are published, and that a new instance pins
 
-Behind it: update.py (the versions: tags of Debussy's repository), pin.py (the version the instance's
+Behind it: notes.py (the notes a version ships: a file of the package, filtered by version), update.py (the versions: tags of Debussy's repository), pin.py (the version the instance's
 pyproject.toml pins, read and moved: pure), cycle.py (the restart and update cycle: its files and their order, and an update's stages),
 backup.py (the ledger kept before an update), lock.py (the lock of a pin moved in the draft: `uv lock`), store.py (the engine that serves the ledger, in it: SCHEMA_V2; SCHEMA_V3 drops the former mode table), service.py (`Runtime`).
 
@@ -38,6 +40,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.lock import locked
+from debussy.runtime.notes import Note, UpdateNotes, shipped_text
 from debussy.runtime.service import Restart, Runtime
 from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
@@ -54,15 +57,17 @@ def wire(
     tags: Callable[[str], Iterable[str]] = remote_tags,
     clock: Callable[[], str] = now,
     running: str = "",
+    notes: Callable[[], str] = shipped_text,
 ) -> Runtime:
     """The runtime on the ledger and the settings: the instance's channel, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests), the cycle's files in the runtime's folder. `running`: the version updates are counted from
-    (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version)."""
+    (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `notes`: the text of the
+    notes file (`notes.toml` of the package here, any text in the tests)."""
     channel = settings.instance.channel if settings.instance else "stable"
     updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
     cycle = Cycle(settings.runtime, clock=clock)
-    return Runtime(ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock)
+    return Runtime(ledger, settings.home, updates, cycle, pyproject=pyproject, backups=settings.runtime / "backups", clock=clock, notes=notes, running=running or debussy_version())
 
 
 __all__ = [
@@ -71,10 +76,12 @@ __all__ = [
     "SCHEMA_V3",
     "UPSTREAM",
     "Cycle",
+    "Note",
     "Phase",
     "Restart",
     "Runtime",
     "UpdateCheck",
+    "UpdateNotes",
     "locked",
     "upstream",
     "wire",

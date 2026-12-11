@@ -1,0 +1,101 @@
+"""`Runtime.notes` (card 455, T1): what a version asks of the instance, from the notes the package ships (`runtime/notes.toml`), between two
+versions: `since < version <= until`, oldest first. The runtime is played on the tests' world; the file the package ships is read as it is."""
+
+from importlib import resources
+import re
+import tomllib
+
+import pytest
+
+from debussy import runtime
+from debussy.kernel.errors import DomainError
+from debussy.kernel.settings import Settings
+from debussy.runtime.update import key
+
+FILE = """
+[[note]]
+version = "0.3.0-nightly.1"
+title = "trois"
+text = "geste trois"
+
+[[note]]
+version = "0.1.0"
+title = "un"
+text = "geste un"
+
+[[note]]
+version = "0.2.0-nightly.4"
+title = "deux"
+text = "geste deux"
+"""
+
+
+def wired(world, tmp_path, text=FILE, running="0.2.0", published=("0.3.0-nightly.1",)):
+    s = Settings(home=None, runtime=tmp_path / "state")
+    return runtime.wire(world.ledger, s, tags=lambda url: [f"v{v}" for v in published], running=running, notes=lambda: text)
+
+
+def versions(view):
+    return [n.version for n in view.notes]
+
+
+def test_it_keeps_the_notes_above_since_and_up_to_until_oldest_first(world, tmp_path):
+    here = wired(world, tmp_path)
+    assert versions(here.notes("0.1.0", "0.3.0-nightly.1")) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]  # since excluded, until included
+    assert versions(here.notes("0.0.0", "0.2.0-nightly.4")) == ["0.1.0", "0.2.0-nightly.4"]
+
+
+def test_a_nightly_sits_below_its_stable(world, tmp_path):
+    here = wired(world, tmp_path, FILE + '\n[[note]]\nversion = "0.2.0"\ntitle = "s"\ntext = "t"\n')
+    assert versions(here.notes("0.2.0-nightly.4", "0.2.0")) == ["0.2.0"]
+
+
+def test_it_goes_from_the_running_version_to_the_newest_of_the_channel_by_default(world, tmp_path):
+    here = wired(world, tmp_path, running="0.1.0")
+    view = here.notes()
+    assert (view.running, view.since, view.until) == ("0.1.0", "0.1.0", "0.3.0-nightly.1")
+    assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]
+
+
+def test_the_same_version_twice_has_no_note(world, tmp_path):
+    assert wired(world, tmp_path).notes("0.2.0", "0.2.0").notes == []
+
+
+@pytest.mark.parametrize("since,until", [("0.3.0-nightly.1", "0.1.0"), ("pas une version", "0.2.0"), ("0.1.0", "")])
+def test_a_range_upside_down_or_not_a_version_is_invalid(world, tmp_path, since, until):
+    with pytest.raises(DomainError) as e:
+        wired(world, tmp_path).notes(since, until or "x")
+    assert e.value.code == "BAD_VERSION"
+
+
+def test_a_version_is_read_as_a_tag_says_it(world, tmp_path):
+    assert versions(wired(world, tmp_path).notes("v0.1.0", "v0.2.0-nightly.4")) == ["0.2.0-nightly.4"]
+
+
+def test_notes_above_the_running_version_are_not_readable_yet_and_it_says_so(world, tmp_path):
+    view = wired(world, tmp_path, running="0.2.0").notes("0.1.0", "0.3.0-nightly.1")
+    assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]  # the file has them: it was shipped by a later package
+    assert "0.3.0-nightly.1" in view.partial  # …and yet says they are not read before the version is taken
+    view = wired(world, tmp_path, running="0.1.0").notes("0.1.0", "0.3.0-nightly.1")
+    assert "0.1.0" in view.partial and "0.3.0-nightly.1" in view.partial
+    assert wired(world, tmp_path, running="0.3.0-nightly.1").notes("0.1.0", "0.3.0-nightly.1").partial == ""
+
+
+def shipped() -> list[dict]:
+    return tomllib.loads(resources.files("debussy.runtime").joinpath("notes.toml").read_text())["note"]
+
+
+def test_the_package_ships_the_note_of_card_318(world, tmp_path):
+    s = Settings(home=None, runtime=tmp_path / "state")
+    here = runtime.wire(world.ledger, s, tags=lambda url: [], running="0.3.0-nightly.1")
+    note = next(n for n in here.notes("0.2.0", "0.3.0-nightly.1").notes if "318" in n.title)
+    assert note.version == "0.3.0-nightly.1"
+    for word in ("[persona]", "personas/", "cast.toml", "avatars/", "steward", "handler", "[[repositories]]", "library.toml", "recipe"):
+        assert word in note.text, word
+
+
+def test_the_notes_the_package_ships_are_versions_in_order_and_name_no_git_command():
+    found = shipped()
+    assert [n["version"] for n in found] == sorted((n["version"] for n in found), key=key)
+    assert all(n["title"].strip() and n["text"].strip() for n in found)
+    assert not [n["version"] for n in found if re.search(r"\bgit\s", n["text"])]
