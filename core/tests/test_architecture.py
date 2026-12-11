@@ -128,7 +128,7 @@ ADAPTERS = {
         "repository",
         "equip",
     },  # equip: the default library's copy, agent and persona, files and the network through the Library and Agent (card 421, T2); icon: by pathlib; align: the root's git, a lock file (card 331); draft: the worktree's lock file and its publication (card 331); repository: the module Git's reading, by a call (card 343)
-    "runtime": {"service", "store", "cycle", "update", "backup", "lock"},
+    "runtime": {"service", "store", "cycle", "update", "backup", "lock", "notes"},  # notes: reads the package's notes.toml
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
     "ids": {"service", "store"},
@@ -735,9 +735,9 @@ INTERFACE = {
     # counted since the honest pins, a measurement corrected, not growth: + 7: the exported Cycle, the half `debussy start` runs (ask, take, advance, pin_failed, fail, settle, phase), a second class the count did not see
     # card 235 (T3): - Cycle.ask: private, the runtime alone asks (restart, update). 16 -> 15 verbs
     "runtime": (
-        12,
-        15,
-    ),  # card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
+        13,
+        16,
+    ),  # card 455 (T1): + UpdateNotes and Runtime.notes: what the versions between two ask of the instance, from the package's notes.toml; card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
     # counted since the honest pins, a measurement corrected, not growth: + 4: ArtifactType's `answered` and `reference`, `Deposit.every_question`, `Question.option`
     "artifact": (
         31,
@@ -2366,6 +2366,7 @@ SAYS_ORCHESTRATOR: dict[str, str] = {
     "core/domain/tests/test_board_model.py": "proves the former key of a card type, and the board-wide one, are refused",
     "core/domain/tests/test_card_handler_role.py": "seeds a ledger with the former role and migrates it",
     "core/gateway/tests/test_card_gateway.py": "the route `/cards/{id}/orchestrator` is gone, with no alias",
+    "core/domain/debussy/runtime/notes.toml": "the note of card 318 says what the former key becomes: the former words are its subject (card 455)",
     # this file: the migration's comment above, and this guard
     "core/tests/test_architecture.py": "SCHEMA_V20 in the pins, and the guard itself",
 }
@@ -2404,6 +2405,7 @@ SAYS_MASTER: dict[str, str] = {
     "core/cli/tests/test_board_cli.py": "the helps say the former word nowhere",
     "core/gateway/tests/test_gateway.py": "the former name `instance-master` no longer answers as an assignment: the route says nothing of it",
     "core/gateway/tests/test_board_gateway.py": "the route `/boards/{id}/master` is gone, with no alias",
+    "core/domain/debussy/runtime/notes.toml": "the note of card 318 says what the former keys become: the former words are its subject (card 455)",
     # this file: the migration's pin, and this guard
     "core/tests/test_architecture.py": "SCHEMA_V15 in the pins, and the guard itself",
 }
