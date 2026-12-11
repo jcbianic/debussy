@@ -1153,7 +1153,10 @@ class Cards:
             journal, held = self._journal(c.id)
         wants, changes = self._branch(c, journal, held)
         if changes.branch and (len(commit) < 7 or not (commit.startswith(changes.commit) or changes.commit.startswith(commit))):
-            raise refused("COMMIT", f"carte {c.id} : la branche {changes.branch} est au commit {changes.commit[:12] or '(rien de poussé)'}, pas à {commit}")
+            raise refused(
+                "COMMIT",
+                f"carte {c.id} : la branche {changes.branch} est au commit {changes.commit[:12] or '(rien de poussé)'}, pas à {commit}",
+            )
         gap = self._nothing(wants, changes)
         told = [(name, replace(x, steps=ln.told(c.id, x.steps, changes.branch, changes.files, gap))) for name, x in ready]
         return changes.commit, told

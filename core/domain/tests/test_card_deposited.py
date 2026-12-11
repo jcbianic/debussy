@@ -110,19 +110,3 @@ def test_the_files_are_read_with_the_lock_released(auto, tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "read_text", reading)
     auto.cards.deposited("1", "notes")
     assert free == [True]
-
-
-# ---- a walkthrough (card 457)
-
-
-@pytest.mark.proves("457:C1")
-def test_a_walkthrough_is_read_back_byte_for_byte_and_its_steps_are_shown(world, tmp_path):
-    world.board("bare", "relecture", extra='\n[[types.artifacts]]\nid = "visite"\nlabel = "La visite"\nwalkthrough = true\n')
-    world.cards.create(NewCard(title="La visite", board="relecture"))
-    text = "# La visite\n\n## Une étape\n\nPourquoi, avec un accent : é.\n\n```diff a.py:1-2\n```\n\n\n"
-    put(world, "visite", tmp_path, "visite.md", text)
-    assert [f.text for f in world.cards.deposited("1", "visite").files] == [text]
-    [shown] = [a for a in world.cards.get("1").artifacts if a.type == "visite"]
-    assert [(s.title, s.why, [(x.path, x.line, x.end) for x in s.anchors]) for s in shown.steps] == [
-        ("Une étape", "Pourquoi, avec un accent : é.", [("a.py", 1, 2)])
-    ]

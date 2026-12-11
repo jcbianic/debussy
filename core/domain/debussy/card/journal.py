@@ -102,11 +102,11 @@ from debussy.card.views import (
     CourseStep,
     DecisionTaken,
     DepositCount,
-    OutdatedAnchor,
     DiffComment,
     JournalLine,
     MeasureFigure,
     MeasureRow,
+    OutdatedAnchor,
     QualityHot,
     QualityPoint,
     QualityTrend,
@@ -971,7 +971,11 @@ def _notes(
             if e.data.get("box") and place in held:
                 boxed.setdefault((held[place].deposit.type, e.data["box"]), []).append(said)
     sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
-    made = {e.id: e.data for e in found if e.kind == "artifact" and e.id is not None and e.id in held and (e.data.get("recipe") or e.data.get("commit"))}
+    made = {
+        e.id: e.data
+        for e in found
+        if e.kind == "artifact" and e.id is not None and e.id in held and (e.data.get("recipe") or e.data.get("commit"))
+    }
     closing = seals(found, words) if words else {}
     before = {a.place: earlier(a, held.values(), closing, comments) for a in held.values() if a.deposit.proposals}
     return Notes(

@@ -313,7 +313,9 @@ def _no_file(who: str, path: str, branch: str, gap: str) -> DomainError:
     return invalid("DIFF_FILE", f"{who} : {path} n'est pas dans le diff de la branche {branch}{f' ({gap})' if gap else ''}")
 
 
-def _placed(who: str, files: Sequence[FilePatch], path: str, side: str, line: int, end: int) -> tuple[tuple[int, int], Sequence[Any]]:
+def _placed(
+    who: str, files: Sequence[FilePatch], path: str, side: Literal["new", "old"], line: int, end: int
+) -> tuple[tuple[int, int], Sequence[Any]]:
     """Where lines `line` to `end` of `path` stand in the diff (`locate`), or refused `DIFF_LINE` by `who`: the rule of a review comment
     and of a walkthrough's anchor."""
     if (at := locate(files, path, side, line, end)) is None:
@@ -409,7 +411,7 @@ def told(card: int, steps: Sequence[Step], branch: str, files: Sequence[FilePatc
             who = f"étape {n}, ancre {where}"
             if a.path not in {f.path for f in files}:
                 raise _no_file(who, a.path, branch, gap)
-            at = _placed(who, files, a.path, a.side, a.line, a.end)
+            at = _placed(who, files, a.path, "old" if a.side == "old" else "new", a.line, a.end)
             anchors.append(replace(a, text=j.anchor(r.text for r in at[1])))
         out.append(replace(step, anchors=tuple(anchors)))
     return tuple(out)

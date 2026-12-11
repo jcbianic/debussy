@@ -103,7 +103,7 @@ def test_a_walkthrough_whose_anchors_fall_in_the_diff_is_deposited_at_the_commit
     ],
 )
 def test_an_anchor_outside_the_diff_is_refused_and_named(walked, anchor, code, said):
-    w, c = walked
+    w, _c = walked
     e = fails(lambda: w.put(tour("a.py:2", anchor)))
     assert (e.kind, e.code) == (Kind.INVALID, code)
     assert "étape 2" in e.why and said in e.why
@@ -111,7 +111,7 @@ def test_an_anchor_outside_the_diff_is_refused_and_named(walked, anchor, code, s
 
 @pytest.mark.proves("457:C2")
 def test_an_anchor_beyond_the_cut_of_a_long_file_is_refused(walked):
-    w, c = walked
+    w, _c = walked
     (w.repo / "long.py").write_text("".join(f"l{n}\n" for n in range(1, 600)))
     git(w.repo, "add", "-A"), git(w.repo, "commit", "-qm", "long")
     w.put(tour("long.py:5"))
@@ -120,7 +120,7 @@ def test_an_anchor_beyond_the_cut_of_a_long_file_is_refused(walked):
 
 
 def test_a_commit_that_is_not_the_branchs_is_refused_and_a_missing_one_is_invalid(walked):
-    w, c = walked
+    w, _c = walked
     e = fails(lambda: w.put(tour("a.py:2"), commit="0" * 40))
     assert (e.kind, e.code) == (Kind.REFUSED, "COMMIT")
     e = fails(lambda: w.put(tour("a.py:2"), commit=""))

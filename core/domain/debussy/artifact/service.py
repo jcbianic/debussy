@@ -92,7 +92,10 @@ class Artifacts:
             yield [(checked_title(title) or type.label, Deposit(type.id, "", set=token, interactive=interactive, commit=sha, path=page))]
             return
         if path or (commit and type.form != "captures"):
-            raise invalid("ARTIFACT", f"« {type.label} » ne se dépose pas avec un commit ou un chemin : cela ne vaut que pour un serveur ou une visite")
+            raise invalid(
+                "ARTIFACT",
+                f"« {type.label} » ne se dépose pas avec un commit ou un chemin : cela ne vaut que pour un serveur ou une visite",
+            )
         if type.form == "link":
             if files:
                 raise invalid("ARTIFACT", f"« {type.label} » est un lien : une adresse, pas de fichier")
