@@ -6,7 +6,7 @@ import pytest
 from conftest import statted, write_agent
 from debussy import instance
 from debussy.agent import AssignmentTell, Birth, NewAgent
-from debussy.instance.upkeep import STEWARD, VERIFY, VERIFY_TOPIC, Upkeep, brief
+from debussy.instance.upkeep import STEWARD, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import FILE, read
@@ -97,7 +97,9 @@ def test_a_subject_is_a_conversation_of_the_instance_s_steward_played_by_its_age
     assert first.startswith("L'instance « Démo », c'est son dépôt") and first.endswith("---\n\nLe Product a changé de nom.\nVérifie-le.")
     args = world.agent.launches[-1][0].args
     assert "--append-system-prompt" not in args  # no file, no template pulled: a generic agent, the brief alone (ADR 0032, D7 bis)
-    assert "acme/app" in first and str(tmp_path / "state") in first and "debussy instance restart" in first
+    assert "acme/app" in first and str(tmp_path / "state") in first
+    assert "manage-instance" in first and "debussy instance show" in first
+    assert "debussy instance restart" not in first and "N'y touche" not in first and "1. Lis" not in first
 
 
 def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_name(world, tmp_path):
@@ -275,12 +277,15 @@ def test_the_state_says_when_debussy_is_paused(world, tmp_path):
     assert k.state().paused is True and "paused" in [a.kind for a in k.state().attention]
 
 
-def test_verify_is_a_subject_of_the_steward_told_to_check_the_boards(world, kept):
+@pytest.mark.proves("456:C2")
+def test_verify_is_a_subject_of_the_steward_told_the_version_and_the_skill_that_checks(world, kept):
     told = kept.verify()
     assert told.outcome == "started" and world.sessions.get(told.session).session.title == VERIFY_TOPIC[:TITLE_MAX]
     (prompt,) = prompts(world)
-    assert prompt.startswith(brief(kept._instance, kept._folder)) and VERIFY in prompt
-    assert "debussy board list" in VERIFY and "debussy card awaiting" in VERIFY
+    subject = prompt.split("\n\n---\n\n")[-1]
+    assert prompt.startswith(brief(kept._instance, kept._folder))
+    assert f"redémarré en version {kept._runtime.about().debussy}" in subject and "`fix-instance`" in subject
+    assert "debussy " not in subject and "\n1." not in subject
 
 
 # ---- its Instance Steward's post (ADR 0042)
@@ -493,12 +498,13 @@ def test_a_discussion_needs_an_instance(world):
     assert e.value.code == "NO_INSTANCE"
 
 
-def test_the_discussion_is_told_to_edit_nothing_and_to_ask_for_an_evolution_as_a_card(world, lead):
+@pytest.mark.proves("456:C2")
+def test_the_discussion_is_told_the_agent_the_own_board_and_the_skill(world, lead):
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
     told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
-    assert "Tu ne modifies rien" in told and "agents/lead.toml" in told and "ni un autre fichier du dépôt" in told
-    assert "diff voulu de `agents/lead.toml`" in told
+    assert "« lead »" in told and "`manage-agent`" in told
+    assert "Tu ne modifies rien" not in told and "diff voulu" not in told
     assert "debussy " not in told  # the core names no command to an agent: it says what, not how
     assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
 
@@ -519,43 +525,39 @@ def test_the_discussion_names_the_instance_s_own_board(world, lead):
     lead.reload()
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
-    assert (
-        "devient une carte du board « Deux » (`deux`)" in first
-        and "pas par toi" not in first
-        and "exécutée plus tard" in first
-        and "conservatorium" not in first
-    )
+    assert "`deux` (« Deux »)" in first and "conservatorium" not in first
 
 
-def test_the_discussion_says_to_ask_for_the_evolution_with_card_request_from_the_agent(world, lead):
+@pytest.mark.proves("456:C2")
+def test_the_discussion_gives_the_origin_of_a_request_as_data_not_as_a_command(world, lead):
     world.folder.mkdir(parents=True, exist_ok=True)
     (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
     lead.reload()
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
     told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
-    assert "`card request --from agent:lead`" in told and "devient une carte du board « Deux » (`deux`)" in told
+    assert "`agent:lead`" in told and "card request" not in first
+    assert "l'origine `instance`" not in first  # one origin, the discussion's
 
 
 def test_the_instance_steward_is_told_the_own_board_and_where_to_ask_from_when_there_is_one(world, lead):
     world.folder.mkdir(parents=True, exist_ok=True)
     (world.folder / "deux.toml").write_text(TWO.replace('name = "Deux"', 'name = "Deux"\nself = true'))
     lead.reload()
-    lead.discuss("lead", "Que changer ?", DIRECTOR)
-    first = prompts(world)[-1]
-    told = first.split("Le Directeur discute")[0]
+    lead.start("Bonjour")
+    told = prompts(world)[-1]
     assert "Le board de l'instance : `deux`" in told and "l'origine `instance`" in told and "card request" not in told
 
 
 def test_the_instance_steward_is_told_no_own_board_when_there_is_none(world, lead):
     lead.discuss("lead", "Que changer ?", DIRECTOR)
-    assert "Le board de l'instance" not in prompts(world)[-1]
+    assert "Le board de l'instance :" not in prompts(world)[-1]
 
 
 def test_without_an_own_board_the_discussion_says_there_is_none(world, lead):
     lead.discuss("lead", "Que changer ?", DIRECTOR)
     first = prompts(world)[-1]
-    assert "L'instance n'a pas de board self" in first and "ne peut pas encore devenir une carte" in first
+    assert "L'instance n'a pas de board self" in first and "ne peut pas encore devenir une carte" not in first
     assert "conservatorium" not in first
 
 

@@ -276,7 +276,7 @@ def test_a_card_whose_handler_the_pause_refused_is_unstarted_and_relaunching_sta
     told = act.cards.relaunch(c)
     assert (told.outcome, told.name) == ("started", "card-1")
     [first] = act.sessions.get("card-1").messages
-    assert "## Ta carte : 1" in first.body and "Où en est ta carte" not in first.body  # what it is told first, alone
+    assert "## Ta carte : 1" in first.body and "est relancée" not in first.body  # what it is told first, alone
     assert act.cards.get(c).activity.word == "running"
 
 
@@ -452,13 +452,15 @@ def test_the_handler_is_told_where_to_read_its_card_not_how_to_say_where_it_is(a
     assert "`debussy card show --id 1`" in first.body and "card progress" not in first.body  # what to do is its agent's (ADR 0017, A12)
 
 
-def test_relaunching_asks_the_handler_where_the_card_is(act):
+@pytest.mark.proves("456:C2")
+def test_relaunching_tells_the_handler_since_when_the_journal_is_still_and_where_to_read_it(act):
     c = new(act)
     end_run(act)
     told = act.cards.relaunch(c, DIRECTOR)
     assert (told.outcome, told.name) == ("resumed", "card-1")
     body = act.sessions.get("card-1").messages[-1].body
-    assert body.startswith("Où en est ta carte 1 « Un tableau » ?") and '`debussy card progress --id 1 "…"`' in body
+    assert body.startswith("Ta carte 1 « Un tableau » est relancée ; son journal n'a pas bougé depuis ")
+    assert "`debussy card show --id 1`" in body and "card progress" not in body and "reprends" not in body
 
 
 def test_a_card_whose_board_gives_no_handler_is_not_relaunched(act):

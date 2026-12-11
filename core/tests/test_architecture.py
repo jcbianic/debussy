@@ -2272,6 +2272,9 @@ IN_RUN = {
     },  # the first message points to the documents the team keeps, one line instead of the list (ticket 420)
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed (#536 retires it)
     "board/prompts.py": {"debussy board show"},  # where a steward reads its board
+    "instance/extensions.py": {"debussy instance show"},  # where one reads the state of the extensions
+    "instance/shortcuts.py": {"debussy instance show"},  # where one reads what the shortcut tables choose
+    "instance/upkeep.py": {"debussy instance show"},  # where one reads the instance's definition, as Debussy reads it
     "board/notices.py": {"debussy card show"},  # the notice a stage steward or the archivist is told points to the card (card 410, T2)
     "board/reliefs.py": {
         "debussy card show"
@@ -2292,19 +2295,6 @@ PERMISSIONS = {
 }
 STILL_SAID = {
     "board/prompts.py": {"debussy board check", "debussy board type", "debussy test"},  # the steps of a repair and of an authoring
-    "card/model.py": {"debussy card progress"},  # the nudge to a card's handler
-    "instance/extensions.py": {"debussy instance show"},
-    "instance/shortcuts.py": {"debussy instance show"},
-    "instance/upkeep.py": {  # the instance steward's brief and the verification after an update
-        "debussy board list",
-        "debussy board show",
-        "debussy board sync",
-        "debussy card awaiting",
-        "debussy card list",
-        "debussy instance restart",
-        "debussy instance show",
-        "debussy session list",
-    },
 }
 
 

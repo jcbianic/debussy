@@ -12,15 +12,15 @@ Three acts, one read:
     upkeep.start(text, caller, subject=, topic=)
                                 a new subject: a new conversation of the instance's steward (ADR 0050, amended for card 118), played by
                                 its agent, in the instance's folder, its first session told the brief (`brief`: what the instance is made
-                                of, what to set up, how to restart), then what the subject is about when the caller says it (its shortcuts:
+                                of, and the skill that says what to do with it), then what the subject is about when the caller says it (its shortcuts:
                                 shortcuts.py), followed by the text, which may be empty. The Director then speaks to it on its session
                                 page. The steward, `instance:<id>` its owner, is born once, with the first subject, with no session of
                                 its own yet, and stays the owner of every conversation
     upkeep.discuss(agent, text, caller, conversation=, new=)
                                 the Director's thread with the steward about an agent: a conversation of the thread `about:<agent>`,
                                 found and named by Agent (`agent-<id>`), born told the agent's fiche
-    upkeep.verify()             after an update that went through: a subject of the steward, topic `VERIFY_TOPIC`, told to check that the
-                                boards and their cards came up whole (`VERIFY`), for the Director to read what it found
+    upkeep.verify()             after an update that went through: a subject of the steward, topic `VERIFY_TOPIC`, told the version and the skill that checks the
+                                boards and their cards came up whole (`VERIFY`: the version that runs and the skill), for the Director to read what it found
     upkeep.restart(caller)      ask the `debussy start` that runs to restart (the gateway and the console), so that it reads the
                                 definition again: asked of the runtime (ADR 0064), whose cycle `debussy start` watches. Refused to a
                                 session other than the instance's; invalid while the definition does not read (the restart would
@@ -167,49 +167,41 @@ INSTANCE_STEWARD = "instance-steward"  # the post the instance gives, its stewar
 FUNCTIONS = {INSTANCE_STEWARD: "Instance Steward"}  # the posts the instance gives, an agent's function among them, with its label
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
-VERIFY = """Debussy vient d'être mis à jour et il a redémarré sur le nouveau code. Certains déploiements cassent les boards : vérifie que tout est reparti, avant que le Directeur ne s'en aperçoive.
-
-1. `debussy instance show` : la version de Debussy qui tourne, et la définition de l'instance.
-2. `debussy board list`, puis pour chaque board `debussy board show --id <id>` : sa définition se lit-elle, son steward répond-il, son clone est-il là ? `debussy board sync` relit les boards et le dit s'il en trouve un qui casse.
-3. `debussy card list` et `debussy card awaiting` : les cartes sont-elles là, dans des états que leur board connaît, aucune bloquée par la mise à jour ?
-4. `debussy session list` : aucune session en erreur depuis le redémarrage.
-
-Ne corrige rien dans l'état de Debussy. Si la définition de l'instance ou un board en est la cause, corrige son fichier et dis-le. Conclus en une ligne par board : « ok », ou ce qui casse et ce que le Directeur doit décider. Aucun board : dis-le simplement."""
+VERIFY = (
+    "Debussy a redémarré en version {version}. Le skill `fix-instance` dit comment vérifier que les boards et leurs cartes sont repartis."
+)
 
 
-DISCUSSION = """Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. Tu ne modifies rien : ni `agents/{id}.toml`, ni un autre fichier du dépôt. {evolution} La fiche ci-dessous est celle de la naissance de ce fil : relis l'agent, au pointeur qui la clôt, avant de conclure."""
+def verify_subject(version: str) -> str:
+    """What the check after an update is told, pure: the version that runs, and the skill that says how to check."""
+    return VERIFY.format(version=version)
 
-EVOLUTION = "Une évolution décidée avec le Directeur devient une carte du board « {name} » (`{board}`), demandée par `card request --from agent:{id}` et énoncée avec le diff voulu de `agents/{id}.toml` ; elle sera exécutée plus tard."
-NO_OWN_BOARD = "L'instance n'a pas de board self (aucun `boards/<id>.toml` ne dit `self = true`) : une évolution décidée avec le Directeur ne peut pas encore devenir une carte ; énonce-la au Directeur avec le diff voulu de `agents/{id}.toml`."
+
+DISCUSSION = "Le Directeur discute avec toi de l'agent « {id} » : ce qu'il fait bien ou mal, ce qu'il faudrait lui changer. {own} La fiche ci-dessous est celle de la naissance de ce fil. Le skill `manage-agent` dit comment mener cette discussion."
+
+OWN_BOARD = "Le board de l'instance : {board}. Une demande d'évolution faite d'ici porte l'origine `{origin}`."
+NO_OWN_BOARD = "L'instance n'a pas de board self (aucun `boards/<id>.toml` ne dit `self = true`)."
 
 
 def discussion(agent: str, board: tuple[str, str] | None) -> str:
-    """What a discussion about `agent` is for, pure: an evolution becomes a card of the instance's own board `(id, name)`, or, with none, is
-    said to the Director."""
-    said = EVOLUTION.format(id=agent, board=board[0], name=board[1]) if board else NO_OWN_BOARD.format(id=agent)
-    return DISCUSSION.format(id=agent, evolution=said)
-
-
-OWN_BOARD = "Le board de l'instance : `{board}`. Une demande d'évolution faite d'ici porte l'origine `instance`."
+    """What a discussion about `agent` is told, pure, data only: the agent, the instance's own board `(id, name)` and the origin a request
+    from here carries (`agent:<id>`), or that there is none. How to hold it is the skill's (`manage-agent`)."""
+    own = OWN_BOARD.format(board=f"`{board[0]}` (« {board[1]} »)", origin=f"agent:{agent}") if board else NO_OWN_BOARD
+    return DISCUSSION.format(id=agent, own=own)
 
 
 def brief(i: Instance, runtime: Path, own: str = "") -> str:
-    """What the instance's session is told before anything else, its role saying what it is: what it works on, what to set up, what not
-    to touch, how to restart, and the instance's own board when it has one (`own`: its id, ADR 0101)."""
+    """What the instance's session is told before anything else, its role saying what it is: data only, the instance's folder, its id, its
+    Product, whether `pyproject.toml` pins Debussy, where its state lives and its own board when it has one (`own`: its id, ADR 0101). What
+    to do with them is the skill `manage-instance`'s."""
     product = i.product or "(aucun : à demander au Directeur)"
     told = f"""L'instance « {i.name} », c'est son dépôt, le dossier où tu travailles ({i.folder}) :
-- `{FILE}`, sa définition, table `[instance]` (et, facultatives, ses tables `[shortcuts]` : les raccourcis clavier de la console qu'elle choisit, appliqués sans redémarrage) : `id` (« {i.id} », stable : il nomme le dossier de son état, ne le change pas), `name` (ce que montre la console), `version` (X.Y.Z, la version de l'instance elle-même), `icon` (facultatif : le chemin relatif d'un fichier du dépôt), `language` (facultatif : `fr`, par défaut, ou `en` : la langue de la console pour un navigateur qui n'a rien choisi), `product` (le Product, le dépôt `owner/name` que l'instance fait avancer ; aujourd'hui : {product}), `steward` (facultatif : les agents de son poste d'Instance Steward, le poste `instance-steward` : un agent, une liste, ou des poids `{{ ravel = 2, satie = 1 }}` ; sans : l'agent `instance-steward`, générique tant que l'instance n'a pas tiré son template). Qu'elle tourne en instance de dev (Debussy tiré d'un checkout, mis à jour par ses commits) ou en production n'y est pas : c'est le choix de chaque machine, gardé dans son registre (`debussy instance show` le dit) et que seul le Directeur change.
-- `pyproject.toml` : la version de Debussy qu'elle fait tourner, épinglée par un tag (une instance de dev : le checkout de Debussy). N'y touche pas : mettre Debussy à jour est un acte du Directeur.
-- `README.md` (ce qu'est l'instance, pour un humain : `debussy init` en a écrit un de démarrage, à compléter) et `CLAUDE.md` (pour les sessions qui y travailleront) : à écrire s'il manque.
-Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime} : n'y touche jamais, il ne change que par la commande `debussy`.
+- `{FILE}`, sa définition : `id` « {i.id} » (il nomme le dossier de son état) ; son Product : {product}. Sa définition, telle que Debussy la lit : `debussy instance show`.
+- `pyproject.toml` épingle la version de Debussy qu'elle fait tourner.
+- Son état (le registre, les journaux des sessions) vit hors du dépôt, dans {runtime}.
 
-Pour la mettre en place :
-1. Lis sa définition (`debussy instance show`) et dis au Directeur ce qui manque ou paraît faux ; ne devine pas ce qu'il n'a pas dit.
-2. Vérifie que le Product est accessible et dis ce qui bloque.
-3. Complète `README.md` (déjà là, de démarrage) et écris `CLAUDE.md` s'il manque.
-
-Un changement de `{FILE}` ne prend effet qu'au redémarrage de Debussy (sauf ses tables `[shortcuts]`, que la console relit seule). Après l'avoir vérifié (`debussy instance show` relit le fichier, et refuse un fichier faux), redémarre-le avec `debussy instance restart`, ou dis au Directeur qu'il peut le faire depuis la console : la passerelle et la console reviennent en quelques secondes, et ta session continue."""
-    return f"{told}\n\n{OWN_BOARD.format(board=own)}" if own else told
+Le skill `manage-instance` dit comment la mettre en place et la modifier."""
+    return f"{told}\n\n{OWN_BOARD.format(board=f'`{own}`', origin='instance')}" if own else told
 
 
 def _at_board(c: BoardConversation) -> Conversation:
@@ -408,7 +400,7 @@ class Upkeep:
         board = (own, self._boards.rules(own).name) if own and self._boards is not None else None
         told = "\n\n---\n\n".join(
             (
-                brief(i, self._folder, self._own()),
+                brief(i, self._folder),
                 discussion(agent, board),
                 agent_fiche(detail, self._agents.agent_assignments(agent, "own", limit=10).assignments),
             )
@@ -425,7 +417,7 @@ class Upkeep:
 
     def verify(self) -> Told:
         """The check after an update: a subject of the steward, started by the Director's own act (the update they asked)."""
-        return self.start("", DIRECTOR, subject=VERIFY, topic=VERIFY_TOPIC)
+        return self.start("", DIRECTOR, subject=verify_subject(self._runtime.about().debussy), topic=VERIFY_TOPIC)
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
         i = self._need()

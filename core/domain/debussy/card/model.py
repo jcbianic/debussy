@@ -482,12 +482,8 @@ def relieving(c: CardEntry) -> str:
 
 
 def relaunched(c: CardEntry) -> str:
-    """What a card's handler is told when the card is relaunched: say where it is, then go on."""
-    n = c.id
-    return (
-        f"Où en est ta carte {n} « {c.title} » ? Relis-la (`debussy card show --id {n}`), dis où elle en est en une ligne "
-        f'(`debussy card progress --id {n} "…"`), puis reprends où tu en étais.'
-    )
+    """What a card's handler is told when the card is relaunched: since when its journal has not moved, and where to read it."""
+    return f"Ta carte {c.id} « {c.title} » est relancée ; son journal n'a pas bougé depuis {c.updated_at}. Relis-la : `debussy card show --id {c.id}`."
 
 
 def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
