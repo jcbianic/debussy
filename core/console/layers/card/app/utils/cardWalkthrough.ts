@@ -55,6 +55,6 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
 });
 
 /** The width the page of a walkthrough's tab needs, so that the shell folds the rail for room (the frieze, two columns of 950px and the gutters; tuned on the demo); `undefined` on any other tab. */
-export const CARD_WALKTHROUGH_NEEDS = 1200;
+const CARD_WALKTHROUGH_NEEDS = 1200;
 export const cardWalkthroughNeeds = (groups: readonly CardGroup[], tab: string): number | undefined =>
   cardIsWalkthrough(groups.flatMap((g) => g.types).find((s) => s.type === tab)) ? CARD_WALKTHROUGH_NEEDS : undefined;
