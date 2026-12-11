@@ -8,7 +8,18 @@
 .card-walk__figures span + span::before { content: "·"; margin-right: 14px; color: var(--sk-ink3); }
 .card-walk__add { color: var(--sk-ok, var(--sk-ink)); font-weight: 600; }
 .card-walk__del { color: var(--sk-bad, var(--sk-ink)); font-weight: 600; }
-.card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 8px); }
+.card-walk__bar { position: sticky; top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.card-walk__bar > button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); cursor: pointer; }
+.card-walk__bar > button:disabled { opacity: .4; cursor: default; }
+.card-walk__bar .num { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
+.card-walk__bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.card-walk__menu { position: relative; }
+.card-walk__menu > summary { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); font-size: 12.5px; cursor: pointer; list-style: none; }
+.card-walk__menu > ol { position: absolute; right: 0; top: calc(100% + 4px); z-index: 4; display: flex; flex-direction: column; min-width: 260px; max-height: 60dvh; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.card-walk__menu a { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: var(--sk-radius); color: var(--sk-ink); font-size: 13px; text-decoration: none; }
+.card-walk__menu a:hover { background: var(--sk-raised); }
+.card-walk__menu a[aria-current="step"] { font-weight: 600; background: var(--sk-raised); }
+.card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 52px); }
 @container card-walk (min-width: 940px) {
   .card-walk__step { grid-template-columns: minmax(300px, 5fr) minmax(0, 9fr); gap: 20px; }
 }
@@ -25,7 +36,7 @@
 .card-walk__pills a { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-surface); color: var(--sk-ink); font-size: 12px; text-decoration: none; }
 .card-walk__pills a:hover { background: var(--sk-raised); }
 .card-walk__pills a[data-state="outdated"] { border-color: var(--sk-warn); color: var(--sk-ink2); }
-.card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 8px); }
+.card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 52px); }
 .card-walk__anchor:target { animation: card-walk-flash 1.2s ease-out; }
 @keyframes card-walk-flash { from { outline: 2px solid var(--sk-accent-fill, var(--sk-warn)); outline-offset: 3px; } to { outline: 2px solid transparent; outline-offset: 3px; } }
 @media (prefers-reduced-motion: reduce) { .card-walk__anchor:target { animation: none; outline: 2px solid var(--sk-accent-fill, var(--sk-warn)); outline-offset: 3px; } }

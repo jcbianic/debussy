@@ -44,3 +44,17 @@ test("with no step, it says it is reading, or that the version holds none", asyn
   assert.match((await mount(Walkthrough, { walk: none, unfolded: new Set<string>(), busy: true })).find("[data-test=walkthrough]")!.textContent!, /Lecture/);
   assert.match((await mount(Walkthrough, { walk: none, unfolded: new Set<string>() })).find("[data-test=walkthrough]")!.textContent!, /aucune étape/);
 });
+
+test("458:C11 the bar names the step read, lists the steps with the outdated ones marked, and relays a go", async () => {
+  const { find, findAll, emitted } = await mount(Walkthrough, { walk, at: 0, unfolded: new Set<string>() });
+  assert.match(find("[data-test=walk-bar-rank]")!.textContent!, /1\s*\/\s*2/);
+  assert.equal(findAll("[data-test=walk-menu-item]").length, 2);
+  assert.deepEqual(findAll("[data-test=walk-menu-item]").map((i) => i.hasAttribute("data-outdated")), walk.steps.map((s) => s.outdated));
+  (find("[data-test=walk-next]") as HTMLElement).click();
+  assert.deepEqual(emitted.go, [[1]]);
+});
+
+test("458:C11 no bar without a step", async () => {
+  const { find } = await mount(Walkthrough, { walk: { ...walk, steps: [] }, at: 0, unfolded: new Set<string>() });
+  assert.equal(find("[data-test=walk-bar]"), null);
+});

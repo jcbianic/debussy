@@ -12,7 +12,11 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const count = computed(() => walk.value.steps.length);
   const reading = useReading(
     () => walk.value.steps.flatMap((_, i) => document.getElementById(cardWalkStepId(i)) ?? []),
-    { end: () => document.getElementById(cardWalkStepId(count.value - 1)) },
+    {
+      end: () => document.getElementById(cardWalkStepId(count.value - 1)),
+      // The reading line: under the page's header (`--sk-head-bottom`, which the stuck bar's `top` resolves to) and the bar itself.
+      line: () => { const bar = document.querySelector<HTMLElement>(".card-walk__bar"); return bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight : 0; },
+    },
   );
   const at = computed(() => Math.min(reading.value.at, Math.max(count.value - 1, 0)));
   const unfolded = ref(new Set<string>());   // `<step>:<context>` of the contexts unfolded
