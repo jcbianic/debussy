@@ -6,7 +6,7 @@ import type { CardArtifact, CardChange, CardDiff, CardDiffRow, CardShelf } from 
 
 export type CardWalkthroughDeposit = Pick<CardArtifact, "id" | "steps">;
 type Anchor = CardArtifact["steps"][number]["anchors"][number];
-/** What an anchor shows: its `rows`, or why not: the brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: not read, a file out of it). */
+/** What an anchor shows: its `rows`, or why not: the brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: the diff is not read yet; the brick says a file that left the diff is `outdated`). */
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[] };
 export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean };
 

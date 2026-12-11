@@ -25,7 +25,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       <UIcon name="i-lucide-triangle-alert" aria-hidden="true" />
       <div><b>{{ t("card.walkthrough.attention") }}</b><BaseMarkdown :text="step.attention" /></div>
     </aside>
-    <CardWalkthroughExcerpt v-for="(a, i) in step.anchors" :key="i" :anchor="a" :commit="commit" />
+    <CardWalkthroughAnchor v-for="(a, i) in step.anchors" :key="i" :anchor="a" :commit="commit" />
     <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
       <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
       <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">

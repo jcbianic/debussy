@@ -10,6 +10,9 @@ La diff dit ce qui change, jamais pourquoi. Le pourquoi s'éparpille dans les co
 
 **D1. Un type d'artefact que le board déclare.** `walkthrough = true` sur un artefact de forme `file` (au plus un par type de carte, ni le
 plan, ni la revue, ni le contrat). Le cœur porte le mécanisme ; le board dit qui dépose, quand, et si le dépôt bloque un passage.
+La condition `{ artifact = "walkthrough" }` d'un état vaut pour tout type qui déclare cet id (elle laisse passer les autres). Un board rend
+donc la visite facultative sur un type en ne la lui déclarant pas, ou en la lui déclarant sous un autre id : ce type entre dans l'état sans
+visite, alors qu'un type qui la déclare sous `walkthrough` y est refusé tant qu'il n'en a pas déposé une.
 
 **D2. La grammaire est lue une seule fois, par Artefact (`steps`).** Une étape s'ouvre sur `## titre` (hors d'un bloc clôturé) ; le préambule
 est ignoré. Elle porte :

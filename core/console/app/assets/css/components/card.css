@@ -650,8 +650,8 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-walk__heed { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 10px 14px; border: 1px solid var(--sk-warn); border-left-width: 4px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-warn) 8%, var(--sk-surface)); }
 .card-walk__heed > svg { color: var(--sk-warn); margin-top: 2px; }
 .card-walk__heed b { display: block; margin-bottom: 2px; font-size: 12px; }
-.card-walk__excerpt { min-width: 0; }
-.card-walk__excerpt .diff { margin: 0; }
+.card-walk__anchor { min-width: 0; }
+.card-walk__anchor .diff { margin: 0; }
 .card-walk__file { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--sk-ink2); font-size: 12.5px; }
 .card-walk__contexts h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }
 .card-walk__context + .card-walk__context { margin-top: 6px; }

@@ -1129,8 +1129,8 @@ class Cards:
             )
         interactive = self._interactive(a, interactive)
         walk = a.form == "file" and a.walkthrough
-        if walk and not commit.strip():
-            raise invalid("COMMIT", f"« {a.label} » raconte un commit : donnez --commit (celui de la tête poussée de la branche)")
+        if walk and len(commit.strip()) < 7:
+            raise invalid("COMMIT", f"« {a.label} » raconte un commit : donnez --commit, au moins 7 caractères (celui de la tête poussée de la branche)")
         if a.form == "link" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
         if a.form not in ("link", "server") and (url.strip() or title.strip()):
@@ -1152,7 +1152,7 @@ class Cards:
         with self._lock:
             journal, held = self._journal(c.id)
         wants, changes = self._branch(c, journal, held)
-        if changes.branch and (len(commit) < 7 or not (commit.startswith(changes.commit) or changes.commit.startswith(commit))):
+        if changes.branch and not (changes.commit and (commit.startswith(changes.commit) or changes.commit.startswith(commit))):
             raise refused(
                 "COMMIT",
                 f"carte {c.id} : la branche {changes.branch} est au commit {changes.commit[:12] or '(rien de poussé)'}, pas à {commit}",

@@ -13,10 +13,10 @@ const props = (at: number, open: number[] = [], outdated: CardDiff["outdated"] =
 test("457:C4 a step is its why, then its point of attention, then the rows its anchor designates, then its context, folded", async () => {
   const { find, findAll } = await mount(WalkthroughStep, props(0));
   const order = [...find("[data-test=walk-step]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase());
-  assert.deepEqual(order, ["header", "walk-why", "walk-attention", "walk-excerpt", "walk-contexts"]);
+  assert.deepEqual(order, ["header", "walk-why", "walk-attention", "walk-anchor", "walk-contexts"]);
   assert.match(find("[data-test=walk-why]")!.innerHTML, /<strong>garde<\/strong>/);
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-kind")), ["ctx", "del", "add"]);
-  assert.match(find("[data-test=walk-excerpt-lines]")!.textContent!, /:4–5/);
+  assert.match(find("[data-test=walk-anchor-lines]")!.textContent!, /:4–5/);
   assert.equal(find("[data-test=walk-context-body]"), null, "folded");
   assert.equal(find("[data-test=walk-context-head]")!.getAttribute("aria-expanded"), "false");
 });
@@ -36,7 +36,8 @@ test("457:C5 an outdated step says « périmée », keeps its why, and replaces 
   assert.match(find("[data-test=walk-why]")!.textContent!, /On le dit/);
   assert.match(find("[data-test=walk-anchor-outdated]")!.textContent!, /abc1234/);
   assert.doesNotMatch(find("[data-test=walk-anchor-outdated]")!.textContent!, /abc1234d/);
-  assert.equal(findAll("[data-test=walk-anchor-missing]").length, 1, "the other anchor is out of the reading");
+  assert.equal(findAll("[data-test=walk-anchor-missing]").length, 0);
+  assert.equal(findAll("[data-test=walk-anchor-rows]").length, 1, "the other anchor still shows its rows");
 });
 
 test("a fresh step carries no mention", async () => {

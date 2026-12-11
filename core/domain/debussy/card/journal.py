@@ -724,7 +724,7 @@ def anchor(texts: Iterable[str]) -> str:
     return "\n".join(texts)[:ANCHOR_MAX]
 
 
-def stale(files: Sequence[FilePatch], path: str, side: str, first: int, last: int, seen: str) -> bool:
+def outdated(files: Sequence[FilePatch], path: str, side: str, first: int, last: int, seen: str) -> bool:
     """Whether lines anchored by `seen` (their text when the anchor was made) are no longer what the diff holds at `path`, `side`,
     `first` to `last`: gone, or changed. The one rule of a review comment and of a walkthrough's anchor."""
     here = locate(list(files), path, "new" if side == "new" else "old", first, last)
@@ -733,13 +733,13 @@ def stale(files: Sequence[FilePatch], path: str, side: str, first: int, last: in
 
 def outdated_anchors(held: Mapping[int, Artifact], files: Sequence[FilePatch]) -> list[OutdatedAnchor]:
     """The anchors of the walkthroughs the card holds (each artifact that carries steps) that the diff no longer says as they were
-    deposited (`stale`), by artifact, step and anchor, in order."""
+    deposited (`outdated`), by artifact, step and anchor, in order."""
     return [
         OutdatedAnchor(artifact=n, step=i, anchor=k)
         for n, a in sorted(held.items())
         for i, step in enumerate(a.deposit.steps, 1)
         for k, x in enumerate(step.anchors, 1)
-        if stale(files, x.path, x.side, x.line, x.end, x.text)
+        if outdated(files, x.path, x.side, x.line, x.end, x.text)
     ]
 
 
@@ -777,7 +777,7 @@ def reviews(
             continue
         side = x["side"]
         first, last = int(x["line"]), int(x.get("end_line") or x["line"])
-        outdated = stale(files, x["path"], side, first, last, x["anchor"])
+        moved = outdated(files, x["path"], side, first, last, x["anchor"])
         found[x["path"]].append(
             DiffComment(
                 line=first,
@@ -788,7 +788,7 @@ def reviews(
                 actor=key(e.actor),
                 actor_name=shown(e.actor, names),
                 anchor=x["anchor"],
-                outdated=outdated,
+                outdated=moved,
             )
         )
     return found

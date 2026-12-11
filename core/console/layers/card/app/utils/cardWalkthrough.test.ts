@@ -38,11 +38,10 @@ test("457:C5 an anchor named in `outdated` has no rows, and its step is outdated
   assert.equal(cardWalkthroughSteps(deposit([step({ anchors: [anchor("notes.md", 1)] })]), diff([{ artifact: 8, step: 1, anchor: 1 }]))[0]!.outdated, false, "another artifact's");
 });
 
-test("an anchor the diff read does not hold, or a diff not read, is said out of the reading", () => {
-  const s = deposit([step({ anchors: [anchor("absent.py", 1)] })]);
-  assert.equal(cardWalkthroughSteps(s, diff())[0]!.anchors[0]!.state, "missing");
+test("while the diff is not read, an anchor is said missing and its step is not outdated", () => {
+  const s = deposit([step({ anchors: [anchor("notes.md", 1)] })]);
   assert.equal(cardWalkthroughSteps(s, null)[0]!.anchors[0]!.state, "missing");
-  assert.equal(cardWalkthroughSteps(s, diff())[0]!.outdated, false, "outside the reading is not outdated");
+  assert.equal(cardWalkthroughSteps(s, null)[0]!.outdated, false, "not read is not outdated");
 });
 
 test("a shelf is a walkthrough when its last version holds steps", () => {

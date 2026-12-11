@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // What one anchor of a step designates in the diff: its file and lines above, then its rows numbered and tinted like the Diff tab's (the same classes, nothing is counted
-// here: the rows are the diff's, `cardWalkthroughRows`). An anchor whose lines moved since the deposit (`outdated`), or that the diff read does not hold (`missing`), is a
+// here: the rows are cut from the diff by `cardWalkthroughSteps`). An anchor whose lines moved since the deposit (`outdated`), or that the diff read does not hold (`missing`), is a
 // notice in place of its rows: the step keeps its why. Presents only; it asks for nothing.
 import type { CardWalkthroughAnchor } from "../../utils/cardWalkthrough";
 
@@ -11,12 +11,12 @@ const tokens = computed(() => cardDiffTokens(props.anchor.rows, props.anchor.pat
 </script>
 
 <template>
-  <section class="card-walk__excerpt" :data-state="anchor.state" data-test="walk-excerpt">
+  <section class="card-walk__anchor" :data-state="anchor.state" data-test="walk-anchor">
     <header class="card-walk__file">
       <UIcon name="i-lucide-file-code" aria-hidden="true" />
-      <b class="mono" data-test="walk-excerpt-path">{{ anchor.path }}</b><span class="num mono" data-test="walk-excerpt-lines">:{{ span }}</span>
+      <b class="mono" data-test="walk-anchor-path">{{ anchor.path }}</b><span class="num mono" data-test="walk-anchor-lines">:{{ span }}</span>
     </header>
-    <div v-if="anchor.state === 'rows'" class="diff diff--rows mono" data-test="walk-excerpt-rows">
+    <div v-if="anchor.state === 'rows'" class="diff diff--rows mono" data-test="walk-anchor-rows">
       <div v-for="(r, i) in anchor.rows" :key="i" :data-kind="r.kind" data-test="walk-row">
         <span class="diff__gut" />
         <i class="diff__n" data-side="old">{{ r.old ?? "" }}</i><i class="diff__n" data-side="new">{{ r.new ?? "" }}</i><code><BaseTokens v-if="r.text" :tokens="tokens[i]!" /><template v-else>{{ " " }}</template></code>

@@ -16,8 +16,8 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
     link_kind(url)                 # a link's source, read from its address alone: notion, claude or link
     NODES_MAX, NODE_QUESTIONS_MAX  # a dag's bounds, which its grammar tells whoever writes one
     dag_states(history, replies)   # a dag's boxes, each in its state (dashed, blocked, ready, done, reopened): one rule for the page, the file and the recap
-    steps(text)                    # a walkthrough (a type that its declarant marks `walkthrough`) read as steps: a why, anchors that designate the diff, contexts;
-                                   # refused `WALKTHROUGH` with its line. Kept with the deposit, shown by `ArtifactView.steps`
+    Step                           # a step of a walkthrough (a type its declarant marks `walkthrough`): a why, anchors that designate the diff, contexts; the deposit
+                                   # reads its text with the grammar of `model.steps` (refused `WALKTHROUGH` with its line) and `ArtifactView.steps` shows them
     revised(before, after, against)  # a text compared line by line with the version before it
     versions(held, seals)          # the versions of each type, closed where the owner's seals say: one rule for a page and a recap
     shelves(held, seals, declared) # the same by category and type, as the declared types order them

@@ -1,6 +1,8 @@
 """A walkthrough deposited on a card (card 457): tied to the commit its depositor read, each anchor checked against the diff of the card's
 branch as it was just read, marked outdated when the branch moves. Through `Cards`, on a real repository."""
 
+import dataclasses
+
 import pytest
 
 from conftest import card_branch, git
@@ -26,13 +28,8 @@ walkthrough = true
 [[types]]
 id = "quick"
 handler = "card-handler"
-states = ["implement", "validation"]
-from = { validation = ["implement"] }
-
-[[types.artifacts]]
-id = "walkthrough"
-label = "La visite"
-walkthrough = true
+states = ["implement", "review", "validation"]
+from = { validation = ["implement", "review"] }
 
 [[states]]
 id = "implement"
@@ -125,6 +122,16 @@ def test_a_commit_that_is_not_the_branchs_is_refused_and_a_missing_one_is_invali
     assert (e.kind, e.code) == (Kind.REFUSED, "COMMIT")
     e = fails(lambda: w.put(tour("a.py:2"), commit=""))
     assert (e.kind, e.code) == (Kind.INVALID, "COMMIT")
+    e = fails(lambda: w.put(tour("a.py:2"), commit="abc"))
+    assert (e.kind, e.code) == (Kind.INVALID, "COMMIT")
+
+
+def test_a_commit_is_refused_when_git_does_not_say_the_branchs_head(walked, monkeypatch):
+    w, _c = walked
+    branch = w.cards._branch
+    monkeypatch.setattr(w.cards, "_branch", lambda *a: (lambda r: (r[0], dataclasses.replace(r[1], commit="")))(branch(*a)))
+    e = fails(lambda: w.put(tour("a.py:2"), commit="a" * 40))
+    assert (e.kind, e.code) == (Kind.REFUSED, "COMMIT")
 
 
 def test_a_refused_walkthrough_keeps_no_file_and_no_line(walked):
@@ -164,13 +171,12 @@ def test_only_a_type_that_declares_a_walkthrough_takes_a_commit_with_its_file(wo
 
 
 @pytest.mark.proves("457:C3")
-def test_a_work_card_cannot_go_to_review_without_a_walkthrough_and_a_quick_one_goes_to_validation_without(walked, world):
+def test_a_work_card_is_refused_review_without_a_walkthrough_and_a_quick_one_enters_it_without(walked, world):
     w, c = walked
     e = fails(lambda: w.cards.set(c, Change.to_state("review"), HANDLER))
     assert e.kind == Kind.REFUSED
-    w.cards.set(c, Change.to_state("implement"), HANDLER) if w.cards.get(c).card.state != "implement" else None
     w.put(tour("a.py:2"))
     assert w.cards.set(c, Change.to_state("review"), HANDLER).state == "review"
     q = str(world.cards.create(NewCard(title="Rapide", board="visite", type="quick")).id)
     world.cards.set(q, Change.to_state("implement"), DIRECTOR) if world.cards.get(q).card.state != "implement" else None
-    assert world.cards.set(q, Change.to_state("validation"), DIRECTOR).state == "validation"
+    assert world.cards.set(q, Change.to_state("review"), DIRECTOR).state == "review"
