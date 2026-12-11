@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { delegationAfter, delegationFor, delegationName, delegationOrder, delegationState, delegationTime, delegationWaits, delegationsHead, type Delegation } from "./cardDelegations.ts";
+import { delegationDoing, delegationHint, delegationQuiet, delegationAfter, delegationFor, delegationName, delegationOrder, delegationState, delegationTime, delegationWaits, delegationsHead, type Delegation } from "./cardDelegations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
@@ -8,7 +8,7 @@ const EN = tongueOf("en");
 const at = (time: string) => `2026-11-08T${time}Z`;
 const line = (key: string, extra: Partial<Delegation> = {}): Delegation => ({
   key, name: `${key} · pour card-handler`, agent: key, persona: key.toUpperCase(), title: "", has_face: false, depth: 1, by: "assignment:0", by_name: "Bach",
-  session: `s-${key}`, run: 1, state: "running", since: at("10:00:00"), ended_at: null, cost_usd: 0, ask: "Fais-le.", said: "", failure: "", ...extra,
+  session: `s-${key}`, run: 1, state: "running", since: at("10:00:00"), ended_at: null, cost_usd: 0, ask: "Fais-le.", said: "", failure: "", step: null, ...extra,
 });
 
 test("the delegations come in the order they were given, a second level right after the one that gave it", () => {
@@ -67,4 +67,27 @@ test("what the owner will do is said once it gave back or failed, and nothing wh
   assert.equal(delegationAfter(line("a"), FR), "");
   assert.equal(delegationAfter(line("a", { state: "done" }), FR), "Bach le lira à son prochain run.");
   assert.equal(delegationAfter(line("a", { state: "failed" }), FR), "Bach l'apprendra à son prochain run.");
+});
+
+const tool = (text: string, time = "10:00:00") => ({ kind: "tool", line: text, at: time ? at(time) : "" });
+
+test("what a delegation at work does is its last step's line, « Travaille… » alone when it has none yet", () => {
+  assert.equal(delegationDoing(line("a", { step: tool("Read docs/GLOSSARY.md") }), FR), "Travaille… · Read docs/GLOSSARY.md");
+  assert.equal(delegationDoing(line("a", { step: { kind: "say", line: "Je lis le glossaire.", at: "" } }), FR), "Travaille… · Je lis le glossaire.");
+  assert.equal(delegationDoing(line("a"), FR), "Travaille…");
+});
+
+test("« rien depuis 1 min » begins at 60 s after the step, not before, and never for a step with no time", () => {
+  const d = line("a", { step: tool("Read x", "10:00:00") });
+  assert.equal(delegationQuiet(d, Date.parse(at("10:00:59"))), false);
+  assert.equal(delegationQuiet(d, Date.parse(at("10:01:00"))), true);
+  assert.equal(delegationQuiet(line("a", { step: tool("Read x", "") }), Date.parse(at("12:00:00"))), false);
+  assert.equal(delegationQuiet(line("a"), Date.parse(at("12:00:00"))), false);
+  assert.equal(delegationQuiet(line("a", { state: "done", step: tool("Read x") }), Date.parse(at("12:00:00"))), false);
+});
+
+test("what a delegation that gave back says is its last word, what a failed one says is its error", () => {
+  assert.equal(delegationHint(line("a", { state: "done", said: "Voici le plan.\nEn détail." })), "Voici le plan.");
+  assert.equal(delegationHint(line("a", { state: "failed", failure: "Boom" })), "Boom");
+  assert.equal(delegationHint(line("a")), "");
 });

@@ -45,6 +45,11 @@ watch(signature, (_, before) => {
         <UButton :to="sessionPath({ id: d.session })" class="deleg__open" size="xs" color="neutral" variant="ghost" trailing-icon="i-lucide-arrow-up-right" :aria-label="t('card.delegations.openLabel', { name: delegationName(d) })" data-test="card-delegation-open"><span class="deleg__open-label">{{ t("card.delegations.open") }}</span></UButton>
       </div>
       <p class="deleg__ask" :title="d.ask" data-test="card-delegation-ask">{{ first(d.ask) }}</p>
+      <p v-if="d.state === 'running'" class="deleg__doing" data-test="card-delegation-doing">
+        <span>{{ delegationDoing(d, tongue) }}</span>
+        <em v-if="delegationQuiet(d, now)" class="deleg__quiet" data-test="card-delegation-quiet"><UIcon name="i-lucide-hourglass" aria-hidden="true" />{{ t("card.delegations.quiet") }}</em>
+      </p>
+      <p v-else-if="delegationHint(d)" class="deleg__hint" :title="d.state === 'done' ? d.said : d.failure" data-test="card-delegation-hint">{{ delegationHint(d) }}</p>
       <p v-if="waits.get(d.key)" class="deleg__after">{{ waits.get(d.key) }}</p>
       <p v-else-if="delegationAfter(d, tongue)" class="deleg__after">{{ delegationAfter(d, tongue) }}</p>
     </article>

@@ -205,3 +205,12 @@ def test_453_a_delegation_that_went_from_the_block_is_not_read(world, card, monk
     seen = counting(world, monkeypatch)
     assert world.cards.delegations(str(card)).delegations == []
     assert seen == []
+
+
+def test_453_a_delegation_at_work_reads_its_stream_and_that_is_what_the_poll_is_declared_for(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect")
+    world.agent.call(told.run, "Read", "x")
+    with touching() as touched:
+        world.cards.delegations(str(card))
+    assert touched != []

@@ -10,6 +10,9 @@ const WORDS = { running: tk("card.delegations.state.running"), done: tk("card.de
 const HEADS = { running: tk("card.delegations.head.running"), done: tk("card.delegations.head.done"), failed: tk("card.delegations.head.failed") } as const;
 const ANNOUNCED = { running: tk("card.delegations.announce.running"), done: tk("card.delegations.announce.done"), failed: tk("card.delegations.announce.failed") } as const;
 const AFTER = { done: tk("card.delegations.after.done"), failed: tk("card.delegations.after.failed") } as const;
+const DOING = tk("card.delegations.doing");
+const DOING_LINE = tk("card.delegations.doingLine");
+const QUIET_MS = 60_000;
 const ICONS = { running: "i-lucide-loader-circle", done: "i-lucide-check", failed: "i-lucide-triangle-alert" } as const;
 
 /** The order they were given, a delegation of the second level right after the one that gave it (a third level, and any whose giver is gone, by its date). */
@@ -55,3 +58,18 @@ export const delegationAfter = (d: Delegation, { label }: Tongue): string => (d.
 
 /** What the live status says when it comes or changes state: « Clara Schumann travaille ». Never the time. */
 export const delegationAnnounce = (d: Delegation, { label }: Tongue): string => label(ANNOUNCED[d.state], { name: delegationName(d) });
+
+/** What a delegation at work is doing: « Travaille… » and its last step's line. */
+export const delegationDoing = (d: Delegation, { label }: Tongue): string => (d.step?.line ? label(DOING_LINE, { line: d.step.line }) : label(DOING));
+
+/** Nothing happened for a minute: the last step is that old. A step with no time (its harness dates nothing) says nothing, it is never made up. */
+export function delegationQuiet(d: Delegation, now: number): boolean {
+  const at = d.state === "running" && d.step?.at ? Date.parse(d.step.at) : NaN;
+  return !Number.isNaN(at) && now - at >= QUIET_MS;
+}
+
+/** The hint under a delegation that is over: its last word when it gave back, its error when it failed. */
+export function delegationHint(d: Delegation): string {
+  const text = d.state === "done" ? d.said : d.state === "failed" ? d.failure : "";
+  return text.split("\n").find((l) => l.trim())?.trim() ?? "";
+}
