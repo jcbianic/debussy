@@ -160,6 +160,25 @@ test("`z` on the page of a version of captures toggles the zone mode; no other v
   await image.unmount();
 });
 
+test("460:C1 `z` on the page of a prototype toggles the zone mode, unless its file was pruned away", async () => {
+  const file = DEMO.versions[0]!.deposits[0]!;
+  const proto = (pruned: boolean) => ({ ...DEMO, type: "proto", label: "Le prototype", form: "prototype", versions: [{ ...DEMO.versions[0]!, deposits: [{ ...file, id: 30, name: "maquette.html", pruned }] }] });
+  const act = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()["card.viewer.zone"]).at(-1);
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Preuves", types: [proto(false)] }] }));
+  const live = await mountComposable(() => useCardArtifactPage(ref("1"), ref("proto"), ref(1)));
+  await settle();
+  act()!();
+  assert.equal(live.result.zoning.value, true);
+  act()!();
+  assert.equal(live.result.zoning.value, false);
+  await live.unmount();
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Preuves", types: [proto(true)] }] }));
+  const gone = await mountComposable(() => useCardArtifactPage(ref("1"), ref("proto"), ref(1)));
+  await settle();
+  assert.equal(act(), undefined, "a pruned file is no frame to freeze");
+  await gone.unmount();
+});
+
 const REVISION = { against: 1, added: 1, removed: 0, rows: [{ kind: "ctx", old: 1, new: 1, text: "# Cadrage" }, { kind: "add", old: null, new: 2, text: "- deux" }] };
 
 test("415:C8 ?view=changes is the page's view while the source is not read, and stays once it brings a revision", async () => {

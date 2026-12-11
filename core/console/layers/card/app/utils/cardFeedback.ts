@@ -2,7 +2,7 @@
 // drawn on a capture. Tested by `pnpm test`.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
-import { type CardView, type CardShelf, type CardZone, type CardComment, type CardAwaited, type CardOption, cardArtifactPath, cardMainOption } from "./cards.ts";
+import { type CardView, type CardShelf, type CardZone, type CardFrame, type CardComment, type CardAwaited, type CardOption, cardArtifactPath, cardMainOption } from "./cards.ts";
 import { cardIsRecord } from "./cardDrafts.ts";
 import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
 import { cardSpanText } from "./cardReview.ts";
@@ -19,7 +19,7 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
   try {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
-    const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)));
+    const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)) && (c.frame == null || (c.zone != null && cardFrameValid(c.frame))));
     return kept.map(({ validated, excerpt, strike, ...c }: CardFeedbackItem & { validated?: boolean }) => {
       const whole: CardFeedbackItem = { ...c, ...(typeof excerpt === "string" && excerpt ? { excerpt } : {}), ...(strike === true ? { strike } : {}) };   // an excerpt that is no text, a strike that is not `true`, are dropped
       return validated && !whole.mark ? { ...whole, mark: "conform" as const } : whole;
@@ -28,6 +28,10 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
     return [];
   }
 }
+
+/** Whether a value is the size of a frame: two whole numbers of pixels, 1 to 10 000 (what the brick accepts). */
+const cardFrameValid = (frame: unknown): frame is CardFrame =>
+  cardIsRecord(frame) && [frame.w, frame.h].every((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10000);
 
 /** Whether a value is a zone: four numbers in 0..1 that stay in the image (what the brick accepts). */
 export function cardZoneValid(zone: unknown): zone is CardZone {
@@ -69,22 +73,22 @@ export function cardZoneZoom(zone: CardZone, zooms: readonly number[]): number {
   return [...zooms].reverse().find((z) => (w * z) / 100 <= 0.7) ?? zooms[0]!;
 }
 
-/** A zone as a person reads it, its side first: « après, zone 34–58 % × 12–20 % », or « avant, point 34 % × 12 % » (the brick's line says the same). */
-export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: Tongue): string {
+/** A zone as a person reads it, its side first: « après, zone 34–58 % × 12–20 % », or « avant, point 34 % × 12 % » (the brick's line says the same); on a prototype's frame, no side. */
+export function cardZoneText(zone: CardZone, side: "before" | "after" | undefined, { t }: Tongue): string {
   const pct = (v: number) => Math.round(v * 100);
   const where = zone.w === 0 && zone.h === 0
     ? t("card.zone.point", { x: pct(zone.x), y: pct(zone.y) })
     : t("card.zone.area", { x1: pct(zone.x), x2: pct(zone.x + zone.w), y1: pct(zone.y), y2: pct(zone.y + zone.h) });
-  return `${side === "before" ? t("card.zone.before") : t("card.zone.after")}, ${where}`;
+  return side ? `${side === "before" ? t("card.zone.before") : t("card.zone.after")}, ${where}` : where;   // a prototype's frame has no side
 }
 
 /** A zone of the capture shown: the artifact (the side's image) it is on, its number, its side, its state (`sent`, read from the journal; `pending`, in the buffer at `index`; `draft`, being written: the page's, never in `cardZones`), its place and its note. */
-export type CardZoneEntry = { artifact: number; n: number; side: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
-type ZoneShot = { id: number; side: string; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
+export type CardZoneEntry = { artifact: number; n: number; side?: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
+type ZoneShot = { id: number; side?: string; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
 /** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's. `shots` are the images
  *  shown (an artifact belongs to one version, so a zone of another one is never counted); each zone takes the side of its image. */
 export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeedbackItem[], type: string): CardZoneEntry[] {
-  const sideOf = (shot: ZoneShot): "before" | "after" => (shot.side === "before" ? "before" : "after");
+  const sideOf = (shot: ZoneShot): "before" | "after" | undefined => (shot.side === "before" ? "before" : shot.side ? "after" : undefined);   // only an image that has a side (a capture) gives one
   const sent = shots.flatMap((shot) => shot.comments.flatMap((c) => (c.zone ? [{ id: c.id, artifact: shot.id, side: sideOf(shot), zone: c.zone, text: c.text }] : []))).sort((a, b) => a.id - b.id);
   const waiting = pending.flatMap((item, index) => {
     const shot = item.zone && item.type === type ? shots.find((s) => s.id === item.artifact) : undefined;
@@ -111,9 +115,9 @@ export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strik
 export const CARD_FEEDBACK_KINDS = { comment: tk("card.feedback.kind.comment"), conform: tk("card.feedback.kind.conform"), adjust: tk("card.feedback.kind.adjust"), strike: tk("card.feedback.kind.strike") } as const;
 
 /** Where an item was made, in words: a zone's place, `L5` or `L5–7`, a box, else the whole artifact. */
-export function cardFeedbackWhere(item: Pick<CardFeedbackItem, "zone" | "side" | "line" | "end_line" | "box">, tongue: Tongue): string {
+export function cardFeedbackWhere(item: Pick<CardFeedbackItem, "zone" | "side" | "frame" | "line" | "end_line" | "box">, tongue: Tongue): string {
   const { t } = tongue;
-  if (item.zone) return cardZoneText(item.zone, item.side ?? "after", tongue);
+  if (item.zone) return [item.frame && t("card.zone.frame", item.frame), cardZoneText(item.zone, item.side, tongue)].filter(Boolean).join(", ");
   if (item.line) return t("card.feedback.atLine", { line: cardSpanText({ line: item.line, end_line: item.end_line }) });
   return item.box ? t("card.feedback.box", { box: item.box }) : t("card.feedback.whole");
 }

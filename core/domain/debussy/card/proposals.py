@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from debussy.artifact import Artifact, CommentView, Mark, ProposalView, versions
+from debussy.artifact import Artifact, CommentView, Mark, ProposalView, version_of, versions
 
 
 @dataclass(frozen=True)
@@ -39,8 +39,9 @@ def earlier(
 ) -> list[Earlier]:
     """The artifacts of `held` that stand in the versions before `artifact`'s (`artifact.versions`) with its type and its file name."""
     type = artifact.deposit.type
+    held = list(held)
     shelf = versions([a for a in held if a.deposit.type == type], seals).get(type, [])
-    mine = next((n for n, v in enumerate(shelf, 1) if any(a.place == artifact.place for a in v.artifacts)), 0)
+    mine = version_of(artifact, held, seals)
     return [
         Earlier(n, a, comments.get(a.place, ()))
         for n, v in enumerate(shelf[: max(mine - 1, 0)], 1)
@@ -53,8 +54,9 @@ def previous(artifact: Artifact, held: Iterable[Artifact], seals: Mapping[int, C
     """The artifact of version n-1 with `artifact`'s type and file name, and n-1, where `artifact` is in version n. None in a first version,
     or when version n-1 holds no file of that name (a renamed text is not compared: it is another text)."""
     type = artifact.deposit.type
+    held = list(held)
     shelf = versions([a for a in held if a.deposit.type == type], seals).get(type, [])
-    mine = next((n for n, v in enumerate(shelf, 1) if any(a.place == artifact.place for a in v.artifacts)), 0)
+    mine = version_of(artifact, held, seals)
     if mine < 2:
         return None
     return next(((mine - 1, a) for a in shelf[mine - 2].artifacts if a.name == artifact.name), None)

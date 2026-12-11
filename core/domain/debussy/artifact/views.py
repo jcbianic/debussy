@@ -63,7 +63,7 @@ Mark = Literal["conform", "adjust"]  # the Director's appreciation of a capture'
 
 
 class Zone(View):
-    """A place on a capture, in proportions of the original image (0 to 1, four decimals): `x`, `y` the top-left corner, `w`, `h` the
+    """A place on a capture or on the frame of a prototype, in proportions of the original image or of the frame as shown (0 to 1, four decimals): `x`, `y` the top-left corner, `w`, `h` the
     size, inside the image; `w = h = 0` is a point. The one definition and the one parser, of the request, the response and the journal's
     reading: it also reads the text form `x,y,w,h` (`text` writes it)."""
 

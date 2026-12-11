@@ -7,12 +7,13 @@
 import type { CardZone } from "../../utils/cards";
 import type { CardZoneEntry } from "../../utils/cardFeedback";
 const { t } = useI18n();
-const props = defineProps<{ side: "before" | "after"; active: boolean; zones: readonly CardZoneEntry[]; draft: { n: number; zone: CardZone; text: string } | null; hot: number | null; empty: boolean; flash?: number | null }>();
+const props = defineProps<{ side?: "before" | "after"; active: boolean; zones: readonly CardZoneEntry[]; draft: { n: number; zone: CardZone; text: string } | null; hot: number | null; empty: boolean; flash?: number | null }>();
 const emit = defineEmits<{ trace: [zone: CardZone]; open: [index: number]; hot: [n: number | null]; "update:text": [text: string]; commit: []; cancel: []; drop: [] }>();
 const layer = ref<HTMLElement | null>(null);
 type Point = { x: number; y: number };
 const tracing = ref<{ from: Point; to: Point; pointer: number } | null>(null);
-const sideWord = computed(() => (props.side === "before" ? t("card.zone.before") : t("card.zone.after")));
+const sideWord = computed(() => (props.side === "before" ? t("card.zone.before") : t("card.zone.after")));   // a prototype's frame has no side: the chip and the label do not say one
+const chip = (n: number) => (props.side ? t("card.zone.chip", { n, side: sideWord.value }) : t("card.zone.chipBare", { n }));
 const boxOf = () => layer.value!.getBoundingClientRect();
 function down(e: PointerEvent) {
   if (!props.active || (e.target as HTMLElement).closest(".zone, .zone-compose")) return;
@@ -31,7 +32,7 @@ function up(e: PointerEvent) {
 const shownTrace = computed(() => (tracing.value ? cardZoneOf(tracing.value.from, tracing.value.to, boxOf()) : null));
 const pct = (v: number) => `${+(v * 100).toFixed(2)}%`;
 const box = (z: CardZone) => ({ left: pct(z.x), top: pct(z.y), width: pct(z.w), height: pct(z.h) });
-const label = (z: { n: number; text: string }) => t("card.zone.label", { n: z.n, side: sideWord.value, text: z.text || t("card.zone.noText") });
+const label = (z: { n: number; text: string }) => (props.side ? t("card.zone.label", { n: z.n, side: sideWord.value, text: z.text || t("card.zone.noText") }) : t("card.zone.labelBare", { n: z.n, text: z.text || t("card.zone.noText") }));
 const place = computed(() => {
   const z = props.draft?.zone;
   if (!z) return { words: "", style: {} };
@@ -56,10 +57,11 @@ const place = computed(() => {
     <div v-if="draft" class="zone" data-state="draft" :data-point="(draft.zone.w === 0 && draft.zone.h === 0) || undefined" :style="box(draft.zone)" :aria-label="label({ n: draft.n, text: draft.text })" data-test="zone-draft"><span class="zone__n">{{ draft.n }}</span></div>
     <div v-if="shownTrace" class="zone" data-state="tracing" :data-point="(shownTrace.w === 0 && shownTrace.h === 0) || undefined" :style="box(shownTrace)" data-test="zone-tracing" />
     <div v-if="draft" class="zone-compose" :data-place="place.words" :style="place.style" data-test="zone-compose" @keydown.esc.stop="emit('cancel')">
-      <span class="zone-chip" data-test="zone-chip">{{ t("card.zone.chip", { n: draft.n, side: sideWord }) }}<button type="button" :aria-label="t('card.zone.chipDrop', { n: draft.n })" data-test="zone-drop" @click="emit('drop')"><UIcon name="i-lucide-x" class="icon-s" /></button></span>
+      <span class="zone-chip" data-test="zone-chip">{{ chip(draft.n) }}<button type="button" :aria-label="t('card.zone.chipDrop', { n: draft.n })" data-test="zone-drop" @click="emit('drop')"><UIcon name="i-lucide-x" class="icon-s" /></button></span>
       <BaseComposer :model-value="draft.text" surface="capture" :about="''" optional :placeholder="t('card.zone.placeholder')" :aria-label="t('card.zone.fieldLabel', { n: draft.n })" :label="t('card.zone.add')" icon="i-lucide-corner-down-left" data-test="zone-note" @update:model-value="emit('update:text', $event)" @submit="emit('commit')" />
       <p v-if="empty" class="zone-compose__empty" role="status" data-test="zone-empty">{{ t("card.zone.empty") }}</p>
       <p class="zone-compose__foot">{{ t("card.zone.keys") }}</p>
+      <p v-if="!side" class="zone-compose__foot" data-test="zone-frame-foot">{{ t("card.zone.frameFoot") }}</p>
     </div>
   </div>
 </template>

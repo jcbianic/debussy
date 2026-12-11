@@ -19,6 +19,7 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
     Step                           # a step of a walkthrough (a type its declarant marks `walkthrough`): a why, anchors that designate the diff, contexts; the deposit
                                    # reads its text with the grammar of `model.walkthrough` (its preamble too, kept and shown by `ArtifactView.preamble`) (refused `WALKTHROUGH` with its line) and `ArtifactView.steps` shows them
     revised(before, after, against)  # a text compared line by line with the version before it
+    version_of(artifact, held, seals)  # the rank of the version an artifact stands in (0: not held), by the same rule
     versions(held, seals)          # the versions of each type, closed where the owner's seals say: one rule for a page and a recap
     shelves(held, seals, declared) # the same by category and type, as the declared types order them
     ArtifactView.of(artifact, label, names, answers, comments); proofs(version, deposits)   # its views: what an owner shows
@@ -45,6 +46,7 @@ from debussy.artifact.model import (
     dag_states,
     link_kind,
     shelves,
+    version_of,
     versions,
 )
 from debussy.artifact.revision import revised
@@ -95,5 +97,6 @@ __all__ = [
     "proofs",
     "revised",
     "shelves",
+    "version_of",
     "versions",
 ]

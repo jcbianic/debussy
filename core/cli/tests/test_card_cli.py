@@ -1577,6 +1577,26 @@ def test_card_comment_takes_a_zone_and_refuses_a_malformed_one(world, tmp_path, 
     assert "--zone" in cli("card", "comment", "--help").output
 
 
+@pytest.mark.proves("460:C5")
+def test_card_comment_takes_a_zone_on_a_prototype_and_refuses_one_on_a_text(world, tmp_path, cli):
+    world.define(
+        "auto",
+        AUTO.replace(
+            '[[types.artifacts]]\nid = "demo"', '[[types.artifacts]]\nid = "proto"\nform = "prototype"\n[[types.artifacts]]\nid = "demo"'
+        ),
+    )
+    cli("card", "create", "--title", "T", "--board", "auto")
+    page, text = tmp_path / "maquette.html", tmp_path / "n.md"
+    page.write_text("<html><body>x</body></html>")
+    text.write_text("a\n")
+    cli("card", "artifact", "--id", "1", "--type", "proto", "--file", str(page))
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(text))
+    a = first(world) + 2
+    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.34,0.12,0.24,0.08", "Le", "bouton", "déborde.")
+    assert r.exit_code == 0 and "(v1), zone 34–58 %" in r.output  # noqa: RUF001
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a + 1), "--zone", "0.1,0.1,0.1,0.1", "x").exit_code == 2
+
+
 def test_card_branch_writes_the_line_and_prints_the_pair_its_source_and_what_is_missing(world, cli):
     world.define("ask", ASK)
     cli("card", "create", "--title", "T", "--board", "ask")

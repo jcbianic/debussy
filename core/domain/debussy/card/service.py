@@ -101,7 +101,7 @@ from typing import Any, Literal, Protocol, cast
 
 from debussy.agent import Assignments, AssignmentTell, AssignmentView, Conversation, OwnerWork, PostWork, Tuned, Tuning
 from debussy.agent import Relief as AgentRelief
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, revised, versions
+from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, revised, version_of, versions
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -1622,11 +1622,12 @@ class Cards:
                     partial(self._form, c),
                     names,
                     j.recalled(a, r.line, journal, held, words) if r.mark else None,
+                    lambda x: version_of(x, held.values(), j.seals(journal, words)),
                 )
             )
             said = made[-1].said
-            if a is not None and made[-1].on == "zone":  # the capture's path told beside the place
-                said += f"\n  capture : {self._artifacts.path(f'card:{c.id}', a)}"
+            if a is not None and made[-1].path_as:  # the file's path told beside the place, under its word
+                said += f"\n  {made[-1].path_as} : {self._artifacts.path(f'card:{c.id}', a)}"
             spoken.append(self._with_paths(c, said, names))
         return made, spoken
 

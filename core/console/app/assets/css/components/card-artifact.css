@@ -104,11 +104,15 @@
 .card-artifact__files { flex: 1 1 240px; min-width: 0; overflow-x: auto; }
 .card-artifact__aside { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: 100%; margin-left: auto; color: var(--sk-ink2); font-size: 12.5px; white-space: nowrap; }
 .card-artifact > .clamp { align-self: stretch; }
-.card-artifact > .viewer, .card-artifact > .card-file, .card-artifact > .card-doc, .card-artifact > .card-prototype { flex: 1; min-height: 0; }
+.card-artifact > .viewer, .card-artifact > .card-file, .card-artifact > .card-doc, .card-artifact > .card-prototype-stage { flex: 1; min-height: 0; }
 .card-artifact > .viewer > .card-file { flex: 1; min-height: 0; }
 .card-artifact .viewer__stage { flex: 1; max-height: none; min-height: 0; }
 .card-artifact .card-file video { flex: 1; min-height: 0; max-height: none; object-fit: contain; }
-.card-artifact > .card-prototype { height: auto; min-height: 480px; }
+/* A prototype's page (card 460): the stage is the bar, the scene (the frame, and over it the Zone layer in the mode) and the list. The scene is what the frame fills, down to its 480 px. */
+.card-prototype-stage { display: flex; flex-direction: column; gap: 8px; }
+.card-prototype-stage__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.card-prototype-stage__scene { position: relative; display: flex; flex: 1; min-height: 480px; }
+.card-prototype-stage__scene > .card-prototype { flex: 1; height: auto; min-height: 480px; }
 
 /* The author of a version, in the rail of its page, and the panel that talks to it. */
 .card-author { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }

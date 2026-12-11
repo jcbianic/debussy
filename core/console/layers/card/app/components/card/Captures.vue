@@ -141,38 +141,24 @@ const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.com
 const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).map((c) => c.id)));   // the mark that counts is the last one in the journal's order: the others are replaced
 
 // — Zones (ADR 0033, card 184): traced on an image in zone mode, noted beside it, put in the buffer with Enter, listed under the capture —
-type ZoneDraft = { artifact: number; version: number; side: "before" | "after"; quote: string; zone: CardZone; text: string; index?: number; was?: string };
-const zdraft = ref<ZoneDraft | null>(null);   // the zone being written; `index`: a zone of the buffer whose note is reopened
 const hot = ref<number | null>(null);
-const emptyHit = ref(false);
-const zoned = ref(0);   // the number of the zone just added, said until the next move
 const zoneable = computed(() => shown.value !== "sweep" && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
 const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
-/** What the images and the list draw: the zones as they stand, the draft among them under its own number (a reopened zone keeps its own). */
-const listed = computed<CardZoneEntry[]>(() => {
-  const d = zdraft.value;
-  if (!d) return entries.value;
-  const mine = (e: CardZoneEntry) => d.index !== undefined && e.index === d.index;
-  const draft = { artifact: d.artifact, side: d.side, state: "draft" as const, zone: d.zone, text: d.text };
-  return d.index === undefined ? [...entries.value, { ...draft, n: entries.value.length + 1 }] : entries.value.map((e) => (mine(e) ? { ...e, ...draft } : e));
+const zd = cardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
+  entries: () => entries.value, pending: () => props.pending,
+  buffer: (item) => emit("buffer", item), amend: (index, text) => emit("amend", index, text), added: () => { just.value = null; },
 });
-const draftOf = (artifact?: number) => { const e = listed.value.find((z) => z.state === "draft" && z.artifact === artifact); return e && zdraft.value ? { n: e.n, zone: e.zone, text: e.text } : null; };
-const zonesOn = (artifact?: number) => listed.value.filter((z) => z.artifact === artifact && z.state !== "draft");
+const { listed, emptyHit, zoned, draftOf, zonesOn } = zd;
+const { settle: settleZone, commit: commitZone, drop: dropZone } = zd;
 function trace(pane: (typeof panes.value)[number], zone: CardZone) {
   if (!pane.shot) return;
-  settleZone();
-  emptyHit.value = false;
   const p = proof.value!;
-  zdraft.value = { artifact: pane.shot.id, version: pane.version, side: pane.shot.side === "before" ? "before" : "after", quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, zone, text: "" };
+  zd.trace({ artifact: pane.shot.id, type: props.shelf.type, version: pane.version, side: pane.shot.side === "before" ? "before" : "after", quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}` }, zone);
 }
 function reopen(index: number) {
   const item = props.pending[index];
-  const pane = item?.zone && panes.value.find((p) => p.shot?.id === item.artifact);
-  if (!item?.zone || !pane?.shot) return;
-  settleZone();
-  emptyHit.value = false;
-  zdraft.value = { artifact: item.artifact, version: item.version, side: pane.shot.side === "before" ? "before" : "after", quote: item.quote ?? "", zone: item.zone, text: item.text, index, was: item.text };
+  if (item?.zone && panes.value.some((p) => p.shot?.id === item.artifact)) zd.reopen(index);
 }
 // — Thumbnails (B3): a click opens the capture on the zone: its step, side by side, the zoom that gives it about 70 % of the stage, the stage scrolled to centre it, the zone blinking —
 const flash = ref<number | null>(null);
@@ -203,25 +189,6 @@ async function show(zone: CardZone, find: (e: CardZoneEntry) => boolean, at?: nu
 }
 const showEntry = (e: CardZoneEntry) => show(e.zone, (x) => x.n === e.n && x.state === e.state);
 const showSeen = (index: number) => { const z = seenZones.value.find((x) => x.index === index); if (z) void show(z.zone, (e) => e.index === index && e.state === "pending", z.pos); };
-/** The note written goes to the buffer (a reopened zone is amended); an empty one says to write first. */
-function commitZone() {
-  const d = zdraft.value;
-  if (!d) return;
-  const text = d.text.trim();
-  if (!text) { emptyHit.value = true; return; }
-  const n = listed.value.find((z) => z.state === "draft")?.n ?? 0;
-  zdraft.value = null;
-  if (d.index !== undefined) { if (text !== d.was) emit("amend", d.index, text); }
-  else emit("buffer", { artifact: d.artifact, type: props.shelf.type, version: d.version, quote: d.quote, side: d.side, text, zone: d.zone });
-  just.value = null;
-  zoned.value = n;
-}
-/** Leaving the capture, or the mode: a written draft goes to the buffer, an empty one is dropped. */
-function settleZone() {
-  if (zdraft.value?.text.trim()) commitZone();
-  else zdraft.value = null;
-}
-const dropZone = () => { zdraft.value = null; emptyHit.value = false; };
 watch([zoneOn, shown, version, against, side], settleZone);
 </script>
 
@@ -290,7 +257,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
               <img :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
               <CardCaptureZones
                 :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit" :flash="flash"
-                @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="(text) => { if (zdraft) zdraft.text = text; emptyHit = false; }" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
+                @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="zd.write" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
               />
             </div>
             <BaseEmpty v-else>{{ t("card.captures.notDeposited") }}</BaseEmpty>

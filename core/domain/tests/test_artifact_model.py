@@ -14,6 +14,7 @@ from debussy.artifact import (
     applicable,
     link_kind,
     shelves,
+    version_of,
     versions,
 )
 from debussy.artifact.model import (  # the forms' rules, behind `Artifacts.prepare`
@@ -161,6 +162,13 @@ def shape(found):
 def test_a_version_is_one_token_and_a_seal_closes_it():
     found = versions([held(2, token="a"), held(3, token="a"), held(5, token="b"), held(7, token="b")], {6: ("shots",)})
     assert shape(found) == {"shots": [([2, 3], 0), ([5], 6), ([7], 0)]}
+
+
+def test_the_version_of_an_artifact_is_its_rank_in_its_type_and_zero_when_absent():  # 460
+    one, two = held(2, token="a"), held(5, token="b")
+    assert version_of(one, [one, two], {4: ("shots",)}) == 1
+    assert version_of(two, [one, two], {4: ("shots",)}) == 2
+    assert version_of(held(9, token="c"), [one, two], {4: ("shots",)}) == 0
 
 
 def test_captures_at_one_commit_are_one_version_whatever_their_tokens():

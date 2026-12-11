@@ -5099,6 +5099,76 @@ test("what a prototype proposes is written only when the Director sends it: a ch
   errors.splice(before).forEach((e) => assert.match(e, /status of 4\d\d/));   // the core's refusal, which the browser said
 });
 
+test("460:C1 C2 C3 C4 C6 a zone on a prototype: Zone mode freezes the frame without loading it again, the zone is listed, sent with the frame's size, and belongs to its version", EACH, async () => {
+  const id = await prototypeCard("Un prototype à zoner");
+  const say = (m) => `parent.postMessage(${JSON.stringify(m)}, "*")`;
+  const deposit = (name, label) => {
+    const file = join(tmp, name);
+    writeFileSync(file, `<!doctype html><meta charset="utf-8"><body><button id="go" style="margin:40px;padding:20px" onclick='n.textContent = ++clicks; ${say({ type: "note", text: label })}'>go</button><p>clics : <b id="n">0</b></p><script>var clicks = 0, n = document.getElementById("n");</script>`);
+    assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "maquette", "--file", file).status, 0);
+  };
+  deposit("zone-a.html", "Un clic");   // the helper deposited a first page (the snoop): this one is the version 2
+  const url = (n) => `${BASE}/boards/proto/cards/${id}/artifacts/maquette/${n}`;
+  await page.goto(url(2));
+  await page.locator("[data-test=prototype-stage]").waitFor();
+  await hydrated();
+  const frame = page.frameLocator("[data-test=card-prototype]");
+  const proposal = page.locator("[data-test=card-prototype-proposal]");
+  const clicks = async () => Number(await frame.locator("#n").innerText());
+  await frame.locator("#go").click();
+  await proposal.waitFor();
+  await page.click("[data-test=card-prototype-ignore]");
+  await proposal.waitFor({ state: "detached" });
+  assert.equal(await clicks(), 1);
+  // C1: in Zone mode (`z`, the focus on the page) a click where the button is proposes nothing.
+  await page.click(".card-prototype-stage__bar");
+  await page.keyboard.press("z");
+  await page.locator("[data-test=zone-layer]").waitFor();
+  const button = await frame.locator("#go").boundingBox();
+  await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+  await page.waitForTimeout(300);
+  assert.equal(await proposal.count(), 0, "the frame is frozen: the click did not reach its button");
+  assert.equal(await clicks(), 1);
+  // C2: a drag, a note, Enter: one zone in the list, in the buffer, with a pencil and a bin.
+  const size = await page.locator("[data-test=card-prototype]").boundingBox();   // the frame as shown when the zone is traced: the page's layout may move after it (the review bar)
+  const layer = await page.locator("[data-test=zone-layer]").boundingBox();
+  await page.mouse.move(layer.x + layer.width * 0.1, layer.y + layer.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(layer.x + layer.width * 0.4, layer.y + layer.height * 0.5, { steps: 5 });
+  await page.mouse.up();
+  await page.fill("[data-test=zone-note]", "Ce bouton est trop petit.");
+  await page.keyboard.press("Enter");
+  await page.locator("[data-test=zone][data-state=pending]").waitFor();
+  assert.match(await page.locator("[data-test=zone-list-title]").innerText(), /Zones de ce prototype · 1/);
+  assert.match(await page.locator("[data-test=zone-row]").innerText(), /dans le tampon/);
+  assert.equal(await page.locator("[data-test=zone-row] [data-test=zone-edit]").count(), 1);
+  assert.equal(await page.locator("[data-test=zone-row] [data-test=zone-discard]").count(), 1);
+  // C3: `z` again gives the frame back, as it was (the counter would be 1 if it were loaded again); the zones leave the frame, the list stays.
+  await page.keyboard.press("z");
+  await page.locator("[data-test=zone-layer]").waitFor({ state: "detached" });
+  assert.equal(await page.locator("[data-test=zone]").count(), 0);
+  assert.equal(await page.locator("[data-test=zone-row]").count(), 1);
+  await frame.locator("#go").click();
+  await proposal.waitFor();
+  await page.click("[data-test=card-prototype-ignore]");
+  assert.equal(await clicks(), 2, "the frame was not loaded again by the mode");
+  // C4: sent with the review, the zone is a line of the journal with the version, the frame's size, the zone and the note.
+  await page.click(".page-head [data-test=review-finish]");
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=zone-row][data-state=sent]").waitFor();
+  const shown = debussy("card", "show", "--id", String(id));
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.match(shown.stdout, new RegExp(`\\(v2\\), cadre ${Math.round(size.width)} × ${Math.round(size.height)} px, zone \\d+–\\d+ % × \\d+–\\d+ % : Ce bouton est trop petit\\.`));
+  // C6: a version deposited after starts with no zone; the version it was traced on keeps it.
+  deposit("zone-b.html", "Deux clics");
+  await page.goto(url(3));
+  await page.locator("[data-test=prototype-stage]").waitFor();
+  assert.match(await page.locator("[data-test=zone-list-none]").innerText(), /Aucune zone/);
+  await page.goto(url(2));
+  await page.locator("[data-test=zone-row][data-state=sent]").waitFor();
+  assert.equal(await page.locator("[data-test=zone-row]").count(), 1);
+});
+
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
 const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
 

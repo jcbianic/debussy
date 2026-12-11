@@ -7,6 +7,8 @@ de l'artefact de type capture, pas ce qu'il doit faire », puis, devant la gramm
 écrans de consultation dans la console ». Amende l'ADR 0022 (une forme de plus) et l'ADR 0025 (un genre de ligne du core de plus, comme
 `reply`). **Amendé** (carte 34) : D2, D3 et D4 ci-dessous — la version est un commit, la clé, la description et le côté sont obligatoires, le
 board déclare les axes, le manifeste n'a plus de plan de preuves. **Amendé** (carte 79) : D6 — la superposition sort, le balayage devient un rideau saisi et glissé sur l'image, le plein écran entre. **Amendé** (carte 126) : D5, partie console — un seul tampon de retours par carte (lignes d'un fichier, captures, boîtes d'un DAG), gardé dans `sessionStorage`, envoyé d'un coup par un seul `POST /cards/{id}/comments` ; le domaine ne change pas. **Amendé** (carte 126, T3) : D5, partie domaine — `line` 0 sans boîte vaut l'artefact entier, pour toute forme sauf le questionnaire (`COMMENT_FORM`) : un texte, jamais de verdict, qui reste celui d'une capture ; le journal écrit `nom : commentaire` (`data.comment`), le message cite le nom et, pour un lien, son adresse. **Amendé** (carte 164, T3) : D5, partie console — les configs se parcourent une à une (`cardCaptureSteps`), puis une étape « Tout vu » ; une barre de progression est collée au bas de la visionneuse. **Amendé** (carte 184, A) : D5 console et D6 — un seul navigateur, la barre du pied, avec sa liste des clés (`CardCaptureKeys`) et ⇧← ⇧→ qui sautent de clé en clé ; au-dessus de l'image, une seule ligne, celle de la clé et de ses configs ; plus de pastilles de clés ni de « autres configs », plus de ligne « Config n / N » (la barre la dit). Le domaine ne change pas. **Amendé** (carte 184, B) : D5, partie domaine — une zone d'une capture (`Comment.zone`), et l'option écartée « annoter une zone » levée. **Amendé** (carte 184, B2) : D5, partie console — le mode Zone, les quatre états d'une zone sur l'image, et seules les appréciations qui font avancer.
+**Amendé** (carte 460) : D5, parties domaine et console — une zone se pose aussi sur un prototype (ADR 0045), en proportions du cadre
+tel qu'il était affiché, avec sa taille en pixels ; les captures ne changent pas.
 
 ## Le contexte
 
@@ -105,6 +107,28 @@ dessiné dans la boîte de l'image. Elle paraît dans la liste des zones et dans
 vignette (ou sur le numéro de la liste) ouvre la capture sur la zone : son étape, le côte à côte, le palier de zoom qui lui donne environ 70 % de la scène
 (`cardZoneZoom(zone, VIEWER_ZOOMS)`), la scène défilée pour la centrer, la zone clignotant trois fois ; rien n'est mis au tampon. `BaseViewer` expose son zoom en
 `v-model:zoom`, local quand personne ne le lie.
+
+*(Amendement, carte 460 : D5, domaine.)* **Une zone sur un prototype.** Une zone se pose sur une capture **ou sur un prototype** ;
+sur tout autre artefact, elle reste refusée (`COMMENT_FORM`). Sur un prototype, `Zone` garde sa forme et ses règles, mais ses
+proportions sont celles du **cadre tel qu'il était affiché**, pas celles d'une image : le cadre est vivant et sans origine (ADR 0045
+D3-D4), et personne n'en lit le défilement ni l'état. Le commentaire porte donc en plus la **taille du cadre**, quand elle est connue :
+`Comment.frame = {w, h}`, des pixels CSS entiers de 1 à 10 000, défini une fois à côté de `Comment`. Elle ne va qu'avec une zone
+(`COMMENT`) et que sur un prototype (`COMMENT_FORM` sur une capture, dont la zone est en proportions de l'image). Elle est
+facultative : une session qui pose une zone par la CLI n'a pas de cadre affiché (`--zone` seul ; `--batch` la porte). Le stockage
+reste une ligne `comment` : `data = { artifact, zone, frame: "960x480", comment }`. Son texte se lit seul :
+`maquette.html (v2), cadre 960 × 480 px, zone 34–58 % × 12–20 % : note` (ou `point 34 % × 12 %` ; sans taille, le cadre n'est pas
+dit). Le **nom** est celui du dépôt, et la **version** son rang dans `versions` (`version_of`) : rien n'est déclaré. Le handler
+reçoit la ligne entre « » et, dessous, `prototype : <chemin du fichier>`. Il ne reçoit ni image ni commande, et une zone seule
+n'ajoute pas la note « à ajuster ». Une zone appartient au dépôt sur lequel elle est tracée : une version nouvelle repart sans zones,
+une ancienne garde les siennes. Une zone de prototype n'a jamais d'appréciation, ni de vignette, ni d'« ouvrir sur la zone » : il n'y
+a pas d'image à recadrer, et la page ne fait pas défiler le cadre. `debussy card comment --zone X,Y,W,H` sur un prototype. *(Console.)* Le mode Zone (bouton **Zone**, `z`) s'ouvre aussi sur la page d'un prototype (`CardPrototypeStage`). Un calque couvre
+le cadre et prend le pointeur ; le cadre est `inert` (ADR 0045 D10). La taille est celle de la boîte du cadre au moment du tracé,
+mesurée par la page. Les zones ne sont dessinées sur le cadre qu'en mode Zone, parce qu'hors de ce mode le cadre a pu bouger et
+qu'une zone dessinée par-dessus tromperait. La liste « Zones de ce prototype · n » reste toujours visible. Les règles sont celles
+d'une capture, écrites une fois (`cardZoneDraft`) : un point sous 6 px, Entrée, Échap, une note vide non ajoutée, une zone du
+tampon qu'un clic rouvre, et un brouillon écrit qui part au tampon quand on quitte la page ou le mode. Le pied de la note rappelle
+« zone du cadre tel qu'affiché : dites ce qui est ouvert ou défilé ». L'onglet de la carte n'a pas de mode Zone, pas plus que pour
+les captures.
 
 ## Options écartées
 
