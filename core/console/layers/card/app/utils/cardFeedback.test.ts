@@ -313,3 +313,8 @@ test("a buffer read back keeps a frame of two whole sizes and drops an item whos
   assert.deepEqual(kept.map((i) => i.text), ["ok"]);
   assert.deepEqual(kept[0]?.frame, { w: 960, h: 480 });
 });
+
+test("a buffer read back drops a frame that has no zone, which the brick would refuse as a whole batch", () => {
+  const item = { artifact: 5, type: "proto", version: 1, text: "sans zone", frame: { w: 960, h: 480 } };
+  assert.deepEqual(cardFeedbackRead(JSON.stringify([item, { ...item, text: "avec", zone: PROTO_ZONE }])).map((i) => i.text), ["avec"]);
+});
