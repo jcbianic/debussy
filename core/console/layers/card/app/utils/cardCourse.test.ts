@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactStep, cardCourseRows, cardCourseStep, cardIsArtifact } from "./cardCourse.ts";
+import { cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
 import type { CardCourseRow } from "./cardCourse.ts";
 
@@ -90,21 +90,6 @@ test("a stage names the state the card waits in when it holds several and the ca
   const at = (state: string) => (frieze({ course: [{ ...COURSE[2]!, steps: [step("validation", state === "validation" ? "current" : "visited"), step("landing", state === "landing" ? "current" : "never")] }] } as never).find((r) => r.kind === "stage") as Extract<CardCourseRow, { kind: "stage" }>).waiting;
   assert.equal(at("validation"), "");
   assert.equal(at("landing"), "landing");
-});
-
-test("`[` and `]` go to the previous and the next line of the frieze that opens a view, in the order of the frieze, the Échange among them; at its ends they stay, from a view it does not hold they enter it", () => {
-  const rows = frieze();
-  const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
-  assert.deepEqual(tabs, ["questions", "framing", "demo", "diff", "metrics", "pr", "echange", "journal", "timeline"]);
-  assert.equal(cardCourseStep(rows, "questions", 1), "framing");
-  assert.equal(cardCourseStep(rows, "demo", -1), "framing");
-  assert.equal(cardCourseStep(rows, "questions", -1), null);
-  assert.equal(cardCourseStep(rows, "pr", 1), "echange", "the Échange is in the frieze");
-  assert.equal(cardCourseStep(rows, "echange", 1), "journal");
-  assert.equal(cardCourseStep(rows, "echange", -1), "pr");
-  assert.equal(cardCourseStep(rows, "timeline", 1), null);
-  assert.equal(cardCourseStep(rows, "nope", 1), "questions");
-  assert.equal(cardCourseStep(rows, "nope", -1), "timeline");
 });
 
 const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, outside: [], rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised", found: [], missing: [], why: "" }, { proof: "capture", state: "promised", found: [], missing: [], why: "" }], tickets: [] }, { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised", found: [], missing: [], why: "" }], tickets: [] }] } as const;

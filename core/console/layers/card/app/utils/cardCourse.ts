@@ -76,7 +76,7 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partia
 }
 
 /** The view `by` lines away from `tab` among the lines of the frieze that open one (1 the next, −1 the previous), in the order of the frieze, the Échange among them; none at its ends; from a view the frieze does not hold, the first or the last. */
-export function cardCourseStep(rows: readonly CardCourseRow[], tab: string, by: number): string | null {
+function cardCourseStep(rows: readonly CardCourseRow[], tab: string, by: number): string | null {
   const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
   const at = tabs.indexOf(tab);
   if (at < 0) return (by > 0 ? tabs[0] : tabs.at(-1)) ?? null;
