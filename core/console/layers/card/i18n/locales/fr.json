@@ -858,6 +858,18 @@
       "waitingTitle": "Zones en attente · {n}",
       "key": "z"
     },
+    "bar": {
+      "label": "Les artefacts de la carte",
+      "awaits": "Attend ta réponse",
+      "prev": "Artefact précédent",
+      "next": "Artefact suivant",
+      "position": "Place de l'artefact ouvert",
+      "review": "Revue",
+      "reviewCount": "Revue {n}",
+      "reviewTitle": "Ouvrir la revue",
+      "unfold": "Déplier",
+      "unfoldTitle": "Déplier le parcours et le rail (f)"
+    },
     "dash": {
       "course": "Parcours",
       "description": "Description",

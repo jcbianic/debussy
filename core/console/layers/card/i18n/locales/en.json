@@ -858,6 +858,18 @@
       "waitingTitle": "Zones waiting · {n}",
       "key": "z"
     },
+    "bar": {
+      "label": "The card's artifacts",
+      "awaits": "Awaits your answer",
+      "prev": "Previous artifact",
+      "next": "Next artifact",
+      "position": "Place of the open artifact",
+      "review": "Review",
+      "reviewCount": "Review {n}",
+      "reviewTitle": "Open the review",
+      "unfold": "Unfold",
+      "unfoldTitle": "Unfold the course and the rail (f)"
+    },
     "dash": {
       "course": "Course",
       "description": "Description",
