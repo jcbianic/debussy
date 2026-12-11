@@ -141,7 +141,8 @@ l'instance, à lire par l'agent steward avant et après la montée (`Runtime.not
   nightly publiée après une stable porte le numéro de celle-ci : la clé de la nightly qui a cassé (`0.2.0-nightly.20`) classerait la note sous la
   `0.2.0` stable, qui ne l'a pas, et la lui cacherait. Le coût est accepté : un saut d'une nightly à la suivante peut ne pas voir la note, et une
   instance déjà migrée peut la recevoir en trop, sans effet.
-- **Un `--to` au-dessus de la version qui tourne** rend les notes que le paquet connaît, et le dit sur stderr : celles d'une version qu'on n'a pas
-  prise ne sont pas lisibles ici (leur lecture au tag du dépôt amont est une suite).
+- **Un `--to` au-dessus de la version qui tourne** se lit dans le `notes.toml` du tag `v<to>` du dépôt amont, par le module Git (une copie
+  partielle gardée sous le runtime, un blob, 30 s au plus par appel). Si l'amont ne répond pas, la commande rend les notes que le paquet connaît
+  et dit sur stderr ce qui manque (`partial`), avec le code 0.
 - **La règle** (AGENTS.md) : une pull request qui fait refuser ce qu'une version publiée lisait écrit sa note, et son refus renvoie à
   `debussy update notes`.

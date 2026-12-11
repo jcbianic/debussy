@@ -394,6 +394,9 @@ def test_the_command_guard_bites():
 # and refusals): the console shows those refusals too, where no option means anything. The options are read from the CLI's own apps.
 # What a brick names today is listed below, with why: the list only shrinks.
 NAMED_ABOVE = {
+    # The refusal of a `[persona]` block cites `debussy update notes --from 0.2.0`, the command that gives the note (card 455): without `--from`
+    # the range starts at the running version and is empty. The agent's file is read by the Agent brick, which words its refusal.
+    ("domain/debussy/agent/identity.py", "--from"),
     # The refusals of a journal line (`INVALID TO`) are Card's words, still written by the module Cycle (ADR 0065, D10), and the
     # Director reads them in the console: they cannot name a card command less than they name its option.
     ("domain/debussy/cycle/judge.py", "--to"),
@@ -835,7 +838,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_stack.py": 1210,
     "cli/tests/test_timing_cli.py": 220,
     "cli/tests/test_update_installed.py": 243,
-    "cli/tests/test_update_notes_cli.py": 50,  # card 455: `debussy update notes`, and the end of `update apply` (the hint only when something moved)
+    "cli/tests/test_update_notes_cli.py": 25,  # card 455: `debussy update notes`, and the end of `update apply` (the hint only when something moved)
     "gateway/tests/gateway_harness.py": 118,
     "gateway/tests/test_account_gateway.py": 108,
     "gateway/tests/test_account_vibe_gateway.py": 59,

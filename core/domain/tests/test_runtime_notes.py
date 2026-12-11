@@ -146,3 +146,15 @@ def test_a_tag_that_cannot_be_read_leaves_the_package_s_notes_and_says_it(world,
     view = wired(world, tmp_path, at=at).notes("0.1.0", "0.4.0")
     assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]  # what the package knows
     assert "0.4.0" in view.partial and "injoignable" in view.partial
+
+
+def test_the_command_a_refused_persona_cites_gives_the_note_of_card_318(world, tmp_path):
+    from debussy.agent import parse_agent
+
+    with pytest.raises(DomainError) as e:
+        parse_agent("lead", {"persona": {"name": "Ravel"}}, "agents/lead.toml")
+    refusal = e.value.why
+    cited = re.search(r"`debussy update notes --from (\S+)`", refusal)
+    assert cited, refusal  # without --from the range starts at the running version and is empty once the instance is up to date
+    here = runtime.wire(world.ledger, Settings(home=None, runtime=tmp_path / "state"), tags=lambda url: [], running="0.3.0-nightly.1")
+    assert "[persona]" in "".join(n.text for n in here.notes(cited.group(1)).notes)

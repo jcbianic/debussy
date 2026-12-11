@@ -926,7 +926,7 @@ def test_a_file_is_read_at_a_tag_of_a_remote_through_a_cached_partial_copy(tmp_p
     assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"  # the copy kept answers again
 
 
-def test_a_file_at_a_tag_is_none_for_an_unknown_tag_over_its_limit_and_not_found_for_a_dead_url(tmp_path):
+def test_a_file_at_a_tag_is_not_found_for_an_unknown_tag_or_a_dead_url_and_too_big_over_its_limit(tmp_path):
     url, cache = a_tagged_remote(tmp_path), tmp_path / "cache"
     with pytest.raises(DomainError) as e:
         file_at_tag(url, "v9", "notes.toml", cache, 1000)

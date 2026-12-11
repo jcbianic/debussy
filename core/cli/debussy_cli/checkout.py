@@ -4,7 +4,8 @@
                            answers the same (`GET /instance/update`)
     debussy update notes [--from V] [--to V] [--json]
                            what the versions in `V < v <= --to` ask of the instance, from the notes the package ships (card 455,
-                           `debussy.runtime.notes`); a `--to` above the running version is not readable yet, and stderr says so
+                           `debussy.runtime.notes`); a `--to` above the running version is read in the file at its tag of the upstream
+                           (the module Git); when that does not answer, the package's notes are given and stderr says what is missing
     debussy update apply [--version V]
                            the instance's pin moved to `--version` of its channel (default: the newest), the ledger copied first
                            (ADR 0064 D4, D6), the Python packages synced. REFUSED (FROM_CHECKOUT, exit 3, nothing run) from a
