@@ -147,6 +147,8 @@ test("459 the rail shows the section a page asks for by its name: in the popover
   assert.equal(b!.open.value, true);
   assert.equal(rail.show("test-b", { narrow: true, folded: false }), "panel");
   assert.equal(rail.show("nope", { narrow: false, folded: true }), "none");
+  assert.equal(rail.show("test-a", { narrow: true, folded: true }), "panel", "narrow wins over a folded column");
+  assert.equal(rail.peek.value, a, "the panel is the layout's: the popover is not touched");
   assert.equal(rail.peek.value, a);
 });
 

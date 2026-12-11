@@ -34,7 +34,7 @@ export function provideRailSections() {
 
 /** How the rail answers a page's request to show one of its sections: `panel` (under 1100 px: the panel opens on it), `peek` (a folded column: the popover), `open` (an unfolded column: the section itself), `none` (it holds no such section). The page asks, the rail decides. */
 export type RailShow = "panel" | "peek" | "open" | "none";
-export const railShow = (state: { narrow: boolean; folded: boolean }, found: boolean): RailShow => (!found ? "none" : state.narrow ? "panel" : state.folded ? "peek" : "open");
+const railShow = (state: { narrow: boolean; folded: boolean }, found: boolean): RailShow => (!found ? "none" : state.narrow ? "panel" : state.folded ? "peek" : "open");
 
 /** For a section: inside a rail, it declares itself to it while it is mounted and learns whether it is in the popover (then its body goes to `into`); elsewhere, nothing (null). */
 export function useRailSection(section: RailSection): { peeked: ComputedRef<boolean>; into: ComputedRef<HTMLElement | null> } | null {
