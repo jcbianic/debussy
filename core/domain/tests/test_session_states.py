@@ -198,3 +198,18 @@ def test_a_pass_that_changes_nothing_writes_nothing(world):
         assert writes() == []
     finally:
         full.close()
+
+
+def test_a_state_carries_the_dates_of_its_last_run(world):
+    world.at = "2026-11-08T10:00:00Z"
+    told = world.sessions.tell(Tell(name="s", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
+    running = world.sessions.states([told.session])[told.session]
+    assert (running.run_started_at, running.run_ended_at) == ("2026-11-08T10:00:00Z", None)
+    world.at = "2026-11-08T10:05:00Z"
+    world.agent.finish(told.run)
+    world.sessions.sweep()
+    again = world.sessions.tell(Tell(name="s", text="encore"), DIRECTOR)
+    world.agent.finish(again.run)
+    world.sessions.sweep()
+    got = world.sessions.states([told.session])[told.session]
+    assert (got.run_started_at, got.run_ended_at) == ("2026-11-08T10:05:00Z", "2026-11-08T10:05:00Z")
