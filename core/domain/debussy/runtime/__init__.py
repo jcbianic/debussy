@@ -40,7 +40,7 @@ from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.lock import locked
-from debussy.runtime.notes import UpdateNotes, shipped_text
+from debussy.runtime.notes import UpdateNotes, shipped_text, tag_reader
 from debussy.runtime.service import Restart, Runtime
 from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
@@ -58,11 +58,13 @@ def wire(
     clock: Callable[[], str] = now,
     running: str = "",
     notes: Callable[[], str] = shipped_text,
+    notes_at: Callable[[str], str] | None = None,
 ) -> Runtime:
     """The runtime on the ledger and the settings: the instance's channel, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests), the cycle's files in the runtime's folder. `running`: the version updates are counted from
     (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `notes`: the text of the
-    notes file (`notes.toml` of the package here, any text in the tests)."""
+    notes file (`notes.toml` of the package here, any text in the tests); `notes_at(version)`: the same file at the tag of a version above the
+    one that runs (the upstream's, through the module Git, here; None in the tests that read none)."""
     channel = settings.instance.channel if settings.instance else "stable"
     updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
@@ -76,6 +78,11 @@ def wire(
         backups=settings.runtime / "backups",
         clock=clock,
         notes=notes,
+        notes_at=notes_at
+        if notes_at is not None
+        else tag_reader(upstream(settings), settings.runtime / "notes-cache")
+        if tags is remote_tags
+        else None,
         running=running or debussy_version(),
     )
 

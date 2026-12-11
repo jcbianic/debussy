@@ -17,9 +17,12 @@ release of the repository carries them). The file is cumulative: the one of a ve
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Callable
 from importlib import resources
+from pathlib import Path
 
-from debussy.kernel.errors import invalid
+from debussy.git import file_at_tag
+from debussy.kernel.errors import invalid, not_found
 from debussy.kernel.instance import tagged
 from debussy.kernel.views import View
 from debussy.runtime.update import key
@@ -62,3 +65,20 @@ def select(notes: list[Note], since: str, until: str) -> list[Note]:
     if key(since) > key(until):
         raise invalid("BAD_VERSION", f"de {since} à {until} : la version de départ est au-dessus de celle d'arrivée")
     return [n for n in notes if key(since) < key(n.version) <= key(until)]
+
+
+FILE = "core/domain/debussy/runtime/notes.toml"  # where the upstream's repository keeps the file
+LIMIT = 1_000_000  # bytes: a notes file is text, never a megabyte
+
+
+def tag_reader(url: str, cache: Path) -> Callable[[str], str]:
+    """`read(version)`: the text of the notes file at the tag `v<version>` of the repository at `url` (the module Git, a partial copy in
+    `cache`); NOT_FOUND (UPSTREAM) when the remote does not answer or that tag holds no such file."""
+
+    def read(v: str) -> str:
+        found = file_at_tag(url, f"v{v}", FILE, cache, LIMIT)
+        if found is None:
+            raise not_found("UPSTREAM", f"{url}: le tag v{v} ne porte pas {FILE}")
+        return found.decode("utf-8")
+
+    return read

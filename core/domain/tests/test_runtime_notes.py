@@ -8,7 +8,7 @@ from importlib import resources
 import pytest
 
 from debussy import runtime
-from debussy.kernel.errors import DomainError
+from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.settings import Settings
 from debussy.runtime.update import key
 
@@ -30,9 +30,9 @@ text = "geste deux"
 """
 
 
-def wired(world, tmp_path, text=FILE, running="0.2.0", published=("0.3.0-nightly.1",)):
+def wired(world, tmp_path, text=FILE, running="0.2.0", published=("0.3.0-nightly.1",), at=None):
     s = Settings(home=None, runtime=tmp_path / "state")
-    return runtime.wire(world.ledger, s, tags=lambda url: list(published), running=running, notes=lambda: text)
+    return runtime.wire(world.ledger, s, tags=lambda url: list(published), running=running, notes=lambda: text, notes_at=at)
 
 
 def versions(view):
@@ -112,3 +112,37 @@ def test_a_note_whose_version_is_no_version_is_refused_when_the_file_is_read(wor
     with pytest.raises(DomainError) as e:
         wired(world, tmp_path, '[[note]]\nversion = "0.3.0 nightly"\ntitle = "t"\ntext = "x"\n').notes("0.1.0", "0.2.0")
     assert e.value.code == "BAD_VERSION"
+
+
+AT_TAG = (
+    FILE
+    + """
+[[note]]
+version = "0.4.0"
+title = "quatre"
+text = "geste quatre"
+"""
+)
+
+
+def test_a_version_above_the_running_one_is_read_at_its_tag(world, tmp_path):
+    asked = []
+
+    def at(v):
+        asked.append(v)
+        return AT_TAG
+
+    view = wired(world, tmp_path, at=at).notes("0.2.0", "0.4.0")
+    assert versions(view) == ["0.3.0-nightly.1", "0.4.0"]
+    assert asked == ["0.4.0"] and view.partial == ""
+    wired(world, tmp_path, at=at).notes("0.1.0", "0.2.0")
+    assert asked == ["0.4.0"]  # up to the running version, the package's file answers: the tag is not read
+
+
+def test_a_tag_that_cannot_be_read_leaves_the_package_s_notes_and_says_it(world, tmp_path):
+    def at(v):
+        raise DomainError(Kind.NOT_FOUND, "UPSTREAM", "injoignable")
+
+    view = wired(world, tmp_path, at=at).notes("0.1.0", "0.4.0")
+    assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]  # what the package knows
+    assert "0.4.0" in view.partial and "injoignable" in view.partial

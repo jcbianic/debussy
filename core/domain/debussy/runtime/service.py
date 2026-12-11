@@ -90,6 +90,7 @@ class Runtime:
         backups: Path = Path("backups"),
         clock: Callable[[], str] = now,
         notes: Callable[[], str] = lambda: "",
+        notes_at: Callable[[str], str] | None = None,
         running: str = "",
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
@@ -99,7 +100,7 @@ class Runtime:
         self._checkout, self._updates, self._cycle, self._pyproject = checkout, updates, cycle, pyproject
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
-        self._notes, self._running = notes, running or debussy_version()
+        self._notes, self._notes_at, self._running = notes, notes_at, running or debussy_version()
 
     def about(self) -> RuntimeView:
         if self._about is None:
@@ -133,8 +134,8 @@ class Runtime:
 
     def notes(self, since: str | None = None, until: str | None = None) -> UpdateNotes:
         """What the versions above `since` (default: the running one) and up to `until` (default: the newest of the channel, the running one
-        when it does not answer) ask of the instance. The notes are the package's: those of a version above the running one are not readable
-        here, and `partial` says so."""
+        when it does not answer) ask of the instance. The notes are the package's up to the running version; above it they are read in the file of the
+        tag of `until` (`notes_at`), and `partial` says what could not be read."""
         running = version(self._running)
         start = version(since) if since else running
         if until:
@@ -146,12 +147,15 @@ class Runtime:
                 )  # a running version above the channel's newest is its own end
             except DomainError:
                 end = running
-        found = select(parse(self._notes()), start, end)
-        unread = (
-            f"les notes au-dessus de {running} ne se lisent qu'une fois la version prise : lues jusqu'à {running}, pas jusqu'à {end}"
-            if key(end) > key(running)
-            else ""
-        )
+        text, unread = self._notes(), ""
+        if key(end) > key(running):  # a version above the one that runs: its notes are in its tag's file, not in this package
+            try:
+                if self._notes_at is None:
+                    raise not_found("NO_READER", "aucune lecture de tag")
+                text = self._notes_at(end)
+            except DomainError as e:
+                unread = f"les notes au-dessus de {running} ne se lisent pas au tag de {end} ({e.why}) : lues jusqu'à {running}, pas jusqu'à {end}"
+        found = select(parse(text), start, end)
         return UpdateNotes(running=running, since=start, until=end, notes=found, partial=unread)
 
     def phase(self) -> Phase:
