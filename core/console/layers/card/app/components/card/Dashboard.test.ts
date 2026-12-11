@@ -1,4 +1,5 @@
 import { afterEach, test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
@@ -750,4 +751,110 @@ test("the metrics' tab opens on the same signal as the rail, and shows every rea
   const { find, findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, signal: { out: 1, of: 2, others: 1, outside: true, unranged: 0, n: 0, need: 8 } }) }));
   assert.match(find("[data-test=card-panel] [data-test=figures-signal]")!.textContent!.replace(/\s+/g, " "), /1 hors plage, sur 2 chiffres de la carte/);
   assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
+});
+
+// 459: « Parcours ▾ », the frieze in a popover when the card is in focus (the CSS hides the column then); one instance of it, always.
+test("459 « Parcours ▾ » shows the frieze; there is only one in the DOM, open or not; a choice emits the tab and closes it", async () => {
+  const { find, findAll, emitted } = await mount(Dashboard, props());
+  const toggle = () => find("[data-test=card-course-toggle]") as HTMLElement;
+  assert.equal(toggle().getAttribute("aria-expanded"), "false");
+  assert.equal(findAll("[data-test=card-course]").length, 1);
+  toggle().click(); await nextTick();
+  assert.equal(toggle().getAttribute("aria-expanded"), "true");
+  assert.ok(find(".card-course-col[data-open]"));
+  assert.equal(findAll("[data-test=card-course]").length, 1);
+  (find("[data-test=card-tab-framing]") as HTMLElement).click(); await nextTick();
+  assert.deepEqual(emitted.tab?.at(-1), ["framing"]);
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+});
+
+test("459 Escape closes the « Parcours » popover and does nothing else", async () => {
+  const { find, emitted } = await mount(Dashboard, props());
+  (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+  assert.equal(emitted.tab, undefined);
+});
+
+test("459 the « Parcours » popover does not outlive the focus that opened it", async () => {
+  const page = document.body;   // the page's root, as the card finds it (`.page`), carrying `data-focus` while the page is in focus
+  page.classList.add("page"); page.setAttribute("data-focus", "");
+  try {
+    const { find } = await mount(Dashboard, props());
+    (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+    assert.equal(!!find(".card-course-col[data-open]"), true);
+    page.removeAttribute("data-focus"); for (let i = 0; i < 5; i++) await nextTick();
+    assert.equal(!!find(".card-course-col[data-open]"), false);
+  } finally { page.classList.remove("page"); page.removeAttribute("data-focus"); }
+});
+
+// 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
+const cardCss = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const rule = (selector: string) => cardCss.split("}").map((r) => r.trim()).filter((r) => r.startsWith(selector + " {"));
+test("459 css: in focus the split is one column, the column of the course is hidden but for the popover, and « Parcours ▾ » is shown in focus only", () => {
+  assert.match(rule(".page[data-focus] .card-split").join(""), /grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(rule(".page[data-focus] .card-course-col > .card-course").join(""), /display: none/);
+  assert.ok(rule(".page[data-focus] .card-course-col[data-open] > .card-course").length, "open, the frieze is a popover");
+  assert.match(rule(".card-course-toggle").join(""), /display: none/);
+  assert.match(rule(".page[data-focus] .card-course-toggle").join(""), /display: (inline-)?flex/);
+});
+
+test("459 css: every rule that reads the mode is written .page[data-focus], never [data-focus] alone (the review notes and the source lines carry it)", () => {
+  const reads = cardCss.split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("[data-focus"));
+  assert.ok(reads.length > 0);
+  for (const sel of reads) for (const part of sel.split(",")) if (part.includes("[data-focus")) assert.match(part.trim(), /^\.page\[data-focus\]/, part);
+  assert.match(cardCss, /prefers-reduced-motion[^{]*\{[^}]*\.page\[data-focus\]/, "no motion when the Director asks for none");
+});
+
+// 459 T2: the bar of the artifacts at the head of the panel, « Parcours ▾ » in it, the page's buttons in its `bar-end` slot.
+test("459 the bar of the artifacts is above the panel, holds « Parcours ▾ » and the page's buttons, and a tab of it emits the tab", async () => {
+  const { find, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
+  const bar = find("[data-test=card-artifact-bar]")!;
+  assert.ok(bar.compareDocumentPosition(find("[data-test=card-panel]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "above the panel, not in the tabpanel it names");
+  assert.ok(bar.contains(find("[data-test=card-course-toggle]")), "« Parcours ▾ » leads the bar");
+  assert.ok(bar.contains(find("[data-test=page-unfold]")), "what the page puts in bar-end ends it");
+  (find("[data-test=card-bar-tab-demo]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
+});
+
+test("459 a press on « Parcours ▾ » itself is not a press outside: it closes the popover it opened", async () => {
+  const { find } = await mount(Dashboard, props());
+  const toggle = find("[data-test=card-course-toggle]") as HTMLElement;
+  toggle.click(); await nextTick();
+  toggle.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  assert.ok(find(".card-course-col[data-open]"), "the press did not close it before the click");
+  toggle.click(); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+});
+
+test("459 css: the bar of the artifacts is shown in focus only and does not stick; the walkthrough's bar keeps its place under the header", () => {
+  assert.match(rule(".card-artifact-bar").join(""), /display: none/);
+  assert.match(rule(".page[data-focus] .card-artifact-bar").join(""), /display: flex/);
+  assert.doesNotMatch(cardCss.split("}").filter((r) => /\.card-artifact-bar/.test(r.split("{")[0]!)).join("}"), /sticky/);
+  const walk = readFileSync(new URL("../../../../../app/assets/css/components/card-walk.css", import.meta.url), "utf8");
+  assert.match(walk, /\.card-walk__bar \{[^}]*top: var\(--sk-head-bottom/);
+});
+
+test("459 css: in focus a note and a questionnaire keep a reading measure of 76 characters, centred; the others take the width", () => {
+  const sel = ".page[data-focus] .card-doc--md, .page[data-focus] .source[data-view=\"formatted\"], .page[data-focus] .card-questionnaire";
+  const measure = cardCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(sel));
+  assert.ok(measure, "one rule for the three");
+  assert.match(measure!, /width: min\(100%, 76ch\)/, "a width: a questionnaire is a container, without one it collapses to a column of 150 px");
+  assert.match(measure!, /margin-inline: auto/);
+});
+
+test("459 css: in focus the bar is the split's first row, as tall as it is; the panel takes the rest, so no void lies above the bar", () => {
+  const rows = rule(".page[data-focus] .card-dash > .card-split").join("");
+  assert.match(rows, /grid-template-rows: auto minmax\(0, 1fr\)/);
+});
+
+test("459 css: the artifact page's rail rests on the page's foot padding, so the document does not scroll past the window", () => {
+  const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
+  assert.match(artifact, /\.page:has\(\.card-artifact\) \.page__rail \{ margin-bottom: calc\(-1 \* var\(--sk-fab-clear\)\); \}/);
+});
+
+test("459 css: from 700 px tall the artifact page is the window's height and its panel scrolls inside, so the document never scrolls", () => {
+  const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
+  assert.match(artifact, /@media \(min-height: 700px\) \{ \.page:has\(\.card-artifact\) \{ height: calc\(100dvh - var\(--sk-bar-h\)\); \} \.page__main > \.card-artifact \{ overflow-y: auto; \} \}/);
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCourseRows, cardCourseStep } from "./cardCourse.ts";
+import { cardArtifactBar, cardArtifactTarget, cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
 import type { CardCourseRow } from "./cardCourse.ts";
 
@@ -92,21 +92,6 @@ test("a stage names the state the card waits in when it holds several and the ca
   assert.equal(at("landing"), "landing");
 });
 
-test("`[` and `]` go to the previous and the next line of the frieze that opens a view, in the order of the frieze, the Échange among them; at its ends they stay, from a view it does not hold they enter it", () => {
-  const rows = frieze();
-  const tabs = rows.flatMap((r) => (r.kind === "piece" || r.kind === "tool" ? [r.tab] : []));
-  assert.deepEqual(tabs, ["questions", "framing", "demo", "diff", "metrics", "pr", "echange", "journal", "timeline"]);
-  assert.equal(cardCourseStep(rows, "questions", 1), "framing");
-  assert.equal(cardCourseStep(rows, "demo", -1), "framing");
-  assert.equal(cardCourseStep(rows, "questions", -1), null);
-  assert.equal(cardCourseStep(rows, "pr", 1), "echange", "the Échange is in the frieze");
-  assert.equal(cardCourseStep(rows, "echange", 1), "journal");
-  assert.equal(cardCourseStep(rows, "echange", -1), "pr");
-  assert.equal(cardCourseStep(rows, "timeline", 1), null);
-  assert.equal(cardCourseStep(rows, "nope", 1), "questions");
-  assert.equal(cardCourseStep(rows, "nope", -1), "timeline");
-});
-
 const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, outside: [], rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised", found: [], missing: [], why: "" }, { proof: "capture", state: "promised", found: [], missing: [], why: "" }], tickets: [] }, { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised", found: [], missing: [], why: "" }], tickets: [] }] } as const;
 
 test("the Contrat line follows the first piece of the type that carries the contract, once, for a card with a decision as for a flat one", () => {
@@ -120,4 +105,73 @@ test("the Contrat line follows the first piece of the type that carries the cont
 test("there is no Contrat line without a grid", () => {
   assert.ok(!named(frieze({ contract: null } as never)).includes("tool:contract"));
   assert.ok(!named(frieze()).includes("tool:contract"));
+});
+
+// 459: a card is in focus on an artifact: a shelf that holds a version, or the Diff.
+const shelf = (type: string, versions: number) => ({ type, versions: Array.from({ length: versions }, (_, i) => ({ n: i + 1 })) });
+const detail = (...shelves: ReturnType<typeof shelf>[]) => ({ groups: [{ label: "", types: shelves }] }) as never;
+
+test("459 cardIsArtifact: a shelf with a version, or the Diff, is an artifact; the card's own views, an expected piece and an unknown tab are not", () => {
+  const d = detail(shelf("framing", 1), shelf("walkthrough", 2), shelf("demo", 0));
+  for (const form of ["framing", "walkthrough"]) assert.equal(cardIsArtifact(d, form), true, form);
+  assert.equal(cardIsArtifact(d, "demo"), false, "a piece expected, not yet deposited");
+  assert.equal(cardIsArtifact(d, "diff"), true);
+  for (const tab of ["echange", "journal", "timeline", "metrics", "contract", "nope"]) assert.equal(cardIsArtifact(d, tab), false, tab);
+});
+
+test("458:C11 a walkthrough is an artifact, the Échange is not", () => {
+  const d = detail(shelf("walkthrough", 1));
+  assert.equal(cardIsArtifact(d, "walkthrough"), true);
+  assert.equal(cardIsArtifact(d, "echange"), false);
+});
+
+test("459 cardArtifactStep goes along the artifacts only: it skips the Échange, the Journal and the Metrics, stays at the ends, and from the Échange enters the first or the last", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const arts = cardCourseRows(d as never).flatMap((r) => (r.kind === "piece" && r.version > 0 ? [r.tab] : r.kind === "tool" && r.tab === "diff" ? [r.tab] : []));
+  assert.ok(arts.length >= 2);
+  assert.equal(cardArtifactStep(d, arts[0]!, -1), null);
+  assert.equal(cardArtifactStep(d, arts.at(-1)!, 1), null, "the Échange and the Journal after the last artifact are not stepped to");
+  assert.equal(cardArtifactStep(d, arts[0]!, 1), arts[1]);
+  assert.equal(cardArtifactStep(d, "echange", 1), arts[0]);
+  assert.equal(cardArtifactStep(d, "echange", -1), arts.at(-1));
+  for (const tab of arts) for (const by of [1, -1]) assert.ok(!["echange", "journal", "metrics", "timeline"].includes(cardArtifactStep(d, tab, by) ?? ""));
+});
+
+// 459 T2: the bar of the artifacts is the course drawn as a band: the same lines, the artifacts alone, grouped by stage.
+test("459 cardArtifactBar: the artifacts in the order of the frieze, grouped by their stage, none of the card's own views among them", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const bar = cardArtifactBar(d, "framing");
+  assert.deepEqual(bar.groups.flatMap((g) => g.tabs.map((t) => t.tab)), ["questions", "framing", "demo", "diff", "pr"]);
+  assert.deepEqual(bar.groups.map((g) => [g.stage, g.tabs.map((t) => t.tab)]), [["Construction", ["questions", "framing"]], ["À valider", ["demo", "diff", "pr"]]], "the stage of each piece is the course's, the Diff is the result stage's");
+  assert.equal(bar.groups[0]!.tabs[1]!.label, "Le cadrage");
+  for (const tab of ["echange", "journal", "metrics", "timeline", "contract"]) assert.ok(!bar.groups.some((g) => g.tabs.some((t) => t.tab === tab)), tab);
+});
+
+test("459 cardArtifactBar: awaits carries the dot (a piece that waits for the Director), at and count say 3 / 5, the ends have no neighbour", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const all = cardArtifactBar(d, "framing").groups.flatMap((g) => g.tabs);
+  assert.deepEqual(all.filter((t) => t.awaits).map((t) => t.tab), ["questions", "demo"]);
+  const mid = cardArtifactBar(d, "demo");
+  assert.deepEqual([mid.at, mid.count, mid.prev, mid.next], [3, 5, "framing", "diff"]);
+  assert.equal(cardArtifactBar(d, "questions").prev, null);
+  assert.equal(cardArtifactBar(d, "pr").next, null);
+});
+
+test("459 cardArtifactBar: from a view that is not an artifact there is no position, and a deposit the course does not place is under no stage", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const out = cardArtifactBar(d, "echange");
+  assert.deepEqual([out.at, out.count, out.prev, out.next], [null, 5, null, null]);
+  const stray = { ...PR, type: "free:note", label: "Une note" };
+  const bar = cardArtifactBar({ course: COURSE, groups: [{ label: "", types: [...SHELVES, stray] }] } as never, "free:note");
+  assert.deepEqual(bar.groups.at(-1), { stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
+});
+
+// 459 T3: from the page of an artifact, a tab of the bar leads to the page of its artifact, on its latest version; the Diff and a link have no page of their own.
+test("459 cardArtifactTarget: the artifact's page on its latest version, else the card's tab (the Diff, a link)", () => {
+  const d = { card: { id: 7 }, groups: [{ label: "", types: SHELVES }] } as never;
+  const latest = FRAMING.versions.at(-1)!.n;
+  assert.equal(cardArtifactTarget(d, "framing"), `/cards/7/artifacts/framing/${latest}`);
+  assert.equal(cardArtifactTarget(d, "diff"), "/cards/7?vue=diff");
+  assert.equal(cardArtifactTarget(d, "pr"), "/cards/7?vue=pr", "a link has no page");
+  assert.equal(cardArtifactTarget(d, "nope"), "/cards/7?vue=nope");
 });

@@ -12,9 +12,9 @@
       "diffNotePrevious": "Commentaire précédent, dans le diff",
       "textStrike": "Supprimer la sélection",
       "diffSeen": "Fichier lu : le marquer vu, puis le non vu suivant",
-      "courseNext": "Ligne suivante du parcours",
-      "coursePrevious": "Ligne précédente du parcours",
-      "artifactOpen": "Ouvrir l'artefact en pleine page",
+      "courseNext": "Artefact suivant",
+      "coursePrevious": "Artefact précédent",
+      "focus": "Agrandir l'artefact",
       "walkthroughPrevious": "Étape précédente, dans la visite",
       "walkthroughSeen": "Étape lue : la marquer relue, ou non",
       "walkthroughNext": "Étape suivante, dans la visite",
@@ -858,7 +858,20 @@
       "waitingTitle": "Zones en attente · {n}",
       "key": "z"
     },
+    "bar": {
+      "label": "Les artefacts de la carte",
+      "awaits": "Attend ta réponse",
+      "prev": "Artefact précédent",
+      "next": "Artefact suivant",
+      "position": "Place de l'artefact ouvert",
+      "review": "Revue",
+      "reviewCount": "Revue {n}",
+      "reviewTitle": "Ouvrir la revue",
+      "unfold": "Déplier",
+      "unfoldTitle": "Déplier le parcours et le rail (f)"
+    },
     "dash": {
+      "course": "Parcours",
       "description": "Description",
       "versions": "{n} version | {n} versions",
       "pulls": "{n} PR",

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
+import { asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
 
 const sidebar = (collapsed: boolean, squeezed: boolean) => ({ collapsed: ref(collapsed), squeezed: ref(squeezed) });
 
@@ -35,4 +35,25 @@ test("a page that asks for the room has the sidebar folded from the layout's own
   assert.equal(result.collapsed.value, false, "the Director's choice is not touched");
   await unmount();
   stop();
+});
+
+test("459 asideFocus toggles the fold for focus and never writes the fold the shell remembers", () => {
+  for (const folded of [true, false]) {
+    const aside = { folded: ref(folded), squeezed: ref(false) } as unknown as ReturnType<typeof useAside>;
+    asideFocus(aside);
+    assert.equal(aside.squeezed.value, true);
+    assert.equal(aside.folded.value, folded);
+    asideFocus(aside);
+    assert.equal(aside.squeezed.value, false);
+    assert.equal(aside.folded.value, folded);
+  }
+});
+
+test("459 asideShow is a request the rail answers: it names the section, and asking twice is a new request", () => {
+  const aside = { show: ref(null) } as unknown as ReturnType<typeof useAside>;
+  asideShow(aside, "card-rail-feedback");
+  const first = aside.show.value;
+  assert.equal(first?.name, "card-rail-feedback");
+  asideShow(aside, "card-rail-feedback");
+  assert.notEqual(aside.show.value, first, "the same name again still changes the value, so that a watcher sees it");
 });

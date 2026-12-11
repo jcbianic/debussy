@@ -12,9 +12,9 @@
       "diffNotePrevious": "Previous comment, in the diff",
       "textStrike": "Delete the selection",
       "diffSeen": "File read: mark it seen, then the next unseen one",
-      "courseNext": "Next line of the course",
-      "coursePrevious": "Previous line of the course",
-      "artifactOpen": "Open the artifact full page",
+      "courseNext": "Next artifact",
+      "coursePrevious": "Previous artifact",
+      "focus": "Focus the artifact",
       "walkthroughPrevious": "Previous step, in the walkthrough",
       "walkthroughSeen": "Step read: mark it re-read, or not",
       "walkthroughNext": "Next step, in the walkthrough",
@@ -858,7 +858,20 @@
       "waitingTitle": "Zones waiting · {n}",
       "key": "z"
     },
+    "bar": {
+      "label": "The card's artifacts",
+      "awaits": "Awaits your answer",
+      "prev": "Previous artifact",
+      "next": "Next artifact",
+      "position": "Place of the open artifact",
+      "review": "Review",
+      "reviewCount": "Review {n}",
+      "reviewTitle": "Open the review",
+      "unfold": "Unfold",
+      "unfoldTitle": "Unfold the course and the rail (f)"
+    },
     "dash": {
+      "course": "Course",
       "description": "Description",
       "versions": "{n} version | {n} versions",
       "pulls": "{n} PR",

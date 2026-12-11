@@ -3,7 +3,7 @@ const { shortTime } = useFormat();
 // Handler: one version of an artifact type of a card, on a page of its own, under its card's address. Its header is one line (`head="line"`): the meta, who
 // deposited it, when, the commit; the title (the type, the version) stays in the h1 for the page's name, out of sight. Under it, the file; in the rail, the way back to the card, on the tab of the type. It alone reads
 // (useCardArtifactPage); ArtifactPage presents.
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
+definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
@@ -11,7 +11,7 @@ const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
 const { full, zoning, view, outline, outlineCounts, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, authorArchived, authorPrefill, read, feedback } = page;
 const { t } = useI18n();
-const aside = useAside();   // under 1100 px the rail is a panel: the review's bar opens it
+const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
 const now = useNow();
 const served = useCardServer(() => id.value, () => type.value, () => shelf.value?.form === "server");   // a server's page: its state, read while it starts or runs
 const host = useRequestURL().hostname;   // the console's own host: the server opens on the other one (ADR 0097)
@@ -26,7 +26,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
 </script>
 
 <template>
-  <AppPage v-if="data" head="line" :rail-label="t('card.artifactPage.railLabel')">
+  <AppPage v-if="data" head="line" wide focus :rail-label="t('card.artifactPage.railLabel')">
     <template #title>{{ t("card.artifactTitle", { label: shelf?.label ?? type, n }) }}</template>
     <template #meta>
       <BaseMeta v-if="deposit" class="num" data-test="artifact-meta">
@@ -38,6 +38,15 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
     <template #actions>
       <CardFeedbackRegion :card="id" />
     </template>
+    <CardArtifactBar :detail="data" :tab="type" @tab="(to) => navigateTo(cardArtifactTarget(data!, to))">
+      <template #end>
+        <UButton
+          v-if="data.card.board" size="xs" color="neutral" variant="ghost" icon="i-lucide-message-square-text" :label="feedback.count.value ? t('card.bar.reviewCount', { n: feedback.count.value }) : t('card.bar.review')" :title="t('card.bar.reviewTitle')"
+          data-test="card-bar-review" @click="asideShow(aside, 'card-artifact-feedback')"
+        />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-minimize-2" :label="t('card.bar.unfold')" :title="t('card.bar.unfoldTitle')" data-test="card-bar-unfold" @click="asideFocus(aside)" />
+      </template>
+    </CardArtifactBar>
     <CardArtifactPage
       v-model:view="view" v-model:full="full" v-model:zoning="zoning" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value"
@@ -45,7 +54,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       :server="served.server.value" :server-url="serverUrl" :server-busy="served.busy.value" :server-failure="served.failure.value" :server-full="served.full.value" :now="now"
       @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype" @start-server="served.start" @stop-server="served.stop" @stop-other-server="served.stopOther" @copy-server="copyServerLog"
     />
-    <CardReviewBar :count="feedback.count.value" @open="aside.open.value = true"><CardFeedbackRegion :card="id" /></CardReviewBar>
+    <CardReviewBar :count="feedback.count.value" @open="asideShow(aside, 'card-artifact-feedback')"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <CardArtifactTalk v-if="deposit?.actor_kind === 'session'" v-model:open="talking" :name="deposit.actor_name" :session="deposit.actor" :prefill="authorPrefill" @archived="authorArchived = $event" />
     <span v-if="feedback.count.value" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>
@@ -65,7 +74,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       </BaseFold>
     </template>
   </AppPage>
-  <AppPage v-else>
+  <AppPage v-else wide>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.page.notFound", { id }) }}</BaseNotice>
   </AppPage>
 </template>

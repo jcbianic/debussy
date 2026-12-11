@@ -2,7 +2,7 @@
 // the card reads under `card-diff-<n>`. An anchor designates, it never copies: its rows are cut from the diff here, and one the brick says moved since the deposit
 // (`CardDiff.outdated`) has none, so that the step is told outdated and keeps its why. The rule that an anchor is outdated is the brick's, not this file's. Tested by `pnpm test`.
 import { cardRangeEdges, cardSpotRange, type CardRangeEdge } from "./cardReview.ts";
-import type { CardArtifact, CardChange, CardDiff, CardDiffRow, CardGroup, CardShelf } from "./cards.ts";
+import type { CardArtifact, CardChange, CardDiff, CardDiffRow, CardShelf } from "./cards.ts";
 
 export type CardWalkthroughDeposit = Pick<CardArtifact, "id" | "steps"> & Partial<Pick<CardArtifact, "preamble" | "commit">>;
 type Anchor = CardArtifact["steps"][number]["anchors"][number];
@@ -91,8 +91,3 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
   "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
   "card.walkthrough.seen": count > 0 ? seen : undefined,
 });
-
-/** The width the page of a walkthrough's tab needs: all of it, whatever the window (C11: opening the tab folds the rail; the Director's unfold wins until the tab is opened again); `undefined` on any other tab. */
-const CARD_WALKTHROUGH_NEEDS = Number.POSITIVE_INFINITY;
-export const cardWalkthroughNeeds = (groups: readonly CardGroup[], tab: string): number | undefined =>
-  cardIsWalkthrough(groups.flatMap((g) => g.types).find((s) => s.type === tab)) ? CARD_WALKTHROUGH_NEEDS : undefined;

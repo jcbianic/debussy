@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
 import { CARD_COMMANDS, cardActs, cardDiffActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
-test("card commands declare card.artifact.open with f, given only with an act", () => {
-  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.artifact.open")?.keys, ["f"]);
-  assert.equal(cardActs()["card.artifact.open"], undefined);
-  const open = () => {};
-  assert.equal(cardActs(open)["card.artifact.open"], open);
+test("459 card commands declare card.focus with f, given only with an act, and no card.artifact.open any more", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.focus")?.keys, ["f"]);
+  assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.artifact.open"), false);
+  assert.equal(cardActs()["card.focus"], undefined);
+  const focus = () => {};
+  assert.equal(cardActs(focus)["card.focus"], focus);
 });
 
 test("card.question.context is on the card and on the artifact page, given only with an act", () => {
@@ -37,13 +38,13 @@ test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of it
   assert.deepEqual([acts["card.dag.back"], acts["card.dag.next"]], [back, next]);
 });
 
-test("« Plein écran » is f on the artifact page only: the card's page keeps f for « Ouvrir l'artefact en pleine page »", () => {
+test("« Plein écran » is f on the artifact page only: the card's page keeps f for « Agrandir l'artefact » (card.focus)", () => {
   const full = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.full");
   assert.deepEqual([full?.label, full?.keys], ["card.commands.viewerFull", ["f"]]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.full"), false);
-  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.artifact.open")?.keys, ["f"]);
-  const keys = CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys);
-  assert.equal(keys.filter((k) => k === "f").length, 1);   // one command per key on a page
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.focus")?.keys, ["f"]);
+  // 459 T3: the focus is declared there too, on the same key: the page gives an act to one of the two, never both
+  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.filter((c) => c.keys?.includes("f")).map((c) => c.id), ["card.viewer.full", "card.focus"]);
 });
 
 test("a viewer is drawn for captures, and for an image that is not pruned and of no prototype, questionnaire or dag", () => {

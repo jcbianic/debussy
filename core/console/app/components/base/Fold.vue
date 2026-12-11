@@ -6,7 +6,7 @@
 const props = defineProps<{ name: string; title: string; icon: string; count?: string | number; countTitle?: string; tone?: Tone; countLabel?: string; flag?: RailFlag }>();
 const open = defineModel<boolean>("open", { default: true });
 const el = useTemplateRef<HTMLElement>("el");
-const rail = useRailSection({ get icon() { return props.icon; }, get title() { return props.title; }, get flag() { return props.flag; },
+const rail = useRailSection({ get name() { return props.name; }, get icon() { return props.icon; }, get title() { return props.title; }, get flag() { return props.flag; },
   get alert() { return props.tone && props.count !== undefined ? { count: props.count, label: props.countLabel ?? String(props.count) } : undefined; }, open, el });
 const peeked = computed(() => rail?.peeked.value ?? false);
 const body = useTemplateRef<HTMLElement>("body");

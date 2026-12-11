@@ -3,7 +3,8 @@
 **Statut** : proposé (2026-11-26, Farrenc, à la demande du Directeur) ; D3 et la part de T2 qui l'admet : construits par la carte 265
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
 couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
-deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée ; D1 amendé par la carte 459 (2026-12-11) : `AppPage` gagne `focus`, le mode
+d'une page. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
 (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
@@ -97,6 +98,37 @@ couche (`useInstanceApi().curtain`, `useInstanceCurtain`), conformément à D2. 
 `layer-calls` se reprend hors du cœur. La roue embarque `lint/debussy.mjs` et `lint/nuxt-maps.mjs`, mais pas parmi les sources du build. Un dépôt d'extension les charge depuis le Debussy qu'il déclare, en mode extension : un nom de la coque absent de `app/interface.json` y est refusé, comme tout nom d'une couche de brique. En v1, une couche d'extension n'emploie que la coque et Nuxt UI. Cela règle « l'accroche d'ESLint aux couches hors de `core/console/` » que l'ADR 0057 laissait ouverte.
 
 Les noms que les amendements des cartes 304 et 317 promettaient « quand l'interface de la coque sera épinglée » n'entrent pas dans cette liste. Ils relèvent de l'interface de la coque envers les couches du cœur, qui reste à épingler, et aucune extension ne les emploie.
+
+*Amendement de la carte 459 (2026-12-11) : `AppPage` gagne `focus`, le mode d'une page qui donne toute la largeur à son contenu.* La
+part épinglée s'élargit d'une prop facultative d'`AppPage`, `focus?: boolean`. `test/nuxt/shell-interface.contract.ts` la fige ;
+`app/interface.json` et son compte ne bougent pas, puisque aucun nom n'entre. Une extension publiée qui ne la passe pas ne voit rien
+changer.
+
+- **`focus` met la page en focus dès le premier rendu**, celui du serveur compris : son rail passe en gouttière pour elle seule, sans
+  que la coque le retienne, et sa racine porte `data-focus`. La page tire de ce seul attribut, en CSS, ce que son contenu fait en focus
+  (la carte y masque son parcours). Faux, la page garde son rail. Sans rail, `focus` est ignoré : il n'y a rien à replier.
+- **Le geste du Directeur l'emporte jusqu'à ce que le besoin change.** La gouttière déplie le rail ; `f`, là où une page le donne,
+  bascule le focus. Ce dépliage tient tant que `focus` garde sa valeur, et tombe quand elle change ou que la page change. C'est la
+  règle de `needs` : quand le besoin change, le pli suit la mesure ; pour `focus`, la mesure est sa valeur.
+- **`focus` défini l'emporte sur `needs`.** `needs` reste la largeur qu'une page mesure (un board et ses colonnes) ; une page qui
+  demande le focus ne mesure rien.
+- **La coque ne connaît pas le parcours.** Elle sait le rail et l'attribut. Ce que le focus masque ou montre dans le contenu appartient
+  à la page.
+- **Réservé au cœur, sans garantie pour les extensions** :
+  - `data-focus`, comme prise du CSS ;
+  - `asideFocus(aside)`, qui bascule le pli du focus sans jamais écrire le pli que la coque retient ;
+  - `asideShow(aside, nom)`, par lequel une page demande au rail de montrer une de ses sections au Directeur. Le rail reste seul à
+    décider comment : en popover s'il est replié, dans le panneau sous 1100 px, ouverte s'il est déplié. `asideShow` arrive avec le
+    second ticket de la carte.
+- **Le mot.** *Focus* entre au glossaire : le mode d'une page, pas le focus du clavier. La docstring d'`AppPage` le dit aussi.
+
+Trois voies sont écartées :
+- un `needs` infini, qui ne se mesure qu'au montage et perd donc le rendu serveur ;
+- une écriture de `squeezed` par la page, que la claim d'`AppPage`, montée après elle, efface aussitôt ;
+- un état global en attente, qui serait un protocole caché entre deux modules.
+
+« Réservée au cœur » ne vaut pas pour la prop : une prop d'un composant épinglé fait partie de sa signature, donc les extensions la
+reçoivent.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre

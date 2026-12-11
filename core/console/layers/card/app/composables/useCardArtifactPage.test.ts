@@ -223,3 +223,16 @@ test("415:C10 the outline counts the items waiting in each section of the file s
   await unmount();
   globalThis.sessionStorage?.removeItem("debussy:card:1:feedback");
 });
+
+test("459 T3 `f` is the viewer's full screen on an image and the focus on a text, never both", async () => {
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Preuves", types: [DEMO, FRAMING] }] }));
+  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()).at(-1)!;
+  const image = await mountComposable(() => useCardArtifactPage(ref("1"), ref("demo"), ref(1)));
+  await settle();
+  assert.deepEqual([typeof acts()["card.viewer.full"], acts()["card.focus"]], ["function", undefined]);
+  await image.unmount();
+  const text = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
+  await settle();
+  assert.deepEqual([acts()["card.viewer.full"], typeof acts()["card.focus"]], [undefined, "function"]);
+  await text.unmount();
+});

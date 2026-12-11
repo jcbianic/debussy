@@ -59,6 +59,15 @@ onBeforeUnmount(() => {
 watch(() => route.fullPath, close);
 watch(() => [aside.folded.value, aside.squeezed.value, aside.narrow.value] as const, ([folded, squeezed, narrow]) => { if (narrow || !(folded || squeezed)) close(); });
 
+// A page's request (`asideShow`): the rail answers by its own state; under 1100 px the panel opens, in a column the section comes into view.
+watch(() => aside.show.value, async (ask) => {
+  if (!ask) return;
+  aside.show.value = null;
+  const how = rail.show(ask.name, { narrow: aside.narrow.value, folded: asideFolded(aside) });
+  if (how === "panel") aside.open.value = true;
+  if (how === "panel" || how === "open") { await nextTick(); rail.sections.value.find((s) => s.name === ask.name)?.el.value?.scrollIntoView?.({ block: "nearest" }); }
+});
+
 // ↑/↓ go from icon to icon, round: the nav's own keys, not shortcuts (Tab leaves the gutter). An open popover follows.
 function step(e: KeyboardEvent) {
   const all = icons();

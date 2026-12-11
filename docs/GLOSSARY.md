@@ -941,6 +941,10 @@ What the shell gives every page (`<AppPage>`): its width, its header and its **r
 wires. French: *cadre*, *rail*, *pli*.
 _Avoid_: Layout, sidebar, drawer
 
+**Focus** (of a page):
+The mode of a page that gives its content the whole width: its **rail** folds into its gutter from the first render, and what the page draws beside its content (a card's course) steps aside (ADR 0104). The mode of a page, not the keyboard's focus. French: *focus*.
+_Avoid_: Zen mode, full screen (a viewer's, `f` on an image), maximise, keyboard focus
+
 **Composer**:
 The one field where the Director writes (`<BaseComposer>`); where it sits is its **surface** (ADR 0081). French: *surface d'écriture*.
 _Avoid_: Textarea, input, editor

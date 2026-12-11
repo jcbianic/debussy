@@ -73,7 +73,8 @@ export function useNavDrawer() {
 export const useAside = () => {
   const owner = useState("aside-owner", () => 0), open = useState("aside-open", () => false), narrow = useState("aside-narrow", () => false);
   const folded = useState("aside-folded", () => false), squeezed = useState("aside-squeezed", () => false);
-  return { owner, open, narrow, folded, squeezed };
+  const show = useState<{ name: string } | null>("aside-show", () => null);   // a page's request to show one of the rail's sections (`asideShow`), answered by the rail
+  return { owner, open, narrow, folded, squeezed, show };
 };
 
 /** Whether the rail's column is drawn folded: by the Director's choice, or for the page's room. */
@@ -82,6 +83,16 @@ export const asideFolded = (aside: ReturnType<typeof useAside>) => aside.folded.
 /** The rail's button: unfolds a rail folded either way (the Director's unfold also lifts the fold for room), folds an open one. */
 export function asideToggle(aside: ReturnType<typeof useAside>) {
   if (asideFolded(aside)) { aside.folded.value = false; aside.squeezed.value = false; } else aside.folded.value = true;
+}
+
+/** `f`, on a page in focus (the rail's gutter button goes through `asideToggle`, which also lifts `squeezed`): toggles the fold for focus (`squeezed`) and never writes `folded`, the fold the shell remembers. */
+export function asideFocus(aside: Pick<ReturnType<typeof useAside>, "squeezed">) {
+  aside.squeezed.value = !aside.squeezed.value;
+}
+
+/** A page asks the rail to show its section `name` (a `BaseFold`'s): the rail decides how (a popover when it is folded, the panel under 1100 px, the section itself when it is open). Reserved to the core: no extension takes it from the shell's interface. */
+export function asideShow(aside: Pick<ReturnType<typeof useAside>, "show">, name: string) {
+  aside.show.value = { name };
 }
 
 /** For the layout: under 1100 px a page's rail is a panel, opened by the header's button, that closes on every navigation and with Escape
