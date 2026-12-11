@@ -30,7 +30,7 @@ export const delegationFor = (d: Delegation): string => (d.depth > 1 ? `pour ${d
 export const delegationTime = (d: Delegation, now: number, tongue: Tongue): string => duration(d.since, d.state === "running" ? null : d.ended_at ?? null, now, tongue);
 
 /** Its state in a word and an icon: the colour is never alone. */
-export const delegationState = (d: Delegation, { t }: Tongue): { word: string; icon: string } => ({ word: t(WORDS[d.state]), icon: ICONS[d.state] });
+export const delegationState = (d: Delegation, { label }: Tongue): { word: string; icon: string } => ({ word: label(WORDS[d.state]), icon: ICONS[d.state] });
 
 /** For each delegation that gave back and has a delegate still shown, the line « attend X »: the engine says it is done, the list says it waits. */
 export function delegationWaits(all: readonly Delegation[], { t }: Tongue): Map<string, string> {
@@ -43,15 +43,15 @@ export function delegationWaits(all: readonly Delegation[], { t }: Tongue): Map<
 }
 
 /** The head's counts, the ones that work first: « 2 travaillent », « 1 a rendu »; none for a state nobody is in. */
-export function delegationsHead(all: readonly Delegation[], { t }: Tongue): string[] {
+export function delegationsHead(all: readonly Delegation[], { label }: Tongue): string[] {
   return (["running", "done", "failed"] as const).flatMap((state) => {
     const n = all.filter((d) => d.state === state).length;
-    return n ? [t(HEADS[state], { n })] : [];
+    return n ? [label(HEADS[state], { n })] : [];
   });
 }
 
 /** What the owner does with it, once it is over: nothing while it works. */
-export const delegationAfter = (d: Delegation, { t }: Tongue): string => (d.state === "running" ? "" : t(AFTER[d.state], { name: d.by_name }));
+export const delegationAfter = (d: Delegation, { label }: Tongue): string => (d.state === "running" ? "" : label(AFTER[d.state], { name: d.by_name }));
 
 /** What the live status says when it comes or changes state: « Clara Schumann travaille ». Never the time. */
-export const delegationAnnounce = (d: Delegation, { t }: Tongue): string => t(ANNOUNCED[d.state], { name: delegationName(d) });
+export const delegationAnnounce = (d: Delegation, { label }: Tongue): string => label(ANNOUNCED[d.state], { name: delegationName(d) });
