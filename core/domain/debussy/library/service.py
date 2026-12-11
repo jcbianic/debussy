@@ -54,7 +54,6 @@ and `Copied` (`instance/copied.py`). `build.py` builds the instance's `Upstream`
 
 from __future__ import annotations
 
-import contextlib
 import fcntl
 import os
 import re
@@ -127,7 +126,6 @@ class Upstream:
         self.gestures = Gestures(
             draft, file.parent if file is not None else None
         )  # where the lockfile is written (card 331), and the gesture
-        self._migrate()
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
         self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
         self.avatars = Avatars(self)  # the avatars the sources offer and the instance pulls (ADR 0088), asked of the fonds
@@ -137,16 +135,6 @@ class Upstream:
         self.skills = Skills(
             self, holders=holders, called=called
         )  # the catalogue of the skills (ADR 0077, ADR 0116); `holders`: the agents that install each; `called`: the skills sessions called
-
-    def _migrate(self) -> None:
-        """The copies and downloads kept under `runtime/skills/` before the library moved to `runtime/library/`: each folder is renamed
-        there, atomically, when the target is absent. Whoever loses a race ignores the failure; nothing is deleted."""
-        old = self.home.parent / "skills"
-        for name in ("sources", "pulled"):
-            if (old / name).is_dir() and not (self.home / name).exists():
-                self.home.mkdir(parents=True, exist_ok=True)
-                with contextlib.suppress(OSError):
-                    os.rename(old / name, self.home / name)
 
     def declare(
         self,

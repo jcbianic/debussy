@@ -1,5 +1,7 @@
 # ADR 0096 — La persona et la distribution : qui joue un agent est un choix de l'instance, hors du fichier de l'agent
 
+**Amendé par la carte 456** : la section « La migration (carte 167, T4) » décrit un verbe que la carte 318 (d55b5ae86) a retiré. Une migration des fichiers de l'instance (`agents/`, `boards/`, `cast.toml`, `debussy.toml`) est une carte de l'intendant, qui applique le diff et le valide (`debussy board check`, `debussy agent list`). Ce n'est jamais un verbe du cœur : `test_the_core_has_no_migration_verb_but_the_ledgers` le tient.
+
 **Amendé par l'ADR 0116 (D2)** : le fichier de persona et `cast.toml` passent à `debussy.library`, indexés par un id opaque ; l'agent garde `edit(persona=)`.
 
 **Statut** : proposé (2026-11-24), carte 167 de l'instance medicis. Le Go du Directeur porte sur le cadrage ; ce ticket (T2) livre la lecture.
@@ -108,6 +110,8 @@ le mot est un `KIND` du module, la sorte est **copiée**, 64 Kio au plus) et `Pe
   source » de la page Bibliothèque.
 
 ## La migration (carte 167, T4)
+
+> Amendé par la carte 456 (voir l'en-tête) : ce verbe n'existe plus ; ce qui suit est l'historique de la décision.
 
 `debussy instance personas migrate [--json]` (`Personas.migrate`, le Directeur seul : `DIRECTOR` depuis une session) fait passer à la
 distribution chaque agent qui porte encore `[persona]`. Elle ne commite rien (le core ne connaît pas git) et n'a pas de route : c'est un acte
