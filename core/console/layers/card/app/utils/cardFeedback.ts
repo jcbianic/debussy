@@ -79,7 +79,7 @@ export function cardZoneText(zone: CardZone, side: "before" | "after", { t }: To
 }
 
 /** A zone of the capture shown: the artifact (the side's image) it is on, its number, its side, its state (`sent`, read from the journal; `pending`, in the buffer at `index`; `draft`, being written: the page's, never in `cardZones`), its place and its note. */
-export type CardZoneEntry = { artifact: number; n: number; side: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
+export type CardZoneEntry = { artifact: number; n: number; side?: "before" | "after"; state: "sent" | "pending" | "draft"; zone: CardZone; text: string; index?: number };
 type ZoneShot = { id: number; side: string; comments: readonly { id: number; text: string; zone?: CardZone | null }[] };
 /** The zones of the capture shown, numbered 1 to n: those sent first, in the journal's order (the comment's `id`), then those of the buffer, in the buffer's. `shots` are the images
  *  shown (an artifact belongs to one version, so a zone of another one is never counted); each zone takes the side of its image. */
