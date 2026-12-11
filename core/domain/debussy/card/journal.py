@@ -1123,6 +1123,7 @@ def declared_type(a: ArtifactTypeView) -> ArtifactType:
         contract=a.contract,
         plan=a.plan,
         findings=a.findings,
+        walkthrough=a.walkthrough,
         handoff=a.handoff,
     )
 

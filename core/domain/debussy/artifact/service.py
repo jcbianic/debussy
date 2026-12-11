@@ -24,6 +24,7 @@ from debussy.artifact.model import (
     Proposal,
     Question,
     Shot,
+    Step,
     Ticket,
     checked_url,
     commit_read,
@@ -39,6 +40,7 @@ from debussy.artifact.model import (
     prototype,
     questionnaire,
     served,
+    steps,
     tickets,
 )
 from debussy.artifact.store import ArtifactStore
@@ -122,6 +124,7 @@ class Artifacts:
                         proposals=r.proposals,
                         criteria=r.criteria,
                         findings=r.findings,
+                        steps=r.steps,
                         tickets=r.tickets,
                     ),
                 )
@@ -222,6 +225,7 @@ class _Read(NamedTuple):
     findings: tuple[Finding, ...] = ()
     criteria: tuple[Criterion, ...] = ()
     tickets: tuple[Ticket, ...] = ()
+    steps: tuple[Step, ...] = ()
 
 
 def _proposals(f: Path) -> tuple[Proposal, ...]:
@@ -246,6 +250,18 @@ def _findings(f: Path) -> tuple[Finding, ...]:
         return findings(f.read_text(encoding="utf-8"))
     except UnicodeDecodeError:
         return ()
+    except FileNotFoundError:
+        raise not_found("FILE", f"pas de fichier {f}") from None
+    except OSError as e:
+        raise invalid("FILE", f"{f} : {e.strerror}") from None
+
+
+def _steps(f: Path) -> tuple[Step, ...]:
+    """The steps of the markdown file that carries a walkthrough; a file that is not text is refused."""
+    try:
+        return steps(f.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise invalid("WALKTHROUGH", f"{f.name} n'est pas un texte : la visite s'écrit en Markdown") from None
     except FileNotFoundError:
         raise not_found("FILE", f"pas de fichier {f}") from None
     except OSError as e:
@@ -303,6 +319,10 @@ def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[
         if len(files) != 1 or files[0].suffix.lower() != ".md":
             raise invalid("CONTRACT", f"{t.label} : un dépôt qui porte le plan est un seul fichier .md")
         return [_Read(files[0], proposals=_proposals(files[0]), tickets=_tickets(files[0]))], ""
+    if t.form == "file" and t.walkthrough:
+        if len(files) != 1 or files[0].suffix.lower() != ".md":
+            raise invalid("WALKTHROUGH", f"{t.label} : une visite est un seul fichier .md")
+        return [_Read(files[0], steps=_steps(files[0]))], ""
     reads = [
         _Read(f, proposals=_proposals(f) if t.form == "file" else (), findings=_findings(f) if t.form == "file" and t.findings else ())
         for f in files
