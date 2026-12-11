@@ -32,7 +32,7 @@ text = "geste deux"
 
 def wired(world, tmp_path, text=FILE, running="0.2.0", published=("0.3.0-nightly.1",)):
     s = Settings(home=None, runtime=tmp_path / "state")
-    return runtime.wire(world.ledger, s, tags=lambda url: [f"v{v}" for v in published], running=running, notes=lambda: text)
+    return runtime.wire(world.ledger, s, tags=lambda url: list(published), running=running, notes=lambda: text)
 
 
 def versions(view):
