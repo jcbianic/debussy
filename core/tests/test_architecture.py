@@ -853,7 +853,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_contract_gateway.py": 371,
     "gateway/tests/test_director_gateway.py": 452,
     "gateway/tests/test_extension_gateway.py": 94,
-    "gateway/tests/test_gateway.py": 653,
+    "gateway/tests/test_gateway.py": 655,
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 65,
