@@ -1,6 +1,6 @@
 // A card's course, without Vue or Nuxt: the rows of its frieze (its stages, its decisions, its pieces), and « À toi », what waits for the
 // Director on it. Tested by `pnpm test`.
-import { type CardDetail, type CardStage, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TALK_TAB, CARD_TIMELINE_TAB, CARD_METRICS_TAB, CARD_CONTRACT_TAB } from "./cards.ts";
+import { type CardDetail, type CardStage, cardArtifactPath, cardArtifactHasPage, cardTabPath, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TALK_TAB, CARD_TIMELINE_TAB, CARD_METRICS_TAB, CARD_CONTRACT_TAB } from "./cards.ts";
 
 /** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
 export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
@@ -103,4 +103,11 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Parti
 export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string, by: number): string | null {
   const bar = cardArtifactBar(d, tab), tabs = bar.groups.flatMap((g) => g.tabs);
   return bar.at === null ? ((by > 0 ? tabs[0] : tabs.at(-1))?.tab ?? null) : by > 0 ? bar.next : bar.prev;
+}
+
+/** Where a tab of the bar leads from the page of an artifact (459 T3): the page of its artifact, on its latest version, when it has one; else the card, on that tab (the Diff, a link). */
+export function cardArtifactTarget(d: Pick<CardDetail, "card" | "groups">, tab: string): string {
+  const shelf = d.groups.flatMap((g) => g.types).find((s) => s.type === tab);
+  const last = shelf?.versions.at(-1);
+  return shelf && last && cardArtifactHasPage(shelf) ? cardArtifactPath(d.card, tab, last.n) : cardTabPath(d.card, tab);
 }

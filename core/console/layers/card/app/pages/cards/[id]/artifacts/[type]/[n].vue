@@ -3,7 +3,7 @@ const { shortTime } = useFormat();
 // Handler: one version of an artifact type of a card, on a page of its own, under its card's address. Its header is one line (`head="line"`): the meta, who
 // deposited it, when, the commit; the title (the type, the version) stays in the h1 for the page's name, out of sight. Under it, the file; in the rail, the way back to the card, on the tab of the type. It alone reads
 // (useCardArtifactPage); ArtifactPage presents.
-definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
+definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_ARTIFACT_COMMANDS });
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const type = computed(() => String(route.params.type));
@@ -26,7 +26,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
 </script>
 
 <template>
-  <AppPage v-if="data" head="line" :rail-label="t('card.artifactPage.railLabel')">
+  <AppPage v-if="data" head="line" wide focus :rail-label="t('card.artifactPage.railLabel')">
     <template #title>{{ t("card.artifactTitle", { label: shelf?.label ?? type, n }) }}</template>
     <template #meta>
       <BaseMeta v-if="deposit" class="num" data-test="artifact-meta">
@@ -38,6 +38,15 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
     <template #actions>
       <CardFeedbackRegion :card="id" />
     </template>
+    <CardArtifactBar :detail="data" :tab="type" @tab="(to) => navigateTo(cardArtifactTarget(data!, to))">
+      <template #end>
+        <UButton
+          v-if="data.card.board" size="xs" color="neutral" variant="ghost" icon="i-lucide-message-square-text" :label="feedback.count.value ? t('card.bar.reviewCount', { n: feedback.count.value }) : t('card.bar.review')" :title="t('card.bar.reviewTitle')"
+          data-test="card-bar-review" @click="asideShow(aside, 'card-artifact-feedback')"
+        />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-minimize-2" :label="t('card.bar.unfold')" :title="t('card.bar.unfoldTitle')" data-test="card-bar-unfold" @click="asideFocus(aside)" />
+      </template>
+    </CardArtifactBar>
     <CardArtifactPage
       v-model:view="view" v-model:full="full" v-model:zoning="zoning" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :shelf="shelf!" :version="version" :latest="latest" :deposit="deposit" :card="data.card.id" :texts="texts"
       :answering="answering.busy.value" :answer-failure="answering.failure.value"
@@ -65,7 +74,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       </BaseFold>
     </template>
   </AppPage>
-  <AppPage v-else>
+  <AppPage v-else wide>
     <BaseNotice v-if="error" tone="bad" icon="i-lucide-unplug">{{ t("card.page.notFound", { id }) }}</BaseNotice>
   </AppPage>
 </template>

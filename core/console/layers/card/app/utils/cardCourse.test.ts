@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactBar, cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
+import { cardArtifactBar, cardArtifactTarget, cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
 import type { CardCourseRow } from "./cardCourse.ts";
 
@@ -164,4 +164,14 @@ test("459 cardArtifactBar: from a view that is not an artifact there is no posit
   const stray = { ...PR, type: "free:note", label: "Une note" };
   const bar = cardArtifactBar({ course: COURSE, groups: [{ label: "", types: [...SHELVES, stray] }] } as never, "free:note");
   assert.deepEqual(bar.groups.at(-1), { stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
+});
+
+// 459 T3: from the page of an artifact, a tab of the bar leads to the page of its artifact, on its latest version; the Diff and a link have no page of their own.
+test("459 cardArtifactTarget: the artifact's page on its latest version, else the card's tab (the Diff, a link)", () => {
+  const d = { card: { id: 7 }, groups: [{ label: "", types: SHELVES }] } as never;
+  const latest = FRAMING.versions.at(-1)!.n;
+  assert.equal(cardArtifactTarget(d, "framing"), `/cards/7/artifacts/framing/${latest}`);
+  assert.equal(cardArtifactTarget(d, "diff"), "/cards/7?vue=diff");
+  assert.equal(cardArtifactTarget(d, "pr"), "/cards/7?vue=pr", "a link has no page");
+  assert.equal(cardArtifactTarget(d, "nope"), "/cards/7?vue=nope");
 });

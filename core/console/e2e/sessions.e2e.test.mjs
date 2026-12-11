@@ -2530,6 +2530,21 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await page.waitForFunction(() => !document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
   assert.equal(await bar.isVisible(), false);
   assert.equal(await page.locator("[data-test=card-course]").isVisible(), true);
+  // 459:C10 (T3): the page of an artifact is in focus from the server's HTML, draws the bar with its own tab open, and `f` toggles the focus on a note.
+  const at = `${BASE}/cards/${id}/artifacts/framing/1`;
+  assert.match(/<div[^>]*class="page"[^>]*>/.exec(await (await fetch(at, { headers: { cookie } })).text())?.[0] ?? "", /data-focus/);
+  await page.goto(at);
+  await hydrated();
+  assert.equal(await focused(), true);
+  assert.equal(await bar.isVisible(), true);
+  assert.equal(await page.locator("[data-test=card-bar-tab-framing]").getAttribute("aria-selected"), "true");
+  await page.click("[data-test=card-bar-tab-plan]");
+  await page.waitForURL(`**/cards/${id}/artifacts/plan/1`);
+  await hydrated();
+  await page.keyboard.press("f");
+  await page.waitForFunction(() => !document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
+  await page.keyboard.press("f");
+  await page.waitForFunction(() => document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
 });
 
 test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
@@ -3441,8 +3456,10 @@ test("the captures fill the window in full screen: the stage scrolls, the curtai
     await page.click("button:has-text('Balayage')");
     const frame = page.locator("[data-test=card-sweep-frame]");
     await frame.waitFor();
+    assert.notEqual(await page.locator(".page[data-rail]").getAttribute("data-focus"), null, "459:C10 the page of an artifact is in focus");
     await page.keyboard.press("f");   // the command of the page, in the palette as « Plein écran »
     await page.waitForSelector("[data-test=card-captures][data-full]");
+    assert.notEqual(await page.locator(".page[data-rail]").getAttribute("data-focus"), null, "459:C10 f on a viewer is the full screen and leaves the focus as it was");
     assert.deepEqual(await captures.evaluate((el) => { const r = el.getBoundingClientRect(); return [r.width, r.height].map(Math.round); }), await page.evaluate(() => [innerWidth, innerHeight]));   // the window's
     assert.ok(await page.evaluate(() => document.activeElement?.matches("[data-test=card-captures]")), "the frame has the focus: the arrows reach it");
     assert.match(await page.locator("[data-test=card-captures] [data-test=review-finish]").evaluate((el) => String(el.getBoundingClientRect().bottom <= innerHeight)), /true/);   // « Terminer la revue » stays in sight

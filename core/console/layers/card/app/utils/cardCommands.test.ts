@@ -43,8 +43,8 @@ test("« Plein écran » is f on the artifact page only: the card's page keeps f
   assert.deepEqual([full?.label, full?.keys], ["card.commands.viewerFull", ["f"]]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.full"), false);
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.focus")?.keys, ["f"]);
-  const keys = CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys);
-  assert.equal(keys.filter((k) => k === "f").length, 1);   // one command per key on a page
+  // 459 T3: the focus is declared there too, on the same key: the page gives an act to one of the two, never both
+  assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.filter((c) => c.keys?.includes("f")).map((c) => c.id), ["card.viewer.full", "card.focus"]);
 });
 
 test("a viewer is drawn for captures, and for an image that is not pruned and of no prototype, questionnaire or dag", () => {

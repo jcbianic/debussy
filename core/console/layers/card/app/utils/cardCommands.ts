@@ -21,6 +21,9 @@ const CARD_DAG_MOVES = [
 /** Strike what is selected in a text (⌫): the text gives its act while a selection is picked (`review.pick`), the page hands it to the keymap; with no selection, ⌫ is left to the browser. The card's tab and the artifact's page both declare it. */
 const CARD_TEXT_STRIKE = { id: "card.text.strike", label: tk("card.commands.textStrike"), icon: "i-lucide-strikethrough", keys: ["backspace"] } as const;
 
+/** The focus of the open artifact (`f`): the card's page gives it its act, and so does an artifact's page where it draws no viewer. */
+const CARD_FOCUS = { id: "card.focus", label: tk("card.commands.focus"), icon: "i-lucide-maximize", keys: ["f"] } as const;
+
 /** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the focus of the open artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
@@ -33,7 +36,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.walkthrough.seen", label: tk("card.commands.walkthroughSeen"), icon: "i-lucide-circle-check", keys: ["v"] },
   { id: "card.walkthrough.previous", label: tk("card.commands.walkthroughPrevious"), icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
   { id: "card.walkthrough.next", label: tk("card.commands.walkthroughNext"), icon: "i-lucide-arrow-right", keys: ["arrowright"] },
-  { id: "card.focus", label: tk("card.commands.focus"), icon: "i-lucide-maximize", keys: ["f"] },
+  CARD_FOCUS,
   { id: "card.decide", label: tk("card.commands.decide"), icon: "i-lucide-gavel", keys: ["d"] },
   { id: "card.course.previous", label: tk("card.commands.coursePrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "card.course.next", label: tk("card.commands.courseNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
@@ -54,7 +57,7 @@ const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.view
 const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
 
 /** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, full screen and the Zone mode. */
-export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_TEXT_STRIKE, CARD_VIEWER_FULL, CARD_VIEWER_ZONE] };
+export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_TEXT_STRIKE, CARD_VIEWER_FULL, CARD_FOCUS, CARD_VIEWER_ZONE] };
 
 /** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
 export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
