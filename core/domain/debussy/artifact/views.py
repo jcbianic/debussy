@@ -152,7 +152,7 @@ class AnchorView(View):
     end: int
 
 
-class ContextView(View):
+class StepContextView(View):
     """The code a step quotes: its language, where it comes from (`path`, lines `line` to `end`) and its `body`."""
 
     lang: str
@@ -171,7 +171,7 @@ class StepView(View):
     why: str
     attention: str = ""
     anchors: list[AnchorView] = []
-    contexts: list[ContextView] = []
+    contexts: list[StepContextView] = []
 
 
 class ProposalView(View):
@@ -279,7 +279,7 @@ class ArtifactView(View):
                     why=t.why,
                     attention=t.attention,
                     anchors=[AnchorView(path=x.path, side=x.side, line=x.line, end=x.end) for x in t.anchors],
-                    contexts=[ContextView(lang=c.lang, path=c.path, line=c.line, end=c.end, body=c.body) for c in t.contexts],
+                    contexts=[StepContextView(lang=c.lang, path=c.path, line=c.line, end=c.end, body=c.body) for c in t.contexts],
                 )
                 for t in d.steps
             ],

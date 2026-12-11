@@ -2,7 +2,7 @@
 // sent back), its demo awaiting the validation, and a questionnaire with one question answered and one open.
 import type { CardAwaited, CardChange, CardDetail, CardDiffSource, CardGroup, CardShelf, CardWaitingLine } from "../app/utils/cards.ts";
 
-const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0, proposals: [], ...more });
+const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0, proposals: [], steps: [], ...more });
 
 export const FRAMING: CardShelf = {
   type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,

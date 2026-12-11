@@ -23,6 +23,7 @@ const open = computed(() => (step.value?.contexts ?? []).flatMap((_, i) => (prop
       </ol>
     </nav>
     <CardWalkthroughStep v-if="step" :step="step" :at="at" :of="steps.length" :open="open" :commit="commit" @toggle="(c) => emit('toggle', c)" />
-    <BaseEmpty v-else>{{ t(busy ? "card.walkthrough.reading" : "card.walkthrough.empty") }}</BaseEmpty>
+    <BaseEmpty v-else-if="busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
+    <BaseEmpty v-else>{{ t("card.walkthrough.empty") }}</BaseEmpty>
   </div>
 </template>

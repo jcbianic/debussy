@@ -5,7 +5,7 @@
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 
 const { t } = useI18n();
-const props = defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; commit?: string }>();
+defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; commit?: string }>();
 const emit = defineEmits<{ toggle: [context: number] }>();
 const lines = (c: CardWalkStep["contexts"][number]) => (c.end > c.line ? `${c.line}–${c.end}` : `${c.line}`);
 /** A context's lines as rows of the diff's own drawing (no side to number but the new one), so that the language colours them. */
