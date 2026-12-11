@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { defineComponent, h, onMounted, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
-import { provideRailSections, railEscapes, railName, railOutside, railPlace, railRefocus, railShow, railStep } from "../../utils/rail.ts";
+import { provideRailSections, railEscapes, railName, railOutside, railPlace, railRefocus, railStep } from "../../utils/rail.ts";
 import Fold from "../base/Fold.vue";
 
 // AppPageRail reads the shell's state (`useAside`), which a presenter's test may not bind: what its template draws is held from its source.
