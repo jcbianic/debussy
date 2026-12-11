@@ -8,7 +8,7 @@ export type CardWalkthroughDeposit = Pick<CardArtifact, "id" | "steps">;
 type Anchor = CardArtifact["steps"][number]["anchors"][number];
 /** What an anchor shows: its `rows`, or why not: the brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: not read, a file out of it). */
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[] };
-export type CardWalkthroughStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean };
+export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean };
 
 /** The rows from the first line anchored to the last, those of the other side caught between the two included, like a range of the Diff tab; `null` when the file is not in `files` or a line is not whole there. */
 export function cardWalkthroughRows(files: readonly CardChange[], a: Pick<Anchor, "path" | "side" | "line" | "end">): CardDiffRow[] | null {
@@ -21,7 +21,7 @@ export function cardWalkthroughRows(files: readonly CardChange[], a: Pick<Anchor
 }
 
 /** The steps of a deposit, each anchor resolved against the diff read (`null`: not read yet). */
-export function cardWalkthroughSteps(deposit: CardWalkthroughDeposit, diff: CardDiff | null): CardWalkthroughStep[] {
+export function cardWalkthroughSteps(deposit: CardWalkthroughDeposit, diff: CardDiff | null): CardWalkStep[] {
   const moved = new Set((diff?.outdated ?? []).filter((o) => o.artifact === deposit.id).map((o) => `${o.step}:${o.anchor}`));
   return deposit.steps.map((s, i) => {
     const anchors = s.anchors.map((a, j): CardWalkthroughAnchor => {

@@ -15,6 +15,8 @@
       "courseNext": "Ligne suivante du parcours",
       "coursePrevious": "Ligne précédente du parcours",
       "artifactOpen": "Ouvrir l'artefact en pleine page",
+      "walkthroughPrevious": "Étape précédente, dans la visite",
+      "walkthroughNext": "Étape suivante, dans la visite",
       "decide": "Trancher : déplier ou replier le bandeau de verdict",
       "pause": "Geler la carte, ou la dégeler",
       "questionContext": "Contexte élargi : déplier, replier tout",
@@ -506,6 +508,17 @@
         "clone": "Git ne répond pas dans ce clone : il manque, ou ce n'est pas un dépôt.",
         "noBranch": "Elle n'a pas encore poussé sa branche : normal tant que rien n'est poussé."
       }
+    },
+    "walkthrough": {
+      "list": "Étapes de la visite",
+      "rank": "Étape {at}/{of}",
+      "outdated": "périmée",
+      "attention": "Point d'attention",
+      "contexts": "Pour comprendre : {n}",
+      "anchorOutdated": "Lignes changées depuis le dépôt, {commit}",
+      "anchorMissing": "Hors de la lecture : ces lignes ne sont pas dans la diff lue.",
+      "reading": "Lecture de la visite…",
+      "empty": "Cette version ne porte aucune étape."
     },
     "diff": {
       "hunk": "hunk {at}/{of}",
