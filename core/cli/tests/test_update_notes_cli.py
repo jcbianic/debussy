@@ -19,7 +19,7 @@ def test_it_says_the_range_and_gives_each_note_a_title_and_its_text(cli):
 
 def test_between_two_versions_without_a_note_it_says_there_is_nothing_to_put_right(cli):
     r = cli("update", "notes", "--from", "0.0.1", "--to", "0.0.2")
-    assert r.exit_code == 0 and "nothing to put right between 0.0.1 et 0.0.2" in r.stdout
+    assert r.exit_code == 0 and "nothing to put right between 0.0.1 and 0.0.2" in r.stdout
 
 
 def test_json_is_the_view(cli):
