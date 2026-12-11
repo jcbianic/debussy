@@ -573,6 +573,22 @@
       "tell": "Dire à l'auteur",
       "message": "À propos de ton artefact « {name} » ({type}, version {version}, carte {card}) : "
     },
+    "delegations": {
+      "label": "Délégations de la carte",
+      "title": "Délégations",
+      "state": { "running": "travaille", "done": "a rendu", "failed": "a échoué" },
+      "head": {
+        "running": "{n} travaille | {n} travaillent",
+        "done": "{n} a rendu | {n} ont rendu",
+        "failed": "{n} a échoué | {n} ont échoué"
+      },
+      "waits": "attend {name}",
+      "after": { "done": "{name} le lira à son prochain run.", "failed": "{name} l'apprendra à son prochain run." },
+      "block": "Délégation à {name}",
+      "open": "Conversation",
+      "openLabel": "Ouvrir la conversation de {name}",
+      "announce": { "running": "{name} travaille", "done": "{name} a rendu", "failed": "{name} a échoué" }
+    },
     "talk": {
       "reading": "La conversation se lit…",
       "view": "Vue de l'échange",

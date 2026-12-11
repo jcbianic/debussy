@@ -573,6 +573,22 @@
       "tell": "Tell the author",
       "message": "About your artifact “{name}” ({type}, version {version}, card {card}): "
     },
+    "delegations": {
+      "label": "Delegations of the card",
+      "title": "Delegations",
+      "state": { "running": "works", "done": "gave back", "failed": "failed" },
+      "head": {
+        "running": "{n} works | {n} work",
+        "done": "{n} gave back | {n} gave back",
+        "failed": "{n} failed | {n} failed"
+      },
+      "waits": "waits for {name}",
+      "after": { "done": "{name} will read it at their next run.", "failed": "{name} will learn of it at their next run." },
+      "block": "Delegation to {name}",
+      "open": "Conversation",
+      "openLabel": "Open the conversation of {name}",
+      "announce": { "running": "{name} works", "done": "{name} gave back", "failed": "{name} failed" }
+    },
     "talk": {
       "reading": "Reading the conversation…",
       "view": "Exchange view",
