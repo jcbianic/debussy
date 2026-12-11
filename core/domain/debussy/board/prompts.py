@@ -72,7 +72,7 @@ CAPTURES = (
     " mot, la clé de l'écran ; `description` : une ligne, ce qu'elle montre ; `side` : before ou after ; facultatifs : `expect` : ce qu'on"
     " doit y voir, `ref` : le commit ou la branche dont elle est tirée). L'ordre des `[[shots]]` est l'ordre du flux : la console parcourt"
     " les clés dans cet ordre, l'avant et l'après de chacune côte à côte. Sans `config`, la capture est prise dans la config de référence"
-    " que le board déclare (`default` de l'artefact) ; une `config` (`\"axe=valeur,…\"`, une valeur pour chaque axe déclaré dans `axes`)"
+    ' que le board déclare (`default` de l\'artefact) ; une `config` (`"axe=valeur,…"`, une valeur pour chaque axe déclaré dans `axes`)'
     " est celle d'une capture hors du flux. En tête du manifeste, `commit` dit le commit où les captures sont prises, tel qu'il est"
     " déclaré : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre une autre ; sans `commit`, chaque dépôt est"
     " sa propre version. Le Directeur commente une capture ; chaque commentaire est dit par un message. Le skill `manage-card` dit comment"
