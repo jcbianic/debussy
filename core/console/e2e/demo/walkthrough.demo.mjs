@@ -74,6 +74,8 @@ ${SERVICE_WORK}`;
 const F = "```";
 const VISIT = `# Lire l'état d'une PR sans bloquer la passerelle
 
+Deux changements pour que la console cesse d'attendre GitHub : l'appel devient asynchrone, et la carte ne tient plus son verrou pendant qu'elle l'attend.
+
 ## L'appel à GitHub devient asynchrone
 
 \`gh pr view\` prend de 0,8 à 3 s. Appelé en synchrone, il gelait la boucle de la passerelle : chaque lecture de la console attendait derrière lui.
@@ -153,11 +155,16 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   await page.locator("[data-test=walk-step]").first().waitFor();
   await hydrated();
   assert.equal(await page.locator("[data-test=walk-outdated]").count(), 0);
+  await page.keyboard.press("v");   // marks the first step read on the page of the visit; the page before has no such key, and nothing happens
   await demoShot(page, {
     key: "walkthrough",
     description: "La visite d'une carte, première étape lue",
     expect: "Le pourquoi, le point d'attention, les rangées de diff de chaque ancre et le contexte plié ; aucune étape n'est périmée.",
   });
+
+  // A fold of unchanged lines opens on a click, only where the page has such folds (the page before has none).
+  const fold = page.locator("[data-test=walk-fold]").first();
+  if (await fold.count()) await fold.click();
 
   // A second commit pushes the lines of the second step's anchor down: that step is told outdated, its why stays.
   write("card/service.py", SERVICE_MOVED);
