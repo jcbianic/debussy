@@ -12,6 +12,10 @@ const waits = computed(() => delegationWaits(ordered.value, tongue.value));
 const head = computed(() => delegationsHead(ordered.value, tongue.value));
 const persona = (d: Delegation) => ({ id: d.agent, name: delegationName(d), has_face: d.has_face });
 const first = (text: string) => text.split("\n").find((l) => l.trim())?.trim() ?? "";
+// One block unfolded at a time (its steps are the session's own work region, read only while it is open).
+const opened = ref("");
+const toggle = (key: string) => { opened.value = opened.value === key ? "" : key; };
+const panel = (i: number) => `deleg-${props.card}-${i}`;
 const signature = computed(() => ordered.value.map((d) => `${d.key}:${d.state}`).join());
 // What the live status says: every delegation in its state (what the server drew, so that hydration finds the same), then, as the states change, only the delegations whose state just changed.
 const said = ref("");
@@ -30,7 +34,7 @@ watch(signature, (_, before) => {
       <b>{{ t("card.delegations.title") }}</b>
       <span v-for="p in head" :key="p">{{ p }}</span>
     </div>
-    <article v-for="d in ordered" :key="`${d.key}:${d.run}`" class="deleg" :data-state="d.state" :aria-label="t('card.delegations.block', { name: delegationName(d) })" data-test="card-delegation">
+    <article v-for="(d, i) in ordered" :key="`${d.key}:${d.run}`" class="deleg" :data-state="d.state" :aria-label="t('card.delegations.block', { name: delegationName(d) })" data-test="card-delegation">
       <div class="deleg__head">
         <BasePersonaFace :persona="persona(d)" />
         <div class="deleg__who">
@@ -45,11 +49,19 @@ watch(signature, (_, before) => {
         <UButton :to="sessionPath({ id: d.session })" class="deleg__open" size="xs" color="neutral" variant="ghost" trailing-icon="i-lucide-arrow-up-right" :aria-label="t('card.delegations.openLabel', { name: delegationName(d) })" data-test="card-delegation-open"><span class="deleg__open-label">{{ t("card.delegations.open") }}</span></UButton>
       </div>
       <p class="deleg__ask" :title="d.ask" data-test="card-delegation-ask">{{ first(d.ask) }}</p>
-      <p v-if="d.state === 'running'" class="deleg__doing" data-test="card-delegation-doing">
-        <span>{{ delegationDoing(d, tongue) }}</span>
-        <em v-if="delegationQuiet(d, now)" class="deleg__quiet" data-test="card-delegation-quiet"><UIcon name="i-lucide-hourglass" aria-hidden="true" />{{ t("card.delegations.quiet") }}</em>
-      </p>
-      <p v-else-if="delegationHint(d)" class="deleg__hint" :title="d.state === 'done' ? d.said : d.failure" data-test="card-delegation-hint">{{ delegationHint(d) }}</p>
+      <button type="button" class="deleg__pill" :aria-expanded="opened === d.key" :aria-controls="panel(i)" data-test="card-delegation-toggle" @click="toggle(d.key)">
+        <UIcon :name="opened === d.key ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="icon-s" aria-hidden="true" />
+        <template v-if="d.state === 'running'">
+          <span class="deleg__doing" data-test="card-delegation-doing">{{ delegationDoing(d, tongue) }}</span>
+          <em v-if="delegationQuiet(d, now)" class="deleg__quiet" data-test="card-delegation-quiet"><UIcon name="i-lucide-hourglass" aria-hidden="true" />{{ t("card.delegations.quiet") }}</em>
+        </template>
+        <span v-else-if="delegationHint(d)" class="deleg__hint" :title="d.state === 'done' ? d.said : d.failure" data-test="card-delegation-hint">{{ delegationHint(d) }}</span>
+        <span v-else class="deleg__hint">{{ t("card.delegations.steps") }}</span>
+      </button>
+      <div v-if="opened === d.key" :id="panel(i)" class="deleg__steps" data-test="card-delegation-steps">
+        <p class="deleg__ask-full" data-test="card-delegation-ask-full">{{ d.ask }}</p>
+        <SessionWorkRegion :session="d.session" />
+      </div>
       <p v-if="waits.get(d.key)" class="deleg__after">{{ waits.get(d.key) }}</p>
       <p v-else-if="delegationAfter(d, tongue)" class="deleg__after">{{ delegationAfter(d, tongue) }}</p>
     </article>

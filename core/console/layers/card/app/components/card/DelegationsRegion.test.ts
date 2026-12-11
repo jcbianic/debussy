@@ -152,3 +152,72 @@ test("a minute after its last step, « rien depuis 1 min » shows; a step with n
   assert.match(quiet[0]!.textContent!, /rien depuis 1 min/);
   unmount();
 });
+
+// Unfolding (T3): the pill is a button; its steps are the session's own work region, read only while the block is open, one block open at a time.
+const traced = (id: string) => {
+  gateway.on(`GET /api/sessions/${id}`, { session: { id, name: id, status: "running", owner: "assignment:2" }, runs: [{ n: 1, id: "r1", status: "running", started_at: EPOCH, ended_at: null, cost_usd: 0, models: [], debussy: "", applied: null, turns: null, result: "" }], messages: [] });
+  gateway.on(`GET /api/sessions/${id}/trace`, { runs: [{ id: "r1", steps: [{ say: "", say_size: 0, say_cut: false, tool: { name: "Read", arg: `${id}.md`, output: "", ok: true, input_size: 0, input_cut: false, output_size: 0, output_cut: false } }] }] });
+};
+const unfoldable = (ask = "Cadre la carte.\nEn détail.") => {
+  serve([line("assignment:2", { ask, session: "s2" }), line("assignment:3", { ask, session: "s3" })]);
+  traced("s2");
+  traced("s3");
+};
+const toggles = (findAll: (s: string) => Element[]) => findAll("[data-test=card-delegation-toggle]") as HTMLButtonElement[];
+
+test("a click on the pill unfolds the block (aria-expanded true, controls its steps), a second click folds it", async () => {
+  unfoldable();
+  const { find, findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await settle();
+  const [first] = toggles(findAll);
+  assert.equal(first!.getAttribute("aria-expanded"), "false");
+  first!.click();
+  await settle();
+  assert.equal(first!.getAttribute("aria-expanded"), "true");
+  const panel = find(`#${first!.getAttribute("aria-controls")}`)!;
+  assert.match(panel.textContent!, /s2\.md/);
+  first!.click();
+  await settle();
+  assert.equal(first!.getAttribute("aria-expanded"), "false");
+  assert.equal(find("[data-test=work]"), null);
+  unmount();
+});
+
+test("unfolding a second block folds the first", async () => {
+  unfoldable();
+  const { findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await settle();
+  const [a, b] = toggles(findAll);
+  a!.click();
+  await settle();
+  b!.click();
+  await settle();
+  assert.deepEqual(toggles(findAll).map((t) => t.getAttribute("aria-expanded")), ["false", "true"]);
+  assert.equal(findAll("[data-test=work]").length, 1);
+  unmount();
+});
+
+test("a folded block reads no trace; an unfolded one does", async () => {
+  unfoldable();
+  const { findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await settle();
+  assert.equal(gateway.to("GET /api/sessions/s2/trace").length, 0);
+  assert.equal(gateway.to("GET /api/sessions/s3/trace").length, 0);
+  toggles(findAll)[0]!.click();
+  await settle();
+  assert.ok(gateway.to("GET /api/sessions/s2/trace").length >= 1);
+  assert.equal(gateway.to("GET /api/sessions/s3/trace").length, 0);
+  unmount();
+});
+
+test("the whole request shows only once the block is unfolded", async () => {
+  unfoldable("Cadre la carte.\nEn détail ici.");
+  const { find, findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await settle();
+  assert.equal(find("[data-test=card-delegation-ask-full]"), null);
+  assert.doesNotMatch(find("[data-test=card-delegations]")!.textContent!, /En détail ici/);
+  toggles(findAll)[0]!.click();
+  await settle();
+  assert.match(find("[data-test=card-delegation-ask-full]")!.textContent!, /Cadre la carte\.\s*En détail ici\./);
+  unmount();
+});

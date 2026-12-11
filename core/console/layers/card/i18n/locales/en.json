@@ -588,6 +588,7 @@
       "doing": "Working…",
       "doingLine": "Working… · {line}",
       "block": "Delegation to {name}",
+      "steps": "Steps",
       "open": "Conversation",
       "openLabel": "Open the conversation of {name}",
       "announce": { "running": "{name} works", "done": "{name} gave back", "failed": "{name} failed" }
