@@ -230,7 +230,7 @@ def remark(
         raise not_found("CAPTURE", f"carte {s.card} : pas d'artefact à la ligne {r.artifact}")
     if (shot := a.deposit.shot) is None:
         if r.zone and form(a.deposit.type) == "prototype":
-            return _on_frame(r, a, version(a), line)
+            return _on_frame(r, r.zone, a, version(a), line)
         return _on_whole(s, r, a, form, line)
     if r.frame:
         raise invalid(
@@ -282,10 +282,10 @@ def _on_zone(r: Comment, where: tuple[str, str, str], side: str, zone: Zone, lin
     return Remark(line(mark=None, zone=zone, said=said(quote=False)), said(), "zone", path_as="capture")
 
 
-def _on_frame(r: Comment, a: Artifact, version: int, line: Callable[..., Entry]) -> Remark:
+def _on_frame(r: Comment, zone: Zone, a: Artifact, version: int, line: Callable[..., Entry]) -> Remark:
     """On a place of a prototype's frame as it was shown: its name and version are the deposit's, the size of the frame is the one given."""
-    said = partial(j.frame_said, a.name, version, r.frame, r.zone, r.text.strip())
-    return Remark(line(mark=None, zone=r.zone, said=said(quote=False), frame=r.frame, name=a.name), said(), "zone", path_as="prototype")
+    said = partial(j.frame_said, a.name, version, r.frame, zone, r.text.strip())
+    return Remark(line(mark=None, zone=zone, said=said(quote=False), frame=r.frame, name=a.name), said(), "zone", path_as="prototype")
 
 
 def _on_mark(r: Comment, where: tuple[str, str, str], expect: str, line: Callable[..., Entry]) -> Remark:
