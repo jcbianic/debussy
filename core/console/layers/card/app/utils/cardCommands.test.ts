@@ -137,3 +137,10 @@ test("the parent card's command has an act only when one is given, and its key i
 test("415:C11 card.text.strike is ⌫ on the card and on the artifact page, and no act of cardActs: the text gives it", () => {
   for (const list of [CARD_COMMANDS.list, CARD_ARTIFACT_COMMANDS.list]) assert.deepEqual(list.find((c) => c.id === "card.text.strike")?.keys, ["backspace"]);
 });
+
+test("457:C4 the walkthrough's steps are ← and →, declared on the card's page only: the region gives their acts", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.walkthrough.previous")?.keys, ["arrowleft"]);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.walkthrough.next")?.keys, ["arrowright"]);
+  assert.equal(CARD_ARTIFACT_COMMANDS.list.some((c) => c.id.startsWith("card.walkthrough")), false);
+  assert.equal("card.walkthrough.next" in cardActs(), false);
+});

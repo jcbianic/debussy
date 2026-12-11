@@ -54,6 +54,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       <template #contract><CardContractRegion :card="id" /></template>
       <template #diff><CardDiffRegion :card="id" /></template>
       <template #diff-tally><CardDiffTallyRegion :card="id" /></template>
+      <template #walkthrough="{ type, n }"><CardWalkthroughRegion :card="id" :type="type" :n="n" /></template>
     </CardDashboard>
     <CardReviewBar :count="feedback.count.value" @open="aside.open.value = true"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <template #rail>
