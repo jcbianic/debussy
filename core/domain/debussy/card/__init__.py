@@ -23,6 +23,7 @@ another brick, an extension):
     cards.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
+    cards.delegations("12")                        # the delegations of it that work or gave back and wait to be read (`CardDelegations`), for the block at the end of its conversation; the ledger alone
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
     cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
     cards.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
@@ -169,6 +170,7 @@ from debussy.card.views import (
     CardActivity,
     CardCost,
     CardCounts,
+    CardDelegations,
     CardDetail,
     CardDiff,
     CardInstruments,
@@ -325,6 +327,7 @@ __all__ = [
     "CardActivity",
     "CardCost",
     "CardCounts",
+    "CardDelegations",
     "CardDetail",
     "CardDiff",
     "CardInstruments",
