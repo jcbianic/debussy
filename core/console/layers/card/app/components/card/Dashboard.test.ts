@@ -1,4 +1,5 @@
 import { afterEach, test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
@@ -785,4 +786,22 @@ test("459 the « Parcours » popover does not outlive the focus that opened it",
   assert.equal(!!find(".card-course-col[data-open]"), true);
   squeezed.value = false; await nextTick();
   assert.equal(!!find(".card-course-col[data-open]"), false);
+});
+
+// 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
+const cardCss = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const rule = (selector: string) => cardCss.split("}").map((r) => r.trim()).filter((r) => r.startsWith(selector + " {"));
+test("459 css: in focus the split is one column, the column of the course is hidden but for the popover, and « Parcours ▾ » is shown in focus only", () => {
+  assert.match(rule(".page[data-focus] .card-split").join(""), /grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(rule(".page[data-focus] .card-course-col > .card-course").join(""), /display: none/);
+  assert.ok(rule(".page[data-focus] .card-course-col[data-open] > .card-course").length, "open, the frieze is a popover");
+  assert.match(rule(".card-course-toggle").join(""), /display: none/);
+  assert.match(rule(".page[data-focus] .card-course-toggle").join(""), /display: (inline-)?flex/);
+});
+
+test("459 css: every rule that reads the mode is written .page[data-focus], never [data-focus] alone (the review notes and the source lines carry it)", () => {
+  const reads = cardCss.split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("[data-focus"));
+  assert.ok(reads.length > 0);
+  for (const sel of reads) for (const part of sel.split(",")) if (part.includes("[data-focus")) assert.match(part.trim(), /^\.page\[data-focus\]/, part);
+  assert.match(cardCss, /prefers-reduced-motion[^{]*\{[^}]*\.page\[data-focus\]/, "no motion when the Director asks for none");
 });
