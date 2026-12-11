@@ -84,6 +84,11 @@ export function asideToggle(aside: ReturnType<typeof useAside>) {
   if (asideFolded(aside)) { aside.folded.value = false; aside.squeezed.value = false; } else aside.folded.value = true;
 }
 
+/** `f`, and the gutter's unfold, on a page in focus: toggles the fold for focus (`squeezed`) and never writes `folded`, the fold the shell remembers. */
+export function asideFocus(aside: Pick<ReturnType<typeof useAside>, "squeezed">) {
+  aside.squeezed.value = !aside.squeezed.value;
+}
+
 /** For the layout: under 1100 px a page's rail is a panel, opened by the header's button, that closes on every navigation and with Escape
  *  and gives the focus back to that button; above, a column that its own button folds into a gutter and unfolds (the shell remembers it); an icon of the gutter opens a section in a popover, which does not touch this state (AppPageRail). */
 export function useAsideDrawer() {

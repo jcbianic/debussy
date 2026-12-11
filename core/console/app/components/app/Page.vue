@@ -16,10 +16,11 @@
 // against the bar with no margin above it.
 // `head="card"`: a page whose header stays the full card (title, meta, description, actions) wherever the page is scrolled: never compact, not sticky (`data-head="card"`, page.css), no sentinel nor observer; what docks beside the content docks under the bar.
 // `keepTools`: the compact header keeps its `tools` (not the description): the Library's bar of views stays under the title as the page scrolls.
+// `focus`: the mode of a page (not the keyboard's focus): it gives its content the whole width. The rail is a gutter from the first render, the server's included, and the root carries `data-focus`, the one hook the page's CSS reads (a card hides its course). The Director's unfold (`asideFocus`, the gutter) holds while `focus` keeps its value and falls when it changes or the page does; `false` keeps the rail, `undefined` too. It wins over `needs`; with no rail it is ignored (ADR 0104, D1).
 // `move`: the page arrives from another page of the same kind (a card from a card), read once at the creation like the rail: its header and
 // content enter by the side it says (`data-move` on the root, which page.css moves; the rail only fades in), the page is `inert` while it moves
 // (no sign: a click never lands on what is leaving) and, once `--sk-move` has run (`moveMs`), it says `arrived`.
-const props = defineProps<{ railLabel?: string; head?: "line" | "card"; needs?: number; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>();
+const props = withDefaults(defineProps<{ railLabel?: string; head?: "line" | "card"; needs?: number; focus?: boolean; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>(), { focus: undefined });   // absent is not false: a boolean prop would be cast to it
 const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
@@ -30,17 +31,19 @@ const root = ref<HTMLElement>();
 const moving = ref(props.move);
 let mover: ReturnType<typeof setTimeout> | undefined;
 let fitter: ResizeObserver | undefined;
-let tight = false;   // the last fit: the fold for room follows a change of room, not every resize
+let tight: boolean | null = null;   // the last fit (unknown once the need changes, so the next fit always writes): the fold for room follows a change of room, not every resize
 // `needs`: the width the page's content needs (a board's columns): when the rail's column would leave it less, the rail folds into its gutter
 // for this page (`squeezed`), never remembered; the Director's unfold wins until the room changes.
 const fit = () => {
-  if (!aside || !root.value) return;
-  if (!props.needs) { if (tight) { tight = false; aside.squeezed.value = false; } return; }   // a `needs` that leaves gives the rail back
+  if (!aside || !root.value || props.focus !== undefined) return;   // `focus` wins over `needs`, and the page that leaves must not write the fold of the one that comes
+  if (!props.needs) { if (tight) { tight = null; aside.squeezed.value = false; } return; }   // a `needs` that leaves gives the rail back
   const style = getComputedStyle(root.value);
   const squeezed = railSqueezed(root.value.clientWidth, (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0), props.needs);
   if (squeezed !== tight) { tight = squeezed; aside.squeezed.value = squeezed; }
 };
-watch(() => props.needs, () => { if (props.needs) tight = false; fit(); });
+watch(() => props.needs, () => { if (props.needs) tight = null; fit(); });
+if (aside && props.focus !== undefined) aside.squeezed.value = props.focus;   // after the claim, which clears it
+watch(() => props.focus, (f) => { if (aside) aside.squeezed.value = f ?? false; });
 const card = props.head === "card";   // a header that stays a card: never compact, never stuck, it scrolls away with the page's top
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
@@ -78,7 +81,7 @@ onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disco
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line && !card" ref="sentinel" class="page__sentinel" aria-hidden="true" />

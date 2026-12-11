@@ -6,6 +6,7 @@ import { mount } from "../../../test/mount.ts";
 import { nuxt } from "../../../test/nuxt.ts";
 import { settle } from "../../../test/composable.ts";
 import Page from "./Page.vue";
+import { asideFocus, asideToggle, useAside } from "../../composables/useShell.ts";
 
 // The browser's observer, reduced to what the page asks of it: the entries it is told of, and whether it was disconnected.
 type Entry = { isIntersecting: boolean; boundingClientRect: { bottom: number } };
@@ -307,4 +308,79 @@ test("458:C11 a needs fixed from the mount keeps its behaviour (the boards)", as
   nuxt.states.clear();
   await mount(Page, { needs: 922 }, railSlots);
   assert.equal(railFolded(), true);
+});
+
+test("458:C11 a needs that changes, the fold follows the measure, directly", async () => {
+  roomy(1300);
+  nuxt.states.clear();
+  const { set } = await mount(Page, {}, railSlots);
+  await set({ needs: 1200 });
+  assert.equal(railFolded(), true);
+  await set({ needs: 100 });
+  assert.equal(railFolded(), false, "a need that fits gives the rail back, with no need between");
+});
+
+test("458:C11 the Director's unfold wins until the need changes, then the fold follows the measure", async () => {
+  roomy(1300);
+  nuxt.states.clear();
+  const { set } = await mount(Page, {}, railSlots);
+  await set({ needs: 1200 });
+  const aside = useAside();
+  asideToggle(aside);
+  assert.equal(railFolded(), false);
+  await set({ needs: 1250 });
+  assert.equal(railFolded(), true);
+});
+
+// 459: `focus`, the mode of a page, asked by the page; the rail is a gutter from the first render, the Director's unfold holds while it keeps its value.
+test("459:C2 focus from the mount: the rail is a gutter and the root carries data-focus, at the first render", async () => {
+  nuxt.states.clear();
+  const { find } = await mount(Page, { focus: true }, railSlots);
+  assert.equal(railFolded(), true);
+  assert.ok(find(".page[data-focus][data-folded]"));
+});
+
+test("459 the claim comes before the focus: a page that follows an unfolded one is in focus", async () => {
+  nuxt.states.clear();
+  await mount(Page, { focus: true }, railSlots);
+  asideFocus(useAside());
+  assert.equal(railFolded(), false);
+  await mount(Page, { focus: true }, railSlots);
+  assert.equal(railFolded(), true);
+});
+
+test("459:C8 the Director's unfold holds while focus stays true; false gives the rail back; true again folds it", async () => {
+  nuxt.states.clear();
+  const { set, find } = await mount(Page, { focus: true }, railSlots);
+  asideFocus(useAside());
+  assert.equal(railFolded(), false);
+  await set({ focus: true });
+  assert.equal(railFolded(), false);
+  await set({ focus: false });
+  assert.equal(railFolded(), false);
+  assert.equal(find(".page")!.hasAttribute("data-focus"), false);
+  await set({ focus: true });
+  assert.equal(railFolded(), true);
+});
+
+test("459 focus wins over needs", async () => {
+  roomy(1000);
+  nuxt.states.clear();
+  await mount(Page, { focus: false, needs: 5000 }, railSlots);
+  assert.equal(railFolded(), false);
+});
+
+test("459 focus without a rail is ignored", async () => {
+  nuxt.states.clear();
+  const { find } = await mount(Page, { focus: true }, slots);
+  assert.equal(find(".page")!.hasAttribute("data-focus"), false);
+});
+
+test("459 a page that passes no focus never carries data-focus, even folded for room", async () => {
+  roomy(1000);
+  nuxt.states.clear();
+  const { find } = await mount(Page, { needs: 922 }, railSlots);
+  assert.equal(railFolded(), true);
+  assert.ok(find(".page[data-folded]"));
+  assert.equal(find(".page")!.hasAttribute("data-focus"), false);
 });
