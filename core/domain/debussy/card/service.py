@@ -3555,11 +3555,14 @@ class Cards:
         held = {a.key: mine for _, a, mine in reach.assigned}
         states = self._sessions.states([s.id for _, _, mine in reach.assigned for s in mine])
         names, lines = {}, []
+        personas = {}
         for _, a, _ in reach.assigned:
             try:
-                names[a.key] = self._agents.persona(a.key).name
+                found = self._agents.persona(a.key)
             except DomainError:
-                names[a.key] = a.label
+                found = None
+            personas[a.key] = found
+            names[a.key] = found.name if found else a.label
         for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[1].born_at, x[1].id)):
             if not depth or not mine:
                 continue
@@ -3572,10 +3575,7 @@ class Cards:
             run = max(got.runs, key=lambda r: r.n)
             told = next((m for m in got.messages if m.run == run.id), None)
             ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
-            try:
-                persona = self._agents.persona(a.key)
-            except DomainError:
-                persona = None
+            persona = personas[a.key]
             lines.append(
                 CardDelegation(
                     key=a.key, name=a.label, agent=a.role, persona=persona.name if persona else "", title=got.session.title,
