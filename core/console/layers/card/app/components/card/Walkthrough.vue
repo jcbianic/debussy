@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A walkthrough read: its header (the card's title, the preamble as markdown, then « N steps · F files · +a −r · commit »), the bar that sticks under the page's header (CardWalkthroughBar: the step read `at`, `go` to another), under it all its steps one under the other
-// (CardWalkthroughStep). The figures are those of the walk (`cardWalkthrough`): nothing is counted here. The contexts unfolded are the region's (`unfolded`, `<step>:<context>`) and a click on one asks to turn it over (`toggle`).
+// (CardWalkthroughStep). The figures are those of the walk (`cardWalkthrough`): the steps read are counted here (`cardWalkSeenCount`), nothing else. The contexts unfolded are the region's (`unfolded`, `<step>:<context>`) and a click on one asks to turn it over (`toggle`).
 import type { CardWalk } from "../../utils/cardWalkthrough";
 import type { CardWalkSeen } from "../../utils/cardWalkthroughSeen";
 
