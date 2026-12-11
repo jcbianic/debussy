@@ -166,7 +166,12 @@ def test_a_delegation_that_gave_back_reads_no_file_and_no_process(world, card):
 def counting(world, monkeypatch):
     seen = []
     get = world.sessions.get
-    monkeypatch.setattr(world.sessions, "get", lambda key, *, steps=0, **kw: seen.append((key, steps)) or get(key, steps=steps, **kw))
+
+    def counted(key, *, steps=0, **kw):
+        seen.append((key, steps))
+        return get(key, steps=steps, **kw)
+
+    monkeypatch.setattr(world.sessions, "get", counted)
     return seen
 
 
