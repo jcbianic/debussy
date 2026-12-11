@@ -127,3 +127,22 @@ CLI compose, perdent leurs derniers usages avec le mode dev et la mise à jour l
 - **Pas de retour arrière, corriger vers l'avant** : laisse une instance cassée jusqu'au nightly suivant ; et **revenir seulement sans
   migration** : la règle tombe justement quand on en a besoin.
 - **Le module Git dans le noyau** : l'ADR 0063 le place à côté de Session, avec sa garde ; le runtime s'en sert.
+
+## Amendement du 2026-12-11 — ce qu'une version demande à l'instance : les notes du paquet (carte 455)
+
+Une montée de version qui retire une forme (carte 318 : le bloc `[persona]`) laissait des agents sans visage et un refus « clé inconnue »
+qui ne disait pas quoi faire. `debussy update notes [--from V] [--to V]` rend ce que les versions entre `V` et `--to` demandent à
+l'instance, à lire par l'agent steward avant et après la montée (`Runtime.notes`).
+
+- **Les notes sont une donnée du paquet** : `debussy/runtime/notes.toml`, cumulatif, empaqueté avec le runtime, écrit dans la pull request qui
+  casse et relu avec elle. Ni les releases GitHub (il n'en existe aucune, et une nightly est taguée par un automate), ni les messages de tag.
+- **Une note, un geste**, en français comme les refus du core : ce qui est refusé, les gestes un à un, comment vérifier. Jamais une commande git.
+- **La clé d'une note** est la première version, dans l'ordre des versions, au-dessus de toutes celles qui n'ont pas le changement. Une
+  nightly publiée après une stable porte le numéro de celle-ci : la clé de la nightly qui a cassé (`0.2.0-nightly.20`) classerait la note sous la
+  `0.2.0` stable, qui ne l'a pas, et la lui cacherait. Le coût est accepté : un saut d'une nightly à la suivante peut ne pas voir la note, et une
+  instance déjà migrée peut la recevoir en trop, sans effet.
+- **Un `--to` au-dessus de la version qui tourne** se lit dans le `notes.toml` du tag `v<to>` du dépôt amont, par le module Git (une copie
+  partielle gardée sous le runtime, un blob, 30 s au plus par appel). Si l'amont ne répond pas, la commande rend les notes que le paquet connaît
+  et dit sur stderr ce qui manque (`partial`), avec le code 0.
+- **La règle** (AGENTS.md) : une pull request qui fait refuser ce qu'une version publiée lisait écrit sa note, et son refus renvoie à
+  `debussy update notes`.

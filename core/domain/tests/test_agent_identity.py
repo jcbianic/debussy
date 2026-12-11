@@ -51,9 +51,11 @@ def test_what_a_role_cannot_be_is_refused_saying_where():
     assert why({"effort": "enormous"}).startswith("agents/lead.toml.effort : parmi low")
 
 
-def test_the_former_persona_block_is_refused_like_any_unknown_key():
+def test_the_former_persona_block_is_refused_sending_to_the_update_notes():
     message = why({"persona": {"name": "Ravel"}})
-    assert message.startswith("agents/lead.toml.persona : clé inconnue ; un agent connaît")  # who plays an agent is `cast.toml`'s alone
+    assert message.startswith("agents/lead.toml.persona : la persona sort de l'agent (ADR 0096)")
+    assert "debussy update notes" in message
+    assert "clé inconnue" not in message
 
 
 def test_an_agent_says_its_department_and_it_does_not_change_its_version():

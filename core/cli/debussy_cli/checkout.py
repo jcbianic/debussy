@@ -2,6 +2,10 @@
 
     debussy update check   the versions of Debussy published above the one that runs (`debussy.instance`, ADR 0015); the gateway
                            answers the same (`GET /instance/update`)
+    debussy update notes [--from V] [--to V] [--json]
+                           what the versions in `V < v <= --to` ask of the instance, from the notes the package ships (card 455,
+                           `debussy.runtime.notes`); a `--to` above the running version is read in the file at its tag of the upstream
+                           (the module Git); when that does not answer, the package's notes are given and stderr says what is missing
     debussy update apply [--version V]
                            the instance's pin moved to `--version` of its channel (default: the newest), the ledger copied first
                            (ADR 0064 D4, D6), the Python packages synced. REFUSED (FROM_CHECKOUT, exit 3, nothing run) from a
@@ -51,6 +55,7 @@ import typer
 from debussy import git
 from debussy.board import TestStepView
 from debussy.card import Measure
+from debussy.instance import Waiting
 from debussy.kernel import settings as kernel_settings
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
@@ -58,7 +63,7 @@ from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.instance import debussy_version
 from debussy.kernel.work import Work
 from debussy.queue import inside_a_job
-from debussy.runtime import UpdateCheck, locked
+from debussy.runtime import UpdateCheck, UpdateNotes, locked
 from debussy_cli import stack, wiring
 from debussy_cli.common import Json, caller_of, guarded, output
 from debussy_cli.run import follow
@@ -139,7 +144,7 @@ def repository(s: Site) -> Path | None:
 
 
 update_app = typer.Typer(
-    help="Debussy's updates: check (the versions published above the running one), apply (this checkout brought up to date).",
+    help="Debussy's updates: check (the versions published above the running one), notes (what they ask of the instance), apply (this checkout brought up to date).",
     invoke_without_command=True,
 )
 
@@ -167,6 +172,33 @@ def said(c: UpdateCheck) -> str:
         state = f"{len(c.behind)} version{'s' if len(c.behind) > 1 else ''} behind: {', '.join(c.behind)} (latest {c.latest})"
     mode = " (channel nightly)" if c.channel == "nightly" else ""
     return f"debussy {c.running}{mode}\n{state}\nsource {c.source}"
+
+
+@update_app.command()
+@guarded
+def notes(
+    since: Annotated[str | None, typer.Option("--from", help="The version the instance is at (default: the one that runs).")] = None,
+    until: Annotated[str | None, typer.Option("--to", help="The version it goes to (default: the last of its channel).")] = None,
+    as_json: Json = False,
+) -> None:
+    """What the versions between two ask of the instance: the forms they stopped reading, the files to move, how to check."""
+    found = wiring.debussy().runtime.notes(since, until)
+    if found.partial:
+        typer.echo(found.partial, err=True)
+    output(found, as_json, notes_text)
+
+
+def notes_text(n: UpdateNotes) -> str:
+    if not n.notes:
+        return f"nothing to put right between {n.since} and {n.until}"
+    count = f"{len(n.notes)} note{'s' if len(n.notes) > 1 else ''}"
+    body = "\n\n".join(f"## {x.version} · {x.title}\n{x.text.strip()}" for x in n.notes)
+    return f"debussy {n.since} → {n.until} : {count}\n{body}"
+
+
+def moved(waiting: Waiting) -> bool:
+    """Whether the update wrote anything: a pin moved in place, or a gesture waiting in the draft."""
+    return not waiting.armed or bool(waiting.subjects)
 
 
 @update_app.command()
@@ -201,6 +233,8 @@ def apply(
         done = d.instance.publish(caller_of(d), follows)
         typer.echo(f"published {done.title}: {done.url}\n{aligned(done.aligned)}")
         typer.echo("up to date; `debussy start` applies the ledger's migrations")
+    if moved(waiting):
+        typer.echo(f"what changed: `debussy update notes --from {debussy_version()}`")
 
 
 @guarded

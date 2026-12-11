@@ -20,6 +20,7 @@ from debussy.git import (
     drift,
     export,
     fetch,
+    file_at_tag,
     head,
     is_pull,
     is_repository,
@@ -898,3 +899,41 @@ def test_the_pull_requests_of_a_group_are_kept_like_its_issues_and_read_anew_whe
     assert not (tmp_path / "args").exists()
     gh.pulls("acme/app", ("a",), fresh=True)
     assert (tmp_path / "args").exists()
+
+
+def a_tagged_remote(tmp_path):
+    """A repository whose tag `v1` holds `notes.toml` and whose later commit (the default branch) holds another one."""
+    src = tmp_path / "src"
+    src.mkdir()
+
+    def run(*args):
+        subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+    run("init", "-q", "-b", "main")
+    (src / "notes.toml").write_text("at-tag\n")
+    run("add", ".")
+    run("commit", "-q", "-m", "one")
+    run("tag", "v1")
+    (src / "notes.toml").write_text("later\n")
+    run("commit", "-q", "-am", "two")
+    return str(src)
+
+
+def test_a_file_is_read_at_a_tag_of_a_remote_through_a_cached_partial_copy(tmp_path):
+    url, cache = a_tagged_remote(tmp_path), tmp_path / "cache"
+    assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"  # the tag's file, not the branch's
+    assert file_at_tag(url, "v1", "nowhere.toml", cache, 1000) is None  # no such file at that tag
+    assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"  # the copy kept answers again
+
+
+def test_a_file_at_a_tag_is_not_found_for_an_unknown_tag_or_a_dead_url_and_too_big_over_its_limit(tmp_path):
+    url, cache = a_tagged_remote(tmp_path), tmp_path / "cache"
+    with pytest.raises(DomainError) as e:
+        file_at_tag(url, "v9", "notes.toml", cache, 1000)
+    assert e.value.kind == Kind.NOT_FOUND and e.value.code == "UPSTREAM"
+    with pytest.raises(DomainError) as e:
+        file_at_tag(url, "v1", "notes.toml", cache, 3)
+    assert e.value.kind == Kind.INVALID and e.value.code == "TOO_BIG"
+    with pytest.raises(DomainError) as e:
+        file_at_tag(str(tmp_path / "dead"), "v1", "notes.toml", tmp_path / "other", 1000)
+    assert e.value.kind == Kind.NOT_FOUND and e.value.code == "UPSTREAM"

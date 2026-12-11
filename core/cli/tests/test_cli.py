@@ -1065,6 +1065,15 @@ def test_update_apply_on_an_installed_debussy_in_a_folder_with_no_draft_moves_it
     assert fake.calls == [("run, to the terminal", ["sync"])]  # no checkout to pull; the new code builds its own console at start
 
 
+@pytest.mark.parametrize("up", [None, 4242], ids=["direct", "a start that runs is asked"])
+def test_update_apply_ends_on_the_command_that_says_what_changed(world, monkeypatch, tmp_path, installed_verb, FakeStack, up):
+    monkeypatch.setattr(checkout, "locked", lambda folder: None)
+    pinned_on(world, monkeypatch, tmp_path)
+    r = installed_verb(FakeStack(), "update", "apply", up=up)
+    assert r.exit_code == 0, r.output
+    assert r.output.strip().splitlines()[-1] == f"what changed: `debussy update notes --from {debussy_version()}`"
+
+
 def test_an_installed_update_whose_sync_fails_exits_1_and_says_the_way_out(world, monkeypatch, tmp_path, installed_verb, FakeStack):
     monkeypatch.setattr(checkout, "locked", lambda folder: None)
     pinned_on(world, monkeypatch, tmp_path)

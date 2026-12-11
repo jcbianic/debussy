@@ -69,6 +69,7 @@ FORMER_KEYS = {  # what a file of an earlier version wrote: refused, saying what
     "function": "le type d'un poste se lit à la clé qui le déclare (steward, handler…) : retirez la clé",
     "conversation": "tout agent se converse, sans drapeau (ADR 0050, D2) : retirez la clé",
     "reports_to": "la hiérarchie n'existe plus, la délégation est ouverte (ADR 0071) : retirez la clé",
+    "persona": "la persona sort de l'agent (ADR 0096) : `personas/<mot>.toml` et une ligne de `cast.toml`, `title` et `description` au premier niveau ; `debussy update notes --from 0.2.0` dit comment",
 }
 NAME_MAX = 60
 DESCRIPTION_MAX = 280  # the persona's description, a few lines for the Director

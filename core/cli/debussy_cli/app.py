@@ -85,7 +85,7 @@ TABLE: dict[str, Entry] = {
     "update": _noun(
         "checkout",
         "update_app",
-        "Debussy's updates: check (the versions published above the running one), apply (this checkout brought up to date).",
+        "Debussy's updates: check (the versions published above the running one), notes (what they ask of the instance), apply (this checkout brought up to date).",
     ),
     "session": _noun("session", "app", "Sessions: tell one (it starts, resumes or queues as needed), read, list, stop, archive."),
     "assignment": _noun("agent", "app", "Assignments: a role held for an owner, played by sessions. List them, read one."),
