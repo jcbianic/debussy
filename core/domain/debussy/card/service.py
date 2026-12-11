@@ -1130,7 +1130,10 @@ class Cards:
         interactive = self._interactive(a, interactive)
         walk = a.form == "file" and a.walkthrough
         if walk and len(commit.strip()) < 7:
-            raise invalid("COMMIT", f"« {a.label} » raconte un commit : donnez --commit, au moins 7 caractères (celui de la tête poussée de la branche)")
+            raise invalid(
+                "COMMIT",
+                f"« {a.label} » raconte un commit : donnez --commit, au moins 7 caractères (celui de la tête poussée de la branche)",
+            )
         if a.form == "link" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
         if a.form not in ("link", "server") and (url.strip() or title.strip()):
