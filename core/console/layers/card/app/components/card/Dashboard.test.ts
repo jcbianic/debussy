@@ -7,6 +7,7 @@ import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
+import { useAside } from "../../../../../app/composables/useShell.ts";
 
 // What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
 // process share their globals), RelationsReplay's clock among them.
@@ -750,4 +751,38 @@ test("the metrics' tab opens on the same signal as the rail, and shows every rea
   const { find, findAll } = await mount(Dashboard, props({ tab: "metrics", detail: answered({ measure, signal: { out: 1, of: 2, others: 1, outside: true, unranged: 0, n: 0, need: 8 } }) }));
   assert.match(find("[data-test=card-panel] [data-test=figures-signal]")!.textContent!.replace(/\s+/g, " "), /1 hors plage, sur 2 chiffres de la carte/);
   assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
+});
+
+// 459: « Parcours ▾ », the frieze in a popover when the card is in focus (the CSS hides the column then); one instance of it, always.
+test("459 « Parcours ▾ » shows the frieze; there is only one in the DOM, open or not; a choice emits the tab and closes it", async () => {
+  const { find, findAll, emitted } = await mount(Dashboard, props());
+  const toggle = () => find("[data-test=card-course-toggle]") as HTMLElement;
+  assert.equal(toggle().getAttribute("aria-expanded"), "false");
+  assert.equal(findAll("[data-test=card-course]").length, 1);
+  toggle().click(); await nextTick();
+  assert.equal(toggle().getAttribute("aria-expanded"), "true");
+  assert.ok(find(".card-course-col[data-open]"));
+  assert.equal(findAll("[data-test=card-course]").length, 1);
+  (find("[data-test=card-tab-framing]") as HTMLElement).click(); await nextTick();
+  assert.deepEqual(emitted.tab?.at(-1), ["framing"]);
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+});
+
+test("459 Escape closes the « Parcours » popover and does nothing else", async () => {
+  const { find, emitted } = await mount(Dashboard, props());
+  (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+  assert.equal(emitted.tab, undefined);
+});
+
+test("459 the « Parcours » popover does not outlive the focus that opened it", async () => {
+  const { find } = await mount(Dashboard, props());
+  const squeezed = useAside().squeezed;
+  squeezed.value = true; await nextTick();
+  (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), true);
+  squeezed.value = false; await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
 });

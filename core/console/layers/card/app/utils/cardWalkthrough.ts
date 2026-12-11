@@ -91,8 +91,3 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
   "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
   "card.walkthrough.seen": count > 0 ? seen : undefined,
 });
-
-/** The width the page of a walkthrough's tab needs: all of it, whatever the window (C11: opening the tab folds the rail; the Director's unfold wins until the tab is opened again); `undefined` on any other tab. */
-const CARD_WALKTHROUGH_NEEDS = Number.POSITIVE_INFINITY;
-export const cardWalkthroughNeeds = (groups: readonly CardGroup[], tab: string): number | undefined =>
-  cardIsWalkthrough(groups.flatMap((g) => g.types).find((s) => s.type === tab)) ? CARD_WALKTHROUGH_NEEDS : undefined;

@@ -21,7 +21,7 @@ const CARD_DAG_MOVES = [
 /** Strike what is selected in a text (⌫): the text gives its act while a selection is picked (`review.pick`), the page hands it to the keymap; with no selection, ⌫ is left to the browser. The card's tab and the artifact's page both declare it. */
 const CARD_TEXT_STRIKE = { id: "card.text.strike", label: tk("card.commands.textStrike"), icon: "i-lucide-strikethrough", keys: ["backspace"] } as const;
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the page of the open tab's artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the focus of the open artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
@@ -33,7 +33,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.walkthrough.seen", label: tk("card.commands.walkthroughSeen"), icon: "i-lucide-circle-check", keys: ["v"] },
   { id: "card.walkthrough.previous", label: tk("card.commands.walkthroughPrevious"), icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
   { id: "card.walkthrough.next", label: tk("card.commands.walkthroughNext"), icon: "i-lucide-arrow-right", keys: ["arrowright"] },
-  { id: "card.artifact.open", label: tk("card.commands.artifactOpen"), icon: "i-lucide-maximize", keys: ["f"] },
+  { id: "card.focus", label: tk("card.commands.focus"), icon: "i-lucide-maximize", keys: ["f"] },
   { id: "card.decide", label: tk("card.commands.decide"), icon: "i-lucide-gavel", keys: ["d"] },
   { id: "card.course.previous", label: tk("card.commands.coursePrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "card.course.next", label: tk("card.commands.courseNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
@@ -47,7 +47,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   ...CARD_DAG_MOVES,
 ] };
 
-/** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
+/** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` is the focus (`card.focus`), the artifact's page being one click away. */
 const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.viewerFull"), icon: "i-lucide-maximize", keys: ["f"] } as const;
 
 /** The Zone mode of the captures' viewer (`z`, card 184) and of a prototype's frame (card 460, a file not pruned away): given an act only there, and on the artifact's page alone, like full screen. */
@@ -65,11 +65,11 @@ export const cardDiffActs = (diff?: { step?: (by: number) => void; seen?: () => 
   "card.diff.next": diff?.step && (() => diff.step!(1)), "card.diff.previous": diff?.step && (() => diff.step!(-1)), "card.diff.hunkNext": diff?.hunk && (() => diff.hunk!(1)), "card.diff.hunkPrevious": diff?.hunk && (() => diff.hunk!(-1)), "card.diff.noteNext": diff?.note && (() => diff.note!(1)), "card.diff.notePrevious": diff?.note && (() => diff.note!(-1)), "card.diff.seen": diff?.seen,
 });
 
-/** The page's acts: the artifact's page, only when the open tab holds a version that has one (`open`), `pause`, which puts the card aside or takes it back when it is not archived, and
+/** The page's acts: the focus (`f`), only on an artifact (`focus`), `pause`, which puts the card aside or takes it back when it is not archived, and
  *  `context`, given only when the current deposit has a wider context (without it, `c` is « Nouvelle carte »), `back`, given only with a box open
  *  (otherwise Échap is left to the page), `next`, given only when another box waits, and `decide`, given only when a decision awaits. The Diff's are the region's (`cardDiffActs`). */
-export const cardActs = (open?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void, forYou?: () => void, parent?: () => void) => ({
-  "card.artifact.open": open, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
+export const cardActs = (focus?: () => void, pause?: () => void, context?: () => void, back?: () => void, next?: () => void, decide?: () => void, course?: (by: number) => void, forYou?: () => void, parent?: () => void) => ({
+  "card.focus": focus, "card.pause": pause, "card.question.context": context, "card.dag.back": back, "card.dag.next": next, "card.decide": decide,
   "card.course.previous": course && (() => course(-1)), "card.course.next": course && (() => course(1)),
   "card.forYou.next": forYou, "card.split.parent": parent,
 });

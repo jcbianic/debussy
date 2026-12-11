@@ -14,7 +14,7 @@
       "diffSeen": "File read: mark it seen, then the next unseen one",
       "courseNext": "Next line of the course",
       "coursePrevious": "Previous line of the course",
-      "artifactOpen": "Open the artifact full page",
+      "focus": "Focus the artifact",
       "walkthroughPrevious": "Previous step, in the walkthrough",
       "walkthroughSeen": "Step read: mark it re-read, or not",
       "walkthroughNext": "Next step, in the walkthrough",
@@ -859,6 +859,7 @@
       "key": "z"
     },
     "dash": {
+      "course": "Course",
       "description": "Description",
       "versions": "{n} version | {n} versions",
       "pulls": "{n} PR",

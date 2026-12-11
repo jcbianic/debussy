@@ -14,7 +14,7 @@
       "diffSeen": "Fichier lu : le marquer vu, puis le non vu suivant",
       "courseNext": "Ligne suivante du parcours",
       "coursePrevious": "Ligne précédente du parcours",
-      "artifactOpen": "Ouvrir l'artefact en pleine page",
+      "focus": "Agrandir l'artefact",
       "walkthroughPrevious": "Étape précédente, dans la visite",
       "walkthroughSeen": "Étape lue : la marquer relue, ou non",
       "walkthroughNext": "Étape suivante, dans la visite",
@@ -859,6 +859,7 @@
       "key": "z"
     },
     "dash": {
+      "course": "Parcours",
       "description": "Description",
       "versions": "{n} version | {n} versions",
       "pulls": "{n} PR",

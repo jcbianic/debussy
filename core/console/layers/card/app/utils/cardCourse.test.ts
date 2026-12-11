@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCourseRows, cardCourseStep } from "./cardCourse.ts";
+import { cardArtifactStep, cardCourseRows, cardCourseStep, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
 import type { CardCourseRow } from "./cardCourse.ts";
 
@@ -120,4 +120,34 @@ test("the Contrat line follows the first piece of the type that carries the cont
 test("there is no Contrat line without a grid", () => {
   assert.ok(!named(frieze({ contract: null } as never)).includes("tool:contract"));
   assert.ok(!named(frieze()).includes("tool:contract"));
+});
+
+// 459: a card is in focus on an artifact: a shelf that holds a version, or the Diff.
+const shelf = (type: string, versions: number) => ({ type, versions: Array.from({ length: versions }, (_, i) => ({ n: i + 1 })) });
+const detail = (...shelves: ReturnType<typeof shelf>[]) => ({ groups: [{ label: "", types: shelves }] }) as never;
+
+test("459 cardIsArtifact: a shelf with a version, or the Diff, is an artifact; the card's own views, an expected piece and an unknown tab are not", () => {
+  const d = detail(shelf("framing", 1), shelf("walkthrough", 2), shelf("demo", 0));
+  for (const form of ["framing", "walkthrough"]) assert.equal(cardIsArtifact(d, form), true, form);
+  assert.equal(cardIsArtifact(d, "demo"), false, "a piece expected, not yet deposited");
+  assert.equal(cardIsArtifact(d, "diff"), true);
+  for (const tab of ["echange", "journal", "timeline", "metrics", "contract", "nope"]) assert.equal(cardIsArtifact(d, tab), false, tab);
+});
+
+test("458:C11 a walkthrough is an artifact, the Échange is not", () => {
+  const d = detail(shelf("walkthrough", 1));
+  assert.equal(cardIsArtifact(d, "walkthrough"), true);
+  assert.equal(cardIsArtifact(d, "echange"), false);
+});
+
+test("459 cardArtifactStep goes along the artifacts only: it skips the Échange, the Journal and the Metrics, stays at the ends, and from the Échange enters the first or the last", () => {
+  const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+  const arts = cardCourseRows(d as never).flatMap((r) => (r.kind === "piece" && r.version > 0 ? [r.tab] : r.kind === "tool" && r.tab === "diff" ? [r.tab] : []));
+  assert.ok(arts.length >= 2);
+  assert.equal(cardArtifactStep(d, arts[0]!, -1), null);
+  assert.equal(cardArtifactStep(d, arts.at(-1)!, 1), null, "the Échange and the Journal after the last artifact are not stepped to");
+  assert.equal(cardArtifactStep(d, arts[0]!, 1), arts[1]);
+  assert.equal(cardArtifactStep(d, "echange", 1), arts[0]);
+  assert.equal(cardArtifactStep(d, "echange", -1), arts.at(-1));
+  for (const tab of arts) for (const by of [1, -1]) assert.ok(!["echange", "journal", "metrics", "timeline"].includes(cardArtifactStep(d, tab, by) ?? ""));
 });

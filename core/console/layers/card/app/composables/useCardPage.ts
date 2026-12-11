@@ -30,11 +30,9 @@ export function useCardPage(id: Ref<string>) {
   const version = useCardVersion(() => shelf.value, () => `${id.value}/${tab.value}`);
   watch(() => { const n = version.shown.value; return shelf.value && n && shelf.value.versions.some((v) => v.n === n) ? `${shelf.value.type}:${n}` : ""; },
     (at) => { const i = at.lastIndexOf(":"); shownPiece.value = at ? { type: at.slice(0, i), version: Number(at.slice(i + 1)) } : null; }, { immediate: true });
-  /** The page of the open tab's artifact, the version shown: given when the tab holds a version that has a page. */
-  const openArtifact = () => {
-    const n = version.shown.value;
-    return data.value && shelf.value && n && cardArtifactHasPage(shelf.value) ? () => void navigateTo(cardArtifactPath(data.value!.card, shelf.value!.type, n)) : undefined;
-  };
+  /** `f`: the card's focus, folded or unfolded: given on an artifact alone (the Échange and the Journal keep their three columns, and `f` is left to the browser). */
+  const aside = useAside();
+  const focus = () => (data.value && cardIsArtifact(data.value, tab.value) ? () => asideFocus(aside) : undefined);
   // « À toi »: what waits for the Director (the brick's, then the browser's: an unread message, the pieces new), see useCardForYou.
   const { forYou, tidy, next: forYouNext } = useCardForYou(() => id.value, () => data.value, seen);
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full); the page holds it, the dag draws it
@@ -60,16 +58,16 @@ export function useCardPage(id: Ref<string>) {
     return split && split.parent !== data.value!.card.id ? () => void navigateTo(cardPath({ id: split.parent })) : undefined;
   };
   const togglePause = () => (data.value?.activity.paused_since ? pausing.resume() : pausing.pause());
-  // The card's commands (ADR 0031; the pages' meta declares them): the open artifact's page (the Diff tab's are its region's, useCardDiff); unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
+  // The card's commands (ADR 0031; the pages' meta declares them): the focus (the Diff tab's are its region's, useCardDiff); unfolding or folding the verdict band, when a decision awaits; putting the card aside or back; unfolding the wider contexts of a questionnaire.
   useCommands(() => ({
     ...cardActs(
-      openArtifact(),
+      focus(),
       data.value && !data.value.card.archived_at ? togglePause : undefined,
       widened.toggle(),
       box.value ? () => { box.value = ""; } : undefined,
       shelf.value?.form === "dag" ? dagNext() : undefined,
       data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
-      (by) => { const to = cardCourseStep(cardCourseRows(data.value ?? { course: [], groups: [] }), tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the frieze
+      (by) => { const to = cardArtifactStep(data.value ?? { course: [], groups: [] }, tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the artifacts
       forYouNext(() => tab.value, (to) => void setTab(to)),   // `n`: the next entry of « À toi »
       motherPage(),   // `U`: from a sub-card, its parent card's page
     ),

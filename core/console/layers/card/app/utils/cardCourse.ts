@@ -82,3 +82,14 @@ export function cardCourseStep(rows: readonly CardCourseRow[], tab: string, by: 
   if (at < 0) return (by > 0 ? tabs[0] : tabs.at(-1)) ?? null;
   return tabs[at + Math.sign(by)] ?? null;
 }
+
+/** Whether the open `tab` is an artifact, which puts the card in focus (459): the Diff, or a shelf that holds at least one version. The card's own views (the Échange, the Journal, the Timeline, the Metrics, the Contract) and a piece still expected are not. */
+export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): boolean {
+  return tab === CARD_DIFF_TAB || d.groups.some((g) => g.types.some((s) => s.type === tab && s.versions.length > 0));
+}
+
+/** `cardCourseStep` along the artifacts alone (`[` and `]` in focus): the lines of the frieze for which `cardIsArtifact` holds, so the Échange, the Journal and the Metrics are skipped. */
+export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string, by: number): string | null {
+  const rows = cardCourseRows(d).filter((r) => (r.kind === "piece" || r.kind === "tool") && cardIsArtifact(d, r.tab));
+  return cardCourseStep(rows, tab, by);
+}

@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { railSqueezed } from "../../../../app/utils/rail.ts";
-import { cardIsWalkthrough, cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, cardWalkthroughNeeds, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
+import { cardIsWalkthrough, cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
 import { CHANGES } from "../../test/fixtures.ts";
 import type { CardDiff } from "./cards.ts";
 
@@ -94,14 +93,6 @@ test("458:C7 an anchor counts the + and − of its anchored rows, and an outdate
 test("the ids of a step and of its anchor count from 1", () => {
   assert.equal(cardWalkStepId(0), "etape-1");
   assert.equal(cardWalkAnchorId(1, 0), "etape-2-ancre-1");
-});
-
-test("458:C11 the room is asked only on the tab of a walkthrough", () => {
-  const groups = [{ types: [{ type: "walk", versions: [{ n: 1, deposits: [{ steps: [{}] }] }] }, { type: "plan", versions: [{ n: 1, deposits: [{}] }] }] }] as unknown as Parameters<typeof cardWalkthroughNeeds>[0];
-  assert.ok((cardWalkthroughNeeds(groups, "walk") ?? 0) > 0);
-  assert.equal(railSqueezed(5000, 56, cardWalkthroughNeeds(groups, "walk")!), true, "458:C11 whatever the room: opening the tab folds the rail");
-  assert.equal(cardWalkthroughNeeds(groups, "plan"), undefined);
-  assert.equal(cardWalkthroughNeeds(groups, "absent"), undefined);
 });
 
 // A file of two hunks: lines 10–24 (an add at 17, context around) then 40–41, so that the jumps have something to count.

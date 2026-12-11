@@ -37,7 +37,7 @@ type Acts = Readonly<Record<string, (() => void) | undefined>>;
 type Slot = ((props: {}) => any) | undefined;  
 
 // ---- the frame, the fold, the composer: components
-type _AppPageProps = Expect<Equal<Props<typeof AppPage>, { railLabel?: string; head?: "line" | "card"; needs?: number; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean; onArrived?: (() => any) | undefined }>>;
+type _AppPageProps = Expect<Equal<Props<typeof AppPage>, { railLabel?: string; head?: "line" | "card"; needs?: number; focus?: boolean; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean; onArrived?: (() => any) | undefined }>>;
 type _AppPageSlots = Expect<Equal<Slots<typeof AppPage>, { title?: Slot; meta?: Slot; description?: Slot; actions?: Slot; tools?: Slot; default?: Slot; rail?: Slot }>>;
 type _AppPageEmit = Expect<Equal<Emit<typeof AppPage>, (event: "arrived") => void>>;
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { asideFocus, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
+import { asideFocus, type useAside, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
 
 const sidebar = (collapsed: boolean, squeezed: boolean) => ({ collapsed: ref(collapsed), squeezed: ref(squeezed) });
 
@@ -39,7 +39,7 @@ test("a page that asks for the room has the sidebar folded from the layout's own
 
 test("459 asideFocus toggles the fold for focus and never writes the fold the shell remembers", () => {
   for (const folded of [true, false]) {
-    const aside = { folded: ref(folded), squeezed: ref(false) } as unknown as Parameters<typeof asideFocus>[0];
+    const aside = { folded: ref(folded), squeezed: ref(false) } as unknown as ReturnType<typeof useAside>;
     asideFocus(aside);
     assert.equal(aside.squeezed.value, true);
     assert.equal(aside.folded.value, folded);

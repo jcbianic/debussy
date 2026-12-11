@@ -68,16 +68,33 @@ const early = ref(false);
 /** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
 watch(() => props.detail.card.id, () => { early.value = false; });
+// « Parcours ▾ »: the frieze in a popover, in focus. It never outlives the mode that opened it: closed by a choice, Escape (which does nothing else), a click outside, a change of card, and the focus falling.
+const coursing = ref(false);
+const aside = useAside();
+const close = () => { coursing.value = false; };
+const escape = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+const outside = (e: Event) => { if (!(e.target as Element | null)?.closest?.(".card-course-col")) close(); };
+watch(coursing, (o) => {
+  const on = o ? document.addEventListener.bind(document) : document.removeEventListener.bind(document);
+  on("keydown", escape); on("pointerdown", outside);
+});
+onBeforeUnmount(() => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", outside); });
+watch(() => aside.squeezed.value, (f) => { if (!f) close(); });
+watch(() => props.detail.card.id, close);
 </script>
 
 <template>
   <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <CardCourse :detail="detail" :active="tab" :fresh="newPieces" @select="(t) => emit('tab', t)">
-        <template #diff-tally><slot name="diff-tally" /></template>
-        <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => emit('tab', t)" @tidy="emit('tidy')" /></template>
-      </CardCourse>
+      <!-- The one frieze: the column outside focus; in focus (`.page[data-focus]`, card.css) the column is hidden and « Parcours ▾ » shows it in a popover, over the content. -->
+      <div class="card-course-col" :data-open="coursing || undefined">
+        <button type="button" class="card-course-toggle" data-test="card-course-toggle" :aria-expanded="coursing" @click="coursing = !coursing">{{ t("card.dash.course") }} <span aria-hidden="true">▾</span></button>
+        <CardCourse :detail="detail" :active="tab" :fresh="newPieces" @select="(t) => { coursing = false; emit('tab', t); }">
+          <template #diff-tally><slot name="diff-tally" /></template>
+          <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => { coursing = false; emit('tab', t); }" @tidy="emit('tidy')" /></template>
+        </CardCourse>
+      </div>
       <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures'].includes(shelf.form)" class="card-panel__head">
