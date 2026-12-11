@@ -29,7 +29,7 @@ champs.
 > *Amendement de la carte 458 (2026-12-11) : le préambule est gardé.* Le texte qui précède la première étape n'est plus ignoré : c'est le
 > **préambule**, ce que la visite dit d'elle-même avant de commencer. Artefact le lit dans la même passe que les étapes (`walkthrough(texte)`
 > rend le préambule et les étapes), si bien que la règle qui dit où s'ouvre la première étape reste écrite une fois. Il le garde dans `content`
-> (`preamble`, omis quand il est vide) et le renvoie dans la vue (`ArtifactView.preamble`). Une première ligne de titre de niveau 1 (`# …`)
+> (`preamble`, omis quand il est vide) et le renvoie dans la vue (`ArtifactView.preamble`). La première ligne non vide, si c'est un titre de niveau 1 (`# …`),
 > n'en fait pas partie : c'est le titre du fichier, et la console montre déjà celui de la carte. Le préambule est facultatif. Il n'ajoute ni
 > refus ni borne, puisque celle du fichier (64 Ko) suffit. Un dépôt d'avant se relit sans préambule. La console le rend en Markdown en tête de
 > la visite, comme le pourquoi d'une étape : elle ne lit toujours pas la grammaire.

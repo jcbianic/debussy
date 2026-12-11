@@ -175,6 +175,8 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   await page.keyboard.press("ArrowRight");
   await page.locator("[data-test=walk-outdated]").first().waitFor();
   assert.match(await page.locator("[data-test=walk-why]", { hasText: "verrou relâché" }).first().innerText(), /verrou relâché/);
+  // Frames the stale step itself (its pill, its anchor's notice, its why) at the top of the page, whatever the layout of the code under test.
+  await page.locator("[data-test=walk-step]", { has: page.locator("[data-test=walk-outdated]") }).first().evaluate((el) => el.scrollIntoView({ block: "start" }));
   await demoShot(page, {
     key: "outdated",
     description: "Une étape périmée : un second commit a déplacé les lignes de son ancre",

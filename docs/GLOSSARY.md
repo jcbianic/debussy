@@ -979,7 +979,7 @@ the contexts it quotes. French: *étape*.
 _Avoid_: Section, slide
 
 **Preamble** (of a walkthrough):
-What a walkthrough says before its first step, a first level-1 heading apart: its summary, shown at its head above its figures (ADR 0120).
+What a walkthrough says before its first step, a first level-1 heading apart: its summary, shown at its head (ADR 0120).
 French: *préambule*.
 _Avoid_: Intro, abstract
 
