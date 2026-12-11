@@ -20,7 +20,7 @@
 // `move`: the page arrives from another page of the same kind (a card from a card), read once at the creation like the rail: its header and
 // content enter by the side it says (`data-move` on the root, which page.css moves; the rail only fades in), the page is `inert` while it moves
 // (no sign: a click never lands on what is leaving) and, once `--sk-move` has run (`moveMs`), it says `arrived`.
-const props = withDefaults(defineProps<{ railLabel?: string; head?: "line" | "card"; needs?: number; focus?: boolean; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>(), { focus: undefined });   // absent is not false: a boolean prop would be cast to it
+const props = withDefaults(defineProps<{ railLabel?: string; head?: "line" | "card"; needs?: number; focus?: boolean; wide?: boolean; move?: "forward" | "back"; keepTools?: boolean }>(), { railLabel: undefined, head: undefined, needs: undefined, move: undefined, focus: undefined });   // `focus` absent is not false: a boolean prop would be cast to it
 const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
