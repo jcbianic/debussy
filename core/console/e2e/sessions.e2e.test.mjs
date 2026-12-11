@@ -5753,6 +5753,7 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
     const text = await block.first().innerText();
     assert.match(text, /travaille/);
     assert.match(text, /\d+ s|\d+ min/, "its time");
+    await block.first().locator("[data-test=card-delegation-doing]").getByText(/Travaille… · Skill tdd/).waitFor({ timeout: 10_000 });   // its last step, read from its stream: the tool the held delegate called last
     assert.equal(await block.first().locator("[data-test=card-delegation-open]").getAttribute("href").then((h) => /\/observability\/sessions\//.test(h ?? "")), true, "the link leads to its conversation");
     const first = await block.first().locator("time").innerText();
     await view.waitForFunction((was) => document.querySelector("[data-test=card-delegation] time")?.textContent !== was, first, { timeout: 5000 });   // the time moves without a reload
@@ -5771,6 +5772,7 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
     const done = await block.first().innerText();
     assert.match(done, /a rendu/);
     assert.match(done, /\$0\.03/, "its cost");
+    assert.equal(await block.first().locator("[data-test=card-delegation-doing]").count(), 0, "no step line once it gave back");
     writeFileSync(`${gate}.handler`, "");   // the handler goes on: its next run reads the result, and the block gives way
     await block.first().waitFor({ state: "detached", timeout: 30_000 });
     assert.deepEqual(seen.filter((e) => !/40[14]/.test(e)), [], "no error, no hydration warning");
