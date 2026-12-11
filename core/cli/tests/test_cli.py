@@ -1071,7 +1071,7 @@ def test_update_apply_ends_on_the_command_that_says_what_changed(world, monkeypa
     pinned_on(world, monkeypatch, tmp_path)
     r = installed_verb(FakeStack(), "update", "apply", up=up)
     assert r.exit_code == 0, r.output
-    assert r.output.strip().splitlines()[-1] == f"ce qui a changé : `debussy update notes --from {debussy_version()}`"
+    assert r.output.strip().splitlines()[-1] == f"what changed: `debussy update notes --from {debussy_version()}`"
 
 
 def test_an_installed_update_whose_sync_fails_exits_1_and_says_the_way_out(world, monkeypatch, tmp_path, installed_verb, FakeStack):

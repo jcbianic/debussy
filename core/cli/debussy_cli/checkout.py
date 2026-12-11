@@ -54,6 +54,7 @@ import typer
 from debussy import git
 from debussy.board import TestStepView
 from debussy.card import Measure
+from debussy.instance import Waiting
 from debussy.kernel import settings as kernel_settings
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.clock import seconds
@@ -187,11 +188,16 @@ def notes(
 
 
 def notes_text(n: UpdateNotes) -> str:
-    count = f"{len(n.notes)} note{'s' if len(n.notes) > 1 else ''}"
     if not n.notes:
-        return f"rien à remettre d'équerre entre {n.since} et {n.until}"
+        return f"nothing to put right between {n.since} and {n.until}"
+    count = f"{len(n.notes)} note{'s' if len(n.notes) > 1 else ''}"
     body = "\n\n".join(f"## {x.version} · {x.title}\n{x.text.strip()}" for x in n.notes)
     return f"debussy {n.since} → {n.until} : {count}\n{body}"
+
+
+def moved(waiting: Waiting) -> bool:
+    """Whether the update wrote anything: a pin moved in place, or a gesture waiting in the draft."""
+    return not waiting.armed or bool(waiting.subjects)
 
 
 @update_app.command()
@@ -226,7 +232,8 @@ def apply(
         done = d.instance.publish(caller_of(d), follows)
         typer.echo(f"published {done.title}: {done.url}\n{aligned(done.aligned)}")
         typer.echo("up to date; `debussy start` applies the ledger's migrations")
-    typer.echo(f"ce qui a changé : `debussy update notes --from {debussy_version()}`")
+    if moved(waiting):
+        typer.echo(f"what changed: `debussy update notes --from {debussy_version()}`")
 
 
 @guarded

@@ -19,7 +19,7 @@ def test_it_says_the_range_and_gives_each_note_a_title_and_its_text(cli):
 
 def test_between_two_versions_without_a_note_it_says_there_is_nothing_to_put_right(cli):
     r = cli("update", "notes", "--from", "0.0.1", "--to", "0.0.2")
-    assert r.exit_code == 0 and "rien à remettre d'équerre entre 0.0.1 et 0.0.2" in r.stdout
+    assert r.exit_code == 0 and "nothing to put right between 0.0.1 et 0.0.2" in r.stdout
 
 
 def test_json_is_the_view(cli):
@@ -41,3 +41,10 @@ def test_a_bound_that_is_no_version_is_refused_naming_it(cli):
 def test_the_help_of_update_lists_notes(cli):
     assert "notes" in cli("update", "--help").output
     assert checkout.update_app.info.help and "notes" in checkout.update_app.info.help
+
+
+def test_an_update_that_wrote_nothing_has_no_hint_to_read_the_notes():
+    from debussy.instance import Waiting
+    from debussy_cli.checkout import moved
+
+    assert not moved(Waiting(armed=True)) and moved(Waiting(armed=True, subjects=["Pin Debussy 0.2.0"])) and moved(Waiting(armed=False))
