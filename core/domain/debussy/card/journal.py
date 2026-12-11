@@ -102,6 +102,7 @@ from debussy.card.views import (
     CourseStep,
     DecisionTaken,
     DepositCount,
+    OutdatedAnchor,
     DiffComment,
     JournalLine,
     MeasureFigure,
@@ -723,6 +724,25 @@ def anchor(texts: Iterable[str]) -> str:
     return "\n".join(texts)[:ANCHOR_MAX]
 
 
+def stale(files: Sequence[FilePatch], path: str, side: str, first: int, last: int, seen: str) -> bool:
+    """Whether lines anchored by `seen` (their text when the anchor was made) are no longer what the diff holds at `path`, `side`,
+    `first` to `last`: gone, or changed. The one rule of a review comment and of a walkthrough's anchor."""
+    here = locate(list(files), path, "new" if side == "new" else "old", first, last)
+    return here is None or anchor(r.text for r in here[1]) != seen
+
+
+def outdated_anchors(held: Mapping[int, Artifact], files: Sequence[FilePatch]) -> list[OutdatedAnchor]:
+    """The anchors of the walkthroughs the card holds (each artifact that carries steps) that the diff no longer says as they were
+    deposited (`stale`), by artifact, step and anchor, in order."""
+    return [
+        OutdatedAnchor(artifact=n, step=i, anchor=k)
+        for n, a in sorted(held.items())
+        for i, step in enumerate(a.deposit.steps, 1)
+        for k, x in enumerate(step.anchors, 1)
+        if stale(files, x.path, x.side, x.line, x.end, x.text)
+    ]
+
+
 def reviews(
     lines: Iterable[Entry],
     files: Sequence[FilePatch],
@@ -757,8 +777,7 @@ def reviews(
             continue
         side = x["side"]
         first, last = int(x["line"]), int(x.get("end_line") or x["line"])
-        here = locate(list(files), x["path"], "new" if side == "new" else "old", first, last)
-        outdated = here is None or anchor(r.text for r in here[1]) != x["anchor"]
+        outdated = stale(files, x["path"], side, first, last, x["anchor"])
         found[x["path"]].append(
             DiffComment(
                 line=first,
@@ -952,7 +971,7 @@ def _notes(
             if e.data.get("box") and place in held:
                 boxed.setdefault((held[place].deposit.type, e.data["box"]), []).append(said)
     sends = [(e.id, r.artifact, r.question) for e in found if e.kind == "reply" and e.id is not None and (r := replied(e))]
-    made = {e.id: e.data for e in found if e.kind == "artifact" and e.id is not None and e.id in held and e.data.get("recipe")}
+    made = {e.id: e.data for e in found if e.kind == "artifact" and e.id is not None and e.id in held and (e.data.get("recipe") or e.data.get("commit"))}
     closing = seals(found, words) if words else {}
     before = {a.place: earlier(a, held.values(), closing, comments) for a in held.values() if a.deposit.proposals}
     return Notes(

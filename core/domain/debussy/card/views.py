@@ -1302,6 +1302,15 @@ class DiffSource(View):
     chosen: bool = False  # read on the pull request the Director chose, not on the default: the card's warning does not count it
 
 
+class OutdatedAnchor(View):
+    """An anchor of a walkthrough whose lines are no longer what the diff holds (`CardDiff.outdated`): the artifact, the step and the
+    anchor in it, the last two counted from 1."""
+
+    artifact: int
+    step: int
+    anchor: int
+
+
 class CardDiff(View):
     """What a card's branch changed (`Cards.diff`): its files, read from the clones of the card's board (the default repository's, then each connected one's). `branch` is the branch read,
     empty when the card has none (or its board or clone cannot say): then there is nothing to review. Dearer than `get` (it asks
@@ -1311,6 +1320,7 @@ class CardDiff(View):
     branch: str = ""
     files: list[CardChange] = []
     sources: list[DiffSource] = []  # one per repository read: what it was read on and what, if anything, is missing
+    outdated: list[OutdatedAnchor] = []  # the anchors of the card's walkthroughs the diff no longer says as they were deposited
 
 
 class Branched(View):
