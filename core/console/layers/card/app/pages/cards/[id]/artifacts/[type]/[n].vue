@@ -54,7 +54,7 @@ useHead({ title: () => t("card.artifactTitle", { label: shelf.value?.label ?? ty
       :server="served.server.value" :server-url="serverUrl" :server-busy="served.busy.value" :server-failure="served.failure.value" :server-full="served.full.value" :now="now"
       @file="select" @latest="navigateTo(cardArtifactPath(data.card, shelf!.type, shelf!.versions.at(-1)!.n))" @answer="answer" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @frame="frame" @send-prototype="sendPrototype" @drop-prototype="dropPrototype" @start-server="served.start" @stop-server="served.stop" @stop-other-server="served.stopOther" @copy-server="copyServerLog"
     />
-    <CardReviewBar :count="feedback.count.value" @open="asideShow(aside, 'card-rail-feedback')"><CardFeedbackRegion :card="id" /></CardReviewBar>
+    <CardReviewBar :count="feedback.count.value" @open="asideShow(aside, 'card-artifact-feedback')"><CardFeedbackRegion :card="id" /></CardReviewBar>
     <CardArtifactTalk v-if="deposit?.actor_kind === 'session'" v-model:open="talking" :name="deposit.actor_name" :session="deposit.actor" :prefill="authorPrefill" @archived="authorArchived = $event" />
     <span v-if="feedback.count.value" hidden data-rail-pending data-test="artifact-pending" />
     <template #rail>

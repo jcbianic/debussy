@@ -22,9 +22,11 @@ test("415:C10 « n en attente » asks for the rail's review", async () => {
 });
 
 test("459 on both pages the review's bar asks the rail for the review's section (asideShow), and writes no rail state by hand", () => {
-  for (const page of ["../../pages/cards/[id]/index.vue", "../../pages/cards/[id]/artifacts/[type]/[n].vue"]) {
+  // each page names the review's fold it has: the card's rail (CardRail), the artifact page's own
+  for (const [page, fold, declared] of [["../../pages/cards/[id]/index.vue", "card-rail-feedback", "../../components/card/Rail.vue"], ["../../pages/cards/[id]/artifacts/[type]/[n].vue", "card-artifact-feedback", "../../pages/cards/[id]/artifacts/[type]/[n].vue"]] as const) {
     const source = readFileSync(new URL(page, import.meta.url), "utf8");
-    assert.match(source, /<CardReviewBar [^>]*@open="asideShow\(aside, 'card-rail-feedback'\)"/, page);
+    assert.match(source, new RegExp(`<CardReviewBar [^>]*@open="asideShow\\(aside, '${fold}'\\)"`), page);
+    assert.match(readFileSync(new URL(declared, import.meta.url), "utf8"), new RegExp(`name="${fold}"`), `${fold} is a fold of the rail`);
     assert.doesNotMatch(source, /aside\.open\.value = true/, page);
   }
 });
