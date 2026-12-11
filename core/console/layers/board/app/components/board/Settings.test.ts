@@ -13,7 +13,7 @@ const PENDING: Record<string, string[]> = {
   "board": ["project"],
   "states": ["sort", "steward_after", "steward_relieve_after", "recruits", "project_status"],
   "types": ["from"],
-  "types.artifacts": ["description", "skill", "default", "contract", "plan", "findings", "handoff"],
+  "types.artifacts": ["description", "skill", "default", "contract", "plan", "findings", "walkthrough", "handoff"],
   "types.journal": ["answers"],
   "watch": ["silent"],
   "presets": ["capacity"],
