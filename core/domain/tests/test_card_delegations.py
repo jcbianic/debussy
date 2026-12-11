@@ -45,12 +45,12 @@ def end(world, run, time, **how):
     world.sessions.sweep()
 
 
-def delegate(world, card, name, role, text="Fais-le.", owner=None):
+def delegate(world, card, name, role, text="Fais-le.", owner=None, brief=""):
     boss = owner or f"card-{card}"
     mine = world.assignments.get(boss).assignment
     sender = world.sessions.get(mine.current.id).session.id if mine.current else ""
     return world.assignments.tell(
-        AssignmentTell(name=name, text=text, birth=Birth(role=role, owner=mine.key, cwd="/w")), Caller("session", sender)
+        AssignmentTell(name=name, text=text, birth=Birth(role=role, owner=mine.key, cwd="/w", brief=brief)), Caller("session", sender)
     )
 
 
@@ -65,6 +65,13 @@ def test_a_delegation_at_work_is_a_running_line_from_the_start_of_its_run_with_w
     assert (line.state, line.since, line.ended_at, line.ask, line.depth) == ("running", "2026-11-08T10:01:00Z", None, "Conçois le bloc.", 1)
     assert (line.agent, line.said, line.failure) == ("architect", "", "")
     assert line.by == world.assignments.get(f"card-{card}").assignment.key
+
+
+def test_a_delegation_told_a_brief_alone_shows_it_as_what_it_was_asked(world, card):
+    at(world, "10:01:00")
+    delegate(world, card, "archi-1", "architect", text="", brief="Tu es l'architecte.")
+    [line] = world.cards.delegations(str(card)).delegations
+    assert line.ask == "Tu es l'architecte."
 
 
 def test_a_delegation_that_gave_back_is_done_with_its_end_cost_and_last_word_until_the_handler_runs_again(world, card):

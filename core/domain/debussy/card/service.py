@@ -3570,7 +3570,8 @@ class Cards:
                 continue
             got = self._sessions.get(last.id)
             run = max(got.runs, key=lambda r: r.n)
-            ask = next((m.text for m in got.messages if m.run == run.id), "")
+            told = next((m for m in got.messages if m.run == run.id), None)
+            ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
             try:
                 persona = self._agents.persona(a.key)
             except DomainError:

@@ -13,11 +13,15 @@ const head = computed(() => delegationsHead(ordered.value, tongue.value));
 const persona = (d: Delegation) => ({ id: d.agent, name: delegationName(d), has_face: d.has_face });
 const first = (text: string) => text.split("\n").find((l) => l.trim())?.trim() ?? "";
 const signature = computed(() => ordered.value.map((d) => `${d.key}:${d.state}`).join());
+// What the live status says: every delegation in its state (what the server drew, so that hydration finds the same), then, as the states change, only the delegations whose state just changed.
 const said = ref("");
+const announced = (list: Delegation[]) => list.map((d) => delegationAnnounce(d, tongue.value)).join(". ");
+const status = computed(() => said.value || announced(ordered.value));
 watch(signature, (_, before) => {
   const was = new Set((before ?? "").split(",").filter(Boolean));
-  said.value = ordered.value.filter((d) => !was.has(`${d.key}:${d.state}`)).map((d) => delegationAnnounce(d, tongue.value)).join(". ");
-}, { immediate: true });
+  const now = announced(ordered.value.filter((d) => !was.has(`${d.key}:${d.state}`)));
+  if (now) said.value = now;   // a delegation that goes announces nothing
+});
 </script>
 
 <template>
@@ -44,6 +48,6 @@ watch(signature, (_, before) => {
       <p v-if="waits.get(d.key)" class="deleg__after">{{ waits.get(d.key) }}</p>
       <p v-else-if="delegationAfter(d, tongue)" class="deleg__after">{{ delegationAfter(d, tongue) }}</p>
     </article>
-    <span class="deleg-tail__status" role="status" data-test="card-delegations-status">{{ said }}</span>
+    <span class="deleg-tail__status" role="status" data-test="card-delegations-status">{{ status }}</span>
   </div>
 </template>
