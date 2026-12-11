@@ -101,6 +101,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
     each one serves), the process being the module Chantier's.
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
+`delegations.py`: which delegation of a card its conversation shows now, and in what state, pure (card 453).
 `delivered.py`: which cards a board has delivered, in which order, and their mothers not delivered, pure (ADR 0111).
 """
 
