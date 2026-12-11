@@ -1,5 +1,5 @@
 /* The walkthrough (cards 457, 458): its header, then all its steps one under the other, each in two columns (the story on the left, the diff on the right), the story above the
-   diff under 940px of the container (not of the screen: the card's rail takes a share). Its rows are the Diff tab's (`.diff--rows`). A pill or the menu aims at a step or an anchor by its id
+   diff under 720px of the container (not of the screen: the card's rail takes a share). Its rows are the Diff tab's (`.diff--rows`). A pill or the menu aims at a step or an anchor by its id
    (`#etape-n`, `#etape-n-ancre-j`): the target is marked by `:target` alone, and keeps clear of what sticks above it. */
 .card-walk { display: flex; flex-direction: column; gap: 28px; container: card-walk / inline-size; }
 .card-walk__intro { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
@@ -8,7 +8,7 @@
 .card-walk__figures span + span::before { content: "·"; margin-right: 14px; color: var(--sk-ink3); }
 .card-walk__add { color: var(--sk-ok, var(--sk-ink)); font-weight: 600; }
 .card-walk__del { color: var(--sk-bad, var(--sk-ink)); font-weight: 600; }
-.card-walk__bar { position: sticky; top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
+.card-walk__bar { position: sticky; top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-surface), var(--sk-surface)), var(--sk-ground); }
 .card-walk__bar > button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); cursor: pointer; }
 .card-walk__bar > button:disabled { opacity: .4; cursor: default; }
 .card-walk__bar .num { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
@@ -20,7 +20,7 @@
 .card-walk__menu a:hover { background: var(--sk-raised); }
 .card-walk__menu a[aria-current="step"] { font-weight: 600; background: var(--sk-raised); }
 .card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 52px); }
-@container card-walk (min-width: 940px) {
+@container card-walk (min-width: 720px) {
   .card-walk__step { grid-template-columns: minmax(300px, 5fr) minmax(0, 9fr); gap: 20px; }
 }
 .card-walk__story { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
