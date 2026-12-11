@@ -1577,7 +1577,8 @@ def test_card_comment_takes_a_zone_and_refuses_a_malformed_one(world, tmp_path, 
     assert "--zone" in cli("card", "comment", "--help").output
 
 
-def test_card_comment_takes_a_zone_on_a_prototype_and_refuses_one_on_a_text(world, tmp_path, cli):  # 460:C5
+@pytest.mark.proves("460:C5")
+def test_card_comment_takes_a_zone_on_a_prototype_and_refuses_one_on_a_text(world, tmp_path, cli):
     world.define(
         "auto",
         AUTO.replace(

@@ -91,7 +91,8 @@ def kind_of(fn):
     return e.value.kind, e.value.code
 
 
-def test_a_zone_with_its_frame_on_a_prototype_is_written_and_read_back_on_that_deposit(card):  # 460:C4
+@pytest.mark.proves("460:C4")
+def test_a_zone_with_its_frame_on_a_prototype_is_written_and_read_back_on_that_deposit(card):
     card.cards.write("1", say(artifact=card.page.id, zone=ZONE, frame=FRAME, text=" Le bouton déborde. "), DIRECTOR)
     [e] = comments(card)
     assert e.data["zone"] == "0.3400,0.1200,0.2400,0.0800" and e.data["frame"] == "960x480" and e.data["comment"] == "Le bouton déborde."
@@ -101,7 +102,8 @@ def test_a_zone_with_its_frame_on_a_prototype_is_written_and_read_back_on_that_d
     assert c.zone == ZONE and c.text == "Le bouton déborde."
 
 
-def test_the_handler_is_told_the_line_and_the_path_of_the_prototype(card):  # 460:C4
+@pytest.mark.proves("460:C4")
+def test_the_handler_is_told_the_line_and_the_path_of_the_prototype(card):
     sent = len(card.sessions.get("card-1").messages)
     card.cards.write("1", say(artifact=card.page.id, zone=ZONE, frame=FRAME, text="Trop serré."), DIRECTOR)
     messages = card.sessions.get("card-1").messages
@@ -120,7 +122,8 @@ def test_a_zone_without_a_frame_says_no_frame_and_a_point_reads_as_a_point(card)
     assert second.text == "maquette.html (v1), point 34 % × 12 % : Là."  # noqa: RUF001
 
 
-def test_a_zone_is_on_the_version_it_is_drawn_on_and_a_new_version_says_v2(card):  # 460:C6
+@pytest.mark.proves("460:C6")
+def test_a_zone_is_on_the_version_it_is_drawn_on_and_a_new_version_says_v2(card):
     first = card.page
     card.cards.write("1", say(artifact=first.id, zone=ZONE, text="Sur la v1."), DIRECTOR)
     put(card, "framing", "cadre")
@@ -142,7 +145,8 @@ def test_a_frame_is_one_to_ten_thousand_whole_pixels_and_nothing_else():
             Comment.model_validate({"artifact": 1, "zone": "0.1,0.1,0.1,0.1", "text": "x", "frame": bad})
 
 
-def test_a_send_with_a_misplaced_frame_or_a_zone_off_a_prototype_is_refused_whole(card, tmp_path):  # 460:C5
+@pytest.mark.proves("460:C5")
+def test_a_send_with_a_misplaced_frame_or_a_zone_off_a_prototype_is_refused_whole(card, tmp_path):
     page = card.page.id
     notes = tmp_path / "n.md"
     notes.write_text("a\nb\n")
