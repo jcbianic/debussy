@@ -136,10 +136,21 @@ def test_an_interactive_deposit_without_answer_makes_the_director_hold_the_gate(
     assert hold.who == "director" and hold.what.startswith("réponses")
 
 
-def test_a_verdict_taken_and_not_green_leaves_the_gate_to_the_director_with_the_option():
+def test_a_verdict_taken_and_not_green_hands_the_gate_to_the_handler_with_the_option():
     facts = Facts("framing", {"framing": 2}, {"framing": ("revise", 3)})
     (hold,) = held(facts)["build"].holds
-    assert (hold.who, hold.what) == ("director", "verdict « Verdict de cadrage » : Réviser le cadrage")
+    assert (hold.who, hold.what) == ("handler", "verdict « Verdict de cadrage » : Réviser le cadrage")
+
+
+@pytest.mark.proves("461:C4")
+def test_a_verdict_not_green_is_awaited_again_after_a_state_line_and_a_green_one_is_not():
+    def awaited(option, moved):
+        facts = Facts("framing", {"framing": 2}, {"framing": (option, 3)}, moved=moved)
+        return [x.id for x in rules().awaited(facts)]
+
+    assert awaited("revise", 4) == ["framing"]
+    assert awaited("revise", 2) == []
+    assert awaited("go", 4) == []
 
 
 def test_sub_cards_at_work_hold_the_gate_and_are_numbered():

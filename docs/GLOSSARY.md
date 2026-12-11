@@ -518,7 +518,8 @@ artifact to deposit), the sub-cards (still at work) or the Director (a verdict, 
 _Avoid_: Barrier (a session's), guard, transition
 
 **Verdict**:
-The decision a gate waits for from the Director, once its pieces are deposited after the last answer; the card then `awaits`.
+The decision a gate waits for from the Director, once its pieces are deposited after the last answer; the card then `awaits`. A verdict taken not green is the handler's to act on, and
+is asked again when the card comes back to its gate (a `state` line) or its pieces are deposited again.
 French: *verdict*.
 _Avoid_: Approval, go, vote
 

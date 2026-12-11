@@ -170,9 +170,8 @@ class Facts:
     )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[Child, ...] = ()  # its sub-cards not archived, in order
-    tested: int = (
-        0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with the last `state` line
-    )
+    tested: int = 0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with `moved`
+    moved: int = 0  # the place of the last `state` line (0: none): a verdict taken not green is asked again after it
 
     @property
     def _children_at_work(self) -> tuple[int, ...]:
@@ -196,16 +195,17 @@ class Journaled(Protocol):
     def data(self) -> Mapping[str, str]: ...
 
 
-def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand], int]:
+def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand], int, int]:
     """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
     its data's `type`), the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place,
     and the last demand for each state (a line of kind `demand`: its data's `for`, and `required` and `optional`, each a list of
-    types separated by spaces), and the place of the last clean measure (a line of kind `measured` whose data's `dirty` is not `"1"`). A line
-    not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions`, `Facts.demands` and `Facts.tested`."""
+    types separated by spaces), and the place of the last clean measure (a line of kind `measured` whose data's `dirty` is not `"1"`), and the place of the last `state` line. A line
+    not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions`, `Facts.demands`, `Facts.tested` and `Facts.moved`."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
     demands: dict[str, Demand] = {}
     tested = 0
+    moved = 0
     for e in lines:
         if e.id is None:
             continue
@@ -217,7 +217,9 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
             demands[e.data["for"]] = Demand(e.id, tuple(e.data["required"].split()), tuple(e.data["optional"].split()))
         elif e.kind == "measured" and e.data.get("dirty") != "1":
             tested = e.id
-    return deposits, decisions, demands, tested
+        elif e.kind == "state":
+            moved = e.id
+    return deposits, decisions, demands, tested, moved
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board
@@ -686,10 +688,11 @@ def awaiting_since(
 ) -> str:
     """Since when a card awaits the Director's verdict, the earliest of what it awaits (empty: nothing): for each decision, the last
     deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
-    answer it was given (`replies`). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    answer it was given (`replies`) nor the card's entry in its state (`default`: a verdict asked again on a deposit older than the
+    entry is awaited since the entry). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
     last = max((at[n] for n in replies if n in at), default="")
     return min(
-        (max(last, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) if x else max(last, default) for x in on),
+        (max(last, default, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) for x in on),
         default="",
     )
 
@@ -745,7 +748,7 @@ def holds(t: CardType, c: Condition, f: Facts, to: str = "") -> bool:
         case ChildrenDecided(decision=x):
             return not f._children_undecided(x)
         case Tested():
-            return f.tested > max((x.id for x in f.lines if x.kind == "state"), default=0)
+            return f.tested > f.moved
 
 
 def may_write(k: JournalKind, author: str) -> bool:

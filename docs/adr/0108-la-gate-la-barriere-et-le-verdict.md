@@ -18,7 +18,9 @@ En français, *gate*, comme *handler*. Amende l'ADR 0025 D4 bis : les décisions
 
 **D2. Verdict : la décision qu'une gate attend du Directeur.** Une fois ses pièces déposées après la dernière réponse ; la carte est
 alors `awaits`. Amende l'ADR 0023 D16 : `awaits` est l'activité d'une carte dont une gate attend un verdict. « Verdict » sort de la
-liste _Avoid_ de Decision.
+liste _Avoid_ de Decision. Amendé par la carte 461 : un verdict pris non vert (« Corriger », « Réviser ») se redemande quand la carte
+revient à sa gate, par une nouvelle ligne `state` après la décision ou par un redépôt de ses pièces ; une décision verte et fraîche
+ne change pas.
 
 **D3. Barrier : la barrière de session.** Ce que le glossaire appelait Gate devient Barrier (*hard* / *soft*, *barrière*). Le module
 `session/gates.py` devient `barriers.py`, `Verdict` y devient `Admission` (le mot de l'ADR 0052, D4, pour la même fonction pure) et
@@ -34,4 +36,6 @@ liste _Avoid_ de Decision.
 
 **D7. Ce qui ne change pas.** `journal.GATE`, `changes_gate`, `gate()` et `CardDetail.gate` gardent leur nom : au sens de l'ADR 0102,
 ce sont les lignes qui changent une gate. `ServerSeen.verdict` reste : c'est le dernier état d'un serveur MCP, un mot technique hors
-du domaine des cartes. Après un verdict non vert, la gate est tenue par le Directeur (règle de `judge.Cycle.owed`).
+du domaine des cartes. Après un verdict non vert, la gate est tenue par le handler (règle de `judge.Cycle._hold`, carte 461 ; elle l'était par le
+Directeur) : la carte nomme celui qui doit agir, et le verdict revient au Directeur au retour à la gate, sur les pièces déjà
+déposées. Le « depuis » d'un verdict redemandé part au plus tôt de l'entrée dans l'état.
