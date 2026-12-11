@@ -144,3 +144,9 @@ test("457:C4 the walkthrough's steps are ← and →, declared on the card's pag
   assert.equal(CARD_ARTIFACT_COMMANDS.list.some((c) => c.id.startsWith("card.walkthrough")), false);
   assert.equal("card.walkthrough.next" in cardActs(), false);
 });
+
+test("458:C4 `v` is also the walkthrough's: card.walkthrough.seen, on the card's page only, and the region gives its act", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.walkthrough.seen")?.keys, ["v"]);
+  assert.equal(CARD_ARTIFACT_COMMANDS.list.some((c) => c.id === "card.walkthrough.seen"), false);
+  assert.equal("card.walkthrough.seen" in cardActs(), false);
+});

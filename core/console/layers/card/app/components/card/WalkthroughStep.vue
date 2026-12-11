@@ -7,8 +7,8 @@ import type { CardWalkStep } from "../../utils/cardWalkthrough";
 
 const { t } = useI18n();
 const route = useRoute();
-defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string }>();
-const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number] }>();
+defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; seen?: boolean }>();
+const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean] }>();
 const bands = (opened: ReadonlySet<string> | undefined, at: number, j: number) => [...(opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === at && a === j ? [b!] : []; });
 const pad = (n: number) => String(n).padStart(2, "0");
 const lines = (c: { line: number; end: number }) => (c.end > c.line ? `${c.line}–${c.end}` : `${c.line}`);
@@ -37,6 +37,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
           <span v-if="a.state === 'rows'" class="num"><b class="card-walk__add">+{{ a.added }}</b> <b class="card-walk__del">−{{ a.removed }}</b></span>
         </NuxtLink>
       </nav>
+      <label class="card-walk__seen"><input type="checkbox" :checked="seen" data-test="walk-seen" @change="emit('mark', ($event.target as HTMLInputElement).checked)"> {{ t("card.walkthrough.seen") }}</label>
       <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
         <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
         <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">

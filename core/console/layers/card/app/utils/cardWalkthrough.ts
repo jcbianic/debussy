@@ -85,10 +85,11 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
 /** Whether the shelf's last version holds a walkthrough: it is the one the card's page reads. */
 export const cardIsWalkthrough = (shelf: Pick<CardShelf, "versions"> | undefined) => !!shelf?.versions.at(-1)?.deposits.some((d) => d.steps?.length);
 
-/** The acts of the walkthrough's `←` and `→`: `go` takes the step wanted; no act at a bound (the key is then left to the DAG's). */
-export const cardWalkthroughActs = (at: number, count: number, go: (to: number) => void) => ({
+/** The acts of the walkthrough's `←`, `→` and `v`: `go` takes the step wanted; no act at a bound (the key is then left to the DAG's); `seen` checks or unchecks the step read (`at`), given only with a step (`v` is the Diff tab's otherwise). */
+export const cardWalkthroughActs = (at: number, count: number, go: (to: number) => void, seen?: () => void) => ({
   "card.walkthrough.previous": at > 0 ? () => go(at - 1) : undefined,
   "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
+  "card.walkthrough.seen": count > 0 ? seen : undefined,
 });
 
 /** The width the page of a walkthrough's tab needs, so that the shell folds the rail for room (the frieze, two columns of 950px and the gutters; tuned on the demo); `undefined` on any other tab. */

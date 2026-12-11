@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountComposable, gateway, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE, WALKTHROUGH, WALKTHROUGH_OUTDATED, detail } from "../../test/fixtures.ts";
+import { cardWalkSeenCount } from "../utils/cardWalkthroughSeen.ts";
 import { useCardWalkthrough } from "./useCardWalkthrough.ts";
 
 startEach(import.meta.url);
@@ -84,4 +85,43 @@ test("458:C6 a band unfolds by its step, anchor and place, and starts folded aga
   await settle();
   assert.equal(result.opened.value.size, 0);
   await unmount();
+});
+
+const KEY = "debussy:card:42:walk-seen";
+
+test("458:C4 checking a step, by `mark` or by the act of v on the current step, raises the count and writes it under its key", async () => {
+  serve();
+  globalThis.localStorage.removeItem(KEY);
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 0);
+  result.mark(1, true);
+  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 1);
+  acts()["card.walkthrough.seen"]!();   // the current step is the first
+  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 2);
+  assert.equal(JSON.parse(globalThis.localStorage.getItem(KEY)!).length, 2);
+  acts()["card.walkthrough.seen"]!();
+  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 1, "v again unchecks it");
+  await unmount();
+  globalThis.localStorage.removeItem(KEY);
+});
+
+test("458:C4 nothing is read from the browser while setting up, and a remount reads what was checked", async () => {
+  serve();
+  globalThis.localStorage.removeItem(KEY);
+  const first = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  first.result.mark(0, true);
+  await first.unmount();
+  const reads: string[] = [];
+  const real = globalThis.localStorage.getItem.bind(globalThis.localStorage);
+  globalThis.localStorage.getItem = (k: string) => { reads.push(k); return real(k); };
+  let during: string[] = [];
+  const again = await mountComposable(() => { const r = useCardWalkthrough(() => "42", () => "walkthrough", () => 1); during = reads.filter((k) => k === KEY); return r; });
+  await settle();
+  globalThis.localStorage.getItem = real;
+  assert.deepEqual(during, []);
+  assert.equal(cardWalkSeenCount(again.result.walk.value.steps, again.result.seen.value), 1);
+  await again.unmount();
+  globalThis.localStorage.removeItem(KEY);
 });

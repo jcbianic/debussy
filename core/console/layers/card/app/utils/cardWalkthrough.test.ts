@@ -61,6 +61,10 @@ test("the acts go previous and next, undefined at the bounds", () => {
   assert.equal(cardWalkthroughActs(0, 3, go)["card.walkthrough.previous"], undefined);
   assert.equal(cardWalkthroughActs(2, 3, go)["card.walkthrough.next"], undefined);
   assert.equal(cardWalkthroughActs(0, 0, go)["card.walkthrough.next"], undefined);
+  const mark = () => {};
+  assert.equal(cardWalkthroughActs(0, 2, go)["card.walkthrough.seen"], undefined, "no act without the region's");
+  assert.equal(cardWalkthroughActs(0, 0, go, mark)["card.walkthrough.seen"], undefined, "nor without a step");
+  assert.equal(cardWalkthroughActs(1, 2, go, mark)["card.walkthrough.seen"], mark);
 });
 
 const walk = (steps: unknown[], more: Record<string, unknown> = {}) => cardWalkthrough({ id: 7, preamble: "", commit: "abc1234def", ...more, steps } as unknown as CardWalkthroughDeposit, diff());
