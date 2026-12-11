@@ -219,3 +219,54 @@ def test_453_a_delegation_at_work_reads_its_stream_and_that_is_what_the_poll_is_
     with touching() as touched:
         world.cards.delegations(str(card))
     assert touched != []
+
+
+def test_453_a_second_level_comes_right_after_the_one_that_gave_it_whatever_the_dates_of_the_runs(world, card):
+    at(world, "10:01:00")
+    delegate(world, card, "archi-1", "architect")
+    at(world, "10:02:00")
+    delegate(world, card, "dev-1", "developer")
+    at(world, "10:03:00")
+    delegate(world, card, "sous-1", "reviewer", owner="archi-1")
+    got = world.cards.delegations(str(card)).delegations
+    assert [x.agent for x in got] == ["architect", "reviewer", "developer"]
+
+
+def test_453_a_delegation_run_again_keeps_its_place_among_its_younger_siblings(world, card):
+    at(world, "10:01:00")
+    first = delegate(world, card, "archi-1", "architect")
+    at(world, "10:02:00")
+    delegate(world, card, "dev-1", "developer")
+    end(world, first.run, "10:03:00")
+    at(world, "10:04:00")
+    world.sessions.tell(Tell(name="archi-1", text="Reprends."), Caller("session", handler(world, card)))
+    got = world.cards.delegations(str(card)).delegations
+    assert [x.agent for x in got] == ["architect", "developer"]
+
+
+def waiting(world, card, child_ends=None, **how):
+    at(world, "10:01:00")
+    first = delegate(world, card, "archi-1", "architect")
+    at(world, "10:02:00")
+    second = delegate(world, card, "sous-1", "developer", owner="archi-1")
+    if child_ends:
+        end(world, second.run, child_ends, **how)
+    end(world, first.run, "10:04:00")
+    return {x.agent: x for x in world.cards.delegations(str(card)).delegations}
+
+
+def test_453_a_delegation_that_gave_back_waits_for_its_own_delegate_that_works(world, card):
+    got = waiting(world, card)
+    assert (got["architect"].state, got["architect"].waits, got["developer"].waits) == ("done", "developer", "")
+
+
+def test_453_a_delegation_does_not_wait_for_a_delegate_that_failed(world, card):
+    got = waiting(world, card, "10:03:00", rc=1, error=True, result="Boom")
+    assert (got["developer"].state, got["architect"].waits) == ("failed", "")
+
+
+def test_453_a_delegation_that_works_waits_for_no_one(world, card):
+    at(world, "10:01:00")
+    delegate(world, card, "archi-1", "architect")
+    delegate(world, card, "sous-1", "developer", owner="archi-1")
+    assert {x.waits for x in world.cards.delegations(str(card)).delegations} == {""}

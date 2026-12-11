@@ -2261,7 +2261,7 @@ class CardDelegation(View):
     """A delegation of the card that the block at the end of its conversation shows (`Cards.delegations`): who it is (`key`, `name`, `agent`,
     its `persona` and `title`), at which `depth` (1: given by the handler; 2…: by the delegation `by`, named `by_name`), its last `session`
     and `run` (its number), its `state` (`running`, `done`, `failed`), when the run began (`since`) and ended (`ended_at`, none while it goes),
-    what it cost, what it was asked (`ask`) and its last sentence (`said`), or why it failed (`failure`)."""
+    what it cost, what it was asked (`ask`) and its last sentence (`said`), or why it failed (`failure`), and whom it `waits` for."""
 
     key: str
     name: str
@@ -2282,6 +2282,7 @@ class CardDelegation(View):
     said: str = ""
     failure: str = ""
     step: DelegationStep | None = None
+    waits: str = ""  # the name of the delegation of its own it waits for: itself over, one it gave that has not failed; empty otherwise
 
 
 class CardDelegations(View):

@@ -3548,8 +3548,9 @@ class Cards:
 
     def delegations(self, key: str) -> CardDelegations:
         """The delegations of the card that are shown now (`CardDelegations`, the rule is `dg.presence`): those at work and those
-        that gave back and whose owner has not read it, in the order they were given. From the ledger alone: one read of the states of their
-        sessions and of their owners', then one of each delegation shown."""
+        that gave back and whose owner has not read it, in the order they were given, each one right after
+        the one that gave it, and whom each waits for. One read of the states of their sessions and of their owners', then one stream read
+        of each delegation shown (the last step of those at work): it is not the ledger alone."""
         with self._lock:
             c = self._need(key)
         reach = self._reach(c.id)
@@ -3586,6 +3587,9 @@ class Cards:
                     step=DelegationStep(kind=got.steps[-1].kind, line=got.steps[-1].line, at=got.steps[-1].at) if got.steps else None,
                 )
             )  # fmt: skip
+        lines = dg.in_tree_order(lines, lambda x: x.key, lambda x: x.by)
+        for x in lines:
+            x.waits = dg.waits_for(x.state, [(names[y.key], y.state) for y in lines if y.by == x.key])
         return CardDelegations(card=c.id, delegations=lines)
 
     def _kin(self, c: CardEntry, sessions: Iterable[str]) -> builtins.set[str]:
