@@ -34,12 +34,13 @@ let tight = false;   // the last fit: the fold for room follows a change of room
 // `needs`: the width the page's content needs (a board's columns): when the rail's column would leave it less, the rail folds into its gutter
 // for this page (`squeezed`), never remembered; the Director's unfold wins until the room changes.
 const fit = () => {
-  if (!aside || !props.needs || !root.value) return;
+  if (!aside || !root.value) return;
+  if (!props.needs) { if (tight) { tight = false; aside.squeezed.value = false; } return; }   // a `needs` that leaves gives the rail back
   const style = getComputedStyle(root.value);
   const squeezed = railSqueezed(root.value.clientWidth, (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0), props.needs);
   if (squeezed !== tight) { tight = squeezed; aside.squeezed.value = squeezed; }
 };
-watch(() => props.needs, () => { tight = false; fit(); });
+watch(() => props.needs, () => { if (props.needs) tight = false; fit(); });
 const card = props.head === "card";   // a header that stays a card: never compact, never stuck, it scrolls away with the page's top
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
@@ -58,7 +59,7 @@ const measure = () => {
 watch(compact, () => nextTick(measure));
 onMounted(() => {
   if (moving.value) mover = setTimeout(() => { moving.value = undefined; emit("arrived"); }, moveMs());
-  if (aside && props.needs && typeof ResizeObserver !== "undefined" && root.value) { fitter = new ResizeObserver(fit); fitter.observe(root.value); }
+  if (aside && typeof ResizeObserver !== "undefined" && root.value) { fitter = new ResizeObserver(fit); fitter.observe(root.value); }
   if (header.value?.$el && typeof ResizeObserver !== "undefined") {
     sizer = new ResizeObserver(measure);
     sizer.observe(header.value.$el);
