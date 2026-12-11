@@ -2251,6 +2251,50 @@ def test_the_agent_guard_bites():
     assert AGENT_NAMES.search("x = core_agent('hr')") and not AGENT_NAMES.search("the core agents")
 
 
+# Nor does the core migrate the instance's files (ADR 0096, amended by card 456): a change to the form of `agents/`, `boards/`,
+# `cast.toml` or `debussy.toml` is a card of the steward, which applies the diff and validates it; the core reads the current form and
+# refuses the old one, saying where. The only migrations are the ledger's (`schema.MIGRATIONS`). MIGRATES only shrinks.
+
+MIGRATION = re.compile(r"_?migrate(_\w+)?")
+MIGRATES = {
+    "domain/debussy/kernel/sqlite.py": "Ledger._migrate, the ledger's migrations (schema.MIGRATIONS)",
+}
+
+
+def migrations_in(source: str) -> list[int]:
+    """The lines of `source` that define a `migrate*` function or declare a `migrate*` command."""
+    return [
+        n.lineno
+        for n in walked(source)
+        if (isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and MIGRATION.fullmatch(n.name))
+        or (
+            isinstance(n, ast.Call)
+            and getattr(n.func, "attr", "") == "command"
+            and any(isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith("migrate") for a in n.args[:1])
+        )
+    ]
+
+
+@pytest.mark.proves("456:C4")
+def test_the_core_has_no_migration_verb_but_the_ledgers():
+    found = [
+        f"{p.relative_to(CORE)}:{n}"
+        for p in code_of_the_core()
+        if p.relative_to(CORE).as_posix() not in MIGRATES
+        for n in migrations_in(p.read_text(encoding="utf-8"))
+    ]
+    assert not found, "the core migrates a file of the instance (a card of the steward does, ADR 0096):\n" + "\n".join(found)
+    assert all((CORE / p).is_file() for p in MIGRATES), "a migration of MIGRATES is gone: remove it from the list"
+
+
+@pytest.mark.proves("456:C4")
+def test_the_migration_guard_bites():
+    assert migrations_in("def migrate_x(): ...\nclass A:\n    def _migrate(self): ...\n    async def migrate(self): ...") == [1, 3, 4]
+    assert migrations_in("app.command('migrate-personas')(f)\napp.command('list')(g)") == [1]
+    assert migrations_in("def migrated(self): ...\ndef migration(self): ...\nx = 'migrate'") == []
+    assert all("sqlite.py" in p for p in MIGRATES)
+
+
 # Nor does the core tell an agent what to do (ADR 0017 A12, glossary « Pointer »): no string of a brick names a `debussy <noun> <verb>`
 # but where it points to read. IN_RUN is the closed list of those the core keeps, by file, and it only shrinks: an instruction is the
 # template's, never the core's (card 456). What a refusal says (read

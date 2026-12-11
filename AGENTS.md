@@ -201,6 +201,9 @@ says why for each entry, and only shrinks.
   carries data and pointers (`Relis-la : debussy card show --id n`), listed by file in `IN_RUN`. `test_the_core_declares_no_agent`,
   `test_the_core_names_no_command_to_an_agent` (`IN_RUN`, `PERMISSIONS`),
   `test_an_agents_version_does_not_move_when_only_the_package_changes`, `test_every_template_cites_commands_this_cli_has`.
+- **What an agent can do, it does** (ADR 0063 D2, card 456). The core reads the current form of the instance's files and refuses the
+  old one, saying where. Changing that form is a card of the steward, never a `migrate*` function or command, the ledger's excepted
+  (`schema.MIGRATIONS`). `test_the_core_has_no_migration_verb_but_the_ledgers`.
 - **The work knows only a URL and a run token** (ADR 0075, amended by card 221). What Debussy launches for an agent (a session, a job, a
   step run in line) goes through `Work.env`: its caller's environment less every `DEBUSSY_*` but `DEBUSSY_TOKEN` and `DEBUSSY_JOB_ID`, less
   `kernel.work.CONTEXT`, with the launcher first on its PATH: `<tmp>/debussy-<uid>-<port>/debussy`, a script of Python's standard library

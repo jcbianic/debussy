@@ -502,19 +502,6 @@ def test_a_description_written_as_a_yaml_block_is_read_whole(library, remote):
     assert {s.name: s.description for s in library.catalogue()} == {"pr": "One line.", "tdd": "Test first, then the code."}
 
 
-def test_a_copy_kept_under_runtime_skills_moves_to_the_library_and_is_read_without_a_fetch(world, library, remote, tmp_path):
-    library.add("acme/skills", DIRECTOR)
-    library.pull(["tdd"], DIRECTOR)
-    (tmp_path / "rt" / "skills").mkdir()
-    for kept in ("sources", "pulled"):  # the layout of before: both folders under runtime/skills
-        (tmp_path / "rt" / "library" / kept).rename(tmp_path / "rt" / "skills" / kept)
-    world.fetched.clear()
-    again = Upstream(world.folder.parent / FILE, tmp_path / "rt" / "library", fetch=lambda url, here: world.fetched.append(url)).skills
-    assert by_name(again)["tdd"].state == "pulled" and again.show("tdd").text.endswith("Body of tdd\n")
-    assert world.fetched == [] and {"pulled", "sources"} <= {p.name for p in (tmp_path / "rt" / "library").iterdir()}
-    assert not (tmp_path / "rt" / "skills" / "sources").exists()
-
-
 def test_a_skill_an_agent_installs_is_refused_its_drop_through_the_port(world, tmp_path, remote):
     """The fonds names no agent: what installs a skill is a port `holders`, here a fake that says `lead` installs `tdd`."""
     holders = {"tdd": ["lead"]}
