@@ -608,6 +608,8 @@ def walkthrough(text: str) -> tuple[str, tuple[Step, ...]]:
         if not why:
             raise _refused(s["line"], f"l'étape « {s['title']} » n'a pas de pourquoi")
         found.append(Step(s["title"], s["line"], why, s["attention"] or "", tuple(s["anchors"]), tuple(s["contexts"])))
+    while before and not before[0].strip():
+        before = before[1:]
     if before and re.fullmatch(r"#[ \t]+.*", before[0].strip()):
         before = before[1:]
     return "\n".join(before).strip(), tuple(found)

@@ -149,6 +149,7 @@ STEP = "## Une\n\nPourquoi.\n"
         ("Avant.\n\n```python\n## pas une étape\n```\n\nAprès.\n\n" + STEP, "Avant.\n\n```python\n## pas une étape\n```\n\nAprès."),
         ("### Un sous-titre\n\nTexte.\n\n" + STEP, "### Un sous-titre\n\nTexte."),
         ("# Titre seul\n\n" + STEP, ""),
+        ("\n\n# Titre après des blancs\n\nRésumé.\n\n" + STEP, "Résumé."),
         (STEP, ""),
     ],
 )
