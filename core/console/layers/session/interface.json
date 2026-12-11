@@ -8,6 +8,7 @@
   "SessionTalkHead",
   "SessionTalkPane",
   "SessionTreeView",
+  "SessionWorkRegion",
   "buildPairs",
   "isOngoing",
   "pairIndex",

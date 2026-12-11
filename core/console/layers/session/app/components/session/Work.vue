@@ -6,11 +6,11 @@
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { TraceStep } from "../../utils/sessions";
 
-const props = defineProps<{ steps: TraceStep[]; live: boolean; n: number; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
+const props = defineProps<{ steps: TraceStep[]; live: boolean; n: number; open?: boolean; reads?: Record<string, Pick<StepRead, "state" | "step">> }>();
 defineEmits<{ unfold: [n: number, i: number]; retry: [n: number, i: number] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const open = ref(false);
+const open = ref(!!props.open);   // `open`: drawn unfolded to begin with
 const work = computed(() => runWork(props.steps, tongue.value));
 </script>
 
