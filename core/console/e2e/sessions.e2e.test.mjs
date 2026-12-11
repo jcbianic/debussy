@@ -5757,6 +5757,13 @@ test("453:C9 the handler of a card delegates: its conversation shows the delegat
     assert.equal(await block.first().locator("[data-test=card-delegation-open]").getAttribute("href").then((h) => /\/observability\/sessions\//.test(h ?? "")), true, "the link leads to its conversation");
     const first = await block.first().locator("time").innerText();
     await view.waitForFunction((was) => document.querySelector("[data-test=card-delegation] time")?.textContent !== was, first, { timeout: 5000 });   // the time moves without a reload
+    const toggle = block.first().locator("[data-test=card-delegation-toggle]");   // unfolded: its whole request and its steps, the tool the held delegate called among them; folded again, they go
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    await block.first().locator("[data-test=card-delegation-steps] [data-test=work] [data-test=tool]").getByText(/Skill/).first().waitFor({ timeout: 10_000 });
+    assert.ok(await block.first().locator("[data-test=card-delegation-ask-full]").innerText().then((t) => /Fais la partie/.test(t)), "its whole request");
+    await toggle.click();
+    assert.equal(await block.first().locator("[data-test=card-delegation-steps]").count(), 0);
     await view.setViewportSize({ width: 390, height: 800 });   // a narrow screen: the block is drawn, and it covers neither the field nor the badge
     const boxes = async () => {
       const of = async (selector) => { const el = view.locator(selector).first(); return (await el.count()) && (await el.isVisible()) ? await el.boundingBox() : null; };
