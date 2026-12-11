@@ -510,8 +510,10 @@
       }
     },
     "walkthrough": {
-      "list": "Étapes de la visite",
-      "rank": "Étape {at}/{of}",
+      "rank": "{at} / {of}",
+      "steps": "{n} étape | {n} étapes",
+      "files": "{n} fichier | {n} fichiers",
+      "anchors": "Ancres de l'étape",
       "outdated": "périmée",
       "attention": "Point d'attention",
       "contexts": "Pour comprendre : {n}",

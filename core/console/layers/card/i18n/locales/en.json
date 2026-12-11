@@ -510,8 +510,10 @@
       }
     },
     "walkthrough": {
-      "list": "Steps of the walkthrough",
-      "rank": "Step {at}/{of}",
+      "rank": "{at} / {of}",
+      "steps": "{n} step | {n} steps",
+      "files": "{n} file | {n} files",
+      "anchors": "Anchors of the step",
       "outdated": "outdated",
       "attention": "Point of attention",
       "contexts": "To understand: {n}",

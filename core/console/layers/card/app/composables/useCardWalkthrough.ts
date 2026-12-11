@@ -1,23 +1,30 @@
-// What a card's walkthrough shows, for its region (ADR 0104 D3): the steps of the version `n` of the type, read from the card (`card-<n>`, the key the page reads) with
-// their anchors cut from the diff (`card-diff-<n>`, the Diff tab's: one request answers both, `useCardDiffRead`), the step open and the contexts unfolded. It gives the
-// page's `←` and `→` while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone). Nothing here is polled but what the page already polls.
-import { cardWalkthroughActs, cardWalkthroughSteps } from "../utils/cardWalkthrough";
+// What a card's walkthrough shows, for its region (ADR 0104 D3): the walk of the version `n` of the type, read from the card (`card-<n>`, the key the page reads) with
+// their anchors cut from the diff (`card-diff-<n>`, the Diff tab's: one request answers both, `useCardDiffRead`), the step being read (`at`, from where the page is scrolled:
+// `useReading`) and the contexts unfolded. It gives the page's `←` and `→` while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone).
+// Nothing here is polled but what the page already polls.
+import { cardWalkStepId, cardWalkthrough, cardWalkthroughActs } from "../utils/cardWalkthrough";
 import { useCardDiffRead } from "./useCardDiffRead";
 
 export function useCardWalkthrough(card: () => string, type: () => string, n: () => number) {
   const read = useCardDiffRead(card);
   const deposit = computed(() => read.detail.value?.groups.flatMap((g) => g.types).find((s) => s.type === type())?.versions.find((v) => v.n === n())?.deposits.find((d) => d.steps?.length));
-  const steps = computed(() => (deposit.value ? cardWalkthroughSteps(deposit.value, read.diff.value) : []));
-  const at = ref(0);   // the step open
+  const walk = computed(() => cardWalkthrough(deposit.value ?? { id: 0, steps: [] }, read.diff.value));
+  const count = computed(() => walk.value.steps.length);
+  const reading = useReading(
+    () => walk.value.steps.flatMap((_, i) => document.getElementById(cardWalkStepId(i)) ?? []),
+    { end: () => document.getElementById(cardWalkStepId(count.value - 1)) },
+  );
+  const at = computed(() => Math.min(reading.value.at, Math.max(count.value - 1, 0)));
   const unfolded = ref(new Set<string>());   // `<step>:<context>` of the contexts unfolded
-  const go = (to: number) => { at.value = Math.min(Math.max(to, 0), Math.max(steps.value.length - 1, 0)); };
-  const toggle = (context: number) => {
-    const key = `${at.value}:${context}`;
+  /** Scrolls the step `to` to the top of the screen. */
+  const go = (to: number) => { globalThis.document?.getElementById(cardWalkStepId(Math.min(Math.max(to, 0), Math.max(count.value - 1, 0))))?.scrollIntoView?.({ block: "start" }); };
+  const toggle = (step: number, context: number) => {
+    const key = `${step}:${context}`;
     const next = new Set(unfolded.value);
     if (!next.delete(key)) next.add(key);
     unfolded.value = next;
   };
-  watch([card, type, n], () => { at.value = 0; unfolded.value = new Set(); });
-  useCommands(() => cardWalkthroughActs(at.value, steps.value.length, go));
-  return { steps, at, go, unfolded, toggle, commit: computed(() => deposit.value?.commit ?? ""), busy: read.busy };
+  watch([card, type, n], () => { unfolded.value = new Set(); });
+  useCommands(() => cardWalkthroughActs(at.value, count.value, go));
+  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, go, unfolded, toggle, busy: read.busy };
 }

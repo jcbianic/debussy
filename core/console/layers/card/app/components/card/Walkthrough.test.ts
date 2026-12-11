@@ -1,31 +1,46 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { cardWalkthroughSteps } from "../../utils/cardWalkthrough.ts";
+import { cardWalkthrough } from "../../utils/cardWalkthrough.ts";
 import { CHANGES, WALKTHROUGH, WALKTHROUGH_OUTDATED } from "../../../test/fixtures.ts";
 import type { CardDiff } from "../../utils/cards.ts";
 import Walkthrough from "./Walkthrough.vue";
 
-const steps = cardWalkthroughSteps(WALKTHROUGH.versions[0]!.deposits[0]!, { card: 42, branch: "b", files: CHANGES, sources: [], outdated: WALKTHROUGH_OUTDATED } as CardDiff);
+const deposit = WALKTHROUGH.versions[0]!.deposits[0]!;
+const diff = { card: 42, branch: "b", files: CHANGES, sources: [], outdated: WALKTHROUGH_OUTDATED } as CardDiff;
+const walk = cardWalkthrough(deposit, diff);
 
-test("the list marks the current step, shows the outdated one, and draws that step alone", async () => {
-  const { findAll, find } = await mount(Walkthrough, { steps, at: 1, unfolded: new Set<string>() });
-  const links = findAll("[data-test=walk-link]");
-  assert.deepEqual(links.map((l) => l.getAttribute("aria-current")), [null, "step"]);
-  assert.match(links[1]!.textContent!, /périmée/);
-  assert.doesNotMatch(links[0]!.textContent!, /périmée/);
-  assert.equal(findAll("[data-test=walk-step]").length, 1);
-  assert.match(find("[data-test=walk-step-title]")!.textContent!, /Les notes/);
+test("458:C1 the header shows the card's title, the preamble as markdown, and the figures of the walk", async () => {
+  const { find } = await mount(Walkthrough, { walk, title: "Le tri", unfolded: new Set<string>() });
+  assert.match(find("[data-test=walk-title]")!.textContent!, /Le tri/);
+  assert.match(find("[data-test=walk-preamble]")!.innerHTML, /<strong>tri<\/strong>/);
+  assert.match(find("[data-test=walk-figures]")!.textContent!, /2 étapes.*2 fichiers.*\+2.*−2.*abc1234/s);
 });
 
-test("a click on a step emits go, and the context unfolded is the one the region holds", async () => {
-  const { findAll, emitted } = await mount(Walkthrough, { steps, at: 0, unfolded: new Set(["0:0"]) });
-  (findAll("[data-test=walk-link]")[1] as HTMLButtonElement).click();
-  assert.deepEqual(emitted.go, [[1]]);
+test("458:C1 without a preamble, there is no summary", async () => {
+  const { find } = await mount(Walkthrough, { walk: { ...walk, preamble: "" }, unfolded: new Set<string>() });
+  assert.equal(find("[data-test=walk-preamble]"), null);
+  assert.ok(find("[data-test=walk-figures]"));
+});
+
+test("458:C2 every step is drawn, each with a story and its diff", async () => {
+  const { findAll } = await mount(Walkthrough, { walk, unfolded: new Set<string>() });
+  assert.equal(findAll("[data-test=walk-step]").length, 2);
+  assert.equal(findAll("[data-test=walk-story]").length, 2);
+  assert.equal(findAll("[data-test=walk-diffs]").length, 2);
+  assert.deepEqual(findAll("[data-test=walk-step-title]").map((t) => t.textContent), ["Le tri devient stable", "Les notes"]);
+  assert.deepEqual(findAll("[data-test=walk-step]").map((s) => s.id), ["etape-1", "etape-2"]);
+});
+
+test("a click on a context asks to turn it over in its step, and the unfolded one is the region's", async () => {
+  const { findAll, emitted } = await mount(Walkthrough, { walk, unfolded: new Set(["0:0"]) });
   assert.equal(findAll("[data-test=walk-context-body]").length, 1);
+  (findAll("[data-test=walk-context-head]")[0] as HTMLButtonElement).click();
+  assert.deepEqual(emitted.toggle, [[0, 0]]);
 });
 
 test("with no step, it says it is reading, or that the version holds none", async () => {
-  assert.match((await mount(Walkthrough, { steps: [], at: 0, unfolded: new Set<string>(), busy: true })).find("[data-test=walkthrough]")!.textContent!, /Lecture/);
-  assert.match((await mount(Walkthrough, { steps: [], at: 0, unfolded: new Set<string>() })).find("[data-test=walkthrough]")!.textContent!, /aucune étape/);
+  const none = cardWalkthrough({ id: 0, steps: [] }, null);
+  assert.match((await mount(Walkthrough, { walk: none, unfolded: new Set<string>(), busy: true })).find("[data-test=walkthrough]")!.textContent!, /Lecture/);
+  assert.match((await mount(Walkthrough, { walk: none, unfolded: new Set<string>() })).find("[data-test=walkthrough]")!.textContent!, /aucune étape/);
 });

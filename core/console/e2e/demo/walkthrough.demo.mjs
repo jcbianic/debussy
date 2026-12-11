@@ -150,7 +150,7 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   const address = `${instance.url}/boards/${BOARD}/cards/${id}?vue=walkthrough`;
 
   await page.goto(address);
-  await page.locator("[data-test=walk-step]").waitFor();
+  await page.locator("[data-test=walk-step]").first().waitFor();
   await hydrated();
   assert.equal(await page.locator("[data-test=walk-outdated]").count(), 0);
   await demoShot(page, {
@@ -163,11 +163,11 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   write("card/service.py", SERVICE_MOVED);
   git("commit", "-qam", "Import what the trace needs");
   await page.goto(address);
-  await page.locator("[data-test=walk-step]").waitFor();
+  await page.locator("[data-test=walk-step]").first().waitFor();
   await hydrated();
-  await page.locator("[data-test=walk-link]").nth(1).click();
-  await page.locator("[data-test=walk-outdated]").waitFor();
-  assert.match(await page.locator("[data-test=walk-why]").innerText(), /verrou relâché/);
+  await page.keyboard.press("ArrowRight");
+  await page.locator("[data-test=walk-outdated]").first().waitFor();
+  assert.match(await page.locator("[data-test=walk-why]", { hasText: "verrou relâché" }).first().innerText(), /verrou relâché/);
   await demoShot(page, {
     key: "outdated",
     description: "Une étape périmée : un second commit a déplacé les lignes de son ancre",
