@@ -51,9 +51,9 @@ def test_a_nightly_sits_below_its_stable(world, tmp_path):
 
 
 def test_it_goes_from_the_running_version_to_the_newest_of_the_channel_by_default(world, tmp_path):
-    here = wired(world, tmp_path, running="0.1.0")
+    here = wired(world, tmp_path, running="0.1.0", published=("0.2.0", "0.3.0"))  # the stable channel
     view = here.notes()
-    assert (view.running, view.since, view.until) == ("0.1.0", "0.1.0", "0.3.0-nightly.1")
+    assert (view.running, view.since, view.until) == ("0.1.0", "0.1.0", "0.3.0")
     assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]
 
 
