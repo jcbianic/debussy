@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackComment, cardFeedbackReading, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
-import { cardFeedbackWhere } from "./cardFeedback.ts";   // card 460: the tests below were added
+import * as zonesOfFrames from "./cardFeedback.ts";   // card 460: the tests below were added, nothing above changed
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -299,7 +299,7 @@ test("a zone without a side is read without one", () => {
 });
 
 test("where an item of a prototype was made says the frame's size, then the zone", () => {
-  const where = (item: object) => cardFeedbackWhere(item as never, FR_TONGUE);
+  const where = (item: object) => zonesOfFrames.cardFeedbackWhere(item as never, FR_TONGUE);
   assert.equal(where({ zone: PROTO_ZONE, frame: { w: 960, h: 480 } }), "cadre 960 × 480 px, zone 34–58 % × 12–20 %");
   assert.equal(where({ zone: PROTO_ZONE }), "zone 34–58 % × 12–20 %");
   assert.equal(where({ zone: PROTO_ZONE, side: "before" }), "avant, zone 34–58 % × 12–20 %");

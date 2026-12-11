@@ -121,7 +121,14 @@ dit). Le **nom** est celui du dépôt, et la **version** son rang dans `versions
 reçoit la ligne entre « » et, dessous, `prototype : <chemin du fichier>`. Il ne reçoit ni image ni commande, et une zone seule
 n'ajoute pas la note « à ajuster ». Une zone appartient au dépôt sur lequel elle est tracée : une version nouvelle repart sans zones,
 une ancienne garde les siennes. Une zone de prototype n'a jamais d'appréciation, ni de vignette, ni d'« ouvrir sur la zone » : il n'y
-a pas d'image à recadrer, et la page ne fait pas défiler le cadre. `debussy card comment --zone X,Y,W,H` sur un prototype.
+a pas d'image à recadrer, et la page ne fait pas défiler le cadre. `debussy card comment --zone X,Y,W,H` sur un prototype. *(Console.)* Le mode Zone (bouton **Zone**, `z`) s'ouvre aussi sur la page d'un prototype (`CardPrototypeStage`). Un calque couvre
+le cadre et prend le pointeur ; le cadre est `inert` (ADR 0045 D10). La taille est celle de la boîte du cadre au moment du tracé,
+mesurée par la page. Les zones ne sont dessinées sur le cadre qu'en mode Zone, parce qu'hors de ce mode le cadre a pu bouger et
+qu'une zone dessinée par-dessus tromperait. La liste « Zones de ce prototype · n » reste toujours visible. Les règles sont celles
+d'une capture, écrites une fois (`cardZoneDraft`) : un point sous 6 px, Entrée, Échap, une note vide non ajoutée, une zone du
+tampon qu'un clic rouvre, et un brouillon écrit qui part au tampon quand on quitte la page ou le mode. Le pied de la note rappelle
+« zone du cadre tel qu'affiché : dites ce qui est ouvert ou défilé ». L'onglet de la carte n'a pas de mode Zone, pas plus que pour
+les captures.
 
 ## Options écartées
 

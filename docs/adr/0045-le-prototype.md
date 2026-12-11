@@ -5,6 +5,9 @@ trop vu de possibilité pour prototyper à l'intérieur d'une carte, d'une inten
 s'exécute pas), l'ADR 0025 (une forme de plus, et un retour qui n'est pas la réponse d'un questionnaire) et l'ADR 0033 (une forme de plus,
 comme les captures).
 
+**Amendé** (carte 460) : D10 — le mode Zone fige le cadre sous un calque de la page, sans rien lui demander ; une zone tracée sur le
+cadre est un commentaire du Directeur (ADR 0033 D5), pas un message du cadre.
+
 ## Le contexte
 
 Prototyper, c'est montrer au Directeur une page qu'il essaie et d'où il renvoie un choix ou une note. Or un artefact de forme `file` n'est
@@ -59,6 +62,15 @@ opaque. Un type que le board ne déclare plus est servi comme un `file`, au plus
 version repliée peut proposer une réponse à n'importe quelle question de n'importe quel questionnaire de la carte. Le core la valide, et
 le Directeur la confirme : c'est le plafond accepté.
 
+**D10. Le mode Zone fige le cadre, il ne le lit pas** *(carte 460)*. Sur la page d'un prototype, le mode Zone pose un calque de la
+page sur le cadre. Le calque prend le pointeur, et le cadre est `inert` : rien de ce que le Directeur trace ne l'atteint, ni clic, ni
+focus, ni proposition. La page dessine la zone en proportions de la boîte du cadre, qu'elle mesure elle-même. Elle ne demande rien au
+cadre : pas de troisième message, ni défilement ni état lus, et `allow-same-origin` reste exclu (D3). La zone n'est pas un message
+du cadre (D4) : c'est un commentaire du Directeur (ADR 0033 D5, amendement de la carte 460), qui ne s'écrit qu'à l'envoi, comme tout
+retour (D5). Le cadre continue de jouer sous le calque ; ce qu'il enverrait pendant le mode suit D4-D5, comme avant. **Le cadre ne
+quitte jamais le DOM** : l'en retirer pour le remettre le rechargerait et perdrait l'état que le Directeur avait préparé avant
+d'appuyer sur `z`. Seul le calque paraît et disparaît.
+
 ## Options écartées
 
 - **`allow-same-origin` sur le cadre**, ou une CSP plus lâche : le script lirait le cookie du Directeur et appellerait la gateway en son
@@ -69,6 +81,9 @@ le Directeur la confirme : c'est le plafond accepté.
 - **Un état `prototype` dans le core** : le board déclare l'étape où l'on prototype, comme toute étape ; le core n'en connaît que la forme.
 - **Un contrôle par le focus** (« le cadre est l'élément actif ») : partiel, non prouvé ; ne remplace pas un geste.
 - **Lier le cadre à un questionnaire par la grammaire** : à reprendre à la seconde utilisation.
+- **Lire le défilement et l'état du cadre** par un troisième message (`view`) : il amenderait D4, et mérite sa carte, si le Directeur
+  la veut. La note de la zone dit ce qui est ouvert ou défilé.
+- **Une image du cadre**, à recadrer en vignette : la page ne lit pas un cadre sans origine (D3).
 
 ## Conséquences
 
@@ -77,4 +92,6 @@ le Directeur la confirme : c'est le plafond accepté.
   l'URL ouverte seule ne lit pas le cookie ; un cadre étranger et le message de la page elle-même sont ignorés ; rien n'est écrit avant
   Envoyer).
 - L'identité reste « déclarée, jamais prouvée » (ADR 0018) : la porte est un obstacle, pas une preuve ; D5 ne la rend pas plus que cela.
+- Les gardes du mode Zone (D10) : `PrototypeStage.test.ts` (le cadre `inert` et jamais remonté en mode Zone), et l'e2e du mode Zone sur
+  un prototype (un clic dans le mode ne propose rien ; le compteur du cadre survit à l'entrée et à la sortie du mode).
 - Les captures (ADR 0033) restent la forme des preuves non interactives.
