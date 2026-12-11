@@ -2248,6 +2248,50 @@ class RelationExchange(View):
     lateral: int = 0  # how many of its messages are `lateral`
 
 
+class DelegationStep(View):
+    """The last thing a delegation at work did: its `kind` (`say`, `tool`), the `line` one would write for it ("Read docs/GLOSSARY.md", or what it said)
+    and the time `at` of the event, empty when its harness gives none."""
+
+    kind: str
+    line: str
+    at: str = ""
+
+
+class CardDelegation(View):
+    """A delegation of the card that the block at the end of its conversation shows (`Cards.delegations`): who it is (`key`, `name`, `agent`,
+    its `persona` and `title`), at which `depth` (1: given by the handler; 2…: by the delegation `by`, named `by_name`), its last `session`
+    and `run` (its number), its `state` (`running`, `done`, `failed`), when the run began (`since`) and ended (`ended_at`, none while it goes),
+    what it cost, what it was asked (`ask`) and its last sentence (`said`), or why it failed (`failure`), and whom it `waits` for."""
+
+    key: str
+    name: str
+    agent: str
+    persona: str = ""
+    title: str = ""
+    has_face: bool = False
+    depth: int
+    by: str
+    by_name: str
+    session: str
+    run: int
+    state: Literal["running", "done", "failed"]
+    since: str
+    ended_at: str | None = None
+    cost_usd: float = 0.0
+    ask: str = ""
+    said: str = ""
+    failure: str = ""
+    step: DelegationStep | None = None
+    waits: str = ""  # the name of the delegation of its own it waits for: itself over, one it gave that has not failed; empty otherwise
+
+
+class CardDelegations(View):
+    """The delegations of a card that are shown now, in the order they were given (`card.delegations`)."""
+
+    card: int
+    delegations: list[CardDelegation]
+
+
 class CardRelations(View):
     """Who worked on a card, with whom, and what they said, from the registry alone. `parties`: the Director, the card's own
     assignments, the delegations by entry, the stewards of its board that exchanged with them, then the others; `messages` in time; `exchanges` by first message. `root`: its handler's

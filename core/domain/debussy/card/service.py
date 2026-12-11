@@ -108,6 +108,7 @@ from debussy.card import branches as bs
 from debussy.card import change as ch
 from debussy.card import clone as cl
 from debussy.card import contract as ct
+from debussy.card import delegations as dg
 from debussy.card import delivered as dv
 from debussy.card import journal as j
 from debussy.card import lines as ln
@@ -158,6 +159,8 @@ from debussy.card.views import (
     CardColumn,
     CardCost,
     CardCounts,
+    CardDelegation,
+    CardDelegations,
     CardDetail,
     CardDiff,
     CardInstruments,
@@ -180,6 +183,7 @@ from debussy.card.views import (
     CostPhase,
     Decide,
     Decided,
+    DelegationStep,
     DeliveredCard,
     DeliveredParent,
     DeliveredTheme,
@@ -3541,6 +3545,52 @@ class Cards:
         return rel.relations(
             c.id, c.created_at, c.archived_at or self._clock(), c.archived_at is None, members, lines, ignored, stewards, kin
         )
+
+    def delegations(self, key: str) -> CardDelegations:
+        """The delegations of the card that are shown now (`CardDelegations`, the rule is `dg.presence`): those at work and those
+        that gave back and whose owner has not read it, in the order they were given, each one right after
+        the one that gave it, and whom each waits for. One read of the states of their sessions and of their owners', then one stream read
+        of each delegation shown (the last step of those at work): it is not the ledger alone."""
+        with self._lock:
+            c = self._need(key)
+        reach = self._reach(c.id)
+        held = {a.key: mine for _, a, mine in reach.assigned}
+        states = self._sessions.states([s.id for _, _, mine in reach.assigned for s in mine])
+        names, lines = {}, []
+        personas = {}
+        for _, a, _ in reach.assigned:
+            try:
+                found = self._agents.persona(a.key)
+            except DomainError:
+                found = None
+            personas[a.key] = found
+            names[a.key] = found.name if found else a.label
+        for depth, a, mine in sorted(reach.assigned, key=lambda x: (x[1].born_at, x[1].id)):
+            if not depth or not mine:
+                continue
+            last = states[max(mine, key=lambda s: (s.started_at, s.id)).id]
+            owner = [states[s.id].run_started_at for s in held.get(a.owner, ())]
+            state = dg.presence(last.status, last.live, last.run_started_at, last.run_ended_at, owner)
+            if not state:
+                continue
+            got = self._sessions.get(last.id, steps=1 if state == "running" else 0)
+            run = max(got.runs, key=lambda r: r.n)
+            told = next((m for m in got.messages if m.run == run.id), None)
+            ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
+            persona = personas[a.key]
+            lines.append(
+                CardDelegation(
+                    key=a.key, name=a.label, agent=a.role, persona=persona.name if persona else "", title=got.session.title,
+                    has_face=persona.has_face if persona else False, depth=depth, by=a.owner, by_name=names.get(a.owner, a.owner_name),
+                    session=last.id, run=run.n, state=state, since=run.started_at, ended_at=run.ended_at, cost_usd=run.cost_usd or 0.0,
+                    ask=ask, said=last.said, failure=last.failure,
+                    step=DelegationStep(kind=got.steps[-1].kind, line=got.steps[-1].line, at=got.steps[-1].at) if got.steps else None,
+                )
+            )  # fmt: skip
+        lines = dg.in_tree_order(lines, lambda x: x.key, lambda x: x.by)
+        for x in lines:
+            x.waits = dg.waits_for(x.state, [(names[y.key], y.state) for y in lines if y.by == x.key])
+        return CardDelegations(card=c.id, delegations=lines)
 
     def _kin(self, c: CardEntry, sessions: Iterable[str]) -> builtins.set[str]:
         """Those of `sessions` that belong to the parent card of `c` or to one of its sub-cards: what a message to them is no signal of (ADR 0109)."""

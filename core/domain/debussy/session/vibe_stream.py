@@ -72,7 +72,7 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None, *, whole: bo
                 b["text"] for b in ev.get("content") or [] if isinstance(b, dict) and b.get("type") == "text" and b.get("text")
             )
             if text.strip():
-                steps.append(Step("say", text.strip()))
+                steps.append(Step("say", text.strip(), line=text.strip()))
                 says.append(Said(text.strip(), len(text.strip())))
                 order.append("s")
         elif ev.get("type") == "effect":
@@ -81,7 +81,7 @@ def parse_vibe(lines: Sequence[str], export: dict[str, Any] | None, *, whole: bo
             given = _claude_input(name, detail.get("input"))
             # `outputText` is taken as Vibe records it: nothing here says whether Vibe itself truncates, so a cut made at its source is not marked (`abridge` marks only ours).
             output = str(state.get("outputText") or (state.get("error") or {}).get("message") or "")
-            steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"))
+            steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}", line=f"{name} {_arg(name, given)}".strip()))
             calls.append(
                 Call(
                     name,

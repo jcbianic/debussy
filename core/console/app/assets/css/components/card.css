@@ -436,6 +436,49 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
    The root draws no box: the thread, its footer and the panel's grid stay as they are (the `.chat` is `display: contents` in the card's panel). */
 .card-talk-asks, .card-talk-asks__region { display: contents; }
 .card-talk-asks__tail { display: flex; flex-direction: column; gap: 14px; margin: 6px 0 0 6px; padding-left: 22px; }
+/* The delegations at work, at the end of the conversation (CardDelegationsRegion, card 453): a dashed rail like « what comes », a block each. Fades in; nothing pulses; the state is a word and an icon, never the colour alone. */
+.deleg-tail { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px 6px; padding: 0 0 8px 20px; border-left: 2px dashed var(--sk-line2); }
+.deleg-tail[data-live] { border-left-color: color-mix(in oklab, var(--sk-accent) 55%, var(--sk-line2)); }
+.deleg-tail__label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 4px 0 2px; color: var(--sk-ink3); font: 11.5px var(--sk-font-mono); }
+.deleg-tail__label b { color: var(--sk-ink); font-weight: 600; }
+.deleg-tail__status { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.deleg { --sk-deleg-indent: 38px; display: flex; flex-direction: column; gap: 7px; max-width: min(80ch, 100%); padding: 10px 12px 11px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); animation: deleg-in .2s cubic-bezier(.16, 1, .3, 1) both; }
+.deleg[data-state="running"] { border-color: color-mix(in oklab, var(--sk-accent) 38%, var(--sk-line)); background: color-mix(in oklab, var(--sk-accent) 4%, var(--sk-surface)); }
+.deleg[data-state="failed"] { border-color: color-mix(in oklab, var(--sk-bad) 55%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-surface)); }
+/* the state sits under the name, never beside it: the block is narrow in its column whatever the screen, and a state with a cost squeezed the name onto it */
+.deleg__head { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "face who open" "face state open"; align-items: center; gap: 0 10px; min-width: 0; }
+.deleg__head .persona__face { width: 28px; height: 28px; grid-area: face; align-self: start; margin-top: 2px; }
+.deleg[data-state="running"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
+.deleg__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; grid-area: who; min-width: 0; }
+.deleg__name { color: var(--sk-ink); font-size: 13px; font-weight: 600; }
+.deleg__role { color: var(--sk-ink3); font-size: 12px; }
+.deleg__by { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ink2); font-size: 12px; }
+.deleg__by .iconify { width: 12px; height: 12px; color: var(--sk-ink3); align-self: center; }
+.deleg__state { grid-area: state; display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--sk-ink2); font: 11.5px var(--sk-font-mono); white-space: nowrap; }
+.deleg__state em { font-style: normal; font-weight: 600; }
+.deleg[data-state="running"] .deleg__state em { color: var(--sk-accent); }
+.deleg[data-state="done"] .deleg__state em, .deleg[data-state="done"] .deleg__state .iconify { color: var(--sk-ok); }
+.deleg[data-state="failed"] .deleg__state em, .deleg[data-state="failed"] .deleg__state .iconify { color: var(--sk-bad); }
+.deleg__open { grid-area: open; flex: none; }
+.deleg__ask { margin: 0 0 0 var(--sk-deleg-indent); overflow: hidden; color: var(--sk-ink2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.deleg__pill { display: flex; align-items: center; gap: 8px; margin: 2px 0 0 var(--sk-deleg-indent); padding: 2px 4px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
+.deleg__pill:hover { background: var(--sk-surface2, var(--sk-line)); }
+.deleg__doing, .deleg__hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deleg__steps { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0 var(--sk-deleg-indent); min-width: 0; }
+.deleg__ask-full { margin: 0; color: var(--sk-ink2); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deleg__quiet { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink2); font-style: normal; }
+.deleg__after { margin: 0 0 0 var(--sk-deleg-indent); color: var(--sk-ink3); font-size: 12px; }
+@keyframes deleg-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .deleg { animation: none; } }
+@media (max-width: 640px) {
+  .deleg-tail { margin-left: 2px; padding-left: 12px; }
+  .deleg { --sk-deleg-indent: 0px; padding: 8px 6px 10px 10px; }
+  .deleg__head { grid-template-columns: 28px minmax(0, 1fr) 44px; }
+  .deleg__state { white-space: normal; }
+  .deleg__role { display: none; }
+  .deleg__open { justify-content: center; width: 44px; height: 44px; padding: 0; }
+  .deleg__open-label { display: none; }
+}
 .card-talk-ask { scroll-margin: 24px; }
 .card-talk-ask .bubble[data-side="in"] { width: 100%; gap: 10px; }
 .card-talk-ask[data-state="pending"] .bubble[data-side="in"] { border-color: color-mix(in oklab, var(--sk-human) 45%, var(--sk-line)); border-left: 4px solid var(--sk-human); background: color-mix(in oklab, var(--sk-human-bg) 55%, var(--sk-raised)); }

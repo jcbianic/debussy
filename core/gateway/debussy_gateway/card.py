@@ -39,6 +39,7 @@ GET    /cards/board/{board}/pull?address=        one pull request read by its ad
                                                  404 PULL when GitHub does not know it, 422 for an address that is none (a read of its own, never polled)
 GET    /cards/{id}                              one card, archived or not: its journal, the sessions it owns, its moves on its board
 GET    /cards/{id}/files/{name}                 a file its brief was created with (`brief_files`), shown inline in a sandbox; 404 for a name it does not carry
+GET    /cards/{id}/delegations                  the delegations of it that work or gave back and wait to be read: the ledger alone
 GET    /cards/{id}/relations                    who worked on it, with whom, and what they said (parties, runs, states, exchanges word for word): the ledger alone
 GET    /cards/{id}/instruments?party=           the tools (Bash by command), skills and connectors one party used, over its sessions: the key or name of any of its missions, empty
                                                  its handler; or a steward of the board, counted on the card's runs it did not share (`board_runs` counts the others);
@@ -113,6 +114,7 @@ from debussy.card import (
     BoardStays,
     CardCost,
     CardCounts,
+    CardDelegations,
     CardDetail,
     CardDiff,
     CardInstruments,
@@ -328,6 +330,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:
         return bricks().cards.cost(id)
+
+    @r.get("/{id}/delegations", response_model=CardDelegations)
+    def card_delegations(id: str) -> CardDelegations:
+        return bricks().cards.delegations(id)
 
     @r.get("/{id}/relations", response_model=CardRelations)
     def card_relations(id: str) -> CardRelations:

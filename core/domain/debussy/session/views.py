@@ -369,6 +369,8 @@ class TrailLine(View):
 class StepView(View):
     kind: str
     text: str
+    at: str = ""
+    line: str = ""
 
 
 @dataclass(frozen=True)
@@ -399,6 +401,8 @@ class SessionState:
     held: str = ""  # the barrier that holds its messages now (`barriers.Held.code`: CAPACITY, BUDGET, PACE), empty when none does
     held_why: str = ""  # its reason, in words
     held_at: str = ""  # the stamp the barrier gave its admission, when it has one (empty when nothing holds it)
+    run_started_at: str = ""  # when its last run began (empty: it had none)
+    run_ended_at: str | None = None  # when that run ended, None while it goes
 
     @property
     def live(self) -> bool:
@@ -435,6 +439,8 @@ class SessionState:
             held=x.held,
             held_why=x.held_why,
             held_at=x.held_at,
+            run_started_at=x.run_started_at,
+            run_ended_at=x.run_ended_at,
         )
 
 

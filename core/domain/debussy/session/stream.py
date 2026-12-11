@@ -28,6 +28,8 @@ class Step:
 
     kind: str
     text: str
+    at: str = ""  # when the event was written, empty when the stream gives no time
+    line: str = ""  # how one would write it: a tool's name and short argument, a say's text
 
 
 @dataclass(frozen=True)
@@ -74,12 +76,12 @@ def parse_stream(lines: Sequence[str], *, whole: bool = False) -> tuple[Summary,
             for block in message.get("content") or []:
                 if block.get("type") == "text" and block.get("text", "").strip():
                     text = block["text"].strip()
-                    steps.append(Step("say", text))
+                    steps.append(Step("say", text, at, text))
                     says.append(Said(text, len(text)))
                     order.append("s")
                 elif block.get("type") == "tool_use":
                     name, given = str(block.get("name", "?")), block.get("input") or {}
-                    steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}"))
+                    steps.append(Step("tool", f"{name} {json.dumps(given, ensure_ascii=False)}", at, f"{name} {_arg(name, given)}".strip()))
                     where[str(block.get("id", ""))] = len(calls)
                     calls.append(
                         Call(
@@ -131,7 +133,7 @@ def parse_stream(lines: Sequence[str], *, whole: bool = False) -> tuple[Summary,
 def abridge(summary: Summary, steps: list[Step], trace: RunTrace) -> tuple[Summary, list[Step], RunTrace]:
     """The light view of whole facts, and the only place that cuts: a say and an output to their bounds, a tool's line to `ARG_MAX`, its
     input dropped (`input_size` and `input_cut` say what was left out). Sizes are those of the whole texts, in code points."""
-    short = [Step(s.kind, s.text[: STEP_TEXT_MAX if s.kind == "say" else ARG_MAX]) for s in steps]
+    short = [replace(s, text=s.text[: STEP_TEXT_MAX if s.kind == "say" else ARG_MAX], line=s.line[:ARG_MAX]) for s in steps]
     calls = tuple(replace(c, arg=c.arg[:ARG_MAX], output=c.output[:OUTPUT_MAX], input={}, input_cut=_input_cut(c)) for c in trace.calls)
     says = tuple(Said(s.text[:STEP_TEXT_MAX], s.size) for s in trace.says)
     return summary, short, replace(trace, says=says, calls=calls)

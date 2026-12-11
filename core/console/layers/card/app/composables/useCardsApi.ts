@@ -72,6 +72,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   review: async (id: string, body: CardReviewComment[]) => gateway<Schemas["Reviewed"]>(`${at(id)}/review`, { method: "POST", body: await Promise.all(body.map(uploaded)) }),
 
   /** Who worked on it, with whom, and what they said (the registry alone: cheap, read again while a party runs). */
+  /** The delegations of a card that work or gave back and wait to be read, the ledger alone (card 453). */
+  delegations: (id: string) => gateway<Schemas["CardDelegations"]>(`${at(id)}/delegations`),
   relations: (id: string) => gateway<CardRelationsRead>(`${at(id)}/relations`),
 
   /** The tools, skills and connectors one party used (the traces of its sessions: read on demand, never on a tick). */
