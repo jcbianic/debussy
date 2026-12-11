@@ -9,7 +9,7 @@ from debussy.agent import AssignmentTell, Birth, NewAgent
 from debussy.instance.upkeep import STEWARD, VERIFY_TOPIC, Upkeep, brief
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.kernel.instance import FILE, read
+from debussy.kernel.instance import FILE, ID, INSTANCE_KEYS, read
 from debussy.kernel.settings import Settings
 from debussy.kernel.text import TITLE_MAX
 from debussy.runtime import Cycle
@@ -99,6 +99,10 @@ def test_a_subject_is_a_conversation_of_the_instance_s_steward_played_by_its_age
     assert "--append-system-prompt" not in args  # no file, no template pulled: a generic agent, the brief alone (ADR 0032, D7 bis)
     assert "acme/app" in first and str(tmp_path / "state") in first
     assert "manage-instance" in first and "debussy instance show" in first
+    assert (
+        all(f"`{k}`" in first for k in INSTANCE_KEYS) and "{ ravel = 2, satie = 1 }" in first
+    )  # the grammar of `[instance]`, drawn from the code
+    assert ID.pattern in first and "`fr` ou `en`" in first and "registre" in first
     assert "debussy instance restart" not in first and "N'y touche" not in first and "1. Lis" not in first
 
 
@@ -285,6 +289,9 @@ def test_verify_is_a_subject_of_the_steward_told_the_version_and_the_skill_that_
     subject = prompt.split("\n\n---\n\n")[-1]
     assert prompt.startswith(brief(kept._instance, kept._folder))
     assert f"redémarré en version {kept._runtime.about().debussy}" in subject and "`fix-instance`" in subject
+    assert (
+        "n'est pas gardée" in subject
+    )  # only the running version is known: the one before an update is stored nowhere (card 456, decision)
     assert "debussy " not in subject and "\n1." not in subject
 
 
