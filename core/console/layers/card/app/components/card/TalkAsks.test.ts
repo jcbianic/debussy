@@ -240,3 +240,34 @@ test("an answered ask stays in the tail until a run of the thread has begun afte
   session = run("2026-11-09T10:12:00Z");   // began after it: the run carries the answer, the ask leaves
   assert.equal((await mount(TalkAsks, props({ detail: answered }))).find("[data-test=card-ask-14]"), null);
 });
+
+const DELEGATION = { key: "assignment:2", name: "po · pour card-handler", agent: "po", persona: "Clara Schumann", title: "Product Owner", has_face: false, depth: 1, by: "assignment:1", by_name: "Bach", session: "id-2", run: 1, state: "running", since: "2026-11-09T10:15:00Z", ended_at: null, cost_usd: 0, ask: "Cadre la carte.", said: "", failure: "" };
+const delegating = (delegations: unknown[]) => { gateway.on("GET /api/cards/1", detail({ waiting: [WAITING], handler })); gateway.on("GET /api/cards/1/delegations", { card: 42, delegations }); };
+
+test("453:C1 the delegations at work end the thread, before the asks that wait", async () => {
+  serve();
+  delegating([DELEGATION]);
+  const { find, findAll } = await mount(TalkAsks, props());
+  await settle();
+  const block = find("[data-test=thread] [data-test=card-delegations]");
+  assert.ok(block, "the block is in the tail of the thread");
+  assert.ok(block!.compareDocumentPosition(find("[data-test=card-ask-14]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "and comes before the ask");
+  assert.equal(findAll("[data-test=card-delegation]").length, 1);
+});
+
+test("453:C1 the block is there with no ask at all", async () => {
+  serve();
+  delegating([DELEGATION]);
+  const { find } = await mount(TalkAsks, props({ detail: detail({ waiting: [], handler }) }));
+  await settle();
+  assert.ok(find("[data-test=card-delegations]"));
+});
+
+test("453:C7 with no delegation shown, the thread is as it was: nothing of the block in the DOM", async () => {
+  serve();
+  delegating([]);
+  const { find } = await mount(TalkAsks, props());
+  await settle();
+  assert.equal(find("[data-test=card-delegations]"), null);
+  assert.equal(find("[data-test=card-delegations-status]"), null);
+});
