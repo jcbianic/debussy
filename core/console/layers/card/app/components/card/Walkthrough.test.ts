@@ -63,8 +63,8 @@ test("458:C11 no bar without a step", async () => {
 test("458:C4 the figures count the steps read, and a step's box is checked when it is read", async () => {
   const { find, findAll, emitted } = await mount(Walkthrough, { walk, unfolded: new Set<string>(), seen: cardWalkSeenWith([], walk.steps, 1, true) });
   assert.match(find("[data-test=walk-figures]")!.textContent!, /1 \/ 2 relues/);
-  assert.deepEqual(findAll("[data-test=walk-seen]").map((b) => (b as HTMLInputElement).checked), [false, true]);
-  (findAll("[data-test=walk-seen]")[0] as HTMLInputElement).click();
+  assert.deepEqual(findAll("[data-test=walk-seen]").map((b) => b.getAttribute("aria-checked")), ["false", "true"]);
+  (findAll("[data-test=walk-seen]")[0] as HTMLElement).click();
   assert.deepEqual(emitted.mark, [[0, true]]);
 });
 

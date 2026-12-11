@@ -14,7 +14,8 @@ test("457:C4 a step is its story (why, point of attention, pills, context folded
   const { find, findAll } = await mount(WalkthroughStep, props(0));
   const order = [...find("[data-test=walk-step]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase());
   assert.deepEqual(order, ["walk-story", "walk-diffs"]);
-  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "nav", "label", "walk-contexts"]);
+  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "nav", "walk-seen"]);
+  assert.deepEqual([...find("[data-test=walk-diffs]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()).at(-1), "walk-contexts", "458:C2 the contexts follow the anchors, on the diff's side");
   assert.match(find("[data-test=walk-why]")!.innerHTML, /<strong>garde<\/strong>/);
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-kind")), ["ctx", "del", "add"]);
   assert.match(find("[data-test=walk-anchor-lines]")!.textContent!, /:4–5/);

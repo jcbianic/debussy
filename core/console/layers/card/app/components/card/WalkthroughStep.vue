@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A step, in two columns (the story on the left, the diff on the right; the story above under the container's width): its rank, its title and, when an anchor moved, « périmée »;
-// its why (markdown); its point of attention in a box of its own; one pill per anchor, a link to it with the lines it anchors; then the contexts it quotes, folded (`open` lists those
-// unfolded, a click asks to turn one over: `toggle`, by its place). On the right, the hunk of each anchor (`opened` lists the bands unfolded, `<step>:<anchor>:<band>`; `unfold` asks for one). A step outdated keeps all of it but the rows of the anchors
+// its why (markdown); its point of attention in a box of its own; one pill per anchor, a link to it with the lines it anchors; its « relue » box (a button, not an input: a click on an input would take the keys `v`, ← and →). On the right, the hunk of each anchor (`opened` lists the bands unfolded, `<step>:<anchor>:<band>`; `unfold` asks for one), then the contexts the step quotes, folded (`open` lists those
+// unfolded, a click asks to turn one over: `toggle`, by its place). A step outdated keeps all of it but the rows of the anchors
 // that moved, which are a notice. Presents only.
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 
@@ -37,7 +37,12 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
           <span v-if="a.state === 'rows'" class="num"><b class="card-walk__add">+{{ a.added }}</b> <b class="card-walk__del">−{{ a.removed }}</b></span>
         </NuxtLink>
       </nav>
-      <label class="card-walk__seen"><input type="checkbox" :checked="seen" data-test="walk-seen" @change="emit('mark', ($event.target as HTMLInputElement).checked)"> {{ t("card.walkthrough.seen") }}</label>
+      <button type="button" class="card-walk__seen" role="checkbox" :aria-checked="!!seen" data-test="walk-seen" @click="emit('mark', !seen)">
+        <UIcon :name="seen ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" /> {{ t("card.walkthrough.seen") }}
+      </button>
+    </div>
+    <div class="card-walk__diffs" data-test="walk-diffs">
+      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :open="bands(opened, at, j)" @unfold="(b) => emit('unfold', j, b)" />
       <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
         <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
         <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">
@@ -52,9 +57,6 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
           </div>
         </div>
       </section>
-    </div>
-    <div class="card-walk__diffs" data-test="walk-diffs">
-      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :open="bands(opened, at, j)" @unfold="(b) => emit('unfold', j, b)" />
     </div>
   </article>
 </template>

@@ -38,11 +38,27 @@ test("a line near the anchor that changes does not uncheck its step", () => {
   assert.equal(cardWalkIsSeen(seen, walk(two, diff([], files))[1]!), true);
 });
 
-test("an unchecked step is no longer read, and a check is written again from the displayed steps only", () => {
+test("458:C5 a context that changes (its code quoted) unchecks the step", () => {
+  const ctx = (body: string) => ({ path: "core/tri.py", line: 1, end: 2, body });
+  const seen = cardWalkSeenWith([], walk([step({ contexts: [ctx("a = 1")] })]), 0, true);
+  assert.equal(cardWalkIsSeen(seen, walk([step({ contexts: [ctx("a = 1")] })])[0]!), true);
+  assert.equal(cardWalkIsSeen(seen, walk([step({ contexts: [ctx("a = 2")] })])[0]!), false);
+});
+
+test("a check made while the diff is not read keeps the fingerprints it does not recognise", () => {
+  const steps = walk(two);
+  const both = cardWalkSeenWith(cardWalkSeenWith([], steps, 0, true), steps, 1, true);
+  const unread = walk(two, { ...diff(), files: [] } as CardDiff);   // the anchors are missing: no kept fingerprint matches
+  assert.equal(cardWalkSeenCount(unread, both), 0);
+  const marked = cardWalkSeenWith(both, unread, 0, true);
+  assert.equal(cardWalkSeenCount(steps, marked), 2, "the other checks survive, and come back with the diff");
+});
+
+test("an unchecked step is no longer read, and what is kept stays bounded", () => {
   const steps = walk(two);
   const both = cardWalkSeenWith(cardWalkSeenWith(["gone"], steps, 0, true), steps, 1, true);
-  assert.equal(both.length, 2, "what is not displayed is dropped");
   assert.equal(cardWalkSeenCount(steps, both), 2);
+  assert.ok(cardWalkSeenWith(Array.from({ length: 100 }, (_, i) => `f${i}`), steps, 0, true).length <= 40);
   const off = cardWalkSeenWith(both, steps, 0, false);
   assert.equal(cardWalkSeenCount(steps, off), 1);
 });
