@@ -1,0 +1,36 @@
+# ADR 0120 — La visite : un récit de revue qui désigne la diff au lieu de la copier
+
+**Statut** : proposé (2026-12-11), carte 457 de l'instance medicis. Architecte : Farrenc. Construit en quatre tickets (T1 à T4).
+
+## Le problème
+
+La diff dit ce qui change, jamais pourquoi. Le pourquoi s'éparpille dans les commentaires du code et la description de la pull request.
+
+## Les décisions
+
+**D1. Un type d'artefact que le board déclare.** `walkthrough = true` sur un artefact de forme `file` (au plus un par type de carte, ni le
+plan, ni la revue, ni le contrat). Le cœur porte le mécanisme ; le board dit qui dépose, quand, et si le dépôt bloque un passage.
+
+**D2. La grammaire est lue une seule fois, par Artefact (`steps`).** Une étape s'ouvre sur `## titre` (hors d'un bloc clôturé) ; le préambule
+est ignoré. Elle porte :
+- un **pourquoi** (le reste du texte, obligatoire) ;
+- des **ancres** : ```` ```diff chemin:début[-fin] [old] ````, corps vide, côté `new` par défaut ;
+- des **contextes** : ```` ```langage chemin:début[-fin] ````, corps non vide (un bloc sans `chemin:lignes` reste du code du pourquoi) ;
+- au plus un **point d'attention** : une citation qui s'ouvre sur `> [!WARNING]` (la syntaxe d'alerte de GitHub : le cœur n'écrit pas de
+  français dans une grammaire).
+
+Refusé `WALKTHROUGH` (sortie 2), avec la ligne : aucune étape, une étape sans pourquoi, une ancre avec un corps ou mal écrite, un contexte
+vide, deux points d'attention, une clôture non fermée, plus de 64 Ko ou de 40 étapes. La console ne lit jamais le markdown : elle dessine des
+champs.
+
+**D3. Une ancre désigne, elle ne copie pas** (ADR 0053 D2/D4). Elle porte chemin, côté et lignes ; son empreinte (le texte des lignes au
+dépôt) est gardée dans `content`, jamais montrée. Une version par commit, sans rien ajouter.
+
+**D4. Le contexte est statique en v1.** Le lire à la demande demanderait un verbe Git, un verbe Card et une route pour un seul usage.
+
+**D5. La péremption suit la règle des commentaires de revue**, écrite une fois (une ancre dont l'empreinte a bougé est périmée ; l'étape
+reste lisible).
+
+**D6. La « PR avare » relève de l'instance.** Le pourquoi dans la visite, un commentaire de code ne dit que ce que le code ne dit pas, la
+description de PR renvoie à la visite : c'est dans la recette du type et le gabarit du développeur de l'instance, pas dans le cœur. C'est un
+contrat avec les agents de chaque instance, donc difficile à défaire.

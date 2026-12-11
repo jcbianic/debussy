@@ -124,7 +124,7 @@ def test_a_walkthrough_is_one_markdown_file(artifacts):
 
 
 def test_the_view_shows_the_steps_without_the_print_of_an_anchor(artifacts):
-    from debussy.artifact.views import ArtifactView
+    from debussy.artifact import ArtifactView
 
     a = deposit(artifacts, TOUR, "visite.md", FULL)[0]
     v = ArtifactView.of(a, "La visite", {}, {}, [])

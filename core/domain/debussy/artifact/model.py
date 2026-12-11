@@ -66,7 +66,9 @@ class ArtifactType:
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
     plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
     findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
-    walkthrough: bool = False  # file: its markdown is the walkthrough, read at the deposit as steps (`steps`), each anchored to lines of the diff
+    walkthrough: bool = (
+        False  # file: its markdown is the walkthrough, read at the deposit as steps (`steps`), each anchored to lines of the diff
+    )
     handoff: bool = False  # file, link or captures: what its owner hands to the team that follows it; the one cited by its last green version (ADR 0119)
 
     @property
@@ -533,7 +535,7 @@ def _refused(line: int, why: str) -> DomainError:
 
 
 def steps(text: str) -> tuple[Step, ...]:
-    """The steps of a walkthrough (card 457): each opens on a level-2 heading outside a fenced block; what comes before the first is its
+    """The steps of a walkthrough: each opens on a level-2 heading outside a fenced block; what comes before the first is its
     preamble, ignored. A step holds its **why** (the markdown that is none of the following, required), its **anchors** (a fenced block
     `diff <path>:<from>[-<to>] [old]` with no body: it designates lines of the diff, never copies them; side `new` unless `old`), its
     **contexts** (a fenced block `<lang> <path>:<from>[-<to>]` with a body; one with no `path:lines` stays code in the why) and at most
