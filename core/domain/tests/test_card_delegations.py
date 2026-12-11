@@ -154,9 +154,54 @@ def test_a_card_unknown_is_not_found(world):
     assert e.value.kind == Kind.NOT_FOUND
 
 
-def test_it_reads_no_file_and_no_process(world, card):
+def test_a_delegation_that_gave_back_reads_no_file_and_no_process(world, card):
     at(world, "10:01:00")
-    delegate(world, card, "archi-1", "architect")
+    told = delegate(world, card, "archi-1", "architect")
+    end(world, told.run, "10:02:00")
     with touching() as touched:
         world.cards.delegations(str(card))
     assert touched == []
+
+
+def counting(world, monkeypatch):
+    seen = []
+    get = world.sessions.get
+    monkeypatch.setattr(world.sessions, "get", lambda key, *, steps=0, **kw: seen.append((key, steps)) or get(key, steps=steps, **kw))
+    return seen
+
+
+def test_453_a_delegation_at_work_shows_its_last_step_and_the_others_none(world, card):
+    at(world, "10:01:00")
+    running = delegate(world, card, "archi-1", "architect")
+    world.agent.call(running.run, "Read", "docs/GLOSSARY.md", at="2026-11-08T10:01:30Z")
+    gave = delegate(world, card, "dev-1", "developer")
+    world.agent.call(gave.run, "Read", "x", at="2026-11-08T10:01:40Z")
+    end(world, gave.run, "10:02:00")
+    by_agent = {x.agent: x for x in world.cards.delegations(str(card)).delegations}
+    step = by_agent["architect"].step
+    assert (step.kind, step.line, step.at) == ("tool", "Read docs/GLOSSARY.md", "2026-11-08T10:01:30Z")
+    assert by_agent["developer"].step is None
+
+
+def test_453_the_stream_is_read_only_for_a_delegation_at_work_and_once_for_each_one_shown(world, card, monkeypatch):
+    at(world, "10:01:00")
+    delegate(world, card, "archi-1", "architect")
+    delegate(world, card, "dev-1", "developer")
+    gave = delegate(world, card, "ops-1", "devops")
+    end(world, gave.run, "10:02:00")
+    seen = counting(world, monkeypatch)
+    world.cards.delegations(str(card))
+    assert sorted(steps for _, steps in seen) == [0, 1, 1]  # two at work, one that gave back
+    assert len({key for key, _ in seen}) == len(seen)
+
+
+def test_453_a_delegation_that_went_from_the_block_is_not_read(world, card, monkeypatch):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect")
+    end(world, world.sessions.get(f"card-{card}").runs[0].id, "10:02:00")
+    end(world, told.run, "10:02:00")
+    at(world, "10:03:00")
+    world.sessions.tell(Tell(name=f"card-{card}", text="Voici."), Caller("session", told.session))
+    seen = counting(world, monkeypatch)
+    assert world.cards.delegations(str(card)).delegations == []
+    assert seen == []

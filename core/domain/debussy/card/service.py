@@ -183,6 +183,7 @@ from debussy.card.views import (
     CostPhase,
     Decide,
     Decided,
+    DelegationStep,
     DeliveredCard,
     DeliveredParent,
     DeliveredTheme,
@@ -3571,7 +3572,7 @@ class Cards:
             state = dg.presence(last.status, last.live, last.run_started_at, last.run_ended_at, owner)
             if not state:
                 continue
-            got = self._sessions.get(last.id)
+            got = self._sessions.get(last.id, steps=1 if state == "running" else 0)
             run = max(got.runs, key=lambda r: r.n)
             told = next((m for m in got.messages if m.run == run.id), None)
             ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
@@ -3582,6 +3583,7 @@ class Cards:
                     has_face=persona.has_face if persona else False, depth=depth, by=a.owner, by_name=names.get(a.owner, a.owner_name),
                     session=last.id, run=run.n, state=state, since=run.started_at, ended_at=run.ended_at, cost_usd=run.cost_usd or 0.0,
                     ask=ask, said=last.said, failure=last.failure,
+                    step=DelegationStep(kind=got.steps[-1].kind, line=got.steps[-1].line, at=got.steps[-1].at) if got.steps else None,
                 )
             )  # fmt: skip
         return CardDelegations(card=c.id, delegations=lines)

@@ -2248,6 +2248,15 @@ class RelationExchange(View):
     lateral: int = 0  # how many of its messages are `lateral`
 
 
+class DelegationStep(View):
+    """The last thing a delegation at work did: its `kind` (`say`, `tool`), the `line` one would write for it ("Read docs/GLOSSARY.md", or what it said)
+    and the time `at` of the event, empty when its harness gives none."""
+
+    kind: str
+    line: str
+    at: str = ""
+
+
 class CardDelegation(View):
     """A delegation of the card that the block at the end of its conversation shows (`Cards.delegations`): who it is (`key`, `name`, `agent`,
     its `persona` and `title`), at which `depth` (1: given by the handler; 2…: by the delegation `by`, named `by_name`), its last `session`
@@ -2272,6 +2281,7 @@ class CardDelegation(View):
     ask: str = ""
     said: str = ""
     failure: str = ""
+    step: DelegationStep | None = None
 
 
 class CardDelegations(View):
