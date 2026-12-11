@@ -582,6 +582,7 @@
         "done": "{n} a rendu | {n} ont rendu",
         "failed": "{n} a échoué | {n} ont échoué"
       },
+      "for": "pour {name}",
       "waits": "attend {name}",
       "after": { "done": "{name} le lira à son prochain run.", "failed": "{name} l'apprendra à son prochain run." },
       "quiet": "rien depuis 1 min",

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { delegationDoing, delegationHint, delegationQuiet, delegationAfter, delegationFor, delegationName, delegationOrder, delegationState, delegationTime, delegationWaits, delegationsHead, type Delegation } from "./cardDelegations.ts";
+import { delegationDoing, delegationHint, delegationQuiet, delegationAfter, delegationFor, delegationName, delegationState, delegationTime, delegationWaiting, delegationsHead, type Delegation } from "./cardDelegations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
@@ -8,21 +8,13 @@ const EN = tongueOf("en");
 const at = (time: string) => `2026-11-08T${time}Z`;
 const line = (key: string, extra: Partial<Delegation> = {}): Delegation => ({
   key, name: `${key} · pour card-handler`, agent: key, persona: key.toUpperCase(), title: "", has_face: false, depth: 1, by: "assignment:0", by_name: "Bach",
-  session: `s-${key}`, run: 1, state: "running", since: at("10:00:00"), ended_at: null, cost_usd: 0, ask: "Fais-le.", said: "", failure: "", step: null, ...extra,
-});
-
-test("the delegations come in the order they were given, a second level right after the one that gave it", () => {
-  const a = line("a", { since: at("10:00:00") });
-  const b = line("b", { since: at("10:01:00") });
-  const c = line("c", { since: at("10:02:00"), depth: 2, by: "a" });
-  const d = line("d", { since: at("10:03:00"), depth: 2, by: "b" });
-  const e = line("e", { since: at("10:04:00") });
-  assert.deepEqual(delegationOrder([e, d, c, b, a]).map((x) => x.key), ["a", "c", "b", "d", "e"]);
+  session: `s-${key}`, run: 1, state: "running", since: at("10:00:00"), ended_at: null, cost_usd: 0, waits: "", ask: "Fais-le.", said: "", failure: "", step: null, ...extra,
 });
 
 test("a delegation of the second level says whom it works for, one of the first says nothing", () => {
-  assert.equal(delegationFor(line("a")), "");
-  assert.equal(delegationFor(line("c", { depth: 2, by: "a", by_name: "Farrenc" })), "pour Farrenc");
+  assert.equal(delegationFor(line("a"), FR), "");
+  assert.equal(delegationFor(line("c", { depth: 2, by: "a", by_name: "Farrenc" }), FR), "pour Farrenc");
+  assert.equal(delegationFor(line("c", { depth: 2, by: "a", by_name: "Farrenc" }), EN), "for Farrenc");
 });
 
 test("it is named by its persona, else by its name", () => {
@@ -46,14 +38,6 @@ test("each state has a word and an icon, never the colour alone", () => {
   assert.equal(delegationState(line("a"), EN).word, "works");
 });
 
-test("a delegation that gave back and has a delegate of its own still shown is waiting for it", () => {
-  const a = line("a", { state: "done", ended_at: at("10:03:00") });
-  const c = line("c", { depth: 2, by: "a" });
-  assert.deepEqual([...delegationWaits([a, c], FR)], [["a", "attend C"]]);
-  assert.equal(delegationWaits([a], FR).size, 0);
-  assert.equal(delegationWaits([line("a"), c], FR).size, 0, "one that works waits for no one");
-});
-
 test("the head counts the delegations by state, the ones that work first", () => {
   const w = (n: number) => Array.from({ length: n }, (_, i) => line(`w${i}`));
   const done = line("d", { state: "done", ended_at: at("10:03:00") });
@@ -69,6 +53,12 @@ test("what the owner will do is said once it gave back or failed, and nothing wh
   assert.equal(delegationAfter(line("a", { state: "failed" }), FR), "Bach l'apprendra à son prochain run.");
 });
 
+test("what a delegation waits for is said in the tongue, nothing when the brick says it waits for no one", () => {
+  assert.equal(delegationWaiting(line("a", { waits: "C" }), FR), "attend C");
+  assert.equal(delegationWaiting(line("a", { waits: "C" }), EN), "waits for C");
+  assert.equal(delegationWaiting(line("a"), FR), "");
+});
+
 const tool = (text: string, time = "10:00:00") => ({ kind: "tool", line: text, at: time ? at(time) : "" });
 
 test("what a delegation at work does is its last step's line, « Travaille… » alone when it has none yet", () => {
@@ -82,7 +72,8 @@ test("« rien depuis 1 min » begins at 60 s after the step, not before, and nev
   assert.equal(delegationQuiet(d, Date.parse(at("10:00:59"))), false);
   assert.equal(delegationQuiet(d, Date.parse(at("10:01:00"))), true);
   assert.equal(delegationQuiet(line("a", { step: tool("Read x", "") }), Date.parse(at("12:00:00"))), false);
-  assert.equal(delegationQuiet(line("a"), Date.parse(at("12:00:00"))), false);
+  assert.equal(delegationQuiet(line("a"), Date.parse(at("10:00:59"))), false);
+  assert.equal(delegationQuiet(line("a"), Date.parse(at("10:01:00"))), true, "no step yet: it counts from the start of its run");
   assert.equal(delegationQuiet(line("a", { state: "done", step: tool("Read x") }), Date.parse(at("12:00:00"))), false);
 });
 

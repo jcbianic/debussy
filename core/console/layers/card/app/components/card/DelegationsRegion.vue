@@ -7,8 +7,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const now = useNow();
 const { delegations } = useCardDelegations(() => props.card);
-const ordered = computed(() => delegationOrder(delegations.value));
-const waits = computed(() => delegationWaits(ordered.value, tongue.value));
+const ordered = delegations;
 const head = computed(() => delegationsHead(ordered.value, tongue.value));
 const persona = (d: Delegation) => ({ id: d.agent, name: delegationName(d), has_face: d.has_face });
 const first = (text: string) => text.split("\n").find((l) => l.trim())?.trim() ?? "";
@@ -40,11 +39,11 @@ watch(signature, (_, before) => {
         <div class="deleg__who">
           <b class="deleg__name">{{ delegationName(d) }}</b>
           <span v-if="d.title" class="deleg__role">{{ d.title }}</span>
-          <span v-if="delegationFor(d)" class="deleg__by"><UIcon name="i-lucide-corner-down-right" aria-hidden="true" />{{ delegationFor(d) }}</span>
+          <span v-if="delegationFor(d, tongue)" class="deleg__by"><UIcon name="i-lucide-corner-down-right" aria-hidden="true" />{{ delegationFor(d, tongue) }}</span>
         </div>
         <span class="deleg__state">
           <UIcon :name="delegationState(d, tongue).icon" aria-hidden="true" /><em>{{ delegationState(d, tongue).word }}</em>
-          · <time :datetime="d.since">{{ delegationTime(d, now, tongue) }}</time><template v-if="d.state === 'done' && d.cost_usd"> · {{ usd(d.cost_usd) }}</template>
+          · <time :datetime="d.since">{{ delegationTime(d, now, tongue) }}</time><template v-if="d.state === 'done'"> · {{ usd(d.cost_usd) }}</template>
         </span>
         <UButton :to="sessionPath({ id: d.session })" class="deleg__open" size="xs" color="neutral" variant="ghost" trailing-icon="i-lucide-arrow-up-right" :aria-label="t('card.delegations.openLabel', { name: delegationName(d) })" data-test="card-delegation-open"><span class="deleg__open-label">{{ t("card.delegations.open") }}</span></UButton>
       </div>
@@ -62,7 +61,7 @@ watch(signature, (_, before) => {
         <p class="deleg__ask-full" data-test="card-delegation-ask-full">{{ d.ask }}</p>
         <SessionWorkRegion :session="d.session" />
       </div>
-      <p v-if="waits.get(d.key)" class="deleg__after">{{ waits.get(d.key) }}</p>
+      <p v-if="delegationWaiting(d, tongue)" class="deleg__after">{{ delegationWaiting(d, tongue) }}</p>
       <p v-else-if="delegationAfter(d, tongue)" class="deleg__after">{{ delegationAfter(d, tongue) }}</p>
     </article>
     <span class="deleg-tail__status" role="status" data-test="card-delegations-status">{{ status }}</span>

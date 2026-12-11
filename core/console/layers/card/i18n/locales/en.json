@@ -582,6 +582,7 @@
         "done": "{n} gave back | {n} gave back",
         "failed": "{n} failed | {n} failed"
       },
+      "for": "for {name}",
       "waits": "waits for {name}",
       "after": { "done": "{name} will read it at their next run.", "failed": "{name} will learn of it at their next run." },
       "quiet": "nothing for 1 min",

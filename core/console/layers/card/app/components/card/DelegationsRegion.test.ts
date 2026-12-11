@@ -12,7 +12,7 @@ const EPOCH = "1970-01-01T00:00:00Z";
 const detail = (at_work: unknown[] = []) => ({ card: { id: 42 }, activity: { word: "run", active: true, cost_usd: 1, paused_since: null, at_work }, journal: [], handler: { id: "s-card-42", status: "running", runs: 1, pending: 0 } });
 const line = (key: string, extra: Record<string, unknown> = {}) => ({
   key, name: `${key} · pour card-handler`, agent: key, persona: key === "assignment:2" ? "Clara Schumann" : "Louise Farrenc", title: "Product Owner", has_face: false, depth: 1, by: "assignment:1", by_name: "Bach",
-  session: `s-${key}`, run: 1, state: "running", since: EPOCH, ended_at: null, cost_usd: 0, ask: "Cadre la carte.\nEn détail.", said: "", failure: "", step: null, ...extra,
+  session: `s-${key}`, run: 1, state: "running", since: EPOCH, ended_at: null, cost_usd: 0, waits: "", ask: "Cadre la carte.\nEn détail.", said: "", failure: "", step: null, ...extra,
 });
 const serve = (delegations: unknown[], at_work: unknown[] = []) => {
   gateway.on("GET /api/cards/42", detail(at_work));
@@ -65,10 +65,29 @@ test("the link leads to the delegate's conversation and is named in full", async
 });
 
 test("a delegation that gave back and still has its own delegate shown says « attend … »", async () => {
-  serve([line("assignment:2", { state: "done", ended_at: "1970-01-01T00:01:00Z" }), line("assignment:4", { depth: 2, by: "assignment:2", by_name: "Clara Schumann", persona: "Vivaldi" })]);
+  serve([line("assignment:2", { state: "done", ended_at: "1970-01-01T00:01:00Z", waits: "Vivaldi" }), line("assignment:4", { depth: 2, by: "assignment:2", by_name: "Clara Schumann", persona: "Vivaldi" })]);
   const { findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
   await settle();
   assert.match(findAll("[data-test=card-delegation]")[0]!.textContent!, /attend Vivaldi/);
+  assert.doesNotMatch(findAll("[data-test=card-delegation]")[1]!.textContent!, /attend/);
+  unmount();
+});
+
+test("the lines come as the brick orders them, and a delegation the brick says waits for no one does not say it", async () => {
+  serve([line("assignment:2", { state: "done", ended_at: "1970-01-01T00:01:00Z", persona: "Un" }), line("assignment:3", { persona: "Deux" }), line("assignment:4", { depth: 2, by: "assignment:2", persona: "Trois" })]);
+  const { findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await settle();
+  const blocks = findAll("[data-test=card-delegation]");
+  assert.deepEqual(blocks.map((b) => /Un|Deux|Trois/.exec(b.querySelector(".deleg__name")!.textContent!)![0]), ["Un", "Deux", "Trois"]);
+  assert.doesNotMatch(blocks[0]!.textContent!, /attend/);
+  unmount();
+});
+
+test("a delegation that gave back at no cost still shows its cost", async () => {
+  serve([line("assignment:2", { state: "done", ended_at: "1970-01-01T00:01:00Z", cost_usd: 0 })]);
+  const { find, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await settle();
+  assert.match(find(".deleg__state")!.textContent!, /\$\s?0|0[,.]00/);
   unmount();
 });
 
@@ -150,6 +169,16 @@ test("a minute after its last step, « rien depuis 1 min » shows; a step with n
   const quiet = findAll("[data-test=card-delegation-quiet]");
   assert.equal(quiet.length, 1);
   assert.match(quiet[0]!.textContent!, /rien depuis 1 min/);
+  unmount();
+});
+
+test("a delegation with no step yet is quiet a minute after its run began", async () => {
+  serve([line("assignment:2")]);
+  const { findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  await tick(30_000);
+  assert.equal(findAll("[data-test=card-delegation-quiet]").length, 0);
+  await tick(31_000);
+  assert.equal(findAll("[data-test=card-delegation-quiet]").length, 1);
   unmount();
 });
 
