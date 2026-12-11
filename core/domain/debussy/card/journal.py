@@ -150,7 +150,7 @@ OFF_BOARD = (
     "Hors du board",
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
-WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply")
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply", "state")
 PROTOTYPE_ANSWER = "prototype-answer"  # a kind its type declares, which `_interactive` reads like a reply: a board's page must weigh it too
 
 
@@ -827,7 +827,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
     line answers which, and what suspends a verdict, from what its deposits hold (`held`, their rows by place)."""
     found = list(lines)
-    deposits, decisions, demands, tested = fold(found)
+    deposits, decisions, demands, tested, moved = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
@@ -841,6 +841,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
         unresolved=open_,
         children=children,
         tested=tested,
+        moved=moved,
     )
 
 
@@ -853,7 +854,7 @@ def awaits(
     found: list[tuple[str, ...]] = []
     now: tuple[str, ...] = ()
     state = ""
-    deposits, decisions, demands, tested = fold(())
+    deposits, decisions, demands, tested, moved = fold(())
     placed: list[Line] = []
     seen: list[Entry] = []
     at = 0  # the place of the last interactive deposit or answer so far
@@ -861,9 +862,10 @@ def awaits(
         seen.append(e)
         state = e.text if e.kind == "state" else state
         if e.id is not None:
-            if e.kind in ("artifact", "decision", "demand", "measured"):  # the only kinds `fold` reads: no fold for the others
-                d, c, m, t = fold((e,))
+            if e.kind in ("artifact", "decision", "demand", "measured", "state"):  # the only kinds `fold` reads: no fold for the others
+                d, c, m, t, mv = fold((e,))
                 tested = t or tested
+                moved = mv or moved
                 deposits.update(d)
                 decisions.update(c)
                 demands.update(m)
@@ -886,6 +888,7 @@ def awaits(
                         interactive_at=at,
                         unresolved=open_,
                         tested=tested,
+                        moved=moved,
                     )
                 )
             )
@@ -1264,10 +1267,11 @@ def awaiting(
     its `on`), since when (the last of them) and for how long now."""
     all_lines = list(lines)
     current = {s.type: s for g in groups(all_lines, held, words, names) for s in g.types}
+    entered = max((e.at for e in all_lines if e.kind == "state"), default="")  # a verdict asked again is awaited since the card's entry
     out: list[AwaitedView] = []
     for x in found:
         deposits = [d for t in x.on if (s := current.get(t)) and s.versions for d in s.versions[-1].deposits]
-        at = max((d.at for d in deposits), default="")
+        at = max(entered, *(d.at for d in deposits)) if deposits or entered else ""
         out.append(AwaitedView(**x.model_dump(), since=at, waiting=_seconds(at, now) if at else 0, deposits=deposits))
     return out
 
