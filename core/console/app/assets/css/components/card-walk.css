@@ -46,3 +46,6 @@
 .card-walk__context + .card-walk__context { margin-top: 6px; }
 .card-walk__context > button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
 .card-walk__context[data-open] > .diff { margin-top: 4px; }
+.card-walk__fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 10px; border: 0; border-block: 1px dashed var(--sk-line); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
+.card-walk__fold:hover { color: var(--sk-ink); }
+.card-walk__gap { padding: 2px 10px; background: var(--sk-raised); color: var(--sk-ink3); font-size: 12px; text-align: center; }

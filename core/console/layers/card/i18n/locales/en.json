@@ -523,6 +523,9 @@
       "contexts": "To understand: {n}",
       "anchorOutdated": "Lines changed since the deposit, {commit}",
       "anchorMissing": "Out of the reading: these lines are not in the diff read.",
+      "foldUnchanged": "{n} unchanged line | {n} unchanged lines",
+      "foldMixed": "{n} line of the diff | {n} lines of the diff",
+      "gap": "{n} line of the file | {n} lines of the file",
       "reading": "Reading the walkthrough…",
       "empty": "This version holds no step."
     },

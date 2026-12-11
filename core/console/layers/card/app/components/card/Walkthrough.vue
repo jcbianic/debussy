@@ -4,8 +4,8 @@
 import type { CardWalk } from "../../utils/cardWalkthrough";
 
 const { t } = useI18n();
-const props = defineProps<{ walk: CardWalk; title?: string; at?: number; unfolded: ReadonlySet<string>; busy?: boolean }>();
-const emit = defineEmits<{ toggle: [step: number, context: number]; go: [to: number] }>();
+const props = defineProps<{ walk: CardWalk; title?: string; at?: number; unfolded: ReadonlySet<string>; opened?: ReadonlySet<string>; busy?: boolean }>();
+const emit = defineEmits<{ toggle: [step: number, context: number]; go: [to: number]; unfold: [step: number, anchor: number, band: number] }>();
 const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c) => (props.unfolded.has(`${i}:${c}`) ? [c] : []));
 </script>
 
@@ -22,7 +22,7 @@ const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c)
       </p>
     </header>
     <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" @go="(to) => emit('go', to)" />
-    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :commit="walk.commit" @toggle="(c) => emit('toggle', i, c)" />
+    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)" />
     <BaseEmpty v-if="!walk.steps.length && busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
     <BaseEmpty v-else-if="!walk.steps.length">{{ t("card.walkthrough.empty") }}</BaseEmpty>
   </div>

@@ -1,6 +1,6 @@
 // What a card's walkthrough shows, for its region (ADR 0104 D3): the walk of the version `n` of the type, read from the card (`card-<n>`, the key the page reads) with
 // their anchors cut from the diff (`card-diff-<n>`, the Diff tab's: one request answers both, `useCardDiffRead`), the step being read (`at`, from where the page is scrolled:
-// `useReading`) and the contexts unfolded. It gives the page's `←` and `→` while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone).
+// `useReading`) and the contexts and the bands unfolded. It gives the page's `←` and `→` while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone).
 // Nothing here is polled but what the page already polls.
 import { cardWalkStepId, cardWalkthrough, cardWalkthroughActs } from "../utils/cardWalkthrough";
 import { useCardDiffRead } from "./useCardDiffRead";
@@ -28,7 +28,9 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
     if (!next.delete(key)) next.add(key);
     unfolded.value = next;
   };
-  watch([card, type, n], () => { unfolded.value = new Set(); });
+  const opened = ref(new Set<string>());   // `<step>:<anchor>:<band>` of the bands unfolded (the band by its place among the anchor's parts)
+  const unfold = (step: number, anchor: number, band: number) => { opened.value = new Set(opened.value).add(`${step}:${anchor}:${band}`); };
+  watch([card, type, n], () => { unfolded.value = new Set(); opened.value = new Set(); });
   useCommands(() => cardWalkthroughActs(at.value, count.value, go));
-  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, go, unfolded, toggle, busy: read.busy };
+  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, go, unfolded, toggle, opened, unfold, busy: read.busy };
 }

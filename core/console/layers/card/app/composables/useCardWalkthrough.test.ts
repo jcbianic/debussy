@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountComposable, gateway, nuxt, settle, startEach } from "../../../../test/composable.ts";
@@ -68,5 +69,19 @@ test("a context unfolds and folds back by its place, and another step starts fol
   assert.equal(result.unfolded.value.has("1:0"), false, "another step's context is untouched");
   result.toggle(0, 0);
   assert.equal(result.unfolded.value.has("0:0"), false);
+  await unmount();
+});
+
+test("458:C6 a band unfolds by its step, anchor and place, and starts folded again when the version changes", async () => {
+  serve();
+  const n = ref(1);
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => n.value));
+  await settle();
+  result.unfold(0, 1, 2);
+  assert.equal(result.opened.value.has("0:1:2"), true);
+  assert.equal(result.opened.value.has("1:1:2"), false, "another step's band is untouched");
+  n.value = 2;
+  await settle();
+  assert.equal(result.opened.value.size, 0);
   await unmount();
 });

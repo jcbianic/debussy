@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // A step, in two columns (the story on the left, the diff on the right; the story above under the container's width): its rank, its title and, when an anchor moved, « périmée »;
 // its why (markdown); its point of attention in a box of its own; one pill per anchor, a link to it with the lines it anchors; then the contexts it quotes, folded (`open` lists those
-// unfolded, a click asks to turn one over: `toggle`, by its place). On the right, the rows each anchor designates. A step outdated keeps all of it but the rows of the anchors
+// unfolded, a click asks to turn one over: `toggle`, by its place). On the right, the hunk of each anchor (`opened` lists the bands unfolded, `<step>:<anchor>:<band>`; `unfold` asks for one). A step outdated keeps all of it but the rows of the anchors
 // that moved, which are a notice. Presents only.
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 
 const { t } = useI18n();
 const route = useRoute();
-defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; commit?: string }>();
-const emit = defineEmits<{ toggle: [context: number] }>();
+defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string }>();
+const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number] }>();
+const bands = (opened: ReadonlySet<string> | undefined, at: number, j: number) => [...(opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === at && a === j ? [b!] : []; });
 const pad = (n: number) => String(n).padStart(2, "0");
 const lines = (c: { line: number; end: number }) => (c.end > c.line ? `${c.line}–${c.end}` : `${c.line}`);
 const file = (path: string) => path.split("/").at(-1);
@@ -52,7 +53,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       </section>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">
-      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" />
+      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :open="bands(opened, at, j)" @unfold="(b) => emit('unfold', j, b)" />
     </div>
   </article>
 </template>

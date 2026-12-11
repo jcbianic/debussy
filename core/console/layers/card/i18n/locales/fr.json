@@ -523,6 +523,9 @@
       "contexts": "Pour comprendre : {n}",
       "anchorOutdated": "Lignes changées depuis le dépôt, {commit}",
       "anchorMissing": "Hors de la lecture : ces lignes ne sont pas dans la diff lue.",
+      "foldUnchanged": "{n} ligne non modifiée | {n} lignes non modifiées",
+      "foldMixed": "{n} ligne de la diff | {n} lignes de la diff",
+      "gap": "{n} ligne du fichier | {n} lignes du fichier",
       "reading": "Lecture de la visite…",
       "empty": "Cette version ne porte aucune étape."
     },
