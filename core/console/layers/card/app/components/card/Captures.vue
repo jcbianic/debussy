@@ -145,7 +145,7 @@ const hot = ref<number | null>(null);
 const zoneable = computed(() => shown.value !== "sweep" && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
 const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
-const zd = useCardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
+const zd = cardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
   entries: () => entries.value, pending: () => props.pending,
   buffer: (item) => emit("buffer", item), amend: (index, text) => emit("amend", index, text), added: () => { just.value = null; },
 });

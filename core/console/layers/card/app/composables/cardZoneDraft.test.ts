@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountComposable, startEach } from "../../../../test/composable.ts";
-import { useCardZoneDraft } from "./useCardZoneDraft.ts";
+import { cardZoneDraft } from "./cardZoneDraft.ts";
 import type { CardFeedbackItem, CardZoneEntry } from "../utils/cardFeedback.ts";
 
 startEach(import.meta.url);
@@ -14,7 +14,7 @@ const KEPT: CardFeedbackItem = { ...TARGET, text: "au tampon", zone: ZONE };
 /** The composable as a page holds it: what it emits is recorded, the buffer and the entries are the page's. */
 async function open(entries: CardZoneEntry[] = [SENT], pending: CardFeedbackItem[] = []) {
   const said = { buffer: [] as CardFeedbackItem[], amend: [] as [number, string][], added: 0 };
-  const m = await mountComposable(() => useCardZoneDraft({
+  const m = await mountComposable(() => cardZoneDraft({
     entries: () => entries, pending: () => pending,
     buffer: (item) => said.buffer.push(item), amend: (i, text) => said.amend.push([i, text]), added: () => { said.added++; },
   }));

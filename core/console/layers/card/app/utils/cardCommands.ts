@@ -50,7 +50,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
 /** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` opens the artifact's page, which is where this one lives. */
 const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.viewerFull"), icon: "i-lucide-maximize", keys: ["f"] } as const;
 
-/** The Zone mode of the captures' viewer (`z`, card 184): given an act only where a version of captures is shown, and on the artifact's page alone, like full screen. */
+/** The Zone mode of the captures' viewer (`z`, card 184) and of a prototype's frame (card 460, a file not pruned away): given an act only there, and on the artifact's page alone, like full screen. */
 const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
 
 /** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, full screen and the Zone mode. */

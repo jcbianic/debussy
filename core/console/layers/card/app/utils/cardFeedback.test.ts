@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardFeedbackRead, cardFeedbackStore, cardFeedbackAdded, cardFeedbackComment, cardFeedbackReading, cardFeedbackIsBare, cardFeedbackGroups, cardFeedbackNumbers, cardFeedbackByVersion, cardFeedbackBySection, cardFeedbackTo, cardFeedbackPath, cardFeedbackBack, cardFeedbackBackLabel, cardZoneOf, cardZones, cardZoneText, cardZoneValid, cardZoneFrame, cardZoneZoom } from "./cardFeedback.ts";
+import { cardFeedbackWhere } from "./cardFeedback.ts";   // card 460: the tests below were added
 import type { CardShelf } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -279,4 +280,36 @@ test("415:C11 what the handler will read: each item's place and the very words t
     { anchor: "Boîte b1", text: "Boîte" },
     { anchor: "Sur l'ensemble", text: "Ensemble" },
   ]);
+});
+
+// — A zone on a prototype's frame (card 460): no side, and the frame's size in pixels —
+const PROTO_ZONE = { x: 0.34, y: 0.12, w: 0.24, h: 0.08 };
+
+test("a zone of a prototype has no side, a zone of a capture keeps its own", () => {
+  const sent = { id: 1, text: "ce bouton", zone: PROTO_ZONE, mark: null, at: "", actor: "d", actor_name: "d", line: 0, end_line: 0, anchor: "" };
+  const shots = [{ id: 5, side: "", comments: [sent] }, { id: 6, side: "before", comments: [{ ...sent, id: 2 }] }];
+  const pending = [{ artifact: 5, type: "proto", version: 1, text: "au tampon", zone: PROTO_ZONE }];
+  const got = cardZones(shots as never, pending, "proto");
+  assert.deepEqual(got.map((e) => [e.artifact, e.side, e.state]), [[5, undefined, "sent"], [6, "before", "sent"], [5, undefined, "pending"]]);
+});
+
+test("a zone without a side is read without one", () => {
+  assert.equal(cardZoneText(PROTO_ZONE, undefined, FR_TONGUE), "zone 34–58 % × 12–20 %");
+  assert.equal(cardZoneText({ x: 0.34, y: 0.12, w: 0, h: 0 }, undefined, FR_TONGUE), "point 34 % × 12 %");
+});
+
+test("where an item of a prototype was made says the frame's size, then the zone", () => {
+  const where = (item: object) => cardFeedbackWhere(item as never, FR_TONGUE);
+  assert.equal(where({ zone: PROTO_ZONE, frame: { w: 960, h: 480 } }), "cadre 960 × 480 px, zone 34–58 % × 12–20 %");
+  assert.equal(where({ zone: PROTO_ZONE }), "zone 34–58 % × 12–20 %");
+  assert.equal(where({ zone: PROTO_ZONE, side: "before" }), "avant, zone 34–58 % × 12–20 %");
+});
+
+test("a buffer read back keeps a frame of two whole sizes and drops an item whose frame is malformed", () => {
+  const item = { artifact: 5, type: "proto", version: 1, text: "ok", zone: PROTO_ZONE, frame: { w: 960, h: 480 } };
+  const bad = (frame: unknown) => ({ ...item, text: JSON.stringify(frame), frame });
+  const raw = JSON.stringify([item, bad({ w: 0, h: 480 }), bad({ w: 960.5, h: 480 }), bad({ w: "960", h: 480 }), bad({ w: 960 }), bad(12), bad({ w: 10001, h: 1 })]);
+  const kept = cardFeedbackRead(raw);
+  assert.deepEqual(kept.map((i) => i.text), ["ok"]);
+  assert.deepEqual(kept[0]?.frame, { w: 960, h: 480 });
 });

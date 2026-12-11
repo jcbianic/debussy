@@ -185,6 +185,17 @@ test("a zone item is sent with its zone and no mark", async () => {
   await unmount();
 });
 
+test("a zone of a prototype is sent with the size of its frame, and neither its side nor its quote", async () => {
+  fresh();
+  gateway.on("POST /api/cards/8/comments", { count: 1 });
+  const { result, unmount } = await mountComposable(() => use("8"));
+  const zone = { x: 0.34, y: 0.12, w: 0.24, h: 0.08 };
+  result.add(item({ text: "Ce bouton", zone, frame: { w: 960, h: 480 }, quote: "maquette.html" }));
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Ce bouton", zone, frame: { w: 960, h: 480 } }]);
+  await unmount();
+});
+
 test("a mark on a line is sent with its line, and two lines of a text keep both marks", async () => {
   fresh();
   gateway.on("POST /api/cards/8/comments", { count: 2 });

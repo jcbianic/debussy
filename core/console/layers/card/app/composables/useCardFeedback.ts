@@ -21,7 +21,7 @@ const keep = (card: string, items: CardFeedbackItem[]) => {
   } catch { /* a browser that keeps nothing: the buffer lives as long as the page */ }
 };
 /** What goes to the gateway: the comment alone, without where it was made nor what it quotes; its words are `cardFeedbackComment`'s (a strike says « Supprimer “…” »). */
-const toComment = (item: CardFeedbackItem, tongue: Tongue): CardComment => (({ artifact, mark, line, end_line, box, zone, files }) => ({ artifact, text: cardFeedbackComment(item, tongue).text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(zone ? { zone } : {}), ...(files?.length ? { files } : {}) }))(item);
+const toComment = (item: CardFeedbackItem, tongue: Tongue): CardComment => (({ artifact, mark, line, end_line, box, zone, frame, files }) => ({ artifact, text: cardFeedbackComment(item, tongue).text, ...(mark !== undefined ? { mark } : {}), ...(line !== undefined ? { line } : {}), ...(end_line !== undefined && end_line > (line ?? 0) ? { end_line } : {}), ...(box !== undefined ? { box } : {}), ...(zone ? { zone } : {}), ...(frame ? { frame } : {}), ...(files?.length ? { files } : {}) }))(item);
 
 /** `card` is the card's identifier. The composable reads the card itself, under the key the page reads (`card-<n>`: same data, same timer, not a request more,
  *  as useCardContract does) for the groups that say what an item is on and the handler it is sent to; sent, the card is read again. */

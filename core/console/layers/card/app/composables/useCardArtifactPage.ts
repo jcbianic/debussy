@@ -45,7 +45,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   /** The wider contexts unfolded, and `c` on the last deposit of the version shown (a questionnaire's: the page's commands give it its act). */
   const box = ref("");   // the box of a dag that is open (empty: the DAG in full)
   const full = ref(false);   // the viewer in full screen (`f`), where the page draws one
-  const zoning = ref(false);   // the Zone mode of the captures' viewer (`z`)
+  const zoning = ref(false);   // the Zone mode of the captures' viewer and of a prototype's frame (`z`)
   watch([id, type, n], () => { box.value = ""; full.value = false; zoning.value = false; });
   const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? version.value?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${type.value}`, box);
   const widened = useCardContexts(() => cardContextDeposit({ form: shelf.value?.form ?? "", versions: version.value ? [version.value] : [] }, box.value));
@@ -53,7 +53,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
     const to = cardDagReady(version.value?.deposits.at(-1)?.nodes ?? [], box.value, 1);
     return shelf.value?.form === "dag" && to ? () => { box.value = to; } : undefined;
   };
-  useCommands(() => ({ "card.text.strike": feedback.strike.value, "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value) ? () => { full.value = !full.value; } : undefined, "card.viewer.zone": version.value && shelf.value?.form === "captures" ? () => { zoning.value = !zoning.value; } : undefined, ...dag.acts() }));
+  useCommands(() => ({ "card.text.strike": feedback.strike.value, "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value) ? () => { full.value = !full.value; } : undefined, "card.viewer.zone": version.value && (shelf.value?.form === "captures" || (shelf.value?.form === "prototype" && deposit.value && !deposit.value.pruned)) ? () => { zoning.value = !zoning.value; } : undefined, ...dag.acts() }));
   /** A box sent, the Director is back at the DAG; a refusal leaves it open. */
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);

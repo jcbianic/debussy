@@ -1,4 +1,4 @@
-// The zone being written on a surface the Director traces on (ADR 0033, carte 184; a prototype's frame, carte 460): a capture's image, a prototype's frame. The rules are one: a trace
+// (Named without `use`: a presenter may call it, the lint forbids it a `use<Brick>…`.) The zone being written on a surface the Director traces on (ADR 0033, carte 184; a prototype's frame, carte 460): a capture's image, a prototype's frame. The rules are one: a trace
 // opens a draft numbered after the zones listed, Enter puts it in the buffer (a note empty says to write first), a zone of the buffer reopens to amend its note (nothing is said if it did not
 // change), and leaving settles it (a written note goes to the buffer, an empty one is dropped). The surface says what it is traced on, the target (`artifact`, `type`, `version`, `quote`, and
 // `side` or `frame` when it has them: all that an item carries but its `text` and its `zone`), and the composable says nothing of what it is: it has no effect, the page emits what it returns.
@@ -8,7 +8,7 @@ import type { CardFeedbackItem, CardZoneEntry } from "../utils/cardFeedback";
 export type CardZoneTarget = Omit<CardFeedbackItem, "text" | "zone">;
 type Draft = { target: CardZoneTarget; zone: CardZone; text: string; index?: number; was?: string };   // `index`: a zone of the buffer whose note is reopened
 
-export function useCardZoneDraft(by: {
+export function cardZoneDraft(by: {
   entries: () => readonly CardZoneEntry[];   // the zones as they stand (sent, in the buffer): the draft is added to them
   pending: () => readonly CardFeedbackItem[];   // the buffer: a zone reopened is read there
   buffer: (item: CardFeedbackItem) => void;

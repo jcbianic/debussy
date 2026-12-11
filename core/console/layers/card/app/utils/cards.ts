@@ -90,7 +90,9 @@ export type CardProof = Schemas["ProofView"];
 export type CardMark = "conform" | "adjust";
 /** A place on a capture, in proportions of the original image (the brick's `Zone`; `w = h = 0` is a point). A zone carries a text and never a mark. */
 export type CardZone = Schemas["Zone"];
-export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; files?: File[] };
+/** The size of a prototype's frame when a zone was drawn on it, in CSS pixels (card 460): the box the zone's proportions are those of. */
+export type CardFrame = Schemas["Frame"];
+export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; frame?: CardFrame; files?: File[] };
 
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";

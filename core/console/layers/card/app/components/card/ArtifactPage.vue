@@ -25,7 +25,7 @@ const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) 
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
 const box = defineModel<string>("box", { default: "" });
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen: the page holds it, `f` toggles it
-const zoning = defineModel<boolean>("zoning", { default: false });   // the captures' Zone mode: the page holds it, `z` toggles it
+const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode of the captures and of a prototype's frame: the page holds it, `z` toggles it
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
@@ -102,7 +102,10 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>
         <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
         <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="artifact-prototype-failure">{{ prototypeFailure }}</BaseNotice>
-        <CardPrototype :src="cardArtifactUrl(card, deposit.id)" :title="deposit.name" @frame="(el, mounted) => emit('frame', el, mounted)" />
+        <CardPrototypeStage
+          v-model:zoning="zoning" :card="card" :type="shelf.type" :version="version.n" :deposit="deposit" :pending="review?.items ?? []"
+          @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)"
+        />
       </template>
       <BaseViewer v-else-if="deposit && cardArtifactIsImage(deposit)" v-model:full="full" :count="images.length" :index="viewing" autofocus @step="viewing = viewerStepped(viewing, $event, images.length)">
         <figure v-if="images[viewing]" class="card-file">
