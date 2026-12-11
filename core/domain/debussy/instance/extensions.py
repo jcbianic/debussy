@@ -2,7 +2,7 @@
 `debussy.toml`: the session does, at the Director's word.
 
     brief(extensions, focus)    the subject of the session: how an extension is declared and turned on or off, how it is found, the
-                                state each one has now (and why), a restart for a change to apply; `focus`: the extension it is about
+                                state each one has now (and why), a restart for a change to apply, and the skill that says how to edit them; `focus`: the extension it is about
                                 (None: the extensions in general)
     TOPIC                       the title of a session about the extensions in general
 
@@ -35,16 +35,14 @@ def brief(extensions: tuple[Extension, ...], focus: Extension | None) -> str:
         "présence de la table l'active, `enabled = false` l'éteint sans effacer sa configuration, le reste de la table est sa "
         "configuration, que l'extension valide elle-même. Une extension est un paquet Python qui expose son point d'entrée (groupe "
         "`debussy.extensions`) : elle n'est trouvée que si son paquet est installé dans l'environnement de l'instance, ce qui passe par "
-        "les dépendances de son `pyproject.toml`.",
+        "les dépendances de son `pyproject.toml`. Sa définition, telle que Debussy la lit : `debussy instance show`.",
         "Un état par extension déclarée : `chargée`, `éteinte` (`enabled = false`), `absente` (aucun paquet n'expose son point d'entrée) "
         "ou `en faute` (son import, sa fonction `wire` ou sa déclaration ne se lit pas ; la cause est dite). Une faute n'arrête pas "
-        "Debussy. `debussy instance show` dit cet état, tel qu'au démarrage.",
-        "Un changement n'a d'effet qu'au redémarrage. La console n'écrit jamais `debussy.toml` : c'est toi qui l'édites, pour le "
-        "Directeur. Vérifie ton édition (`debussy instance show`), committe-la, puis dis au Directeur qu'un redémarrage est requis : la "
-        "page Extensions de la console l'annonce et lui offre de redémarrer, avec confirmation. Ne décide pas à sa place : propose, "
-        "puis fais ce qu'il demande.",
+        "Debussy. Cet état est celui du démarrage.",
+        "Un changement n'a d'effet qu'au redémarrage. La console n'écrit jamais `debussy.toml`.",
         "L'état des extensions de l'instance maintenant :\n" + now,
     ]
     if focus is not None:
-        parts.append(f"La conversation porte sur l'extension {said(focus)}. Le Directeur a choisi celle-là : pars d'elle.")
+        parts.append(f"La conversation porte sur l'extension {said(focus)}, choisie par le Directeur.")
+    parts.append("Le skill `manage-instance` dit comment les modifier.")
     return "\n\n".join(parts)

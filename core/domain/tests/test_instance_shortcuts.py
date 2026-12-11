@@ -160,6 +160,7 @@ def test_the_keeper_writes_them_and_bare_debussy_has_nowhere_to(world, demo, tmp
     assert world.instance.shortcuts().chosen == {}
 
 
+@pytest.mark.proves("456:C2")
 def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_commands_and_the_director_s_text(world, demo, tmp_path):
     (demo / FILE).write_text(TOML + '[shortcuts]\n"go.sessions" = "g x"\n"go.oops" = false\n')
     commands = [
@@ -174,10 +175,11 @@ def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_co
     )  # a subject of the instance's steward
     [launch, _] = world.agent.launches[0]
     brief, subject, text = launch.prompt.split("\n\n---\n\n")
-    assert brief.startswith("L'instance « Démo », c'est son dépôt") and "[shortcuts]" in brief
+    assert brief.startswith("L'instance « Démo », c'est son dépôt") and "manage-instance" in brief
     assert "`go.sessions` — Sessions — par défaut : `g s` — choisi par l'instance : `g x`" in subject
     assert "`session.tree` — Arbre (page Session) — par défaut : `a`" in subject and "`up` — Remonter — par défaut : aucun" in subject
     assert "ne connaît pas (une faute de frappe ?) : `go.oops`" in subject and "debussy instance show" in subject
+    assert "`manage-instance`" in subject and "committe" not in subject and "AZERTY" not in subject  # the method is the skill's
     assert text == "Mets g p pour le board produit"
     told = keeper(world, demo, tmp_path).start_shortcuts("", commands)  # no text: the subject titles it
     assert world.sessions.get(told.session).session.title == "Les raccourcis clavier"

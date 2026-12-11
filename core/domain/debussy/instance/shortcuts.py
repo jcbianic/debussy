@@ -172,18 +172,16 @@ def brief(commands: list[ConsoleCommand], now: Shortcuts) -> str:
         "(`g s`). Une touche est un caractère (`?`, `/`, `é`) ou un nom (`escape`, `enter`, `tab`, `backspace`, `delete`, `arrowup`, "
         "`arrowdown`, `arrowleft`, `arrowright`, `home`, `end`, `pageup`, `pagedown`, `f1` à `f12`) ; les lettres n'ont pas de casse "
         "(`shift+a` pour une capitale). Avec `alt`, seulement une lettre, un chiffre, une touche F, une flèche, ou `escape`, `enter`, "
-        "`tab`, `backspace`, `delete`. Une suite ne prend ni `-` ni `_`. Une touche ne va qu'à une commande. Évite les chiffres et les "
-        "crochets seuls : sur un clavier AZERTY, ils demandent Maj ou AltGr.",
-        "Ils s'appliquent sans redémarrage : la console relit ces tables à chaque page. Vérifie ton édition avec `debussy instance "
-        "show` (sa ligne `shortcuts` dit ce que les tables choisissent, ou pourquoi elles ne se lisent pas), puis committe-la. Le "
-        "Directeur les voit et les édite aussi sur la page Raccourcis de la console (depuis la page Instance), et la palette (⌘K ou ?) "
-        "les liste.",
+        "`tab`, `backspace`, `delete`. Une suite ne prend ni `-` ni `_`. Une touche ne va qu'à une commande.",
+        "Ils s'appliquent sans redémarrage : la console relit ces tables à chaque page. Ce que les tables choisissent : `debussy instance "
+        "show`, ligne `shortcuts`.",
         "Les commandes de la console, et leurs touches :\n" + "\n".join(rows),
     ]
     if unknown := [f"`{c}`" for c in now.chosen if c not in known]:
         parts.append(f"Des ids que la console ne connaît pas (une faute de frappe ?) : {', '.join(unknown)}.")
     if now.problem:
         parts.append(f"Les tables ne se lisent pas aujourd'hui : {now.problem}")
+    parts.append("Le skill `manage-instance` dit comment les modifier.")
     return "\n\n".join(parts)
 
 
