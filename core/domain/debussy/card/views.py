@@ -450,12 +450,27 @@ class Progress(BaseModel, Writes["JournalLine"]):
     text: str
 
 
+class Frame(BaseModel):
+    """The size of a prototype's frame when a zone was drawn on it (card 460): whole CSS pixels, 1 to 10 000, the box the proportions of
+    the zone are those of. Written beside the zone as `frame: "960x480"` (`text`)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    w: int = Field(ge=1, le=10_000)
+    h: int = Field(ge=1, le=10_000)
+
+    @property
+    def text(self) -> str:
+        return f"{self.w}x{self.h}"
+
+
 class Comment(BaseModel, Writes["Commented"]):
     """A comment on an artifact deposited on a card (its line in the journal): on a capture (`line` 0), a text, a mark (`conform` or
     `adjust`, the Director's alone), or both; the former key `validated` is refused, with a word that points to `mark`; on a line of a file's text (`line` from 1, counted as `ArtifactSource` does), or a range of lines (`end_line`, from `line` to the
     file's end), a text, a mark (read *validée* or *invalidée*), or both, one mark at most for a line; on a box of a
     dag (`box`: its id, `line` 0, no mark), a text, which sends nothing and settles nothing; on a zone of a capture (`zone`: a place in
-    proportions of the image, `x,y,w,h` as text or the four numbers; a point when `w = h = 0`), a text and never a mark (ADR 0033, card 184)."""
+    proportions of the image, `x,y,w,h` as text or the four numbers; a point when `w = h = 0`), a text and never a mark (ADR 0033, card 184);
+    on a prototype the zone is in proportions of its frame as shown, and `frame` is that frame's size in pixels, when known (card 460)."""
 
     artifact: int
     text: str = ""
@@ -464,7 +479,8 @@ class Comment(BaseModel, Writes["Commented"]):
     box: str = ""
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)  # the last line of a range that starts at `line`
-    zone: Zone | None = None  # the place of a capture the comment is made on
+    zone: Zone | None = None  # the place of a capture or of a prototype's frame the comment is made on
+    frame: Frame | None = None  # the size of the prototype's frame the zone was drawn on, when known (card 460)
 
     @model_validator(mode="before")
     @classmethod

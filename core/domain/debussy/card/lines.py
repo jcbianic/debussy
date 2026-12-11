@@ -15,7 +15,7 @@ What a line says of itself is held here, before the ledger is read: `permitted(l
 one table: a decision and a demand are the Director's alone, refused before the caller's own card is asked), `sent(line)`, one
 comment or answer as a send of one, and `checked(line, caller)`, the line as it is kept (a text trimmed and bounded, a branch's exact
 names, a send's size, a comment's shape). So is each kind's rule on what the service read of the card and hands over: a comment on
-what it is made on (`remark`: a box, a line, the whole, a zone, a mark, a function each), a review's comments on the diff
+what it is made on (`remark`: a box, a line, the whole, a zone of a capture or of a prototype, a mark, a function each), a review's comments on the diff
 (`spotted`), an answer on its questionnaire (`answered`); and the words a line is written and told in (`demand_text`,
 `decision_told`, `demand_told`, `comments_told`, `answers_told`). The reads and the writes are the service's, in its transaction."""
 
@@ -172,6 +172,8 @@ def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
             raise invalid("COMMENT", "un retour porte un texte, une appréciation, ou les deux")
         if r.mark and not is_director(caller):
             raise refused("NOT_YOURS", "seul le Directeur donne une appréciation : sur une capture ou sur une ligne d'un texte")
+        if r.frame and not r.zone:
+            raise invalid("COMMENT", "la taille du cadre va avec une zone : sans zone, elle ne dit rien")
         if r.zone and (r.mark or r.line or r.end_line or r.box or not r.text.strip()):
             raise invalid("COMMENT", "le commentaire d'une zone est un texte : ni appréciation, ni ligne, ni boîte")
         if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
@@ -201,6 +203,7 @@ class Remark:
     said: str
     on: Literal["box", "line", "whole", "zone", "mark"]
     mark: Mark | None = None
+    path_as: str = ""  # the word the file's path is told under, when it is told: `capture` or `prototype`
 
 
 def remark(
@@ -211,11 +214,13 @@ def remark(
     form: Callable[[str], str],
     files: Sequence[str],
     recall: tuple[int, Mark] | None = None,
+    version: Callable[[Artifact], int] = lambda a: 0,
 ) -> Remark:
     """A comment checked against what the card holds, and what it says: on a box of a dag, on a line or a range of a file's text
     (`source`, its lines), on an artifact as a whole, on a zone of a capture, or a mark on a capture. `a`: the artifact at the
     comment's place, None when there is none; `form`: the form of a type of artifact on the card's board; `files`: those kept for it;
-    `recall`: the version and mark the proposal on a line had before."""
+    `recall`: the version and mark the proposal on a line had before; `version`: the rank of the version an artifact stands in, read only
+    for a zone of a prototype."""
     line = partial(j.commented, s.card, s.at, s.actor, r.text.strip(), r.artifact, state=s.state, files=files)
     if r.box:
         return _on_box(s, r, a, line)
@@ -224,7 +229,14 @@ def remark(
     if a is None:
         raise not_found("CAPTURE", f"carte {s.card} : pas d'artefact à la ligne {r.artifact}")
     if (shot := a.deposit.shot) is None:
+        if r.zone and form(a.deposit.type) == "prototype":
+            return _on_frame(r, a, version(a), line)
         return _on_whole(s, r, a, form, line)
+    if r.frame:
+        raise invalid(
+            "COMMENT_FORM",
+            f"carte {s.card} : l'artefact {r.artifact} est une capture : sa zone est en proportions de l'image, sans taille de cadre",
+        )
     where = (shot.key, shot.config, a.deposit.commit)  # the capture of one place: its key and config at a commit
     return _on_zone(r, where, shot.side, r.zone, line) if r.zone else _on_mark(r, where, shot.expect, line)
 
@@ -252,9 +264,11 @@ def _on_line(
 
 
 def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], line: Callable[..., Entry]) -> Remark:
-    """On anything but a capture, as a whole: a text and no verdict, no zone; a questionnaire is answered, not commented."""
+    """On anything but a capture or a prototype, as a whole: a text and no verdict, no zone; a questionnaire is answered, not commented."""
     if r.zone:
-        raise invalid("COMMENT_FORM", f"carte {s.card} : l'artefact {r.artifact} n'est pas une capture, il n'a pas de zone à commenter")
+        raise invalid(
+            "COMMENT_FORM", f"carte {s.card} : l'artefact {r.artifact} n'est ni une capture ni un prototype, il n'a pas de zone à commenter"
+        )
     if r.mark:
         raise invalid("COMMENT", "une appréciation porte sur une capture : on n'apprécie pas un autre artefact")
     if form(a.deposit.type) == "questionnaire":
@@ -265,7 +279,13 @@ def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], lin
 def _on_zone(r: Comment, where: tuple[str, str, str], side: str, zone: Zone, line: Callable[..., Entry]) -> Remark:
     """On a place of a capture (`where`): its side and commit are the capture's; the line says the capture and where."""
     said = partial(j.zone_said, *where, side, zone, r.text.strip())
-    return Remark(line(mark=None, zone=zone, said=said(quote=False)), said(), "zone")
+    return Remark(line(mark=None, zone=zone, said=said(quote=False)), said(), "zone", path_as="capture")
+
+
+def _on_frame(r: Comment, a: Artifact, version: int, line: Callable[..., Entry]) -> Remark:
+    """On a place of a prototype's frame as it was shown: its name and version are the deposit's, the size of the frame is the one given."""
+    said = partial(j.frame_said, a.name, version, r.frame, r.zone, r.text.strip())
+    return Remark(line(mark=None, zone=r.zone, said=said(quote=False), frame=r.frame, name=a.name), said(), "zone", path_as="prototype")
 
 
 def _on_mark(r: Comment, where: tuple[str, str, str], expect: str, line: Callable[..., Entry]) -> Remark:

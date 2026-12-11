@@ -103,6 +103,7 @@ from debussy.card.views import (
     DecisionTaken,
     DepositCount,
     DiffComment,
+    Frame,
     JournalLine,
     MeasureFigure,
     MeasureRow,
@@ -366,6 +367,7 @@ def commented(
     name: str = "",
     zone: Zone | None = None,
     said: str = "",
+    frame: Frame | None = None,
 ) -> Entry:
     """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare mark), `mark` its mark (`conform` or `adjust`; the key is absent with none, and a line
     written before as `validated: "1"` reads `conform`);
@@ -379,6 +381,7 @@ def commented(
         **({"box": box} if box else {}),
         **({"mark": mark} if mark else {}),
         **({"zone": zone.text, "comment": text} if zone else {}),
+        **({"frame": frame.text} if zone and frame else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
         **({"end_line": str(end)} if end > line > 0 else {}),
         **attached(files),
@@ -446,16 +449,21 @@ def mark_said(key: str, config: str, commit: str, mark: Mark | None, expect: str
     return f"{where} ({commit[:7] or 'sans commit'}) : {words}"
 
 
-def zone_where(zone: Zone, side: str) -> str:
-    """Where a zone is, as a line and a message say it: the side of the capture, then `zone 34-58 % x 12-20 %`, or `point 34 % x 12 %` (an en dash and a multiplication sign)."""
+def zone_place(zone: Zone) -> str:
+    """Where a zone is, in proportions: `zone 34-58 % x 12-20 %`, or `point 34 % x 12 %` (an en dash and a multiplication sign)."""
 
     def pct(v: float) -> int:
         return round(v * 100)
 
-    side_said = {"before": "avant", "after": "après"}.get(side, side)
     if zone.w == 0 and zone.h == 0:
-        return f"{side_said}, point {pct(zone.x)} % \u00d7 {pct(zone.y)} %"
-    return f"{side_said}, zone {pct(zone.x)}\u2013{pct(zone.x + zone.w)} % \u00d7 {pct(zone.y)}\u2013{pct(zone.y + zone.h)} %"
+        return f"point {pct(zone.x)} % \u00d7 {pct(zone.y)} %"
+    return f"zone {pct(zone.x)}\u2013{pct(zone.x + zone.w)} % \u00d7 {pct(zone.y)}\u2013{pct(zone.y + zone.h)} %"
+
+
+def zone_where(zone: Zone, side: str) -> str:
+    """Where a zone of a capture is, as a line and a message say it: the side of the capture, then its place (`zone_place`)."""
+    side_said = {"before": "avant", "after": "après"}.get(side, side)
+    return f"{side_said}, {zone_place(zone)}"
 
 
 def zone_said(key: str, config: str, commit: str, side: str, zone: Zone, text: str, quote: bool = True) -> str:
@@ -463,6 +471,13 @@ def zone_said(key: str, config: str, commit: str, side: str, zone: Zone, text: s
     handler's message, bare for the journal's line)."""
     where = " · ".join(w for w in (key, config) if w)
     return f"{where} ({commit[:7] or 'sans commit'}), {zone_where(zone, side)} : {f'« {text} »' if quote else text}"
+
+
+def frame_said(name: str, version: int, frame: Frame | None, zone: Zone, text: str, quote: bool = True) -> str:
+    """What a comment on a zone of a prototype says: its file name and version, the frame's size when known, the place and the text
+    (in « » for the handler's message, bare for the journal's line)."""
+    size = f", cadre {frame.w} \u00d7 {frame.h} px" if frame else ""
+    return f"{name} (v{version}){size}, {zone_place(zone)} : {f'« {text} »' if quote else text}"
 
 
 def whole_said(name: str, url: str, text: str) -> str:

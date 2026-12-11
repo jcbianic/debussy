@@ -336,6 +336,12 @@ def versions(held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> 
     return {t: [Version(tuple(a), c) for a, c in vs] for t, vs in found.items()}
 
 
+def version_of(artifact: Artifact, held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> int:
+    """The rank (from 1) of the version of its type `artifact` stands in, as `versions` counts them; 0 when `held` does not hold it."""
+    shelf = versions([a for a in held if a.deposit.type == artifact.deposit.type], seals).get(artifact.deposit.type, [])
+    return next((n for n, v in enumerate(shelf, 1) if any(a.place == artifact.place for a in v.artifacts)), 0)
+
+
 class Declared(Protocol):
     """A type of artifact as its declarant gives it, whatever carries it (an `ArtifactType`, or a view of one): what a shelf reads."""
 
