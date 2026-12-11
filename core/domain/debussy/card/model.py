@@ -26,13 +26,12 @@ import shlex
 import unicodedata
 from collections.abc import Callable, Collection, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Literal, NamedTuple, Protocol, get_args
 
 from debussy.git import Issue, pulled
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
-from debussy.kernel.clock import shifted
+from debussy.kernel.clock import instant, shifted
 from debussy.kernel.errors import invalid, not_found, refused
 from debussy.kernel.text import TITLE_MAX
 from debussy.session import with_files
@@ -485,7 +484,7 @@ def relieving(c: CardEntry, since: str) -> str:
 def readable(at: str) -> str:
     """A stamp of the ledger (UTC, ISO) as a person reads it: `08/11/2026 à 10:30 UTC`; what does not parse is left as it is."""
     try:
-        return f"{datetime.fromisoformat(at):%d/%m/%Y à %H:%M} UTC"
+        return f"{instant(at):%d/%m/%Y à %H:%M} UTC"
     except ValueError:
         return at
 
