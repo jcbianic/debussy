@@ -50,7 +50,8 @@ def version(v: str) -> str:
 
 
 def parse(text: str) -> list[Note]:
-    return sorted((Note(**n) for n in tomllib.loads(text).get("note", [])), key=lambda n: key(n.version))
+    notes = [Note(**{**n, "version": version(n.get("version", ""))}) for n in tomllib.loads(text).get("note", [])]
+    return sorted(notes, key=lambda n: key(n.version))
 
 
 def shipped_text() -> str:

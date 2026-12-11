@@ -141,7 +141,9 @@ class Runtime:
             end = version(until)
         else:
             try:
-                end = self._updates.known().latest or running
+                end = max(
+                    self._updates.known().latest or running, running, key=key
+                )  # a running version above the channel's newest is its own end
             except DomainError:
                 end = running
         found = select(parse(self._notes()), start, end)

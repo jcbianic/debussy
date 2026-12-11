@@ -100,3 +100,15 @@ def test_the_notes_the_package_ships_are_versions_in_order_and_name_no_git_comma
     assert [n["version"] for n in found] == sorted((n["version"] for n in found), key=key)
     assert all(n["title"].strip() and n["text"].strip() for n in found)
     assert not [n["version"] for n in found if re.search(r"\bgit\s", n["text"])]
+
+
+def test_a_running_version_above_the_channel_s_newest_still_gets_an_answer(world, tmp_path):
+    here = wired(world, tmp_path, running="0.3.0-nightly.1", published=("0.2.0",))  # a nightly on the stable channel
+    view = here.notes()
+    assert (view.since, view.until, view.notes) == ("0.3.0-nightly.1", "0.3.0-nightly.1", [])
+
+
+def test_a_note_whose_version_is_no_version_is_refused_when_the_file_is_read(world, tmp_path):
+    with pytest.raises(DomainError) as e:
+        wired(world, tmp_path, '[[note]]\nversion = "0.3.0 nightly"\ntitle = "t"\ntext = "x"\n').notes("0.1.0", "0.2.0")
+    assert e.value.code == "BAD_VERSION"
