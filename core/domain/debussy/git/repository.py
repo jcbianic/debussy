@@ -17,6 +17,8 @@ tree a folder is in (a look at the folders, no process).
     fetch(repo, commit)    that commit had in a shallow copy, fetched from its remote when it is not there; False when it cannot be
     export(repo, commit, path, folder)    a folder of the copy as it is at a commit, written in `folder` (a skill pulled, ADR 0077)
     changes(repo, old, new, path)         the diff of a folder between two commits, line by line (a skill's update)
+    file_at_tag(url, tag, path, cache, limit)   a file of a remote repository at one of its tags, through a partial copy kept in `cache`; None
+                                          when the tag has no such file; NOT_FOUND (UPSTREAM) when the remote or the tag does not answer
     blob(repo, commit, path, limit)       a file of the copy as it is at a commit, its bytes; None when it is no file there; INVALID (TOO_BIG)
                                           when it is over `limit` bytes, its size read before its content (an avatar pulled, ADR 0088)"""
 
@@ -32,6 +34,7 @@ from pathlib import Path
 from debussy.git._process import content, git, held
 from debussy.kernel.errors import invalid, not_found
 
+FILE_TIMEOUT = 30.0  # a file at a tag: a question of one blob, bounded
 CLONE_TIMEOUT = 120.0  # a whole copy of a repository, not a question: longer than the launcher's default
 
 
@@ -249,3 +252,20 @@ def blob(repo: Path, commit: str, path: str, limit: int) -> bytes | None:
     if int(size.out) > limit:
         raise invalid("TOO_BIG", f"{path} fait {int(size.out)} octets : {limit} au plus")
     return content("cat-file", "blob", spec, folder=repo)
+
+
+def file_at_tag(url: str, tag: str, path: str, cache: Path, limit: int) -> bytes | None:
+    """The file `path` of the repository at `url` as it is at its tag `tag`, read through a partial copy kept in `cache` (no working tree,
+    no blob but the one asked for): made on the first call, then fetched at that tag alone. None when the tag holds no such file; NOT_FOUND
+    (UPSTREAM) with why when the remote does not answer or has no such tag; INVALID (TOO_BIG) over `limit` bytes."""
+    if not (cache / ".git").is_dir():
+        shutil.rmtree(cache, ignore_errors=True)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        r = git("clone", "--no-checkout", "--depth", "1", "--filter=blob:none", url, str(cache), timeout=FILE_TIMEOUT)
+        if not r.ok:
+            shutil.rmtree(cache, ignore_errors=True)
+            raise not_found("UPSTREAM", f"{url}: {r.said or 'git clone a échoué'}")
+    r = git("fetch", "--quiet", "--depth", "1", "--filter=blob:none", "origin", "tag", tag, "--no-tags", folder=cache, timeout=FILE_TIMEOUT)
+    if not r.ok:
+        raise not_found("UPSTREAM", f"{url}: {r.said or f'le tag {tag} ne se lit pas'}")
+    return blob(cache, f"refs/tags/{tag}", path, limit)

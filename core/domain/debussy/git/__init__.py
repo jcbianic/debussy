@@ -32,6 +32,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     export(repo, commit, path, folder)        a folder of a copy as it is at a commit, written elsewhere (a skill pulled, ADR 0077)
     changes(repo, old, new, path)             the diff of a folder between two commits, line by line (a skill's update)
     blob(repo, commit, path, limit)           a file of a copy as it is at a commit, its bytes, its size read first (an avatar pulled)
+    file_at_tag(url, tag, path, cache, limit) a file of a remote repository at one of its tags, read through a partial copy in `cache` (notes)
     root(folder)                              the root of the tree a folder is in: where `debussy test` runs
     tree(root)                                what `debussy test` measures of that tree (`Tree`): its commit, whether it is dirty, its base, what
                                               it changed against it and the lines of each tracked file; None when git says nothing
@@ -66,7 +67,22 @@ from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
 from debussy.git.patch import FilePatch, locate
 from debussy.git.reads import READS
-from debussy.git.repository import blob, changes, clone, committed, export, fetch, head, refresh, revision, root, tagged, tags, update
+from debussy.git.repository import (
+    blob,
+    changes,
+    clone,
+    committed,
+    export,
+    fetch,
+    file_at_tag,
+    head,
+    refresh,
+    revision,
+    root,
+    tagged,
+    tags,
+    update,
+)
 from debussy.git.topology import Branched, Topology, WorktreeState
 from debussy.git.tree import Drift, Position, Tree, clone_tree, drift, is_repository, position, tree, unpushed
 
@@ -90,6 +106,7 @@ __all__ = [
     "WorktreeState",
     "armed",
     "blob",
+    "file_at_tag",
     "branch_changes",
     "busy",
     "changes",
