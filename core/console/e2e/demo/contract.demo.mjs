@@ -64,8 +64,9 @@ test("the contract of a card, as its page shows it", { timeout: 300_000 }, async
   const page = await context.newPage();
   await page.goto(`${instance.url}/cards/${id}`);
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
-  await page.locator("[data-test=card-tab-framing]").waitFor();
+  await page.locator("[data-test=card-tab-framing]").waitFor({ state: "attached" });
   if (AFTER) {
+    if (await page.locator("[data-test=card-course-toggle]").isVisible()) await page.click("[data-test=card-course-toggle]");   // in focus the course is a popover (card 459)
     await page.click("[data-test=card-tab-contract]");
     await page.locator("[data-test=card-contract-row]").first().waitFor();
   }
