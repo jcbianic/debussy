@@ -35,6 +35,12 @@ def test_the_package_carries_a_template_for_each_role_the_core_declares_and_each
     assert {t.state for t in world.assignments.templates()} == {"pulled"}
 
 
+def test_the_steward_template_triggers_the_update_notes_at_each_version_change(world):
+    id = world.assignments.create(FromTemplate(word="instance-steward"), DIRECTOR).id
+    text = (agents_of(world) / f"{id}.toml").read_text()
+    assert "debussy update notes" in text and "`fix-instance`" in text
+
+
 def test_a_pull_copies_the_template_under_an_emitted_id_and_is_refused_over_a_file_to_a_session_and_for_an_unknown_template(world):
     t = world.assignments._templates
     assert refusal(lambda: t.pull("archivist", Caller("session", "s1"))) == (Kind.REFUSED, "DIRECTOR")
