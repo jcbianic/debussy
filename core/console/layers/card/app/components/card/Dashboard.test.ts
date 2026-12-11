@@ -853,3 +853,8 @@ test("459 css: the artifact page's rail rests on the page's foot padding, so the
   const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
   assert.match(artifact, /\.page:has\(\.card-artifact\) \.page__rail \{ margin-bottom: calc\(-1 \* var\(--sk-fab-clear\)\); \}/);
 });
+
+test("459 css: from 700 px tall the artifact page is the window's height and its panel scrolls inside, so the document never scrolls", () => {
+  const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
+  assert.match(artifact, /@media \(min-height: 700px\) \{ \.page:has\(\.card-artifact\) \{ height: calc\(100dvh - var\(--sk-bar-h\)\); \} \.page__main > \.card-artifact \{ overflow-y: auto; \} \}/);
+});
