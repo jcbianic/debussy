@@ -978,6 +978,11 @@ A part of the walkthrough, opened by a level-2 heading: its title, its why, at m
 the contexts it quotes. French: *étape*.
 _Avoid_: Section, slide
 
+**Preamble** (of a walkthrough):
+What a walkthrough says before its first step, a first level-1 heading apart: its summary, shown at its head (ADR 0120).
+French: *préambule*.
+_Avoid_: Intro, abstract
+
 **Anchor** (of a walkthrough):
 What a step designates in the diff: a file, a side and lines, written ```` ```diff path:from-to ```` with no body. It points, it never
 copies; its print is the text of the lines at the deposit, which tells when it is **outdated**. French: *ancre*.

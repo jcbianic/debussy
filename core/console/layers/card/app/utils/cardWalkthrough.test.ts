@@ -1,13 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardIsWalkthrough, cardWalkthroughActs, cardWalkthroughSteps, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
+import { railSqueezed } from "../../../../app/utils/rail.ts";
+import { cardIsWalkthrough, cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, cardWalkthroughNeeds, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
 import { CHANGES } from "../../test/fixtures.ts";
 import type { CardDiff } from "./cards.ts";
 
+const stepsOf = (d: CardWalkthroughDeposit, f: CardDiff | null) => cardWalkthrough(d, f).steps;
 const anchor = (path: string, line: number, end = line, side = "new") => ({ path, side, line, end });
 const step = (over: Record<string, unknown> = {}) => ({ title: "Un", line: 3, why: "Parce que.", attention: "", anchors: [], contexts: [], ...over });
 const deposit = (steps: unknown[]) => ({ id: 7, steps }) as unknown as CardWalkthroughDeposit;
-const read = (a: ReturnType<typeof anchor>) => cardWalkthroughSteps(deposit([step({ anchors: [a] })]), diff())[0]!.anchors[0]!;
+const read = (a: ReturnType<typeof anchor>) => stepsOf(deposit([step({ anchors: [a] })]), diff())[0]!.anchors[0]!;
 const diff = (outdated: CardDiff["outdated"] = []) => ({ card: 42, branch: "card-42", files: CHANGES, sources: [], outdated }) as CardDiff;
 
 test("457:C4 a range anchored rows exactly its lines, the ones of the other side caught between its ends included", () => {
@@ -22,7 +24,7 @@ test("a file or lines the diff no longer holds are no rows", () => {
 });
 
 test("457:C4 a step carries its why, its attention and its contexts, and each anchor its rows", () => {
-  const [one] = cardWalkthroughSteps(deposit([step({ attention: "Attention.", anchors: [anchor("notes.md", 1, 2)], contexts: [{ lang: "python", path: "a.py", line: 1, end: 1, body: "x" }] })]), diff());
+  const [one] = stepsOf(deposit([step({ attention: "Attention.", anchors: [anchor("notes.md", 1, 2)], contexts: [{ lang: "python", path: "a.py", line: 1, end: 1, body: "x" }] })]), diff());
   assert.equal(one!.why, "Parce que.");
   assert.equal(one!.attention, "Attention.");
   assert.equal(one!.contexts.length, 1);
@@ -31,17 +33,17 @@ test("457:C4 a step carries its why, its attention and its contexts, and each an
 });
 
 test("457:C5 an anchor named in `outdated` has no rows, and its step is outdated, the other anchors staying fresh", () => {
-  const [one] = cardWalkthroughSteps(deposit([step({ anchors: [anchor("notes.md", 1), anchor("core/tri.py", 5)] })]), diff([{ artifact: 7, step: 1, anchor: 1 }]));
+  const [one] = stepsOf(deposit([step({ anchors: [anchor("notes.md", 1), anchor("core/tri.py", 5)] })]), diff([{ artifact: 7, step: 1, anchor: 1 }]));
   assert.deepEqual(one!.anchors.map((a) => a.state), ["outdated", "rows"]);
   assert.deepEqual(one!.anchors[0]!.rows, []);
   assert.equal(one!.outdated, true);
-  assert.equal(cardWalkthroughSteps(deposit([step({ anchors: [anchor("notes.md", 1)] })]), diff([{ artifact: 8, step: 1, anchor: 1 }]))[0]!.outdated, false, "another artifact's");
+  assert.equal(stepsOf(deposit([step({ anchors: [anchor("notes.md", 1)] })]), diff([{ artifact: 8, step: 1, anchor: 1 }]))[0]!.outdated, false, "another artifact's");
 });
 
 test("while the diff is not read, an anchor is said missing and its step is not outdated", () => {
   const s = deposit([step({ anchors: [anchor("notes.md", 1)] })]);
-  assert.equal(cardWalkthroughSteps(s, null)[0]!.anchors[0]!.state, "missing");
-  assert.equal(cardWalkthroughSteps(s, null)[0]!.outdated, false, "not read is not outdated");
+  assert.equal(stepsOf(s, null)[0]!.anchors[0]!.state, "missing");
+  assert.equal(stepsOf(s, null)[0]!.outdated, false, "not read is not outdated");
 });
 
 test("a shelf is a walkthrough when its last version holds steps", () => {
@@ -60,4 +62,87 @@ test("the acts go previous and next, undefined at the bounds", () => {
   assert.equal(cardWalkthroughActs(0, 3, go)["card.walkthrough.previous"], undefined);
   assert.equal(cardWalkthroughActs(2, 3, go)["card.walkthrough.next"], undefined);
   assert.equal(cardWalkthroughActs(0, 0, go)["card.walkthrough.next"], undefined);
+  const mark = () => {};
+  assert.equal(cardWalkthroughActs(0, 2, go)["card.walkthrough.seen"], undefined, "no act without the region's");
+  assert.equal(cardWalkthroughActs(0, 0, go, mark)["card.walkthrough.seen"], undefined, "nor without a step");
+  assert.equal(cardWalkthroughActs(1, 2, go, mark)["card.walkthrough.seen"], mark);
+});
+
+const walk = (steps: unknown[], more: Record<string, unknown> = {}) => cardWalkthrough({ id: 7, preamble: "", commit: "abc1234def", ...more, steps } as unknown as CardWalkthroughDeposit, diff());
+
+test("458:C1 the header counts the steps, the files anchored and the lines anchored, and gives the preamble and the short commit", () => {
+  const w = walk([step({ anchors: [anchor("core/tri.py", 4, 5)] }), step({ anchors: [anchor("notes.md", 1, 2), anchor("core/tri.py", 5)] })], { preamble: "Le résumé." });
+  assert.equal(w.steps.length, 2);
+  assert.equal(w.files, 2);
+  assert.equal(w.added, 4, "sorted twice + two notes");
+  assert.equal(w.removed, 1, "the del row caught in the first range only");
+  assert.equal(w.preamble, "Le résumé.");
+  assert.equal(w.commit, "abc1234");
+});
+
+test("458:C1 without a preamble it is empty", () => {
+  assert.equal(walk([step()]).preamble, "");
+  assert.equal(cardWalkthrough({ id: 7, steps: [step()] } as unknown as CardWalkthroughDeposit, null).preamble, "");
+});
+
+test("458:C7 an anchor counts the + and − of its anchored rows, and an outdated or missing one counts 0", () => {
+  const w = cardWalkthrough({ id: 7, steps: [step({ anchors: [anchor("core/tri.py", 4, 5), anchor("notes.md", 1, 2), anchor("absent.py", 1)] })] } as unknown as CardWalkthroughDeposit, diff([{ artifact: 7, step: 1, anchor: 2 }]));
+  assert.deepEqual(w.steps[0]!.anchors.map((a) => [a.added, a.removed]), [[1, 1], [0, 0], [0, 0]]);
+  assert.deepEqual([w.added, w.removed, w.files], [1, 1, 3], "the files are those the anchors name, even outdated");
+});
+
+test("the ids of a step and of its anchor count from 1", () => {
+  assert.equal(cardWalkStepId(0), "etape-1");
+  assert.equal(cardWalkAnchorId(1, 0), "etape-2-ancre-1");
+});
+
+test("458:C11 the room is asked only on the tab of a walkthrough", () => {
+  const groups = [{ types: [{ type: "walk", versions: [{ n: 1, deposits: [{ steps: [{}] }] }] }, { type: "plan", versions: [{ n: 1, deposits: [{}] }] }] }] as unknown as Parameters<typeof cardWalkthroughNeeds>[0];
+  assert.ok((cardWalkthroughNeeds(groups, "walk") ?? 0) > 0);
+  assert.equal(railSqueezed(5000, 56, cardWalkthroughNeeds(groups, "walk")!), true, "458:C11 whatever the room: opening the tab folds the rail");
+  assert.equal(cardWalkthroughNeeds(groups, "plan"), undefined);
+  assert.equal(cardWalkthroughNeeds(groups, "absent"), undefined);
+});
+
+// A file of two hunks: lines 10–24 (an add at 17, context around) then 40–41, so that the jumps have something to count.
+const ctxRows = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "ctx" as const, old: from + i, new: from + i, text: `l${from + i}` }));
+const BIG = { path: "big.py", nature: "source", kind: "edit", added: 1, removed: 0, truncated: false, comments: [], repository: "app", pull: 0, rows: [
+  { kind: "hunk", old: null, new: null, text: "@@ a @@" }, ...ctxRows(10, 16), { kind: "add", old: null, new: 17, text: "neuf" }, ...ctxRows(17, 23).map((r) => ({ ...r, old: r.old, new: r.new + 1 })),
+  { kind: "hunk", old: null, new: null, text: "@@ b @@" }, ...ctxRows(40, 41),
+] } as unknown as CardDiff["files"][number];
+const bigDiff = { card: 42, branch: "card-42", files: [BIG], sources: [], outdated: [] } as CardDiff;
+const parts = (a: ReturnType<typeof anchor>, d: CardDiff = bigDiff) => stepsOf(deposit([step({ anchors: [a] })]), d)[0]!.anchors[0]!.parts;
+
+test("458:C6 3 rows stay around the anchor and the rest of its hunk folds into a band that counts them", () => {
+  const p = parts(anchor("big.py", 17));
+  const kept = p.flatMap((x) => ("row" in x ? [x.row] : []));
+  assert.deepEqual(kept, [4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(p.filter((x) => "fold" in x), [{ fold: [0, 3], unchanged: true }, { fold: [11, 14], unchanged: true }]);
+  assert.equal(p.find((x) => "row" in x && x.row === 7)!.edge, "only");
+});
+
+test("458:C6 a band of only context rows is unchanged, a mixed one is not", () => {
+  const mixed = parts(anchor("big.py", 10, 10));   // the add (row 7) is beyond the 3 rows kept, in a run of 3 or more
+  assert.equal(mixed.some((x) => "fold" in x && !x.unchanged), true);
+});
+
+test("458:C6 a run of one or two rows beyond the 3 kept stays drawn", () => {
+  const p = parts(anchor("big.py", 14));   // row 4 is the anchor; before it 4 rows: 1 beyond the 3 kept
+  assert.equal(p.some((x) => "fold" in x && x.fold[0] === 0 && x.fold[1] === 0), false);
+  assert.equal(p.some((x) => "row" in x && x.row === 0), true);
+});
+
+test("458:C6 the jump above counts from the line 1 for the first hunk, below up to the next hunk, and nothing under the last", () => {
+  const first = parts(anchor("big.py", 17));
+  assert.deepEqual(first[0], { gap: 9 });   // lines 1–9
+  assert.deepEqual(first.at(-1), { gap: 15 });   // lines 25–39 between the hunks
+  const last = parts(anchor("big.py", 40, 41));
+  assert.deepEqual(last[0], { gap: 15 });
+  assert.equal(last.some((x) => "gap" in x && x !== last[0]), false);
+});
+
+test("458:C6 an anchor on the old side counts on the old numbers", () => {
+  const p = parts(anchor("big.py", 16, 16, "old"));
+  assert.deepEqual(p[0], { gap: 9 });
+  assert.equal(p.some((x) => "row" in x && x.edge === "only"), true);
 });

@@ -30,6 +30,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.noteNext", label: tk("card.commands.diffNoteNext"), icon: "i-lucide-message-square-arrow-down", keys: ["m"] },
   { id: "card.diff.notePrevious", label: tk("card.commands.diffNotePrevious"), icon: "i-lucide-message-square-arrow-up", keys: ["shift+m"] },
   { id: "card.diff.seen", label: tk("card.commands.diffSeen"), icon: "i-lucide-circle-check", keys: ["v"] },
+  { id: "card.walkthrough.seen", label: tk("card.commands.walkthroughSeen"), icon: "i-lucide-circle-check", keys: ["v"] },
   { id: "card.walkthrough.previous", label: tk("card.commands.walkthroughPrevious"), icon: "i-lucide-arrow-left", keys: ["arrowleft"] },
   { id: "card.walkthrough.next", label: tk("card.commands.walkthroughNext"), icon: "i-lucide-arrow-right", keys: ["arrowright"] },
   { id: "card.artifact.open", label: tk("card.commands.artifactOpen"), icon: "i-lucide-maximize", keys: ["f"] },

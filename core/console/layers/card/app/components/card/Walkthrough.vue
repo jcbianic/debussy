@@ -1,29 +1,31 @@
 <script setup lang="ts">
-// A walkthrough read: the list of its steps (a column on the left, a band across the top on a small screen), the current one marked, and under it that step alone
-// (CardWalkthroughStep). A click on a step asks for it (`go`); the contexts unfolded are the region's (`unfolded`, `<step>:<context>`) and a click on one asks to turn it over (`toggle`).
-import type { CardWalkStep } from "../../utils/cardWalkthrough";
+// A walkthrough read: its header (the card's title, the preamble as markdown, then « N steps · F files · +a −r · commit »), the bar that sticks under the page's header (CardWalkthroughBar: the step read `at`, `go` to another), under it all its steps one under the other
+// (CardWalkthroughStep). The figures are those of the walk (`cardWalkthrough`): the steps read are counted here (`cardWalkSeenCount`), nothing else. The contexts unfolded are the region's (`unfolded`, `<step>:<context>`) and a click on one asks to turn it over (`toggle`).
+import type { CardWalk } from "../../utils/cardWalkthrough";
+import type { CardWalkSeen } from "../../utils/cardWalkthroughSeen";
 
 const { t } = useI18n();
-const props = defineProps<{ steps: readonly CardWalkStep[]; at: number; unfolded: ReadonlySet<string>; commit?: string; busy?: boolean }>();
-const emit = defineEmits<{ go: [to: number]; toggle: [context: number] }>();
-const step = computed(() => props.steps[props.at]);
-const open = computed(() => (step.value?.contexts ?? []).flatMap((_, i) => (props.unfolded.has(`${props.at}:${i}`) ? [i] : [])));
+const props = defineProps<{ walk: CardWalk; title?: string; at?: number; unfolded: ReadonlySet<string>; opened?: ReadonlySet<string>; seen?: CardWalkSeen; busy?: boolean }>();
+const emit = defineEmits<{ toggle: [step: number, context: number]; go: [to: number]; unfold: [step: number, anchor: number, band: number]; mark: [step: number, on: boolean] }>();
+const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c) => (props.unfolded.has(`${i}:${c}`) ? [c] : []));
 </script>
 
 <template>
   <div class="card-walk" data-test="walkthrough">
-    <nav class="card-walk__list" :aria-label="t('card.walkthrough.list')">
-      <ol>
-        <li v-for="(s, i) in steps" :key="i">
-          <button type="button" :aria-current="i === at ? 'step' : undefined" :data-outdated="s.outdated || undefined" data-test="walk-link" @click="emit('go', i)">
-            <span class="num">{{ i + 1 }}</span><span>{{ s.title }}</span>
-            <BasePill v-if="s.outdated" tone="warn" outline>{{ t("card.walkthrough.outdated") }}</BasePill>
-          </button>
-        </li>
-      </ol>
-    </nav>
-    <CardWalkthroughStep v-if="step" :step="step" :at="at" :of="steps.length" :open="open" :commit="commit" @toggle="(c) => emit('toggle', c)" />
-    <BaseEmpty v-else-if="busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
-    <BaseEmpty v-else>{{ t("card.walkthrough.empty") }}</BaseEmpty>
+    <header v-if="walk.steps.length" class="card-walk__intro" data-test="walk-header">
+      <h2 v-if="title" data-test="walk-title">{{ title }}</h2>
+      <div v-if="walk.preamble" class="card-walk__preamble" data-test="walk-preamble"><BaseMarkdown :text="walk.preamble" /></div>
+      <p class="card-walk__figures num" data-test="walk-figures">
+        <span>{{ t("card.walkthrough.steps", { n: walk.steps.length }) }}</span>
+        <span>{{ t("card.walkthrough.files", { n: walk.files }) }}</span>
+        <span><b class="card-walk__add">+{{ walk.added }}</b> <b class="card-walk__del">−{{ walk.removed }}</b></span>
+        <span data-test="walk-seen-count">{{ t("card.walkthrough.seenCount", { k: cardWalkSeenCount(walk.steps, seen ?? []), n: walk.steps.length }) }}</span>
+        <code v-if="walk.commit" class="mono">{{ walk.commit }}</code>
+      </p>
+    </header>
+    <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" @go="(to) => emit('go', to)" />
+    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" :seen="cardWalkIsSeen(seen ?? [], s)" @mark="(on) => emit('mark', i, on)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)" />
+    <BaseEmpty v-if="!walk.steps.length && busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
+    <BaseEmpty v-else-if="!walk.steps.length">{{ t("card.walkthrough.empty") }}</BaseEmpty>
   </div>
 </template>

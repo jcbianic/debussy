@@ -180,3 +180,11 @@ def test_a_work_card_is_refused_review_without_a_walkthrough_and_a_quick_one_ent
     q = str(world.cards.create(NewCard(title="Rapide", board="visite", type="quick")).id)
     world.cards.set(q, Change.to_state("implement"), DIRECTOR) if world.cards.get(q).card.state != "implement" else None
     assert world.cards.set(q, Change.to_state("review"), DIRECTOR).state == "review"
+
+
+@pytest.mark.proves("458:C9")
+def test_the_text_shown_is_the_file_deposited_preamble_included(walked):
+    w, c = walked
+    text = "Ce que dit la visite.\n\n" + tour("a.py:2")
+    w.put(text)
+    assert [f.text for f in w.cards.deposited(c, "walkthrough").files] == [text]

@@ -677,30 +677,3 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-version-chip__pending { min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .card-outline a[data-pending] { padding-right: 28px; }
 .card-outline__pending { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
-
-/* The walkthrough (card 457): the list of its steps on the left (a band across the top under 800 px), the step open on the right; its rows are the Diff tab's (`.diff--rows`). */
-.card-walk { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
-.card-walk__list ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.card-walk__list button { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; width: 100%; padding: 7px 10px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
-.card-walk__list button:hover { background: var(--sk-raised); }
-.card-walk__list button[aria-current="step"] { border-color: var(--sk-line); background: var(--sk-surface); color: var(--sk-ink); font-weight: 550; }
-.card-walk__list .num { color: var(--sk-ink3); }
-.card-walk__step { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.card-walk__head { display: flex; align-items: baseline; gap: 12px; }
-.card-walk__head h3 { margin: 0; font-size: 17px; }
-.card-walk__head .num { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
-.card-walk__why { padding: 12px 16px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); max-width: 80ch; }
-.card-walk__heed { display: grid; grid-template-columns: 20px 1fr; gap: 10px; padding: 10px 14px; border: 1px solid var(--sk-warn); border-left-width: 4px; border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-warn) 8%, var(--sk-surface)); }
-.card-walk__heed > svg { color: var(--sk-warn); margin-top: 2px; }
-.card-walk__heed b { display: block; margin-bottom: 2px; font-size: 12px; }
-.card-walk__anchor { min-width: 0; }
-.card-walk__anchor .diff { margin: 0; }
-.card-walk__file { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--sk-ink2); font-size: 12.5px; }
-.card-walk__contexts h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }
-.card-walk__context + .card-walk__context { margin-top: 6px; }
-.card-walk__context > button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
-.card-walk__context[data-open] > .diff { margin-top: 4px; }
-@media (max-width: 800px) {
-  .card-walk { grid-template-columns: minmax(0, 1fr); }
-  .card-walk__list ol { grid-auto-flow: column; grid-auto-columns: minmax(140px, 1fr); overflow-x: auto; }
-}

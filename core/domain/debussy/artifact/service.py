@@ -40,8 +40,8 @@ from debussy.artifact.model import (
     prototype,
     questionnaire,
     served,
-    steps,
     tickets,
+    walkthrough,
 )
 from debussy.artifact.store import ArtifactStore
 from debussy.kernel.caller import Caller, pair
@@ -127,6 +127,7 @@ class Artifacts:
                         proposals=r.proposals,
                         criteria=r.criteria,
                         findings=r.findings,
+                        preamble=r.preamble,
                         steps=r.steps,
                         tickets=r.tickets,
                     ),
@@ -228,6 +229,7 @@ class _Read(NamedTuple):
     findings: tuple[Finding, ...] = ()
     criteria: tuple[Criterion, ...] = ()
     tickets: tuple[Ticket, ...] = ()
+    preamble: str = ""
     steps: tuple[Step, ...] = ()
 
 
@@ -259,10 +261,10 @@ def _findings(f: Path) -> tuple[Finding, ...]:
         raise invalid("FILE", f"{f} : {e.strerror}") from None
 
 
-def _steps(f: Path) -> tuple[Step, ...]:
-    """The steps of the markdown file that carries a walkthrough; a file that is not text is refused."""
+def _walkthrough(f: Path) -> tuple[str, tuple[Step, ...]]:
+    """The preamble and the steps of the markdown file that carries a walkthrough; a file that is not text is refused."""
     try:
-        return steps(f.read_text(encoding="utf-8"))
+        return walkthrough(f.read_text(encoding="utf-8"))
     except UnicodeDecodeError:
         raise invalid("WALKTHROUGH", f"{f.name} n'est pas un texte : la visite s'écrit en Markdown") from None
     except FileNotFoundError:
@@ -325,7 +327,8 @@ def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[
     if t.form == "file" and t.walkthrough:
         if len(files) != 1 or files[0].suffix.lower() != ".md":
             raise invalid("WALKTHROUGH", f"{t.label} : une visite est un seul fichier .md")
-        return [_Read(files[0], steps=_steps(files[0]))], ""
+        preamble, steps = _walkthrough(files[0])
+        return [_Read(files[0], preamble=preamble, steps=steps)], ""
     reads = [
         _Read(f, proposals=_proposals(f) if t.form == "file" else (), findings=_findings(f) if t.form == "file" and t.findings else ())
         for f in files

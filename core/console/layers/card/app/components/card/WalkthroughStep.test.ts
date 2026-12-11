@@ -1,19 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { cardWalkthroughSteps } from "../../utils/cardWalkthrough.ts";
+import { cardWalkthrough } from "../../utils/cardWalkthrough.ts";
 import { CHANGES, WALKTHROUGH, WALKTHROUGH_OUTDATED } from "../../../test/fixtures.ts";
 import type { CardDiff } from "../../utils/cards.ts";
 import WalkthroughStep from "./WalkthroughStep.vue";
 
 const dep = WALKTHROUGH.versions[0]!.deposits[0]!;
-const steps = (outdated: CardDiff["outdated"] = []) => cardWalkthroughSteps(dep, { card: 42, branch: "b", files: CHANGES, sources: [], outdated } as CardDiff);
+const steps = (outdated: CardDiff["outdated"] = []) => cardWalkthrough(dep, { card: 42, branch: "b", files: CHANGES, sources: [], outdated } as CardDiff).steps;
 const props = (at: number, open: number[] = [], outdated: CardDiff["outdated"] = []) => ({ step: steps(outdated)[at]!, at, of: 2, open, commit: "abc1234def" });
 
-test("457:C4 a step is its why, then its point of attention, then the rows its anchor designates, then its context, folded", async () => {
+test("457:C4 a step is its story (why, point of attention, pills, context folded) on one side and the rows its anchors designate on the other", async () => {
   const { find, findAll } = await mount(WalkthroughStep, props(0));
   const order = [...find("[data-test=walk-step]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase());
-  assert.deepEqual(order, ["header", "walk-why", "walk-attention", "walk-anchor", "walk-contexts"]);
+  assert.deepEqual(order, ["walk-story", "walk-diffs"]);
+  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "nav", "walk-seen"]);
+  assert.deepEqual([...find("[data-test=walk-diffs]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()).at(-1), "walk-contexts", "458:C2 the contexts follow the anchors, on the diff's side");
   assert.match(find("[data-test=walk-why]")!.innerHTML, /<strong>garde<\/strong>/);
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-kind")), ["ctx", "del", "add"]);
   assert.match(find("[data-test=walk-anchor-lines]")!.textContent!, /:4–5/);
@@ -43,4 +45,20 @@ test("457:C5 an outdated step says « périmée », keeps its why, and replaces 
 test("a fresh step carries no mention", async () => {
   const { find } = await mount(WalkthroughStep, props(0));
   assert.equal(find("[data-test=walk-outdated]"), null);
+});
+
+test("458:C7 a pill per anchor leads to it and carries its + and −", async () => {
+  const { findAll } = await mount(WalkthroughStep, props(1));
+  const pills = findAll("[data-test=walk-pill]");
+  assert.equal(pills.length, 2);
+  assert.match(pills[0]!.getAttribute("href")!, /#etape-2-ancre-1$/);
+  assert.match(pills[1]!.getAttribute("href")!, /#etape-2-ancre-2$/);
+  assert.match(pills[0]!.textContent!, /notes\.md:1–2\s*\+2\s*−0/);
+  assert.match(pills[1]!.textContent!, /tri\.py:4–5\s*\+1\s*−1/);
+  assert.deepEqual(findAll("[data-test=walk-anchor]").map((a) => a.id), ["etape-2-ancre-1", "etape-2-ancre-2"]);
+});
+
+test("458:C8 the pill of an anchor that moved has no + and −", async () => {
+  const { findAll } = await mount(WalkthroughStep, props(1, [], WALKTHROUGH_OUTDATED));
+  assert.doesNotMatch(findAll("[data-test=walk-pill]")[0]!.textContent!, /\+|−/);
 });

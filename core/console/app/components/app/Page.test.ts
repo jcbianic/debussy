@@ -42,6 +42,7 @@ const install = () => {
 };
 afterEach(() => {
   observers.length = 0;
+  if (resizeWas) Object.defineProperty(globalThis, "ResizeObserver", resizeWas); else if (globalThis.ResizeObserver === (FakeResize as unknown)) Reflect.deleteProperty(globalThis, "ResizeObserver");
   delete (globalThis as Record<string, unknown>).IntersectionObserver;
   for (const { target, key, was } of held.splice(0).reverse()) {
     if (was) Object.defineProperty(target, key, was);
@@ -275,4 +276,35 @@ test("keep-tools reaches the header: its tools stay where the compact header kee
   assert.equal(kept.find("header.page-head")!.getAttribute("data-tools"), "kept");
   const plain = await mount(Page, {}, withTools);
   assert.equal(plain.find("header.page-head")!.getAttribute("data-tools"), "");
+});
+
+// The room a page's content asks (`needs`): the width of the page, the rail's column taken, against what the page needs; a `needs` that comes and goes (the card's tab of a walkthrough) folds the rail, then gives it back.
+class FakeResize { static all: FakeResize[] = []; notify: () => void; constructor(notify: () => void) { this.notify = notify; FakeResize.all.push(this); } observe() { this.notify(); } disconnect() {} }   // the browser's observer reports the size once observed
+const resizeWas = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");   // the process is shared: what was there is put back
+const roomy = (width: number) => {
+  Object.defineProperty(globalThis, "ResizeObserver", { value: FakeResize, configurable: true, writable: true });
+  FakeResize.all.length = 0;
+  define(HTMLElement.prototype, "clientWidth", { get() { return (this as HTMLElement).classList.contains("page") ? width : 0; } });
+};
+const railSlots = { ...slots, rail: () => h("div", "rail") };
+const railFolded = () => nuxt.states.get("aside-squeezed")?.value ?? false;
+
+test("458:C11 a needs that arrives folds the rail for lack of room, and one that leaves gives it back", async () => {
+  roomy(1300);
+  nuxt.states.clear();
+  const { set } = await mount(Page, {}, railSlots);
+  assert.equal(railFolded(), false);
+  await set({ needs: 1200 });
+  assert.equal(railFolded(), true, "1300px less the rail's column leave less than 1200");
+  await set({ needs: undefined });
+  assert.equal(railFolded(), false, "the rail is given back");
+  await set({ needs: 100 });
+  assert.equal(railFolded(), false, "room enough");
+});
+
+test("458:C11 a needs fixed from the mount keeps its behaviour (the boards)", async () => {
+  roomy(1000);
+  nuxt.states.clear();
+  await mount(Page, { needs: 922 }, railSlots);
+  assert.equal(railFolded(), true);
 });

@@ -22,7 +22,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
 </script>
 
 <template>
-  <AppPage v-if="data" head="line" wide :move="route.meta.cardMove ?? undefined" :rail-label="t('card.railLabel')" @arrived="arrive(data.card)">
+  <AppPage v-if="data" head="line" wide :needs="cardWalkthroughNeeds(data.groups, tab)" :move="route.meta.cardMove ?? undefined" :rail-label="t('card.railLabel')" @arrived="arrive(data.card)">
     <template #title><UIcon v-if="data.board_icon" :name="cardBoardIcon(data.board_icon)" class="page-head__lead" /><CardTitle :title="data.card.title" :provisional="data.title_provisional" :editable="!data.card.archived_at" :busy="renaming.busy.value" :failure="renaming.failure.value" @rename="rename" /></template>
     <template #meta>
       <BaseMeta class="num" data-test="card-meta">
