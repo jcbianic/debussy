@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { asideFocus, type useAside, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
+import { asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
 
 const sidebar = (collapsed: boolean, squeezed: boolean) => ({ collapsed: ref(collapsed), squeezed: ref(squeezed) });
 
@@ -47,4 +47,13 @@ test("459 asideFocus toggles the fold for focus and never writes the fold the sh
     assert.equal(aside.squeezed.value, false);
     assert.equal(aside.folded.value, folded);
   }
+});
+
+test("459 asideShow is a request the rail answers: it names the section, and asking twice is a new request", () => {
+  const aside = { show: ref(null) } as unknown as ReturnType<typeof useAside>;
+  asideShow(aside, "card-rail-feedback");
+  const first = aside.show.value;
+  assert.equal(first?.name, "card-rail-feedback");
+  asideShow(aside, "card-rail-feedback");
+  assert.notEqual(aside.show.value, first, "the same name again still changes the value, so that a watcher sees it");
 });

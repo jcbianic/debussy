@@ -4,7 +4,7 @@ import { computed, inject, onBeforeUnmount, provide, shallowReactive, shallowRef
 
 /** A section of a rail, as the folded rail shows it: its icon and its title, its `flag` (what awaits the Director) and its `alert` (a count with a tone: the state alone, never an inventory), and what it takes to open it and go to it. */
 export interface RailFlag { kind: "awaits" | "new"; label: string }
-export interface RailSection { readonly icon: string; readonly title: string; readonly flag?: RailFlag; readonly alert?: { count: string | number; label: string }; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
+export interface RailSection { readonly name: string; readonly icon: string; readonly title: string; readonly flag?: RailFlag; readonly alert?: { count: string | number; label: string }; open: Ref<boolean>; el: Readonly<Ref<HTMLElement | null>> }
 /** The rail's state beside its sections: the one section shown alone in the popover (`peek`: the folded rail's icon opens it) and the element that receives its body.
  * Every decision about it (open, replace, close) is made here or in AppPageRail, never in a section nor in a page. */
 interface Rail { sections: RailSection[]; peek: ShallowRef<RailSection | null>; into: ShallowRef<HTMLElement | null> }
@@ -22,8 +22,19 @@ export function provideRailSections() {
     /** An icon: opens its section alone, open and left open (a page that reads a section only when it is open reads it); the same icon again closes it; another one replaces it. */
     toggle(s: RailSection) { if (peek.value === s) peek.value = null; else { s.open.value = true; peek.value = s; } },
     close() { peek.value = null; },
+    /** A page's request (`asideShow`): the section `name` is made open, and shown alone in the popover when the rail is a folded column; the rail says how it was answered (`railShow`) and the layout does the rest (the panel opens, the section comes into view). */
+    show(name: string, state: { narrow: boolean; folded: boolean }): RailShow {
+      const s = ordered.value.find((x) => x.name === name), how = railShow(state, !!s);
+      if (s && how !== "none") s.open.value = true;
+      if (s && how === "peek") peek.value = s;
+      return how;
+    },
   };
 }
+
+/** How the rail answers a page's request to show one of its sections: `panel` (under 1100 px: the panel opens on it), `peek` (a folded column: the popover), `open` (an unfolded column: the section itself), `none` (it holds no such section). The page asks, the rail decides. */
+export type RailShow = "panel" | "peek" | "open" | "none";
+export const railShow = (state: { narrow: boolean; folded: boolean }, found: boolean): RailShow => (!found ? "none" : state.narrow ? "panel" : state.folded ? "peek" : "open");
 
 /** For a section: inside a rail, it declares itself to it while it is mounted and learns whether it is in the popover (then its body goes to `into`); elsewhere, nothing (null). */
 export function useRailSection(section: RailSection): { peeked: ComputedRef<boolean>; into: ComputedRef<HTMLElement | null> } | null {

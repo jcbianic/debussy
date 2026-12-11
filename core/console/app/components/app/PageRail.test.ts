@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { defineComponent, h, onMounted, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
-import { provideRailSections, railEscapes, railName, railOutside, railPlace, railRefocus, railStep } from "../../utils/rail.ts";
+import { provideRailSections, railEscapes, railName, railOutside, railPlace, railRefocus, railShow, railStep } from "../../utils/rail.ts";
 import Fold from "../base/Fold.vue";
 
 // AppPageRail reads the shell's state (`useAside`), which a presenter's test may not bind: what its template draws is held from its source.
@@ -132,4 +132,27 @@ test("the gutter's icons carry the popover's aria and the popover is a non-modal
   const script = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8").split("<template>")[0]!;
   assert.match(script, /showPopover\?\.\(\)/, "optional: some environments have none");
   assert.doesNotMatch(script, /aside\.folded\.value = false|aside\.squeezed\.value = false|asideToggle/, "no icon unfolds the rail");
+});
+
+test("459 the rail shows the section a page asks for by its name: in the popover of a folded rail, open in an unfolded one, nowhere for an unknown name", async () => {
+  await mount(Rail);
+  const [a, b] = rail.sections.value;
+  assert.equal(rail.show("test-a", { narrow: false, folded: true }), "peek");
+  assert.equal(rail.peek.value, a);
+  assert.equal(a!.open.value, true, "the section is open, as an icon leaves it");
+  assert.equal(rail.show("test-a", { narrow: false, folded: true }), "peek");
+  assert.equal(rail.peek.value, a, "asking again keeps it shown: it is a request, not a toggle");
+  assert.equal(rail.show("test-b", { narrow: false, folded: false }), "open");
+  assert.equal(rail.peek.value, a, "an unfolded rail has no popover to change");
+  assert.equal(b!.open.value, true);
+  assert.equal(rail.show("test-b", { narrow: true, folded: false }), "panel");
+  assert.equal(rail.show("nope", { narrow: false, folded: true }), "none");
+  assert.equal(rail.peek.value, a);
+});
+
+test("459 AppPageRail answers asideShow: the panel opens, the section comes into view", () => {
+  const script = readFileSync(new URL("./PageRail.vue", import.meta.url), "utf8").split("<template>")[0]!;
+  assert.match(script, /watch\(\(\) => aside\.show\.value/);
+  assert.match(script, /rail\.show\(/);
+  assert.match(script, /aside\.open\.value = true/);
 });
