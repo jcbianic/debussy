@@ -511,6 +511,10 @@
     },
     "walkthrough": {
       "rank": "{at} / {of}",
+      "bar": "Step {at}/{of}",
+      "previous": "Previous step",
+      "next": "Next step",
+      "menu": "Steps",
       "steps": "{n} step | {n} steps",
       "files": "{n} file | {n} files",
       "anchors": "Anchors of the step",

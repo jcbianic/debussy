@@ -511,6 +511,10 @@
     },
     "walkthrough": {
       "rank": "{at} / {of}",
+      "bar": "Étape {at}/{of}",
+      "previous": "Étape précédente",
+      "next": "Étape suivante",
+      "menu": "Étapes",
       "steps": "{n} étape | {n} étapes",
       "files": "{n} fichier | {n} fichiers",
       "anchors": "Ancres de l'étape",
