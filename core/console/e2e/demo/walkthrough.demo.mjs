@@ -1,0 +1,176 @@
+// The demo walk of the walkthrough (card 457): the visit of a card's diff, its first step read (why, point of attention, rows of the diff,
+// context folded), then a step gone stale: a second commit moves the lines an anchor designated. It plays on a throwaway instance of the code
+// it is given (`E2E_CORE`) and says only WHAT to show; `demoShot` says on which side. The world is a local git repository (the board's clone,
+// a branch of the card, no network) and a visit deposited at the branch's head, so that every anchor resolves. The data is the prototype's
+// (card 457): a PR that reads GitHub without blocking the gateway. Not a check of the visit (its tests are): a shot that reads wrong is a failure of the demo.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { chromium } from "playwright";
+import { demoShot, onKilled } from "../env.mjs";
+import { throwaway } from "../instance.mjs";
+
+const BOARD = "visite";   // an id of the emitted form (6 characters), adopted below
+const TOML = `[board]
+name = "Visite"
+[[repositories]]
+id = "demo"
+repository = "acme/demo"
+role = "le produit"
+default = true
+[[types]]
+id = "work"
+[[types.artifacts]]
+id = "walkthrough"
+label = "La visite"
+walkthrough = true
+[[states]]
+id = "implement"
+`;
+
+const GITHUB_BASE = `"""What the core still asks of GitHub itself."""
+import subprocess
+
+def pr_state(url):
+    out = subprocess.run(["gh", "pr", "view", url, "--json", "state"], capture_output=True, text=True, timeout=3)
+    return out.stdout
+`;
+const GITHUB_WORK = `"""What the core still asks of GitHub itself."""
+import asyncio
+
+class Unavailable(Exception):
+    """GitHub did not answer in time."""
+
+
+async def pr_state(url):
+    proc = await asyncio.create_subprocess_exec("gh", "pr", "view", url, "--json", "state", stdout=asyncio.subprocess.PIPE)
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=3)
+    except asyncio.TimeoutError:
+        proc.kill()
+        raise Unavailable(url)
+    return out.decode()
+`;
+const SERVICE_BASE = `class Cards:
+    def trace(self, key):
+        with self._lock:
+            card = self._live(key)
+            return github.pr_state(card.url)
+`;
+const SERVICE_WORK = `class Cards:
+    async def trace(self, key):
+        with self._lock:
+            card = self._live(key)
+        return await github.pr_state(card.url)
+`;
+const SERVICE_MOVED = `from debussy.git import github
+from debussy.kernel import clock
+
+${SERVICE_WORK}`;
+
+const F = "```";
+const VISIT = `# Lire l'état d'une PR sans bloquer la passerelle
+
+## L'appel à GitHub devient asynchrone
+
+\`gh pr view\` prend de 0,8 à 3 s. Appelé en synchrone, il gelait la boucle de la passerelle : chaque lecture de la console attendait derrière lui.
+
+On le lance avec \`asyncio.create_subprocess_exec\` : la boucle sert les autres requêtes pendant l'attente. Le délai devient une erreur \`Unavailable\` au lieu d'une exception non typée.
+
+> [!WARNING] \`proc.kill()\` sans \`await proc.wait()\` : le processus reste zombie jusqu'à sa collecte. Acceptable ici (rare, court) ; à trancher si vous préférez l'attendre.
+
+${F}diff git/github.py:8-10
+${F}
+
+${F}diff git/github.py:12-14
+${F}
+
+${F}python git/github.py:1-3
+"""What the core still asks of GitHub itself."""
+import asyncio
+${F}
+
+## La carte lit GitHub hors verrou
+
+Une lecture qui touche le réseau se fait verrou relâché. Avant, \`Cards.trace\` tenait le verrou de la brique pendant l'appel : une écriture sur une autre carte attendait jusqu'à 3 s.
+
+On lit le registre sous le verrou, puis on attend GitHub une fois le verrou rendu.
+
+${F}diff card/service.py:2-5
+${F}
+`;
+
+let instance, browser, folder;
+const stopAll = async () => { await browser?.close(); await instance?.stop(); if (folder) rmSync(folder, { recursive: true, force: true }); };
+onKilled(stopAll);
+before(async () => { instance = await throwaway({ core: process.env.E2E_CORE || undefined }); }, { timeout: 900_000 });   // the first `debussy start` builds the console
+after(stopAll);
+
+async function until(what, ask) {
+  for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
+  throw new Error(`${what} never answered: ${ask().stderr}`);
+}
+
+test("the visit of a card: its first step read, then a step gone stale", { timeout: 300_000 }, async () => {
+  mkdirSync(join(instance.instance, "boards"));
+  writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
+  assert.equal(instance.adopt("board", BOARD).status, 0);
+  await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
+  const created = await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", "Lire l'état d'une PR sans bloquer la passerelle", "--type", "work", "--json"));
+  const id = String(JSON.parse(created.stdout).id);
+
+  // The board's clone, where the card's diff is read: a trunk with the base of the code, then the card's branch with the work.
+  const clone = join(dirname(instance.instance), "runtime", "clones", BOARD);
+  const git = (...args) => execFileSync("git", ["-c", "user.name=demo", "-c", "user.email=demo@example.org", "-c", "commit.gpgsign=false", ...args], { cwd: clone, encoding: "utf8" });
+  const write = (file, text) => { mkdirSync(dirname(join(clone, file)), { recursive: true }); writeFileSync(join(clone, file), text); };
+  mkdirSync(clone, { recursive: true });
+  git("init", "-q", "-b", "main");
+  write("git/github.py", GITHUB_BASE); write("card/service.py", SERVICE_BASE);
+  git("add", "-A"); git("commit", "-qm", "base");
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  git("checkout", "-q", "-b", `card-${id}-async-pr-state`);
+  write("git/github.py", GITHUB_WORK); write("card/service.py", SERVICE_WORK);
+  git("add", "-A"); git("commit", "-qm", "Read the state of a PR without blocking the gateway");
+
+  folder = mkdtempSync(join(tmpdir(), "debussy-demo-fixture-"));
+  writeFileSync(join(folder, "visite.md"), VISIT);
+  const deposit = instance.debussy("card", "artifact", "--id", id, "--type", "walkthrough", "--file", join(folder, "visite.md"), "--commit", git("rev-parse", "HEAD").trim());
+  assert.equal(deposit.status, 0, deposit.stderr);
+
+  browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "light" });
+  await context.addInitScript(() => localStorage.setItem("nuxt-color-mode", "system"));   // the console is dark by default: « Auto » follows the light scheme above
+  await instance.signIn(context);
+  const page = await context.newPage();
+  const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  const address = `${instance.url}/boards/${BOARD}/cards/${id}?vue=walkthrough`;
+
+  await page.goto(address);
+  await page.locator("[data-test=walk-step]").waitFor();
+  await hydrated();
+  assert.equal(await page.locator("[data-test=walk-outdated]").count(), 0);
+  await demoShot(page, {
+    key: "walkthrough",
+    description: "La visite d'une carte, première étape lue",
+    expect: "Le pourquoi, le point d'attention, les rangées de diff de chaque ancre et le contexte plié ; aucune étape n'est périmée.",
+  });
+
+  // A second commit pushes the lines of the second step's anchor down: that step is told outdated, its why stays.
+  write("card/service.py", SERVICE_MOVED);
+  git("commit", "-qam", "Import what the trace needs");
+  await page.goto(address);
+  await page.locator("[data-test=walk-step]").waitFor();
+  await hydrated();
+  await page.locator("[data-test=walk-link]").nth(1).click();
+  await page.locator("[data-test=walk-outdated]").waitFor();
+  assert.match(await page.locator("[data-test=walk-why]").innerText(), /verrou relâché/);
+  await demoShot(page, {
+    key: "outdated",
+    description: "Une étape périmée : un second commit a déplacé les lignes de son ancre",
+    expect: "L'étape porte la pastille « périmée », son ancre dit qu'elle n'est plus lisible au commit courant, et son pourquoi reste lu.",
+  });
+});
