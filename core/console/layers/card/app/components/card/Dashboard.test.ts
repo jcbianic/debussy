@@ -8,7 +8,6 @@ import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
-import { useAside } from "../../../../../app/composables/useShell.ts";
 
 // What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
 // process share their globals), RelationsReplay's clock among them.
@@ -779,13 +778,15 @@ test("459 Escape closes the « Parcours » popover and does nothing else", async
 });
 
 test("459 the « Parcours » popover does not outlive the focus that opened it", async () => {
-  const { find } = await mount(Dashboard, props());
-  const squeezed = useAside().squeezed;
-  squeezed.value = true; await nextTick();
-  (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
-  assert.equal(!!find(".card-course-col[data-open]"), true);
-  squeezed.value = false; await nextTick();
-  assert.equal(!!find(".card-course-col[data-open]"), false);
+  const page = document.body;   // the page's root, as the card finds it (`.page`), carrying `data-focus` while the page is in focus
+  page.classList.add("page"); page.setAttribute("data-focus", "");
+  try {
+    const { find } = await mount(Dashboard, props());
+    (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+    assert.equal(!!find(".card-course-col[data-open]"), true);
+    page.removeAttribute("data-focus"); for (let i = 0; i < 5; i++) await nextTick();
+    assert.equal(!!find(".card-course-col[data-open]"), false);
+  } finally { page.classList.remove("page"); page.removeAttribute("data-focus"); }
 });
 
 // 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.

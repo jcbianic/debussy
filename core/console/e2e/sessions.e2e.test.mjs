@@ -2465,6 +2465,7 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   assert.ok(!["echange", "journal", "timeline", "metrics"].includes(vue()), `\`]\` stays on the artifacts (${vue()})`);
   assert.equal(await focused(), false, "the Director's unfold holds");
   await page.keyboard.press("f");
+  await page.waitForFunction(() => document.querySelector(".page[data-rail]")?.hasAttribute("data-focus"));
   assert.equal(await focused(), true);
   // C5, C7: « Parcours ▾ » leads to another view and the screen stays in focus; Échap closes it without leaving the focus.
   await page.click("[data-test=card-course-toggle]");

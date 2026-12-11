@@ -70,7 +70,6 @@ const refer = computed(() => props.detail.waiting.some((l) => l.answerable.lengt
 watch(() => props.detail.card.id, () => { early.value = false; });
 // « Parcours ▾ »: the frieze in a popover, in focus. It never outlives the mode that opened it: closed by a choice, Escape (which does nothing else), a click outside, a change of card, and the focus falling.
 const coursing = ref(false);
-const aside = useAside();
 const close = () => { coursing.value = false; };
 const escape = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
 const outside = (e: Event) => { if (!(e.target as Element | null)?.closest?.(".card-course-col, .card-course-toggle")) close(); };
@@ -79,12 +78,21 @@ watch(coursing, (o) => {
   on("keydown", escape); on("pointerdown", outside);
 });
 onBeforeUnmount(() => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", outside); });
-watch(() => aside.squeezed.value, (f) => { if (!f) close(); });
+// The page hands over `data-focus` and nothing else: the popover closes when the root that carries it loses it.
+const dash = ref<HTMLElement | null>(null);
+let seen: MutationObserver | undefined;
+onMounted(() => {
+  const page = dash.value?.closest(".page");
+  if (!page) return;
+  seen = new MutationObserver(() => { if (!page.hasAttribute("data-focus")) close(); });
+  seen.observe(page, { attributes: true, attributeFilter: ["data-focus"] });
+});
+onBeforeUnmount(() => seen?.disconnect());
 watch(() => props.detail.card.id, close);
 </script>
 
 <template>
-  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
+  <div ref="dash" class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <!-- The one frieze: the column outside focus; in focus (`.page[data-focus]`, card.css) the column is hidden and « Parcours ▾ », at the head of the bar of the artifacts, shows it in a popover, over the content. -->

@@ -85,7 +85,7 @@ export function asideToggle(aside: ReturnType<typeof useAside>) {
   if (asideFolded(aside)) { aside.folded.value = false; aside.squeezed.value = false; } else aside.folded.value = true;
 }
 
-/** `f`, and the gutter's unfold, on a page in focus: toggles the fold for focus (`squeezed`) and never writes `folded`, the fold the shell remembers. */
+/** `f`, on a page in focus (the rail's gutter button goes through `asideToggle`, which also lifts `squeezed`): toggles the fold for focus (`squeezed`) and never writes `folded`, the fold the shell remembers. */
 export function asideFocus(aside: Pick<ReturnType<typeof useAside>, "squeezed">) {
   aside.squeezed.value = !aside.squeezed.value;
 }
