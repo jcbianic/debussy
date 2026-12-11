@@ -2483,6 +2483,54 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   assert.equal(await focused(), true);
 });
 
+test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, « Revue » in a popover, « Déplier », a note centred on its measure", EACH, async () => {
+  const type = '[[types]]\nid = "barre"\nstates = ["todo", "done"]\n[[types.artifacts]]\nid = "framing"\nlabel = "Cadrage"\nform = "file"\n[[types.artifacts]]\nid = "plan"\nlabel = "Plan"\nform = "file"\n';
+  writeFileSync(join(instance, "boards", "barre.toml"), '[board]\nname = "Barre"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
+  for (let i = 0; i < 100 && (await gateway("/boards/barre")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à barre", board: "barre", type: "barre" }) })).json()).id;
+  const note = join(tmp, "barre.md");
+  writeFileSync(note, "# Une note\n\n" + "Du texte qui court sur la ligne, et qui doit se replier à la mesure de lecture. ".repeat(12) + "\n");
+  for (const kind of ["framing", "plan"]) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", kind, "--file", note).status, 0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const root = () => page.locator(".page[data-rail]");
+  const focused = async () => (await root().getAttribute("data-focus")) !== null;
+  const vue = () => new URL(page.url()).searchParams.get("vue");
+  const bar = page.locator("[data-test=card-artifact-bar]");
+  const pos = () => page.locator("[data-test=card-bar-pos]").innerText().then((t) => t.replace(/\s+/g, ""));
+  await page.goto(`${BASE}/cards/${id}?vue=framing`);
+  await hydrated();
+  // C5: the bar is drawn in focus, one tab per artifact, the open one selected; the position follows ‹ › and the tabs, and the screen stays in focus.
+  assert.equal(await bar.isVisible(), true);
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-bar-tab-framing", "card-bar-tab-plan"]);
+  assert.equal(await page.locator("[data-test=card-bar-tab-framing]").getAttribute("aria-selected"), "true");
+  assert.equal(await pos(), "1/2");
+  assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
+  await page.click("[data-test=card-bar-next]");
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
+  assert.equal(await pos(), "2/2");
+  assert.equal(await focused(), true);
+  await page.click("[data-test=card-bar-tab-framing]");
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
+  assert.equal(vue(), "framing");
+  assert.equal(await focused(), true);
+  // C9: the note keeps a reading measure (about 76 characters) and is centred in the panel.
+  const text = page.locator(".card-doc--md, .source[data-view=formatted]").first();
+  const [t, p] = [await text.boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
+  assert.ok(t.width > 400 && t.width < 900, `the measure is ${t.width}px`);
+  assert.ok(Math.abs((t.x - p.x) - (p.x + p.width - t.x - t.width)) < 4, "centred");
+  // C6: « Revue » opens the review in a popover of the folded rail, the page staying in focus.
+  await page.click("[data-test=card-bar-review]");
+  await page.locator("[data-test=rail-peek] [data-test=card-rail-feedback]").waitFor({ state: "visible" });
+  assert.equal(await focused(), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await focused(), true, "Escape closes the popover and leaves the focus");
+  // C7: « Déplier » leaves the focus; the course and the rail are back.
+  await page.click("[data-test=card-bar-unfold]");
+  await page.waitForFunction(() => !document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
+  assert.equal(await bar.isVisible(), false);
+  assert.equal(await page.locator("[data-test=card-course]").isVisible(), true);
+});
+
 test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
   await page.goto(`${BASE}/instance/boards`);
