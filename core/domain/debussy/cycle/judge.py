@@ -47,6 +47,8 @@ class Owed(NamedTuple):
     label: str
     stale: bool
     verdict: str = ""
+    awaits: str = ""  # what waits for it: the label of the decision, else of the state whose entry asks it
+    after: int = 0  # the place of the line it must be deposited after (0: absent)
 
     @property
     def words(self) -> str:
@@ -439,7 +441,9 @@ class Cycle:
         """The pieces of a decision the handler must deposit (again) before the Director is asked: absent, or deposited before the
         last answer."""
         return [
-            Owed(a.label if (a := t.artifact(p)) is not None else p, p in f.deposits)
+            Owed(
+                a.label if (a := t.artifact(p)) is not None else p, p in f.deposits, "", x.label, f.interactive_at if p in f.deposits else 0
+            )
             for p in pieces(t, x, f)
             if p not in f.deposits or f.deposits[p] < f.interactive_at
         ]
@@ -569,7 +573,7 @@ class Cycle:
         types = [c.type for c in failed if isinstance(c, Deposited)] + [
             a for c in failed if isinstance(c, Demanded) for a in lacking(t, f, s.id)
         ]
-        found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False) for x in types]
+        found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False, "", s.label) for x in types]
         for x in self.due(f):
             found += self._due(t, x, f)
         found += self._sent_back(t, f)
@@ -588,7 +592,7 @@ class Cycle:
             if last is None or not self._taken(t, x.id, f) or ((o := x.option(last[0])) is not None and o.green):
                 continue
             found += [
-                Owed(a.label if (a := t.artifact(p)) is not None else p, False, o.label if o else last[0])
+                Owed(a.label if (a := t.artifact(p)) is not None else p, False, o.label if o else last[0], x.label, last[1])
                 for p in pieces(t, x, f)
                 if p in f.deposits
             ]

@@ -1,5 +1,5 @@
 """The order of the engine's pass, pinned: on each board, in the order of the boards' names, the cards that wait are started (the capacity tests
-show it), then the line announced, the posts woken and the parent cards reunited, which is Card's; then Board's, the stage stewards told (the
+show it), then the line announced, the posts woken, the parent cards reunited and the cards at rest that owe a piece told, which is Card's; then Board's, the stage stewards told (the
 archivist at most `ARCHIVED_PER_PASS` cards, the budget flowing from one board's stage to the next's), the stalled watched and the figures over
 their targets told, board by board, then the routines' cards opened (card 410: the stewards passed to Board, after Card's steps)."""
 
@@ -31,7 +31,7 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
 
         return run
 
-    for step in ("announce", "wakes", "reunions"):
+    for step in ("announce", "wakes", "reunions", "owings"):
         monkeypatch.setattr(type(world.cards._pass), step, spy("card", step))
     monkeypatch.setattr(type(world.boards._stewards), "stage", spy("board", "stage", 2))
     for step in ("watch", "targets"):
@@ -39,7 +39,7 @@ def test_the_pass_goes_card_then_board_in_the_same_steps_and_the_archivist_budge
 
     world.debussy.sweep()
     ours = [(o, b, s) for o, b, s in seen if b in ("alpha", "zeta")]
-    card_steps = ["announce", "wakes", "reunions"]
+    card_steps = ["announce", "wakes", "reunions", "owings"]
     assert ours == (
         [("card", b, s) for b in ("alpha", "zeta") for s in card_steps]
         + [("board", b, "stage") for b in ("alpha", "zeta")]

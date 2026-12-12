@@ -952,3 +952,15 @@ def test_an_option_that_asks_for_a_note_takes_the_comments_for_it(reviewed, auto
     c, demo = reviewed
     assert kind_of(lambda: decide(auto, c, "validation", "fix")) == (Kind.INVALID, "NOTE")
     assert with_comments(auto, c, "validation", "fix", [Comment(artifact=demo.id, text="Non.")]).taken.note.startswith("- ")
+
+
+@pytest.mark.proves("461:C7")
+def test_a_validation_sent_back_on_its_demo_tells_the_resting_handler_once(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=True)
+    decide(returns, c, "validation", "fix", "Une note.")
+    rest(returns)
+    returns.cards.sweep()
+    rest(returns)
+    returns.cards.sweep()
+    told = [m.body for m in returns.sessions.get("card-1").messages if "est au repos" in m.body]
+    assert len(told) == 1 and "« Validation » attend « La démo » déposé après la ligne" in told[0]

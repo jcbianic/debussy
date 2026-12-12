@@ -39,3 +39,9 @@ ce sont les lignes qui changent une gate. `ServerSeen.verdict` reste : c'est le 
 du domaine des cartes. Après un verdict non vert, la gate est tenue par le handler (règle de `judge.Cycle._hold`, carte 461 ; elle l'était par le
 Directeur) : la carte nomme celui qui doit agir, et le verdict revient au Directeur au retour à la gate, sur les pièces déjà
 déposées. Le « depuis » d'un verdict redemandé part au plus tôt de l'entrée dans l'état.
+
+**D8. Une carte au repos qui doit une pièce le dit une fois à son handler** (carte 461, T2). Quand une carte `idle` doit une pièce
+déjà déposée mais périmée (par une réponse, ou par un verdict non vert), la passe le dit à son handler : ce que la pièce attend et la
+ligne après laquelle la redéposer, suivi de `debussy card show --id n` (un fait et un pointeur, ADR 0017 A12). La clé est l'entrée dans
+l'état et chaque couple (ligne, pièce) : elle ne bouge que si le journal bouge, donc elle ne boucle pas. Une pièce jamais déposée ne
+relance rien : rien du journal ne l'a périmée, et la carte serait réveillée au-delà de la capacité de son board.
