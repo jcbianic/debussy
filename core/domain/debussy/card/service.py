@@ -2126,7 +2126,9 @@ class Cards:
                     offset=offset,
                     by=by,
                 )
-                total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine)
+                total = self._store.counted(
+                    board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine
+                )
             names, boards = self._reading.names(c.requester for c in found), self._reading.board_names([*(c.board for c in found), board])
         learned, asked = self._reading.learned(found), self._reading.asked(found)
         shown = CardListing(cards=[self._reading.card(c, names, boards, learned, asked) for c in found], total=total)

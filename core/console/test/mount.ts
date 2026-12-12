@@ -15,7 +15,7 @@ afterEach(() => { for (const unmount of [...mounted]) unmount(); });
 /** The timer as the process has it: a region's test runs under the mocked clock of test/composable.ts, which would never fire the wait below. */
 const realSetTimeout = globalThis.setTimeout;
 
-export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, () => unknown>, provided: [InjectionKey<never> | symbol, unknown][] = []) {
+export async function mount(component: Component, props: Record<string, unknown> = {}, slots?: Record<string, (...args: never[]) => unknown>, provided: [InjectionKey<never> | symbol, unknown][] = []) {
   (globalThis as Record<string, unknown>).useStickyScroll ??= stillScroll;
   const emitted: Record<string, unknown[][]> = {};
   const listen = (e: string) => [`on${e[0]!.toUpperCase()}${e.slice(1)}`, (...args: unknown[]) => (emitted[e] ??= []).push(args)];
