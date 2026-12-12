@@ -1311,8 +1311,6 @@
         "close": "Close the branch's detail"
       },
       "filter": {
-        "label": "Filter",
-        "placeholder": "Branch, path, card, agent…",
         "none": "No branch answers “{q}”. The filter reads branches, paths, cards and agents."
       },
       "legend": {

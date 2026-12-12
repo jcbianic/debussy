@@ -11,17 +11,13 @@
 
 const NARROW_BELOW = 640;   // the width under which the tree takes its narrow geometry
 const { t } = useI18n();
-const route = useRoute();
-const router = useRouter();
 const toast = useToast();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 const now = useNow();
 const props = defineProps<{ board: string }>();
 const board = toRef(props, "board");
-const first = (v: unknown) => String((Array.isArray(v) ? v[0] : v) ?? "");
-const repository = computed(() => first(route.query.repository));
-const query = computed(() => first(route.query.q));
+const { repository, query, choose } = useCardCloneAddress();
 const { ready, error, refresh, state, tree, stale } = useCardClone(board, repository);
 await ready;
 const notice = computed(() => (state.value ? cloneNotice(state.value, tongue.value) : null));
@@ -65,7 +61,6 @@ onMounted(() => {
   if (box.value) watch.observe(box.value);
   onBeforeUnmount(() => watch.disconnect());
 });
-const choose = (e: Event) => router.replace({ query: { ...route.query, repository: (e.target as HTMLSelectElement).value } });
 const copy = async (path: string) => {
   const done = await copyText(path);
   toast.add(done ? { title: t("card.clone.pathCopied"), description: path } : { title: t("card.clone.copyFailed"), description: path, color: "error" });
@@ -87,22 +82,24 @@ const copy = async (path: string) => {
           <span class="clone-fetch" :data-tone="fetched.stale ? 'warn' : undefined" data-test="clone-fetch">{{ t("card.clone.fetch") }} · {{ fetched.text }}</span>
           <span class="clone-read" data-test="clone-read">{{ t("card.clone.readAt") }} {{ shortTime(drawn.read_at) }}</span>
           <button type="button" class="clone-reread" data-test="clone-reread" @click="refresh()"><UIcon name="i-lucide-refresh-cw" class="icon-s" />{{ t("card.clone.reread") }}</button>
-          <span class="clone-ro">{{ t("card.clone.readOnly") }} · {{ t("card.clone.local") }}</span>
-          <select v-if="drawn.repositories.length > 1" :value="drawn.repository" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository" @change="choose">
+          <span class="clone-ro">{{ t("card.clone.local") }}</span>
+          <select v-if="drawn.repositories.length > 1" :value="drawn.repository" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository" @change="choose(($event.target as HTMLSelectElement).value)">
             <option v-for="r in drawn.repositories" :key="r" :value="r">{{ r }}</option>
           </select>
         </p>
-        <div class="clone-head">
+        <div class="clone-top">
           <BaseFacts class="clone-counts" :facts="[
             { label: t('card.clone.trunk'), value: drawn.trunk, mono: true },
             { label: t('card.clone.counts.branches'), value: counts.branches },
             { label: t('card.clone.counts.worktrees'), value: counts.worktrees },
             { label: t('card.clone.counts.work'), value: counts.work },
+            { label: t('card.clone.counts.off'), value: counts.off, ...(counts.off ? { tone: 'warn' as const } : {}) },
             { label: t('card.clone.counts.rest'), value: counts.rest },
           ]" data-test="clone-counts" />
           <CardCloneLegend />
         </div>
-        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length">{{ t("card.clone.none") }}</BaseEmpty>
+        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length && !drawn.off.length">{{ t("card.clone.none") }}</BaseEmpty>
+        <CardCloneOffRegion :board="board" :repository="repository" :query="query" />
         <p v-if="query.trim() && !matching.length" class="clone-nomatch" data-test="clone-nomatch">{{ t("card.clone.filter.none", { q: query.trim() }) }}</p>
         <div class="clone-body" :data-open="sheet ? '' : undefined">
           <div ref="box" class="clone-tree-box" data-test="clone-tree-box">

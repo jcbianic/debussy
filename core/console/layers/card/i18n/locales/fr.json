@@ -1311,8 +1311,6 @@
         "close": "Fermer le détail de la branche"
       },
       "filter": {
-        "label": "Filtrer",
-        "placeholder": "Branche, chemin, carte, agent…",
         "none": "Aucune branche ne répond à « {q} ». Le filtre lit les branches, les chemins, les cartes et les agents."
       },
       "legend": {

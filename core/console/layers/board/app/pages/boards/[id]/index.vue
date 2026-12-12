@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Three views, chosen in its header and kept in the URL: its
+// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Four views (the fourth, `?view=clone`, its clone's branches, only for a board that has a repository: CardCloneRegion, card 476), chosen in its header and kept in the URL: its
 // cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL) and a filter to the cards of one agent (the number of a recruit in the rail, `?agent=`, a chip in the tools), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
@@ -18,7 +18,7 @@ import { BOARD_COMMANDS } from "../../../utils/boards";
 import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
-definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
+definePageMeta({ crumbs: [{ param: "id" }], commands: { page: BOARD_COMMANDS.page, list: [...BOARD_COMMANDS.list, ...CLONE_COMMANDS.list] } });   // the clone's commands are given by its region, only while its tab is open
 const route = useRoute();
 const router = useRouter();
 const tongue = useTongue();
@@ -189,6 +189,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
+    <CardCloneRegion v-else-if="tab === 'clone'" :board="id" />
     <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
