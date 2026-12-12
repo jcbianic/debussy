@@ -60,12 +60,12 @@ def capacity(w, n, board="cap"):
 
 
 def turns(w, board="cap"):
-    t = w.cards.on_board(board).turns
+    t = w.cards.reads.on_board(board).turns
     return t.capacity, t.active, t.queue
 
 
 def word(w, c, board="cap"):
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     p = next(p for col in on.columns for s in col.states for p in s.cards if p.card.id == c)
     return p.activity.word, p.activity.turn
 
@@ -203,10 +203,10 @@ def test_a_paused_board_holds_back_the_new_cards_and_the_pass_starts_them_in_ord
     assert turns(cap) == (limit, [working], [first, second])  # in line behind the pause, none started
     assert [word(cap, c) for c in (first, second)] == [("queued", 1), ("queued", 2)]
     assert cap.cards.get(str(first)).handler is None
-    assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
+    assert cap.cards.sweep().started == [] and cap.cards.reads.on_board("cap").turns.paused is True
     halt(cap, False)
     assert cap.cards.sweep().started == [first, second]
-    assert (turns(cap), cap.cards.on_board("cap").turns.paused) == (
+    assert (turns(cap), cap.cards.reads.on_board("cap").turns.paused) == (
         (limit, [working, first, second], []),
         False,
     )  # the capacity is as it was
@@ -228,7 +228,7 @@ def test_the_cards_at_work_finish_while_the_board_is_paused_and_their_places_sti
 def test_a_paused_board_whose_cards_have_no_handler_has_nobody_in_line(cap):
     halt(cap, board="plain")
     assert new(cap, "plain")  # a card with no handler takes no place: nothing to hold
-    assert cap.cards.on_board("plain").turns.paused is True and cap.cards.on_board("plain").turns.queue == []
+    assert cap.cards.reads.on_board("plain").turns.paused is True and cap.cards.reads.on_board("plain").turns.queue == []
 
 
 def test_a_card_at_rest_is_woken_by_a_message_while_the_board_is_paused(cap):
@@ -239,7 +239,7 @@ def test_a_card_at_rest_is_woken_by_a_message_while_the_board_is_paused(cap):
     third = new(cap)
     cap.cards.tell(str(first), "reprends")  # a message is no barrier (ADR 0034), nor is the pause: it holds what is new, not a card at work
     assert turns(cap) == (2, [first, second], [third])
-    assert cap.cards.sweep().started == [] and cap.cards.on_board("cap").turns.paused is True
+    assert cap.cards.sweep().started == [] and cap.cards.reads.on_board("cap").turns.paused is True
 
 
 def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):

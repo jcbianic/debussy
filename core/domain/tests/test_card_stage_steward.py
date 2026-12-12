@@ -225,7 +225,7 @@ def hand(w, text=HANDED):
 
 def seen(w, c):
     """The card's activity from its page and from its board's, which say the same."""
-    on = w.cards.on_board("flux")
+    on = w.cards.reads.on_board("flux")
     page = next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
     assert page.activity == w.cards.get(c).activity
     return page.activity

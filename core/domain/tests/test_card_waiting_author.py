@@ -34,7 +34,7 @@ LONG = ("Une page ou deux ? " * 40).strip()
 
 
 def placed(w, card):
-    on = w.cards.on_board("qu")
+    on = w.cards.reads.on_board("qu")
     return next(p for col in on.columns for s in col.states for p in s.cards if p.card.id == int(card))
 
 

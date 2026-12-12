@@ -174,7 +174,7 @@ def test_an_issue_arms_a_card_on_its_board_with_its_title_and_text_and_the_card_
     d = armed.cards.get("1")
     assert d.card.issue == "acme/produit#12" and [(e.kind, e.text) for e in d.journal] == [("created", "Le tableau"), ("state", "framing")]
     assert armed.cards.list(board="p").cards[0].issue == "acme/produit#12"
-    assert armed.cards.on_board("p").columns[0].states[0].cards[0].card.issue_url.endswith("/issues/12")
+    assert armed.cards.reads.on_board("p").columns[0].states[0].cards[0].card.issue_url.endswith("/issues/12")
     fix = armed.cards.create(Arm(board="p", issue=7, type="fix"), Caller("session", "id-0001"))
     assert (fix.type, fix.brief, fix.requester) == ("fix", "", "id-0001")
 

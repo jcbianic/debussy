@@ -209,7 +209,7 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
 
 def kept_on_board(w, card):
     """The `kept_by` of the card's activity, as the board's page reads it."""
-    placed = [p for col in w.cards.on_board("veille").columns for at in col.states for p in at.cards]
+    placed = [p for col in w.cards.reads.on_board("veille").columns for at in col.states for p in at.cards]
     return next(p.activity.kept_by for p in placed if str(p.card.id) == card)
 
 

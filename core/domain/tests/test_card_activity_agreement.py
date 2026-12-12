@@ -59,7 +59,7 @@ def test_a_queued_card_says_the_same_rank_on_its_page_and_on_its_board_searched(
     gamma = new(agree, "Gamma")
     on_page = said(agree.cards.get(str(gamma)).activity)
     assert on_page == ("queued", 2)
-    assert said(placed(agree.cards.on_board("agree", query="Gamma"))[gamma].activity) == on_page
+    assert said(placed(agree.cards.reads.on_board("agree", query="Gamma"))[gamma].activity) == on_page
 
 
 def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_board_by_agent(agree):
@@ -70,7 +70,7 @@ def test_a_card_in_line_at_its_state_says_the_same_rank_on_its_page_and_on_its_b
         agree.cards.set(str(x), Change.to_state("landing"))
     on_page = said(agree.cards.get(str(c)).activity)
     assert on_page == ("queued", 2)
-    assert said(placed(agree.cards.on_board("agree", agent="other-handler"))[c].activity) == on_page
+    assert said(placed(agree.cards.reads.on_board("agree", agent="other-handler"))[c].activity) == on_page
 
 
 def test_the_capacity_header_of_a_filtered_board_counts_the_whole_board(agree):
@@ -78,9 +78,9 @@ def test_the_capacity_header_of_a_filtered_board_counts_the_whole_board(agree):
     new(agree, "Alpha")
     new(agree, "Beta", "other")
     new(agree, "Gamma")
-    whole = agree.cards.on_board("agree")
+    whole = agree.cards.reads.on_board("agree")
     assert (whole.turns.active, whole.turns.queue) != ([], [])
-    for narrowed in (agree.cards.on_board("agree", query="Gamma"), agree.cards.on_board("agree", agent="other-handler")):
+    for narrowed in (agree.cards.reads.on_board("agree", query="Gamma"), agree.cards.reads.on_board("agree", agent="other-handler")):
         assert narrowed.turns == whole.turns
         assert narrowed.state_lines == whole.state_lines
 
@@ -143,11 +143,11 @@ def mixed(world, tmp_path):
 def test_a_card_s_activity_is_one_on_its_page_its_board_and_its_listing(mixed):
     words = {name: mixed.cards.get(str(c)).activity.word for name, c in mixed.cards_by.items()}
     assert {"awaits", "queued", "paused"} <= set(words.values()), words  # the situations are there to be read
-    whole = placed(mixed.cards.on_board("mixed"))
+    whole = placed(mixed.cards.reads.on_board("mixed"))
     for name, c in mixed.cards_by.items():
         on_page = mixed.cards.get(str(c)).activity
         title = mixed.cards.get(str(c)).card.title
-        searched = placed(mixed.cards.on_board("mixed", query=title))
+        searched = placed(mixed.cards.reads.on_board("mixed", query=title))
         listed = mixed.cards.list(board="mixed", ids=[c], activity=True).activity[c]
         assert whole[c].activity == on_page, name
         assert searched[c].activity == on_page, name
@@ -190,7 +190,7 @@ def test_an_archived_card_and_a_card_on_no_board_show_their_activity_as_before(a
     gone = agree.cards.get(str(second)).activity
     assert (gone.turn, gone.paused) == (0, False)
     assert said(agree.cards.get(str(third)).activity) == ("queued", 1)
-    assert said(placed(agree.cards.on_board("agree", query="Gamma"))[third].activity) == ("queued", 1)
+    assert said(placed(agree.cards.reads.on_board("agree", query="Gamma"))[third].activity) == ("queued", 1)
     assert agree.cards.get(str(first)).activity.turn == 0
 
 
@@ -205,7 +205,7 @@ def test_a_sub_card_in_line_says_its_board_rank_in_its_split(world):
     for split in (
         world.cards.get(str(mother)).split,
         world.cards.get(str(last)).split,
-        world.cards.on_board("cut").splits[0],
-        world.cards.on_board("cut", query="Deux").splits[0],
+        world.cards.reads.on_board("cut").splits[0],
+        world.cards.reads.on_board("cut", query="Deux").splits[0],
     ):
         assert next(x.word for x in split.cards if x.id == last) == on_page

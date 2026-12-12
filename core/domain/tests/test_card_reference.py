@@ -638,7 +638,7 @@ def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_mea
 
 def tiles(w) -> dict[int, int]:
     """`PlacedCard.out` of every card the board places, by number."""
-    on = w.cards.on_board("reference")
+    on = w.cards.reads.on_board("reference")
     return {p.card.id: p.out for col in on.columns for s in col.states for p in s.cards} | {p.card.id: p.out for p in on.strays}
 
 

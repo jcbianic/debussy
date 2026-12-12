@@ -43,8 +43,6 @@ its verbs:
                                 all or none, told to its handler in one message; it moves nothing
   tell(key, text, caller)       a message to its handler, started on it if it has none (and its type gives one)
   relaunch(key, caller)         its handler asked, in the brick's words, where the card is; started if it has none
-  on_board(board)               a board's cards not archived in its columns, each with the states it may be moved to (and why not)
-                                and what it is doing now (its activity, ADR 0023); and who works and who waits for a place (`turns`)
   counts()                      every board's cards not archived, counted by state: the ledger alone, the console's sidebar polls it
   sweep()                       the engine's pass: the cards that wait their turn started, the oldest first, while their board has a
                                 place (its capacity, `Boards.capacity`; none: no limit; none at all while it is paused, `Boards.paused`); the routines are opened by Board's own pass
@@ -63,6 +61,7 @@ its verbs:
                                 last lines, as a person reads them
   works(agent)                  the work of each handler post an agent holds (ADR 0042, D9): a card type of a board,
                                 and each card of that type with its outcome and the Director's interventions
+  reads                         the reads of a board, an interface of its own (`BoardReads`, reads.py: `on_board`)
   servers                       the servers of the cards, an interface of its own (`Servers`, servers.py: `read`, `switch`, `live`,
                                 `halt`; ADR 0097); `Cards` itself only ends a card's servers, at a decision, an archiving, a purge
 
@@ -127,6 +126,7 @@ from debussy.card.journal import Words, declared_type
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.reading import _busy, _every_placed
+from debussy.card.reads import BoardReads
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -462,6 +462,7 @@ class Cards:
             NewRequest: self._requested,
             RoutineRun: self._of_routine,
         }  # each birth `create` takes: what it reads first with the lock released, and the entry its rule makes of it
+        self.reads = BoardReads(self._reading)  # the reads of a board, an interface of its own (card 469): the edges'
         self.servers = Servers(  # the servers of the cards, an interface of its own (ADR 0097): the gateway's alone
             self._lock,
             self._worksite,
@@ -2402,15 +2403,6 @@ class Cards:
             ref=ref, number=p.number, title=p.title, url=p.url, body=p.body, state=p.state, head=p.head, base=p.base, author=p.author,
             draft=p.draft, card=card or None, refusal=refusal, why=why, last_type=last_type,
         )  # fmt: skip
-
-    def on_board(self, board: str, query: str = "", only: Sequence[int] | None = None, agent: str = "") -> CardsOnBoard:
-        """A board's cards not archived (all those in progress, and the first `ENDED_SHOWN` of each end state in its order, which `total` counts; `only` names the cards wanted, those of the board among them, none cut), placed in its columns at their state, each with the states it may be moved to
-        and why its board refuses the others (`moves`, asked for each card on what its journal holds) and the decisions it awaits
-        (`awaited`); those off their type's path (a state it does not go through, or the board does not declare) or off their type
-        are `strays`, which the board's steward puts back. Its board's cycles are asked once (`cycle_for`), from
-        the ledger alone: the console polls it. `query` keeps only the cards whose title, brief or number it matches (`total` counts them);
-        `agent`, only the cards that agent serves (`only` narrowed to what `served` says, before the query and the count)."""
-        return self._reading.board(board, query, only, agent, receipts=True)
 
     def _unfinished(
         self, board: str, cycles: Cycles

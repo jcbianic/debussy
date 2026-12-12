@@ -80,7 +80,7 @@ def test_an_agent_asks_for_a_board(world):
 
 
 def titles(world, **kw):
-    on = world.cards.on_board("ms", **kw)
+    on = world.cards.reads.on_board("ms", **kw)
     return sorted(x.card.title for col in on.columns for s in col.states for x in s.cards), on.total
 
 

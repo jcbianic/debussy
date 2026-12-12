@@ -62,7 +62,7 @@ def new(w, board="pause"):
 
 
 def activity(w, c, board="pause"):
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     page = next(p for col in on.columns for s in col.states for p in s.cards if p.card.id == c)
     assert page.activity == w.cards.get(str(c)).activity or page.activity.since == w.cards.get(str(c)).activity.since
     return page.activity
@@ -219,7 +219,7 @@ def test_a_paused_card_is_not_started_by_the_pass_and_takes_no_place(aside):
     aside.paused = False
     aside.cards.set(str(c), Change.aside())
     assert aside.cards.sweep().started == []
-    on = aside.cards.on_board("pause")
+    on = aside.cards.reads.on_board("pause")
     assert (on.turns.active, on.turns.queue) == ([], [])
     assert aside.cards.get(str(c)).handler is None
 
@@ -228,24 +228,24 @@ def test_a_card_resumed_takes_its_turn_by_its_number_not_the_place_it_had(aside)
     aside.boards.set_capacity("pause", SetCapacity(value=1))
     first, second, third = new(aside), new(aside), new(aside)
     aside.cards.set(str(first), Change.aside())  # it was working: it finishes, and holds no place meanwhile
-    assert aside.cards.on_board("pause").turns.active == []
+    assert aside.cards.reads.on_board("pause").turns.active == []
     assert aside.cards.sweep().started == [second]
     aside.cards.set(str(first), Change.aside(on=False))
-    on = aside.cards.on_board("pause")
+    on = aside.cards.reads.on_board("pause")
     assert (on.turns.active, on.turns.queue) == ([first, second], [third]) or on.turns.queue == [third]
 
 
 def test_a_paused_card_does_not_hold_its_place_and_resumed_it_queues_by_number(aside):
     aside.boards.set_capacity("pause", SetCapacity(value=1))
     first, second = new(aside), new(aside)
-    assert aside.cards.on_board("pause").turns.queue == [second]
+    assert aside.cards.reads.on_board("pause").turns.queue == [second]
     aside.cards.set(str(second), Change.aside())  # waiting in line, then put aside: out of the line
-    assert aside.cards.on_board("pause").turns.queue == []
+    assert aside.cards.reads.on_board("pause").turns.queue == []
     third = new(aside)
-    assert aside.cards.on_board("pause").turns.queue == [third]
+    assert aside.cards.reads.on_board("pause").turns.queue == [third]
     aside.cards.set(str(second), Change.aside(on=False))
-    assert aside.cards.on_board("pause").turns.queue == [second, third]  # by number, not behind the one that came after
-    assert first not in aside.cards.on_board("pause").turns.queue
+    assert aside.cards.reads.on_board("pause").turns.queue == [second, third]  # by number, not behind the one that came after
+    assert first not in aside.cards.reads.on_board("pause").turns.queue
 
 
 @pytest.mark.parametrize("level", ["board", "state"])

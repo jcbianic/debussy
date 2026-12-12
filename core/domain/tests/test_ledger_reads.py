@@ -173,7 +173,7 @@ def test_the_board_and_the_line_scan_no_table_that_grows(world):
         for level in range(3):
             told = world.assignments.tell(AssignmentTell(name=f"d{n}-{level}", text="x", birth=Birth(role="helper", owner=owner)), DIRECTOR)
             owner = f"assignment:{world.assignments.get(told.name).assignment.id}"
-    assert scans(world, lambda: world.cards.on_board("col")) == []
+    assert scans(world, lambda: world.cards.reads.on_board("col")) == []
     assert scans(world, lambda: world.cards._pass.line("col", world.cards._cycle_for("col"))) == []
 
 

@@ -94,7 +94,7 @@ def put(w, c, text="Une page ou deux ?", kind="question", caller=None, to=0):
 
 def placed(w, c, board="ask"):
     """The card as its board shows it."""
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     return next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
 
 

@@ -574,7 +574,7 @@ def capacity(
         debussy.boards.set_pause(key, SetPause(state=state, paused=paused), caller_of(debussy))
     if value is not None:
         debussy.boards.set_capacity(key, SetCapacity(value=value, state=state), caller_of(debussy))
-    on = debussy.cards.on_board(key)
+    on = debussy.cards.reads.on_board(key)
     if state:
         output(on.state_lines.get(state, StateLineView()), as_json, lambda x: state_line_text(key, state, x))
     else:
@@ -596,7 +596,7 @@ def preset(
         output(debussy.boards.get(key).board, as_json, presets_text)
         return
     debussy.boards.apply_preset(key, ApplyPreset(preset=name), caller_of(debussy))
-    output(debussy.cards.on_board(key).turns, as_json, lambda t: turns_text(key, t))
+    output(debussy.cards.reads.on_board(key).turns, as_json, lambda t: turns_text(key, t))
 
 
 def preset_line(p: PresetView, b: BoardView) -> str:

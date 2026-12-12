@@ -53,7 +53,7 @@ def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes
         world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     held = new(world)
 
-    assert world.cards.on_board("wait").turns.queue == []  # the board has no limit: what it calls its queue is empty
+    assert world.cards.reads.on_board("wait").turns.queue == []  # the board has no limit: what it calls its queue is empty
     waits = world.cards.waiting("wait").cards
     assert len(waits) == 8
     assert reasons(world) == {
@@ -63,7 +63,7 @@ def test_a_board_without_limit_shows_what_waits_by_every_reason_a_search_changes
         held: ("barrier", 0),
     }
     assert all(w.since for w in waits) and waits[0].title == "Une carte"
-    world.cards.on_board("wait", "introuvable")  # a search narrows the board's page, never the line
+    world.cards.reads.on_board("wait", "introuvable")  # a search narrows the board's page, never the line
     assert len(world.cards.waiting("wait").cards) == 8
 
 
@@ -98,7 +98,7 @@ def test_a_split_s_cards_drawn_in_their_group_wait_as_any_other(world):
     world.paused = True  # the pass is held: no handler starts
     mother = new(world)
     world.cards.split(str(mother), Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
-    on = world.cards.on_board("wait")
+    on = world.cards.reads.on_board("wait")
     assert sorted(p.card.id for col in on.columns for g in col.groups for p in g.cards) == [mother, mother + 1, mother + 2]
     assert reasons(world) == dict.fromkeys((mother, mother + 1, mother + 2), ("start", 0))  # none of them hides in a group
 
@@ -223,7 +223,7 @@ def test_what_waits_for_the_director_is_what_awaiting_lists_and_counts_on_every_
     world.boards.set_pause("other", SetPause(paused=True))  # a paused board is left out by both
     assert yours(world, "other") == [] == [x for x in world.cards.awaiting().cards if x.card.board == "other"]
     assert world.cards.counts().awaiting.get("other", 0) == 0
-    world.cards.on_board("wait", "introuvable")  # a search narrows the board's page, never what waits for the Director
+    world.cards.reads.on_board("wait", "introuvable")  # a search narrows the board's page, never what waits for the Director
     assert yours(world) == [x.card.id for x in world.cards.awaiting().cards if x.card.board == "wait"] != []
 
 
@@ -249,7 +249,7 @@ def test_what_waits_and_what_awaits_the_director_place_the_live_cards_alone(worl
     world.cards.awaiting("wait")
     assert placed == [live, live]
     placed.clear()
-    world.cards.on_board("wait")
+    world.cards.reads.on_board("wait")
     assert len(placed) == 4
 
 
@@ -259,7 +259,7 @@ def test_what_waits_is_every_card_in_progress_even_when_many_newer_ones_have_end
     old = [new(world) for _ in range(3)]
     for _ in range(12):
         world.cards.set(str(new(world)), Change.to_state("done"))
-    shown = {p.card.id for col in world.cards.on_board("wait").columns for s in col.states if s.state != "done" for p in s.cards}
+    shown = {p.card.id for col in world.cards.reads.on_board("wait").columns for s in col.states if s.state != "done" for p in s.cards}
     assert shown == set(old)
     assert {x.card for x in world.cards.waiting("wait").cards} == set(old)
     assert {x.card for x in world.cards.awaiting("wait").cards} <= set(old)
