@@ -7157,10 +7157,6 @@ handler = "card-handler"
 id = "framing"
 label = "Le cadrage"
 form = "file"
-[[types.artifacts]]
-id = "notes"
-label = "Les notes"
-form = "link"
 [[states]]
 id = "framing"
 `;
@@ -7185,7 +7181,8 @@ test("462 T1 a markdown reads as a page: a column of 66 signs, a hierarchy of he
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un document à lire", board: "lecture" }) })).json();
   const path = join(tmp, "lecture.md");
   writeFileSync(path, READING_DOC);
-  for (const type of ["framing", "notes"]) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", type, "--file", path).status, 0);
+  const put = debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path);
+  assert.equal(put.status, 0, put.stderr);
   await page.setViewportSize({ width: 1600, height: 900 });
   // what each block of the page measures: its place against the first block, its size, its look
   const measure = () => page.evaluate(() => {
@@ -7207,27 +7204,31 @@ test("462 T1 a markdown reads as a page: a column of 66 signs, a hierarchy of he
     return [...rows.values()];
   }, selector);
   const seen = {};
-  for (const [type, version] of [["framing", 1], ["notes", 1]]) {
-    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/${type}/${version}`);
+  // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path)
+  for (const type of ["framing", "notes"]) {
+    if (type === "notes") await page.route("**/artifacts/*/source", (route) => route.abort());
+    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
     await hydrated();
-    await page.locator("h3").first().waitFor();
+    await page.locator(".md--page h3").first().waitFor();
+    assert.equal(await page.locator(type === "notes" ? ".card-doc--md" : "[data-view=formatted]").count(), 1, `${type}: the path it takes`);
     // C1: no line of a long paragraph is wider than 75 signs
     const rows = await lines(".md--page p");
     assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
     assert.ok(Math.max(...rows) <= 75, `${type}: a line holds ${Math.max(...rows)} signs`);
     // C3: the headings go down strictly, and the third stays above the body
     const size = (selector) => page.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-    const [h3, h4, h5, body] = [await size("h3"), await size("h4"), await size("h5"), await size(".md--page p")];
+    const [h3, h4, h5, body] = [await size(".md--page h3"), await size(".md--page h4"), await size(".md--page h5"), await size(".md--page p")];
     assert.ok(h3 > h4 && h4 > h5 && h5 > body, `${type}: ${h3} > ${h4} > ${h5} > ${body}`);
     // C4: the head of a table is not a row, and a wide table scrolls in its block without widening the page
     const table = await page.evaluate(() => {
-      const [th, td] = [document.querySelector("th"), document.querySelector("td")].map((e) => getComputedStyle(e));
+      const [th, td] = [document.querySelector(".md--page th"), document.querySelector(".md--page td")].map((e) => getComputedStyle(e));
       const box = document.querySelector(".md__table");
       return { distinct: [th.fontSize, th.color, th.borderBottomColor].join() !== [td.fontSize, td.color, td.borderBottomColor].join(), scrolls: box.scrollWidth > box.clientWidth, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
     });
     assert.deepEqual(table, { distinct: true, scrolls: true, page: true }, type);
     seen[type] = await measure();
   }
+  await page.unroute("**/artifacts/*/source");
   // C2: the same document, the same place of each block against the first, on the commentable path and on the other
   assert.deepEqual(seen.framing.offsets, seen.notes.offsets);
   // C5: in the Formatted view, no frame of a code review: no border to the sheet, a name in the interface's face
