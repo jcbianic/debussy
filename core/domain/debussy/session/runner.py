@@ -110,6 +110,7 @@ class Events:
     trace: RunTrace = field(default_factory=RunTrace)
     native: str = ""  # the id the harness gave the session, as soon as the run says it ("": not yet, or a harness that takes ours)
     waiting: bool = False  # a run at a runner whose order is not taken yet (ADR 0106): it is `starting`, and nothing says more
+    slept_s: float | None = None  # seconds the machine slept during the run, where the adapter measures it (None: unknown)
     withdrawn: str = ""  # why a run at a runner will not run (its order cancelled, or refused): it fails as a launch that failed
 
 

@@ -213,3 +213,14 @@ def test_a_state_carries_the_dates_of_its_last_run(world):
     world.sessions.sweep()
     got = world.sessions.states([told.session])[told.session]
     assert (got.run_started_at, got.run_ended_at) == ("2026-11-08T10:05:00Z", "2026-11-08T10:05:00Z")
+
+
+def test_a_run_the_sleep_cut_says_so_in_its_view_and_a_failure_says_nothing(world):
+    told = world.sessions.tell(Tell(name="s", text="x", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.finish(told.run, rc=1, error=True, result="API Error: Your computer went to sleep mid-response")
+    world.sessions.sweep()
+    assert [r.cut for r in world.sessions.get("s").runs] == ["sleep"]
+    told = world.sessions.tell(Tell(name="t", text="x", start=Start(cwd="/w")), DIRECTOR)
+    world.agent.finish(told.run, rc=1, error=True, result="boom")
+    world.sessions.sweep()
+    assert [r.cut for r in world.sessions.get("t").runs] == [""]

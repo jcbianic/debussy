@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { delegationDoing, delegationHint, delegationQuiet, delegationAfter, delegationFor, delegationName, delegationState, delegationTime, delegationWaiting, delegationsHead, type Delegation } from "./cardDelegations.ts";
+import { delegationDoing, delegationHint, delegationQuiet, delegationResumed, delegationAfter, delegationFor, delegationName, delegationState, delegationTime, delegationWaiting, delegationsHead, type Delegation } from "./cardDelegations.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
@@ -8,7 +8,7 @@ const EN = tongueOf("en");
 const at = (time: string) => `2026-11-08T${time}Z`;
 const line = (key: string, extra: Partial<Delegation> = {}): Delegation => ({
   key, name: `${key} · pour card-handler`, agent: key, persona: key.toUpperCase(), title: "", has_face: false, depth: 1, by: "assignment:0", by_name: "Bach",
-  session: `s-${key}`, run: 1, state: "running", since: at("10:00:00"), ended_at: null, cost_usd: 0, waits: "", ask: "Fais-le.", said: "", failure: "", step: null, ...extra,
+  session: `s-${key}`, run: 1, state: "running", since: at("10:00:00"), ended_at: null, cost_usd: 0, waits: "", resumed: "", ask: "Fais-le.", said: "", failure: "", step: null, ...extra,
 });
 
 test("a delegation of the second level says whom it works for, one of the first says nothing", () => {
@@ -81,4 +81,11 @@ test("what a delegation that gave back says is its last word, what a failed one 
   assert.equal(delegationHint(line("a", { state: "done", said: "Voici le plan.\nEn détail." })), "Voici le plan.");
   assert.equal(delegationHint(line("a", { state: "failed", failure: "Boom" })), "Boom");
   assert.equal(delegationHint(line("a")), "");
+});
+
+test("a delegation resumed says why its run was cut, in the tongue, and nothing when it was not", () => {
+  assert.equal(delegationResumed(line("a", { resumed: "sleep" }), FR), "coupée par la veille, reprise");
+  assert.equal(delegationResumed(line("a", { resumed: "quota" }), EN), "cut by the quota, resumed");
+  assert.equal(delegationResumed(line("a", { resumed: "sleep" }), EN), "cut by the sleep, resumed");
+  assert.equal(delegationResumed(line("a"), FR), "");
 });

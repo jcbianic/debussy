@@ -8,7 +8,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, Kind
-from debussy.session import Tell
+from debussy.session import RateWindowView, Tell
 
 BOARD = """
 [board]
@@ -270,3 +270,44 @@ def test_453_a_delegation_that_works_waits_for_no_one(world, card):
     delegate(world, card, "archi-1", "architect")
     delegate(world, card, "sous-1", "developer", owner="archi-1")
     assert {x.waits for x in world.cards.delegations(str(card)).delegations} == {""}
+
+
+WENT = "API Error: Your computer went to sleep mid-response"
+
+
+def test_a_delegation_held_by_a_sleep_cut_is_at_work_not_done(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect", text="Conçois le bloc.")
+    end(world, told.run, "10:05:00", rc=1, error=True, result=WENT)
+    [line] = world.cards.delegations(str(card)).delegations
+    assert (line.state, line.resumed, line.ask) == ("running", "sleep", "Conçois le bloc.")
+
+
+def test_a_delegation_resumed_after_the_sleep_says_so(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect", text="Conçois le bloc.")
+    end(world, told.run, "10:05:00", rc=1, error=True, result=WENT)
+    at(world, "10:07:00")
+    world.sessions.sweep()
+    [line] = world.cards.delegations(str(card)).delegations
+    assert (line.state, line.resumed, line.run, line.ask) == ("running", "sleep", 2, "Conçois le bloc.")
+
+
+def test_a_delegation_that_goes_on_after_a_resumed_run_says_nothing_once_it_ends_well(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect")
+    end(world, told.run, "10:05:00", rc=1, error=True, result=WENT)
+    at(world, "10:07:00")
+    world.sessions.sweep()
+    end(world, world.sessions.get(told.session).runs[-1].id, "10:09:00", result="Voici.")
+    [line] = world.cards.delegations(str(card)).delegations
+    assert (line.state, line.resumed) == ("done", "")
+
+
+def test_a_delegation_held_by_the_quota_is_at_work(world, card):
+    at(world, "10:01:00")
+    told = delegate(world, card, "archi-1", "architect")
+    world.agent.rate_limits(told.run, RateWindowView(kind="seven_day", used=1.0, resets_at="2026-11-30T16:00:00Z", status="rejected"))
+    end(world, told.run, "10:05:00", rc=1, error=True, result="limit")
+    [line] = world.cards.delegations(str(card)).delegations
+    assert (line.state, line.resumed) == ("running", "quota")

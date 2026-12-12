@@ -220,6 +220,7 @@ MIGRATIONS: tuple[str, ...] = (
     plan.SCHEMA_V4,  # 130. plan_intakes.addressee: the login of the Director an intake's card is born in the name of, empty for whoever arms it (card 424)
     card.SCHEMA_V30,  # 131. cards.pull: the pull request a card takes up, `owner/name#42`; empty for any other (card 442)
     board.SCHEMA_V21,  # 132. board_issue_groups.kind, labels: a group reads pull requests by their labels as well as issues (card 442, T4)
+    session.SCHEMA_V27,  # 133. runs.sleep_cut: 1 when the machine's sleep cut the run, kept with its end, 0 for the runs before it (card 466, T1)
 )
 
 

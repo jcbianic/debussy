@@ -342,6 +342,12 @@ SCHEMA_V26 = """
     ALTER TABLE runs ADD COLUMN tools INTEGER;
 """
 
+# 133. runs.sleep_cut: 1 when the run's end was the machine's sleep (`model.sleep_cut`, decided once at its settle), 0 for any other, and for
+# the runs of before it (no catch-up: they stay failures). The quota's cut reads on the run alone; the sleep's does not, so it is kept.
+SCHEMA_V27 = """
+    ALTER TABLE runs ADD COLUMN sleep_cut INTEGER NOT NULL DEFAULT 0;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
@@ -1008,12 +1014,12 @@ class SessionStore:
         return int(self._db.execute(sql, (runner,)).fetchone()[0])
 
     def cut(self) -> list[SessionEntry]:
-        """The sessions not archived whose latest run the quota cut (`model.cut_by_quota`: failed, a refused window among its last
-        reading of the rate limits), whatever their status says, oldest first: those recorded before the status existed included."""
+        """The sessions not archived whose latest run was cut (`model.cut`: the quota's, failed with a refused window among its last
+        reading of the rate limits; or the machine's sleep), whatever their status says, oldest first: those recorded before the status existed included."""
         sql = (
             "SELECT s.* FROM sessions s WHERE s.archived_at IS NULL AND EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id"
             " AND r.n=(SELECT MAX(n) FROM runs WHERE session_id=s.id) AND r.status='failed' AND r.missing=''"
-            " AND r.rate_limits LIKE '%\"rejected\"%') ORDER BY s.started_at, s.id"
+            " AND (r.rate_limits LIKE '%\"rejected\"%' OR r.sleep_cut = 1)) ORDER BY s.started_at, s.id"
         )
         return [_load(SessionEntry, r) for r in self._db.execute(sql)]
 

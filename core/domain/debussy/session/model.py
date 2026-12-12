@@ -145,6 +145,9 @@ class Run:
     )
     resumed: bool | None = None  # whether it was a `send` (True) or a `launch` (False); None before V21
     token_hash: str | None = None  # the SHA-256 of the token the run was given (V23); None for a run of before it. The token is never kept
+    sleep_cut: bool = (
+        False  # whether the machine's sleep cut it (V27, `sleep_cut`), decided once when it settled; False for a run of before
+    )
 
     @property
     def live(self) -> bool:
@@ -553,7 +556,56 @@ def run_cut_by_quota(r: Run) -> bool:
     return cut_by_quota(r.status, r.rate_limits, r.missing)
 
 
+type Cut = Literal[
+    "quota", "sleep", ""
+]  # why a failed run is a wait and not an end: the quota (ADR 0094, D4), the machine's sleep; "" it is an end
+
 QUOTA_NOTE = "Ton run a été interrompu par le quota, reprends."  # what the pass tells a session it re-arms when the quota reopens
+SLEEP_NOTE = "Ton run a été interrompu par la mise en veille, reprends."
+CUT_NOTES: dict[Cut, str] = {"quota": QUOTA_NOTE, "sleep": SLEEP_NOTE}  # what the pass tells a session it re-arms, by the cut
+CUT_SETTLED: dict[Cut, str] = {
+    "quota": "coupé par le quota : retenu",
+    "sleep": "coupé par la veille : retenu",
+}  # the journal's word, by the cut
+
+SLEEP_SAID = ("your computer went to sleep", "while your computer was asleep")  # what Claude Code says of a sleep, lower-cased
+TIMED_OUT = "request timed out"  # what it says of a timeout: a sleep only if the machine slept during the run
+SLEPT_S = 1  # below this many seconds of sleep measured during a run: noise, not a sleep
+SLEEP_CUTS = 3  # the sleep cuts in a row a session resumes from; the next one is a failure
+SLEEP_RESUME_S = 60  # how long after its end a sleep-cut run is resumed: the network comes back after the wake
+
+
+def cut(r: Run) -> Cut:
+    """Why a run is a wait: the one question the roll-up, the end, the journal and the pass ask of a failed run."""
+    if run_cut_by_quota(r):
+        return "quota"
+    return "sleep" if r.sleep_cut and r.status == "failed" else ""
+
+
+def resumable(r: Run, at: str) -> bool:
+    """Whether the pass may re-arm the session whose latest run is `r`, at the stamp `at`: a cut run, and its wait is over. The quota's
+    is the barrier's to decide, so at once; the sleep's is `SLEEP_RESUME_S` after the run's end."""
+    kind = cut(r)
+    if kind == "sleep" and r.ended_at:
+        return seconds(r.ended_at, at) >= SLEEP_RESUME_S
+    return kind != ""
+
+
+def sleep_cut(ended: Run, slept_s: float | None, before: Sequence[Run]) -> bool | None:
+    """Whether the machine's sleep cut the run that just `ended`, given the seconds the machine slept during it (None: not measured) and
+    the runs of its session before it. None: nothing to do with sleep. True: a wait. False: one cut too many (`SLEEP_CUTS` in a row
+    came before), an ordinary failure."""
+    if ended.status != "failed" or ended.exit_code != 1 or ended.missing:
+        return None
+    text = ended.result.lower()
+    if not (any(p in text for p in SLEEP_SAID) or (TIMED_OUT in text and slept_s is not None and slept_s >= SLEPT_S)):
+        return None
+    streak = 0
+    for r in sorted(before, key=lambda r: r.n, reverse=True):
+        if not r.sleep_cut:  # any other run, a quota cut included, starts the count again
+            break
+        streak += 1
+    return streak < SLEEP_CUTS
 
 
 def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
@@ -564,7 +616,7 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
         return "held", None, 0.0
     last = max(runs, key=lambda r: r.n)
     cost = round(sum(r.cost_usd or 0.0 for r in runs), 6)
-    if run_cut_by_quota(last):
+    if cut(last):
         return "held", None, cost
     return last.status, last.ended_at if last.status in ENDED else None, cost
 
