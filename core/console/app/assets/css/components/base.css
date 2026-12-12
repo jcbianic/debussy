@@ -190,13 +190,13 @@
 .md a { color: var(--sk-accent); text-decoration: underline; text-underline-offset: 2px; }
 .md strong { font-weight: 600; }
 .md em { font-style: italic; }
-/* BaseMarkdown `page`: a text to read, not a text to glance at (the artifact's page, the card's tab, the Formatted view). The column is 66 signs of the
+/* BaseMarkdown `page`: a text to read, not a text to glance at (the artifact's page, the card's tab, the Formatted view). The column is `--sk-read-col` of the
    reading face; the headings are the interface's, `#` `##` `###` at 31 / 20.5 / 18 px (h3 h4 h5, under = 2), the body 17 px. The margins are made
    to merge: a block's own margins stay its own whether it is drawn in one document or in a `.md` of its own per unit (a row, a cell and a unit
    carry no padding, border, grid or overflow: the Formatted view's row keeps it so), and only the document's first and last block are brought to
    the sheet's edge. */
 .md--page { color: var(--sk-ink); font-family: var(--sk-font-read); font-size: 17px; line-height: 1.68; text-wrap: pretty; }
-.md--page > * { max-width: 66ch; }
+.md--page > * { max-width: var(--sk-read-col); }
 .md--page:not(.md-units .md--page) > :first-child { margin-top: 0; }
 .md--page:not(.md-units .md--page) > :last-child { margin-bottom: 0; }
 .md--page p { margin: 0 0 1em; }

@@ -198,7 +198,7 @@
 .source__judge { display: inline-flex; gap: 4px; margin: 0 8px 0 24px; }   /* ✓ ✗ set back from the proposal's text */
 /* Formatted view: ✓ ✗ 💬 are a column of an item's row, at the end of its first line and outside its cell (a selection never takes them): their width, the « reprise » label of a `[Pn]` included, pushes the text aside, never over it. Hidden by opacity alone: `visibility` or `display` would take the buttons out of the Tab order. */
 .source__table--md .source__row[data-item], .source__table--md .source__row[data-proposal] { position: relative; }
-.source__table--md .source__judge { position: absolute; top: .3em; left: calc(66ch + 12px); margin: 0; flex-wrap: nowrap; font: 12px/1.4 var(--sk-font-ui); user-select: none; opacity: 0; transition: opacity 0.12s; }   /* out of the flow, right of the column: appearing moves no text */
+.source__table--md .source__judge { position: absolute; top: .3em; left: calc(var(--sk-read-col) + 12px); margin: 0; flex-wrap: nowrap; font: 12px/1.4 var(--sk-font-ui); user-select: none; opacity: 0; transition: opacity 0.12s; }   /* out of the flow, right of the column: appearing moves no text */
 .source__table--md .source__row:is(:hover, :focus-within, [data-proposal], [data-mark]) .source__judge { opacity: 1; }
 @media (hover: none) { .source__table--md .source__judge { opacity: 0.55; } }
 .source__judge button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); cursor: pointer; }
