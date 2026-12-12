@@ -572,3 +572,38 @@ def test_every_step_of_a_pass_says_how_long_it_took_of_the_ledger(tmp_path):
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
     lock = cast(dict[str, LedgerTime], d.sweep()["lock"])
     assert lock and all(isinstance(t, LedgerTime) and t.elapsed >= t.held for t in lock.values())
+
+
+def _two_boards_one_agent(folder: Path) -> build.Debussy:
+    (folder / "boards").mkdir(parents=True)
+    (folder / "guides").mkdir()
+    (folder / "agents").mkdir()
+    (folder / "agents" / "cage.toml").write_text('instructions = "Tu es cage."\n')
+    (folder / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\n')
+    for id in ("alpha", "beta"):
+        (folder / "guides" / f"{id}.md").write_text(f"# Guide du board {id}\n")
+        (folder / "boards" / f"{id}.toml").write_text(
+            f'[board]\nname = "{id}"\nguide = "guides/{id}.md"\nrecruits = ["cage"]\n[[states]]\nid = "build"\n'
+            '[[states]]\nid = "landing"\n[[types]]\nid = "card"\nlabel = "Carte"\n'
+        )
+    env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
+    d = build.build(Settings.from_env(env))
+    d.boards._ids.adopt(["alpha", "beta"], "board")
+    d.assignments._ids.adopt(["cage"], "agent")
+    d.boards.sync()
+    return d
+
+
+def test_a_card_s_handler_is_given_its_board_s_guide_and_not_another_s(tmp_path):  # 467:C1
+    d = _two_boards_one_agent(tmp_path)
+    on_beta = d.cards.create(NewCard(title="x", board="beta")).id
+    born = d.assignments.birth("cage-1", Birth(role="cage", owner=f"card:{on_beta}"))
+    told = d.assignments.terms(born.key, "cage")
+    assert told is not None and told.kit is not None
+    assert told.kit.instructions == "Tu es cage.\n\n# Guide du board beta"
+    assert "alpha" not in told.kit.instructions
+
+
+def test_the_guidance_of_the_director_is_empty(tmp_path):
+    d = _two_boards_one_agent(tmp_path)
+    assert build.board_guidance(d.cards, d.boards)("director", "cage") == ""

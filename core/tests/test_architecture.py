@@ -519,9 +519,8 @@ VERBS_FOR_TESTS: dict[str, set[str]] = {
         "unplug",
     },  # card 385 (T3): the upstream's own, read by the catalogue of skills (`library/skills.py`) beside it, which Agent's library used from outside; a test plugs a source by them
     "board": {
-        "guidance",
         "watch",
-    },  # card 467 (T1.1): `guidance` has no caller until T1.2 wires it into the launch of each session (it leaves this set then); card 410 (T3): `Posts.watch` is read by Board's own task pass now, Card no longer reads it; the tests read a board's watch post by it
+    },  # card 467 (T1.2): `guidance` left this set, `build.board_guidance` calls it for each launch; card 410 (T3): `Posts.watch` is read by Board's own task pass now, Card no longer reads it; the tests read a board's watch post by it
     "cycle": {
         "staged"
     },  # card 410 (T4): the artifacts of a type filed by stage, read by the cycle's own views alone; it passed for used while Card's journal had a reader of a `staged` line of the same name, which Board has now

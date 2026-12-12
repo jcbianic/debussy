@@ -179,6 +179,7 @@ class Assignments:
         places: Callable[[Sequence[str]], Mapping[str, str]] = lambda owners: {},
         team: Callable[[str], Sequence[str] | None] = lambda owner: None,
         members: Callable[[str], tuple[str, Sequence[str]] | None] = lambda owner: None,
+        guidance: Callable[[str, str], str] = lambda root, agent: "",
         threads: Mapping[str, str] | None = None,
         isolated: bool = False,
         runtime: Path | None = None,
@@ -218,6 +219,7 @@ class Assignments:
         self._members = (
             members  # the whole team of an owner, as (its key, its agents), None for one with no team, given by the bricks above
         )
+        self._guidance = guidance  # what the root of a chain of owners tells an agent (its root, its agent): a text, given by the bricks above (ADR 0121)
         self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
         self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
         self._hooks = Hooks(
@@ -1564,6 +1566,8 @@ class Assignments:
         e = a.entry
         reads = self._reads if e.read_only else None  # the mark is kept with the assignment: each launch is worked out under it
         kit = self._translation(Agent.from_kept(e.agent), e.cwd, reads, self._played(e.role)) if e.agent else None
+        if kit is not None and root and (told := self._guidance(root, e.role)):
+            kit = kit.model_copy(update={"instructions": "\n\n".join(x for x in (kit.instructions, told) if x)})
         expects = Agent.from_kept(e.agent).expects(self._denied, reads) if e.agent else ()
         refused = self._hooks.resolve(Agent.from_kept(e.agent).hooks or ())[1] if e.agent else ""
         return LaunchTerms(

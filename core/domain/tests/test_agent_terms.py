@@ -12,7 +12,7 @@ def write(world, toml):
     (world.folder.parent / "agents" / "lead.toml").write_text(toml)
 
 
-def assignments(world, denied=()):
+def assignments(world, denied=(), guidance=None):
     a = Assignments(
         world.ledger,
         world.sessions,
@@ -20,6 +20,7 @@ def assignments(world, denied=()):
         agents=world.folder.parent / "agents",
         denied=denied,
         paused=lambda o: world.aside(o),
+        **({"guidance": guidance} if guidance else {}),
     )
     world.terms_of = a.terms
     return a
@@ -135,3 +136,45 @@ def test_a_run_whose_mcp_server_is_still_pending_at_init_ends_done_with_nothing_
 
     run = world.sessions.get(told.session).runs[-1]
     assert run.status == "done" and run.missing == []
+
+
+def test_a_launch_is_given_its_root_s_guidance_after_the_agent_s_instructions(world):
+    write(world, 'instructions = "Tu es le chef."\n')
+    asked = []
+
+    def guidance(root, agent):
+        asked.append((root, agent))
+        return "GUIDE de la racine"
+
+    a = assignments(world, guidance=guidance)
+    tell(a)
+    assert a.terms("assignment:1", "lead").kit.instructions == "Tu es le chef.\n\nGUIDE de la racine"
+    assert ("ticket:7", "lead") in asked
+
+
+def test_a_delegate_of_a_delegate_is_given_the_guidance_of_the_root(world):  # 467:C2
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    for id in ("lead", "mid", "leaf"):
+        (folder / f"{id}.toml").write_text("")
+    a = assignments(world, guidance=lambda root, agent: f"guide de {root} pour {agent}")
+    a.tell(AssignmentTell(name="lead-7", text="go", birth=LEAD))
+    a.tell(AssignmentTell(name="mid-7", text="go", birth=Birth(role="mid", owner="assignment:1", cwd="/w")))
+    a.tell(AssignmentTell(name="leaf-7", text="go", birth=Birth(role="leaf", owner="assignment:2", cwd="/w")))
+    assert a.terms("assignment:3", "leaf").kit.instructions == "guide de ticket:7 pour leaf"
+
+
+def test_the_guidance_makes_no_version_of_the_agent(world):
+    write(world, 'instructions = "Tu es le chef."\n')
+    bare = assignments(world).instructions("lead")
+    a = assignments(world, guidance=lambda root, agent: "GUIDE")
+    tell(a)
+    a.terms("assignment:1", "lead")
+    assert a.instructions("lead") == bare
+
+
+def test_an_owner_with_no_guidance_keeps_its_instructions_alone(world):
+    write(world, 'instructions = "Tu es le chef."\n')
+    a = assignments(world, guidance=lambda root, agent: "")
+    tell(a)
+    assert a.terms("assignment:1", "lead").kit.instructions == "Tu es le chef."
