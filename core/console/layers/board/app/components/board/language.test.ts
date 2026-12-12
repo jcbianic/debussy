@@ -56,12 +56,13 @@ test("a routine says in English when it runs, what holds it and when it last ope
   await inLanguage("en", async () => {
     const { find } = await mount(Routines, { board: "flux", routines: [waiting, off], now, busy: false, failure: "" });
     const r = "[data-test=board-routine-hygiene]";
-    assert.equal(text(find, `${r} .board-routine__head .num`), "every 2 h");
-    assert.equal(text(find, `${r} [data-test=board-routine-held]`), "Waiting");
-    assert.equal(text(find, `${r} [data-test=board-routine-asks]`), "Asks: 2 free places");
-    assert.equal(text(find, `${r} [data-test=board-routine-next]`), "next in 12 min");
+    assert.equal(text(find, `${r} [data-test=board-routine-every]`), "every 2 h · Asks: 2 free places");
+    assert.equal(find(`${r} [data-test=board-routine-held]`), null);
+    assert.equal(find(`${r} [data-test=board-routine-open]`)!.getAttribute("title"), "Open the routine “Hygiène d'architecture”");
+    assert.equal(text(find, `${r} [data-test=board-routine-next]`), "Next in 12 min");
     assert.equal(text(find, `${r} [data-test=board-routine-last]`), "Last card: no. 12 · 18 min ago");
-    assert.equal(text(find, "[data-test=board-routine-vite] [data-test=board-routine-next]"), "le quota dépasse « ok »");
+    assert.equal(text(find, "[data-test=board-routine-vite] [data-test=board-routine-held]"), "Held by the quota");
+    assert.equal(text(find, "[data-test=board-routine-vite] [data-test=board-routine-why]"), "le quota dépasse « ok »");
     assert.equal(text(find, "[data-test=board-routine-vite] [data-test=board-routine-never]"), "No card opened yet.");
     assert.equal(text(find, "[data-test=board-routine-vite] [data-test=board-routine-switch]"), "Switch back on");
   });
