@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { boardCapacityText, boardCardWord, boardRemovalText, boardStateLineText, boardStewardText, boardUnreadableText } from "./boards.ts";
-import { boardEveryText, boardRoutineAsks, boardRoutineNext, boardRoutineHeld, boardUntilText, type BoardRoutine } from "./boardRoutines.ts";
+import { boardEveryText, boardRoutineAsks, boardRoutineLine, boardRoutineHeld, boardUntilText, type BoardRoutine } from "./boardRoutines.ts";
 import { boardStatsFacts, type BoardStats } from "./boardStats.ts";
 import { boardTabs } from "./boardAddress.ts";
 import { boardWaitingFold, boardWaitSince, boardAwaitingLabel, type BoardWaiting } from "./boardWaiting.ts";
@@ -45,9 +45,9 @@ const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutin
 });
 
 test("a routine says in English when it is due and what it asks, its places agreeing at 1 and 2; what holds it is said by key", () => {
-  assert.equal(boardRoutineNext(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT, en), "next in 12 min");
-  assert.equal(boardRoutineNext(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, en), "le quota dépasse « ok »");   // the brick's own words
-  assert.equal(boardRoutineNext(routine(), AT, en), "ready: opens at the next pass");
+  assert.deepEqual(boardRoutineLine(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT, en), { kind: "next", text: "Next in 12 min" });
+  assert.deepEqual(boardRoutineLine(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, en), { kind: "held", pill: "Held by the quota", tone: "warn", text: "le quota dépasse « ok »" });   // the brick's own words
+  assert.deepEqual(boardRoutineLine(routine(), AT, en), { kind: "ready", text: "ready: opens at the next pass" });
   assert.deepEqual([0, 1, 2].map((places) => boardRoutineAsks(routine({}, { quota: "ok", places }).routine, en)), ["quota “ok” at worst", "quota “ok” at worst · 1 free place", "quota “ok” at worst · 2 free places"]);
   assert.deepEqual([0, 1, 2].map((places) => boardRoutineAsks(routine({}, { places }).routine, fr)), ["", "1 place libre", "2 places libres"]);
   assert.deepEqual(["off", "paused", "running", "waiting", "quota", "places", "inconnu"].map((h) => boardRoutineHeld(h, en)), ["Off", "Paused", "Card running", "Waiting", "Held by the quota", "Held: no place", "inconnu"]);
