@@ -5304,7 +5304,7 @@ test("460:C1 C2 C3 C4 C6 a zone on a prototype: Zone mode freezes the frame with
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
 const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
 
-test("470:C1 470:C2 470:C3 a board's routine opens its card by itself; its section of the rail says where it is, alerts when it is switched off, runs it now, opens its panel", EACH, async () => {
+test("470:C1 470:C2 470:C3 470:C4 a board's routine opens its card by itself; its section of the rail says where it is, alerts when it is switched off, runs it now, opens its panel, its brief folded and its cards", EACH, async () => {
   await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-new-card]").waitFor();
   assert.equal(await page.locator("[data-test=board-page-routines]").count(), 0);   // the board declares none: no Routines section
@@ -5356,6 +5356,20 @@ test("470:C1 470:C2 470:C3 a board's routine opens its card by itself; its secti
   const panel = page.locator("[role=dialog]", { hasText: "Passer en revue l'architecture." });
   await panel.waitFor();
   assert.match(await panel.innerText(), /Hygiène d'architecture/);
+  // The brief is folded (a clamp of two lines), « Ses cartes » follows it in the first screen: the card the routine opened, a link to its page.
+  assert.equal(await panel.locator(".routine-brief.clamp[data-open]").count(), 0);
+  const cards = panel.locator("[data-test=routine-cards]");
+  await cards.locator("[data-test=routine-card]").first().waitFor();
+  assert.match(await cards.innerText(), /Ses cartes/);
+  assert.equal(await cards.locator("[data-test=routine-card]").count(), 1);
+  assert.equal(await cards.locator("[data-test=routine-card]").first().getAttribute("href"), `/cards/${held.card}`);
+  assert.equal(await cards.evaluate((el, h) => el.getBoundingClientRect().top < h, await page.evaluate(() => innerHeight)), true);   // visible without scrolling
+  await cards.locator("[data-test=routine-card]").first().click();
+  await page.waitForURL(new RegExp(`/cards/${held.card}$`));
+  await page.goBack();
+  await hydrated();
+  await routine.locator("[data-test=board-routine-open]").click();
+  await panel.waitFor();
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "hidden" });
   // Its configuration says the same routine in the section Routines: its interval, the switch of this machine read only, and its link back to the board's page.
