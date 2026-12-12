@@ -116,7 +116,7 @@ def test_debussys_own_steps_are_the_checks_with_the_heavy_ones_marked(tmp_path):
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)  # installed: no install step
     steps = checkout.default_steps(root)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test", "typecheck", "e2e", "report"]
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "typecheck", "test", "e2e", "report"]
     assert {s.id for s in steps if s.heavy} == {"mypy", "pytest", "typecheck", "e2e", "report"}
     assert [(s.id, s.report) for s in steps if s.report] == [("report", root / "core" / ".venv" / "debussy-report.json")]  # the last step
     assert steps[0].cwd == root / "core" and steps[-2].cwd == root / "core" / "console"
@@ -128,7 +128,7 @@ def test_debussys_fast_track_is_the_checks_then_a_light_report_with_pytest_spare
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)
     steps = checkout.default_steps(root, fast=True)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test", "typecheck", "report"]
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "typecheck", "test", "report"]
     pytest_step = next(s for s in steps if s.id == "pytest")
     assert pytest_step.argv == ("uv", "run", "pytest", "-n", "auto", "-m", "not slow", "--junitxml=.venv/junit-pytest.xml")  # no --cov
     last = steps[-1]
@@ -147,8 +147,13 @@ def test_the_fast_track_is_its_two_lanes_then_the_report(tmp_path):
         python, console = (checkout.default_steps(root, fast, lane=x) for x in checkout.LANES)
         assert checkout.LANES == ("python", "console")
         assert [s.id for s in python] == ["ruff", "format", "imports", "mypy", "pytest"]
-        assert [s.id for s in console] == ["types", "lint", "test", "typecheck", *([] if fast else ["e2e"])]
+        assert [s.id for s in console] == ["types", "lint", "typecheck", "test", *([] if fast else ["e2e"])]
         assert whole == [*python, *console, whole[-1]] and whole[-1].id == "report"  # the same steps, the same argv: the counts cannot move
+
+
+def test_default_steps_refuses_a_lane_it_does_not_know(tmp_path):
+    with pytest.raises(ValueError, match="lane"):
+        checkout.default_steps(debussy_checkout(tmp_path), True, "x")  # type: ignore[arg-type]
 
 
 def test_install_opens_every_lane_and_the_whole_track_when_node_modules_is_missing(tmp_path):
@@ -162,7 +167,7 @@ def test_a_lane_lists_its_steps_alone(world, cli, terminal, repo):
     debussy_checkout(repo)
     (repo / "core" / "console" / "node_modules").mkdir(parents=True)
     r = cli("test", "--fast", "--lane", "console", "--list")
-    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()] == ["types", "lint", "test", "typecheck"]
+    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()] == ["types", "lint", "typecheck", "test"]
 
 
 def test_a_lane_runs_its_steps_and_measures_nothing_saying_so(world, cli, terminal, repo, monkeypatch):
@@ -321,7 +326,7 @@ def test_fast_in_a_checkout_of_debussy_lists_its_fast_track(world, cli, terminal
     debussy_checkout(repo)
     (repo / "core" / "console" / "node_modules").mkdir(parents=True)
     r = cli("test", "--fast", "--list")
-    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-5:] == ["types", "lint", "test", "typecheck", "report"]
+    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-5:] == ["types", "lint", "typecheck", "test", "report"]
     assert "-m not slow" in r.output and "e2e" not in r.output and "--cov" not in r.output
     assert r.output.splitlines()[-1].startswith("report    light uv run python tools/report.py --fast ")
 
