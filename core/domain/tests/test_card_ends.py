@@ -90,7 +90,7 @@ def test_the_cards_in_progress_are_all_read_however_many_ended_cards_are_newer(w
     ended(world, 13)
     doing = at(world.cards.reads.on_board("fins"), "doing")
     assert {p.card.id for p in doing.cards} == set(old) and doing.total == 3 and doing.end == ""
-    assert {x.card for x in world.cards.waiting("fins").cards} == set(old)
+    assert {x.card for x in world.cards.reads.waiting("fins").cards} == set(old)
 
 
 def test_a_card_archived_is_neither_counted_nor_shown(world):

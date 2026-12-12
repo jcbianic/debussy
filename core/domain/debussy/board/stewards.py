@@ -101,10 +101,10 @@ class StagePass:
             return 0
         with self._lock:
             off, told = self._store.posts_off(board), self._store.told(board, "stage")
-        seen = cards.signals(board)
+        seen = cards.reads.signals(board)
         waiting = [(c, o) for c, o in due(seen.cards, told, rules.cards.stage, self._clock(), seen.aside) if f"stage:{c.state}" not in off]
         needed = [c.id for c, o in waiting if not o.archiving]
-        came = cards.signals(board, entered=needed).entered if needed else {}
+        came = cards.reads.signals(board, entered=needed).entered if needed else {}
         notices = noticed(waiting, seen.cards, came, cycles.cards.outcome)
         return self._deliver(board, rules.name, notices, caller, archivable)
 
@@ -203,7 +203,7 @@ class TaskPass:
             return
         with self._lock:
             off, kept = "watch" in self._store.posts_off(board), self._store.watchers(board)
-        seen = cards.signals(board, stops=not off)
+        seen = cards.reads.signals(board, stops=not off)
         ends = {s.id for s in cycles.cards.states if s.end}
         alive = {c.id for c in seen.cards if c.state not in ends}
         with self._lock:
@@ -246,7 +246,7 @@ class TaskPass:
             return
         if not cycles.cards.targets:
             return
-        seen = cards.signals(board, gaps=True)
+        seen = cards.reads.signals(board, gaps=True)
         by_id = {c.id: c for c in seen.cards}
         found: dict[int, list[Gap]] = {}
         for g in seen.gaps:
@@ -337,7 +337,7 @@ class StewardsRead:
         declared = rules.cards.stewards()
         guarded = cycles.cards.watched
         cards = self._cards()
-        seen = cards.signals(board, stops=guarded, archived=any(m.state for m in declared)) if cards is not None else None
+        seen = cards.reads.signals(board, stops=guarded, archived=any(m.state for m in declared)) if cards is not None else None
         every = seen.cards if seen else []
         live = [c for c in every if not c.archived]
         owned = self._agents.owned_by([f"board:{board}", *(owner(c.id) for c in live)])  # the steward's and the handlers': one read

@@ -225,7 +225,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/stats", response_model=BoardLines)  # before `/{id}`
     def card_lines(who: Who) -> BoardLines:
-        return bricks().cards.lines(who)
+        return bricks().cards.reads.lines(who)
 
     @r.get("/search", response_model=FoundCards)  # before `/{id}`
     def search_cards(q: str = "", limit: int = Query(8, ge=1, le=50)) -> FoundCards:
@@ -257,23 +257,23 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/counts", response_model=CardCounts)
     def card_counts(who: Who) -> CardCounts:
-        return bricks().cards.counts(who)
+        return bricks().cards.reads.counts(who)
 
     @r.get("/awaiting", response_model=AwaitingCards)
     def awaiting_cards(who: Who, board: str = "") -> AwaitingCards:
-        return bricks().cards.awaiting(board, who)
+        return bricks().cards.reads.awaiting(board, who)
 
     @r.get("/board/{board}/delivered", response_model=BoardDelivered)
     def board_delivered(board: str, q: str = "") -> BoardDelivered:
-        return bricks().cards.delivered(board, q)
+        return bricks().cards.reads.delivered(board, q)
 
     @r.get("/board/{board}/releases", response_model=BoardReleases)
     def board_releases(board: str) -> BoardReleases:
-        return bricks().cards.releases(board)
+        return bricks().cards.reads.releases(board)
 
     @r.get("/board/{board}/stats", response_model=BoardStats)
     def board_stats(board: str) -> BoardStats:
-        return bricks().cards.stats(board)
+        return bricks().cards.reads.stats(board)
 
     @r.get("/board/{board}/clone", response_model=CloneTree)
     def board_clone(board: str, repository: str = "") -> CloneTree:
@@ -281,15 +281,15 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/board/{board}/stays", response_model=BoardStays)
     def board_stays(board: str) -> BoardStays:
-        return bricks().cards.stays(board)
+        return bricks().cards.reads.stays(board)
 
     @r.get("/board/{board}/quality", response_model=QualityTrend)
     def board_quality(board: str) -> QualityTrend:
-        return bricks().cards.trend(board)
+        return bricks().cards.reads.trend(board)
 
     @r.get("/board/{board}/waiting", response_model=WaitingCards)
     def waiting_cards(board: str) -> WaitingCards:
-        return bricks().cards.waiting(board)
+        return bricks().cards.reads.waiting(board)
 
     @r.get("/board/{board}/issues", response_model=ArmableIssues)
     def armable_issues(board: str, group: str = "", fresh: bool = Query(False)) -> ArmableIssues:

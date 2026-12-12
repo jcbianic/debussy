@@ -156,7 +156,7 @@ def test_every_board_s_cards_are_counted_by_state_from_the_ledger_alone(world):
     world.cards.set(str(card(world, "Archivée", board="garden").id), Change.archived())
     card(world, "Sans board")
     with touching() as touched:
-        counted = world.cards.counts()
+        counted = world.cards.reads.counts()
     assert counted.boards == {"self": {"draft": 1, "shipped": 1}, "garden": {"draft": 1}} and touched == []
 
 

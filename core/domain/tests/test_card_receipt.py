@@ -150,23 +150,23 @@ def test_what_awaits_the_director_lists_the_receipt_until_it_ends_or_its_card_is
     answer(world, card, line)
     world.sessions.sweep()
     resumed = world.cards.write(card, Write(kind="note", text="Repris."), lander).entry
-    (listed,) = world.cards.awaiting("ac").answered
+    (listed,) = world.cards.reads.awaiting("ac").answered
     assert listed.card.id == int(card) and listed.receipt.step == "resumed"
     world.at = shifted(resumed.at, 301)
-    assert world.cards.awaiting("ac").answered == [] and receipts(world, card) == []
+    assert world.cards.reads.awaiting("ac").answered == [] and receipts(world, card) == []
     world.at = shifted(resumed.at, 10)
-    assert len(world.cards.awaiting("ac").answered) == 1
+    assert len(world.cards.reads.awaiting("ac").answered) == 1
     world.cards.set(card, Change.archived())
-    assert world.cards.awaiting("ac").answered == []
+    assert world.cards.reads.awaiting("ac").answered == []
 
 
 def test_awaiting_says_again_what_it_said_while_the_ledger_has_not_moved_and_the_clock_is_near(world):
     card, _, line = asked(world)
     world.at = "2026-11-08T10:00:00Z"
-    first = world.cards.awaiting("ac")
-    assert world.cards.awaiting("ac") is first
+    first = world.cards.reads.awaiting("ac")
+    assert world.cards.reads.awaiting("ac") is first
     world.at = shifted(world.at, Cards.AWAITING_AGE_S + 1)
-    assert world.cards.awaiting("ac") is not first
-    again = world.cards.awaiting("ac")
+    assert world.cards.reads.awaiting("ac") is not first
+    again = world.cards.reads.awaiting("ac")
     answer(world, card, line)
-    assert world.cards.awaiting("ac") is not again
+    assert world.cards.reads.awaiting("ac") is not again

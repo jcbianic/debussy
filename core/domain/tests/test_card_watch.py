@@ -393,7 +393,7 @@ def test_a_card_whose_director_is_asked_is_neither_stopped_nor_unsaid_and_awaits
     watch = keepers(asking)
     assert watch.keepers[0].cards[0].asks
     assert (watch.unsaid, watch.stopped) == ([], 0)  # his now: the guard has nothing left of it
-    t = asking.cards.awaiting("veille").boards["veille"]
+    t = asking.cards.reads.awaiting("veille").boards["veille"]
     assert (t.total, t.asks, t.awaits, t.failed, t.verdict) == (1, 1, 0, 0, 0)
 
 

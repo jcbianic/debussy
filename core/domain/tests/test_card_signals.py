@@ -29,11 +29,11 @@ def test_the_signals_carry_the_cards_alive_the_ones_put_aside_and_the_states_ask
     world.cards.set(str(a), Change.to_state("staging"))
     world.cards.set(str(gone), Change.archived())
     world.cards.set(str(b), Change.aside())
-    seen = world.cards.signals("tempo", entered=[a])
+    seen = world.cards.reads.signals("tempo", entered=[a])
     assert sorted((c.id, c.state) for c in seen.cards) == [(a, "staging"), (b, "build")]  # an archived card is not alive
     assert seen.aside == [b]
     assert seen.entered == {a: ["build", "staging"]}  # only the cards asked for
-    assert world.cards.signals("tempo").entered == {}
+    assert world.cards.reads.signals("tempo").entered == {}
 
 
 WATCHED = """
@@ -83,8 +83,8 @@ def test_the_stops_are_read_when_asked_for_and_say_since_when_and_whether_the_ca
     world.sessions.sweep()
     for _ in range(120):  # two minutes at a second a reading: past `stalled = "1m"`
         world.clock()
-    assert world.cards.signals("veille").stops == []  # asked for, never by default
-    [stop] = world.cards.signals("veille", stops=True).stops
+    assert world.cards.reads.signals("veille").stops == []  # asked for, never by default
+    [stop] = world.cards.reads.signals("veille", stops=True).stops
     assert (stop.card, stop.silent) == (n, False)
     assert stop.since and stop.at >= stop.since
 
@@ -94,6 +94,6 @@ def test_the_gaps_over_their_targets_are_read_when_asked_for(world):
     n = world.cards.create(NewCard(title="Une carte", board="cibles", type="work")).id
     world.agent.finish(world.sessions.get(f"card-{n}").runs[0].id, cost=3.0)
     world.sessions.sweep()
-    assert world.cards.signals("cibles").gaps == []
-    [gap] = [g for g in world.cards.signals("cibles", gaps=True).gaps if g.over]
+    assert world.cards.reads.signals("cibles").gaps == []
+    [gap] = [g for g in world.cards.reads.signals("cibles", gaps=True).gaps if g.over]
     assert (gap.card, gap.measure, gap.target) == (n, "cost", 2.0) and gap.value == 3.0

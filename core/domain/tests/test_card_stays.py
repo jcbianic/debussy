@@ -72,13 +72,13 @@ def move(w, n, to, when):
 
 def stays(w, now=NOW):
     w.at = now
-    return {s.state: s for s in w.cards.stays("stays").states}
+    return {s.state: s for s in w.cards.reads.stays("stays").states}
 
 
 def test_a_board_s_stays_list_every_state_that_is_not_an_end_in_the_board_s_order(world):
     world.define("stays", BOARD)
     world.at = NOW
-    got = world.cards.stays("stays")
+    got = world.cards.reads.stays("stays")
     assert [s.state for s in got.states] == ["framing", "build", "landing"]
     assert [s.label for s in got.states] == ["Cadrage", "Construction", "Atterrissage"]
     assert (got.board, got.board_name) == ("stays", "Séjours")
@@ -220,7 +220,7 @@ def test_a_state_renamed_or_removed_from_the_board_gives_no_row_and_breaks_nothi
     move(world, n, "build", at(10, 10))
     move(world, n, "landing", at(10, 11))
     world.outdate("stays", BOARD.replace('id = "build"', 'id = "make"').replace('label = "Construction"', 'label = "Faire"'))
-    got = world.cards.stays("stays")
+    got = world.cards.reads.stays("stays")
     assert [s.state for s in got.states] == ["framing", "make", "landing"]
     assert next(s for s in got.states if s.state == "make").entries == 0  # the old `build` has no row; the new one no entry
 
@@ -252,7 +252,7 @@ def test_a_target_with_no_entry_has_no_over(world):
 
 def test_an_unknown_board_is_not_found(world):
     with pytest.raises(DomainError) as e:
-        world.cards.stays("ghost")
+        world.cards.reads.stays("ghost")
     assert e.value.kind == "not_found"
 
 

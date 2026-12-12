@@ -132,7 +132,7 @@ def test_wire_reads_the_pull_requests_and_the_merges_with_the_gh_debussy_gh_name
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
     cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
     cards.pullables("p", "remises")
-    cards.releases("livre")
+    cards.reads.releases("livre")
     calls = asked.read_text().splitlines()
     assert any("pr list" in c and "--label" in c for c in calls)
     assert any("pr list" in c and "--state merged" in c for c in calls)

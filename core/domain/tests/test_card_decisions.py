@@ -738,7 +738,7 @@ def test_a_decision_carrying_comments_writes_them_then_the_decision_and_takes_th
     d = auto.cards.get(c)
     assert decided.taken.note == "À reprendre.\n- f.txt : « Le bandeau déborde. »"
     assert d.awaited == [] and [x.text for x in d.decisions][-1] == "Validation : Corriger"
-    assert c not in [x.card.id for x in auto.cards.awaiting().cards]
+    assert c not in [x.card.id for x in auto.cards.reads.awaiting().cards]
 
 
 @pytest.mark.proves("349:C3")

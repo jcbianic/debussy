@@ -183,7 +183,7 @@ def test_the_board_s_stats_give_each_type_its_medians_beside_its_targets(world):
         world.cards.set(str(n), Change.to_state(to))
     born(world, at(13), cost=40.0)  # under way: in no median
     world.at = at(14)
-    by = world.cards.stats("gaps").by_type
+    by = world.cards.reads.stats("gaps").by_type
     row = by[0]
     assert (row.type, row.label, row.cards) == ("work", "Travail", 3)
     assert (row.cost.median, row.cost.high) == (5.0, 2.0)  # successes and failures
@@ -195,7 +195,7 @@ def test_a_type_that_delivered_nothing_has_a_cost_median_and_no_lead_median(worl
     n = born(world, at(10), cost=3.0)
     world.at = at(10, 30)
     world.cards.set(str(n), Change.to_state("dropped"))
-    row = world.cards.stats("gaps").by_type[0]
+    row = world.cards.reads.stats("gaps").by_type[0]
     assert (row.cost.median, row.lead.median, row.lead.high) == (3.0, None, 3600)
 
 
@@ -205,14 +205,14 @@ def finish(w, n, when, to="done"):
 
 
 def figures(w, type="work"):
-    return next(r for r in w.cards.stats("gaps").by_type if r.type == type)
+    return next(r for r in w.cards.reads.stats("gaps").by_type if r.type == type)
 
 
 def test_every_type_is_listed_in_the_board_s_order_a_type_without_a_finished_card_draws_nothing(world):
     world.define("gaps", BOARD + TARGETS)
     born(world, at(10), type="plain")  # under way
     world.at = at(12)
-    by = world.cards.stats("gaps").by_type
+    by = world.cards.reads.stats("gaps").by_type
     assert [r.type for r in by] == ["work", "plain"]  # `plain` has no target
     for r in by:
         assert r.cards == 0
@@ -295,7 +295,7 @@ def test_a_figure_without_a_target_has_no_range_and_no_side(world):
 
 def test_a_board_without_targets_lists_its_types_all_the_same(world):
     world.define("gaps", BOARD)
-    assert [r.type for r in world.cards.stats("gaps").by_type] == ["work", "plain"]
+    assert [r.type for r in world.cards.reads.stats("gaps").by_type] == ["work", "plain"]
 
 
 def test_a_usual_range_changes_no_gap_and_leaves_the_pass_silent(world):

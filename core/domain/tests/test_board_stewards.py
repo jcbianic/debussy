@@ -222,9 +222,9 @@ def test_a_stage_steward_awaits_the_director_only_once_it_spoke_last_to_him(worl
 def test_what_a_steward_awaits_in_conversation_counts_for_no_card(world):
     c, lander = landed(world)
     end_run(world, lander)
-    before = world.cards.counts()
+    before = world.cards.reads.counts()
     world.sessions.tell(Tell(name="stage-veille-landing", text="Une page."), DIRECTOR)
     end_run(world, lander, "Reçu.")
     assert stage(world).awaits is True
-    assert world.cards.counts() == before and world.cards.awaiting().cards == []
+    assert world.cards.reads.counts() == before and world.cards.reads.awaiting().cards == []
     assert world.cards.get(c).activity.word != "asks"

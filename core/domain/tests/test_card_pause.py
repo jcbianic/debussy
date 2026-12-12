@@ -145,13 +145,13 @@ def test_a_paused_card_says_paused_even_when_it_awaits_the_director_and_leaves_h
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     aside.cards.deposit(str(c), "framing", [f])
-    assert [a.card.id for a in aside.cards.awaiting().cards] == [c]
+    assert [a.card.id for a in aside.cards.reads.awaiting().cards] == [c]
     aside.cards.set(str(c), Change.aside())
     a = activity(aside, c)
     assert (a.word, a.late, a.stalled) == ("paused", False, False)
-    assert aside.cards.awaiting().cards == [] and aside.cards.counts().awaiting == {}
+    assert aside.cards.reads.awaiting().cards == [] and aside.cards.reads.counts().awaiting == {}
     aside.cards.set(str(c), Change.aside(on=False))
-    assert [a.card.id for a in aside.cards.awaiting().cards] == [c]
+    assert [a.card.id for a in aside.cards.reads.awaiting().cards] == [c]
 
 
 def test_a_paused_card_is_neither_stalled_nor_late_however_long(aside):
@@ -259,7 +259,7 @@ def test_a_card_resumed_under_a_board_or_a_state_still_paused_stays_in_line_for_
     if level == "board":
         aside.boards.set_pause("pause", SetPause(paused=True))
     aside.cards.set(str(c), Change.aside(on=False))
-    [w] = aside.cards.waiting("pause").cards
+    [w] = aside.cards.reads.waiting("pause").cards
     assert (w.card, w.reason) == (c, "paused")
     assert activity(aside, c).word in ("queued", "unstarted")
     if level == "board":  # a state's pause is a message, not a barrier (ADR 0037): only the board's holds the start

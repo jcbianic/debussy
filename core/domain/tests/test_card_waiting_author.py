@@ -48,7 +48,7 @@ def test_the_question_of_a_stage_steward_says_who_asked_and_what_in_full(world):
     (ask,) = placed(world, card).waiting
     assert (ask.id, ask.actor, ask.text) == (line.id, lander.ref, LONG)
     assert ask.actor_name == line.actor_name and ask.actor_name
-    (listed,) = world.cards.awaiting("qu").cards
+    (listed,) = world.cards.reads.awaiting("qu").cards
     assert listed.waiting == [ask]
 
 

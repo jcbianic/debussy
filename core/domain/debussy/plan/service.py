@@ -164,7 +164,7 @@ class Plan:
         if self._cards is None or self._boards is None:
             raise not_found("NOT_FOUND", "pas de board où armer")
         i, blockers = self._free(key)
-        line = next((b for b in self._cards.lines().boards if b.board == i.board), None)
+        line = next((b for b in self._cards.reads.lines().boards if b.board == i.board), None)
         if line is None:
             raise not_found("NOT_FOUND", f"pas de board {i.board!r}")
         if line.problem:
@@ -386,7 +386,7 @@ class Plan:
         alive = [i for i in alive if i.feature not in gone]
 
         boards = (
-            [(b.board, b.board_name) for b in self._cards.lines().boards] if self._cards is not None and cut.rows == "board" else []
+            [(b.board, b.board_name) for b in self._cards.reads.lines().boards] if self._cards is not None and cut.rows == "board" else []
         )  # the ledger alone
         row = _row_of(cut.rows, boards)
         whole = cut.rows == "none" and scope is None  # the features are tiles themselves

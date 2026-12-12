@@ -80,14 +80,14 @@ def pull(n: int, repo="acme/app") -> str:
 
 def test_a_card_is_in_the_first_release_that_holds_the_merge_commit_of_its_pull_request(livre):
     a, b = delivered(livre, pull(2)), delivered(livre, pull(3))
-    found = livre.cards.releases("livre")
+    found = livre.cards.reads.releases("livre")
     assert found.answered and found.tags == ["v1", "v2"]
     assert (found.cards[a], found.cards[b]) == ("v1", "v2")
 
 
 def test_a_card_with_two_pull_requests_takes_the_latest_release(livre):
     a = delivered(livre, pull(2), pull(3))
-    assert livre.cards.releases("livre").cards[a] == "v2"
+    assert livre.cards.reads.releases("livre").cards[a] == "v2"
 
 
 def test_a_merge_in_no_tag_is_not_yet_published_and_a_card_with_no_merged_pull_request_has_no_release(livre):
@@ -97,17 +97,17 @@ def test_a_merge_in_no_tag_is_not_yet_published_and_a_card_with_no_merged_pull_r
         delivered(livre, pull(2, "acme/other")),
         delivered(livre, pull(99)),
     )
-    found = livre.cards.releases("livre").cards
+    found = livre.cards.reads.releases("livre").cards
     assert (found[unpublished], found[none], found[other], found[unmerged]) == ("unreleased", "", "", "")
 
 
 def test_a_github_that_does_not_answer_leaves_the_view_whole_and_says_so(livre):
     a = delivered(livre, pull(2))
     livre.github_down = "pas connecté"
-    found = livre.cards.releases("livre")
+    found = livre.cards.reads.releases("livre")
     assert (found.answered, found.tags, found.cards[a]) == (False, [], "")
 
 
 def test_a_card_that_is_not_delivered_is_not_placed(livre):
     a = delivered(livre, pull(2), state="build")
-    assert a not in livre.cards.releases("livre").cards
+    assert a not in livre.cards.reads.releases("livre").cards

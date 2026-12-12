@@ -65,7 +65,7 @@ def put_to_the_director(w, id: int, tmp_path, by: Caller) -> None:
 
 
 def awaiting(w, caller: Caller) -> list[int]:
-    return sorted(a.card.id for a in w.cards.awaiting(caller=caller).cards)
+    return sorted(a.card.id for a in w.cards.reads.awaiting(caller=caller).cards)
 
 
 # ---- its birth
@@ -149,14 +149,14 @@ def test_the_session_of_a_card_sees_every_card_wait(three):
 
 
 def test_the_counts_and_the_lines_follow_the_caller(three):
-    assert three.cards.counts(BOB).awaiting == {"act": 2}
-    assert three.cards.counts().awaiting == {"act": 3}
-    assert [b.awaiting for b in three.cards.lines(BOB).boards] == [2]
-    assert [b.awaiting for b in three.cards.lines().boards] == [3]
+    assert three.cards.reads.counts(BOB).awaiting == {"act": 2}
+    assert three.cards.reads.counts().awaiting == {"act": 3}
+    assert [b.awaiting for b in three.cards.reads.lines(BOB).boards] == [2]
+    assert [b.awaiting for b in three.cards.reads.lines().boards] == [3]
 
 
 def test_the_tally_counts_the_cards_that_are_listed(three):
-    got = three.cards.awaiting(caller=BOB)
+    got = three.cards.reads.awaiting(caller=BOB)
     assert got.boards["act"].total == len(got.cards) == 2
 
 

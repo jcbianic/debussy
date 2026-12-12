@@ -23,6 +23,7 @@ from typing import Any, Protocol
 from debussy.agent import Assignments, AssignmentView
 from debussy.artifact import Artifact, Artifacts
 from debussy.card import journal as j
+from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import timeline as tl
 from debussy.card.board import Board as Boards
@@ -57,7 +58,7 @@ from debussy.kernel.caller import Caller, is_director, shown
 from debussy.kernel.clock import seconds
 from debussy.kernel.errors import DomainError
 from debussy.kernel.text import clipped_title
-from debussy.session import Sessions
+from debussy.session import Sessions, SessionView, TreeNode
 
 
 @dataclass(frozen=True)
@@ -146,6 +147,29 @@ def _for_the_director(asked: Sequence[WaitingView]) -> list[WaitingView]:
     return [w for w in asked if w.answerable]
 
 
+@dataclass(frozen=True)
+class _Reach:
+    """What works for a card: what each cost (`spends`), the sessions that hold the work (a tree each), and the owners they have (the
+    card, then each assignment of it and of its delegations)."""
+
+    spends: list[d.Spend]
+    sessions: list[SessionView]
+    owners: list[str]
+    direct: list[SessionView]  # the sessions given to the card by hand
+    assigned: list[tuple[int, AssignmentView, list[SessionView]]]  # each assignment, its depth and its sessions
+    own: _OwnWork  # what the card has through its own assignments (depth 0)
+
+
+class _OwnWork(Protocol):
+    """What a card has through its own assignments, as `Assignments.owned_by` reads it."""
+
+    sessions: list[SessionView]
+
+    def assignment(self, role: str = "", *, name: str = "") -> AssignmentView | None: ...
+
+    def current(self, role: str = "", *, name: str = "") -> SessionView | None: ...
+
+
 class Reading:
     def __init__(
         self,
@@ -163,12 +187,13 @@ class Reading:
         clock: Callable[[], str],
         jobs: Callable[[], Sequence[Job]],
         ended_shown: int,
+        history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),
     ):
         """`ended_shown`: the cards of each end state a board's page draws (`Cards.ENDED_SHOWN`); the rest, as `Cards` is given it."""
         self._store, self._lock, self._journals, self._artifacts = store, lock, journals, artifacts
         self._sessions, self._agents, self._boards, self._pass = sessions, agents, boards, pass_
         self._cycle_for, self._post_of, self._clock, self._jobs_of = cycle_for, post_of, clock, jobs
-        self._ended_shown = ended_shown
+        self._ended_shown, self._history = ended_shown, history
 
     def activity(
         self,
@@ -831,3 +856,61 @@ class Reading:
     def held(self, card: int) -> dict[int, Artifact]:
         """What a card's deposits hold: their rows in the module Artefact's table, by place (ADR 0060). The lock held."""
         return self._artifacts.of(f"card:{card}")
+
+    def final_measures(self, board: str, but: int = 0, suite: str | None = None) -> builtins.list[tuple[CardEntry, Entry]]:
+        """The cards of the board (not `but`) that ended in success and have a measure, the last to end first, no more than the window of
+        the hot spots, each with the line of its last measure: its final one. With a `suite`, only those taken by it (a line with none
+        is in no suite), chosen before the window so that a rare suite is not starved by the other."""
+        if not board:
+            return []
+        outcome = self._cycle_for(board).cards.outcome
+        ended = [x for x in self._store.listed(board=board, archived=None) if x.id != but and outcome(x.state) == "success"]
+        ended.sort(key=lambda x: (x.state_at, x.id), reverse=True)
+        found = self._journals.last([d.owner(x.id) for x in ended], ["measured"])
+        return [(x, found[o]) for x in ended if (o := d.owner(x.id)) in found and (suite is None or found[o].data.get("suite") == suite)][
+            : ms.WINDOW
+        ]
+
+    def live_gaps(self, cards: Sequence[CardEntry], cycles: Cycles) -> builtins.list[tuple[CardEntry, tuple[Gap, ...]]]:
+        """The gaps of live cards of one board, read at one instant for the pass (`Pass.targets`): their costs in one read, a card's
+        journal only when its stay is over its target."""
+        costs, now = self.costs(cards), self._clock()
+        return [(c, self.figures(c, cycles, costs[c.id], now)) for c in cards]
+
+    def reach(self, card: int) -> _Reach:
+        """Everything that works for a card, from the ledger alone: the sessions given to it by hand, its assignments (depth 0) and the
+        delegations below them (depth 1, 2…, each owned by an assignment of the level above), each with its sessions and their cost."""
+        owner = f"card:{card}"
+        with self._lock:
+            direct = self._sessions.find(owner=owner, archived=None)
+        reached = self._agents.reach([owner], MAX_DELEGATION_DEPTH)[owner].assignments  # the structure: depth, order
+        parents = [owner, *dict.fromkeys(r.key for r in reached)]  # whose assignments and sessions are read, in full, at once
+        owned = self._agents.owned_by(parents)
+        spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
+        sessions, owners, assigned = [*direct], [owner], []
+        sessions += owned[owner].sessions
+        for r in reached:
+            above = owned[r.parent or owner]
+            view = next(a for a in above.assignments if a.key == r.key)
+            mine = [s for s in above.sessions if s.owner == r.key]
+            spends.append(d.Spend(r.depth, r.role, sum(s.tree_cost_usd for s in mine)))
+            if r.depth:
+                sessions += mine
+            owners.append(r.key)
+            assigned.append((r.depth, view, mine))
+        return _Reach(spends, sessions, owners, direct, assigned, owned[owner])
+
+    def work(self, owned: Sequence[SessionView]) -> tuple[builtins.list[TreeNode], Sequence[Job]]:
+        """What the sessions `owned` did: their trees' sessions (with their runs) and the jobs those asked of the queue, live and ended.
+        The one way the timeline and the drain read the work, the lock released."""
+        nodes = [x for s in owned for x in self._sessions.tree(s.id).sessions]
+        return nodes, self._history([x.id for x in nodes])
+
+    @staticmethod
+    def runs(nodes: Sequence[TreeNode], labels: Mapping[str, str]) -> builtins.list[tl.Run]:
+        """The runs of `nodes` as the timeline reads them, each session by `labels` (its own name when none is given)."""
+        runs: dict[tuple[str, int], tl.Run] = {}
+        for x in nodes:
+            for r in x.runs:
+                runs[(x.id, r.n)] = tl.Run(x.id, labels.get(x.id, x.name), r.n, r.status, r.started_at, r.ended_at, r.cost_usd)
+        return builtins.list(runs.values())
