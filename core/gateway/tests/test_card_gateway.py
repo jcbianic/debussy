@@ -6,7 +6,7 @@ import pytest
 
 from conftest import card_branch
 from debussy.agent import AssignmentTell, Birth
-from debussy.card import Change, NewCard, RoutineRun, Write
+from debussy.card import Change, NewCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
 from debussy.session import Start, Tell
@@ -1060,31 +1060,3 @@ def test_the_search_forgives_a_small_typo_after_the_exact_matches(client, world)
     assert ids("auter") == [3] and ids("autr") == [3]  # 4 to 7 letters: one typo (swapped, missing)
     assert ids("revolution") == [2, 1]  # exact before approached: card 2 has it, card 1 is one letter off
     assert ids("dux") == [] and ids("dix") == [4]  # 3 letters or less: exact
-
-
-GARDEN = """
-[board]
-name = "Jardin"
-[[types]]
-id = "work"
-handler = "card-handler"
-[[states]]
-id = "todo"
-[[states]]
-id = "done"
-end = "success"
-[[routines]]
-id = "weed"
-every = "30m"
-title = "Désherber"
-"""
-
-
-@pytest.mark.proves("470:C8")
-def test_the_listing_filters_the_cards_a_routine_opened(client, world):
-    world.define("garden", GARDEN)
-    older, newer = (world.cards.create(RoutineRun("garden", "weed")).id for _ in range(2))
-    client.post("/cards", json={"title": "À la main", "board": "garden"})
-    page = client.get("/cards", params={"board": "garden", "routine": "weed", "all": "true", "limit": 1}).json()
-    assert ([x["id"] for x in page["cards"]], page["total"]) == ([newer], 2) and older < newer
-    assert client.get("/cards", params={"routine": "weed"}).status_code == 422

@@ -40,6 +40,7 @@ test("a routine whose card is still at work says so, with a link to it and no pi
   assert.equal(text(find, "[data-test=board-routine-next]"), "Sa carte n° 468 travaille encore");
   assert.equal(find("[data-test=board-routine-next] a")!.getAttribute("href"), "/cards/468");
   assert.equal(find("[data-test=board-routine-held]"), null);
+  assert.equal(find("[data-test=board-routine-last]"), null); // its card is already named by the line
 });
 
 test("a routine that never opened a card, and is switched off, says so, asks nothing, alerts, and offers to switch it on", async () => {
