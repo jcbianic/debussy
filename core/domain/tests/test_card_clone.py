@@ -405,7 +405,7 @@ def test_a_pull_request_on_the_branch_makes_it_armable_and_a_fork_s_does_not(sit
     by = {b.name: b for b in t.off}
     assert (by["with-pr"].armable.number, by["with-pr"].armable.url, by["with-pr"].armable.ref) == (7, f"{base}7", "acme/app#7")
     assert by["with-pr"].armable.refusal == "" and by["forked"].armable is None and by["bare"].armable is None
-    assert [b.name for b in t.off][0] == "with-pr"  # a pull request first, then the newest
+    assert t.off[0].name == "with-pr"  # a pull request first, then the newest
     assert t.pulls_why == ""
 
 
