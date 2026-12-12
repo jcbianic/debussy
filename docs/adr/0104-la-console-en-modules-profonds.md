@@ -4,7 +4,7 @@
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
 couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
 deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée ; D1 amendé par la carte 459 (2026-12-11) : `AppPage` gagne `focus`, le mode
-d'une page. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
 (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
@@ -149,6 +149,21 @@ L'interface de départ est celle qu'on mesure aujourd'hui :
 Ensuite, une interface ne fait que rétrécir, ou grandit par décision : c'est la règle d'`INTERFACE` côté Python, et c'est son mot
 (« surface » est déjà pris : la surface d'écriture, ADR 0081).
 
+*Amendement de la carte 476 (2026-12-12) : une couche peut offrir une lecture.* L'interface d'une couche peut lister un composable à
+effets quand ce qu'il lit se dessine hors de la zone de ses régions, dans la page d'une autre couche. Il prend des identifiants et rend
+une valeur prête à dessiner. La route, la clé, la période et le moment de la lecture restent cachés, et la route n'est relayée que par la
+couche de sa brique. Une région n'y suffirait pas, faute de zone à occuper ; relayer la route dans la couche qui dessine ferait fuir la
+brique hors de sa couche.
+
+- **Premier cas : `useCardCloneAlert(board)`**, le point de l'onglet Clone que dessine l'en-tête de la page d'un board. Il rend la phrase
+  que dit le point, ou rien. Il lit une fois dans le navigateur, après le montage, jamais sur le serveur : git peut prendre des secondes,
+  et le serveur ne dessine pas de point. Les lectures de la région du clone le tiennent ensuite à jour, et si l'une d'elles a déjà lu, il
+  ne lit pas. L'interface de la couche card passe ainsi de 7 à 8 noms.
+- **Ce qui le tient** : `lint/interface.test.mjs` pour le compte ; la revue pour la condition, une lecture qui se dessine dans la page
+  d'une autre couche.
+- **Une dette, hors de cette carte** : `useBoardsApi` (couche board) relaie la route `quality` de la carte
+  (`/api/cards/board/{id}/quality`).
+
 **D3. La région est le module profond d'une zone de page.** Elle se compose d'un composant `components/<brique>/<Nom>Region.vue` et de
 son composable `use<Brique><Nom>`. L'ADR 0014 D6 devient : *seules une page et une région appellent un composable à
 effets ; une région n'appelle que ceux de sa couche et de la coque*.
@@ -269,6 +284,7 @@ troisième apparaît, ce sera l'option de trop.
 |---|---|
 | Une couche n'emploie d'une autre que son interface | `debussy/layer-calls`, sur les cartes de Nuxt |
 | Une interface ne grandit que par décision | `lint/interface.test.mjs` (comptes épinglés) |
+| Une couche n'offre une lecture que pour la page d'une autre couche | la revue |
 | Une couche d'extension n'emploie de la coque que sa part offerte | `debussy/layer-calls` (mode extension) |
 | La part offerte ne change que par décision | `lint/interface.test.mjs`, `test/nuxt/shell-interface.contract.ts` |
 | Seules les pages et les régions ont des effets ; une région ne sort pas de sa couche | `debussy/components-present`, `debussy/region-layer` |
