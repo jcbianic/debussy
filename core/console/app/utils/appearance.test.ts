@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
+/** The face of the prose a page reads in (`--sk-font-read`): global, a style does not choose it. */
+const READ_FONT = "Source Serif 4";
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
 /** The tokens a block of a CSS file declares, its comments aside. */
@@ -513,7 +515,15 @@ test("a value the console does not know, of another type or out of its bounds, i
 
 test("the families a style may name are those the console declares (nuxt.config.ts), as the domain's FONTS", () => {
   const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
-  assert.deepEqual([...FONTS], [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name));
+  const declared = [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name);
+  assert.deepEqual([...FONTS], declared.filter((name) => name !== READ_FONT));
+});
+
+test("the reading face is declared by the console, and named by a global token no style may set", () => {
+  const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
+  const read = css("theme/base.css").match(/:root\s*\{[^}]*--sk-font-read:\s*"([^"]+)"/)?.[1];
+  assert.equal(read, READ_FONT);
+  assert.match(config, new RegExp(`\\{ name: "${READ_FONT}", provider: "google", global: true, weights: \\[400, 600\\], styles: \\["normal", "italic"\\] \\}`));
 });
 
 test("the grain a style may lay is a token of the theme", () => {
