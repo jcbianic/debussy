@@ -145,6 +145,7 @@ class Run:
     )
     resumed: bool | None = None  # whether it was a `send` (True) or a `launch` (False); None before V21
     token_hash: str | None = None  # the SHA-256 of the token the run was given (V23); None for a run of before it. The token is never kept
+    sleep_cut: bool = False  # whether the machine's sleep cut it (V27, `sleep_cut`), decided once when it settled; False for a run of before
 
     @property
     def live(self) -> bool:

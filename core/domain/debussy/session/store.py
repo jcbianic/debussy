@@ -342,6 +342,12 @@ SCHEMA_V26 = """
     ALTER TABLE runs ADD COLUMN tools INTEGER;
 """
 
+# 133. runs.sleep_cut: 1 when the run's end was the machine's sleep (`model.sleep_cut`, decided once at its settle), 0 for any other, and for
+# the runs of before it (no catch-up: they stay failures). The quota's cut reads on the run alone; the sleep's does not, so it is kept.
+SCHEMA_V27 = """
+    ALTER TABLE runs ADD COLUMN sleep_cut INTEGER NOT NULL DEFAULT 0;
+"""
+
 # How a dataclass of the brick lies in its table: each field is the column of its name, but for these (renamed), and a party (an
 # `Owner`, a `Caller`) is two columns, `<column>_kind` and `<column>_ref`. `_row` writes a row from it, `_load` reads it back.
 _COLUMN = {"session": "session_id", "run": "run_id", "requested_by": "by", "by": "sender"}
