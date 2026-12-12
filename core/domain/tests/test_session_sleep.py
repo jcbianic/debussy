@@ -132,7 +132,7 @@ def test_a_sleep_cut_recorded_before_the_column_stays_a_failure(w):
 
 
 def run_of(result: str, *, status="failed", exit_code=1, missing="", flagged=False, n=1) -> Run:
-    return Run("r", "s", n, status, T0, result=result, exit_code=exit_code, missing=missing, sleep_cut=flagged)  # type: ignore[arg-type]
+    return Run("r", "s", n, status, T0, result=result, exit_code=exit_code, missing=missing, sleep_cut=flagged)
 
 
 def test_cut_says_why_a_run_is_a_wait():
