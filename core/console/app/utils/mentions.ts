@@ -21,6 +21,24 @@ export function mentionAt(text: string, caret: number): { trigger: MentionTrigge
   return { trigger: found[2] as MentionTrigger, query, start: caret - query.length - 1 };
 }
 
+/** Where a composer's list goes: above its card, `gap` away, when it fits there or there is more room above; else below. Held in the
+ *  window by `margin`; it scrolls alone past `maxHeight`; no wider than the card less 16. Exactly one of `top` / `bottom` is given. */
+export function mentionsPlace(
+  card: { left: number; top: number; bottom: number; width: number },
+  list: { width: number; height: number },
+  win: { width: number; height: number }, gap = 4, margin = 8,
+): { left: number; top?: number; bottom?: number; maxHeight: number; maxWidth: number } {
+  const above = card.top - gap - margin;
+  const below = win.height - card.bottom - gap - margin;
+  const up = list.height <= above || above >= below;
+  return {
+    left: Math.max(margin, Math.min(card.left + 8, win.width - margin - list.width)),
+    ...(up ? { bottom: win.height - card.top + gap } : { top: card.bottom + gap }),
+    maxHeight: Math.max(0, up ? above : below),
+    maxWidth: Math.max(0, card.width - 16),
+  };
+}
+
 /** The text with the sign and its query (from `start` to `caret`) replaced by `insert` and a space, and where the caret goes. */
 export function mentioned(text: string, start: number, caret: number, insert: string): { text: string; caret: number } {
   const after = text.slice(caret);
