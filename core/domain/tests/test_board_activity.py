@@ -75,7 +75,7 @@ RESTING = Works(handled=True, handler_status="idle", started_at=RAN[0])  # a han
 
 def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW) -> Doing:
     cards = rules.cards
-    return cards.doing(facts, cards.awaited(facts), cards.reads.waiting(facts), works, at=AT, entered=ENTERED, now=now)
+    return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now)
 
 
 # ---- the word
@@ -154,7 +154,7 @@ def test_the_board_s_order_puts_a_failed_handler_against_asks_as_against_awaits(
 
 def asking(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str = NOW, opened=(3,)) -> Doing:
     cards = rules.cards
-    return cards.doing(facts, cards.awaited(facts), cards.reads.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
+    return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now, opened=opened)
 
 
 @pytest.mark.parametrize(
@@ -357,14 +357,14 @@ def test_a_card_whose_decision_is_green_waits_for_its_handler_to_deposit_what_th
     cards = _rules(world, SHIPPING).cards
     # the demo was deposited (3) and « Validation » taken green after it (5): only the pull request lacks
     f = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={"validation": ("ok", 5)})
-    d = cards.doing(f, cards.awaited(f), cards.reads.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
+    d = cards.doing(f, cards.awaited(f), cards.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
     assert (d.word, d.waits_for, d.waits_on) == ("idle", "handler", "déposer « La PR »")
 
 
 def test_a_card_that_lacks_a_decision_does_not_wait_for_its_handler(world):
     cards = _rules(world, SHIPPING).cards
     f = Facts(state="validation", type="work", deposits={"demo": 3})  # nothing taken yet: it awaits the Director
-    d = cards.doing(f, cards.awaited(f), cards.reads.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
+    d = cards.doing(f, cards.awaited(f), cards.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
     assert (d.word, d.waits_for) == ("awaits", "director")
 
 
@@ -418,7 +418,7 @@ OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={
 )
 def test_a_wait_outside_the_run_makes_the_card_running_or_queued_and_never_stalled(world, works, facts, expected):
     cards = _rules(world, (SHIPPING if facts is OWING else DOING) + WATCH).cards
-    d = cards.doing(facts, cards.awaited(facts), cards.reads.waiting(facts), works, at=AT, entered=ENTERED, now=HOUR)
+    d = cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=HOUR)
     assert (d.word, d.waits_for, d.waits_on, d.since, d.stalled) == expected
 
 
@@ -460,7 +460,7 @@ STALE = "redéposer « Le cadrage » (antérieur aux réponses)"
 def _chain(world):
     cards = _rules(world, CHAIN).cards
     return cards, lambda f, works=RESTING, **kw: cards.doing(
-        f, cards.awaited(f), cards.reads.waiting(f), works, at=AT, entered=ENTERED, now=NOW, **kw
+        f, cards.awaited(f), cards.waiting(f), works, at=AT, entered=ENTERED, now=NOW, **kw
     )
 
 
