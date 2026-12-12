@@ -256,10 +256,10 @@ cd core && uv run debussy test
 
 It runs Debussy's own steps in order and stops at the first failure (`default_steps`, `core/cli/debussy_cli/checkout.py`): ruff,
 lint-imports, mypy and pytest in `core/`, then the console's lint, tests, typecheck and e2e in `core/console/`. Run one alone while you
-work. `uv run debussy test --fast` is the fast track, under a minute: no `@pytest.mark.slow` test, no coverage floor, no
+work. `uv run debussy test --fast` is the fast track, under 3 minutes on the CI, in two lanes: no `@pytest.mark.slow` test, no coverage floor, no
 e2e. From a checkout it runs on a temporary runtime of its own and measures nothing.
 
-- A test that waits on real time (a timeout, a kill, a whole pytest run) is marked `@pytest.mark.slow`.
+- A test that waits on real time (a timeout, a kill, a whole pytest run) or times what it asserts (a cost in µs) is marked `@pytest.mark.slow`.
 - On a fresh clone or after a `nuxt prepare`, run `pnpm typecheck` before `pnpm lint`: `.nuxt/` is stale until then.
 - `pnpm e2e` needs `uv sync` and `pnpm install`, and runs `debussy start` of the checkout `DEBUSSY_HOME` names: in a session of an
   instance, set it to the worktree under test.

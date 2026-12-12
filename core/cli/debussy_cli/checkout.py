@@ -26,7 +26,7 @@
                      named numbers (`Step.report`: Debussy's own last step does, a board's step that declares `report` too): its file is erased before the steps, its text goes to the
                      measure as it is, and a failing report step is said and fails nothing. Each step is timed (a light one here, a heavy one from its job's start
                      to its end, the wait in line left out) and the durations go to the measure beside the report's numbers.
-                     `--fast` runs the fast track, Debussy's own under a minute: pytest without its slow tests (`-m 'not slow'`) nor its
+                     `--fast` runs the fast track, Debussy's own, under 3 minutes on the CI, in two lanes: pytest without its slow tests (`-m 'not slow'`) nor its
                      coverage floor, the console's typecheck, no end-to-end run, and a light report without coverage nor console complexity,
                      the tests it counts leaving out the slow ones and the e2e; it measures all the same; a board's own steps have no fast
                      track, `--fast` runs them all and says so. `--lane python|console` runs one lane of the track (the CI's: one runner each) and measures nothing.
@@ -246,7 +246,9 @@ def run_tests(
     list_steps: Annotated[bool, typer.Option("--list", help="Say what would run, light or heavy, and run nothing.")] = False,
     fast: Annotated[
         bool,
-        typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage nor e2e; it measures."),
+        typer.Option(
+            "--fast", help="Debussy's fast track, under 3 minutes on the CI, in two lanes: no slow test, coverage nor e2e; it measures."
+        ),
     ] = False,
     lane: Annotated[
         str | None,
@@ -263,7 +265,7 @@ def run_tests(
 ) -> None:
     """Run the steps to pass before pushing, in this repository's tree: the board's (`[\\[test]]`), else Debussy's own. A light step runs
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
-    fast track: the checks under a minute, the full suite left for later; it measures, without coverage. `--lane python|console`: one lane of the track (the CI's), nothing measured. For a long suite (a tool call has a time
+    fast track: the checks under 3 minutes on the CI, in two lanes, the full suite left for later; it measures, without coverage. `--lane python|console`: one lane of the track (the CI's), nothing measured. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
     settings = wiring.settings()
     if kernel_settings.checkout() is None or settings.instance is not None:  # installed, or the checkout an instance runs (`init --dev`)
