@@ -1,0 +1,226 @@
+"""A pull request merged from the card by the Director (card 471, ADR 0099 amended): the recipe a link cites runs in the bench of the card, the
+journal says it began and how it ended as the forge says it, and the handler is woken when the pull request is merged. Through `Cards`; the
+recipes are real short commands and GitHub is the world's, which flips when a command touches its marker."""
+
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from debussy.card import NewCard
+from debussy.card import model as d
+from debussy.git import Pull
+from debussy.journal import Entry
+from debussy.kernel.caller import DIRECTOR, Caller, director
+from debussy.kernel.errors import DomainError
+
+URL = "https://github.com/acme/app/pull/18"
+OTHER = "https://github.com/acme/elsewhere/pull/3"
+HANDLER = Caller("session", "id-0001")
+
+BOARD = """
+[board]
+name = "Fusion"
+
+[[recipes]]
+id = "fusion"
+label = "Fusion"
+run = '''sh -c "{command}"'''
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
+recipe = "fusion"
+
+[[types.artifacts]]
+id = "plain"
+label = "Sans recette"
+form = "link"
+
+[[states]]
+id = "framing"
+
+[[repositories]]
+id = "app"
+repository = "acme/app"
+default = true
+"""
+
+
+class Forge(dict):
+    """The pull requests GitHub knows: the merge happens (the address is read merged) once a command has touched `marker`."""
+
+    def __init__(self, marker: Path):
+        super().__init__()
+        self.marker = marker
+
+    def get(self, url, default=None):
+        found = super().get(url, default)
+        return Pull("merged", found.title, found.head, found.base) if found and self.marker.exists() else found
+
+
+def pr(**kw):
+    return Pull(**{"state": "open", "title": "Reprendre le tableau", "head": "card-1", "base": "main", **kw})
+
+
+def deposit(world, c, type, url):
+    return world.cards.deposit(c, type, caller=HANDLER, url=url)[0].id
+
+
+def made(world, tmp_path, command="exit 0", type="pr", url=URL):
+    """A card with a pull request deposited, its handler at rest (nothing works on it), and the recipe `command` (`MARK` is the marker)."""
+    marker = tmp_path / "benches" / "1" / "merged"  # the command runs in the bench of the card 1: it touches `merged` there
+    world.with_benches(tmp_path / "sites", tmp_path / "benches")
+    world.on_pulls = Forge(marker)
+    world.on_pulls[URL] = pr()
+    world.on_pulls[OTHER] = pr()
+    world.define("fusion", BOARD.replace("{command}", command.replace("MARK", "merged")))
+    c = str(world.cards.create(NewCard(title="Une carte", board="fusion")).id)
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    return c, deposit(world, c, type, url)
+
+
+def refused_with(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind.name, e.value.code
+
+
+def lines(w, c):
+    return [x for x in w.cards._journals.of(d.owner(int(c))) if x.kind == "merge"]
+
+
+def told(w):
+    return [m.body for m in w.sessions.get("card-1").messages]
+
+
+# ---- the pure rules
+
+
+def test_the_command_takes_its_four_variables_even_inside_a_word():
+    assert d.merge_argv(("gh", "pr", "merge", "{url}", "--body=#{number} {repository} {card}"), URL, 18, "acme/app", 471) == [
+        "gh", "pr", "merge", URL, "--body=#18 acme/app 471",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("code", "timed_out", "forge", "outcome"),
+    [(0, False, "merged", "merged"), (1, False, "merged", "merged"), (None, True, "merged", "merged"), (None, True, "open", "timeout"),
+     (1, False, "open", "failed"), (0, False, "open", "unmerged")],
+)  # fmt: skip
+def test_the_outcome_is_what_the_forge_says_before_the_code(code, timed_out, forge, outcome):
+    assert d.merge_outcome(code, timed_out, forge) == outcome
+
+
+# ---- the gesture
+
+
+@pytest.mark.proves("471:C4")
+def test_a_merge_writes_two_lines_by_the_director_and_wakes_the_handler(world, tmp_path):
+    c, a = made(world, tmp_path, "touch MARK; echo merged ok")
+    run = world.cards.merges.merge(c, a, director("jc"))
+    begin, end = lines(world, c)
+    assert (run.outcome, run.code, run.number, run.state) == ("merged", 0, 18, "merged")
+    assert (begin.actor, end.actor) == (director("jc"), director("jc")) and "18" in begin.text and "18" in end.text
+    [message] = told(world)[-1:]
+    assert "PR #18" in message and "director:jc" in message and f"debussy card show --id {c}" in message
+
+
+@pytest.mark.proves("471:C5")
+def test_a_failed_command_leaves_its_code_and_its_output_and_the_handler_asleep(world, tmp_path):
+    c, a = made(world, tmp_path, "echo conflict >&2; exit 3")
+    before = told(world)
+    run = world.cards.merges.merge(c, a, DIRECTOR)
+    end = lines(world, c)[-1]
+    assert (run.outcome, run.code, run.state) == ("failed", 3, "failed") and "conflict" in run.tail
+    assert end.data["outcome"] == "failed" and end.data["code"] == "3" and "conflict" in end.data["tail"]
+    assert told(world) == before
+
+
+def test_a_command_that_failed_but_merged_on_the_forge_is_a_success(world, tmp_path):
+    c, a = made(world, tmp_path, "touch MARK; exit 1")
+    assert world.cards.merges.merge(c, a, DIRECTOR).outcome == "merged"
+
+
+def test_a_command_that_succeeds_on_a_pull_request_still_open_is_not_merged(world, tmp_path):
+    c, a = made(world, tmp_path, "exit 0")
+    run = world.cards.merges.merge(c, a, DIRECTOR)
+    assert (run.outcome, run.state) == ("unmerged", "failed")
+
+
+@pytest.mark.proves("471:C7")
+def test_an_agent_at_work_on_the_card_blocks_the_merge(world, tmp_path):
+    c, a = made(world, tmp_path)
+    world.cards.tell(c, "Reprends.")  # its handler works again
+    assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "WORKING")
+    assert lines(world, c) == []
+
+
+@pytest.mark.proves("471:C8")
+def test_a_session_is_refused_and_so_is_a_pull_request_that_is_no_deposit_of_the_board_or_already_merged(world, tmp_path):
+    c, a = made(world, tmp_path)
+    assert refused_with(lambda: world.cards.merges.merge(c, a, HANDLER)) == ("REFUSED", "DIRECTOR_ONLY")
+    elsewhere = deposit(world, c, "pr", OTHER)
+    assert refused_with(lambda: world.cards.merges.merge(c, elsewhere, DIRECTOR))[1] == "PR"
+    assert refused_with(lambda: world.cards.merges.merge(c, 999, DIRECTOR))[1] == "PR"
+    marker = tmp_path / "benches" / "1"
+    marker.mkdir(parents=True, exist_ok=True)
+    (marker / "merged").write_text("")
+    assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "MERGED")
+
+
+@pytest.mark.proves("471:C8")
+def test_a_type_that_cites_no_recipe_is_refused(world, tmp_path):
+    c, a = made(world, tmp_path, type="plain")
+    assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "RECIPE")
+
+
+@pytest.mark.proves("471:C8")
+def test_a_closed_pull_request_is_refused(world, tmp_path):
+    c, a = made(world, tmp_path)
+    world.on_pulls[URL] = pr(state="closed")
+    assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "CLOSED")
+
+
+@pytest.mark.slow
+@pytest.mark.proves("471:C6")
+def test_a_command_past_its_delay_is_ended_and_the_pull_request_read_again(world, tmp_path, monkeypatch):
+    c, a = made(world, tmp_path, "sleep 5")
+    monkeypatch.setattr(d, "MERGE_WITHIN", 0.5)
+    run = world.cards.merges.merge(c, a, DIRECTOR)
+    assert (run.outcome, run.state) == ("timeout", "failed") and lines(world, c)[-1].data["outcome"] == "timeout"
+
+
+@pytest.mark.slow
+@pytest.mark.proves("471:C9")
+def test_while_it_runs_the_state_is_running_and_a_second_launch_is_refused(world, tmp_path):
+    c, a = made(world, tmp_path, "sleep 1.5")
+    done = []
+    t = threading.Thread(target=lambda: done.append(world.cards.merges.merge(c, a, DIRECTOR)))
+    t.start()
+    try:
+        deadline = time.monotonic() + 5
+        while len(lines(world, c)) < 1 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert d.merge_state(world.cards._journals.of(d.owner(int(c))), a, d.instant(world.cards._clock()).timestamp()) == "running"
+        assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "MERGING")
+    finally:
+        t.join()
+    assert done and len(lines(world, c)) == 2
+
+
+def test_a_beginning_with_no_end_is_interrupted_past_the_delay_and_no_longer_blocks(world, tmp_path):
+    c, a = made(world, tmp_path)
+    entries = world.cards._journals.of(d.owner(int(c)))
+    begin = Entry(d.owner(int(c)), "2026-01-01T00:00:00Z", DIRECTOR, "merge", "début", data={"phase": "begin", "artifact": str(a)})
+    soon = d.instant("2026-01-01T00:00:00Z").timestamp()
+    assert d.merge_state([*entries, begin], a, soon + 10) == "running"
+    assert d.merge_state([*entries, begin], a, soon + d.MERGE_WITHIN + 61) == "interrupted"

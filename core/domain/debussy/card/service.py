@@ -126,6 +126,7 @@ from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
+from debussy.card.merges import Merges
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -508,6 +509,21 @@ class Cards:
             work=self._work_folder,
             at=self._at,
             runner=lambda key: self._runner_name(self._runner_at(key)),
+        )
+        self.merges = Merges(  # the merge of a card's pull requests, an interface of its own (card 471): the gateway's alone
+            self._lock,
+            self._store.transaction,
+            self._worksite,
+            cycle_for=cycle_for,
+            card=self._live,
+            held=self._held,
+            names=lambda c: {r.id: r.repository for r in self._boards.repositories(c.board)} if c.board else {},
+            entries=lambda card: self._journals.of(d.owner(card)),
+            write=self._journals.write,
+            pull=lambda url: self._pulls(url, True),
+            at_work=self._at_work,
+            tell=self._pass.tell_handler,
+            clock=self._clock,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -1018,10 +1034,7 @@ class Cards:
         if old is None or o is None:
             where = "la carte n'a pas de handler" if old is None else f"le board {c.board} n'en donne plus à ses cartes ([handler])"
             raise not_found("NO_HANDLER", f"carte {c.id} : {where}")
-        below = self._agents.reach([f"card:{c.id}"], MAX_DELEGATION_DEPTH)[f"card:{c.id}"].below()
-        if old.working or any(
-            s.busy for s in below
-        ):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
+        if self._at_work(c):  # a session of the handler that waits for a place has no run to cut: the relief hands it over
             raise refused("WORKING", f"carte {c.id} : son handler ou une de ses délégations travaille, arrête d'abord le run")
         cwd, repositories, runner = self._pass.workplace(c)
         tell = self._pass.address(c, o, cwd, d.relieving(c, self._silent_since(c)), repositories, runner=runner)
@@ -1031,6 +1044,13 @@ class Cards:
             data = {"former": old.key, "new": new.key if new else ""}
             self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "relieved", reason, data=data, state=c.state))
         return told
+
+    def _at_work(self, c: CardEntry) -> bool:
+        """Whether the card's handler or one of its delegations is at work (a session that waits for a place is not): what the relief and the merge of a
+        pull request both refuse. The one place that says it."""
+        handler = self._pass.handler(c.id)
+        below = self._agents.reach([f"card:{c.id}"], MAX_DELEGATION_DEPTH)[f"card:{c.id}"].below()
+        return bool(handler and handler.working) or any(s.busy for s in below)
 
     def recap(self, key: str, text: str, caller: Caller = DIRECTOR) -> RecapView:
         """The recap of a finished (or archived) card, written: `text`, then the figures Debussy computes (`card.recap`), kept in the
@@ -1126,7 +1146,7 @@ class Cards:
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-        if a.recipe and a.form != "server":
+        if a.recipe and a.form not in ("server", "link"):  # a link that cites a recipe is deposited by hand: the recipe merges what it names (card 471)
             raise refused(
                 "RECIPE",
                 f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",

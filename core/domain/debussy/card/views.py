@@ -284,6 +284,22 @@ class ServerView(View):
     drift: DriftView | None = None
 
 
+class MergeRun(View):
+    """A pull request's merge as it ended (card 471): its `artifact` (the deposit that names it), `number` and `url`, the `outcome` (`merged`,
+    `failed`, `timeout`, `unmerged`: what the forge says before the code), the command's `code` (None: it was ended at its delay), the
+    `state` read from the journal after it, the end of its output (`tail`) and the `seconds` it took."""
+
+    card: int
+    artifact: int
+    number: int
+    url: str
+    outcome: Literal["merged", "failed", "timeout", "unmerged"]
+    code: int | None = None
+    state: Literal["ready", "running", "failed", "interrupted", "merged"] = "ready"
+    tail: str = ""
+    seconds: float = 0.0
+
+
 class LiveServer(View):
     """A server that lives in the instance, with the card it serves: `card` (its number) and its `title`, `type` (the artifact type's id)
     and `label`, its `state` (`starting` or `up`), `started_at` and `until` (the end of its life)."""

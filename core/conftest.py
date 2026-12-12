@@ -881,7 +881,7 @@ class World:
         sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges)
         for verb in ("open", "serve", "server", "stop", "servers", "sweep", "releases"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
-        self.cards._worksite = self.cards.servers._worksite = sites
+        self.cards._worksite = self.cards.servers._worksite = self.cards.merges._worksite = sites
         self._sites = (sites, root)
         return sites
 
@@ -889,7 +889,7 @@ class World:
         """The cards given a worksite at `root` (None: none) whose benches are at `benches`, on Card's three holders of it (the cards, their
         servers, the handler's start): to be called before a card is made, since its handler is born with it (card 296)."""
         sites = Worksites(root, benches=benches, merges=self._merges)
-        self.cards._worksite = self.cards.servers._worksite = self.cards._pass._worksite = sites
+        self.cards._worksite = self.cards.servers._worksite = self.cards.merges._worksite = self.cards._pass._worksite = sites
         return sites
 
     def close(self) -> None:
