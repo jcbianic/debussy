@@ -364,3 +364,85 @@ test("a column's title carries its full name as a tooltip, for when its head cut
   const { find } = await mount(Columns, props());
   assert.equal(find("[data-test=board-column-todo] header b")!.getAttribute("title"), "À faire");
 });
+
+/** Card 475: the cards that await the Director (`owed`, the page's list) are pinned at the head of their column. */
+const pinned = (find: (s: string) => Element | null, col: string) => [...(find(`[data-test=board-column-${col}] [data-test=board-pinned]`)?.querySelectorAll("[data-test=board-card]") ?? [])].map((c) => text(c.querySelector(".cardtile__title")));
+
+test("475:C1 the cards that await the Director are in a pinned block under the column's head, after the start slot; a column with none has no block", async () => {
+  const wrapper = defineComponent({ render: () => h(Columns, props({ owed: [2] }), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
+  const { find } = await mount(wrapper);
+  assert.deepEqual(pinned(find, "work"), ["Carte 2"]);
+  assert.equal(find("[data-test=board-column-todo] [data-test=board-pinned]"), null);
+  const kids = [...find("[data-test=board-column-todo]")!.children];
+  assert.ok(kids.some((k) => k.matches("[data-test=new]")));
+  const withStart = defineComponent({ render: () => h(Columns, props({ owed: [1] }), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
+  const col = (await mount(withStart)).find("[data-test=board-column-todo]")!;
+  const order = [...col.children].map((k) => k.matches("[data-test=new]") ? "new" : k.matches("[data-test=board-pinned]") ? "pinned" : "");
+  assert.ok(order.indexOf("new") >= 0 && order.indexOf("new") < order.indexOf("pinned"));
+});
+
+test("475:C2 a pinned card is drawn once, its state keeps a trace, and an emptied state shows the trace, not « — »", async () => {
+  const { find, findAll } = await mount(Columns, props({ owed: [2] }));
+  const titles = findAll("[data-test=board-card] .cardtile__title").map(text);
+  assert.equal(new Set(titles).size, titles.length);
+  assert.equal(text(find("[data-test=board-state-doing] .columns__state-empty")), "1 carte épinglée en tête");
+  assert.equal(find("[data-test=board-state-doing] [data-test=board-card]"), null);
+});
+
+test("475:C3 in the block the halos' cards come first, in the order of the bands, then the states' cards", async () => {
+  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(42, "doing")] }, { parent: 41, here: 1, cards: [inState(43, "doing")] }] }, { doing: [placed(2, "doing")] });
+  const narrow: CardSplit = { ...SPLIT40, parent: 40, columns: ["work"] };
+  const wide: CardSplit = { ...SPLIT40, parent: 41, columns: ["todo", "work"] };
+  const { find } = await mount(Columns, props({ columns, board: "flux", splits: [narrow, wide], owed: [2, 42, 43] }));
+  assert.deepEqual(pinned(find, "work"), ["Carte 43", "Carte 42", "Carte 2"]);
+});
+
+test("475:C4 only the numbers of `owed` are pinned, whatever the card's word; no list, no block, no trace", async () => {
+  const columns: CardColumn[] = [{ ...COLUMNS[1]!, states: [{ ...COLUMNS[1]!.states[0]!, cards: [placed(2, "doing", [], { word: "failed" }), placed(5, "doing", [], { word: "running" })] }, COLUMNS[1]!.states[1]!] }];
+  const { find } = await mount(Columns, props({ columns, owed: [5] }));
+  assert.deepEqual(pinned(find, "work"), ["Carte 5"]);
+  const none = await mount(Columns, props({ columns }));
+  assert.equal(none.find("[data-test=board-pinned]"), null);
+  assert.equal(none.find("[data-test=board-pinned-trace]"), null);
+});
+
+test("475:C5 a card of `owed` the columns do not draw pins nothing, and breaks nothing", async () => {
+  const { find } = await mount(Columns, props({ owed: [99] }));
+  assert.equal(find("[data-test=board-pinned]"), null);
+  assert.equal(find("[data-test=board-pinned-trace]"), null);
+});
+
+test("475:C6 a sub-card at the Director pins and her halo keeps a trace; the mother pins as an ordinary tile", async () => {
+  const columns = withGroups({ work: [{ parent: 40, here: 2, cards: [inState(41, "doing"), inState(42, "doing")] }] });
+  const sub42 = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], owed: [42] }));
+  assert.deepEqual(pinned(sub42.find, "work"), ["Carte 42"]);
+  assert.equal(text(sub42.find("[data-test=split-group] [data-test=board-pinned-trace]")), "1 carte épinglée en tête");
+  assert.equal(text(sub42.find("[data-test=split-here]")), "2 sur 3 ici");
+  const mother = withGroups({ work: [{ parent: 40, here: 1, cards: [{ ...placed(40, "doing", [], { word: "awaits" }) }, inState(41, "doing")] }] });
+  const m = await mount(Columns, props({ columns: mother, board: "flux", splits: [SPLIT40], owed: [40] }));
+  const tile = m.find("[data-test=board-pinned] [data-test=board-card]")!;
+  assert.equal(tile.hasAttribute("data-meta"), false);
+  assert.equal(tile.getAttribute("data-activity"), "awaits");
+  assert.equal(m.find("[data-test=split-group] [data-meta]"), null);
+  assert.equal(m.find("[data-test=split-ghost]"), null);
+  assert.ok(m.find("[data-test=split-group] [data-test=board-pinned-trace]"));
+});
+
+test("475:C7 a card that leaves `owed` takes its place back, and the block and the trace follow", async () => {
+  const { find, set } = await mount(Columns, props({ owed: [2] }));
+  assert.ok(find("[data-test=board-pinned]"));
+  await set({ owed: [] });
+  assert.ok(find("[data-test=board-state-doing] [data-test=board-card]"));
+  assert.equal(find("[data-test=board-pinned]"), null);
+  assert.equal(find("[data-test=board-pinned-trace]"), null);
+});
+
+test("475:C8 a pinned card stays folded, its fold names its number, and in a column of several states it names its state", async () => {
+  const folded = await mount(Columns, props({ owed: [2], folds: F(true) }));
+  const tile = folded.find("[data-test=board-pinned] [data-test=board-card]")!;
+  assert.equal(tile.hasAttribute("data-folded"), true);
+  (tile.querySelector("[aria-expanded=false]") as HTMLButtonElement).click();
+  assert.deepEqual(folded.emitted.fold, [[2, false]]);
+  const open = await mount(Columns, props({ owed: [2] }));
+  assert.equal(text(open.find("[data-test=board-pinned] [data-test=board-card-state]")), "En cours");
+});

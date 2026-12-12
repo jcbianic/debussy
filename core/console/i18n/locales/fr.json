@@ -230,6 +230,8 @@
       "more": "Tout afficher"
     },
     "columns": {
+      "pinned": "À vous · épinglées",
+      "pinnedHere": "{n} carte épinglée en tête | {n} cartes épinglées en tête",
       "birth": "naissance",
       "seeAll": "voir les {n}",
       "strays": "Hors de leur chemin",

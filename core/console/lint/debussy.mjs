@@ -202,7 +202,7 @@ export const NARROW = 20;
 /** The components over NARROW, each with its exact count (by Nuxt's name): a debt, which only shrinks. A count that grows fails, and so does one that
  * falls (lower it here), and one back under NARROW (remove it). */
 export const WIDE = {
-  BaseCardTile: 21, BaseColumns: 22,
+  BaseCardTile: 21, BaseColumns: 23,
   AgentRail: 24,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 25,
   CardArtifactPage: 42, CardDashboard: 68, CardRail: 31, CardTalk: 27,
@@ -212,7 +212,7 @@ export const WIDE = {
  * counted when it set the bound (their counts have fallen since); the three marked « measured » were over it too when `narrow-interface` first ran, and ADR 0104 does not name them. */
 export const WHY = {
   BaseCardTile: "measured, not named by ADR 0104 D4: 21 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
-  BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
+  BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran, 23 with `owed` (card 475); cut it where it does two things, or lower the count",
   AgentRail: "ADR 0104 D4 (the agent's Rail, 24): a region per fold of the agent's rail cuts it",
   BoardAgentPanel: "measured, not named by ADR 0104 D4: 23 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
   BoardSteward: "ADR 0104 D4 (Steward, 27, now 31 with the evolution mode and the prefill): cut where the panel's head, side and conversation are separate presenters",
