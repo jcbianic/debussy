@@ -3581,8 +3581,8 @@ class Cards:
                 (m for m in got.messages if not m.sender.startswith("engine")), None
             )  # a resumed run was told the engine's note: the brief stays
             ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
-            cuts = [r.cut for r in sorted(got.runs, key=lambda r: r.n)]
-            resumed = next((c for c in (cuts[-1], cuts[-2] if len(cuts) > 1 else "") if c), "") if state == "running" else ""
+            cuts: list[Literal["quota", "sleep", ""]] = [r.cut for r in sorted(got.runs, key=lambda r: r.n)]
+            resumed: Literal["quota", "sleep", ""] = next((c for c in cuts[-2:][::-1] if c), "") if state == "running" else ""
             persona = personas[a.key]
             lines.append(
                 CardDelegation(
