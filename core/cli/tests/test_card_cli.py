@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import card_branch, git, seen_of, tree_of
+from conftest import card_branch, card_to_merge, git, seen_of, tree_of
 from debussy.agent import AssignmentTell, Birth
 from debussy.board import GroupIssues, SetPause
 from debussy.card import Change, Decide, Measure, NewCard, TimelineRow, TimeSplit
@@ -1317,6 +1317,21 @@ def test_relieve_hands_a_card_to_a_new_handler_and_says_so_in_the_journal(world,
     assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
     assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
     assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card
+
+
+def test_merge_runs_the_recipe_of_the_pull_request_and_says_what_the_forge_says(world, cli, tmp_path):
+    c, a = card_to_merge(world, tmp_path, "touch MARK; echo done")
+    r = cli("card", "merge", "--id", c, "--pull", str(a))
+    assert r.exit_code == 0 and r.output.strip() == "merged #18 (exit 0)"
+    assert "fusionnée" in cli("card", "show", "--id", c).output
+    assert cli("card", "merge", "--id", c, "--pull", str(a)).exit_code == 3  # the pull request is merged already: refused
+
+
+def test_merge_that_leaves_the_pull_request_open_says_why_on_stderr_and_exits_1(world, cli, tmp_path):
+    c, a = card_to_merge(world, tmp_path, "echo conflict >&2; exit 3")
+    r = cli("card", "merge", "--id", c, "--pull", str(a))
+    assert r.exit_code == 1 and "MERGE: #18 not merged (failed, exit 3, forge: open)" in r.output and "conflict" in r.output
+    assert cli("card", "merge", "--id", c).exit_code == 2  # no --pull
 
 
 TARGETED = """

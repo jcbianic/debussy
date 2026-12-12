@@ -51,6 +51,7 @@ type EntryKind = Literal[
     "paused",
     "resumed",
     "relieved",
+    "merge",
     "recap",
     "pruned",
     "artifact",
@@ -479,6 +480,57 @@ def relieving(c: CardEntry, since: str) -> str:
     """What a card's new handler is told first when the Director relieves the former one: whose place it takes (data, no order),
     then what a relaunched handler is told."""
     return f"Tu prends la relève du handler précédent de la carte {c.id}. {relaunched(c, since)}"
+
+
+MERGE_WITHIN = 120.0  # the seconds the command that merges a pull request is given: fixed, no key of a recipe sets it (ADR 0099)
+MERGE_STALE = 60.0  # the seconds past `MERGE_WITHIN` after which a beginning with no end is an interrupted merge (the gateway fell)
+
+
+def merge_argv(template: Sequence[str], url: str, number: int, repository: str, card: int) -> list[str]:
+    """The command of the recipe a link cites with its four variables put where it says, a word or inside one: `{url}` the address of the pull
+    request, `{number}`, `{repository}` (`owner/name`), `{card}`."""
+    values = {"{url}": url, "{number}": str(number), "{repository}": repository, "{card}": str(card)}
+    out = []
+    for word in template:
+        for name, value in values.items():
+            word = word.replace(name, value)
+        out.append(word)
+    return out
+
+
+def merge_outcome(code: int | None, timed_out: bool, forge: str) -> Literal["merged", "timeout", "failed", "unmerged"]:
+    """How a merge ended, as the forge says it (`forge`: the pull request's state read after): merged whatever the code, else `timeout` for a
+    command ended at its delay, `failed` for a code that is not 0, `unmerged` for a command that went well and left the pull request open."""
+    if forge == "merged":
+        return "merged"
+    return "timeout" if timed_out else "failed" if code != 0 else "unmerged"
+
+
+def merge_state(entries: Sequence[Entry], artifact: int, now: float) -> Literal["ready", "running", "failed", "interrupted", "merged"]:
+    """Where the merge of the pull request an artifact holds stands, read from the lines `merge` of a card's journal (`now`: seconds since the
+    epoch): its last line says it. A beginning with no end is `running`, and `interrupted` once past the delay and a minute."""
+    last = next((e for e in reversed(entries) if e.kind == "merge" and e.data.get("artifact") == str(artifact)), None)
+    if last is None:
+        return "ready"
+    if last.data.get("phase") == "end":
+        return "merged" if last.data.get("outcome") == "merged" else "failed"
+    return "interrupted" if now - instant(last.at).timestamp() > MERGE_WITHIN + MERGE_STALE else "running"
+
+
+def merge_begun(number: int) -> str:
+    """The line that says a merge began."""
+    return f"fusion de la PR #{number} lancée"
+
+
+def merge_ended(number: int, outcome: str, code: int | None) -> str:
+    """The line that says how a merge ended."""
+    exit_ = "délai dépassé" if code is None else f"code {code}"
+    return f"PR #{number} fusionnée ({exit_})" if outcome == "merged" else f"PR #{number} non fusionnée : {outcome} ({exit_})"
+
+
+def merged_told(card: int, number: int, by: str, code: int | None) -> str:
+    """What the card's handler is told when its pull request is merged: data and a pointer, no instruction (ADR 0017 A12)."""
+    return f"PR #{number} fusionnée par {by} (code {'aucun' if code is None else code}). Relis la carte : `debussy card show --id {card}`."
 
 
 def readable(at: str) -> str:

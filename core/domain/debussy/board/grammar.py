@@ -131,10 +131,14 @@ whose grammar is this module's:
     # launches the dev server on the card's worktree from the page of the artifact, looks at it in a tab, stops it. It cites a recipe
     # of the board (ADR 0099), which says what runs:
     # recipe = "apercu"                                 # required: the id of a [[recipes]] table; its command, folder, repository and delay
-    # `recipe` is refused on any other form but captures and file.
+    # `recipe` is refused on any other form but captures, file and link.
     # A captures or a file cites a recipe too, which produces its files: `{out}` in its command, a word or inside one, is the folder it
     # leaves them in (ADR 0099); a recipe a server cites has none, and one cited by both is refused. Its `skill` becomes the type's, and
     # the type then declares none of its own.
+    # A link cites a recipe too (card 471): the command that merges a pull request, which the Director launches from the card, link by link.
+    # It runs in the bench of the card, outside any repository, so the recipe has no `cwd`, `repository` nor `ready`, and no `{out}` nor
+    # `{port}`; its only variables are `{url}`, `{number}`, `{repository}` (owner/name) and `{card}`. A recipe has one use: one cited by
+    # a link is cited by no other form.
 
     [[recipes]]                         # optional: the commands the board names once, which its artifact types cite (ADR 0099); each is cited
     id = "apercu"                       # a word
@@ -753,7 +757,18 @@ KEYS: dict[
     "recipes": frozenset({"id", "label", "run", "cwd", "repository", "ready", "skill"}),
 }
 CORE_KEYS: dict[str, frozenset[str]] = {"board": frozenset({"for"})}  # read, but written by the core alone: not the docstring's either
-RECIPE_FORMS = ("server", "captures", "file")  # the forms that cite a recipe: the first launches it, the others give it `{out}`
+RECIPE_FORMS = (
+    "server",
+    "captures",
+    "file",
+    "link",
+)  # the forms that cite a recipe: a server launches it, captures and a file give it `{out}`, a link is merged by the Director
+MERGE_VARIABLES = (
+    "url",
+    "number",
+    "repository",
+    "card",
+)  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099, card 471)
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 
@@ -771,6 +786,7 @@ class _Reader:
         self.recipes: dict[
             str, tuple[int, Recipe]
         ] = {}  # the board's `[[recipes]]` by id, each with its place in the file, read before its types
+        self.cited_as: dict[str, str] = {}  # the kind that cited each recipe first: a recipe has one use
         self.cited: set[str] = set()  # the recipes its artifact types have cited
         self.placed: dict[str, tuple[str, ...]] = {}  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended)
         self.statuses: dict[str, str] = {}  # the GitHub project status each state names (`[[states]] project_status`, card 444)
@@ -1569,7 +1585,7 @@ class _Reader:
             raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         default = self.default(a["default"], axes, f"{at}.default") if "default" in a else ()
         if "recipe" in a and form not in RECIPE_FORMS:
-            raise self.bad(f"{at}.recipe", "une recette se cite depuis server, captures ou file")
+            raise self.bad(f"{at}.recipe", "une recette se cite depuis server, captures, file ou link")
         if "recipe" in a and "skill" in a:
             raise self.bad(f"{at}.skill", "une seule source : le skill de la recette")
         run: tuple[str, ...] = ()
@@ -1577,7 +1593,7 @@ class _Reader:
         if form == "server":
             run, cwd, repository, ready, recipe = self.server(a, at)
         elif "recipe" in a:
-            run, cwd, repository, ready, recipe = self.cite(a, at, produces=True)
+            run, cwd, repository, ready, recipe = self.cite(a, at, "link" if form == "link" else "produces")
         contract = ""
         if "contract" in a:
             if form != "file":
@@ -1627,25 +1643,59 @@ class _Reader:
         """What a server artifact launches (ADR 0099): the command, folder, repository and delay of the recipe it cites, which it must."""
         if "recipe" not in a:
             raise self.bad(f"{at}.recipe", 'un serveur cite une recette du board ([[recipes]]) : recipe = "<id>"')
-        found = self.cite(a, at, produces=False)
+        found = self.cite(a, at, "serves")
         self.served.add(found[4])
         return found
 
-    def cite(self, a: dict[str, Any], at: str, produces: bool) -> tuple[tuple[str, ...], str, str, int, str]:
-        """The recipe an artifact cites, resolved. A recipe that produces files (cited by captures or a file) has `{out}` in its command, one
-        that a server launches has none: a recipe cited by both is refused where the second cites it."""
+    def cite(self, a: dict[str, Any], at: str, kind: str) -> tuple[tuple[str, ...], str, str, int, str]:
+        """The recipe an artifact cites, resolved, by `kind`. A recipe that produces files (cited by captures or a file) has `{out}` in its
+        command; one that a server launches has none; one that a link cites is run by the Director from the card, PR by PR (card 471): in the
+        bench of the card, so no `cwd` nor `repository`, and no word `{…}` but `{url}`, `{number}`, `{repository}` and `{card}`. A recipe cited
+        by two kinds is refused where the second cites it."""
         word = self.word(a["recipe"], f"{at}.recipe")
         if word not in self.recipes:
             raise self.bad(f"{at}.recipe", f"une recette du board ([[recipes]]), pas {word!r} : {', '.join(self.recipes) or 'aucune'}")
         i, r = self.recipes[word]
-        if produces and not any("{out}" in w for w in r.argv):
+        if kind == "produces" and not any("{out}" in w for w in r.argv):
             raise self.bad(
                 f"recipes[{i}].run", "une recette citée par captures ou file dit où elle dépose ses fichiers : {out} dans sa commande"
             )
-        if not produces and any("{out}" in w for w in r.argv):
+        if kind == "serves" and any("{out}" in w for w in r.argv):
             raise self.bad(f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un serveur n'en dépose pas")
+        if kind == "link":
+            self.merge_recipe(i, r)
+        if self.cited_as.setdefault(word, kind) != kind:
+            raise self.bad(
+                f"recipes[{i}].run",
+                f"une recette n'a qu'un usage : déjà citée par {self.cited_as[word]!r}, elle ne l'est pas aussi par {kind!r}",
+            )
         self.cited.add(word)
         return r.argv, r.cwd, r.repository, r.ready, word
+
+    def merge_recipe(self, i: int, r: Recipe) -> None:
+        """What a link may cite: a command the Director runs in the bench of the card, outside any repository, with four variables."""
+        for w in r.argv:
+            for name in re.findall(r"\{[^{}]*\}", w):
+                if name == "{out}":
+                    raise self.bad(
+                        f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un lien n'en dépose pas"
+                    )
+                if name == "{port}":
+                    raise self.bad(f"recipes[{i}].run", "{port} est le port d'un serveur : la recette d'un lien n'en lance pas")
+                if name[1:-1] not in MERGE_VARIABLES:
+                    raise self.bad(
+                        f"recipes[{i}].run",
+                        f"{name} n'existe pas pour un lien : {', '.join('{' + v + '}' for v in MERGE_VARIABLES)} seulement",
+                    )
+        if r.cwd:
+            raise self.bad(f"recipes[{i}].cwd", "la recette d'un lien tourne dans l'établi de la carte, hors de tout dépôt : pas de cwd")
+        if r.repository:
+            raise self.bad(
+                f"recipes[{i}].repository",
+                "la recette d'un lien tourne hors de tout dépôt : pas de repository ({repository} donne owner/name de la PR)",
+            )
+        if r.ready:
+            raise self.bad(f"recipes[{i}].ready", "ready est le délai d'un serveur pour répondre : la recette d'un lien n'en a pas")
 
     def default(self, value: Any, axes: tuple[tuple[str, tuple[str, ...]], ...], at: str) -> tuple[tuple[str, str], ...]:
         """The config of reference of captures: a value of a declared axis, for some axes or all (the others take their first value)."""

@@ -12,6 +12,7 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
     sites.clear("12")                            # the owner's folder gone, but the work folders whose work is not pushed: those kept, by path
     sites.serve("12", "app", run, cwd)           # a server launched on a work folder (`Server`), its port the OS's; `server` reads it, `stop` ends it
     sites.keys()                                 # the keys that have a folder or a bench here: what a counter of owners stays above
+    sites.once("12", run, 120)                   # a command run to its end in the key's bench, ended past its delay (`Ran`)
     sites.servers()                              # the servers that live, with their key; `sweep(now)` judges every record and says what moved
 
     sites = Worksites(root, where=…, runners=runners)   # a key at an atelier: `open` and `clear` write the orders `site.open` and `site.clear`
@@ -22,8 +23,8 @@ no route and no screen of its own, and it names no brick: its owner is a key it 
 Behind it: model.py (`Place`, `Changes`, `Server`, `Record`, `judge`: pure), service.py (`Worksites`, on the disk and the module Git), copies.py
 (`Copies`, the seat's whole copies of the repositories it reads, `<root>/<owner>/<name>`, fetched at most once a minute) and performer.py (`SitePerformer`, the atelier's half of the orders `site.*`)."""
 
-from debussy.worksite.model import Changes, Server
+from debussy.worksite.model import Changes, Ran, Server
 from debussy.worksite.performer import SitePerformer
 from debussy.worksite.service import Worksites
 
-__all__ = ["Changes", "Server", "SitePerformer", "Worksites"]
+__all__ = ["Changes", "Ran", "Server", "SitePerformer", "Worksites"]
