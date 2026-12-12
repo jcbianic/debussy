@@ -4,8 +4,12 @@ spoils a pass, rarely all of them, and the best pass is the cost without the noi
 import sqlite3
 import time
 
+import pytest
+
 from debussy import timing
 from debussy.kernel.sqlite import Ledger
+
+pytestmark = pytest.mark.slow  # a test that times what it asserts is slow: the fast track's machine is the CI's, loaded
 
 PER_SCOPE = 20e-6
 N = 1_000
