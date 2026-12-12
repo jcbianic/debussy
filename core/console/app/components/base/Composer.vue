@@ -5,7 +5,7 @@
 // (an image copied): they wait as chips on one scrolling line, each removable, and the button sends them alone. The area starts at one
 // line and grows to five. Keys, the same everywhere: Enter sends and
 // Shift+Enter breaks the line; Ctrl/Cmd+Enter always sends; on a touch screen Enter breaks the line, the button sends.
-// `@` (an agent) or `#` (a card), typed at the start of a word, opens a list upward the shell provides (MENTIONS): arrows move in it, Enter or Tab
+// `@` (an agent) or `#` (a card), typed at the start of a word, opens a list the shell provides (MENTIONS), in the top layer (`popover="manual"`: no frame cuts it) above the card, or below it when there is no room above (`mentionsPlace`): arrows move in it, Enter or Tab
 // chooses, Escape closes it.
 // `mode`: "conversation" (the default) is what is above; "form" is the same field inside a form (a brief, a verdict's note, a review comment):
 // the root is a div (no form in a form), no send button, Enter breaks the line, Ctrl/Cmd+Enter emits `submit`, which each form wires to its own validation. Choosing replaces the sign and what followed with the precise id: the sign only opened the list.
@@ -88,6 +88,31 @@ const choose = async (m: Mention) => {
   await nextTick();
   el.focus(); el.setSelectionRange(done.caret, done.caret);
 };
+const card = useTemplateRef<HTMLElement>("card");
+const list = useTemplateRef<HTMLElement>("list");
+// The list, placed at the card by the window's measure: replaced as it changes, and as the window or any scroller moves.
+function place() {
+  const ul = list.value, box = card.value?.getBoundingClientRect();
+  if (!ul || !box) return;
+  ul.style.maxHeight = ""; ul.style.maxWidth = "";   // measured at its natural size, not as last held
+  const p = mentionsPlace(box, { width: ul.offsetWidth, height: ul.offsetHeight }, { width: innerWidth, height: innerHeight });
+  ul.style.left = `${p.left}px`;
+  ul.style.top = p.top === undefined ? "" : `${p.top}px`;
+  ul.style.bottom = p.bottom === undefined ? "" : `${p.bottom}px`;
+  ul.style.maxHeight = `${Math.min(p.maxHeight, 14 * 16)}px`;
+  ul.style.maxWidth = `${Math.min(p.maxWidth, 22 * 16)}px`;
+}
+watch(items, async (now, was) => {
+  if (!now.length) return;
+  await nextTick();
+  if (!was.length) list.value?.showPopover?.();   // the list is born with each opening
+  place();
+}, { flush: "post" });
+watch(() => items.value.length > 0, (open) => {
+  const on = open ? "addEventListener" : "removeEventListener";
+  window[on]("resize", place); window[on]("scroll", place, true);
+});
+onBeforeUnmount(() => { window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); });
 const hint = useId();
 const attrs = useAttrs();
 const describedby = computed(() => [attrs["aria-describedby"], fine.value ? hint : undefined].filter(Boolean).join(" ") || undefined);
@@ -117,7 +142,7 @@ const onKeydown = (e: KeyboardEvent) => {
   <component :is="inForm ? 'div' : 'form'" ref="root" class="composer" :data-mode="mode" data-test="composer" :data-surface="surface" :data-drop="(over && files) || undefined" @submit.prevent="send" @paste="onPaste" @dragover.prevent="over = true" @dragleave="over = false" @drop.prevent="onDrop">
     <BaseNotice v-if="failure" tone="bad">{{ failure }}</BaseNotice>
     <BaseNotice v-if="reason" :tone="going ? 'warn' : 'bad'" data-test="reword-why">{{ reason }}</BaseNotice>
-    <div class="composer__card">
+    <div ref="card" class="composer__card">
       <div v-if="files?.length" class="composer__files">
         <BasePill v-for="(f, i) in files" :key="i" outline data-test="chip">
           {{ f.name }}
@@ -139,7 +164,7 @@ const onKeydown = (e: KeyboardEvent) => {
           <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-x" data-test="reword-reject" @click="drop">{{ t('shell.composer.reject') }}</UButton>
         </div>
       </div>
-      <ul v-if="items.length" class="composer__mentions" role="listbox" data-test="mentions">
+      <ul v-if="items.length" ref="list" class="composer__mentions" popover="manual" role="listbox" data-test="mentions">
         <li v-for="(m, i) in items" :key="m.id" role="option" :aria-selected="i === at" :data-active="i === at || undefined" data-test="mention" @mousedown.prevent="choose(m)">{{ m.label }}</li>
       </ul>
     </div>
