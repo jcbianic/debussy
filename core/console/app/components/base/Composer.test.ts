@@ -212,7 +212,7 @@ test("arrows move in the list, Enter chooses instead of sending, Escape closes",
   assert.equal(again.find("[data-test=mentions]"), null);
 });
 
-test("465 the list is shown in the top layer, out of the frames that cut, at the card", async () => {
+test("465:C6 the list is shown in the top layer, out of the frames that cut, at the card", async () => {
   const shown: unknown[] = [];
   const original = HTMLElement.prototype.showPopover;
   HTMLElement.prototype.showPopover = function () { shown.push(this); };
@@ -237,6 +237,12 @@ test("465 the list is shown in the top layer, out of the frames that cut, at the
     window.dispatchEvent(new Event("resize"));
     await flush();
     assert.equal(ul.style.bottom, `${where(300).bottom}px`);
+    let measured = 0;
+    card.getBoundingClientRect = (() => { measured++; return box(300)(); }) as never;
+    ul.dispatchEvent(new Event("scroll"));   // the list's own scroll (it does not bubble, but a capture on the window hears it)
+    assert.equal(measured, 0, "scrolling the list must not place it again: that would put its scroll back");
+    window.dispatchEvent(new Event("scroll"));
+    assert.equal(measured, 1, "another scroller moves the card: the list follows");
     area.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     await flush();
     assert.equal(m.find("[data-test=mentions]"), null);

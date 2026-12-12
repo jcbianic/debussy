@@ -91,16 +91,18 @@ const choose = async (m: Mention) => {
 const card = useTemplateRef<HTMLElement>("card");
 const list = useTemplateRef<HTMLElement>("list");
 // The list, placed at the card by the window's measure: replaced as it changes, and as the window or any scroller moves.
-function place() {
+function place(e?: Event) {
+  if (e?.target === list.value) return;   // the list's own scroll: placing it again would put its scroll back
   const ul = list.value, box = card.value?.getBoundingClientRect();
   if (!ul || !box) return;
   ul.style.maxHeight = ""; ul.style.maxWidth = "";   // measured at its natural size, not as last held
+  const css = getComputedStyle(ul);   // the style's own caps (base.css): the inline ones only ever tighten them
   const p = mentionsPlace(box, { width: ul.offsetWidth, height: ul.offsetHeight }, { width: innerWidth, height: innerHeight });
   ul.style.left = `${p.left}px`;
   ul.style.top = p.top === undefined ? "" : `${p.top}px`;
   ul.style.bottom = p.bottom === undefined ? "" : `${p.bottom}px`;
-  ul.style.maxHeight = `${Math.min(p.maxHeight, 14 * 16)}px`;
-  ul.style.maxWidth = `${Math.min(p.maxWidth, 22 * 16)}px`;
+  ul.style.maxHeight = `${Math.min(p.maxHeight, parseFloat(css.maxHeight) || Infinity)}px`;
+  ul.style.maxWidth = `${Math.min(p.maxWidth, parseFloat(css.maxWidth) || Infinity)}px`;
 }
 watch(items, async (now, was) => {
   if (!now.length) return;
