@@ -7187,7 +7187,7 @@ test("462 T1 a markdown reads as a page: a column of 66 signs, a hierarchy of he
   // what each block of the page measures: its place against the first block, its size, its look
   const measure = () => page.evaluate(() => {
     const doc = document.querySelector("[data-view=formatted], .card-doc--md");
-    const blocks = [...doc.querySelectorAll("h3, h4, h5, p, ul, blockquote, pre, .md__table, hr")].filter((b) => !b.closest("li, .md__table") || b.matches(".md__table"));
+    const blocks = [...doc.querySelectorAll("h3, h4, h5, p, li, blockquote, pre, .md__table, hr")].filter((b) => !b.closest(".md__table") || b.matches(".md__table"));
     const [first] = blocks.map((b) => b.getBoundingClientRect());
     return {
       offsets: blocks.map((b) => { const r = b.getBoundingClientRect(); return [b.tagName, Math.round((r.x - first.x) * 2) / 2, Math.round((r.y - first.y) * 2) / 2]; }),
@@ -7230,7 +7230,7 @@ test("462 T1 a markdown reads as a page: a column of 66 signs, a hierarchy of he
   }
   await page.unroute("**/artifacts/*/source");
   // C2: the same document, the same place of each block against the first, on the commentable path and on the other
-  assert.deepEqual(seen.framing.offsets, seen.notes.offsets);
+  assert.deepEqual(seen.framing.offsets, seen.notes.offsets, `commentable ${JSON.stringify(seen.framing.offsets)} / note ${JSON.stringify(seen.notes.offsets)}`);
   // C5: in the Formatted view, no frame of a code review: no border to the sheet, a name in the interface's face
   await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
   await hydrated();
