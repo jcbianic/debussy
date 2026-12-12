@@ -6596,7 +6596,7 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   await page.goto(`${BASE}/boards/twin`);
   await page.locator("[data-test=board-clone-link]").click();   // the rail's fold leads to the page
   await page.locator("[data-test=clone]").waitFor();
-  assert.match(page.url(), /\/boards\/twin\/clone$/);
+  assert.match(page.url(), /\/boards\/twin\?view=clone$/);   // the rail's link opens the board's Clone tab (card 476)
   assert.equal(await page.locator("[data-test=clone-path]").innerText(), paths.demo);
   assert.match(await page.locator("[data-test=clone-fetch]").innerText(), /Dernier fetch · jamais/);   // a clone made by `git clone` has no FETCH_HEAD: the page says so
   await page.locator("[data-test=clone-graph]").waitFor();   // the tree is drawn in the browser
@@ -6614,11 +6614,11 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   assert.match(await page.locator("[data-test=panel-path]").innerText(), /wt-twin$/);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("[data-test=clone-panel]"));
-  // The filter: f goes to it, a word dims the branches that do not answer, and Échap clears it.
+  // The filter is the board's own search: f goes to it, a word dims the branches that do not answer, and emptying the search brings them back.
   await page.keyboard.press("f");
   await page.keyboard.type("zzz-nothing");
   await page.locator("[data-test=clone-nomatch]").waitFor();
-  await page.keyboard.press("Escape");
+  await page.locator("[data-test=board-search]").fill("");
   await page.waitForFunction(() => !document.querySelector("[data-test=clone-nomatch]"));
   await page.setViewportSize({ width: 375, height: 800 });   // a phone: the tree stays vertical, in the window
   await page.waitForFunction(() => document.querySelector("[data-test=clone-graph]")?.getAttribute("data-narrow") !== null);
@@ -6631,6 +6631,49 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   assert.match(page.url(), /repository=api/);
   await page.locator("[data-test=clone-trunk-leaf]").waitFor();
   assert.equal(await page.locator("[data-test=clone-leaf]").count(), 0);   // its trunk alone: no branch beside it
+});
+
+test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click opens it under the header, the old address leads there, the compact header has it, the crumb names the board alone", EACH, async () => {
+  const warned = [];
+  const listen = (m) => m.type() === "warning" && /hydrat/i.test(m.text()) && warned.push(m.text());
+  page.on("console", listen);
+  writeFileSync(join(instance, "boards", "tab476.toml"),
+    '[board]\nname = "Tab476"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  for (let i = 0; i < 150; i++) {   // the engine's pass registers the file
+    if ((await gateway("/boards/tab476")).ok) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  execFileSync("git", ["clone", "-q", join(aside, "github", "acme", "demo.git"), join(tmp, "runtime", "clones", "tab476")]);
+  const [name, value] = cookie.split("=");
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  // C1: from the cards, one click on Clone puts ?view=clone in the address and draws the clone under the header, the capacity still there.
+  await page.goto(`${BASE}/boards/tab476`);
+  await hydrated();
+  await page.locator("[data-test=board-tab]").getByText("Clone", { exact: true }).click();
+  await page.locator("[data-test=clone]").waitFor();
+  assert.match(page.url(), /\/boards\/tab476\?view=clone$/);
+  assert.ok(await page.locator("[data-test=board-capacity]").isVisible(), "the header stays");
+  // C8: the crumb says the board's name, with no « Clone ».
+  assert.doesNotMatch(await crumbs().innerText(), /Clone/);
+  assert.match(await crumbs().innerText(), /Tab476/);
+  // A direct load of the tab: the server draws the clone, and the browser hydrates it without a warning.
+  await page.goto(`${BASE}/boards/tab476?view=clone`);
+  await hydrated();
+  await page.locator("[data-test=clone]").waitFor();
+  // C2: the old address leads to the tab.
+  await page.goto(`${BASE}/boards/tab476/clone?repository=demo`);
+  await page.waitForURL(/\/boards\/tab476\?view=clone&repository=demo$/);
+  await page.locator("[data-test=clone]").waitFor();
+  // C6: under 1100 px and on a phone the tab is in the compact header.
+  for (const width of [1024, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const compact = page.locator("[data-test=board-tab-compact]");
+    await compact.waitFor();
+    assert.ok(await compact.getByText("Clone", { exact: true }).isVisible(), `${width} px`);
+  }
+  await page.setViewportSize({ width: 1200, height: 800 });
+  page.off("console", listen);
+  assert.deepEqual(warned, []);
 });
 
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
