@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ref } from "vue";
 import { gateway, mountComposable, nuxt, startEach } from "../../../../test/composable.ts";
 import { useBoardRoutineCards } from "./useBoardRoutineCards.ts";
 

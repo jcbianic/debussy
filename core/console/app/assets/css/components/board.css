@@ -809,6 +809,18 @@ span.board-reveal { color: var(--sk-ink3); }
 .stage-mark[data-status="off"] { border-style: dashed; }
 .stewards-panel__label { margin: 12px 0 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .stewards-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
+/* The brief of a routine, folded to two lines; its cards follow, the list in the panel's first screen. */
+.routine-brief .clamp__box { max-height: 3.1em; }
+.routine-brief .stewards-panel__pre { margin-top: 0; }
+.routine-cards__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; overflow: hidden; background: var(--sk-raised); }
+.routine-cards__list li + li { border-top: 1px solid var(--sk-line); }
+.routine-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; padding: 9px 12px; color: var(--sk-ink); text-decoration: none; }
+.routine-card:hover, .routine-card:focus-visible { background: color-mix(in oklab, var(--sk-ink) 6%, transparent); }
+.routine-card:hover .routine-card__title { text-decoration: underline; text-underline-offset: 3px; }
+.routine-card__n, .routine-card__at { color: var(--sk-ink3); font-size: 12px; }
+.routine-card__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-card__state { grid-column: 2 / -1; color: var(--sk-ink2); font-size: 12px; }
+.routine-cards__none { margin: 0; padding: 14px; border: 1px dashed var(--sk-line2); border-radius: 12px; color: var(--sk-ink2); font-size: 12.5px; }
 
 .board-quality { margin: 0 0 12px; }
 .board-quality__head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; }
