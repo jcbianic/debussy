@@ -553,7 +553,22 @@ def run_cut_by_quota(r: Run) -> bool:
     return cut_by_quota(r.status, r.rate_limits, r.missing)
 
 
+type Cut = Literal["quota", ""]  # why a failed run is a wait and not an end: the quota (ADR 0094, D4); "" it is an end
+
 QUOTA_NOTE = "Ton run a été interrompu par le quota, reprends."  # what the pass tells a session it re-arms when the quota reopens
+CUT_NOTES: dict[Cut, str] = {"quota": QUOTA_NOTE}  # what the pass tells a session it re-arms, by the cut
+CUT_SETTLED: dict[Cut, str] = {"quota": "coupé par le quota : retenu"}  # what the journal says of the run's end, by the cut
+
+
+def cut(r: Run) -> Cut:
+    """Why a run is a wait: the one question the roll-up, the end, the journal and the pass ask of a failed run."""
+    return "quota" if run_cut_by_quota(r) else ""
+
+
+def resumable(r: Run, at: str) -> bool:
+    """Whether the pass may re-arm the session whose latest run is `r`, at the stamp `at`: a cut run, and its wait is over. The quota's
+    is the gate's to decide, so at once."""
+    return cut(r) != ""
 
 
 def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
@@ -564,7 +579,7 @@ def rollup(runs: Sequence[Run]) -> tuple[SessionStatus, str | None, float]:
         return "held", None, 0.0
     last = max(runs, key=lambda r: r.n)
     cost = round(sum(r.cost_usd or 0.0 for r in runs), 6)
-    if run_cut_by_quota(last):
+    if cut(last):
         return "held", None, cost
     return last.status, last.ended_at if last.status in ENDED else None, cost
 
