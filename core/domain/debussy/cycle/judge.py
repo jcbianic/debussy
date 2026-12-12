@@ -414,7 +414,7 @@ class Cycle:
                     found.append(Verdict(s.id, x.id, x.label, over[0] if over else ""))
         return tuple(found)
 
-    def births(self, t: CardType) -> tuple[Birth, ...]:
+    def _births(self, t: CardType) -> tuple[Birth, ...]:
         """The states of `t`'s path a card may be born at, which are not ends, in path order, each with what a card born there still owes.
         A decision is never reputed taken: a state skipped that asks it leaves it owed when a state a card at the birth state may come to
         asks it (`_candidates`). The state `t` is born at owes nothing: that is the path as it is."""

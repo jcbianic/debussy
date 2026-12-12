@@ -294,7 +294,7 @@ class CardTypeView(View):
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             handler=PostView.of(o) if o else None,
-            births=[BirthView(state=b.state, label=b.label, owes=[OwesView(**dict(o._asdict())) for o in b.owes]) for b in x.births(t)],
+            births=[BirthView(state=b.state, label=b.label, owes=[OwesView(**dict(o._asdict())) for o in b.owes]) for b in x._births(t)],
         )
 
 
