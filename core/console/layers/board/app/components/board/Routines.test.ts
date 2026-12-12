@@ -91,3 +91,11 @@ test("while one acts no button answers, and a refusal is said", async () => {
   await set({ busy: false, failure: "" });
   assert.equal(find("[data-test=board-routine-error]"), null);
 });
+
+test("470:C6 the routine asked is ringed, the others are not; none asked, none ringed", async () => {
+  const { find, set } = await mount(Routines, props({ chosen: "hygiene" }));
+  assert.equal(find("[data-test=board-routine-hygiene]")!.hasAttribute("data-chosen"), true);
+  assert.equal(find("[data-test=board-routine-vite]")!.hasAttribute("data-chosen"), false);
+  await set({ chosen: "retiree" });   // a routine the file no longer declares: nothing is ringed
+  assert.equal(find("[data-chosen]"), null);
+});

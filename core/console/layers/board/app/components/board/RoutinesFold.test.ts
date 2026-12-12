@@ -36,3 +36,9 @@ test("470:C3 Lancer, Couper and the head are asked through it, busy and failure 
   assert.ok((find("[data-test=board-routine-run]") as HTMLButtonElement).disabled);
   assert.equal(find("[data-test=board-routine-error]")!.textContent!.trim(), "Déjà une carte");
 });
+
+test("470:C6 the fold hands the routine asked to its list, which rings it", async () => {
+  const { find } = await mount(RoutinesFold, props({ chosen: "b" }));
+  assert.equal(find(`${fold} [data-test=board-routine-b]`)!.hasAttribute("data-chosen"), true);
+  assert.equal(find(`${fold} [data-test=board-routine-a]`)!.hasAttribute("data-chosen"), false);
+});

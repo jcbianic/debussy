@@ -2,10 +2,10 @@
 // A board's routines, the cards it opens by itself, in its rail (the « Routines » fold): each with a head that opens its panel (a dot, its label), one line of state (when the
 // next is due, its card still at work, what a board that must be empty waits for, or an alert pill with what holds it back: the switch, a pause, the quota, the places), its interval and what it asks, the card it
 // last opened, a button that opens its card now and one that switches it off or on again on this machine. The brick says what holds a routine back (`held`, `why`); this
-// only draws it. `panel`: the same routine in its own panel, which says which it is and lists its cards: no head, no last card. Presenter: it emits the routine asked for; the page acts (useBoard).
+// only draws it. `panel`: the same routine in its own panel, which says which it is and lists its cards: no head, no last card. `chosen`: the routine a link asked for (a card's mark, ?routine=), ringed. Presenter: it emits the routine asked for; the page acts (useBoard).
 import type { BoardRoutine } from "../../utils/boardRoutines";
 
-defineProps<{ board: string; routines: BoardRoutine[]; now: number; busy: boolean; failure: string; panel?: boolean }>();
+defineProps<{ board: string; routines: BoardRoutine[]; now: number; busy: boolean; failure: string; panel?: boolean; chosen?: string }>();
 defineEmits<{ open: [id: string]; run: [id: string]; switch: [id: string, on: boolean] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -14,7 +14,7 @@ const { ago } = useFormat();
 
 <template>
   <ul class="board-routines" data-test="board-routines">
-    <li v-for="r in routines" :key="r.routine.id" class="board-routine" :data-held="r.held || undefined" :data-test="`board-routine-${r.routine.id}`">
+    <li v-for="r in routines" :key="r.routine.id" class="board-routine" :data-held="r.held || undefined" :data-chosen="chosen && chosen === r.routine.id ? '' : undefined" :data-test="`board-routine-${r.routine.id}`">
       <button v-if="!panel" type="button" class="board-routine__open" :title="t('board.routines.open', { label: r.routine.label })" aria-haspopup="dialog" data-test="board-routine-open" @click="$emit('open', r.routine.id)">
         <span class="board-routine__dot" :data-s="r.held === 'running' ? 'running' : BOARD_ROUTINE_BLOCKING.includes(r.held) ? 'warn' : 'waiting'" aria-hidden="true" />
         <b>{{ r.routine.label }}</b>
