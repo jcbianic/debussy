@@ -4,6 +4,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ACT = """
 [board]
 name = "Act"
@@ -96,3 +98,50 @@ def test_a_branch_says_its_card_and_its_live_sessions(world, cli):
         "Faire quiet",
         [handler.id],
     )
+
+
+def off_circuit(world):
+    """`quiet` has a worktree, no card and its own branch on the remote; `busy-wt`'s branch follows `origin/main`: both are off circuit."""
+    app = a_clone(world)
+    git(app, "update-ref", "refs/remotes/origin/quiet", "quiet")
+    git(app, "branch", "--set-upstream-to=origin/quiet", "quiet")
+    git(app, "update-ref", "refs/remotes/origin/main", "origin/HEAD")
+    git(app, "branch", "--set-upstream-to=origin/main", "busy")
+    git(app, "worktree", "add", "-q", str(app.parent / "quiet-wt"), "quiet")
+    return app
+
+
+@pytest.mark.proves("472:C1", "472:C3")
+def test_the_branches_off_circuit_are_a_block_between_work_and_rest_with_the_action_to_take(world, cli):
+    off_circuit(world)
+    lines = cli("card", "clone", "--board", "act").output.splitlines()
+    head = lines.index("off circuit  2")
+    assert lines[head - 1].startswith("    ") is False and lines[head + 3] == "at rest  0"  # before `at rest`, after `at work`
+    assert lines.index("at work  0") < head
+    quiet = next(x for x in lines if "quiet" in x)
+    busy = next(x for x in lines if "busy" in x)
+    assert quiet.startswith("    quiet  ↑1 ↓0  origin/quiet  ") and quiet.endswith("  ✓  no PR: push it, open a draft PR, then arm it")
+    assert busy.startswith("    busy  ↑1 ↓0  ◌ origin/main  ") and "to push" not in busy  # not its own: nothing to push to a PR
+
+
+@pytest.mark.proves("472:C3")
+def test_the_json_has_the_group_in_a_key_of_its_own_with_the_pull_request(world, cli):
+    from debussy.git import Pull
+
+    off_circuit(world)
+    url = "https://github.com/acme/app/pull/3"
+    world.on_pulls[url] = Pull(state="open", title="Q", head="quiet", base="main", number=3, url=url)
+    t = json.loads(cli("card", "clone", "--board", "act", "--json").output)
+    assert [b["name"] for b in t["off"]] == ["quiet", "busy"] and t["pulls_why"] == ""
+    assert (t["off"][0]["armable"]["number"], t["off"][0]["armable"]["url"], t["off"][0]["armable"]["ref"]) == (3, url, "acme/app#3")
+    assert t["off"][0]["armable"]["refusal"] == "" and t["off"][1]["armable"] is None and t["branches"] == t["others"] == []
+    line = next(x for x in cli("card", "clone", "--board", "act").output.splitlines() if "quiet" in x)
+    assert line.endswith("  PR #3")
+
+
+def test_a_github_that_does_not_answer_is_said_on_each_line(world, cli):
+    off_circuit(world)
+    world.github_down = "no network"
+    r = cli("card", "clone", "--board", "act")
+    rows = [x for x in r.output.splitlines() if "↑1" in x]
+    assert r.exit_code == 0 and len(rows) == 2 and all(x.endswith("PR unknown (no network)") for x in rows)

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Literal
 
 from debussy.card.views import ArmablePull, CloneBranch, CloneDetached, CloneTree, CloneWorktree
@@ -48,13 +47,13 @@ def off(t: Topology, cards: Sequence[Tied]) -> list[str]:
     one (`card-<n>` and all its `card-<n>-…`, which git says), nor checked out in a card's folder."""
     tied = tie(t, cards)
     named = claimed([Ref(f"card-{c.card}", prefix=True) for c in cards], [b.name for b in t.branches])
-    homes = [Path(c.home) for c in cards if c.home]
+    homes = [c.home.rstrip("/") + "/" for c in cards if c.home]  # a folder and what is under it, never a sibling that shares its prefix
     return [
         b.name
         for b in t.branches
         if b.worktree and b.upstream and not b.gone and b.ahead > 0
         and b.name not in tied and b.name not in named
-        and not any(Path(b.worktree).is_relative_to(h) for h in homes)
+        and not any(f"{b.worktree}/".startswith(h) for h in homes)
     ]  # fmt: skip
 
 

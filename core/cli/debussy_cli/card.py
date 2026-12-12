@@ -836,6 +836,16 @@ def upstream_word(b: CloneBranch) -> str:
     return "upstream gone" if b.gone else f"{b.unpushed} to push" if b.unpushed else b.upstream or "no upstream"
 
 
+def off_action(b: CloneBranch, why: str) -> str:
+    """What the Director does with a branch off circuit: its pull request (and who holds it, if a card does), else the way to get one."""
+    if b.armable is None:
+        return f"PR unknown ({why})" if why else "no PR: push it, open a draft PR, then arm it"
+    p = b.armable
+    if p.refusal == "HELD":
+        return f"PR #{p.number} held by #{p.card}"
+    return f"PR #{p.number}" + (f" ({p.refusal})" if p.refusal else "")
+
+
 def shown(s: SessionView) -> str:
     return s.label or s.name
 
@@ -868,15 +878,24 @@ def clone_lines(t: CloneTree) -> list[str]:
     ]
     if t.root is not None:
         lines.append(f"root   {worktree_glyph(t.root)}  {t.root.path}")
-    for side, word, count in (("work", "at work", t.at_work), ("rest", "at rest", t.at_rest)):
+    for side, word, count in (("work", "at work", t.at_work), ("off", "off circuit", len(t.off)), ("rest", "at rest", t.at_rest)):
+        if side == "off" and not t.off:
+            continue  # the block is there when there is something off circuit
         lines.append(f"{word}  {count}")
-        for b in (x for x in t.branches if x.side == side):
+        for b in t.off if side == "off" else (x for x in t.branches if x.side == side):
+            if side == "off":
+                up = f"{b.unpushed} to push" if b.own and b.unpushed else b.upstream if b.own else f"◌ {b.upstream}"
+                lines.append(
+                    f"    {b.name}  ↑{b.ahead} ↓{b.behind}  {up}  {b.commit} {b.committed_at}  {b.subject}"
+                    f"  {worktree_glyph(b.state)}  {off_action(b, t.pulls_why)}"
+                )
+                continue
             lines.append(
                 f"  {'*' if b.current else ' '} {b.name}  ↑{b.ahead} ↓{b.behind}  {upstream_word(b)}  {b.commit} {b.committed_at}  {b.subject}"
                 + (f"  {worktree_glyph(b.state)}" if b.state is not None else "")
                 + (f"  #{b.card} {' '.join(shown(x) for x in b.sessions)}".rstrip() if b.card else "")
             )
-        if n := sum(x.side == side for x in t.others):
+        if n := sum(x.side == side for x in t.others) if side != "off" else 0:
             lines.append(f"  + {n} others")
     lines += [f"detached  ⌀ {d.commit}  {d.path}" for d in t.detached]
     return lines
@@ -891,7 +910,7 @@ def clone(
     ] = "",
     as_json: Json = False,
 ) -> None:
-    """The shape of the clone of a board's repository: its trunk, and its branches at work (a worktree) then at rest, at most 15 drawn and the others counted; read from the refs, never fetched."""
+    """The shape of the clone of a board's repository: its trunk, and its branches at work (a worktree), those off circuit (a worktree no card owns, work in advance on a remote branch: all of them, each with its pull request or the gesture to get one) then at rest, at most 15 drawn and the others counted; read from the refs, never fetched, and from GitHub only for the branches off circuit."""
     if not board:
         raise invalid("BOARD", "give --board")
     output(wiring.debussy().cards.clone(board, repository), as_json, lambda t: "\n".join(clone_lines(t)))

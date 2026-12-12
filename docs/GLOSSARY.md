@@ -589,6 +589,13 @@ names a criterion of the **contract** contests its row; one that names none is *
 What the contract reads at the card's validation: a promised proof nothing judged is *without proof*, and the rows are counted for the
 verdict's banner. It judges, never blocks: no transition is refused. French: *relevé*. _Avoid_: Audit, gate
 
+**Off circuit** (*hors circuit*):
+A branch of a clone that has a worktree and work in advance on a remote branch that still exists, and that no card owns: not by the head
+it declares, not by its name (`card-<n>` and every `card-<n>-…`), not by a worktree kept in its folder. Work done by hand on a repository, out
+of Debussy. The clone tree draws all of them, outside its limit, each with its open pull request if it has one, which `card arm --pull` takes
+up. The rule sees what git sees: the branch of an agent whose worktree is not in its card's folder is off circuit too. French: *hors circuit*.
+_Avoid_: orphan branch, stray branch (a *stray* is a card off its type's path)
+
 **Off contract** (*hors contrat*):
 A **finding** that names no criterion of the contract; counted apart from the rows, in a neutral tone. (The structure that moved and no
 ticket promised is outside the plan, not off contract.) French: *hors contrat*. _Avoid_: Out of scope, extra
@@ -782,7 +789,7 @@ _Avoid_: Scratch, drafts, tmp
 **Clone tree**:
 The shape of a board's clone, read from its refs without a fetch: its trunk, and its local branches each with its commits ahead of and
 behind the trunk, its upstream, its worktree and, later, its card and the sessions alive on it (card 254). Read by `Cards.clone` and
-`debussy card clone`. French: *arbre du clone*.
+`debussy card clone`. It has a group apart, the branches **off circuit**. French: *arbre du clone*.
 _Avoid_: Git graph, branch list, repository map
 
 **Trunk**:
