@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRoutine } from "./boardRoutines.ts";
-import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone, boardRoutineCardState, boardRoutineCardsCount } from "./boardRoutines.ts";
+import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone, boardRoutineCardState, boardRoutineCardsCount, boardRoutineLabel } from "./boardRoutines.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -76,4 +76,11 @@ test("470:C4 the count says « 10 sur 47 » only when the page is cut", () => {
   assert.equal(boardRoutineCardsCount(10, 47, FR_TONGUE), "10 sur 47");
   assert.equal(boardRoutineCardsCount(5, 5, FR_TONGUE), "5");
   assert.equal(boardRoutineCardsCount(0, 0, FR_TONGUE), "0");
+});
+
+test("470:C5 boardRoutineLabel: its label, its id when the file no longer declares it", () => {
+  const routines = [routine({}, { id: "hygiene", label: "Hygiène d'architecture" })];
+  assert.equal(boardRoutineLabel(routines, "hygiene"), "Hygiène d'architecture");
+  assert.equal(boardRoutineLabel(routines, "retiree"), "retiree");
+  assert.equal(boardRoutineLabel([], "retiree"), "retiree");
 });

@@ -89,3 +89,6 @@ export function boardRoutineCardState(card: Pick<BoardRoutineCard, "state" | "ar
 
 /** The count of the list: « 10 sur 47 » when the page is cut, the number alone when everything is shown. */
 export const boardRoutineCardsCount = (shown: number, total: number, { t }: Tongue): string => (total > shown ? t("board.routines.cardsCount", { shown, total }) : String(total));
+
+/** A routine's label for a card's mark; the id when the board's file no longer declares the routine (its cards keep their mark). */
+export const boardRoutineLabel = (routines: readonly BoardRoutine[], id: string): string => routines.find((r) => r.routine.id === id)?.routine.label ?? id;
