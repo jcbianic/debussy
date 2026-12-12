@@ -175,3 +175,12 @@ def test_a_clean_measure_is_judged_where_it_falls_and_a_dirty_one_is_not_counted
         with card.cards._store.transaction():
             card.journal.write(Entry("card:1", "2026-11-26T10:00:00Z", HANDLER, "measured", "m", data={"dirty": dirty}, state="framing"))
         same(card)
+
+
+def test_a_green_verdict_stays_taken_after_a_state_line_and_the_replay_agrees(card, tmp_path):
+    put(card, "framing", tmp_path)
+    card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"))
+    same(card)
+    with card.cards._store.transaction():
+        card.journal.write(Entry("card:1", "2026-11-26T10:00:00Z", HANDLER, "state", "framing", state="framing"))
+    assert same(card)[-1] == ()  # a green verdict stays taken

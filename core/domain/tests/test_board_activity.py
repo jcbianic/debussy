@@ -259,6 +259,9 @@ def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_th
     assert since([["framing"]], {"framing": 5}, replies=[8]) == "10:08"  # the last answer came after
     assert since([["framing"]], {"framing": 8}, replies=[3]) == "10:08"
     assert since([["framing"]], {"framing": 5}, replies=[99]) == "10:05"  # a line the journal does not hold is left out
+    assert (
+        c.awaiting_since([["framing"]], {"framing": 3}, at, "10:04") == "10:04"
+    )  # a deposit older than the entry: awaited since the entry
 
 
 def test_since_when_a_card_asks_is_its_earliest_waiting_line():

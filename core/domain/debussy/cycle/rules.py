@@ -112,6 +112,11 @@ class CycleRules:
             for s in self._cycle.reunion(facts)
         ]
 
+    def owed(self, facts: d.Facts) -> list[tuple[str, str, int]]:
+        """The pieces the card's handler owes (`judge.Cycle._owed`), each as what waits for it, its label and the place of the line it must
+        be deposited after (0: absent): what a handler at rest is told once (card 461)."""
+        return [(o.awaits, o.label, o.after) for o in self._cycle._owed(facts)]
+
     def awaited(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card awaits (`judge.Cycle.awaited`), each on its pieces: what it covers on this card (`model.pieces`)."""
         t = self._cycle.type_of(facts)
@@ -233,6 +238,8 @@ class CycleRules:
                 ", ".join(x.words for x in owed),
                 "",
             )
+        if word == "idle" and (back := self._cycle._returned(facts)):  # sent back with no piece to deposit again: still the handler's
+            return "handler", back, ""
         return "", "", ""
 
     def silences_at(self, word: str, last: str) -> str:

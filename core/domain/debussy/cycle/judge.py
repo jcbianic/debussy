@@ -41,14 +41,20 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 
 class Owed(NamedTuple):
-    """A piece the handler must deposit: its label, and whether it was deposited before the last answer (`stale`), else absent."""
+    """A piece the handler must deposit: its label, whether it was deposited before the last answer (`stale`), else absent, and, for a
+    piece deposited before a verdict sent back, that verdict's option (`verdict`)."""
 
     label: str
     stale: bool
+    verdict: str = ""
+    awaits: str = ""  # what waits for it: the label of the decision, else of the state whose entry asks it
+    after: int = 0  # the place of the line it must be deposited after (0: absent)
 
     @property
     def words(self) -> str:
         """What the handler is told to do about it: deposit it, or deposit it again."""
+        if self.verdict:
+            return f"redéposer « {self.label} » (antérieur au verdict « {self.verdict} »)"
         return f"redéposer « {self.label} » (antérieur aux réponses)" if self.stale else f"déposer « {self.label} »"
 
 
@@ -404,8 +410,8 @@ class Cycle:
 
     def _hold(self, t: CardType, c: Condition, f: Facts, to: str) -> Hold:
         """Who keeps the condition `c`, which does not hold, from letting the card into `to`, and what it takes: the Director for a
-        verdict he awaits or has taken without it being green, and for the answers of a questionnaire; the handler for what it must
-        deposit, or deposit again; the sub-cards still at work. The one rule `gates` and `owed` read."""
+        verdict he awaits, and for the answers of a questionnaire; the handler for what it must deposit, or deposit again, and for a
+        verdict taken not green (sent back, card 461); the sub-cards still at work. The one rule `gates` and `owed` read."""
         briefs = tuple(self._briefs(t, c, f, to))
         match c:
             case ChildrenEnded():
@@ -418,7 +424,7 @@ class Cycle:
                 if self._taken(t, name, f):
                     last = f.decisions[name][0]
                     o = x.option(last)
-                    return Hold(self._hand(c), f"verdict « {x.label} » : {o.label if o else last}")
+                    return Hold("handler", f"verdict « {x.label} » : {o.label if o else last}")  # sent back: the handler's turn
                 if x in self.awaited(f):
                     return Hold(self._hand(c), f"verdict « {x.label} »")
                 if f.unresolved:
@@ -435,7 +441,9 @@ class Cycle:
         """The pieces of a decision the handler must deposit (again) before the Director is asked: absent, or deposited before the
         last answer."""
         return [
-            Owed(a.label if (a := t.artifact(p)) is not None else p, p in f.deposits)
+            Owed(
+                a.label if (a := t.artifact(p)) is not None else p, p in f.deposits, "", x.label, f.interactive_at if p in f.deposits else 0
+            )
             for p in pieces(t, x, f)
             if p not in f.deposits or f.deposits[p] < f.interactive_at
         ]
@@ -551,7 +559,7 @@ class Cycle:
         """What the card's handler must deposit, when that is all that holds the card (the Director owes nothing): the artifacts the
         card still lacks to enter the next state of its path (a deposit, what was demanded), and the pieces of the decisions that are due
         (`due`), each with why: absent, or deposited before the last answer (`Owed.stale`). Empty: nothing is owed, or the Director holds
-        the card: a decision of the next state awaits him (`awaited`), or was taken without being green after its pieces."""
+        the card: a decision of the next state awaits him (`awaited`). A verdict taken not green is the handler's (`_sent_back`)."""
         t = self.type_of(f)
         path = [s.id for s in self.states if self.on_path(t, s.id)]
         if f.state not in path or f.state == path[-1]:
@@ -565,19 +573,51 @@ class Cycle:
         types = [c.type for c in failed if isinstance(c, Deposited)] + [
             a for c in failed if isinstance(c, Demanded) for a in lacking(t, f, s.id)
         ]
-        found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False) for x in types]
+        found = [Owed(a.label if (a := t.artifact(x)) is not None else x, False, "", s.label) for x in types]
         for x in self.due(f):
             found += self._due(t, x, f)
+        found += self._sent_back(t, f)
         first: dict[str, Owed] = {}
         for o in found:
             first.setdefault(o.label, o)
         return tuple(first.values())
 
+    def _returned(self, f: Facts) -> str:
+        """The verdicts the card may be asked and that were taken not green, in words (`verdict « X » : option`), pieces or none: the
+        handler's turn until the card comes back to its gate. Empty: none."""
+        t = self.type_of(f)
+        found = []
+        for x in self._candidates(t, f.state):
+            last = f.decisions.get(x.id)
+            if last is not None and self._taken(t, x.id, f) and not ((o := x.option(last[0])) is not None and o.green):
+                found.append(f"verdict « {x.label} » : {o.label if o else last[0]}")
+        return ", ".join(found)
+
+    def _sent_back(self, t: CardType, f: Facts) -> list[Owed]:
+        """The pieces, deposited, of the verdicts the card may be asked and that were taken not green (`_taken`: since the last deposit,
+        before the card's last move is not yet over): the handler deposits them again, or the card comes back to its gate and they are asked
+        on the same pieces."""
+        found: list[Owed] = []
+        for x in self._candidates(t, f.state):
+            last = f.decisions.get(x.id)
+            if last is None or not self._taken(t, x.id, f) or ((o := x.option(last[0])) is not None and o.green):
+                continue
+            found += [
+                Owed(a.label if (a := t.artifact(p)) is not None else p, False, o.label if o else last[0], x.label, last[1])
+                for p in pieces(t, x, f)
+                if p in f.deposits
+            ]
+        return found
+
     def _taken(self, t: CardType, decision: str, f: Facts) -> bool:
-        """Whether a decision was taken since the last deposit of its pieces (whatever the option)."""
+        """Whether a decision was taken since the last deposit of its pieces, and, when its option is not green, since the card last moved:
+        a verdict sent back is asked again when the card comes back to its gate (a `state` line) or its pieces are deposited again."""
         x = t.decision(decision)
         last = f.decisions.get(decision)
-        return x is not None and last is not None and last[1] >= max((f.deposits.get(a, 0) for a in pieces(t, x, f)), default=0)
+        if x is None or last is None or last[1] < max((f.deposits.get(a, 0) for a in pieces(t, x, f)), default=0):
+            return False
+        o = x.option(last[0])
+        return bool(o and o.green) or last[1] > f.moved
 
     def _verdicts(self, f: Facts) -> list[tuple[Decision, bool]]:
         """The decisions asked and not taken: of its type, asked by a condition of a state the card may come to (by `from`), and none
@@ -749,6 +789,6 @@ class Cycle:
         """The kinds of line of its types that take part in an answer, whether they answer or are answered, sorted: what a card's
         journal is read for, besides the core's own kinds, to know what waits."""
         kinds = {x for t in self.types for k in t.journal if k.answers for x in (k.id, k.answers)}
-        if any(isinstance(c, Tested) for s in self.states for c in s.when):  # `Tested` compares two core kinds a page would not read
-            kinds |= {"state", "measured"}
+        if any(isinstance(c, Tested) for s in self.states for c in s.when):  # `Tested` compares a core kind a page would not read
+            kinds.add("measured")
         return tuple(sorted(kinds))

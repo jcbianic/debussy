@@ -1248,8 +1248,8 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
         Said(7, "decision", {"decision": "framing", "option": "go"}),
         Said(8, "decision", {"decision": "landing", "option": "fix"}),
     ]
-    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0)
-    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0)  # any iterable, once
+    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0, 0)
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0, 0)  # any iterable, once
 
 
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
@@ -1258,8 +1258,9 @@ def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_t
         {},
         {},
         0,
+        0,
     )
-    assert fold([]) == ({}, {}, {}, 0)
+    assert fold([]) == ({}, {}, {}, 0, 0)
 
 
 # ---- the demand: what the Director asks for the entry into a state (card 54)
@@ -1284,7 +1285,7 @@ def test_a_demand_is_a_line_the_board_folds_by_the_state_it_aims_at_the_last_of_
         Said(6, "demand", {"for": "validation", "required": "shots proto", "optional": ""}),
         Said(None, "demand", {"for": "done", "required": "shots", "optional": ""}),  # not placed yet
     ]
-    _, _, demands, _ = fold(lines)
+    _, _, demands, _, _ = fold(lines)
     assert demands == {"review": c.Demand(4, (), ("proto",)), "validation": c.Demand(6, ("shots", "proto"), ())}
 
 
@@ -1991,7 +1992,8 @@ def test_tested_holds_only_after_a_clean_measure_since_the_card_entered_its_stat
     cards = grammar.parse(TESTED).cards
 
     def at(*lines, tested):
-        return Facts("build", type="t", lines=tuple(c.Line(i, k) for i, k in lines), tested=tested)
+        moved = max((i for i, k in lines if k == "state"), default=0)
+        return Facts("build", type="t", lines=tuple(c.Line(i, k) for i, k in lines), tested=tested, moved=moved)
 
     def refusal(f):
         with pytest.raises(DomainError) as e:
@@ -2007,9 +2009,9 @@ def test_tested_holds_only_after_a_clean_measure_since_the_card_entered_its_stat
     refusal(at((1, "state"), (2, "measured"), tested=0))  # the measure after was dirty
 
 
-def test_the_page_of_a_board_reads_state_and_measured_lines_only_if_it_asks_tested():
-    assert {"state", "measured"} <= set(Cycles.of(grammar.parse(TESTED).cards).cards.weighed)
-    assert not {"state", "measured"} & set(Cycles.of(grammar.parse(SPLIT).cards).cards.weighed)
+def test_the_page_of_a_board_reads_measured_lines_only_if_it_asks_tested():
+    assert "measured" in Cycles.of(grammar.parse(TESTED).cards).cards.weighed
+    assert "measured" not in Cycles.of(grammar.parse(SPLIT).cards).cards.weighed
 
 
 REVIEW_TYPE = 'id = "review"\nfindings = true\n'

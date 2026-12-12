@@ -237,3 +237,35 @@ def test_a_gate_that_shuts_and_opens_again_in_the_same_entry_is_not_told_twice()
     (first,) = d.reunited([(mother, [gate])], {}, [])
     assert d.reunited([(mother, [])], {1: first.proof.key or ()}, []) == []  # shut
     assert d.reunited([(mother, [gate])], {1: first.proof.key or ()}, []) == []  # open again: the same entry, the same key
+
+
+# ---- a card at rest that owes a piece is told once (card 461, T2)
+
+
+def test_an_idle_card_owing_pieces_is_told_once_by_its_key():
+    c = card(1, "framing", "2026-11-10T10:00:00Z", title="Le tri")
+    owed = [("Verdict de cadrage", "Le cadrage", 7)]
+    (one,) = d.owing([(c, owed)], {}, [])
+    assert one.proof == d.Proof("owed", ("2026-11-10T10:00:00Z", "7:Le cadrage")) and one.wake is None
+    assert one.text == (
+        "Ta carte 1 « Le tri » est au repos : « Verdict de cadrage » attend « Le cadrage » déposé après la ligne 7. "
+        "Relis-la : `debussy card show --id 1`."
+    )
+    told = {1: one.proof.key or ()}
+    assert d.owing([(c, owed)], told, []) == []  # the same key: nothing again
+    assert len(d.owing([(c, [("Verdict de cadrage", "Le cadrage", 9)])], told, [])) == 1  # the journal moved
+    assert len(d.owing([(card(1, "framing", "2026-11-10T11:00:00Z"), owed)], told, [])) == 1  # a new entry
+
+
+def test_a_card_owing_nothing_or_put_aside_is_told_nothing():
+    c = card(1)
+    assert d.owing([(c, [])], {}, []) == []
+    assert d.owing([(c, [("V", "P", 1)])], {}, [1]) == []
+
+
+def test_the_key_is_the_same_whatever_the_order_of_its_pieces():
+    c = card(1)
+    a, b = ("V", "A", 1), ("V", "B", 2)
+    (one,) = d.owing([(c, [a, b])], {}, [])
+    assert d.owing([(c, [b, a])], {1: one.proof.key or ()}, []) == []
+    assert one.text.count("attend") == 2
