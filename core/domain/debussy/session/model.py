@@ -584,7 +584,7 @@ def cut(r: Run) -> Cut:
 
 def resumable(r: Run, at: str) -> bool:
     """Whether the pass may re-arm the session whose latest run is `r`, at the stamp `at`: a cut run, and its wait is over. The quota's
-    is the gate's to decide, so at once; the sleep's is `SLEEP_RESUME_S` after the run's end."""
+    is the barrier's to decide, so at once; the sleep's is `SLEEP_RESUME_S` after the run's end."""
     kind = cut(r)
     if kind == "sleep" and r.ended_at:
         return seconds(r.ended_at, at) >= SLEEP_RESUME_S
