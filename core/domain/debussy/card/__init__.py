@@ -99,7 +99,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 `servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
     declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
     each one serves), the process being the module Chantier's.
-`reading.py`: what a board and a card are read with (`Reading`, private to the brick, ni exportée ni épinglée): the activity of cards, a board's
+`reading.py`: what a board and a card are read with (`Reading`, private to the brick, neither exported nor pinned): the activity of cards, a board's
     cards placed at their state, a card's facts, journal and names, what each agent serves (card 469).
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
