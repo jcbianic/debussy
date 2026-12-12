@@ -305,6 +305,7 @@ def test_a_board_with_no_drain_column_reads_no_session(world, monkeypatch):
     assert world.cards.reads.stays("d").drains == []
 
 
+@pytest.mark.slow  # it times what it asserts: on a shared runner its CPU time rose from 0.33 s to 2.1 s
 def test_the_drain_of_a_hundred_cards_with_ten_sessions_and_twenty_runs_each_answers_in_under_two_seconds(w):
     """The budget of ADR 0078 D11: the stays, with the work read for every card that left the column, stay under 2 s (of CPU time)."""
     for d in range(100):
