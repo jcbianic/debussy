@@ -340,3 +340,22 @@ def test_a_gate_reached_without_crossing_the_first_carries_the_mark():
     assert verdicts(from_start) == [("build", "framing", ""), ("again", "framing", ""), ("delivered", "validation", "")]
     fix = c.type("fix")
     assert fix is not None and c.verdicts(fix) == ()
+
+
+# Where a card of a type may be born (`CardTypeView.births`, card 473): each state of its path that is not an end, and what a card born there still owes
+# that the states it skips would have given it.
+ENDING = GATED.replace('id = "delivered"\n', 'id = "delivered"\nend = "success"\n').replace('id = "framing"\n\n[[states]]\nid = "build"', 'id = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Implémentation"')
+
+
+def births(text=ENDING, type_id="idea"):
+    return {b.state: [(o.decision, o.label, o.gate, o.gate_label) for o in b.owes] for b in rules(text).type(type_id).births}
+
+
+@pytest.mark.proves("473:C9")
+def test_a_card_born_past_a_verdict_still_owes_it_for_the_state_it_would_come_back_to():
+    assert births()["review"] == [("framing", "Verdict de cadrage", "build", "Implémentation")]
+
+
+@pytest.mark.proves("473:C9")
+def test_a_card_born_where_its_type_is_born_or_before_any_verdict_owes_nothing_and_an_end_is_not_a_birth():
+    assert births() == {"framing": [], "build": [], "review": [("framing", "Verdict de cadrage", "build", "Implémentation")]}

@@ -98,6 +98,24 @@ class Verdict(NamedTuple):
     same_as: str = ""
 
 
+class Owes(NamedTuple):
+    """What a card born at a state still owes (`Cycle.births`): the `decision` (its id and `label`) a state it skips would have given it, and
+    the earlier state (`gate`, its `gate_label`) whose entry asks it, which the card must pass to come back to it."""
+
+    decision: str
+    label: str
+    gate: str
+    gate_label: str
+
+
+class Birth(NamedTuple):
+    """A state a card of a type may be born at (`Cycle.births`) and what it then still owes."""
+
+    state: str
+    label: str
+    owes: tuple[Owes, ...] = ()
+
+
 @dataclass(frozen=True)
 class Gate:
     """The entry into `state` for a card, judged: no `holds`, it is open; else one `Hold` per hand that keeps it shut."""
@@ -394,6 +412,22 @@ class Cycle:
                 if isinstance(c, Decided) and (x := t.decision(c.decision)) is not None:
                     over = crossing(s.id, c.decision)
                     found.append(Verdict(s.id, x.id, x.label, over[0] if over else ""))
+        return tuple(found)
+
+    def births(self, t: CardType) -> tuple[Birth, ...]:
+        """The states of `t`'s path a card may be born at, which are not ends, in path order, each with what a card born there still owes.
+        A decision is never reputed taken: a state skipped that asks it leaves it owed when a state a card at the birth state may come to
+        asks it (`_candidates`). The state `t` is born at owes nothing: that is the path as it is."""
+        path = [s for s in self.states if self.on_path(t, s.id)]
+        found = []
+        for i, s in enumerate(path):
+            if s.end:
+                continue
+            owes: list[Owes] = []
+            if s.id != self.birth(t):
+                gates = {c.decision: g for g in reversed(path[:i]) for c in g.when if isinstance(c, Decided)}
+                owes = [Owes(x.id, x.label, gates[x.id].id, gates[x.id].label) for x in self._candidates(t, s.id) if x.id in gates]
+            found.append(Birth(s.id, s.label, tuple(owes)))
         return tuple(found)
 
     @staticmethod
