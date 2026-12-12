@@ -73,6 +73,9 @@ const copy = async (path: string) => {
     <USkeleton v-else-if="!tree" class="clone-skeleton" :aria-label="t('card.clone.loading')" data-test="clone-loading" />
     <template v-else>
       <BaseNotice v-if="notice" :tone="state === 'mute' ? 'warn' : 'info'" icon="i-lucide-git-branch" data-test="clone-notice" :data-state="state">{{ notice }}</BaseNotice>
+      <select v-if="tree.repositories.length > 1" :value="tree.repository" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository" @change="choose(($event.target as HTMLSelectElement).value)">
+        <option v-for="r in tree.repositories" :key="r" :value="r">{{ r }}</option>
+      </select>
       <section v-if="drawn && counts" class="clone" :data-stale="stale || undefined" data-test="clone">
         <p class="clone-line">
           <code class="clone-path" data-test="clone-path">{{ drawn.path }}</code>
@@ -83,9 +86,6 @@ const copy = async (path: string) => {
           <span class="clone-read" data-test="clone-read">{{ t("card.clone.readAt") }} {{ shortTime(drawn.read_at) }}</span>
           <button type="button" class="clone-reread" data-test="clone-reread" @click="refresh()"><UIcon name="i-lucide-refresh-cw" class="icon-s" />{{ t("card.clone.reread") }}</button>
           <span class="clone-ro">{{ t("card.clone.local") }}</span>
-          <select v-if="drawn.repositories.length > 1" :value="drawn.repository" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository" @change="choose(($event.target as HTMLSelectElement).value)">
-            <option v-for="r in drawn.repositories" :key="r" :value="r">{{ r }}</option>
-          </select>
         </p>
         <div class="clone-top">
           <BaseFacts class="clone-counts" :facts="[

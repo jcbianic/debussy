@@ -77,7 +77,7 @@ def _worktree(s: WorktreeState | None) -> CloneWorktree | None:
 
 
 def _alert(trees: Sequence[CloneWorktree | None]) -> bool:
-    """A worktree that is gone, in conflict or in a rebase or a merge asks for a look; modified files, or git not answering, do not."""
+    """A worktree that is gone, in conflict or in a rebase or a merge asks for a look; modified files, or a worktree git did not answer in, do not (git mute for the whole clone is the caller's `alert`)."""
     return any(w is not None and (w.missing or w.conflict or bool(w.operation)) for w in trees)
 
 

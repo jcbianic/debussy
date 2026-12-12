@@ -48,6 +48,15 @@ test("476:C2 the repository is read from the address, and the selector changes i
   unmount();
 });
 
+test("the repository selector stays when the default repository's clone is missing or mute", async () => {
+  gateway.on("GET /api/cards/board/flux/clone", tree({ state: "missing", branches: [], others: [] }));
+  const { find, unmount } = await mount(Page, { board: "flux" });
+  await settle();
+  assert.equal(find("[data-test=clone]"), null);
+  assert.ok(find("[data-test=clone-repository]"), "the second repository stays reachable");
+  unmount();
+});
+
 test("476:C7 the board's search (?q=) dims the branches that do not answer, and says none when none does", async () => {
   nuxt.route.query = { view: "clone", q: "work" };
   gateway.on("GET /api/cards/board/flux/clone", tree());

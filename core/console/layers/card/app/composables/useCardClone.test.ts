@@ -102,6 +102,18 @@ test("a reading of the region on the default repository moves the dot, and spare
   await both.unmount();
   const before = gateway.to(CLONE).length;
   const later = await mountComposable(() => useCardCloneAlert("flux"));
-  assert.equal(gateway.to(CLONE).length, before, "mounted after a reading, it does not read");
+  assert.equal(gateway.to(CLONE).length, before + 1, "mounted again, the page reads again");
   await later.unmount();
+});
+
+test("the alert reads nothing while it is not enabled, and reads once it is", async () => {
+  gateway.on(CLONE, tree("read", { alert: true }));
+  const on = ref(false);
+  const { result, unmount } = await mountComposable(() => useCardCloneAlert("flux", on));
+  assert.equal(gateway.to(CLONE).length, 0);
+  on.value = true;
+  await tick(0);
+  assert.equal(gateway.to(CLONE).length, 1);
+  assert.equal(result.value, "le clone demande un regard");
+  await unmount();
 });
