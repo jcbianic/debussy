@@ -122,6 +122,6 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   /** One pull request read by its address (`#42`, `owner/name#42`, its URL): what it says and what arming it would meet, 404 when GitHub knows none. */
   pull: (id: string, address: string) => gateway<BoardPull>(`/api/cards/board/${encodeURIComponent(id)}/pull`, { query: { address } }),
   /** A card armed from a pull request, which it takes up where it stands (409: armed, held, a fork, closed or merged). */
-  armPull: (id: string, address: string, type: string, brief: string) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: boardPullRequest(id, address, type, brief) }),
+  armPull: (id: string, address: string, type: string, brief: string, state = "") => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: boardPullRequest(id, address, type, brief, state) }),
   /** A card goes into the state `to`, if its board admits it; otherwise the gateway says why (409; 422 for a state it does not declare). */
 });
