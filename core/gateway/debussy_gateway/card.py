@@ -27,7 +27,7 @@ GET    /cards/board/{board}/releases             the release of each delivered c
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
-GET    /cards/board/{board}/clone?repository=    the shape of a board's clone, read from its refs and never fetched (outside the ledger: git)
+GET    /cards/board/{board}/clone?repository=    the shape of a board's clone, read from its refs and never fetched (outside the ledger: git, and GitHub for the pull requests of the branches off circuit)
 GET    /cards/stats                              every working board on one line (awaiting, running, queued, failed, delivered over 7 days; a post's board and the instance's own have none): the Home's, the ledger alone
 GET    /cards/awaiting?board=                    the cards not archived that await the Director, every board or one, the longest wait first, each board's tally
 GET    /cards/counts                             every board's cards not archived, by state: the sidebar's bars, the ledger alone

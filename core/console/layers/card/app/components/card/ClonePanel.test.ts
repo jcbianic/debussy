@@ -5,7 +5,7 @@ import type { CloneBranch } from "../../utils/cardClone.ts";
 import ClonePanel from "./ClonePanel.vue";
 
 const state = { path: "/w/a", answered: true, missing: false, modified: 3, conflict: false, operation: "" as const };
-const branch = (extra: Partial<CloneBranch> = {}): CloneBranch => ({ name: "card-7-x", side: "rest", current: false, commit: "abc1234", subject: "Corrige le tronc", committed_at: "2026-12-01T10:00:00Z", ahead: 4, behind: 12, upstream: "origin/card-7-x", gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], ...extra });
+const branch = (extra: Partial<CloneBranch> = {}): CloneBranch => ({ name: "card-7-x", side: "rest", current: false, commit: "abc1234", subject: "Corrige le tronc", committed_at: "2026-12-01T10:00:00Z", ahead: 4, behind: 12, upstream: "origin/card-7-x", gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
 const props = (b: CloneBranch) => ({ branch: b, trunk: "next", now: Date.parse("2026-12-01T12:00:00Z"), readAt: "2026-12-01T11:59:00Z", fetched: "il y a 2 h" });
 /** The words of an element, one space between the nodes: the gap between them is the CSS's. */
 const text = (el: Element | null): string => {

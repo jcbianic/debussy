@@ -1918,12 +1918,31 @@ class Cards:
         shape = self._worksite.clone(Path(chosen.path), lambda t: cl.drawn(t, cards), heads)
         if not shape.answered:
             return cl.unread(board, rules.name, "mute", chosen.id, ids, chosen.path, at)
-        return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, cards, at)
+        named = cl.off(shape, cards)
+        pulls, why = (
+            self._off_pulls(chosen.repository, named) if named else ({}, "")
+        )  # GitHub is asked for the group alone, the lock released
+        return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, cards, at, pulls, why)
+
+    def _off_pulls(self, repository: str, names: builtins.list[str]) -> tuple[dict[str, ArmablePull], str]:
+        """The open pull request of each branch of `names` (its head, not from a fork), with what arming it would meet, from one `gh pr list`
+        of the repository; GitHub refusing is no failure of the read: no pull request, and its words. Past `LIMIT` open pull requests, a
+        branch shows without its own."""
+        try:
+            listed = self._gh.pulls(repository, (), "", False)
+        except DomainError as e:
+            return {}, e.why
+        heads: dict[str, Pull] = {}
+        for p in listed:  # the newest first: of two pull requests on a head, the newest
+            if p.state == "open" and not p.cross and p.head in names:
+                heads.setdefault(p.head, p)
+        with self._lock:
+            return {name: self._annotated(repository, p) for name, p in heads.items()}, ""
 
     def _tied(self, board: str, repository: str, default: bool, path: str) -> tuple[builtins.list[cl.Tied], builtins.list[Ref]]:
         """Every card of the board, finished and archived ones too, with the head it asks of this clone (`branches.wanted`, GitHub never
         asked) in the same order, and for an open card its live sessions, reached through its assignments (never the console's page of
-        sessions) and its pull request deposited. The ledger alone, the lock released."""
+        sessions) and its pull request deposited, and each card's folder (`Worksites.home`, a path resolved on the file system, not the ledger). The lock released."""
         live, reached = self._reading.walk(board)
         with self._lock:
             every = self._store.listed(board=board, archived=None)
@@ -1944,7 +1963,7 @@ class Cards:
             [w] = bs.wanted(c.id, [(repository, default, path, titles.get(repository, ""))], j.declared(declared[owner]))
             held = [(n, a.deposit.url) for n, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
             pull = (bs.pulls_of(held, titles).get(repository) or [(0, "")])[-1][1]
-            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull))
+            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id))))
             heads.append(w.head)
         return cards, heads
 

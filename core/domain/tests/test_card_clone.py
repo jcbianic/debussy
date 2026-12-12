@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from debussy.card import Branch, Change, NewCard
+from debussy.card import Branch, Change, NewCard, Pulled
+from debussy.git import Pull
+from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 
 ACT = """
@@ -16,6 +18,25 @@ name = "Act"
 [[types]]
 id = "idea"
 handler = "card-handler"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+REVIEW = """
+[board]
+name = "Relecture"
+
+[[types]]
+id = "work"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
 
 [[states]]
 id = "framing"
@@ -266,3 +287,181 @@ def test_a_branch_ahead_of_nothing_the_card_reads_is_read_through_reach_never_th
     two.sessions.list = watched
     two.cards.clone("act")
     assert asked == []
+
+
+# --- the off-circuit group (card 472, T1): worktrees nobody's card owns, on a branch that is still on the remote, with work in advance
+
+
+def follow(app, name, upstream=None, gone=False):
+    """`name` follows `origin/<upstream>` (its own name by default), a remote-tracking ref made for the purpose; `gone`: the remote has deleted
+    it (the branch is configured to follow it, the ref is not there)."""
+    target = upstream or name
+    if not gone:
+        git(app, "update-ref", f"refs/remotes/origin/{target}", name)
+    git(app, "config", f"branch.{name}.remote", "origin")
+    git(app, "config", f"branch.{name}.merge", f"refs/heads/{target}")
+
+
+def worktree(app, where, name):
+    git(app, "worktree", "add", "-q", str(where), name)
+
+
+def off(t):
+    return [b.name for b in t.off]
+
+
+@pytest.fixture
+def sites(two, tmp_path):
+    """The cards' folders are `tmp_path/sites/<card>`; a hand-made worktree is anywhere else."""
+    two.with_servers(tmp_path / "sites")
+    return tmp_path
+
+
+@pytest.mark.proves("472:C2")
+def test_a_branch_with_a_worktree_and_work_in_advance_on_a_remote_branch_is_off_circuit_whatever_its_upstream(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["mine", "on-main"])
+    follow(app, "mine")
+    follow(app, "on-main", upstream="main")  # the upstream may be the trunk's: the work is pending all the same
+    worktree(app, sites / "w-mine", "mine")
+    worktree(app, sites / "w-main", "on-main")
+    t = two.cards.clone("act")
+    assert off(t) == ["on-main", "mine"]  # newest first
+    assert [(b.name, b.own, b.upstream) for b in t.off] == [("on-main", False, "origin/main"), ("mine", True, "origin/mine")]
+    assert [b for b in [*t.branches, *t.others] if b.name in ("mine", "on-main")] == []  # in neither of the other lists
+    assert (t.at_work, len(t.off), t.at_rest) == (0, 2, 0)
+
+
+@pytest.mark.proves("472:C2")
+def test_a_branch_stays_out_of_the_group_for_each_rule_it_fails(sites, two):
+    app = Path(two.clone("act").path)
+    n = card(two, "declared")
+    m = card(two)
+    names = ["declared", f"card-{m}-t1", f"card-{m}-t2", "in-card-home", "gone-up", "no-up", "level", "no-tree", "kept"]
+    branches(app, names)
+    for name in names:
+        if name not in ("gone-up", "no-up"):
+            follow(app, name)
+    follow(app, "gone-up", gone=True)
+    git(app, "update-ref", "refs/heads/level", "origin/HEAD")  # nothing in advance of the trunk
+    for name in names:
+        if name != "no-tree":
+            worktree(app, sites / "w" / name, name)
+    # the card's own folder: a worktree made by hand there still belongs to the card
+    (sites / "sites" / str(m)).mkdir(parents=True, exist_ok=True)
+    git(app, "worktree", "move", str(sites / "w" / "in-card-home"), str(sites / "sites" / str(m) / "in-card-home"))
+    t = two.cards.clone("act")
+    assert off(t) == ["kept"] and n and m  # the head a card declares, `card-<n>-…` (every one, not the newest alone), the folder of a card,
+    # an upstream deleted, no upstream, nothing in advance, no worktree: each keeps a branch out; "kept" had none of them
+
+
+@pytest.mark.proves("472:C2")
+def test_card_names_are_matched_whole_so_card_70_is_not_card_7s(sites, two):
+    app = Path(two.clone("act").path)
+    n = card(two)  # card 1 on this board
+    other = f"card-{n}0-t1"
+    branches(app, [other])
+    follow(app, other)
+    worktree(app, sites / "w", other)
+    assert off(two.cards.clone("act")) == [other]
+
+
+@pytest.mark.proves("472:C2")
+def test_the_name_a_card_claims_is_the_one_model_branch_gives(sites, two, monkeypatch):
+    monkeypatch.setattr("debussy.card.model.branch", lambda n: f"work-{n}")
+    app = Path(two.clone("act").path)
+    n = card(two)
+    claimed, plain = f"work-{n}-t1", f"card-{n}-t1"
+    branches(app, [claimed, plain])
+    for name in (claimed, plain):
+        follow(app, name)
+        worktree(app, sites / name, name)
+    assert off(two.cards.clone("act")) == [plain]  # the claim follows the rule's one place, not a copy of it
+
+
+@pytest.mark.proves("472:C1")
+def test_every_branch_of_the_group_is_listed_beyond_the_limit_and_the_counts_are_a_partition(sites, two):
+    app = Path(two.clone("act").path)
+    names = [f"w{i:02d}" for i in range(20)]
+    branches(app, names)
+    for name in names:
+        follow(app, name)
+        worktree(app, sites / name, name)
+    branches(app, [f"r{i:02d}" for i in range(5)])  # at rest
+    t = two.cards.clone("act")
+    assert sorted(off(t)) == names and all(b.name not in off(t) for b in [*t.branches, *t.others])
+    assert (t.at_work, len(t.off), t.at_rest) == (0, 20, 5) and len(t.branches) + len(t.others) == 5
+
+
+def test_a_worktree_of_the_group_is_read_whatever_the_limit(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["a", "b"])
+    for name in ("a", "b"):
+        follow(app, name)
+        worktree(app, sites / name, name)
+    (sites / "a" / "dirty.txt").write_text("x\n")
+    t = two.cards.clone("act")
+    assert {b.name: b.state.modified for b in t.off} == {"a": 1, "b": 0}
+
+
+@pytest.mark.proves("472:C5")
+def test_a_pull_request_on_the_branch_makes_it_armable_and_a_fork_s_does_not(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["with-pr", "forked", "bare"])
+    for name in ("with-pr", "forked", "bare"):
+        follow(app, name)
+        worktree(app, sites / name, name)
+    base = "https://github.com/acme/app/pull/"
+    two.on_pulls[f"{base}7"] = Pull(state="open", title="Le travail", head="with-pr", base="main", number=7, url=f"{base}7")
+    two.on_pulls[f"{base}8"] = Pull(state="open", title="Fork", head="forked", base="main", number=8, url=f"{base}8", cross=True)
+    t = two.cards.clone("act")
+    by = {b.name: b for b in t.off}
+    assert (by["with-pr"].armable.number, by["with-pr"].armable.url, by["with-pr"].armable.ref) == (7, f"{base}7", "acme/app#7")
+    assert by["with-pr"].armable.refusal == "" and by["forked"].armable is None and by["bare"].armable is None
+    assert t.off[0].name == "with-pr"  # a pull request first, then the newest
+    assert t.pulls_why == ""
+
+
+def test_a_pull_request_a_card_holds_says_so(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["held"])
+    follow(app, "held")
+    worktree(app, sites / "held", "held")
+    url = "https://github.com/acme/app/pull/9"
+    two.on_pulls[url] = Pull(state="open", title="T", head="held", base="main", number=9, url=url)
+    two.define("rev", REVIEW)  # another board's card holds it, by the `pr` artifact it deposited
+    holder = two.cards.create(NewCard(title="Relecture", board="rev", type="work"))
+    two.cards.deposit(str(holder.id), "pr", caller=DIRECTOR, url=url)
+    [b] = two.cards.clone("act").off
+    assert (b.armable.refusal, b.armable.card) == ("HELD", holder.id)
+
+
+def test_when_github_does_not_answer_the_read_goes_on_and_says_why(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["x"])
+    follow(app, "x")
+    worktree(app, sites / "x", "x")
+    two.github_down = "pas de réseau"
+    t = two.cards.clone("act")
+    assert off(t) == ["x"] and t.off[0].armable is None and "pas de réseau" in t.pulls_why
+
+
+def test_an_empty_group_asks_nothing_of_github(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["rest"])
+    two.cards.clone("act")
+    assert two.pull_lists == []
+
+
+@pytest.mark.proves("472:C5")
+def test_arming_the_pull_request_of_a_branch_takes_it_out_of_the_group_and_ties_it_to_the_new_card(sites, two):
+    app = Path(two.clone("act").path)
+    branches(app, ["resume"])
+    follow(app, "resume")
+    worktree(app, sites / "resume", "resume")
+    url = "https://github.com/acme/app/pull/5"
+    two.on_pulls[url] = Pull(state="open", title="Reprendre", head="resume", base="main", number=5, url=url)
+    [b] = two.cards.clone("act").off
+    armed = two.cards.create(Pulled(board="act", pull=b.armable.ref))
+    t = two.cards.clone("act")
+    assert t.off == [] and by_name(t)["resume"].card == armed.id

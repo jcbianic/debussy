@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Orchestrator: the page of a board's clone, `/boards/<board>/clone[?repository=<id>]`, read only: where the clone is on this host, when it was
-// last fetched, how many branches it has and what each one holds, as the brick reads them from the refs (it fetches nothing). The brick says which
+// Orchestrator: the page of a board's clone, `/boards/<board>/clone[?repository=<id>]`: where the clone is on this host, when it was
+// last fetched, how many branches it has and what each one holds, as the brick reads them from the refs (it fetches nothing). The one thing it
+// writes is in the off-circuit region (CardCloneOffRegion): a card armed from a branch's pull request. The brick says which
 // branches and at which side; this page reads them again every minute while it is shown (useCardClone), keeps the last good reading when git
 // goes mute, and hands the presenters what they draw.
 
@@ -73,7 +74,7 @@ const copy = async (path: string) => {
 <template>
   <AppPage>
     <template #title>{{ t("card.clone.title") }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("card.clone.readOnly") }}</span><span>{{ t("card.clone.local") }}</span></BaseMeta></template>
+    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("card.clone.local") }}</span></BaseMeta></template>
     <template v-if="tree && tree.repositories.length > 1" #actions>
       <select :value="tree.repository" class="clone-repository" :aria-label="t('card.clone.repository')" data-test="clone-repository" @change="choose">
         <option v-for="r in tree.repositories" :key="r" :value="r">{{ r }}</option>
@@ -98,9 +99,11 @@ const copy = async (path: string) => {
           { label: t('card.clone.counts.branches'), value: counts.branches },
           { label: t('card.clone.counts.worktrees'), value: counts.worktrees },
           { label: t('card.clone.counts.work'), value: counts.work },
+          { label: t('card.clone.counts.off'), value: counts.off, ...(counts.off ? { tone: 'warn' as const } : {}) },
           { label: t('card.clone.counts.rest'), value: counts.rest },
         ]" data-test="clone-counts" />
-        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length">{{ t("card.clone.none") }}</BaseEmpty>
+        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length && !drawn.off.length">{{ t("card.clone.none") }}</BaseEmpty>
+        <CardCloneOffRegion :board="board" :repository="repository" :query="query" />
         <div class="clone-tools">
           <label class="clone-filter">
             <UIcon name="i-lucide-search" class="icon-s" />

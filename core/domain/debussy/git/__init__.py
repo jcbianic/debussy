@@ -40,6 +40,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               its work is looked for
     unpushed(root)                            whether the repository holds work no remote has beyond its HEAD: a commit of a local branch on no
                                               remote, a stash, a linked worktree (nested too) modified or on no remote; False when git says nothing
+    claimed(refs, branches)                   every local branch some ref finds, a prefix finding them all (the branches a card's name owns)
     clone_tree(root, drawn)                   the shape of a clone (`Topology`: its trunk, its head and its local branches newest first, each a
                                               `Branched` with its commits ahead of and behind the trunk, its upstream and its worktree's path),
                                               read with no fetch and no lock; the root's worktree and those of the branches `drawn` names say
@@ -61,7 +62,7 @@ anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_
 """
 
 from debussy.git.align import Standing, forward, standing
-from debussy.git.branch import BranchChanges, Ref, branch_changes
+from debussy.git.branch import BranchChanges, Ref, branch_changes, claimed
 from debussy.git.draft import Published, armed, busy, dirty, drafted, pending, publish, record, removed
 from debussy.git.github import GH, Gh
 from debussy.git.model import Issue, IssueProject, Pull, is_pull, pulled
@@ -109,6 +110,7 @@ __all__ = [
     "branch_changes",
     "busy",
     "changes",
+    "claimed",
     "clone",
     "clone_tree",
     "committed",

@@ -5,6 +5,8 @@ text is read here and understood by `patch`. What a branch is the work of, and w
                                        `prefix`, the newest branch `name` or `name-…`, local then on `origin/`;
                                        else the exact name: a head's local then `origin/`, a base's `origin/` then local
     local(ref, branches)               the local branch `ref` finds among `branches`, by the same rule; empty for none
+    claimed(refs, branches)            every local branch some ref finds, a prefix finding all of its branches (not the newest alone), by
+                                       the same predicate as `local`
     branch_changes(repo, head, base)   the two refs found (or not, with where each was looked for), the head's files as numbered rows and
                                        its last commit. Raises nothing, returns no None: git that does not answer is `answered=False`
 
@@ -62,6 +64,11 @@ def _short(ref: str) -> str:
     return ref.removeprefix(_HEADS) if ref.startswith(_HEADS) else ref.removeprefix("refs/remotes/")
 
 
+def _named(ref: Ref, listed: str, where: str) -> bool:
+    """Whether the full ref `listed` is the one of `where` that a prefix `ref` names: `name` itself or `name-…`. The one predicate of a prefix."""
+    return listed == f"{where}{ref.name}" or listed.startswith(f"{where}{ref.name}-")
+
+
 def _find(ref: Ref, listed: list[str], first: str = _HEADS) -> tuple[str, tuple[str, ...]]:
     """The full ref found in `listed` (newest first) and the places looked for, in order; the ref is empty when none is there. `first`: the place an
     exact name is looked for first (`_HEADS` for a head, `_ORIGIN` for a base: the local branch of a base is nobody's to keep up to date)."""
@@ -71,7 +78,7 @@ def _find(ref: Ref, listed: list[str], first: str = _HEADS) -> tuple[str, tuple[
     elif ref.prefix:
         places = (f"{_HEADS}{ref.name}", f"{_HEADS}{ref.name}-*", f"{_ORIGIN}{ref.name}", f"{_ORIGIN}{ref.name}-*")
         for where in (_HEADS, _ORIGIN):  # the local branch first, then what was pushed; the newest of each (the list is newest first)
-            found = next((r for r in listed if r == f"{where}{ref.name}" or r.startswith(f"{where}{ref.name}-")), "")
+            found = next((r for r in listed if _named(ref, r, where)), "")
             if found:
                 return found, places
         return "", places
@@ -85,6 +92,14 @@ def local(ref: Ref, branches: Sequence[str]) -> str:
     prefix the newest `name` or `name-…`. Empty for none: a head that is on `origin/` alone ties nothing."""
     found, _ = _find(ref, [f"{_HEADS}{b}" for b in branches])
     return found.removeprefix(_HEADS)
+
+
+def claimed(refs: Sequence[Ref], branches: Sequence[str]) -> frozenset[str]:
+    """Every local branch among `branches` that some ref of `refs` finds, by the rule of `local`, a prefix finding all of its branches and
+    not only the newest: the branches a card's name owns (`card-7`, `card-7-t1`, never `card-70`)."""
+    return frozenset(b for r in refs for b in (branches if r.prefix and r.name else ()) if _named(r, f"{_HEADS}{b}", _HEADS)) | frozenset(
+        filter(None, (local(r, branches) for r in refs if not r.prefix))
+    )
 
 
 _DEFAULT = Ref()
