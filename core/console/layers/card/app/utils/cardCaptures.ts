@@ -124,5 +124,3 @@ export function cardShotAt(hash: string): { version: number; key: string; config
     return null;   // a hash edited by hand or cut short: it names no step
   }
 }
-
-debugger;
