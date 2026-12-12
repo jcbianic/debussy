@@ -590,7 +590,7 @@ What the contract reads at the card's validation: a promised proof nothing judge
 verdict's banner. It judges, never blocks: no transition is refused. French: *relevé*. _Avoid_: Audit, gate
 
 **Off circuit** (*hors circuit*):
-A branch with a worktree and work ahead of an upstream that still exists, which no card owns by its head, its name or its folder: work done by hand, out of Debussy. It is read as git sees it: an agent's branch kept outside its card's folder is off circuit too. French: *hors circuit*.
+A branch with a worktree and work ahead of the trunk, on an upstream that still exists, which no card owns by its head, its name or its folder: work done by hand, out of Debussy. It is read as git sees it: an agent's branch kept outside its card's folder is off circuit too. French: *hors circuit*.
 _Avoid_: orphan branch, stray branch (a *stray* is a card off its type's path)
 
 **Off contract** (*hors contrat*):

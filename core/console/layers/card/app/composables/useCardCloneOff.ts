@@ -33,7 +33,7 @@ export function useCardCloneOff(board: MaybeRefOrGetter<string>, repository: May
       const card = (await api.armPull(toValue(board), b.armable.ref)).id;
       rows.value = { ...rows.value, [name]: { phase: "done", card } };
       say(t("card.clone.off.announceDone", { card, n }));
-      toast.add({ title: t("card.clone.off.armedTitle", { card, n }), description: `${t("card.clone.off.armedBody", { branch: name, card })} · ${t("card.clone.off.release", { path: shortPath(b.worktree) })}`, actions: [{ label: `#${card}`, to: cardPath({ id: card }) }] });
+      toast.add({ title: t("card.clone.off.armedTitle", { card, n }), description: `${t("card.clone.off.armedBody", { branch: name, card })} · ${`⚠ ${t("card.clone.off.release", { path: shortPath(b.worktree) })}`}`, actions: [{ label: `#${card}`, to: cardPath({ id: card }) }] });
       await clone.refresh();
       const { [name]: _, ...rest } = rows.value;
       rows.value = rest;

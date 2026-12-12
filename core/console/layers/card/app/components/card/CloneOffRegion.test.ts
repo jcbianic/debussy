@@ -49,7 +49,7 @@ test("472:C5 one click sends one arm with the pull request's ref, then the toast
   assert.deepEqual(names(findAll), ["demo", "loose"]);
   assert.equal(nuxt.toasts.length, 1);
   assert.match(nuxt.toasts[0]!.title, /Carte #473 armée · PR #1199/);
-  assert.match(nuxt.toasts[0]!.description!, /\.worktrees\/agents.*à libérer/);
+  assert.match(nuxt.toasts[0]!.description!, /⚠ worktree .*\.worktrees\/agents.*à libérer/);
   assert.equal(document.activeElement, find("[data-test=clone-off-row][data-name=demo] [data-test=clone-off-arm]"), "the focus does not fall into the void");
   assert.match(find("[data-test=clone-off-live]")!.textContent!, /agents quitte « hors circuit » : liée à la carte #473\. 2 restent hors circuit\./);
   unmount();

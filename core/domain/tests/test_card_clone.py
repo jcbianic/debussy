@@ -366,6 +366,19 @@ def test_card_names_are_matched_whole_so_card_70_is_not_card_7s(sites, two):
     assert off(two.cards.clone("act")) == [other]
 
 
+@pytest.mark.proves("472:C2")
+def test_the_name_a_card_claims_is_the_one_model_branch_gives(sites, two, monkeypatch):
+    monkeypatch.setattr("debussy.card.model.branch", lambda n: f"work-{n}")
+    app = Path(two.clone("act").path)
+    n = card(two)
+    claimed, plain = f"work-{n}-t1", f"card-{n}-t1"
+    branches(app, [claimed, plain])
+    for name in (claimed, plain):
+        follow(app, name)
+        worktree(app, sites / name, name)
+    assert off(two.cards.clone("act")) == [plain]  # the claim follows the rule's one place, not a copy of it
+
+
 @pytest.mark.proves("472:C1")
 def test_every_branch_of_the_group_is_listed_beyond_the_limit_and_the_counts_are_a_partition(sites, two):
     app = Path(two.clone("act").path)

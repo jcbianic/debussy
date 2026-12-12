@@ -20,6 +20,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from debussy.card import model as d
 from debussy.card.views import ArmablePull, CloneBranch, CloneDetached, CloneTree, CloneWorktree
 from debussy.git import Branched, Ref, Topology, WorktreeState, claimed
 from debussy.session import SessionView
@@ -46,7 +47,7 @@ def off(t: Topology, cards: Sequence[Tied]) -> list[str]:
     nor none, which cannot tell a squash merge from live work) and work in advance, owned by no card: neither tied to one, nor named by
     one (`card-<n>` and all its `card-<n>-…`, which git says), nor checked out in a card's folder."""
     tied = tie(t, cards)
-    named = claimed([Ref(f"card-{c.card}", prefix=True) for c in cards], [b.name for b in t.branches])
+    named = claimed([Ref(d.branch(c.card), prefix=True) for c in cards], [b.name for b in t.branches])
     homes = [c.home.rstrip("/") + "/" for c in cards if c.home]  # a folder and what is under it, never a sibling that shares its prefix
     return [
         b.name
