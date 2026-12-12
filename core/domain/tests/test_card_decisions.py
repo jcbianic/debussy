@@ -821,7 +821,7 @@ def test_a_verdict_sent_back_is_in_the_handlers_hand_until_the_card_comes_back(r
     rest(returns)
     a = returns.cards.get(c).activity
     assert (a.word, a.waits_for, a.waits_on) == ("idle", "handler", "redéposer « La démo » (antérieur au verdict « Corriger »)")
-    assert returns.cards.awaiting().cards == []
+    assert returns.cards.reads.awaiting().cards == []
     returns.cards.set(c, Change.to_state("build"))
     returns.cards.set(c, Change.to_state("validation"))
     assert returns.cards.get(c).activity.word == "awaits"
@@ -841,10 +841,10 @@ def test_a_framing_revised_then_go_is_awaited_again_on_the_framing_already_depos
 def test_the_boards_read_sees_a_verdict_asked_again_on_a_board_without_tested(returns, tmp_path):
     c = at_validation(returns, tmp_path, demo=False)
     decide(returns, c, "validation", "fix", "Une note.")
-    assert returns.cards.awaiting().cards == []
+    assert returns.cards.reads.awaiting().cards == []
     returns.cards.set(c, Change.to_state("build"))
     returns.cards.set(c, Change.to_state("validation"))
-    assert [(a.card.id, a.word) for a in returns.cards.awaiting().cards] == [(int(c), "awaits")]
+    assert [(a.card.id, a.word) for a in returns.cards.reads.awaiting().cards] == [(int(c), "awaits")]
 
 
 # ---- a decision that carries comments (card 349)
