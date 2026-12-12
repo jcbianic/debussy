@@ -121,7 +121,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <CardArtifactSource v-if="read && (shown !== 'formatted' || !cardArtifactIsMarkdown(deposit) || cardLineCommentable(shelf.form))" :form="shelf.form" :deposit="deposit" :lines="read.lines" :queued="review?.items" :review="review" :diff="cardArtifactIsDiff(deposit)" :formatted="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :revision="shown === 'changes' ? read.revision : undefined" :version="version?.n" :who="who" @formatted="view = 'formatted'"
           @comment="(c) => emit('buffer', { ...c, type: shelf.type, version: version?.n ?? 0 })" @discard="(i) => emit('discardFeedback', i)"
         />
-        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined class="card-doc card-doc--md" />
+        <BaseMarkdown v-else-if="cardArtifactIsMarkdown(deposit) && shown === 'formatted'" :text="text" outlined page class="card-doc card-doc--md" />
         <BaseCode v-else class="card-doc" :text="text" :of="deposit.name" />
       </template>
       <BaseNotice v-else icon="i-lucide-info" data-test="artifact-other">{{ t("card.artifactPage.other") }}</BaseNotice>

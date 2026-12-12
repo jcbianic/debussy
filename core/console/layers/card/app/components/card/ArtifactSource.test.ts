@@ -73,6 +73,12 @@ test("a sent comment whose line no longer says what it did is drawn at the end, 
   assert.match(old[0]!.textContent!, /- trois/);
 });
 
+test("the Formatted view is a page to read: the root and each unit's text carry md--page", async () => {
+  const { find, findAll } = await mount(ArtifactSource, of({ formatted: true }));
+  assert.ok(find(".md-units.md--page"), "the root is a page");
+  assert.ok(findAll(".md-units .md").length > 0 && findAll(".md-units .md").every((e) => e.classList.contains("md--page")));
+});
+
 test("a capture has no margin: the rows are read, none is commentable", async () => {
   const { find, findAll } = await mount(ArtifactSource, of({ form: "captures" }));
   assert.equal(rows(findAll).length, 4);

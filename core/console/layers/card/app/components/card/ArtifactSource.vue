@@ -310,6 +310,10 @@ watch(() => props.review?.target, async (target) => {
   document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
   pulsing.value = u.from;
 });
+/** The Formatted view's threads sit in the margin when the CSS says so: the util puts each level with its passage, one under the other. */
+let stopMargin = () => {};
+watch([root, () => props.formatted], ([el, formatted]) => { stopMargin(); stopMargin = el && formatted ? trackCardMarginNotes(el) : () => {}; }, { flush: "post", immediate: true });
+onBeforeUnmount(() => stopMargin());
 watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
 
@@ -324,10 +328,10 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
       <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
-    <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined class="source__table source__table--md" role="table">
+    <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="covered(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
-          <div class="md"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
+          <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <span v-if="picked && askAt === x.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
             <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
             <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>

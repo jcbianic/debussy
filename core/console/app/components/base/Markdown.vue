@@ -6,8 +6,9 @@
 // An optional slot, `unit`, draws the text unit by unit instead (each block, each list item and sub-item: `markdownUnits`), given the lines
 // of the source it takes, `{ from, to }` (from 1), the unit and `under`: a page that comments the text draws its row there, around a
 // BaseMarkdownBlock in an element `.md` of its own (the root is then `.md-units`: what the page inserts between the units is not markdown).
-// Without it the text is drawn as one document.
-const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean }>(), { under: 2, outlined: false });
+// Without it the text is drawn as one document. `page` draws it as a page to read (`md--page`: a serif column, a hierarchy of headings), in both
+// modes, unit by unit too: the compact uses (a bubble, a run's result, a question) leave it off and keep their size.
+const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean; page?: boolean }>(), { under: 2, outlined: false, page: false });
 const route = useRoute();
 const slots = useSlots();
 const blocks = computed(() => parseMarkdown(props.text));
@@ -34,7 +35,7 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
 </script>
 
 <template>
-  <div :class="slots.unit ? 'md-units' : 'md'">
+  <div :class="[slots.unit ? 'md-units' : 'md', { 'md--page': page }]">
     <template v-if="slots.unit">
       <template v-for="u in units" :key="u.from"><slot name="unit" :from="u.from" :to="u.to" :unit="u" :under="under" /></template>
     </template>

@@ -90,6 +90,14 @@ test("the slot unit draws the text unit by unit, given the lines of each block a
   assert.equal(plain.findAll("li").length, 3);
 });
 
+test("`page` makes the root a page to read, as one document or unit by unit; without it the class stays as it was", async () => {
+  const unit = { unit: (p: { unit: MdUnit; under: number }) => h(MarkdownBlock, { block: p.unit.block, under: p.under, unit: p.unit }) } as never;
+  assert.equal((await mount(Markdown, { text: "a", page: true })).find(".md")?.className, "md md--page");
+  assert.equal((await mount(Markdown, { text: "a", page: true }, unit)).find(".md-units")?.className, "md-units md--page");
+  assert.equal((await mount(Markdown, { text: "a" })).find(".md")?.className, "md");
+  assert.equal((await mount(Markdown, { text: "a" }, unit)).find(".md-units")?.className, "md-units");
+});
+
 test("a fence in a language the shell knows is drawn in colour, any other as plain text", async () => {
   const py = await mount(Markdown, { text: "```py\ndef f(): return 1\n```" });
   assert.equal(py.find("pre")?.getAttribute("data-lang"), "py");

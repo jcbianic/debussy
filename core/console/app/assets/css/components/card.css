@@ -106,7 +106,9 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__pos > button:disabled { opacity: .4; cursor: default; }
 .page[data-focus] .card-panel__head h2 { display: none; }   /* the open tab of the bar says it */
 /* A note and a questionnaire keep a reading measure and are centred; the prototype, the walkthrough, the captures and the diff take the width. */
-.page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
+.page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }
+.page[data-focus] .card-doc--md.md--page { width: min(100%, 48rem); }
+.page[data-focus] .source[data-view="formatted"] { width: min(100%, 66.5rem); }   /* the column and the sheet's paddings, and the margin of the threads (card 462 T2): the column's own measure is its `ch` */   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
 @keyframes card-course-pop { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .page[data-focus] .card-split, .page[data-focus] .card-course-col[data-open] > .card-course { transition: none; animation: none; } }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -322,6 +324,8 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-open:hover { opacity: 0.85; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-doc--md { font: inherit; white-space: normal; }
+/* A page to read has no frame of a text file: the sheet the Formatted view takes, whole (no height cut, no scroll of its own). */
+.card-doc--md.md--page { max-height: none; padding: 28px; overflow: visible; border: 0; border-radius: 0; background: var(--sk-float); font-family: var(--sk-font-read); font-size: 17px; line-height: 1.68; white-space: normal; }
 /* The stage's body: a text has no frame of its own here (the page, or the stage's files, scroll it) and a prototype stands 70dvh tall. From 700 px tall
    and 901 px wide the panel is filled (`data-fill`): the stage takes what is left, its meta line stays, its files are the one thing that scrolls, and
    a lone deposit (a prototype, a video, the viewer's image) takes all of them, down to a floor (the body scrolls under it). The artifact's page (`.card-artifact`) keeps its own 480 px. */
