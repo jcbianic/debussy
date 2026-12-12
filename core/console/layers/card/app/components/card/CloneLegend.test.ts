@@ -19,3 +19,9 @@ test("a mark of the graph is drawn by its swatch's class, never by a colour of i
   assert.ok(find("[data-test=legend-graph] .clone-swatch--delay"));
   assert.doesNotMatch(find("details")!.outerHTML, /\sstyle=|\sstroke=|\sfill=/);
 });
+
+test("472:C6 the legend gives the four icons of the off-circuit group", async () => {
+  const { find, findAll } = await mount(CloneLegend);
+  assert.equal(findAll("[data-test=legend-off] li").length, 4);
+  assert.match(find("[data-test=legend-off]")!.textContent!, /hors circuit.*carte.*pousser.*brouillon/is);
+});

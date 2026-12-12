@@ -32,10 +32,18 @@ export function cloneFetch(fetchedAt: string, now: number, tongue: Tongue): { te
   return { text: ago(fetchedAt, now, tongue), stale: now - at > STALE_FETCH_MS };
 }
 
-/** The header's counts: every branch of the clone, the worktrees open on them (a detached one too), those at work and those at rest. */
-export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "detached" | "at_work" | "at_rest">) {
-  const worktrees = [...tree.branches, ...tree.others].filter((b) => b.worktree).length + tree.detached.length;
-  return { branches: tree.at_work + tree.at_rest, worktrees, work: tree.at_work, rest: tree.at_rest };
+/** The header's counts: every branch of the clone, the worktrees open on them (a detached one too), those at work, those off circuit and those
+ *  at rest: a partition, the brick counts each branch once. */
+export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "off" | "detached" | "at_work" | "at_rest">) {
+  const worktrees = [...tree.branches, ...tree.others, ...tree.off].filter((b) => b.worktree).length + tree.detached.length;
+  return { branches: tree.at_work + tree.off.length + tree.at_rest, worktrees, work: tree.at_work, off: tree.off.length, rest: tree.at_rest };
+}
+
+/** What an off-circuit branch offers: `arm` (its open pull request may be armed), `held` (a card already holds it), `refused` (it may not be
+ *  armed: a fork, closed…), `unknown` (GitHub did not answer: nothing is offered) or `none` (no pull request: the gesture to get one). */
+export function cloneOffAction(b: CloneBranch, pullsWhy: string): "arm" | "held" | "refused" | "unknown" | "none" {
+  if (b.armable) return !b.armable.refusal ? "arm" : b.armable.refusal === "HELD" ? "held" : "refused";
+  return pullsWhy ? "unknown" : "none";
 }
 
 /** The page shows the last reading that said `read` while git is mute, greyed: this keeps it, and says whether what it shows is that old one. */
@@ -115,6 +123,13 @@ export const CLONE_LEGEND = {
     { glyph: "⚠", tone: "warn", label: tk("card.clone.legend.alert") },
     { glyph: "?", tone: "", label: tk("card.clone.legend.mute") },
     { glyph: "⌀", tone: "", label: tk("card.clone.legend.detached") },
+  ],
+  /** The icons of the off-circuit group: the group itself, the arming, and the two steps that lead to a pull request. */
+  off: [
+    { icon: "i-lucide-unplug", label: tk("card.clone.legend.off") },
+    { icon: "i-lucide-ticket-plus", label: tk("card.clone.legend.arm") },
+    { icon: "i-lucide-upload", label: tk("card.clone.legend.push") },
+    { icon: "i-lucide-git-pull-request-draft", label: tk("card.clone.legend.draft") },
   ],
 } as const;
 

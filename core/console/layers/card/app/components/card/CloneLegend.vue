@@ -20,6 +20,10 @@ const label = useLabel();
         <li v-for="r in CLONE_LEGEND.marks" :key="r.label"><span class="clone-legend__glyph" :data-tone="r.tone" aria-hidden="true">{{ r.glyph }}</span><span>{{ label(r.label) }}</span></li>
         <li><UIcon name="i-lucide-house" class="icon-s" aria-hidden="true" /><span>{{ t("card.clone.legend.current") }}</span></li>
       </ul>
+      <p class="clone-legend__head">{{ t("card.clone.legend.offHead") }}</p>
+      <ul data-test="legend-off">
+        <li v-for="r in CLONE_LEGEND.off" :key="r.icon"><UIcon :name="r.icon" class="icon-s" aria-hidden="true" /><span>{{ label(r.label) }}</span></li>
+      </ul>
     </div>
   </details>
 </template>
