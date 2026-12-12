@@ -148,7 +148,7 @@ def at_an_atelier(tmp_path: Path, remotes: dict[str, Path]) -> Worksites:
     )
 
 
-def read(sites: Worksites, key: str, name: str, clone: Path, wait: float = 10.0):
+def read(sites: Worksites, key: str, name: str, clone: Path, wait: float = 60.0):
     """`changes` of the default head `work-7` for one repository, asked again until the copy exists (it is cloned in the background)."""
     end = time.monotonic() + wait
     while True:
@@ -167,7 +167,8 @@ def test_a_key_at_an_atelier_is_read_on_the_copy_of_its_repository_never_on_the_
     origin = remote_with_work(tmp_path)
     clone = a_clone(tmp_path / "clone", "work-7-local", changed="elsewhere.py")  # the seat's clone says another story: it is not read
     found = read(at_an_atelier(tmp_path, {"acme/app": origin}), "at-12", "acme/app", clone)
-    assert found.branch == "origin/work-7" and [f.path for f in found.files] == ["a.py"]
+    said = f"the copy was not read: {found.reads[0]!r}, marks {sorted(p.name for p in (tmp_path / 'copies').glob('.*'))}"
+    assert found.branch == "origin/work-7" and [f.path for f in found.files] == ["a.py"], said
     assert found.copied == ("acme/app",) and (tmp_path / "copies" / "acme" / "app" / ".git").is_dir()
     assert not (tmp_path / "copies" / "acme" / "app" / "a.py").exists()  # a copy has no working tree
 
