@@ -387,3 +387,34 @@ def test_a_hidden_board_still_runs(hyg):
     assert hyg.boards.paused("hyg") is False
     assert "hyg" in [w.id for w in hyg.boards.working()]
     assert len(opened(hyg)) == 1  # its routine, due, opens its card
+
+
+def run(w, board="hyg"):
+    return w.cards.create(RoutineRun(board, "architecture")).id
+
+
+@pytest.mark.proves("470:C8")
+def test_the_cards_of_a_routine_are_listed_newest_first_archived_ones_too_and_counted_whole(hyg):
+    hyg.define("autre", HYGIENE)
+    oldest, middle, newest = run(hyg), run(hyg), run(hyg)
+    hyg.cards.create(NewCard(title="À la main", board="hyg"))
+    run(hyg, "autre")
+    hyg.cards.set(str(oldest), Change.archived())
+    page = hyg.cards.list(board="hyg", routine="architecture", archived=None, limit=2)
+    assert ([c.id for c in page.cards], page.total) == ([newest, middle], 3)
+    whole = hyg.cards.list(board="hyg", routine="architecture")
+    assert ([c.id for c in whole.cards], whole.total) == ([newest, middle], 2)
+
+
+@pytest.mark.proves("470:C8")
+def test_the_cards_of_a_routine_are_asked_of_a_board(hyg):
+    with pytest.raises(DomainError) as refusal:
+        hyg.cards.list(routine="architecture")
+    assert (refusal.value.kind, refusal.value.code) == (Kind.INVALID, "BOARD")
+
+
+@pytest.mark.proves("470:C8")
+def test_a_routine_no_longer_declared_still_lists_its_cards(hyg):
+    card = run(hyg)
+    hyg.define("hyg", HYGIENE.split("[[routines]]")[0])
+    assert [c.id for c in hyg.cards.list(board="hyg", routine="architecture").cards] == [card]

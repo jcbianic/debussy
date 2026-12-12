@@ -2073,6 +2073,7 @@ class Cards:
         ids: Sequence[int] | None = None,
         agent: str = "",
         asked_from: str = "",
+        routine: str = "",
         open: bool = False,
         limit: int = 0,
         offset: int = 0,
@@ -2081,6 +2082,7 @@ class Cards:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
         default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none; `agent`: only the cards that agent serves on the `board`, what `served`
         counts, which asks for a board; `asked_from`: only the requests asked from that place, a key (ADR 0101), refused (ORIGIN) when its form is wrong;
+        `routine`: only the cards that routine of the `board` opened, which asks for a board (BOARD), a routine the file no longer declares still lists its cards;
         `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
         of the page is doing (`CardListing.activity`), read as its board reads it (`on_board`); an archived card, one without a board
@@ -2089,6 +2091,8 @@ class Cards:
             raise invalid("PAGE", f"page invalide : limit et offset comptent des cartes, pas {limit}, {offset}")
         if agent and not board:
             raise invalid("BOARD", "--agent demande un board : ce qu'un agent sert se compte board par board")
+        if routine and not board:
+            raise invalid("BOARD", "routine demande un board : une routine est celle d'un board")
         if asked_from:
             d.asked_from(asked_from)
         ids = self._reading.only(board, ids, agent)
@@ -2104,7 +2108,9 @@ class Cards:
         whole: Sequence[CardEntry] | None = None  # every card that matches, when the page is cut from it
         with self._lock:
             if open:  # the end states are the boards', so the page is cut here, after the cards that are open are known
-                every = self._store.listed(board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, by=by)
+                every = self._store.listed(
+                    board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, routine=routine, by=by
+                )
                 every = [c for c in every if self._is_open(c)]
                 total, found, whole = len(every), every[offset : offset + limit if limit else None], every
             else:
@@ -2115,11 +2121,12 @@ class Cards:
                     archived=archived,
                     ids=ids,
                     asked_from=asked_from,
+                    routine=routine,
                     limit=limit,
                     offset=offset,
                     by=by,
                 )
-                total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from)
+                total = self._store.counted(board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine)
             names, boards = self._reading.names(c.requester for c in found), self._reading.board_names([*(c.board for c in found), board])
         learned, asked = self._reading.learned(found), self._reading.asked(found)
         shown = CardListing(cards=[self._reading.card(c, names, boards, learned, asked) for c in found], total=total)
@@ -2133,7 +2140,7 @@ class Cards:
                         found
                         if not (limit or offset)
                         else self._store.listed(
-                            board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, by=by
+                            board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine, by=by
                         )
                     )
             outs, measured = self._reading.outs(whole)
