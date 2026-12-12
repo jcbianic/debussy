@@ -629,6 +629,7 @@ def briefed(
     files: Sequence[str] = (),
     heads: Mapping[str, tuple[str, str]] | None = None,
     declared: Mapping[str, tuple[str, str]] | None = None,
+    chosen: str = "",
 ) -> str:
     """What a card's handler is told first, its opening message (ADR 0032, D7 bis): what its board says (its rules' `handler`),
     the repositories it works in when it has several (`repositories_brief`), then the data of its card and where to read it again, and
@@ -645,7 +646,7 @@ def briefed(
             *(["Son titre est provisoire : la première ligne de la demande."] if provisional else []),
             with_files(c.brief or "(pas de brief : le titre dit ce qui est demandé)", files),
             *_armed(c),
-            *_pulled(c, declared or {}),
+            *_pulled(c, declared or {}, chosen),
             *_mothered(mother, heads or {}),
             "",
             f"Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id {n}`.",
@@ -669,7 +670,7 @@ def _mothered(m: CardEntry | None, heads: Mapping[str, tuple[str, str]]) -> list
     ]
 
 
-def _pulled(c: CardEntry, declared: Mapping[str, tuple[str, str]]) -> list[str]:
+def _pulled(c: CardEntry, declared: Mapping[str, tuple[str, str]], chosen: str = "") -> list[str]:
     """The pull request a card takes up, for its handler: where it is, the head and base declared for it (its branch is the pull request's, no
     `card-<n>` exists), and that no pull request is to be opened: this one is its own. Data and what is forbidden; how to push is the agent's (ADR 0063)."""
     if not c.pull:
@@ -682,6 +683,7 @@ def _pulled(c: CardEntry, declared: Mapping[str, tuple[str, str]]) -> list[str]:
             f"Sa branche est celle de la PR : `{h}` contre `{b}`{f' (dépôt `{r}`)' if r else ''}, déjà déclarée à Debussy."
             for r, h, b in named
         ),
+        *([f"Elle est née à l'état « {chosen} », choisi à l'armement ; les états d'avant sont sautés : ce que la porte suivante attend, relis-le dans `debussy card show --id {c.id}`."] if chosen else []),
         "Aucune branche `card-<n>` n'existe : n'en crée pas, pousse sur la tête de la PR, n'ouvre aucune autre PR ; dépose l'adresse de celle-ci en artefact `pr` si ton type en demande un.",
     ]
 

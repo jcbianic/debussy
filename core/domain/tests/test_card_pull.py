@@ -237,3 +237,53 @@ def test_a_pull_request_an_open_card_holds_by_its_pr_artifact_is_refused_held(he
 def test_the_pull_request_is_free_again_when_the_card_that_held_it_is_archived_or_ended(held, how):
     held.cards.set(held.holder, how, DIRECTOR)
     assert held.cards.create(Pulled(board="p", pull="42")).pull == "acme/produit#42"
+
+
+# The state a pull request is taken up at (card 473, ADR 0029 amended): chosen among the states of the type's path that are not ends.
+CHOSEN = (
+    PRODUIT.replace('label = "Idée"', 'handler = "card-handler"\nlabel = "Idée"')
+    .replace('states = ["build"]', 'states = ["build", "delivered"]')
+    .replace('[[states]]\nid = "build"', '[[states]]\nid = "build"\nlabel = "Implémentation"')
+    + '\n[[states]]\nid = "delivered"\nend = "success"\n'
+)
+
+
+@pytest.fixture
+def chosen(world):
+    world.define("c", CHOSEN)
+    world.on_pulls[URL] = pr()
+    return world
+
+
+@pytest.mark.proves("473:C9")
+def test_a_card_armed_from_a_pull_request_is_born_at_the_state_chosen_and_its_journal_says_so(chosen):
+    card = chosen.cards.create(Pulled(board="c", pull="42", type="idea", state="build"))
+    assert card.state == "build"
+    [line] = [x for x in chosen.journal.page(f"card:{card.id}").lines if x.kind == "state"]
+    assert line.note == "choisi à l'armement"
+
+
+@pytest.mark.proves("473:C9")
+def test_a_state_that_is_the_one_its_type_is_born_at_is_no_choice_and_marks_nothing(chosen):
+    card = chosen.cards.create(Pulled(board="c", pull="42", type="idea", state="framing"))
+    [line] = [x for x in chosen.journal.page(f"card:{card.id}").lines if x.kind == "state"]
+    assert (card.state, line.note) == ("framing", "")
+
+
+@pytest.mark.proves("473:C10")
+@pytest.mark.parametrize("state", ["delivered", "nowhere"])
+def test_an_end_or_a_state_off_the_path_is_refused_and_the_message_lists_the_states_allowed(chosen, state):
+    e = refusal(lambda: chosen.cards.create(Pulled(board="c", pull="42", type="reprise", state=state)))
+    assert (e.kind.name, e.code) == ("INVALID", "STATE")
+    assert "build" in str(e) and "framing" not in str(e)
+
+
+@pytest.mark.proves("473:C11")
+def test_its_handler_is_told_the_state_it_was_born_at_was_chosen_and_the_states_before_are_skipped(chosen):
+    told = first(chosen, chosen.cards.create(Pulled(board="c", pull="42", type="idea", state="build")).id)
+    assert "née à l'état « Implémentation », choisi à l'armement" in told and "sautés" in told
+
+
+@pytest.mark.proves("473:C11")
+def test_a_handler_born_where_its_type_is_born_is_told_nothing_of_a_choice(chosen):
+    assert "choisi à l'armement" not in first(chosen, chosen.cards.create(Pulled(board="c", pull="42", type="idea")).id)

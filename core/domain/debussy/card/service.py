@@ -2850,7 +2850,7 @@ class Cards:
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(
-                entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning, branch=new.branch
+                entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning, branch=new.branch, enter=new.state
             )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
@@ -2867,6 +2867,7 @@ class Cards:
         files: Sequence[Attachment] = (),
         warning: str = "",
         branch: tuple[str, str, str] | None = None,
+        enter: str = "",
     ) -> tuple[CardEntry, Cycles | None]:
         """`c` written as a new card, inside the caller's transaction: on a board, of a type it declares (the one named, else its first),
         born at the state its type is born in (another is refused); armed from an issue or a pull request, refused if it armed a card not archived. `branch`: the repository, head and base it declares at birth.
@@ -2889,7 +2890,10 @@ class Cards:
             t = cycles.cards.type(type.strip())
             if c.state and c.state != t.birth:
                 raise invalid("STATE", f"une carte « {t.label} » du board {c.board} naît à {t.birth}, pas à {c.state}")
-            c = replace(c, state=t.birth, type=t.id)
+            if enter and enter != t.birth and enter not in (b.state for b in t.births):
+                allowed = ", ".join(b.state for b in t.births)
+                raise invalid("STATE", f"une carte « {t.label} » du board {c.board} se reprend à l'un de ces états : {allowed} (pas {enter!r})")
+            c = replace(c, state=enter or t.birth, type=t.id)
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))
         if files:
@@ -2902,7 +2906,8 @@ class Cards:
             data["asked_from"] = c.asked_from
         self._journals.write(Entry(d.owner(c.id), at, caller, "created", said, data=data))
         if c.state:
-            self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state))
+            chosen = {"chosen": next(b.label for b in t.births if b.state == c.state)} if enter and enter != t.birth else {}
+            self._journals.write(Entry(d.owner(c.id), at, caller, "state", c.state, state=c.state, data=chosen))
         if branch is not None:  # a card that takes up a pull request declares its head and base: its diff shows the pull request at birth
             self._journals.write(j.branch_declared(c.id, at, caller, *branch, c.state))
         if warning:  # what the harness of its tuning does not hold: the core says it, not the Director

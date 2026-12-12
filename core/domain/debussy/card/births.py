@@ -63,6 +63,7 @@ class Newborn:
     provisional: bool = False
     files: Sequence[Attachment] = ()
     branch: tuple[str, str, str] | None = None  # the repository id, head and base a card declares at birth (a pull request's), None: none
+    state: str = ""  # the state chosen to be born at (a pull request's), empty: the type's own
     warning: str = ""  # a line the core writes in its journal right after its birth (what its tuning's harness does not hold), empty: none
 
 
@@ -188,7 +189,7 @@ def pulled(req: Pulled, board: str, repo: tuple[str, str], number: int, pull: Pu
         pull=ref,
         director=req.director.strip(),
     )
-    return Newborn(entry, req.type, branch=(repo[0], pull.head, pull.base))
+    return Newborn(entry, req.type, branch=(repo[0], pull.head, pull.base), state=req.state.strip())
 
 
 def learning(req: Learn, board: str, brief: str, name: str, caller: Caller) -> Newborn:
