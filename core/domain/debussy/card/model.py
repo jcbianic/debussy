@@ -683,7 +683,13 @@ def _pulled(c: CardEntry, declared: Mapping[str, tuple[str, str]], chosen: str =
             f"Sa branche est celle de la PR : `{h}` contre `{b}`{f' (dépôt `{r}`)' if r else ''}, déjà déclarée à Debussy."
             for r, h, b in named
         ),
-        *([f"Elle est née à l'état « {chosen} », choisi à l'armement ; les états d'avant sont sautés : ce que la porte suivante attend, relis-le dans `debussy card show --id {c.id}`."] if chosen else []),
+        *(
+            [
+                f"Elle est née à l'état « {chosen} », choisi à l'armement ; les états d'avant sont sautés : ce que la porte suivante attend, relis-le dans `debussy card show --id {c.id}`."
+            ]
+            if chosen
+            else []
+        ),
         "Aucune branche `card-<n>` n'existe : n'en crée pas, pousse sur la tête de la PR, n'ouvre aucune autre PR ; dépose l'adresse de celle-ci en artefact `pr` si ton type en demande un.",
     ]
 

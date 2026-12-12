@@ -494,7 +494,9 @@ def arm(
     type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
     state: Annotated[
         str,
-        typer.Option("--state", help="With --pull: the state to take it up at, one of its type's path that is no end (default: the type's own)."),
+        typer.Option(
+            "--state", help="With --pull: the state to take it up at, one of its type's path that is no end (default: the type's own)."
+        ),
     ] = "",
     brief: Annotated[str, typer.Option("--brief", help="Written after the text of the issue or of the pull request.")] = "",
     as_json: Json = False,

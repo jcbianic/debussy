@@ -2850,7 +2850,15 @@ class Cards:
         )  # read before the lock: the home reads the sessions
         with self._lock, self._store.transaction():
             c, cycles = self._born(
-                entry, new.type, caller, new.ask, provisional=new.provisional, files=new.files, warning=new.warning, branch=new.branch, enter=new.state
+                entry,
+                new.type,
+                caller,
+                new.ask,
+                provisional=new.provisional,
+                files=new.files,
+                warning=new.warning,
+                branch=new.branch,
+                enter=new.state,
             )
         if cycles is not None:
             self._hand(c, self._boards.rules(c.board), cycles, caller)
@@ -2892,7 +2900,9 @@ class Cards:
                 raise invalid("STATE", f"une carte « {t.label} » du board {c.board} naît à {t.birth}, pas à {c.state}")
             if enter and enter != t.birth and enter not in (b.state for b in t.births):
                 allowed = ", ".join(b.state for b in t.births)
-                raise invalid("STATE", f"une carte « {t.label} » du board {c.board} se reprend à l'un de ces états : {allowed} (pas {enter!r})")
+                raise invalid(
+                    "STATE", f"une carte « {t.label} » du board {c.board} se reprend à l'un de ces états : {allowed} (pas {enter!r})"
+                )
             c = replace(c, state=enter or t.birth, type=t.id)
         at = self._clock()
         c = self._store.add_card(replace(c, created_at=at, updated_at=at, state_at=at if c.state else ""))

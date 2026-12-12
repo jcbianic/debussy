@@ -344,7 +344,9 @@ def test_a_gate_reached_without_crossing_the_first_carries_the_mark():
 
 # Where a card of a type may be born (`CardTypeView.births`, card 473): each state of its path that is not an end, and what a card born there still owes
 # that the states it skips would have given it.
-ENDING = GATED.replace('id = "delivered"\n', 'id = "delivered"\nend = "success"\n').replace('id = "framing"\n\n[[states]]\nid = "build"', 'id = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Implémentation"')
+ENDING = GATED.replace('id = "delivered"\n', 'id = "delivered"\nend = "success"\n').replace(
+    'id = "framing"\n\n[[states]]\nid = "build"', 'id = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Implémentation"'
+)
 
 
 def births(text=ENDING, type_id="idea"):

@@ -196,7 +196,15 @@ class Pass:
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
             brief=d.briefed(
-                c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother), self._declared(c), self._chosen(c)
+                c,
+                o.brief,
+                repositories,
+                mother,
+                provisional,
+                () if at else self._files(c),
+                self._heads(mother),
+                self._declared(c),
+                self._chosen(c),
             ),
             threshold=o.threshold,
             runner=runner,
