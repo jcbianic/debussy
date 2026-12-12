@@ -222,6 +222,7 @@
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
 .facts dt { color: var(--sk-ink2); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts dd[data-tone="warn"] { color: var(--sk-warn); font-weight: 650; }
 
 /* BaseTiles: key figures. */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }

@@ -1363,7 +1363,6 @@
         "gesture": "No PR: push, open a draft PR, then make it a card",
         "copy": "Copy the worktree path of {branch}",
         "unknown": "Pull requests not read: {why}",
-        "done": "Card #{card} created",
         "failed": "Card not created: {why}.",
         "retry": "Try again",
         "armedTitle": "Card #{card} armed · PR #{n}",

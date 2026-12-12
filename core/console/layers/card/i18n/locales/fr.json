@@ -1363,7 +1363,6 @@
         "gesture": "Sans PR : pousser et ouvrir une PR brouillon, puis en faire une carte",
         "copy": "Copier le chemin du worktree de {branch}",
         "unknown": "PR non lues : {why}",
-        "done": "Carte #{card} créée",
         "failed": "Carte pas créée : {why}.",
         "retry": "Réessayer",
         "armedTitle": "Carte #{card} armée · PR #{n}",
