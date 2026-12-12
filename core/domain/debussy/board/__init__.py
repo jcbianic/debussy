@@ -230,6 +230,7 @@ def wire(
         instance=inst.name,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
+        folders_at=settings.runtime / "boards",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
         cards=cards,

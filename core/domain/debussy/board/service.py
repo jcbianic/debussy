@@ -217,6 +217,7 @@ class Boards:
         instance: str = "",
         product: str = "",
         clones_at: Path | None = None,
+        folders_at: Path | None = None,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         cards: Callable[[], Cards] | None = None,
@@ -229,7 +230,7 @@ class Boards:
     ):
         """`draft`: where the verbs that write a board's file write it, and say what they did (card 331): the instance's draft, else the folder itself (`InPlace`);
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
-        sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
+        sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `folders_at`: where a board with no clone has the folder of its conversations (`<id>` in it; ADR 0121); `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
@@ -243,6 +244,9 @@ class Boards:
         self._cards_of, self._paused, self._quota = cards, paused, quota
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
+        self._folders = (
+            folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
+        )
         self._groups, self._archive = groups, archive
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
@@ -635,12 +639,14 @@ class Boards:
             )
         known = {a.id: a for a in self._agents.agents().agents}
         who = (a.name if (a := known.get(agent)) else "") or agent
+        clone = self._clone_of(b.id)
+        where = clone or self._folder_of(b.id)
         birth = Birth(
             role=agent,
             owner=f"board:{b.id}",
             title=clipped_title(f"{who} · {x.name}"),
-            cwd=self.workdir(b.id),
-            brief=prompts.talk(b.id, x, self.workdir(b.id)),
+            cwd=where,
+            brief=prompts.talk(b.id, x, clone),
             read_only=True,
         )
         return self._agents.tell(
@@ -1666,6 +1672,21 @@ class Boards:
         with self._lock:
             where = self._clone_path(self._need(board).id)
         return str(where) if where is not None and _present(where) else self._cwd
+
+    def _clone_of(self, board: str) -> str:
+        """The folder of the board's clone when it is there, else "" (looked at with the lock released)."""
+        with self._lock:
+            where = self._clone_path(board)
+        return str(where) if where is not None and _present(where) else ""
+
+    def _folder_of(self, board: str) -> str:
+        """The folder of a board's own conversations when it has no clone, made now: `<runtime>/boards/<id>` (ADR 0121, D4), the
+        instance's folder only for a brick wired without one. Never the instance's root for a board of an instance."""
+        if self._folders is None:
+            return self._cwd
+        folder = self._folders / board
+        folder.mkdir(parents=True, exist_ok=True)
+        return str(folder)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

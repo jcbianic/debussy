@@ -126,9 +126,9 @@ def handler(id: str, d: Definition, t: CardType, own: str = "") -> str:
     )
 
 
-def talk(id: str, d: Definition, workdir: str) -> str:
+def talk(id: str, d: Definition, clone: str) -> str:
     """What a recruit is told first when the Director talks to it about a board, after its own brief (card 42, ADR 0079): whom it speaks
-    to, the board (its name, a line of its description), where its clone is, and where to read the rest.
+    to, the board (its name, a line of its description), where its clone is when it is there (`clone` empty: it says nothing of one), and where to read the rest.
     Data and pointers: what the recruit may read and what it leaves alone is its agent's instructions (ADR 0017, A12); no card, no post's brief."""
     about = d.description.strip().splitlines()[0] if d.description.strip() else ""
     return "\n".join(
@@ -138,7 +138,7 @@ def talk(id: str, d: Definition, workdir: str) -> str:
             "Tu parles au Directeur, depuis ce board : ce n'est pas le travail d'une carte.",
             *([about] if about else []),
             "",
-            f"Son dépôt est à `{workdir}`.",
+            *([f"Son dépôt est à `{clone}`."] if clone else []),
             f"Le board, son équipe et son journal : `debussy board show --id {id}`.",
         ]
     )
