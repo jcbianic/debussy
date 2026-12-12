@@ -165,3 +165,11 @@ def test_a_timeout_is_a_sleep_cut_only_if_the_machine_slept():
     assert sleep_cut(timed_out, None, []) is None
     assert sleep_cut(timed_out, 0.2, []) is None
     assert sleep_cut(timed_out, 3600, []) is True
+
+
+@pytest.mark.parametrize(("slept", "state"), [(None, "failed"), (0.2, "failed"), (3600.0, "held")])
+def test_the_pass_reads_the_sleep_the_runner_measured(w, slept, state):
+    w.start("a")
+    w.agent.finish(w.latest("a"), result="Request timed out.", rc=1, error=True, slept_s=slept)
+    w.sessions.sweep()
+    assert w.sessions.get("a").session.status == state

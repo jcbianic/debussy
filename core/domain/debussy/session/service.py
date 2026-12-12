@@ -1175,7 +1175,7 @@ class Sessions:
                 missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
-            verdict = d.sleep_cut(ended, None, [x for x in self._store.runs(r.session) if x.n < ended.n])  # T2 gives the seconds slept
+            verdict = d.sleep_cut(ended, ev.slept_s, [x for x in self._store.runs(r.session) if x.n < ended.n])
             if verdict:
                 ended = replace(ended, sleep_cut=True)
                 self._store.save_run(ended)
