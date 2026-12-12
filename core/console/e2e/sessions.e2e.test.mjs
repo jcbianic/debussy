@@ -5413,9 +5413,9 @@ test("470:C5 470:C6 a card born of a routine carries ↻ on its tile and its pag
   const fold = page.locator("[data-test=aside-fold]");
   await fold.click();
   try {
-    await page.locator("[data-test=board-routine-veille][data-chosen]").waitFor({ state: "detached" }).catch(() => {});
+    assert.equal(await ringed.isVisible(), false);   // folded, the section is not on the page
     await mark.click();
-    await ringed.waitFor();
+    await ringed.waitFor({ state: "visible" });   // an overlay shows it
     await page.waitForURL(`${BASE}/boards/origine`);
   } finally {
     await fold.click();
