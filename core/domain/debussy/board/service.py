@@ -1213,7 +1213,7 @@ class Boards:
         if x.guide and self._files is not None:
             try:
                 guide = (self._files.folder.parent / x.guide).read_text(encoding="utf-8").strip()
-            except (OSError, UnicodeDecodeError):
+            except OSError, UnicodeDecodeError:
                 guide = ""
         member = x.members.get(agent)
         return "\n\n".join(t for t in (guide, member.instructions.strip() if member else "") if t)

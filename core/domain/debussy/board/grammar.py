@@ -874,7 +874,10 @@ class _Reader:
         self.in_team(x)
         for id in x.members:
             if id not in x.team():
-                raise self.bad(f"team.{id}", f"l'agent {id!r} n'est pas de l'équipe du board : il doit tenir un poste du board ou figurer dans [board] recruits")
+                raise self.bad(
+                    f"team.{id}",
+                    f"l'agent {id!r} n'est pas de l'équipe du board : il doit tenir un poste du board ou figurer dans [board] recruits",
+                )
         return x
 
     def guide(self, value: Any) -> str:
