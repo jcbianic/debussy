@@ -10,7 +10,7 @@ import type { BoardPull, BoardPulls } from "../utils/boardArmPull";
 import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
 import type { BoardStats } from "../utils/boardStats";
 import type { BoardDelivered, BoardReleases } from "../utils/boardDelivered";
-import type { BoardRoutine } from "../utils/boardRoutines";
+import { BOARD_ROUTINE_CARDS, type BoardRoutine } from "../utils/boardRoutines";
 import type { BoardAwaiting } from "../utils/boardWaiting";
 const at = (id: string) => `/api/boards/${encodeURIComponent(id)}`;
 
@@ -89,6 +89,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   relieveSteward: (id: string, post: string, reason: string, name = "") => gateway<Schemas["Told"]>(`${at(id)}/stewards/${encodeURIComponent(post)}/relieve`, { method: "POST", body: { reason, name } }),
   /** A post (`watch`, `stage:<state>`) switched off or on on this machine: what watches the board, as it is now. */
   switchSteward: (id: string, post: string, on: boolean) => gateway<BoardStewards>(`${at(id)}/stewards/${encodeURIComponent(post)}`, { method: "PUT", body: { on } }),
+  /** The cards a routine opened, the most recent first, archived ones too (T1's filter), BOARD_ROUTINE_CARDS of them, and their total. */
+  routineCards: (id: string, routine: string) => gateway<Schemas["CardListing"]>("/api/cards", { query: { board: id, routine, all: true, limit: BOARD_ROUTINE_CARDS } }),
   /** A routine's card opened now, whatever holds it back. */
   runRoutine: (id: string, routine: string) => gateway<Schemas["CardView"]>(`${at(id)}/routines/${encodeURIComponent(routine)}/run`, { method: "POST" }),
   /** A routine switched on or off on this machine: off, the pass opens none of its cards. */
