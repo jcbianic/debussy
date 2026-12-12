@@ -119,7 +119,7 @@ default = true
 """
 
 
-@pytest.mark.proves("469:T1")
+@pytest.mark.proves("469:C1")
 def test_wire_reads_the_pull_requests_and_the_merges_with_the_gh_debussy_gh_names(armed, tmp_path):
     asked = tmp_path / "asked"
     gh = tmp_path / "gh"
