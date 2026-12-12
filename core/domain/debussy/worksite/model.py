@@ -24,6 +24,7 @@ CAP = 2  # the servers that live (`starting` or `up`) at once under one root: a 
 CHECK_EVERY = 60.0  # the seconds between two looks at the addresses a server listens on
 TAIL = 20  # the lines of the end of its log that a server shows
 GRACE = 5.0  # the seconds a group gets, once told to end, before it is killed
+TAIL_MAX = 4000  # the characters of the end of a command's output that `Ran` keeps
 Act = Literal["none", "write", "stop"]  # what a transition asks: nothing, the record written, the group ended then the record written
 
 
@@ -83,6 +84,17 @@ class Server:
     code: int | None = None
     tail: tuple[str, ...] = ()
     within: int = int(START_WITHIN)  # the seconds it has to answer on its port
+
+
+@dataclass(frozen=True)
+class Ran:
+    """A command run once, to its end or to its delay (`Worksites.once`): its `code` (None when it was ended for its delay), the end of its output (`TAIL_MAX`
+    characters), whether it was `timed_out`, and the `seconds` it took."""
+
+    code: int | None
+    tail: str
+    timed_out: bool
+    seconds: float
 
 
 @dataclass(frozen=True)

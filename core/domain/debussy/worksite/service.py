@@ -11,6 +11,7 @@ of no ledger held: it has none.
     releases(clone, repository)   the first tag of the clone that holds the merge commit of each merged pull request (`Released`); None when not said
     pull(url, fresh)              the state of the pull request at `url`, as the module Git keeps it, anew if `fresh`; None when it cannot be said
     clear(key)                    the owner's folder gone, with all it holds but the work not pushed: the folders kept, by path; its bench always goes
+    once(key, run, within)        a command run to its end in the key's bench, killed past `within` seconds (`Ran`)
     serve(key, name, run, at)     a server launched, in a process group of its own, at the port the OS gave; the one that lives is given back, never two,
                                   and at most `cap` live under the root (`SERVERS`)
     server(key, name)             its record read and judged now, a transition written as it is read (`Server`)
@@ -33,6 +34,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -51,9 +53,11 @@ from debussy.worksite.model import (
     SITE_DIR,
     SITE_OPEN,
     SITE_ROOT,
+    TAIL_MAX,
     Changes,
     Drifted,
     Place,
+    Ran,
     Record,
     Released,
     Server,
@@ -282,6 +286,33 @@ class Worksites:
             record = Record("starting", port, leader.pid, _lstart(leader.pid), time.time(), within=within or 0.0)
             _write(files.record, record)
             return self._shown(name, files, record)
+
+    def once(self, key: str, run: Sequence[str], within: float) -> Ran:
+        """`run` run to its end in the bench of `key` (outside any repository), its environment `env`'s, no input, its output kept, in a group of its own
+        that is told to end then killed (`_end`) once `within` seconds are over. Nothing is held while it runs. `not_found` (`BENCH`) when the key has no bench."""
+        if not (home := self.bench(key)):
+            raise not_found("BENCH", f"carte {key} : pas d'établi, rien n'y tourne")
+        started = time.monotonic()
+        with tempfile.TemporaryFile() as out:
+            try:
+                leader = subprocess.Popen(
+                    list(run), cwd=home, env=dict(self._env()), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True
+                )
+            except OSError as e:
+                return Ran(None, f"{run[0]} : {e.strerror}", False, 0.0)
+            timed_out = False
+            try:
+                code: int | None = leader.wait(timeout=within)
+            except subprocess.TimeoutExpired:
+                timed_out, code = True, None
+                self._end(leader.pid)
+                leader.wait()
+            if not timed_out:
+                self._end(leader.pid)  # what the command left running in its group
+            out.seek(0, os.SEEK_END)
+            out.seek(max(0, out.tell() - 4 * TAIL_MAX))
+            tail = out.read().decode("utf-8", errors="replace")[-TAIL_MAX:]
+        return Ran(code, tail, timed_out, time.monotonic() - started)
 
     def _folder(self, key: str, at: str) -> Path:
         """`at` resolved under the folder of `key`: not found (`SERVER_CWD`) when it is absolute, goes out by `..`, or is no folder."""

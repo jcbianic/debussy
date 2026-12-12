@@ -441,3 +441,33 @@ def test_a_server_shows_the_delay_it_was_launched_with(sites, tmp_path):
     assert sites.server("12", "long").within == 180
     assert sites.serve("12", "plain", HTTP, where(tmp_path)).within == 60
     assert sites.server("12", "plain").within == 60
+
+
+# ---- a command run once, to its end (card 471): the merge of a pull request, in the bench of the card
+
+
+def benched(tmp_path) -> Worksites:
+    return Worksites(tmp_path / "root", benches=tmp_path / "benches", env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2)
+
+
+def test_once_gives_the_code_and_the_end_of_the_output_of_a_short_command(tmp_path):
+    ran = benched(tmp_path).once("7", ["sh", "-c", "echo one; echo two >&2; exit 3"], within=10)
+    assert (ran.code, ran.timed_out) == (3, False) and ran.tail.splitlines() == ["one", "two"]
+
+
+def test_once_runs_in_the_bench_of_the_key_outside_any_repository(tmp_path):
+    ran = benched(tmp_path).once("7", ["pwd"], within=10)
+    assert Path(ran.tail.strip()).resolve() == (tmp_path / "benches" / "7").resolve()
+
+
+def test_once_without_a_bench_is_not_found(tmp_path):
+    with pytest.raises(DomainError) as e:
+        Worksites(tmp_path / "root").once("7", ["true"], within=1)
+    assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "BENCH")
+
+
+@pytest.mark.slow
+def test_once_ends_the_group_past_its_delay_and_says_so(tmp_path):
+    started = time.monotonic()
+    ran = benched(tmp_path).once("7", ["sh", "-c", "sleep 5"], within=0.5)
+    assert ran.timed_out and time.monotonic() - started < 4
