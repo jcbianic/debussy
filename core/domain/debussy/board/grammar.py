@@ -757,8 +757,18 @@ KEYS: dict[
     "recipes": frozenset({"id", "label", "run", "cwd", "repository", "ready", "skill"}),
 }
 CORE_KEYS: dict[str, frozenset[str]] = {"board": frozenset({"for"})}  # read, but written by the core alone: not the docstring's either
-RECIPE_FORMS = ("server", "captures", "file", "link")  # the forms that cite a recipe: a server launches it, captures and a file give it `{out}`, a link is merged by the Director
-MERGE_VARIABLES = ("url", "number", "repository", "card")  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099, card 471)
+RECIPE_FORMS = (
+    "server",
+    "captures",
+    "file",
+    "link",
+)  # the forms that cite a recipe: a server launches it, captures and a file give it `{out}`, a link is merged by the Director
+MERGE_VARIABLES = (
+    "url",
+    "number",
+    "repository",
+    "card",
+)  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099, card 471)
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 
@@ -1656,7 +1666,8 @@ class _Reader:
             self.merge_recipe(i, r)
         if self.cited_as.setdefault(word, kind) != kind:
             raise self.bad(
-                f"recipes[{i}].run", f"une recette n'a qu'un usage : déjà citée par {self.cited_as[word]!r}, elle ne l'est pas aussi par {kind!r}"
+                f"recipes[{i}].run",
+                f"une recette n'a qu'un usage : déjà citée par {self.cited_as[word]!r}, elle ne l'est pas aussi par {kind!r}",
             )
         self.cited.add(word)
         return r.argv, r.cwd, r.repository, r.ready, word
@@ -1666,12 +1677,15 @@ class _Reader:
         for w in r.argv:
             for name in re.findall(r"\{[^{}]*\}", w):
                 if name == "{out}":
-                    raise self.bad(f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un lien n'en dépose pas")
+                    raise self.bad(
+                        f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un lien n'en dépose pas"
+                    )
                 if name == "{port}":
                     raise self.bad(f"recipes[{i}].run", "{port} est le port d'un serveur : la recette d'un lien n'en lance pas")
                 if name[1:-1] not in MERGE_VARIABLES:
                     raise self.bad(
-                        f"recipes[{i}].run", f"{name} n'existe pas pour un lien : {', '.join('{' + v + '}' for v in MERGE_VARIABLES)} seulement"
+                        f"recipes[{i}].run",
+                        f"{name} n'existe pas pour un lien : {', '.join('{' + v + '}' for v in MERGE_VARIABLES)} seulement",
                     )
         if r.cwd:
             raise self.bad(f"recipes[{i}].cwd", "la recette d'un lien tourne dans l'établi de la carte, hors de tout dépôt : pas de cwd")

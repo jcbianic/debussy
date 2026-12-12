@@ -1952,7 +1952,14 @@ def test_a_link_cites_a_recipe_with_the_four_variables():
     run = 'run = "sh merge.sh {url} {number} {repository} {card}"\n'
     d = grammar.parse(minimal(MERGE.replace('run = "gh pr merge {url} --squash"\n', run) + LINKING))
     a = d.cards.types[0].artifacts[0]
-    assert (a.form, a.recipe, a.run[-4:], a.cwd, a.repository, a.ready) == ("link", "fusion", ("{url}", "{number}", "{repository}", "{card}"), "", "", 0)
+    assert (a.form, a.recipe, a.run[-4:], a.cwd, a.repository, a.ready) == (
+        "link",
+        "fusion",
+        ("{url}", "{number}", "{repository}", "{card}"),
+        "",
+        "",
+        0,
+    )
 
 
 @pytest.mark.proves("471:C2")
@@ -1965,8 +1972,14 @@ def test_a_link_cites_a_recipe_with_the_four_variables():
         (MERGE + 'ready = "3m"\n' + LINKING, "recipes[0].ready"),
         (MERGE + 'cwd = "core"\n' + LINKING, "recipes[0].cwd"),
         (MERGE + 'repository = "api"\n' + LINKING, "recipes[0].repository"),
-        (MERGE + LINKING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "fusion"\n', "recipes[0].run"),  # a link and a server
-        (SHOTS + CAPTURING + LINKING.replace("fusion", "parcours").replace('[[types]]\nid = "idea"\n', "").replace("pull", "p2"), "recipes[0].run"),
+        (
+            MERGE + LINKING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "fusion"\n',
+            "recipes[0].run",
+        ),  # a link and a server
+        (
+            SHOTS + CAPTURING + LINKING.replace("fusion", "parcours").replace('[[types]]\nid = "idea"\n', "").replace("pull", "p2"),
+            "recipes[0].run",
+        ),
     ],
 )
 def test_a_recipe_cited_by_a_link_is_refused_with_its_place(text, place):
