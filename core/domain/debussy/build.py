@@ -245,6 +245,18 @@ def team_members(cards: card.Cards, boards: board.Boards) -> Callable[[str], tup
     return members
 
 
+def board_guidance(cards: card.Cards, boards: board.Boards) -> Callable[[str, str], str]:
+    """What the board an owner leads to tells an agent of its team (ADR 0121), for Agent (which names no board): the root owner of a chain
+    says the board (as `team_members` finds it), and the text is Board's (`Boards.guidance`). Empty for a root that leads to no board:
+    the Director, the instance, a card that does not exist."""
+
+    def guidance(root: str, agent: str) -> str:
+        id = _board_of(cards, root)
+        return boards.guidance(id, agent) if id is not None else ""
+
+    return guidance
+
+
 def product_clone(boards: board.Boards, s: Settings) -> Path | None:
     """Where the Product's clone is on this machine: the first board whose default repository is the instance's `product` and whose
     clone is there (None when the instance names no Product or none is cloned). Read on demand, never polled."""
@@ -335,6 +347,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         threads=board.THREADS,
         team=lambda owner: delegation_team(cards, boards)(owner),
         members=lambda owner: team_members(cards, boards)(owner),
+        guidance=lambda root, agent: board_guidance(cards, boards)(root, agent),
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
         draft=draft,
