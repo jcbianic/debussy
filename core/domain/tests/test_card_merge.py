@@ -11,6 +11,7 @@ from conftest import MERGE_OTHER, MERGE_URL, card_to_merge, merge_deposit, merge
 from debussy.card import model as d
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller, director
+from debussy.kernel.clock import instant
 from debussy.kernel.errors import DomainError
 
 HANDLER = Caller("session", "id-0001")
@@ -138,7 +139,7 @@ def test_while_it_runs_the_state_is_running_and_a_second_launch_is_refused(world
         deadline = time.monotonic() + 5
         while len(lines(world, c)) < 1 and time.monotonic() < deadline:
             time.sleep(0.05)
-        assert d.merge_state(world.cards._journals.of(d.owner(int(c))), a, d.instant(world.cards._clock()).timestamp()) == "running"
+        assert d.merge_state(world.cards._journals.of(d.owner(int(c))), a, instant(world.cards._clock()).timestamp()) == "running"
         assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "MERGING")
     finally:
         t.join()
@@ -149,6 +150,6 @@ def test_a_beginning_with_no_end_is_interrupted_past_the_delay_and_no_longer_blo
     c, a = card_to_merge(world, tmp_path)
     entries = world.cards._journals.of(d.owner(int(c)))
     begin = Entry(d.owner(int(c)), "2026-01-01T00:00:00Z", DIRECTOR, "merge", "début", data={"phase": "begin", "artifact": str(a)})
-    soon = d.instant("2026-01-01T00:00:00Z").timestamp()
+    soon = instant("2026-01-01T00:00:00Z").timestamp()
     assert d.merge_state([*entries, begin], a, soon + 10) == "running"
     assert d.merge_state([*entries, begin], a, soon + d.MERGE_WITHIN + 61) == "interrupted"

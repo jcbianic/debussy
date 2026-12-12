@@ -1346,7 +1346,7 @@ default = true
 """
 
 
-class MergeForge(dict):
+class MergeForge(dict[str, Pull]):
     """The pull requests GitHub knows: the merge happens (the address is read merged) once a command has touched `marker`."""
 
     def __init__(self, marker: Path):

@@ -22,6 +22,7 @@ from debussy.cycle import ArtifactTypeView, Cycles, Facts
 from debussy.git import Pull, is_pull, pulled
 from debussy.journal import Entry
 from debussy.kernel.caller import Caller, key
+from debussy.kernel.clock import instant
 from debussy.kernel.errors import refused
 from debussy.worksite import Ran, Worksites
 
@@ -38,7 +39,7 @@ class Merges:
         held: Callable[[int], Mapping[int, Artifact]],
         names: Callable[[CardEntry], Mapping[str, str]],
         entries: Callable[[int], list[Entry]],
-        write: Callable[[Entry], None],
+        write: Callable[[Entry], object],
         pull: Callable[[str], Pull | None],
         at_work: Callable[[CardEntry], bool],
         tell: Callable[[CardEntry, str, Caller], object],
@@ -74,7 +75,7 @@ class Merges:
         if (found := self._pull(url)) is not None and found.state in ("merged", "closed"):
             raise refused(found.state.upper(), f"la PR #{number} est déjà {'fusionnée' if found.state == 'merged' else 'fermée'}")
         with self._lock, self._transaction():
-            if d.merge_state(self._entries(c.id), artifact, d.instant(self._clock()).timestamp()) == "running":
+            if d.merge_state(self._entries(c.id), artifact, instant(self._clock()).timestamp()) == "running":
                 raise refused("MERGING", f"la PR #{number} est en cours de fusion")
             self._line(c, caller, d.merge_begun(number), {"phase": "begin", "artifact": str(artifact), "number": str(number)})
         run: Ran | None = None
