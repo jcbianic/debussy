@@ -256,7 +256,10 @@
       },
       "every": "every {every}",
       "asks": "Asks: {asks}",
-      "next": "next {until}",
+      "next": "Next {until}",
+      "running": "Its card {card} is still at work",
+      "blocked": "{n} routine held | {n} routines held",
+      "open": "Open the routine “{label}”",
       "ready": "ready: opens at the next pass",
       "asksQuota": "quota “{quota}” at worst",
       "asksPlaces": "{n} free place | {n} free places",
@@ -370,6 +373,7 @@
       "openCards": "{n} open card(s)",
       "searchTitle": "Search a card",
       "waiting": "Waiting",
+      "routines": "Routines",
       "stats": "Stats",
       "quality": "Quality",
       "journal": "Journal",
@@ -801,8 +805,7 @@
       "unsaid": "{n} card stopped, not reported yet | {n} cards stopped, not reported yet",
       "states": "Watched states",
       "openPanel": "Open {name}'s panel",
-      "none": "No watched state out of {total}.",
-      "routines": "Routines"
+      "none": "No watched state out of {total}."
     },
     "now": {
       "offSince": "Suspended since {at}, on this machine",

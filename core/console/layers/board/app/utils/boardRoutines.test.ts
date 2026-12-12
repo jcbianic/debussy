@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRoutine } from "./boardRoutines.ts";
-import { boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardRoutineHeld, boardRoutineTone } from "./boardRoutines.ts";
+import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone } from "./boardRoutines.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -25,10 +25,22 @@ test("the time until an instant is said to the minute, and an instant gone is th
   assert.equal(until(""), "à la prochaine passe");
 });
 
-test("a routine says when its next card is due, or what holds it back, in the brick's words", () => {
-  assert.equal(boardRoutineNext(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT, FR_TONGUE), "prochaine dans 12 min");
-  assert.equal(boardRoutineNext(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, FR_TONGUE), "le quota dépasse « ok »");
-  assert.equal(boardRoutineNext(routine(), AT, FR_TONGUE), "prête : s'ouvre à la prochaine passe");
+test("470:C2 boardRoutinesBlocked counts off, quota and places, never paused, waiting, running nor nonempty", () => {
+  const held = (h: string) => routine({ held: h });
+  assert.equal(boardRoutinesBlocked(["off", "quota", "places"].map(held)), 3);
+  assert.equal(boardRoutinesBlocked(["paused", "waiting", "running", "nonempty", ""].map(held)), 0);
+  assert.equal(boardRoutinesBlocked([held("off"), held("paused"), held("waiting"), held("quota")]), 2);
+  assert.equal(boardRoutinesBlocked([]), 0);
+});
+
+test("470:C3 a routine's line says its next pass, its card still at work, what an empty board waits for, or its pill and why", () => {
+  const line = (more: Partial<BoardRoutine>) => boardRoutineLine(routine(more), AT, FR_TONGUE);
+  assert.deepEqual(line({ held: "waiting", next_at: "2026-11-10T12:05:00Z" }), { kind: "next", text: "Prochaine dans 2 h 05" });
+  assert.deepEqual(line({ held: "running", card: 468 }), { kind: "running", card: 468 });
+  assert.deepEqual(line({ held: "nonempty", why: "le board compte 1 carte ni finie ni archivée" }), { kind: "empty", text: "le board compte 1 carte ni finie ni archivée" });
+  assert.deepEqual(line({ held: "quota", why: "le quota dépasse « ok »" }), { kind: "held", pill: "Retenue par le quota", tone: "warn", text: "le quota dépasse « ok »" });
+  assert.deepEqual(line({ held: "paused", why: "board en pause" }), { kind: "held", pill: "En pause", tone: "warn", text: "board en pause" });
+  assert.deepEqual(line({}), { kind: "ready", text: "prête : s'ouvre à la prochaine passe" });
 });
 
 test("what a routine asks is read from its declaration, empty when it asks nothing", () => {

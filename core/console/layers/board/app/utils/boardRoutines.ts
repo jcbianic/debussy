@@ -38,11 +38,27 @@ export const boardRoutineHeld = (held: string, { label }: Tongue): string => (BO
  * that is not empty), a warning for what stops it (the switch, a pause, the quota, the places). Undefined: the pill's own tone. */
 export const boardRoutineTone = (held: string): "warn" | undefined => (["waiting", "running", "nonempty"].includes(held) ? undefined : "warn");
 
-/** When a routine opens its next card, or why not now: « prochaine dans 12 min », what holds it, or « prête : à la prochaine passe ». */
-export function boardRoutineNext(r: BoardRoutine, now: number, tongue: Tongue): string {
+/** What stops a routine, as the section's alert counts it: the switch, the quota, the places. Not `paused` (the board's header says it already, and every
+ * routine would alert at once), nor what is the normal state of a board at work (`waiting`, `running`, `nonempty`). Not `boardRoutineTone`, whose pill warns of a pause too. */
+export const BOARD_ROUTINE_BLOCKING = ["off", "quota", "places"];
+
+/** How many routines are stopped by something that asks the Director to act. */
+export const boardRoutinesBlocked = (routines: readonly BoardRoutine[]): number => routines.filter((r) => BOARD_ROUTINE_BLOCKING.includes(r.held)).length;
+
+/** The one line of a routine's state: its next pass (`next`), its card still at work (`running`: the card), what a board that must be empty waits for (`empty`),
+ * nothing holding it (`ready`), or an alert pill with the brick's reason (`held`). */
+export type BoardRoutineLine =
+  | { kind: "next" | "empty" | "ready"; text: string }
+  | { kind: "running"; card: number }
+  | { kind: "held"; pill: string; tone: "warn" | undefined; text: string };
+
+export function boardRoutineLine(r: BoardRoutine, now: number, tongue: Tongue): BoardRoutineLine {
   const { t } = tongue;
-  if (r.held === "waiting") return t("board.routines.next", { until: boardUntilText(r.next_at, now, tongue) });
-  return r.held ? r.why : t("board.routines.ready");
+  if (r.held === "waiting") return { kind: "next", text: t("board.routines.next", { until: boardUntilText(r.next_at, now, tongue) }) };
+  if (r.held === "running") return { kind: "running", card: r.card };
+  if (r.held === "nonempty") return { kind: "empty", text: r.why };
+  if (!r.held) return { kind: "ready", text: t("board.routines.ready") };
+  return { kind: "held", pill: boardRoutineHeld(r.held, tongue), tone: boardRoutineTone(r.held), text: r.why };
 }
 
 /** What a routine asks besides its interval, as a person reads it: « quota ok au pire · 2 places libres »; empty when nothing. */
