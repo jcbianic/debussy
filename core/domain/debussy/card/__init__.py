@@ -117,7 +117,7 @@ from debussy.card.change import Change
 from debussy.card.lines import Measure
 from debussy.card.measure import TRACKABLE
 from debussy.card.model import DENIED, ENTRY_KINDS, TARGET_PROOF, Job, stop_told, target_key
-from debussy.card.service import Cards, issues_by
+from debussy.card.service import Cards
 from debussy.card.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -260,8 +260,7 @@ def wire(
         wake=wake,
         jobs=jobs,
         history=history,
-        github=issues_by(gh),
-        pulls=gh.pull,
+        gh=gh,
         folders=settings.runtime / "cards",
         benches=settings.benches,
         env=lambda: Work.of(settings).apart(os.environ),

@@ -70,7 +70,7 @@ def test_a_group_offers_its_issues_each_with_the_card_armed_from_it(armed):
     ]
     armed.cards.create(Arm(board="p", issue=12))
     assert [(x.issue.number, x.card) for x in armed.cards.armable("p").issues] == [(12, 1), (7, None)]
-    assert armed.cards.armable("p", "v5").group.milestone == "v5" and armed.github_asked[-1][1].id == "v5"
+    assert armed.cards.armable("p", "v5").group.milestone == "v5" and armed.github_asked[-1][3] == "v5"
     assert armed.lock_free()
 
 
@@ -96,6 +96,46 @@ def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_pa
     assert calls() == 1
     cards.create(Arm(board="p", issue=1))
     assert calls() == 2
+
+
+LIVRE = """
+[board]
+name = "Livré"
+
+[[types]]
+id = "work"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[repositories]]
+id = "app"
+repository = "acme/app"
+default = true
+"""
+
+
+@pytest.mark.proves("469:T1")
+def test_wire_reads_the_pull_requests_and_the_merges_with_the_gh_debussy_gh_names(armed, tmp_path):
+    asked = tmp_path / "asked"
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\necho "$@" >> {asked}\necho "[]"\n')
+    gh.chmod(0o755)
+    armed.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
+    armed.define("livre", LIVRE)
+    armed.remote("acme/app")
+    armed.clone("livre")
+    settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
+    cards.pullables("p", "remises")
+    cards.releases("livre")
+    calls = asked.read_text().splitlines()
+    assert any("pr list" in c and "--label" in c for c in calls)
+    assert any("pr list" in c and "--state merged" in c for c in calls)
 
 
 def test_an_issue_is_offered_as_github_told_it_with_the_statuses_of_its_projects(armed):

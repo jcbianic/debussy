@@ -28,7 +28,7 @@ from collections.abc import Callable, Collection, Container, Iterable, Mapping, 
 from dataclasses import dataclass
 from typing import Literal, NamedTuple, Protocol, get_args
 
-from debussy.git import Issue, pulled
+from debussy.git import Issue, Pull, pulled
 from debussy.journal import Entry, FileRef
 from debussy.kernel.caller import DIRECTOR, Caller, is_director
 from debussy.kernel.clock import instant, shifted
@@ -499,6 +499,19 @@ def stop_told(key: tuple[str, ...] | None, since: str) -> bool:
     """Whether the stop that began at `since` was told to a task steward: the key of what the card was last told (`card_told`, `watch`)
     ends with this stop's stamp (a try's key is its state, its count, then the stamp)."""
     return key is not None and key[-1:] == (since,)
+
+
+class GitHub(Protocol):
+    """What Card asks of GitHub, as `git.Gh` answers it (`fresh`: anew, not from memory): the issues of a repository by a group's filters,
+    the state of a pull request at an address, the open pull requests that carry labels, the merge commit of each merged pull request."""
+
+    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]: ...
+
+    def pull(self, url: str, fresh: bool = False) -> Pull | None: ...
+
+    def pulls(self, repository: str, labels: tuple[str, ...], assignee: str = "", fresh: bool = False) -> tuple[Pull, ...]: ...
+
+    def merges(self, repository: str, fresh: bool = False) -> Mapping[int, str]: ...
 
 
 class Cloned(Protocol):
