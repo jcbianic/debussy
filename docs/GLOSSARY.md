@@ -590,10 +590,7 @@ What the contract reads at the card's validation: a promised proof nothing judge
 verdict's banner. It judges, never blocks: no transition is refused. French: *relevé*. _Avoid_: Audit, gate
 
 **Off circuit** (*hors circuit*):
-A branch of a clone that has a worktree and work in advance on a remote branch that still exists, and that no card owns: not by the head
-it declares, not by its name (`card-<n>` and every `card-<n>-…`), not by a worktree kept in its folder. Work done by hand on a repository, out
-of Debussy. The clone tree draws all of them, outside its limit, each with its open pull request if it has one, which `card arm --pull` takes
-up. The rule sees what git sees: the branch of an agent whose worktree is not in its card's folder is off circuit too. French: *hors circuit*.
+A branch with a worktree and work ahead of an upstream that still exists, which no card owns by its head, its name or its folder: work done by hand, out of Debussy. It is read as git sees it: an agent's branch kept outside its card's folder is off circuit too. French: *hors circuit*.
 _Avoid_: orphan branch, stray branch (a *stray* is a card off its type's path)
 
 **Off contract** (*hors contrat*):
@@ -787,9 +784,7 @@ wakes and gone with it (ADR 0083). Not the copy Debussy keeps of a deposited art
 _Avoid_: Scratch, drafts, tmp
 
 **Clone tree**:
-The shape of a board's clone, read from its refs without a fetch: its trunk, and its local branches each with its commits ahead of and
-behind the trunk, its upstream, its worktree and, later, its card and the sessions alive on it (card 254). Read by `Cards.clone` and
-`debussy card clone`. It has a group apart, the branches **off circuit**. French: *arbre du clone*.
+The shape of a board's clone, read from its refs without a fetch: its trunk, and its branches each with its distance to the trunk, its upstream, its worktree, its card and its sessions (card 254), apart from the branches **off circuit**. French: *arbre du clone*.
 _Avoid_: Git graph, branch list, repository map
 
 **Trunk**:
