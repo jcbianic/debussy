@@ -200,13 +200,19 @@ class Played:
     """GitHub played by the world (`GitHub`): each verb reads what the world holds, watched like the executor's (`outside`)."""
 
     def __init__(self, ledger: Ledger, world: Any):
-        for verb, what in (
-            ("issues", "GitHub"),
-            ("pull", "GitHub's pull requests"),
-            ("pulls", "GitHub's pull request lists"),
-            ("merges", "GitHub's merged pull requests"),
-        ):
-            setattr(self, verb, outside(ledger, what, getattr(world, f"_{verb}")))
+        self._ledger, self._world = ledger, world
+
+    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
+        return outside(self._ledger, "GitHub", self._world._issues)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
+
+    def pull(self, url: str, fresh: bool = False) -> Pull | None:
+        return outside(self._ledger, "GitHub's pull requests", self._world._pull)(url, fresh)  # type: ignore[no-any-return]
+
+    def pulls(self, repository: str, labels: tuple[str, ...], assignee: str = "", fresh: bool = False) -> tuple[Pull, ...]:
+        return outside(self._ledger, "GitHub's pull request lists", self._world._pulls)(repository, labels, assignee, fresh)  # type: ignore[no-any-return]
+
+    def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
+        return outside(self._ledger, "GitHub's merged pull requests", self._world._merges)(repository, fresh)  # type: ignore[no-any-return]
 
 
 def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True) -> Any:
