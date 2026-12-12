@@ -58,7 +58,22 @@ test("the board's page under a filter: the search and the agent it had, none whe
 });
 
 test("the page of a board's clone is under the board, on a repository only when one is asked", () => {
-  assert.equal(boardClonePath("flux"), "/boards/flux/clone");
-  assert.equal(boardClonePath("flux", "api"), "/boards/flux/clone?repository=api");
-  assert.equal(boardClonePath("a b"), "/boards/a%20b/clone");
+  assert.equal(boardClonePath("flux"), "/boards/flux?view=clone");
+  assert.equal(boardClonePath("flux", "api"), "/boards/flux?view=clone&repository=api");
+  assert.equal(boardClonePath("a b"), "/boards/a%20b?view=clone");
+});
+
+test("476:C3 the clone tab is asked by ?view=clone, and a board with no repository shows its cards instead", () => {
+  assert.equal(boardTab({ view: "clone" }, true), "clone");
+  assert.equal(boardTab({ view: "clone" }, false), "cards");
+  assert.equal(boardTab({ view: "journal" }, false), "journal");
+  assert.deepEqual(boardTabQuery("clone"), { view: "clone" });
+});
+
+test("476:C1 the clone tab comes last and only for a board that has a repository, with its hint", () => {
+  assert.deepEqual(boardTabs(FR_TONGUE).map((t) => t.id), ["cards", "delivered", "journal"]);
+  assert.deepEqual(boardTabs(FR_TONGUE, false).map((t) => t.id), ["cards", "delivered", "journal"]);
+  const four = boardTabs(FR_TONGUE, true);
+  assert.deepEqual(four.map((t) => t.id), ["cards", "delivered", "journal", "clone"]);
+  assert.deepEqual([four[3]!.label, four[3]!.hint], ["Clone", "les branches de son dépôt, sur cet hôte"]);
 });

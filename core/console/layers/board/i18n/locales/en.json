@@ -342,6 +342,7 @@
       "view": "View tools",
       "search": "Search a card of the board",
       "placeholder": "Title, brief, number…",
+      "clonePlaceholder": "Branch, path, card, agent…",
       "unfold": "Unfold the cards",
       "fold": "Fold the cards",
       "tab": "Board view",
@@ -355,7 +356,9 @@
       "delivered": "Delivered",
       "deliveredHint": "what the board delivered, by theme",
       "journal": "Journal",
-      "journalHint": "what happened to the board and to its cards"
+      "journalHint": "what happened to the board and to its cards",
+      "clone": "Clone",
+      "cloneHint": "the branches of its repository, on this host"
     },
     "toDecide": {
       "verdicts": "{n} to decide",
