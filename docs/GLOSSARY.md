@@ -809,9 +809,7 @@ the repositories it leaves empty (ADR 0093). French: *template de board*.
 _Avoid_: Preset, blueprint, manifest
 
 **Guide** (of a board):
-A Markdown file of the instance (`guides/<board>.md`) that a board's file names (`[board] guide`, ADR 0121): the context that belongs to the board
-and to no agent (its repository, its default branch, its test rule). Its text opens the instructions of every session that works under the
-board, before the instructions the board gives the agent (`[team.<agent>] instructions`). French: *guide*.
+A Markdown file of the instance (`[board] guide`) holding what belongs to the board and to no agent: its repository, branch and test rule. Every session under the board gets it after its agent's own instructions (ADR 0121). French: *guide*.
 _Avoid_: Brief (the work told at the start of an assignment), README
 
 ### Plan
