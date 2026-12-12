@@ -72,6 +72,7 @@ class Branched:
     unpushed: int = 0
     worktree: str = ""  # where it is checked out, empty for nowhere
     state: WorktreeState | None = None  # what is read of that worktree; None when the branch is not drawn or has none
+    own: bool = False  # its upstream is the branch of its own name on origin: `unpushed` is then read against its pull request
 
 
 @dataclass(frozen=True)
@@ -127,7 +128,19 @@ def read(out: str, fetched_at: str, trunk: str = "", trunk_from: str = "origin")
             continue
         gone, unpushed = _track(track)
         branches.append(
-            Branched(name, commit, subject, stamp(instant(date)), int(counts[0]), int(counts[1]), upstream, gone, unpushed, worktree)
+            Branched(
+                name,
+                commit,
+                subject,
+                stamp(instant(date)),
+                int(counts[0]),
+                int(counts[1]),
+                upstream,
+                gone,
+                unpushed,
+                worktree,
+                own=upstream == f"origin/{name}",
+            )
         )
     return Topology(True, trunk, trunk_from, head, fetched_at, current, tuple(branches))
 

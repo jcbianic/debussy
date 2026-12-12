@@ -253,3 +253,9 @@ def test_a_detached_head_is_listed_and_never_drawn(clone, tmp_path):
     [d] = t.detached
     assert Path(d.path).resolve() == (tmp_path / "wt-d").resolve() and d.commit == run(clone, "rev-parse", "--short=7", "main")
     assert "wt-d" not in " ".join(b.worktree for b in t.branches)
+
+
+def test_a_branch_owns_its_upstream_when_it_is_the_branch_of_its_name_on_origin(clone):
+    run(clone, "branch", "--track", "d", "origin/main")  # follows another branch's name: not its own
+    by = {b.name: b for b in clone_tree(clone).branches}
+    assert (by["a"].own, by["b"].own, by["c"].own, by["d"].own) == (True, False, True, False)  # c's upstream is gone, but it was its own
