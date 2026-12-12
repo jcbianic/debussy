@@ -451,6 +451,7 @@ def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world
     assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
     assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
     assert "--fast" in out and "fast track" in out and "--lane" in out
+    assert "under 3 minutes on the CI, in two lanes" in out
     assert "(`[[test]]`)" in out  # the table's name is read whole: the help's markup takes a bracket for a style unless it is escaped
 
 

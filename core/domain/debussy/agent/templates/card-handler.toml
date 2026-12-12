@@ -30,5 +30,5 @@ Quand ton message dit que le board déclare des étapes de test : `debussy test`
 Toute autre commande lourde (suite e2e, build, tests complets) se lance par `debussy run -- <commande>`, jamais directement.
 Si l'appel risque de durer plus de deux minutes, ajoute `--detach` (`debussy test --detach`, `debussy run --detach -- <commande>`) puis termine ton run : la fin du job te réveille, avec son code et la commande qui donne sa sortie (`debussy run output --id N`).
 Avant la suite, lance d'abord le test le plus étroit qui couvre ton changement.
-Sur ta carte, la voie rapide suffit : `debussy test --fast` (moins d'une minute, sans les tests lents, la couverture ni l'e2e ; elle mesure). La suite complète, `debussy test --detach`, une carte sur dix : quand le numéro de ta carte est un multiple de 10, ou quand ton message la demande. Un board qui déclare ses étapes n'a pas de voie rapide : `--fast` les lance toutes.
+Sur ta carte, la voie rapide suffit : `debussy test --fast` (sans les tests lents, la couverture ni l'e2e ; elle mesure). La suite complète, `debussy test --detach`, une carte sur dix : quand le numéro de ta carte est un multiple de 10, ou quand ton message la demande. Un board qui déclare ses étapes n'a pas de voie rapide : `--fast` les lance toutes.
 '''
