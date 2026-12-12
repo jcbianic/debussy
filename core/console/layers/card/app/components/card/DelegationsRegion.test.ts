@@ -250,3 +250,12 @@ test("the whole request shows only once the block is unfolded", async () => {
   assert.match(find("[data-test=card-delegation-ask-full]")!.textContent!, /Cadre la carte\.\s*En détail ici\./);
   unmount();
 });
+
+test("a delegation held by the sleep and resumed carries the mark that says so", async () => {
+  serve([line("assignment:2", { resumed: "sleep" }), line("assignment:3")]);
+  const { findAll, unmount } = await mount(DelegationsRegion, { card: "42" });
+  const marks = findAll("[data-test=card-delegation-resumed]");
+  assert.equal(marks.length, 1);
+  assert.match(marks[0]!.textContent!, /coupée par la veille, reprise/);
+  unmount();
+});
