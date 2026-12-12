@@ -95,6 +95,7 @@
     "rail": {
       "learns": "Fait apprendre {name}",
       "asked": "Demandée depuis {name}",
+      "routine": "Née de la routine {id}",
       "askedInstance": "Demandée depuis l'instance",
       "jobs": {
         "list": "Jobs vivants de la carte",

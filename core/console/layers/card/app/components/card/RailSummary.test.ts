@@ -110,3 +110,11 @@ test("a handed card says in the rail that its stage steward has it, never the st
   assert.equal(find("[data-test=rail-activity] b")!.textContent, "En charge");
   assert.equal(find("[data-test=rail-sub]")!.textContent, "Son stage steward l'a en charge");
 });
+
+test("470:C5 470:C6 a card born of a routine says which and leads to the routines of its board; a card without one says nothing", async () => {
+  const born = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", board: "flux", routine: "hygiene" } } as never), links: {}, now: NOW });
+  assert.match(born.find("[data-test=card-routine]")!.textContent!, /Née de la routine\s*hygiene/);
+  assert.equal(born.find("[data-test=card-routine] a")!.getAttribute("href"), "/boards/flux?rail=routines&routine=hygiene");
+  const plain = await mount(RailSummary, { detail: detail("running", { card: { id: 1, archived_at: null, state: "build", board: "flux", routine: "" } } as never), links: {}, now: NOW });
+  assert.equal(plain.find("[data-test=card-routine]"), null);
+});

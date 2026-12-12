@@ -283,6 +283,7 @@
 /* BoardRoutines: a board's routines in its rail, one block each: its name and interval, what holds it back, its last card, its buttons. */
 .board-routines { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
 .board-routine { display: flex; flex-direction: column; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); transition: border-color .14s; }
+.board-routine[data-chosen] { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-accent) 35%, transparent); }
 .board-routine:has(.board-routine__open:hover) { border-color: var(--sk-accent); }
 .board-routine[data-held="off"], .board-routine[data-held="quota"], .board-routine[data-held="places"] { border-color: color-mix(in oklab, var(--sk-warn) 55%, transparent); }
 .board-routine__open { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 8px 4px 10px; border: 0; border-radius: 12px 12px 0 0; background: none; text-align: left; cursor: pointer; }

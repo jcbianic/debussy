@@ -95,6 +95,7 @@
     "rail": {
       "learns": "Makes {name} learn",
       "asked": "Asked from {name}",
+      "routine": "Born of the routine {id}",
       "askedInstance": "Asked from the instance",
       "jobs": {
         "list": "Live jobs of the card",
