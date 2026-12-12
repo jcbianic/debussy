@@ -1,7 +1,10 @@
 [
   "CARD_TALK_TAB",
+  "CLONE_COMMANDS",
+  "CardCloneRegion",
   "cardArtifactUrl",
   "cardFileUrl",
   "cardPath",
-  "cardTabPath"
+  "cardTabPath",
+  "useCardCloneAlert"
 ]

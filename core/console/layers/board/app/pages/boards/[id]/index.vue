@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Three views, chosen in its header and kept in the URL: its
+// Orchestrator: a board, its cards; the page its entry in the sidebar opens. Four views (the fourth, `?view=clone`, its clone's branches, only for a board that has a repository: CardCloneRegion, card 476), chosen in its header and kept in the URL: its
 // cards in columns that share the whole width, a search among them (title, brief, number, kept in the URL) and a filter to the cards of one agent (the number of a recruit in the rail, `?agent=`, a chip in the tools), a way to put one on it, in the column of the state a card is born in (a card is
 // created and seen in its board), to arm one from an issue of its groups when it declares some, its capacity (the places of the cards
 // at work, a minus and a plus that set it; the cards that wait their turn in the rail), to move them, to relaunch one and to fold them
@@ -18,14 +18,12 @@ import { BOARD_COMMANDS } from "../../../utils/boards";
 import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
-definePageMeta({ crumbs: [{ param: "id" }], commands: BOARD_COMMANDS });
+definePageMeta({ crumbs: [{ param: "id" }], commands: { page: BOARD_COMMANDS.page, list: [...BOARD_COMMANDS.list, ...CLONE_COMMANDS.list] } });   // the clone's commands are given by its region, only while its tab is open
 const route = useRoute();
 const router = useRouter();
 const tongue = useTongue();
-const tabs = computed(() => boardTabs(tongue.value));
 const id = computed(() => String(route.params.id));
 const copy = useCopyId();
-const tab = computed(() => boardTab(route.query));
 // What is searched among its cards lives in the URL (`?q=`), like the view.
 const search = ref(boardSearch(route.query));
 // The agent whose cards are shown lives there too (`?agent=`), beside the search and kept when the view changes.
@@ -35,6 +33,10 @@ watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, 
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
 const b = useBoard(id, search, agent);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
+const cloned = computed(() => !!data.value?.clones.length);   // a board with no repository has no clone tab
+const tab = computed(() => boardTab(route.query, cloned.value));
+const cloneAlert = useCardCloneAlert(id, cloned);   // read at each mount in the browser (the dot of the Clone tab), even when the clone is not shown
+const tabs = computed(() => boardTabs(tongue.value, cloned.value && { alert: cloneAlert.value }));
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
 // The release lens (T4) reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
@@ -169,13 +171,13 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                      @open="openAgent" @filter="filterTo" @toggle="recruited.toggle" @recruit="recruited.recruit" @dismiss="recruited.dismiss" @copy="copy" />
         </template>
       </BoardRecruitPills>
-      <UButton v-if="!data.board.problem && tab === 'cards'" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
+      <UButton v-if="!data.board.problem && (tab === 'cards' || tab === 'clone')" class="page-head__compact" icon="i-lucide-search" color="neutral" variant="outline" :aria-label="$t('board.tools.search')" :title="$t('board.page.searchTitle')" data-test="board-search-jump" @click="focusSearch" />
       <BaseSegmented class="page-head__compact" :model-value="tab" :options="tabs" :label="$t('board.tools.tab')" data-test="board-tab-compact" @update:model-value="showTab" />
       <BoardMore :configurable="!boardIsPost(data.board)" :removable="!boardIsPost(data.board)" :to="boardConfigPath(data.board.id)" @edit="editLook" @copy="copy(data.board.id)" @remove="removal.open.value = true" />
     </template>
     <template #tools>
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
-                  :tab="tab" :dense="dense" :problem="!!data.board.problem" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" @clear="noFilter" />
+                  :tab="tab" :tabs="tabs" :dense="dense" :problem="!!data.board.problem" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" @clear="noFilter" />
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
@@ -188,6 +190,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       </BaseJournal>
     </template>
     <BaseNotice v-else-if="data.board.problem" tone="bad" icon="i-lucide-file-warning" data-test="board-unreadable">{{ boardUnreadableText(data.board, tongue) }}</BaseNotice>
+    <CardCloneRegion v-else-if="tab === 'clone'" :board="id" />
     <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>

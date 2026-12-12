@@ -76,6 +76,11 @@ def _worktree(s: WorktreeState | None) -> CloneWorktree | None:
     return None if s is None else CloneWorktree(**vars(s))
 
 
+def _alert(trees: Sequence[CloneWorktree | None]) -> bool:
+    """A worktree that is gone, in conflict or in a rebase or a merge asks for a look; modified files, or a worktree git did not answer in, do not (git mute for the whole clone is the caller's `alert`)."""
+    return any(w is not None and (w.missing or w.conflict or bool(w.operation)) for w in trees)
+
+
 def _seen(b: Branched, current: str, c: Tied | None) -> CloneBranch:
     card = {"card": c.card, "card_title": c.title, "pull_url": c.pull_url, "sessions": list(c.sessions)} if c else {}
     return CloneBranch(side=side(b, c), current=b.name == current, **{**vars(b), "state": _worktree(b.state), **card})
@@ -113,7 +118,14 @@ def unread(
     at: str,
 ) -> CloneTree:
     return CloneTree(
-        board=board, board_name=board_name, repository=repository, repositories=list(repositories), path=path, state=state, read_at=at
+        board=board,
+        board_name=board_name,
+        repository=repository,
+        repositories=list(repositories),
+        path=path,
+        state=state,
+        read_at=at,
+        alert=state == "mute",
     )
 
 
@@ -154,4 +166,5 @@ def read(
         at_rest=sum(b.side == "rest" for b in seen),
         root=_worktree(t.root),
         detached=[CloneDetached(path=d.path, commit=d.commit) for d in t.detached],
+        alert=_alert([_worktree(t.root), *(b.state for b in shown)]),
     )

@@ -90,7 +90,7 @@ test("a board that has a repository leads to its clone's page; one that has none
   const cloned = detail();
   cloned.clones = [{ path: "/w/flux", designated: true, present: true, repository: "app" }];
   const withClone = await mount(Rail, { detail: cloned });
-  assert.equal(withClone.find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
+  assert.equal(withClone.find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux?view=clone");
 });
 
 test("on its definition's page the folds are the prototype's, in its order, folded: Définition, Postes, Dépôt (its repositories, and the way to its clone)", async () => {
@@ -103,7 +103,7 @@ test("on its definition's page the folds are the prototype's, in its order, fold
   assert.deepEqual(findAll("section.fold").map((f) => f.hasAttribute("data-open")), [false, false, false]);
   assert.equal(find("[data-test=board-rail-clone] .fold__title")!.textContent, "Dépôt");
   assert.match(find("[data-test=board-rail-clone]")!.textContent!, /jcbianic\/debussy/);
-  assert.equal(find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux/clone");
+  assert.equal(find("[data-test=board-clone-link]")!.getAttribute("href"), "/boards/flux?view=clone");
 });
 
 test("on the board's own page the definition fold stays open, as before", async () => {

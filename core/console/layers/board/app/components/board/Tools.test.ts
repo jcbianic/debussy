@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Tools from "./Tools.vue";
+import { boardTabs } from "../../utils/boardAddress.ts";
+import { tongueOf } from "../../../../../test/i18n.ts";
 
 const turns = { capacity: 3, active: [1, 2], queue: [], paused: false };
-const props = (more = {}) => ({ turns, awaiting: [], presets: [{ id: "cadrage", label: "Cadrage" }], preset: "", modified: false, busy: false, tab: "cards", dense: false, problem: false, search: "", ...more });
+const props = (more = {}) => ({ turns, awaiting: [], presets: [{ id: "cadrage", label: "Cadrage" }], preset: "", modified: false, busy: false, tab: "cards", tabs: boardTabs(tongueOf("fr")), dense: false, problem: false, search: "", ...more });
 
 test("the state of the board is on the left, the tools of its view on the right", async () => {
   const { find } = await mount(Tools, props());
@@ -68,4 +70,11 @@ test("a chip names the agent whose cards are shown, with their number, and its c
 test("the journal has no chip: the filter is of the cards", async () => {
   const { find } = await mount(Tools, props({ tab: "journal", agent: { agent: "farrenc", agent_name: "Farrenc", has_face: false, cards: 3 } }));
   assert.equal(find("[data-test=board-agent-chip]"), null);
+});
+
+test("476:C7 on the clone the search is of its branches, cards are not folded, and the four views come from the page", async () => {
+  const { find } = await mount(Tools, props({ tab: "clone", tabs: boardTabs(tongueOf("fr"), true) }));
+  assert.equal(find("[data-test=board-search]")!.getAttribute("placeholder"), "Branche, chemin, carte, agent…");
+  assert.equal(find("[data-test=board-dense]"), null);
+  assert.deepEqual([...find("[data-test=board-tab]")!.querySelectorAll("button")].map((b) => b.textContent!.trim()), ["Cartes", "Livré", "Journal", "Clone"]);
 });

@@ -2440,7 +2440,8 @@ class CloneTree(View):
     `origin`, or `head`: the branch of the root, the clone has no `origin/HEAD`). `branches`: the ones drawn, in the order of the
     drawing (at most 15); `others`: the rest; `off`: the branches **off circuit** (a worktree, no card, a remote branch still there, work in advance),
     all of them, the ones with a pull request first, then the newest, in neither of the other two lists. `at_work`, `len(off)` and `at_rest`
-    count every branch once. `pulls_why`: why GitHub did not give the pull requests of `off`, empty when it did or none was asked."""
+    count every branch once. `pulls_why`: why GitHub did not give the pull requests of `off`, empty when it did or none was asked. `alert`: the clone asks for a look (git is `mute`, or a
+    worktree read, the root's or a drawn branch's, is `missing`, in `conflict` or in the middle of an `operation`), computed from that read."""
 
     board: str
     board_name: str = ""
@@ -2448,6 +2449,7 @@ class CloneTree(View):
     repositories: list[str] = []
     path: str = ""
     state: Literal["absent", "missing", "mute", "read"]
+    alert: bool = False
     trunk: str = ""
     trunk_from: str = ""
     head: str = ""

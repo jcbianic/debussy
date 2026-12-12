@@ -1248,6 +1248,7 @@
       "by": "by recipe {recipe} · job #{job} · {commit}"
     },
     "clone": {
+      "alert": "the clone needs a look",
       "title": "Clone",
       "local": "local clone on this host",
       "repository": "Repository",
@@ -1311,8 +1312,6 @@
         "close": "Close the branch's detail"
       },
       "filter": {
-        "label": "Filter",
-        "placeholder": "Branch, path, card, agent…",
         "none": "No branch answers “{q}”. The filter reads branches, paths, cards and agents."
       },
       "legend": {

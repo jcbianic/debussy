@@ -4,22 +4,24 @@ import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { boardPath } from "./boards.ts";
 
-/** The views of a board's page, chosen in its header: its cards in their columns, what it delivered in clusters by theme, or its own journal. It lives in the URL (`?view=delivered`, `?view=journal`). */
-export type BoardTab = "cards" | "delivered" | "journal";
+/** The views of a board's page, chosen in its header: its cards in their columns, what it delivered in clusters by theme, its own journal, or its clone (the branches of its repository, when it has one). It lives in the URL (`?view=delivered`, `?view=journal`, `?view=clone`). */
+export type BoardTab = "cards" | "delivered" | "journal" | "clone";
 type RouteQuery = Record<string, string | (string | null)[] | null | undefined>;
 
 export const BOARD_TABS: readonly { id: BoardTab; label: MessageKey; hint: MessageKey }[] = [
   { id: "cards", label: tk("board.tabs.cards"), hint: tk("board.tabs.cardsHint") },
   { id: "delivered", label: tk("board.tabs.delivered"), hint: tk("board.tabs.deliveredHint") },
   { id: "journal", label: tk("board.tabs.journal"), hint: tk("board.tabs.journalHint") },
+  { id: "clone", label: tk("board.tabs.clone"), hint: tk("board.tabs.cloneHint") },
 ];
-/** The views as the header's switch draws them, in the reader's language. */
-export const boardTabs = ({ label }: Tongue): { id: BoardTab; label: string; hint: string }[] => BOARD_TABS.map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint) }));
+/** The views as the header's switch draws them, in the reader's language; the clone's only for a board that has a repository (`clone`, which may carry the `alert` its tab shows as a dot). */
+export const boardTabs = ({ label }: Tongue, clone: boolean | { alert?: string } = false): { id: BoardTab; label: string; hint: string; alert?: string }[] =>
+  BOARD_TABS.filter((t) => clone || t.id !== "clone").map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint), ...(t.id === "clone" && typeof clone === "object" && clone.alert ? { alert: clone.alert } : {}) }));
 
-/** What the URL asks the page to show; an odd value is its cards. */
-export function boardTab(query: RouteQuery): BoardTab {
+/** What the URL asks the page to show; an odd value is its cards, and so is the clone of a board that has none (`cloned`). */
+export function boardTab(query: RouteQuery, cloned = false): BoardTab {
   const v = Array.isArray(query.view) ? query.view[0] : query.view;
-  return v === "journal" || v === "delivered" ? v : "cards";
+  return v === "journal" || v === "delivered" || (v === "clone" && cloned) ? v : "cards";
 }
 
 /** What goes into the URL: nothing for its cards, so that a board has a plain address. */
@@ -58,6 +60,6 @@ export const boardFilterQuery = (search = "", agent = ""): string => {
 /** The filter after a click on an agent's number: that agent's, or none when it already was (a second click), or the other's, which replaces it. */
 export const boardAgentFilter = (current: string, clicked: string): string => (current === clicked ? "" : clicked);
 
-/** The page of a board's clone (the Card brick's, read only), on its default repository unless `repository` is one of its ids. */
+/** The board's clone tab (the Card brick's region, read only), on its default repository unless `repository` is one of its ids. */
 export const boardClonePath = (board: string, repository = ""): string =>
-  `${boardPath(board)}/clone${repository ? `?repository=${encodeURIComponent(repository)}` : ""}`;
+  `${boardPath(board)}?view=clone${repository ? `&repository=${encodeURIComponent(repository)}` : ""}`;

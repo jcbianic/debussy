@@ -1,0 +1,84 @@
+// The Clone tab's region on the fake gateway (card 476, ADR 0104 D3): it reads the board's clone itself (the repository and the search from the
+// address), draws it under the board's header, and gives the clone's commands only while it is mounted.
+import { defineComponent, h, Suspense } from "vue";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
+import type { CloneBranch } from "../../utils/cardClone.ts";
+import CloneRegion from "./CloneRegion.vue";
+
+startEach(import.meta.url);
+
+// What NuxtPage is in the console: the Suspense a region that awaits its read stands under.
+const Page = defineComponent({ props: ["board"], render() { return h(Suspense, null, { default: () => h(CloneRegion, { board: this.board }) }); } });
+
+const state = { path: "/w/a", answered: true, missing: false, modified: 2, conflict: false, operation: "" as const };
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 0, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], armable: null, own: false, ...extra });
+const tree = (extra: Record<string, unknown> = {}) => ({
+  board: "flux", board_name: "Flux", repository: "app", repositories: ["app", "api"], path: "/w/app", state: "read", trunk: "next", head: "25b9a7d",
+  fetched_at: "2026-12-01T10:00:00Z", read_at: "2026-12-01T12:00:00Z", branches: [branch("work-a", { side: "work", worktree: "/w/a", state }), branch("rest-b")], others: [], off: [], pulls_why: "", detached: [], at_work: 1, at_rest: 1, root: null, ...extra,
+});
+const acts = () => Object.assign({}, ...(nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()));
+
+test("476:C1 the region draws the clone's head line: its path, when it was read, Relire and the local mention", async () => {
+  gateway.on("GET /api/cards/board/flux/clone", tree());
+  const { find, unmount } = await mount(Page, { board: "flux" });
+  await settle();
+  assert.equal(find("[data-test=clone-path]")!.textContent, "/w/app");
+  assert.match(find("[data-test=clone-read]")!.textContent!, /Lu à/);
+  assert.ok(find("[data-test=clone-reread]"));
+  assert.match(find("[data-test=clone]")!.textContent!, /clone local de cet hôte/i);
+  assert.ok(find("[data-test=clone-counts]") && find("[data-test=clone-legend]"));
+  assert.equal(find("[data-test=clone-filter]"), null, "the board's own search filters: the clone has no field of its own");
+  unmount();
+});
+
+test("476:C2 the repository is read from the address, and the selector changes it and keeps the view and the search", async () => {
+  nuxt.route.query = { view: "clone", repository: "api", q: "work" };
+  gateway.on("GET /api/cards/board/flux/clone", (call: { query?: Record<string, unknown> }) => tree({ repository: call.query?.repository ?? "app", path: `/w/${call.query?.repository ?? "app"}` }));
+  const { find, unmount } = await mount(Page, { board: "flux" });
+  await settle();
+  assert.equal(gateway.to("GET /api/cards/board/flux/clone")[0]!.query?.repository, "api");
+  const select = find("[data-test=clone-repository]") as HTMLSelectElement;
+  select.value = "app";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  assert.deepEqual(nuxt.route.query, { view: "clone", repository: "app", q: "work" });
+  unmount();
+});
+
+test("the repository selector stays when the default repository's clone is missing or mute", async () => {
+  gateway.on("GET /api/cards/board/flux/clone", tree({ state: "missing", branches: [], others: [] }));
+  const { find, unmount } = await mount(Page, { board: "flux" });
+  await settle();
+  assert.equal(find("[data-test=clone]"), null);
+  assert.ok(find("[data-test=clone-repository]"), "the second repository stays reachable");
+  unmount();
+});
+
+test("476:C7 the board's search (?q=) dims the branches that do not answer, and says none when none does", async () => {
+  nuxt.route.query = { view: "clone", q: "work" };
+  gateway.on("GET /api/cards/board/flux/clone", tree());
+  const first = await mount(Page, { board: "flux" });
+  await settle();
+  assert.deepEqual(first.findAll("[data-test=clone-leaf]").map((l) => l.hasAttribute("data-dim")), [false, true]);
+  assert.equal(first.find("[data-test=clone-nomatch]"), null);
+  first.unmount();
+  nuxt.route.query = { view: "clone", q: "zzz" };
+  const second = await mount(Page, { board: "flux" });
+  await settle();
+  assert.match(second.find("[data-test=clone-nomatch]")!.textContent!, /Aucune branche ne répond à « zzz »/);
+  second.unmount();
+});
+
+test("476:C7 mounted, the region gives the clone's commands; unmounted, they are gone", async () => {
+  gateway.on("GET /api/cards/board/flux/clone", tree());
+  const { unmount } = await mount(Page, { board: "flux" });
+  await settle();
+  const given = acts();
+  assert.ok(given["card.clone.next"] && given["card.clone.filter"], "move and filter");
+  assert.equal(given["card.clone.close"], undefined, "no panel open: Échap is left to the page");
+  unmount();
+  assert.deepEqual(Object.keys(nuxt.states.get("page-acts")!.value as unknown[]), []);
+});

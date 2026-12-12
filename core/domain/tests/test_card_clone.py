@@ -1,6 +1,7 @@
 """`Cards.clone` (card 254): the tree of a board's clone, through the interface, on real clones of a board's repositories."""
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -465,3 +466,54 @@ def test_arming_the_pull_request_of_a_branch_takes_it_out_of_the_group_and_ties_
     armed = two.cards.create(Pulled(board="act", pull=b.armable.ref))
     t = two.cards.clone("act")
     assert t.off == [] and by_name(t)["resume"].card == armed.id
+
+
+@pytest.mark.proves("476:C4")
+def test_the_clone_alerts_on_a_conflict_a_rebase_a_merge_a_vanished_worktree_or_a_mute_git(two, tmp_path):
+    app = Path(two.clone("act").path)
+    branches(app, ["w1"])
+    assert two.cards.clone("act").alert is False
+    git(app, "worktree", "add", "-q", str(tmp_path / "w1"), "w1")
+    (tmp_path / "w1" / "dirty.txt").write_text("x\n")
+    (app / "dirty.txt").write_text("x\n")
+    assert two.cards.clone("act").alert is False  # modified files are not an alert
+    shutil.rmtree(tmp_path / "w1")
+    assert two.cards.clone("act").alert is True  # a worktree whose folder is gone
+    git(app, "worktree", "prune")
+    assert two.cards.clone("act").alert is False
+    gitdir = Path(
+        subprocess.run(
+            ["git", "-C", str(app), "rev-parse", "--absolute-git-dir"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+    )
+    (gitdir / "MERGE_HEAD").write_text("0" * 40 + "\n")
+    assert two.cards.clone("act").alert is True  # a merge in progress
+    (gitdir / "MERGE_HEAD").unlink()
+    (gitdir / "rebase-merge").mkdir()
+    assert two.cards.clone("act").alert is True  # a rebase in progress
+    (gitdir / "rebase-merge").rmdir()
+    (app / ".git").rename(app / ".gone")
+    assert two.cards.clone("act").alert is True  # mute
+
+
+@pytest.mark.proves("476:C4")
+def test_a_conflict_in_the_root_alerts(two):
+    app = Path(two.clone("act").path)
+    (app / "f.txt").write_text("a\n")
+    git(app, "add", "f.txt")
+    git(app, "commit", "-q", "-m", "a")
+    git(app, "checkout", "-q", "-b", "other", "HEAD~1")
+    (app / "f.txt").write_text("b\n")
+    git(app, "add", "f.txt")
+    git(app, "commit", "-q", "-m", "b")
+    subprocess.run(["git", "-C", str(app), "checkout", "-q", "-"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(app), "-c", "user.name=t", "-c", "user.email=t@t", "merge", "other"], capture_output=True)
+    assert two.cards.clone("act").alert is True
+
+
+@pytest.mark.proves("476:C4")
+def test_an_absent_or_missing_clone_does_not_alert(world):
+    world.define("mail", '[board]\nmodel = "poste"\nname = "Courrier"\n')
+    assert world.cards.clone("mail").alert is False
+    world.define("act", ACT)
+    assert world.cards.clone("act").alert is False

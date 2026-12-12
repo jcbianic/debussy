@@ -342,6 +342,7 @@
       "view": "Outils de la vue",
       "search": "Chercher une carte du board",
       "placeholder": "Titre, brief, numéro…",
+      "clonePlaceholder": "Branche, chemin, carte, agent…",
       "unfold": "Déplier les cartes",
       "fold": "Replier les cartes",
       "tab": "Vue du board",
@@ -355,7 +356,9 @@
       "delivered": "Livré",
       "deliveredHint": "ce que le board a livré, par thème",
       "journal": "Journal",
-      "journalHint": "ce qui est arrivé au board et à ses cartes"
+      "journalHint": "ce qui est arrivé au board et à ses cartes",
+      "clone": "Clone",
+      "cloneHint": "les branches de son dépôt, sur cet hôte"
     },
     "toDecide": {
       "verdicts": "{n} à trancher",

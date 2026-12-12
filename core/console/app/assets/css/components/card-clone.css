@@ -14,7 +14,7 @@
 .clone-fetch[data-tone="warn"] { color: var(--sk-warn); font-weight: 600; }
 .clone-counts { margin: 0; }
 .clone-title { margin: 6px 0 0; color: var(--sk-ink3); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
-.clone-repository { padding: 4px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
+.clone-repository { margin-left: auto; padding: 4px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
 .clone-skeleton { width: 100%; height: 160px; }
 .clone-detached { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; color: var(--sk-ink2); font-size: 12.5px; list-style: none; }
 
@@ -119,12 +119,8 @@
 .clone-leaf[role="treeitem"] { transition: opacity var(--sk-move, .2s); }
 
 /* The tools above the tree: the filter, the legend. */
-.clone-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.clone-filter { display: inline-flex; align-items: center; gap: 8px; min-width: min(280px, 100%); padding: 5px 10px; border: 1px solid var(--sk-line2); border-radius: 99px; background: var(--sk-raised); color: var(--sk-ink3); }
-.clone-filter:focus-within { border-color: var(--sk-accent); }
-.clone-filter__input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--sk-ink); font: inherit; }
-.clone-filter__input::placeholder { color: var(--sk-ink3); }
-.clone-filter__input::-webkit-search-cancel-button { display: none; }
+.clone-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+.clone-ro { color: var(--sk-ink3); }
 .clone-nomatch { margin: -4px 0 0; color: var(--sk-ink2); font-size: 13px; }
 .clone-legend { position: relative; }
 .clone-legend summary { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid transparent; border-radius: 99px; color: var(--sk-ink2); font-size: 13px; list-style: none; cursor: pointer; }
