@@ -1,4 +1,4 @@
-"""A run Claude Code says the machine's sleep cut is a wait, not a failure (card 466, ADR 0094 D4 as precedent): the session is `held`,
+"""A run Claude Code says the machine's sleep cut is a wait, not a failure (ADR 0094 D4 as precedent): the session is `held`,
 its owner is told nothing, and the pass re-arms it with a note a minute after, three times in a row at most."""
 
 from dataclasses import replace
