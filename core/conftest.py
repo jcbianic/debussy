@@ -27,7 +27,7 @@ from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView, post_of
 from debussy.build import Debussy, card_history, card_jobs, waking
-from debussy.card import Cards
+from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
 from debussy.git import pulled as pulled_at
@@ -36,6 +36,7 @@ from debussy.host import Host, Reading
 from debussy.ids import Ids, is_issued
 from debussy.journal import Journal
 from debussy.kernel import director
+from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.extension import Extensions
 from debussy.kernel.instance import Archive, read
@@ -1304,3 +1305,76 @@ def instance_repo(tmp_path):
     made = InstanceRepo(tmp_path)
     yield made
     made.world.close()
+
+
+# ---- a card whose pull request the Director merges (card 471): its board, its forge and its card, for the tests of the domain, the CLI and the gateway
+
+MERGE_URL = "https://github.com/acme/app/pull/18"
+MERGE_OTHER = "https://github.com/acme/elsewhere/pull/3"
+MERGE_BOARD = """
+[board]
+name = "Fusion"
+
+[[recipes]]
+id = "fusion"
+label = "Fusion"
+run = '''sh -c "{command}"'''
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+form = "link"
+recipe = "fusion"
+
+[[types.artifacts]]
+id = "plain"
+label = "Sans recette"
+form = "link"
+
+[[states]]
+id = "framing"
+
+[[repositories]]
+id = "app"
+repository = "acme/app"
+default = true
+"""
+
+
+class MergeForge(dict):
+    """The pull requests GitHub knows: the merge happens (the address is read merged) once a command has touched `marker`."""
+
+    def __init__(self, marker: Path):
+        super().__init__()
+        self.marker = marker
+
+    def get(self, url, default=None):
+        found = super().get(url, default)
+        return Pull("merged", found.title, found.head, found.base) if found and self.marker.exists() else found
+
+
+def merge_pull(**kw):
+    return Pull(**{"state": "open", "title": "Reprendre le tableau", "head": "card-1", "base": "main", **kw})
+
+
+def merge_deposit(world, c, type, url):
+    return world.cards.deposit(c, type, caller=Caller("session", "id-0001"), url=url)[0].id
+
+
+def card_to_merge(world, tmp_path, command="exit 0", type="pr", url=MERGE_URL):
+    """A card with a pull request deposited, its handler at rest (nothing works on it), and the recipe `command` (`MARK` is the marker)."""
+    marker = tmp_path / "benches" / "1" / "merged"  # the command runs in the bench of the card 1: it touches `merged` there
+    world.with_benches(tmp_path / "sites", tmp_path / "benches")
+    world.on_pulls = MergeForge(marker)
+    world.on_pulls[MERGE_URL] = merge_pull()
+    world.on_pulls[MERGE_OTHER] = merge_pull()
+    world.define("fusion", MERGE_BOARD.replace("{command}", command.replace("MARK", "merged")))
+    c = str(world.cards.create(NewCard(title="Une carte", board="fusion")).id)
+    world.agent.finish(world.sessions.get("card-1").runs[-1].id)
+    world.sessions.sweep()
+    return c, merge_deposit(world, c, type, url)

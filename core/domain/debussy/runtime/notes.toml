@@ -58,3 +58,12 @@ Dans un board, `[split] parent = "<type>"` désigne la carte mère d'un découpa
 
 Geste : dans `boards/<id>.toml`, ouvre un état, atteignable depuis l'état de naissance de la mère (`from`), dont la porte lit les sous-cartes : `when = { children = "ended" }` (ou `children = "decided"`). Vérifie avec `debussy board list` : le board se lit sans refus.
 '''
+
+[[note]]
+version = "0.3.0-nightly.1"
+title = "Le genre de journal `merge` est réservé au core (carte 471)"
+text = '''
+Un board qui déclarait `[[types.journal]] id = "merge"` est maintenant refusé : `merge` est le genre que le core écrit quand le Directeur fusionne une PR depuis la carte (`debussy card merge`).
+
+Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `fusion-manuelle`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''

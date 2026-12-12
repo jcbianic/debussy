@@ -296,7 +296,13 @@ class Worksites:
         with tempfile.TemporaryFile() as out:
             try:
                 leader = subprocess.Popen(
-                    list(run), cwd=home, env=dict(self._env()), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True
+                    list(run),
+                    cwd=home,
+                    env=dict(self._env()),
+                    stdin=subprocess.DEVNULL,
+                    stdout=out,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
                 )
             except OSError as e:
                 return Ran(None, f"{run[0]} : {e.strerror}", False, 0.0)

@@ -1060,6 +1060,27 @@ def pause(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the jo
 
 @app.command()
 @guarded
+def merge(
+    id: Id = "",
+    pull: Annotated[int, typer.Option("--pull", help="The pull request, by the number `card show` prints for its deposit.")] = 0,
+    as_json: Json = False,
+) -> None:
+    """Merge a pull request of the card with the recipe its board names, the Director's alone: run in the card's bench for 2 minutes at most, the pull request read again on the forge, the card's journal and its handler told."""
+    debussy = wiring.debussy()
+    run = debussy.cards.merges.merge(_needed(id), _wanted(pull, "--pull"), caller_of(debussy))
+    if run.outcome != "merged":
+        output(run, as_json, lambda r: "")
+        typer.echo(
+            f"MERGE: #{run.number} not merged ({run.outcome}, exit {run.code if run.code is not None else 'none'}, forge: {run.forge or 'unknown'})",
+            err=True,
+        )
+        typer.echo(run.tail.rstrip(), err=True)
+        raise typer.Exit(1)
+    output(run, as_json, lambda r: f"merged #{r.number} (exit {r.code if r.code is not None else 'none'})")
+
+
+@app.command()
+@guarded
 def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Relieve a card's handler, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
     debussy = wiring.debussy()
@@ -1587,6 +1608,12 @@ def branch(
         return out
 
     output(said, as_json, show)
+
+
+def _wanted(n: int, flag: str) -> int:
+    if n < 1:
+        raise invalid("ID", f"give {flag}")
+    return n
 
 
 def _needed(id: str) -> str:

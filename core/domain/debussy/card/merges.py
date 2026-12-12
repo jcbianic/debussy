@@ -23,7 +23,7 @@ from debussy.git import Pull, is_pull, pulled
 from debussy.journal import Entry
 from debussy.kernel.caller import Caller, key
 from debussy.kernel.errors import refused
-from debussy.worksite import Worksites
+from debussy.worksite import Ran, Worksites
 
 
 class Merges:
@@ -77,11 +77,13 @@ class Merges:
             if d.merge_state(self._entries(c.id), artifact, d.instant(self._clock()).timestamp()) == "running":
                 raise refused("MERGING", f"la PR #{number} est en cours de fusion")
             self._line(c, caller, d.merge_begun(number), {"phase": "begin", "artifact": str(artifact), "number": str(number)})
-        run, outcome = None, "failed"
+        run: Ran | None = None
+        outcome, forge = "failed", ""
         try:
             run = self._worksite.once(str(c.id), d.merge_argv(a.run, url, number, repository, c.id), d.MERGE_WITHIN)
             now = self._pull(url)
-            outcome = d.merge_outcome(run.code, run.timed_out, now.state if now else "")
+            forge = now.state if now else ""
+            outcome = d.merge_outcome(run.code, run.timed_out, forge)
         finally:
             code, tail = (run.code, run.tail) if run else (None, "")
             data = {"phase": "end", "artifact": str(artifact), "number": str(number), "outcome": outcome, "tail": tail}
@@ -93,7 +95,7 @@ class Merges:
             self._tell(c, d.merged_told(c.id, number, key(caller), run.code), caller)
         return MergeRun(
             card=c.id, artifact=artifact, number=number, url=url, outcome=outcome, code=run.code, state="merged" if outcome == "merged" else "failed",
-            tail=run.tail, seconds=run.seconds,
+            tail=run.tail, seconds=run.seconds, forge=forge,
         )  # fmt: skip
 
     def _type(self, c: CardEntry, type: str) -> ArtifactTypeView:
@@ -101,7 +103,7 @@ class Merges:
         a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
         if a is None or a.form != "link" or not a.run:
             label = a.label if a else type
-            raise refused("RECIPE", f"« {label} » ne cite aucune recette de fusion : le board déclare un lien avec recipe = \"<id>\"")
+            raise refused("RECIPE", f'« {label} » ne cite aucune recette de fusion : le board déclare un lien avec recipe = "<id>"')
         return a
 
     def _line(self, c: CardEntry, caller: Caller, text: str, data: dict[str, str]) -> None:

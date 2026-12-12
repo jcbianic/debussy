@@ -62,6 +62,7 @@ GET    /cards/{id}/servers/{type}               the server of an artifact of the
                                                  probed (a read of its own, polled while it starts or runs); 422 for a type that is no server
 POST   /cards/{id}/servers/{type}               launch it on the card's worktree (the Director's, never a session's); 409 NOT_DEPOSITED until the agent deposits a commit, 409 SERVERS when 2 servers already live (the refusal names them); 404 SERVER_CWD
 DELETE /cards/{id}/servers/{type}               stop it: its process group ended, off with the reason `manual`
+POST   /cards/{id}/pulls/{artifact}/merge       merge the pull request the artifact names, with the recipe its type cites, the Director's alone (card 471): the route answers when it is done (2 minutes at most), the journal says it began meanwhile; 409 WORKING, MERGED, CLOSED, MERGING, 409 RECIPE, 409 PR
 POST   /cards/{id}/pause                        {reason?}  put aside: nothing started or told for it until it resumes; 409 on an archived card
 POST   /cards/{id}/resume                       back at work: its handler told what was kept, in one message; 409 on an archived card
 POST   /cards/{id}/decisions                    {decision, option, note?, seen, comments?}  a decision its board declares, told to its handler, with comments written before it, in its transaction (note: the summary, then them)
@@ -132,6 +133,7 @@ from debussy.card import (
     Decided,
     FoundCards,
     Learn,
+    MergeRun,
     NewCard,
     NewRequest,
     Pruned,
@@ -378,6 +380,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.delete("/{id}/servers/{type}", response_model=ServerView)
     def stop_card_server(id: str, type: str, who: Who) -> ServerView:
         return bricks().cards.servers.switch(id, type, False, who)
+
+    @r.post("/{id}/pulls/{artifact}/merge", response_model=MergeRun)
+    def merge_pull(id: str, artifact: int, who: Who) -> MergeRun:
+        return bricks().cards.merges.merge(id, artifact, who)
 
     @r.post("/{id}/relieve", response_model=Told)
     def relieve_card(id: str, who: Who, body: CardWhy | None = None) -> Told:

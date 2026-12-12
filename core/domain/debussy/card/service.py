@@ -124,9 +124,9 @@ from debussy.card.board import Posting, Routine, Rules, checked_id
 from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.journal import Words, declared_type
+from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
-from debussy.card.merges import Merges
 from debussy.card.servers import Servers
 from debussy.card.store import CardStore
 from debussy.card.views import (
@@ -1146,7 +1146,10 @@ class Cards:
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-        if a.recipe and a.form not in ("server", "link"):  # a link that cites a recipe is deposited by hand: the recipe merges what it names (card 471)
+        if a.recipe and a.form not in (
+            "server",
+            "link",
+        ):  # a link that cites a recipe is deposited by hand: the recipe merges what it names (card 471)
             raise refused(
                 "RECIPE",
                 f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",
