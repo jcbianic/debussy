@@ -350,3 +350,12 @@ def test_a_resume_card_is_born_in_review_and_delivered_with_its_demo_and_its_pr(
     world.cards.deposit(c, "pr", caller=DIRECTOR, url=url, title="Reprendre le tableau")
     assert world.cards.set(c, Change.to_state("landing"), DIRECTOR).state == "landing"
     assert world.cards.set(c, Change.to_state("delivered"), DIRECTOR).state == "delivered"
+
+
+@pytest.mark.proves("473:C8")
+def test_the_resume_example_declares_its_walkthrough_and_its_review(world):
+    board = world.define("reprise", (EXAMPLES / "reprise.toml").read_text())
+    reprise = next(t for t in board.types if t.id == "reprise")
+    by_id = {a.id: a for a in reprise.artifacts}
+    assert by_id["visite"].walkthrough and by_id["visite"].form == "file"
+    assert by_id["revue"].findings and by_id["revue"].form == "file"
