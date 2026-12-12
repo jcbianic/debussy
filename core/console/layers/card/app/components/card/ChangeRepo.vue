@@ -7,7 +7,7 @@ import { cardPullWord, type CardDiffSource } from "../../utils/cards.ts";
 const { t } = useI18n();
 const { ago } = useFormat();
 const MENU_FROM = 4;
-const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean }>();
+const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean; merging?: boolean }>();
 const route = useRoute();
 const stateWord = (state: string) => cardPullWord(state, t);
 /** An option's tooltip: its number, its title and its state in words. */
@@ -22,7 +22,9 @@ const items = computed(() => props.source.pulls.map((p) => ({ label: tip(p), to:
 const trigger = ref<HTMLButtonElement | null>(null);
 const chose = ref(false);
 watch(() => props.busy, (now) => { if (!now && chose.value) { chose.value = false; nextTick(() => trigger.value?.focus()); } });
-const emit = defineEmits<{ reread: [] }>();
+const emit = defineEmits<{ reread: []; merge: [artifact: number] }>();
+// « Réessayer » of a failed merge opens the confirmation of the button, which is still there.
+const merger = ref<{ ask: () => void } | null>(null);
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
 const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default");
 const warned = computed(() => props.source.missing === "base" || props.source.missing === "clone");
@@ -51,6 +53,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       </div>
       <a v-else-if="source.pull && source.pull_state" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-test="card-repo-pull"><UIcon name="i-lucide-git-pull-request" class="icon-s" />{{ t("card.changes.pull", { n: source.pull }) }}</a>
       <a v-else-if="source.pull" :href="source.pull_url" target="_blank" rel="noopener" class="card-repo__pull" data-unread="true" data-test="card-repo-pull">{{ t("card.changes.pullUnread", { n: source.pull }) }}</a>
+      <CardPullMerge ref="merger" :merge="source.merge" :merging="merging" @merge="emit('merge', source.merge!.artifact)" />
       <code class="mono card-repo__refs">
         <span :data-missing="source.missing === 'base' || undefined" data-test="card-repo-base">{{ source.base }}</span><span v-if="source.stale" class="card-repo__stale" data-test="card-repo-stale"><UIcon name="i-lucide-clock-alert" class="icon-s" />{{ source.fetched_at ? t("card.changes.staleSince", { ago: ago(source.fetched_at, now) }) : t("card.changes.stale") }}</span> ← <span :data-missing="source.missing === 'head' || undefined" data-test="card-repo-head">{{ source.head }}</span>
       </code>
@@ -58,6 +61,7 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       <span v-if="source.fetched_at && !source.stale" class="card-repo__copy" data-test="card-repo-read"><UIcon name="i-lucide-clock" class="icon-s" />{{ t("card.changes.readAgo", { ago: ago(source.fetched_at, now) }) }}</span>
       <span class="card-repo__n num" data-test="card-repo-counts">{{ source.files }} · <i class="card-add">+{{ source.added }}</i> <i class="card-del">−{{ source.removed }}</i></span>
     </header>
+    <CardMergeFailure :merge="source.merge" :now="now" @retry="merger?.ask()" />
     <BaseNotice v-if="source.missing" :tone="warned ? 'warn' : undefined" :icon="warned ? 'i-lucide-triangle-alert' : 'i-lucide-info'" data-test="card-repo-notice">
       <span class="card-repo__why">
         <b v-if="noBranch && source.runner_name">{{ t("card.changes.missing.nothingPushed", { name: source.runner_name }) }}</b>

@@ -103,6 +103,9 @@ export type CardDiff = Schemas["CardDiff"];
 export type CardChange = Schemas["CardChange"];
 /** What the diff of one repository was read on, and what is missing there (the brick says it, ADR 0105). */
 export type CardDiffSource = Schemas["DiffSource"];
+/** What the Director may merge on the pull request a repository was read on (card 471). */
+export type CardMergeView = Schemas["MergeView"];
+export type CardMergeRun = Schemas["MergeRun"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff (`line` 0: the file), as the queue holds it and `POST /cards/{id}/review` takes it. */

@@ -35,6 +35,7 @@ CARD = [
     ("card archive --id {card} --reason r", 0, "archived 1"),
     ("card pause --id {card} --reason r", 0, "paused 1"),
     ("card relieve --id {card} --reason r", 3, "WORKING"),
+    ("card merge --id {card} --pull 99", 3, "PR"),  # a pull request no deposit of the card names
     ("card resume --id {card}", 0, "resumed 1"),
     ("card recap --id {card}", 2, "RECAP"),
     ("card recap --id {card} --show", 1, "RECAP"),

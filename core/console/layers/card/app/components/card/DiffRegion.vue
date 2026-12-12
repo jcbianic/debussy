@@ -4,11 +4,12 @@
 const props = defineProps<{ card: string }>();
 const now = useNow();
 const { files, sources, reading, selected, busy, failure, queue, sending, sendFailure, read, select, act, enqueue, send, discard, amend } = useCardDiff(() => props.card);
+const { merging, merge } = useCardMerge(() => props.card, async () => { await read(); });
 </script>
 
 <template>
   <CardChanges
-    :now="now" :files="files" :sources="sources" :reading="reading" :selected="selected" :busy="busy" :failure="failure" :queue="queue" :sending="sending" :send-failure="sendFailure"
-    @reread="read" @select="select" @act="act" @comment="enqueue" @send="send" @discard="discard" @amend="amend"
+    :now="now" :files="files" :sources="sources" :reading="reading" :selected="selected" :busy="busy" :failure="failure" :queue="queue" :sending="sending" :send-failure="sendFailure" :merging="merging"
+    @reread="read" @select="select" @act="act" @comment="enqueue" @send="send" @discard="discard" @amend="amend" @merge="merge"
   />
 </template>

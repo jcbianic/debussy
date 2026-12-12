@@ -285,6 +285,23 @@ class ServerView(View):
     drift: DriftView | None = None
 
 
+class MergeRun(View):
+    """A pull request's merge as it ended (card 471): its `artifact` (the deposit that names it), `number` and `url`, the `outcome` (`merged`,
+    `failed`, `timeout`, `unmerged`: what the forge says before the code), the command's `code` (None: it was ended at its delay), the
+    `state` read from the journal after it, the end of its output (`tail`), the `seconds` it took and the `forge`'s word after it."""
+
+    card: int
+    artifact: int
+    number: int
+    url: str
+    outcome: Literal["merged", "failed", "timeout", "unmerged"]
+    code: int | None = None
+    state: Literal["ready", "running", "failed", "interrupted", "merged"] = "ready"
+    tail: str = ""
+    seconds: float = 0.0
+    forge: str = ""  # what the forge said of the pull request after the command (open, merged, closed; empty: it said nothing)
+
+
 class LiveServer(View):
     """A server that lives in the instance, with the card it serves: `card` (its number) and its `title`, `type` (the artifact type's id)
     and `label`, its `state` (`starting` or `up`), `started_at` and `until` (the end of its life)."""
@@ -781,6 +798,9 @@ class LinkState(View):
     kind: str = "link"
     state: str = ""
     title: str = ""
+    merge: MergeView | None = (
+        None  # what the Director may merge on it (card 471), the same view as the diff's; None: no recipe, or no longer open
+    )
 
 
 class CardLinks(View):
@@ -1289,6 +1309,30 @@ class DiffPull(View):
     read: bool  # the one its repository was read on: the one chosen, else the last
 
 
+class MergeView(View):
+    """What the Director may do with the pull request a repository was read on (card 471): `artifact` is its deposit (what the route and `--pull` name),
+    `number`, `title` and `base` what a person confirms, `recipe`, `label` and `command` the recipe its type cites with its variables put in (what will
+    run). `state`: `ready`, `running` (a merge is under way), `failed` or `interrupted` (the last attempt). `blocked` is `WORKING` while an agent
+    works on the card (the button is dimmed, the reason in its tip). `by`, `by_name`, `at` are the last attempt's actor (key, name) and stamp;
+    `code`, `outcome` and `tail` how it ended."""
+
+    artifact: int
+    number: int
+    title: str = ""
+    base: str = ""
+    recipe: str
+    label: str
+    command: list[str]
+    state: Literal["ready", "running", "failed", "interrupted"] = "ready"
+    blocked: Literal["", "WORKING"] = ""
+    by: str = ""
+    by_name: str = ""
+    at: str = ""
+    code: int | None = None
+    outcome: Literal["", "failed", "timeout", "unmerged"] = ""
+    tail: str = ""
+
+
 class DiffSource(View):
     """What the diff of one repository was read on (ADR 0103), one per clone read, in the order of the clones. `head` and `base` are the
     refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `parent` for a base lent by the parent card's declaration, `default`).
@@ -1317,6 +1361,8 @@ class DiffSource(View):
     runner_name: str = ""  # the runner the card works at, as a person reads it (ADR 0106, D10); empty: the Hub's
     pulls: list[DiffPull] = []  # every pull request of the repository, in deposit order, when it has two or more; else empty, as before
     chosen: bool = False  # read on the pull request the Director chose, not on the default: the card's warning does not count it
+    artifact: int = 0  # the deposit of the pull request read, 0 when none: what `merge` and the selector name (card 471)
+    merge: MergeView | None = None  # what the Director may merge here; None: no recipe is cited, or the pull request is no longer open
 
 
 class OutdatedAnchor(View):

@@ -10,7 +10,7 @@ def test_it_says_the_range_and_gives_each_note_a_title_and_its_text(cli):
     r = cli("update", "notes", "--from", FROM, "--to", TO)
     assert r.exit_code == 0, r.output
     lines = r.stdout.splitlines()
-    assert lines[0] == f"debussy {FROM} → {TO} : 2 notes"
+    assert lines[0] == f"debussy {FROM} → {TO} : 3 notes"
     assert any(x.startswith(f"## {TO} · ") and "(carte 318)" in x for x in lines)
     assert "personas/<mot>.toml" in r.stdout and "cast.toml" in r.stdout
 

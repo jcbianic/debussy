@@ -17,8 +17,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from debussy.card import model as d
-from debussy.card.views import DiffPull, DiffSource
+from debussy.card.views import DiffPull, DiffSource, MergeView
 from debussy.git import BranchChanges, Pull, Ref, pulled
+from debussy.journal import Entry
+from debussy.kernel.caller import key, shown
 
 Source = Literal["declared", "pull", "parent", "default"]
 _STRENGTH: tuple[Source, ...] = ("declared", "pull", "parent", "default")  # the strongest first
@@ -37,6 +39,8 @@ class Want:
     pull: str = ""  # the address of the pull request deposited for this repository, which gave a field or should have
     pull_state: str = ""  # what GitHub said of it (open, merged, closed); empty: nothing
     artifact: int = 0  # the deposit of the pull request read, 0 when none
+    pull_title: str = ""  # what GitHub said of it: its title and its base branch, empty when it said nothing
+    pull_base: str = ""
     chosen: bool = False  # read on a pull request the Director chose, not on the last one
     options: tuple[
         tuple[int, str, Pull | None], ...
@@ -105,12 +109,49 @@ def wanted(
                 base_from=base_from,
                 pull=url,
                 pull_state=p.state if p else "",
+                pull_title=p.title if p else "",
+                pull_base=p.base if p else "",
                 artifact=art,
                 chosen=picked,
                 options=tuple(every) if len(every) > 1 else (),
             )
         )
     return out
+
+
+def merge_view(
+    artifact: int,
+    url: str,
+    pull_state: str,
+    title: str,
+    base: str,
+    entries: Sequence[Entry],
+    recipe: tuple[str, str, Sequence[str]] | None,
+    working: bool,
+    now: float,
+    names: Mapping[str, str],
+    repository: str,
+    card: int,
+) -> MergeView | None:
+    """What the Director may merge on the pull request `url` (deposit `artifact`, which GitHub says `pull_state`, `title`, `base`), from the journal's lines `merge` (card 471): None when its artifact type cites no
+    `recipe` (`id`, `label`, command), or when GitHub says the pull request is merged or closed, or the journal ends a merge on `merged` (a pull request
+    does not reopen, whatever a cache says); a merge under way is still shown, `running`. `working`: an agent works on the card, which dims it."""
+    if not artifact or recipe is None:
+        return None
+    state = d.merge_state(entries, artifact, now)
+    if state == "merged" or (pull_state in ("merged", "closed") and state != "running"):
+        return None
+    last = next((e for e in reversed(entries) if e.kind == "merge" and e.data.get("artifact") == str(artifact)), None)
+    outcome = last.data.get("outcome", "") if last and last.data.get("phase") == "end" else ""
+    code = last.data.get("code") if last else None
+    number = (pulled(url) or ("", 0))[1]
+    return MergeView(
+        artifact=artifact, number=number, title=title, base=base, recipe=recipe[0], label=recipe[1],
+        command=d.merge_argv(recipe[2], url, number, repository, card), state=state, blocked="WORKING" if working else "",
+        by=key(last.actor) if last else "", by_name=shown(last.actor, names) if last else "", at=last.at if last else "",
+        code=int(code) if code is not None and code.lstrip("-").isdigit() else None,
+        outcome="failed" if outcome == "failed" else "timeout" if outcome == "timeout" else "unmerged" if outcome == "unmerged" else "", tail=last.data.get("tail", "") if last else "",
+    )  # fmt: skip
 
 
 def said(w: Want, read: BranchChanges, copied: str = "", fresh: bool = False) -> DiffSource:
@@ -154,6 +195,7 @@ def said(w: Want, read: BranchChanges, copied: str = "", fresh: bool = False) ->
             for n, url, p in w.options
         ],
         chosen=w.chosen,
+        artifact=w.artifact,
         stale=not fresh and read.base.remote and w.base_from != "default",
         copied=bool(copied),
         fetched_at=read.fetched_at,

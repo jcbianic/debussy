@@ -163,6 +163,30 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-repo__why small { font-size: 11.5px; }
 .card-repo__reread { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; font-size: 11.5px; cursor: pointer; }
 .card-repo__none { margin: 0; color: var(--sk-ink3); font-size: 11.5px; }
+/* The merge of a pull request (card 471): the button of a repository's head, its confirmation, the block a failed one leaves. No animation: the console rests. */
+.card-merge { display: inline-flex; align-items: center; gap: 6px; }
+.card-merge__btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.card-merge__btn:hover, .card-merge__btn[aria-expanded="true"] { border-color: var(--sk-accent); color: var(--sk-accent); }
+.card-merge__btn[aria-disabled="true"] { border-color: var(--sk-line2); background: var(--sk-sunk); color: var(--sk-ink3); cursor: not-allowed; }
+.card-merge__btn[aria-busy="true"] { cursor: progress; }
+.card-merge__why { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink3); font-size: 11.5px; }
+.card-merge__pop { width: 400px; max-width: calc(100vw - 24px); padding: 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); box-shadow: var(--sk-elevation), 0 8px 24px -8px var(--sk-cast); }
+.card-merge__sheet { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.card-merge__sheet h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
+.card-merge__title { min-width: 0; overflow: hidden; color: var(--sk-ink2); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.card-merge__base { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font-size: 11.5px; }
+.card-merge__lab { display: block; color: var(--sk-ink3); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; }
+.card-merge__cmd { display: block; padding: 6px 8px; border-radius: 6px; background: var(--sk-sunk); font-size: 11.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-merge__act { display: flex; align-items: center; gap: 8px; }
+.card-merge__go, .card-merge__no { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font-size: 12.5px; cursor: pointer; }
+.card-merge__go { border-color: var(--sk-accent); background: var(--sk-accent); color: var(--sk-on-accent); }
+.card-merge__no[aria-disabled="true"] { color: var(--sk-ink3); background: var(--sk-sunk); cursor: not-allowed; }
+.card-merge__keys { margin-left: auto; color: var(--sk-ink3); font-size: 11px; }
+.card-merge-failure { min-width: 0; display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-bad) 45%, var(--sk-line)); border-left: 3px solid var(--sk-bad); border-radius: var(--sk-radius); background: color-mix(in oklab, var(--sk-bad) 4%, var(--sk-surface)); font-size: 12px; overflow: hidden; }
+.card-merge-failure header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 10px; color: var(--sk-bad); }
+.card-merge-failure header .mono { color: var(--sk-ink2); font-size: 11.5px; }
+.card-merge-failure pre { max-height: 260px; margin: 0; padding: 8px 10px; overflow: auto; border-radius: 0; font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-merge-failure footer { display: flex; justify-content: flex-end; padding: 7px 10px; }
 .card-diff { --sk-diff-head: 40px; min-width: 0; }
 .card-diff__head { display: flex; align-items: center; gap: 12px; position: sticky; top: var(--sk-dock-compact); z-index: 5; box-sizing: border-box; height: var(--sk-diff-head); padding: 0 8px; background: var(--sk-docked); border-bottom: 1px solid var(--sk-line); font-size: 12.5px; }
 .card-diff__head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

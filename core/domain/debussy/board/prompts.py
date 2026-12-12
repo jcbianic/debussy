@@ -256,6 +256,8 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
                     "  Produit par sa recette : Debussy la lance quand tu la demandes et dépose ce qu'elle écrit dans `{out}`, au commit qu'il lit ;"
                     " il ne se dépose pas à la main, et ton manifeste ne dit pas de commit."
                 )
+            if r and a.form == "link":
+                lines.append("  Lancée par le Directeur depuis la carte, PR par PR ; le résultat t'est dit par un message.")
             if a.skill:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         if any(a.form == "questionnaire" for a in t.artifacts):
