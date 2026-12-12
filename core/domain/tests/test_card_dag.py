@@ -422,7 +422,7 @@ def test_the_verdict_waits_until_every_box_is_done_dashed_ones_included_then_for
 def facts(w):
     from debussy.card import journal as jr
 
-    lines, held = w.cards._journal(1)
+    lines, held = w.cards._reading.journal(1)
     return jr.facts("framing", lines, held, "work")
 
 
