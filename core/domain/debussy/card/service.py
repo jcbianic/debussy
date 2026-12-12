@@ -476,6 +476,7 @@ class Cards:
             wake=wake,
             gaps=self._live_gaps,
             mothers=self._mothers,
+            owing=self._owing,
             clock=clock,
             media=media,
             worksite=self._worksite,
@@ -2981,6 +2982,16 @@ class Cards:
             held = self._artifacts.of_each(owners) if owners else {}
         found = [(c, self._facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family[c.id], cycles)) for c in mothers]
         return [(c, gates) for c, f in found if (gates := cycles.cards.reunion(f))]
+
+    def _owing(
+        self, board: str, cycles: Cycles, cards: Sequence[CardEntry]
+    ) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]:
+        """The cards among `cards` that are at rest (`idle`, by the one reading of activity) and owe a piece (`CycleRules.owed`), each with
+        what it owes: what a handler at rest is told once (card 461). A piece never deposited (line 0) is not told: nothing of the journal
+        made it stale, and a card that never started would be woken beyond its board's capacity."""
+        read = self._read_activity(board, cycles, cards)
+        found = [(c, [o for o in cycles.cards.owed(read.facts[c.id]) if o[2]]) for c in cards if read.activity[c.id].word == "idle"]
+        return [(c, owed) for c, owed in found if owed]
 
     def _signalled(
         self,

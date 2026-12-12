@@ -14,7 +14,7 @@ from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.board import Board as Boards
 from debussy.card.board import Posting, Rules
-from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, reunited, woken
+from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, owing, reunited, woken
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
@@ -42,6 +42,7 @@ class Pass:
         wake: Callable[[str, str], Wake | None],
         gaps: Callable[[Sequence[CardEntry], Cycles], builtins.list[tuple[CardEntry, tuple[Gap, ...]]]],
         mothers: Callable[[str, Cycles], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]],
+        owing: Callable[[str, Cycles, Sequence[CardEntry]], builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]],
         clock: Callable[[], str],
         media: Path,
         worksite: Worksites,
@@ -51,7 +52,7 @@ class Pass:
         `mothers`: the live parent cards of a board, each with the gates open now that read its sub-cards (`Cards`', who reads the families)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
         self._journals, self._cycle_for, self._wake, self._gaps = journals, cycle_for, wake, gaps
-        self._mothers = mothers
+        self._mothers, self._owing = mothers, owing
         self._clock = clock
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
         self._worksite = worksite  # where each card works, its folder and its work folders (ADR 0075, 0083)
@@ -229,7 +230,7 @@ class Pass:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `wakes`,
-        `reunions`); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
+        `reunions`, `owings`); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
         with self._lock:
@@ -244,6 +245,8 @@ class Pass:
             self.announce(board, engine("sweep"))
             self.wakes(board, engine("sweep"))
             self.reunions(board, engine("sweep"))
+            busy = {*turns.active, *turns.waiting}
+            self.owings(board, cycles, [c for id, c in cards.items() if id not in busy], engine("sweep"))
         return Released(started=started)
 
     def announce(self, board: str, caller: Caller) -> None:
@@ -296,6 +299,15 @@ class Pass:
             told = self._store.told("children", (c.id for c, _ in found))
             aside = self._store.paused(c.id for c, _ in found)
         self.deliver(reunited(found, told, aside), caller)
+
+    def owings(self, board: str, cycles: Cycles, resting: Sequence[CardEntry], caller: Caller) -> None:
+        """Each card at rest (`resting`: its handler neither works nor waits a place) that owes a piece is told to its handler once per key
+        (card 461): what waits for it and where to read it. A message, never a barrier; one put aside is told once it resumes."""
+        found = self._owing(board, cycles, resting) if resting else []
+        with self._lock:
+            told = self._store.told("owed", (c.id for c, _ in found))
+            aside = self._store.paused(c.id for c, _ in found)
+        self.deliver(owing(found, told, aside), caller)
 
     def tell_handler(self, c: CardEntry, text: str, caller: Caller) -> tuple[str, str]:
         """`text` told to the card's handler as it is, adding nothing, unless it is the caller or there is none: what the

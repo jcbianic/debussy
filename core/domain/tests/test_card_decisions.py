@@ -712,6 +712,141 @@ def test_a_card_gone_past_the_verdict_is_not_made_stray_by_a_later_plan(planned,
     assert planned.cards.get(c).card.state == "build" and planned.cards.on_board("planned").strays == []
 
 
+# ---- a verdict sent back is asked again when the card comes back to its gate (card 461)
+
+RETURNS = """
+[board]
+name = "Returns"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+optional = true
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }, { id = "revise", label = "Réviser", note = true }]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "go"
+from = ["framing"]
+when = { artifact = "framing" }
+
+[[states]]
+id = "build"
+from = ["framing", "go", "validation"]
+when = { decision = "framing" }
+
+[[states]]
+id = "validation"
+from = ["build"]
+
+[[states]]
+id = "delivered"
+from = ["validation"]
+when = { decision = "validation" }
+"""
+
+
+@pytest.fixture
+def returns(world):
+    world.define("returns", RETURNS)
+    return world
+
+
+def at_validation(w, tmp_path, demo):
+    c = new(w, board="returns")
+    deposit(w, c, "framing", tmp_path)
+    decide(w, c, "framing", "go")
+    w.cards.set(c, Change.to_state("build"))
+    if demo:
+        deposit(w, c, "demo", tmp_path)
+    w.cards.set(c, Change.to_state("validation"))
+    return c
+
+
+@pytest.mark.proves("461:C1")
+def test_a_validation_sent_back_without_a_demo_is_awaited_again_when_the_card_comes_back_to_its_gate(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=False)
+    assert [x.id for x in returns.cards.get(c).awaited] == ["validation"]
+    decide(returns, c, "validation", "fix", "Une note.")
+    assert returns.cards.get(c).awaited == []
+    returns.cards.set(c, Change.to_state("build"))
+    assert returns.cards.get(c).awaited == []
+    returns.cards.set(c, Change.to_state("validation"))
+    assert [x.id for x in returns.cards.get(c).awaited] == ["validation"]
+
+
+@pytest.mark.proves("461:C2")
+def test_a_validation_sent_back_on_its_demo_is_awaited_again_on_the_same_demo(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=True)
+    decide(returns, c, "validation", "fix", "Une note.")
+    assert returns.cards.get(c).awaited == []
+    returns.cards.set(c, Change.to_state("build"))
+    returns.cards.set(c, Change.to_state("validation"))
+    d = returns.cards.get(c)
+    assert [(x.id, x.on) for x in d.awaited] == [("validation", ["demo"])]
+    assert len([a for a in d.artifacts if a.type == "demo"]) == 1  # no new deposit
+
+
+def rest(w, name="card-1"):
+    """The handler ends its run (and the one a decision started) without depositing anything more."""
+    while (run := w.sessions.get(name).runs[-1]).status != "done":
+        w.agent.finish(run.id)
+        w.sessions.sweep()
+
+
+@pytest.mark.proves("461:C3")
+def test_a_verdict_sent_back_is_in_the_handlers_hand_until_the_card_comes_back(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=True)
+    decide(returns, c, "validation", "fix", "Une note.")
+    rest(returns)
+    a = returns.cards.get(c).activity
+    assert (a.word, a.waits_for, a.waits_on) == ("idle", "handler", "redéposer « La démo » (antérieur au verdict « Corriger »)")
+    assert returns.cards.awaiting().cards == []
+    returns.cards.set(c, Change.to_state("build"))
+    returns.cards.set(c, Change.to_state("validation"))
+    assert returns.cards.get(c).activity.word == "awaits"
+
+
+@pytest.mark.proves("461:C4")
+def test_a_framing_revised_then_go_is_awaited_again_on_the_framing_already_deposited(returns, tmp_path):
+    c = new(returns, board="returns")
+    deposit(returns, c, "framing", tmp_path)
+    decide(returns, c, "framing", "revise", "Plus court.")
+    assert returns.cards.get(c).awaited == []
+    returns.cards.set(c, Change.to_state("go"), HANDLER)
+    assert [x.id for x in returns.cards.get(c).awaited] == ["framing"]
+
+
+@pytest.mark.proves("461:C8")
+def test_the_boards_read_sees_a_verdict_asked_again_on_a_board_without_tested(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=False)
+    decide(returns, c, "validation", "fix", "Une note.")
+    assert returns.cards.awaiting().cards == []
+    returns.cards.set(c, Change.to_state("build"))
+    returns.cards.set(c, Change.to_state("validation"))
+    assert [(a.card.id, a.word) for a in returns.cards.awaiting().cards] == [(int(c), "awaits")]
+
+
 # ---- a decision that carries comments (card 349)
 
 
@@ -817,3 +952,27 @@ def test_an_option_that_asks_for_a_note_takes_the_comments_for_it(reviewed, auto
     c, demo = reviewed
     assert kind_of(lambda: decide(auto, c, "validation", "fix")) == (Kind.INVALID, "NOTE")
     assert with_comments(auto, c, "validation", "fix", [Comment(artifact=demo.id, text="Non.")]).taken.note.startswith("- ")
+
+
+@pytest.mark.proves("461:C7")
+def test_a_validation_sent_back_on_its_demo_tells_the_resting_handler_once(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=True)
+    decide(returns, c, "validation", "fix", "Une note.")
+    rest(returns)
+    returns.cards.sweep()
+    rest(returns)
+    returns.cards.sweep()
+    told = [m.body for m in returns.sessions.get("card-1").messages if "est au repos" in m.body]
+    assert len(told) == 1 and "« Validation » attend « La démo » déposé après la ligne" in told[0]
+
+
+@pytest.mark.proves("461:C3")
+def test_a_verdict_sent_back_with_no_demo_still_names_the_handler_on_the_resting_card(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=False)
+    decide(returns, c, "validation", "fix", "Une note.")
+    rest(returns)
+    a = returns.cards.get(c).activity
+    assert (a.word, a.waits_for, a.waits_on) == ("idle", "handler", "verdict « Validation » : Corriger")
+    returns.cards.set(c, Change.to_state("build"))
+    returns.cards.set(c, Change.to_state("validation"))
+    assert returns.cards.get(c).activity.word == "awaits"
