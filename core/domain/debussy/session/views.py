@@ -246,6 +246,7 @@ class RunView(View):
     models: list[RunModelView] = []  # its cost by model, the dearest first (`Sessions.get` reads it)
     instructions: str | None = None  # the fingerprint of the text it was given; "" none; None not kept
     applied: bool | None = None  # whether the text it was given is the one in force; None when not kept (`Sessions.get` reads it)
+    cut: Literal["quota", "sleep", ""] = ""  # why a failed run is a wait (`model.cut`): the quota, the machine's sleep; empty: it is an end (`Sessions.get` reads it)
 
     @field_validator("expects", "missing", mode="before")
     @classmethod

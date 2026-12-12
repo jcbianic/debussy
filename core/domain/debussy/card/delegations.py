@@ -1,7 +1,7 @@
 """delegations: which delegation of a card the block at the end of its conversation shows, and in what state. Pure: it is handed what the
 registry holds of a delegation's last run and of its owner's runs, and answers a word.
 
-    running      its last run goes
+    running      its last run goes, or its session is held (a run cut by the quota or the machine's sleep waits to be resumed: it is at work)
     done         its last run ended well, ended at `E`, and no run of its owner began at `E` or after: the owner has not read the result
     failed       the same, its last run failed, was lost or was stopped
     (empty)      not shown: it has no run, or its owner took the hand back (a run of it began at `E` or after), the end included"""
@@ -21,7 +21,7 @@ def presence(status: str, live: bool, started: str, ended: str | None, owner_run
     each session of its owner last began a run (a date; empty when it had none)."""
     if not started:
         return ""
-    if live:
+    if live or status == "held":
         return "running"
     if ended is None or any(o and o >= ended for o in owner_runs):
         return ""

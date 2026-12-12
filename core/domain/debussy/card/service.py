@@ -3576,15 +3576,18 @@ class Cards:
                 continue
             got = self._sessions.get(last.id, steps=1 if state == "running" else 0)
             run = max(got.runs, key=lambda r: r.n)
-            told = next((m for m in got.messages if m.run == run.id), None)
+            told = next((m for m in got.messages if m.run == run.id and not m.sender.startswith("engine")), None)
+            told = told or next((m for m in got.messages if not m.sender.startswith("engine")), None)  # a resumed run was told the engine's note: the brief stays
             ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
+            cuts = [r.cut for r in sorted(got.runs, key=lambda r: r.n)]
+            resumed = next((c for c in (cuts[-1], cuts[-2] if len(cuts) > 1 else "") if c), "") if state == "running" else ""
             persona = personas[a.key]
             lines.append(
                 CardDelegation(
                     key=a.key, name=a.label, agent=a.role, persona=persona.name if persona else "", title=got.session.title,
                     has_face=persona.has_face if persona else False, depth=depth, by=a.owner, by_name=names.get(a.owner, a.owner_name),
                     session=last.id, run=run.n, state=state, since=run.started_at, ended_at=run.ended_at, cost_usd=run.cost_usd or 0.0,
-                    ask=ask, said=last.said, failure=last.failure,
+                    ask=ask, said=last.said, failure=last.failure, resumed=resumed,
                     step=DelegationStep(kind=got.steps[-1].kind, line=got.steps[-1].line, at=got.steps[-1].at) if got.steps else None,
                 )
             )  # fmt: skip

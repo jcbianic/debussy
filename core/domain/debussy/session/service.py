@@ -399,6 +399,7 @@ class Sessions:
                     update={
                         "models": [RunModelView.model_validate(m) for m in d.run_costs(r, served.get(r.id, ()), x.entry.model)],
                         "applied": f.applied,
+                        "cut": d.cut(r),
                     }
                 )
                 for r, f in zip(runs, shown, strict=True)
