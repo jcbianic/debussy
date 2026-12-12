@@ -577,3 +577,13 @@ def test_the_keys_are_the_folders_and_benches_here(tmp_path):
     (benches / "9").mkdir(parents=True), (benches / ".gitignore").write_text("*\n")
     assert Worksites(root, benches=benches).keys() == {"7", "scratch", "9"}  # keys are opaque; a file is not one
     assert Worksites(None).keys() == set()
+
+
+def test_an_owner_s_home_is_its_folder_resolved_and_not_made_and_empty_with_no_root_or_at_an_atelier(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)  # git says a worktree's path resolved: the home is said the same way
+    sites = Worksites(tmp_path / "link")
+    assert sites.home("12") == str(real / "12") and not (real / "12").exists()
+    assert Worksites(None).home("12") == ""
+    assert Worksites(tmp_path, where=lambda key: "far").home("12") == ""

@@ -937,3 +937,14 @@ def test_a_file_at_a_tag_is_not_found_for_an_unknown_tag_or_a_dead_url_and_too_b
     with pytest.raises(DomainError) as e:
         file_at_tag(str(tmp_path / "dead"), "v1", "notes.toml", tmp_path / "other", 1000)
     assert e.value.kind == Kind.NOT_FOUND and e.value.code == "UPSTREAM"
+
+
+def test_claimed_is_every_local_branch_a_ref_finds_a_prefix_finding_all_of_them_and_no_longer_name():
+    from debussy.git import Ref, claimed
+
+    names = ["card-7-t2", "card-7", "card-70", "card-7-t1", "fix/x", "other"]
+    assert claimed([Ref("card-7", prefix=True)], names) == {"card-7", "card-7-t1", "card-7-t2"}  # not card-70, not only the newest
+    assert claimed([Ref("fix/x")], names) == {"fix/x"}  # an exact name finds itself alone
+    assert claimed([Ref("card-7", prefix=True), Ref("other")], names) == {"card-7", "card-7-t1", "card-7-t2", "other"}
+    assert claimed([Ref("nope"), Ref()], names) == frozenset()  # a name nobody has, and the remote's default branch, tie no local one
+    assert claimed([], names) == frozenset() and claimed([Ref("card-7", prefix=True)], []) == frozenset()
