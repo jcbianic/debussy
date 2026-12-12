@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardStewardState } from "../../utils/boardStewards.ts";
 import type { BoardRecruit, BoardWatch } from "../../utils/boardTeam.ts";
-import type { BoardRoutine } from "../../utils/boardRoutines.ts";
 import type { BoardView } from "../../utils/boards.ts";
 import Stewards from "./Stewards.vue";
 
@@ -14,10 +13,9 @@ const entry = (id: string, more: Partial<BoardStewardState> = {}) => ({
   agents: [], status: "idle", in_charge: 2, cards: [], next_card: 0, next_at: "", ...more,
 }) as unknown as BoardStewardState;
 const states = (...ids: string[]) => ids.map((id) => ({ id, label: id.toUpperCase() }));
-const routine = (more = {}) => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "", quota: "", places: 0, empty: false }, on: true, card: 0, last_at: "", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", ...more }) as unknown as BoardRoutine;
 const board = (more = {}) => ({ id: "flux", name: "Flux", problem: "", steward: post("lead"), watch: { pool: 5, stalled: 15 }, ...more }) as unknown as BoardView;
 const recruit = (agent: string) => ({ agent, agent_name: agent.toUpperCase(), has_face: false, posts: [], department: "", working: false, awaits: false, cards: 0, reliefs: 0 }) as unknown as BoardRecruit;
-const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), routines: [], now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, busy: false, failure: "", ...more });
+const props = (more = {}) => ({ board: board(), stewards: [entry("watch")], states: states("a", "b", "c"), now: NOW, watch: null, recruits: [recruit("board-steward")], atWork: null, ...more });
 const watching = (): BoardWatch => ({
   board: "flux", unsaid: [9], stopped: 2,
   keepers: [
@@ -33,11 +31,11 @@ const text = (find: (s: string) => Element | null, s: string) => flat(find(s)!);
 const parts = (findAll: (s: string) => Element[]) => findAll("[data-test=board-stewards] .veille__part").map((e) => e.getAttribute("data-test"));
 const fold = "[data-test=board-stewards]";
 
-test("the Veille is a fold of the rail, with the guard, the watched states, then the routines", async () => {
-  const { find, findAll } = await mount(Stewards, props({ routines: [routine()] }));
+test("470:C1 the Veille holds the guard and the watched states, no routine", async () => {
+  const { find, findAll } = await mount(Stewards, props());
   assert.equal(find(fold)!.tagName, "SECTION");
   assert.match(text(find, `${fold} .fold__title`), /Veille/);
-  assert.deepEqual(parts(findAll), ["board-veille-guard", "board-veille-states", "board-veille-routines"]);
+  assert.deepEqual(parts(findAll), ["board-veille-guard", "board-veille-states"]);
 });
 
 test("its count is the brick's figure of the cards stopped, each once (a kept card whose Director is asked is not one): it counts none itself", async () => {
@@ -129,23 +127,7 @@ test("a board with a [watch] offers no guard to ask for, and a board without a s
   assert.equal(find("[data-test=board-stewards-ghost]"), null);
 });
 
-test("the routines are in it, and Lancer and Couper are asked through it, busy and failure reaching them", async () => {
-  const { find, set, emitted } = await mount(Stewards, props({ routines: [routine()] }));
-  (find("[data-test=board-routine-hygiene] [data-test=board-routine-run]") as HTMLElement).click();
-  (find("[data-test=board-routine-hygiene] [data-test=board-routine-switch]") as HTMLElement).click();
-  assert.deepEqual(emitted.run, [["hygiene"]]);
-  assert.deepEqual(emitted.switch, [["hygiene", false]]);
-  await set({ busy: true, failure: "Déjà une carte" });
-  assert.ok((find("[data-test=board-routine-run]") as HTMLButtonElement).disabled);
-  assert.equal(text(find, "[data-test=board-routine-error]"), "Déjà une carte");
-});
-
-test("without a routine, no routines section", async () => {
-  const { find } = await mount(Stewards, props());
-  assert.equal(find("[data-test=board-veille-routines]"), null);
-});
-
 test("on a definition that does not read, there is no Veille at all", async () => {
-  const { find } = await mount(Stewards, props({ board: board({ problem: "boom" }), stewards: [], routines: [routine()] }));
+  const { find } = await mount(Stewards, props({ board: board({ problem: "boom" }), stewards: [] }));
   assert.equal(find(fold), null);
 });

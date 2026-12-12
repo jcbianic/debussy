@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mount as mountPanel } from "../../../../../test/mount.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import type { BoardStewardState } from "../../utils/boardStewards.ts";
-import type { BoardRoutine } from "../../utils/boardRoutines.ts";
 import StewardsPanel from "./StewardsPanel.vue";
 
 startEach(import.meta.url);
@@ -19,9 +18,8 @@ const task = (more: Partial<BoardStewardState> = {}) => ({
   cards: [card(57, true), card(61, false)], next_card: 61, next_at: "2026-11-19T10:04:00Z", handled: [{ card: 52, title: "Pagination", at: "2026-11-19T09:05:00Z", outcome: "lifted", keeper: "task-flux-2", n: 1, since: "", to: "" }], ...more,
 }) as unknown as BoardStewardState;
 const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", ...holder("lander") }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], reliefs: [], reliefs_out: 0, ...more });
-const routine = () => ({ routine: { id: "hygiene", label: "Hygiène d'architecture", every: 360, title: "T", type: "", brief: "Relis l'architecture.", quota: "", places: 0, empty: false }, on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "" }) as unknown as BoardRoutine;
 const base = {
-  open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), routine: undefined, stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
+  open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
   target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, now: NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
 // The conversation of the keeper's session stays mounted behind the activity (hidden): its session is read on the fake gateway.
@@ -164,19 +162,6 @@ test("the menu refuses the relief of a keeper at work with its words, and nothin
   assert.match(text(find("[data-test=steward-menu-refusal]")), /^Refusé pendant qu'il travaille/);
   (find("[data-test=steward-menu-relieve]") as HTMLElement).click();
   assert.equal(emitted.confirming, undefined);
-});
-
-test("a routine opens the same panel with no tab: its presenter with its actions, then the brief of its card", async () => {
-  const { find, findAll, emitted } = await mount(StewardsPanel, { ...base, entry: undefined, routine: routine() });
-  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Hygiène d'architecture");
-  assert.equal(find("[data-test=steward-view]"), null);
-  assert.ok(find("[data-test=board-routine-hygiene]"));
-  assert.equal(text(find("[data-test=stewards-brief]")), "Relis l'architecture.");
-  (find("[data-test=board-routine-run]") as HTMLElement).click();
-  (find("[data-test=board-routine-switch]") as HTMLElement).click();
-  assert.deepEqual(emitted.run, [["hygiene"]]);
-  assert.deepEqual(emitted.switch, [["hygiene", false]]);
-  assert.equal(findAll("[data-test=talk-button]").length, 0);
 });
 
 test("the foot keeps no switch: suspending is in the menu, confirmed", async () => {

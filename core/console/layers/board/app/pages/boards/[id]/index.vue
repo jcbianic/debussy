@@ -8,7 +8,7 @@
 // (`e`), where an agent is recruited; every click on an agent (the faces of a tile too) goes through `openAgent`, every click on a post through `openPost`; a tile's pills lead where `cardTabPath` says. In the head of a column that asks for it (`drain = true`), the time it would take to empty (`useBoardDrains`, read once). In the head of each watched state of the columns its watch mark
 // (its stage steward's face and state; a state with no stage steward shows none); a click on a steward, a mark, a row of the Veille or a stalled card's keeper opens its panel (BoardStewardsPanel), where one
 // converses with its session. What waits for a verdict is taken on the card's page: a tile's « Trancher » and the header's pill lead there. In the rail, which folds to give its width back to the columns,
-// its Veille (the guard, the states watched, the routines it opens cards by: when, what holds them), where its
+// its Routines, after « En attente » (the cards it opens by itself: when, what holds them; a click opens the routine's own panel, BoardRoutinePanel), its Veille (the guard, the states watched), where its
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), folded: read and drawn once opened, or in its tab. « Supprimer » (a board of its own, never a post's), in its
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
@@ -53,8 +53,9 @@ const chooseAxis = (on: boolean) => router.replace({ query: { ...route.query, ax
 const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
-const switchOne = (key: string, on: boolean) => (routine.value ? switchRoutine(key, on) : veille.switchSteward(key, on));   // a routine's switch or a post's, whichever the panel shows
-const routine = computed(() => routines.value.find((r) => r.routine.id === veille.routine.value));
+const routineShown = ref("");   // the routine whose panel is open; "": closed
+const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
+const routineOpen = computed({ get: () => !!routineShown.value, set: (v: boolean) => { if (!v) routineShown.value = ""; } });
 const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
 const listed = useBoardList();   // the sidebar's read (the same key): its name and mark while the board is read
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
@@ -233,13 +234,14 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
         <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
       </BaseFold>
+      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @open="routineShown = $event" @run="runRoutine" @switch="switchRoutine" />
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
         <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
       </BaseFold>
       <BoardQualityRegion v-if="!data.board.problem" :board="data.board.id" />
-      <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :routines="routines" :now="now" :watch="veille.watch.value" :recruits="recruited.recruits.value" :at-work="atWork"
-                     :busy="routining.busy.value" :failure="routining.failure.value" @open="openPost" @ghost="askGuard" @run="runRoutine" @switch="switchRoutine" />
+      <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :now="now" :watch="veille.watch.value" :recruits="recruited.recruits.value" :at-work="atWork"
+                     @open="openPost" @ghost="askGuard" />
       <BoardRail :detail="data" />
       <BaseFold v-if="tab !== 'journal'" v-model:open="journalOpen" name="board-page-journal" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
         <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
@@ -252,10 +254,11 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                  :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="talk.prefill.value" :busy="evolving.asking.busy.value || talk.closing.busy.value" :failure="evolving.asking.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
                  :evolution="evolution" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh"
                  @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
-    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :routine="routine" :state-label="stateLabel" :states="data.board.states"
+    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :state-label="stateLabel" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :now="now"
-                       :busy="routining.busy.value || veille.switching.busy.value || veille.relieving.busy.value" :failure="routining.failure.value || veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
-                       @choose="veille.choose" @ask="askChange" @run="runRoutine" @switch="switchOne" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
+                       :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
+                       @choose="veille.choose" @ask="askChange" @switch="veille.switchSteward" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
+    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
     <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
                      :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                      :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="recruited.tell"

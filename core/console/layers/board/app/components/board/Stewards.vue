@@ -1,23 +1,21 @@
 <script setup lang="ts">
 // The Veille, a fold of a board's rail: who watches the board, in one place. In this order: the guard (its task steward, with its threshold, its status and the
 // cards it keeps and the stalled ones nobody was told of yet; or, on a board without a `[watch]` that has a steward, a line that asks the steward for a guard), a row
-// per watched state (its flag, its agent's face and state, the cards in its charge: a click opens the stage steward's panel), then the routines (Lancer, Couper).
+// per watched state (its flag, its agent's face and state, the cards in its charge: a click opens the stage steward's panel). The routines have their own fold (BoardRoutinesFold).
 // Its count is the cards stopped, as the brick counts them (`watch.stopped`, each once). A board whose definition does not read has none (its Steward is in the header). The brick says all of it (`stewards`, `routines`,
 // `watch`): this counts nothing but what it is given. Presenter: it emits what is asked, the page acts.
 import type { BoardStewardState } from "../../utils/boardStewards";
 import type { BoardRecruit, BoardWatch } from "../../utils/boardTeam";
-import type { BoardRoutine } from "../../utils/boardRoutines";
 import type { BoardView } from "../../utils/boards";
 
 const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 const props = defineProps<{
-  board: BoardView; stewards: BoardStewardState[]; states: { id: string; label: string }[]; routines: BoardRoutine[]; now: number;
+  board: BoardView; stewards: BoardStewardState[]; states: { id: string; label: string }[]; now: number;
   watch: BoardWatch | null; recruits: readonly BoardRecruit[]; atWork: readonly string[] | null;
-  busy: boolean; failure: string;
 }>();
-defineEmits<{ open: [key: string, by?: string]; ghost: []; run: [id: string]; switch: [id: string, on: boolean] }>();
+defineEmits<{ open: [key: string, by?: string]; ghost: [] }>();
 const task = computed(() => props.stewards.find((m) => m.id === "watch"));
 const watched = computed(() => props.states.flatMap((s) => {
   const m = boardStewardFor(props.stewards, s.id);
@@ -73,10 +71,6 @@ const stopped = computed(() => props.watch?.stopped ?? 0);
         </li>
       </ul>
       <p v-else class="board-none" data-test="board-veille-none">{{ t('board.veille.none', { total: states.length }) }}</p>
-    </section>
-    <section v-if="routines.length" class="veille__part" data-test="board-veille-routines">
-      <p class="veille__title">{{ t('board.veille.routines') }}</p>
-      <BoardRoutines :board="board.id" :routines="routines" :now="now" :busy="busy" :failure="failure" @run="(r) => $emit('run', r)" @switch="(r, on) => $emit('switch', r, on)" />
     </section>
   </BaseFold>
 </template>

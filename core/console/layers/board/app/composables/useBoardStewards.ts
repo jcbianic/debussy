@@ -1,11 +1,9 @@
 // What watches a board, as its page draws it: its stewards (the guard's task stewards, each state's stage steward, the archivist: what the
 // brick says, GET /boards/{id}/stewards, read again and again, the ledger alone, and not at all while its definition is unreadable), the
-// board's watch the tiles badge (taken from the same read), the panel that shows one (its key, or `routine:<id>` for a routine, which has no entry; its view, activity or conversation; the keeper chosen,
+// board's watch the tiles badge (taken from the same read), the panel that shows one (its key; its view, activity or conversation; the keeper chosen,
 // which filters its queue and is the one talked to), the keeper at work (whose run « Maintenant » shows),
 // and which keeper's session the conversation is of (the conversation itself is the Session layer's region: it reads and says). Nothing is computed here: who is in charge, which card is next and when are the brick's.
 import type { BoardKeeper, BoardStewards, BoardStewardState, BoardStewardsView } from "../utils/boardStewards";
-
-const ROUTINE = "routine:";
 
 /** `board`: the board's id; `problem`: whether its definition is unreadable (it has no stewards to read then). */
 export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () => boolean) {
@@ -31,11 +29,10 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
     return done;
   };
 
-  const shown = ref("");   // the key of the entry whose panel is open, or `routine:<id>`; "": closed
+  const shown = ref("");   // the key of the entry whose panel is open; "": closed
   const view = ref<BoardStewardsView>("activity");
   const keeperName = ref("");   // the keeper chosen (its name); "": the one at work, else the one that failed, else the first
   const current = computed(() => stewards.value.find((m) => m.id === shown.value));
-  const routine = computed(() => (shown.value.startsWith(ROUTINE) ? shown.value.slice(ROUTINE.length) : ""));
   const open = computed({
     get: () => !!shown.value,
     set: (v: boolean) => { if (!v) { shown.value = ""; keeperName.value = ""; view.value = "activity"; asking.value = ""; reason.value = ""; relieved.value = null; } },
@@ -76,5 +73,5 @@ export function useBoardStewards(board: MaybeRefOrGetter<string>, problem: () =>
 
   /** Show the conversation, if there is someone to talk to. */
   const talk = () => { if (session.value) view.value = "talk"; };
-  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, routine, show, keeper, choose, target, session, live, talk };
+  return { stewards, watch, watchedByCard, atWork, switching, switchSteward, relieving, asking, reason, relieveName, relieved, ask, relieve, ready: read.ready, shown, view, keeperName, open, current, show, keeper, choose, target, session, live, talk };
 }
