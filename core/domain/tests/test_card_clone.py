@@ -468,8 +468,6 @@ def test_arming_the_pull_request_of_a_branch_takes_it_out_of_the_group_and_ties_
     assert t.off == [] and by_name(t)["resume"].card == armed.id
 
 
-
-
 @pytest.mark.proves("476:C4")
 def test_the_clone_alerts_on_a_conflict_a_rebase_a_merge_a_vanished_worktree_or_a_mute_git(two, tmp_path):
     app = Path(two.clone("act").path)

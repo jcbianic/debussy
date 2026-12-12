@@ -14,10 +14,10 @@ startEach(import.meta.url);
 const Page = defineComponent({ props: ["board"], render() { return h(Suspense, null, { default: () => h(CloneRegion, { board: this.board }) }); } });
 
 const state = { path: "/w/a", answered: true, missing: false, modified: 2, conflict: false, operation: "" as const };
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 0, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 0, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], armable: null, own: false, ...extra });
 const tree = (extra: Record<string, unknown> = {}) => ({
   board: "flux", board_name: "Flux", repository: "app", repositories: ["app", "api"], path: "/w/app", state: "read", trunk: "next", head: "25b9a7d",
-  fetched_at: "2026-12-01T10:00:00Z", read_at: "2026-12-01T12:00:00Z", branches: [branch("work-a", { side: "work", worktree: "/w/a", state }), branch("rest-b")], others: [], detached: [], at_work: 1, at_rest: 1, root: null, ...extra,
+  fetched_at: "2026-12-01T10:00:00Z", read_at: "2026-12-01T12:00:00Z", branches: [branch("work-a", { side: "work", worktree: "/w/a", state }), branch("rest-b")], others: [], off: [], pulls_why: "", detached: [], at_work: 1, at_rest: 1, root: null, ...extra,
 });
 const acts = () => Object.assign({}, ...(nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()));
 
