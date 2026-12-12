@@ -410,8 +410,8 @@ class Cycle:
 
     def _hold(self, t: CardType, c: Condition, f: Facts, to: str) -> Hold:
         """Who keeps the condition `c`, which does not hold, from letting the card into `to`, and what it takes: the Director for a
-        verdict he awaits or has taken without it being green, and for the answers of a questionnaire; the handler for what it must
-        deposit, or deposit again; the sub-cards still at work. The one rule `gates` and `owed` read."""
+        verdict he awaits, and for the answers of a questionnaire; the handler for what it must deposit, or deposit again, and for a
+        verdict taken not green (sent back, card 461); the sub-cards still at work. The one rule `gates` and `owed` read."""
         briefs = tuple(self._briefs(t, c, f, to))
         match c:
             case ChildrenEnded():
@@ -559,7 +559,7 @@ class Cycle:
         """What the card's handler must deposit, when that is all that holds the card (the Director owes nothing): the artifacts the
         card still lacks to enter the next state of its path (a deposit, what was demanded), and the pieces of the decisions that are due
         (`due`), each with why: absent, or deposited before the last answer (`Owed.stale`). Empty: nothing is owed, or the Director holds
-        the card: a decision of the next state awaits him (`awaited`), or was taken without being green after its pieces."""
+        the card: a decision of the next state awaits him (`awaited`). A verdict taken not green is the handler's (`_sent_back`)."""
         t = self.type_of(f)
         path = [s.id for s in self.states if self.on_path(t, s.id)]
         if f.state not in path or f.state == path[-1]:
@@ -581,6 +581,17 @@ class Cycle:
         for o in found:
             first.setdefault(o.label, o)
         return tuple(first.values())
+
+    def _returned(self, f: Facts) -> str:
+        """The verdicts the card may be asked and that were taken not green, in words (`verdict « X » : option`), pieces or none: the
+        handler's turn until the card comes back to its gate. Empty: none."""
+        t = self.type_of(f)
+        found = []
+        for x in self._candidates(t, f.state):
+            last = f.decisions.get(x.id)
+            if last is not None and self._taken(t, x.id, f) and not ((o := x.option(last[0])) is not None and o.green):
+                found.append(f"verdict « {x.label} » : {o.label if o else last[0]}")
+        return ", ".join(found)
 
     def _sent_back(self, t: CardType, f: Facts) -> list[Owed]:
         """The pieces, deposited, of the verdicts the card may be asked and that were taken not green (`_taken`: since the last deposit,
