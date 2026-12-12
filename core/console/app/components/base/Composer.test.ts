@@ -5,7 +5,7 @@ import Composer from "./Composer.vue";
 import { reactive, createApp, h, nextTick } from "vue";
 import { i18n } from "../../../test/i18n.ts";
 import { onConsoleEvent, type ConsoleEvent } from "../../composables/useConsoleEvents.ts";
-import { MENTIONS, type MentionSource } from "../../utils/mentions.ts";
+import { MENTIONS, mentionsPlace, type MentionSource } from "../../utils/mentions.ts";
 import { REWORD, type RewordAsk, type RewordService, type Reworded } from "../../utils/reword.ts";
 
 const photo = new File(["x"], "photo.png", { type: "image/png" });
@@ -210,6 +210,37 @@ test("arrows move in the list, Enter chooses instead of sending, Escape closes",
   again.area.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
   await flush();
   assert.equal(again.find("[data-test=mentions]"), null);
+});
+
+test("465 the list is shown in the top layer, out of the frames that cut, at the card", async () => {
+  const shown: unknown[] = [];
+  const original = HTMLElement.prototype.showPopover;
+  HTMLElement.prototype.showPopover = function () { shown.push(this); };
+  const box = (top: number) => () => ({ left: 100, right: 600, top, bottom: top + 80, width: 500, height: 80, x: 100, y: top, toJSON: () => ({}) });
+  try {
+    const m = await mount(Composer, { modelValue: "@" }, undefined, [[MENTIONS, source]]);
+    const card = m.find(".composer__card") as HTMLElement;
+    card.getBoundingClientRect = box(600) as never;
+    const area = m.find("textarea") as HTMLTextAreaElement;
+    area.value = "@"; area.setSelectionRange(1, 1);
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+    await flush();
+    const ul = m.find("[data-test=mentions]") as HTMLElement;
+    const where = (top: number) => mentionsPlace({ left: 100, top, bottom: top + 80, width: 500 }, { width: ul.offsetWidth, height: ul.offsetHeight }, { width: innerWidth, height: innerHeight });
+    assert.equal(ul.getAttribute("popover"), "manual");
+    assert.deepEqual(shown, [ul]);
+    assert.equal(ul.getAttribute("role"), "listbox");
+    assert.ok(card.contains(ul), "it stays in the DOM, inside the card");
+    assert.equal(ul.style.bottom, `${where(600).bottom}px`);
+    assert.equal(ul.style.left, `${where(600).left}px`);
+    card.getBoundingClientRect = box(300) as never;
+    window.dispatchEvent(new Event("resize"));
+    await flush();
+    assert.equal(ul.style.bottom, `${where(300).bottom}px`);
+    area.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    await flush();
+    assert.equal(m.find("[data-test=mentions]"), null);
+  } finally { HTMLElement.prototype.showPopover = original; }
 });
 
 test("no source, or a sign inside a word, suggests nothing", async () => {
