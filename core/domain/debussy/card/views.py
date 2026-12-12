@@ -2430,13 +2430,17 @@ class CloneBranch(View):
     card_title: str = ""
     pull_url: str = ""  # the pull request deposited on that card, empty for none
     sessions: list[SessionView] = []  # the live sessions of an open card: its handler's and its delegations' (held, starting, running)
+    own: bool = False  # its upstream is the branch of its own name on origin: `unpushed` is then read against its pull request, else it means nothing
+    armable: ArmablePull | None = None  # off circuit only: the open pull request whose head is this branch, with what arming it would meet
 
 
 class CloneTree(View):
     """The shape of the clone of a board's repository (`Cards.clone`), read from its refs and never fetched. `state`: `absent` (the board has
     no repository), `missing` (its clone is not there), `mute` (git did not answer), `read`. `trunk` is the default branch (`trunk_from`:
     `origin`, or `head`: the branch of the root, the clone has no `origin/HEAD`). `branches`: the ones drawn, in the order of the
-    drawing (at most 15); `others`: the rest; `at_work` and `at_rest` count them all."""
+    drawing (at most 15); `others`: the rest; `off`: the branches **off circuit** (a worktree, no card, a remote branch still there, work in advance),
+    all of them, the ones with a pull request first, then the newest, in neither of the other two lists. `at_work`, `len(off)` and `at_rest`
+    count every branch once. `pulls_why`: why GitHub did not give the pull requests of `off`, empty when it did or none was asked."""
 
     board: str
     board_name: str = ""
@@ -2451,6 +2455,8 @@ class CloneTree(View):
     read_at: str = ""
     branches: list[CloneBranch] = []
     others: list[CloneBranch] = []
+    off: list[CloneBranch] = []
+    pulls_why: str = ""
     at_work: int = 0
     at_rest: int = 0
     root: CloneWorktree | None = None  # the clone's root, read
