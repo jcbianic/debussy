@@ -21,14 +21,14 @@ const tree = (extra: Record<string, unknown> = {}) => ({
 });
 const acts = () => Object.assign({}, ...(nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()));
 
-test("476:C1 the region draws the clone's head line: its path, when it was read, Relire and the read-only mention", async () => {
+test("476:C1 the region draws the clone's head line: its path, when it was read, Relire and the local mention", async () => {
   gateway.on("GET /api/cards/board/flux/clone", tree());
   const { find, unmount } = await mount(Page, { board: "flux" });
   await settle();
   assert.equal(find("[data-test=clone-path]")!.textContent, "/w/app");
   assert.match(find("[data-test=clone-read]")!.textContent!, /Lu à/);
   assert.ok(find("[data-test=clone-reread]"));
-  assert.match(find("[data-test=clone]")!.textContent!, /lecture seule · clone local de cet hôte/i);
+  assert.match(find("[data-test=clone]")!.textContent!, /clone local de cet hôte/i);
   assert.ok(find("[data-test=clone-counts]") && find("[data-test=clone-legend]"));
   assert.equal(find("[data-test=clone-filter]"), null, "the board's own search filters: the clone has no field of its own");
   unmount();
