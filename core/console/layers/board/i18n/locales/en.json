@@ -260,6 +260,7 @@
       "running": "Its card {card} is still at work",
       "blocked": "{n} routine held | {n} routines held",
       "open": "Open the routine “{label}”",
+      "mark": "Born of the routine “{label}”",
       "ready": "ready: opens at the next pass",
       "asksQuota": "quota “{quota}” at worst",
       "asksPlaces": "{n} free place | {n} free places",
