@@ -288,6 +288,7 @@ from debussy.artifact import AXES_MAX, AXIS_VALUES_MAX, FORMS, INTERACTIVES, Art
 from debussy.board import poste
 from debussy.board.definition import (
     Definition,
+    Member,
     Preset,
     Recipe,
     Repository,
@@ -679,6 +680,7 @@ KEYS: dict[
     "": frozenset(
         {
             "board",
+            "team",
             "states",
             "columns",
             "types",
@@ -693,7 +695,8 @@ KEYS: dict[
             "recipes",
         }
     ),
-    "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "project", "model", "for"}),
+    "board": frozenset({"name", "description", "icon", "color", "self", STEWARD, "recruits", "project", "model", "for", "guide"}),
+    "team": frozenset({"instructions"}),  # `[team.<agent>]`: one table per agent of the board's team
     "states": frozenset(
         {
             "id",
@@ -830,6 +833,8 @@ class _Reader:
         tests = self.tests(data.get("test", []))
         recruits = self.recruits(head["recruits"]) if "recruits" in head else None
         project = self.project(head["project"]) if "project" in head else ""
+        guide = self.guide(head["guide"]) if "guide" in head else ""
+        members = self.members(data["team"]) if "team" in data else {}
         if self.statuses and not project:
             first = next(i for i, s in enumerate(cards.states) if s.id in self.statuses)
             raise self.bad(f"states[{first}].project_status", 'un statut de projet suppose un projet : [board] project = "owner/<numéro>"')
@@ -856,9 +861,32 @@ class _Reader:
             dict(self.placed),
             project=project,
             statuses=dict(self.statuses),
+            guide=guide,
+            members=members,
         )
         self.in_team(x)
+        for id in x.members:
+            if id not in x.team():
+                raise self.bad(f"team.{id}", f"l'agent {id!r} n'est pas de l'équipe du board : il doit tenir un poste du board ou figurer dans [board] recruits")
         return x
+
+    def guide(self, value: Any) -> str:
+        """The board's guide: a relative path to a Markdown file of the instance."""
+        path = self.text(value, "board.guide", required=True)
+        parts = path.split("/")
+        if path.startswith(("/", "~")) or ".." in parts or "" in parts or not path.endswith(".md"):
+            raise self.bad("board.guide", f"un chemin relatif à l'instance, sans .., d'un fichier .md (guides/<board>.md), pas {path!r}")
+        return path
+
+    def members(self, value: Any) -> dict[str, Member]:
+        """`[team.<agent>]`: for each agent, the instructions the board gives it."""
+        found: dict[str, Member] = {}
+        for id, t in self.table(value, "team").items():
+            at = f"team.{id}"
+            self.word(id, at)
+            self.keys(self.table(t, at), at, "team")
+            found[id] = Member(self.text(t.get("instructions", ""), f"{at}.instructions", one_line=False))
+        return found
 
     def in_team(self, x: Definition) -> None:
         """Each recruit a state names is a member of the board's team, and not that state's own stage steward; else refused, naming the
