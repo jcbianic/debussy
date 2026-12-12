@@ -8,6 +8,7 @@
 // emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A card whose figures are out of their range (`out`, the brick's count, the page's too: card 262) takes an icon and « N hors plage », `data-out`, folded or not; none when `out` is 0.
+// The `mark` slot, given the `card`, is where a page says where the card comes from (a routine, card 470): it ends the agent's line, or the band when no agent is drawn, or the signals once folded; it counts for nothing here.
 // A figure over its board's target (`missed`, the brick's, ADR 0078)
 // takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
 import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/tile";
@@ -58,6 +59,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
+        <slot name="mark" :card="card" />
         <span v-if="a.word === 'asks' || a.word === 'awaits'" class="cardtile__pip" role="img" :aria-label="look.label" />
         <span v-else-if="a.word === 'running'" class="cardtile__live num" :title="label"><span class="cardtile__led" />{{ a.active || "" }}</span>
         <button v-else-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__fold" :title="label" :aria-label="t('shell.tile.handedLabel', { id: card.id })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)"><UIcon :name="look.icon" class="icon-s" /></button>
@@ -79,6 +81,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <UIcon v-else :name="look.icon" class="icon-s" />
         <b>{{ label }}</b>
         <span v-if="a.late" class="cardtile__late">{{ t('shell.tile.late') }}</span>
+        <slot v-if="!crowded" name="mark" :card="card" />
         <button v-if="a.stalled && a.kept_by" type="button" class="cardtile__keeper cardtile__stalled" :title="t('shell.tile.keeperTitle', { by: a.kept_by })" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.keptBy', { by: a.kept_by }) }}</button>
         <span v-else-if="a.stalled" class="cardtile__stalled" :title="stalledTip" data-test="board-card-stalled">{{ t('shell.tile.stalled') }}</span>
         <span class="cardtile__since num" :data-miss="miss.stay ? '' : undefined" :title="miss.stay || undefined" :aria-label="miss.stay || undefined">{{ tileSince(a, now, tongue) }}</span>
@@ -143,6 +146,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
             </div>
           </template>
         </UPopover>
+        <slot name="mark" :card="card" />
       </div>
       <div class="cardtile__foot">
         <button v-if="look.act === 'relaunch' || look.act === 'start'" type="button" class="cardtile__cell" data-kind="relaunch" :disabled="busy" data-test="board-relaunch" @click="emit('relaunch', card.id)">
