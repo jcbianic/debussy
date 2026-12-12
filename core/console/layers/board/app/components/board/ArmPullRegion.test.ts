@@ -141,3 +141,15 @@ test("442:C9 two pull requests read one after the other: the preview is of the l
   await new Promise((r) => setTimeout(r, 30));
   assert.match(find("[data-test=board-pull-preview]")!.textContent!, /PR 425/);
 });
+
+test("473:C7 a pull group without labels says the brick's criteria, in its tab and when it lists nothing", async () => {
+  reset();
+  const open = { ...group, id: "ouvertes", label: "Ouvertes", labels: [] as string[], criteria: "toutes les PR ouvertes (100 au plus)" };
+  gateway.on("GET /api/boards/flux", { board: { ...BOARD, pulls: [group, open], types, states: DETAIL.board.states } });
+  gateway.on("GET /api/cards/board/flux/pulls", { ...LIST, group: open, pulls: [] });
+  const { find, findAll } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => !!find("[data-test=board-pull-none]"));
+  assert.match(find("[data-test=board-pull-none]")!.textContent!, /« toutes les PR ouvertes \(100 au plus\) » dans acme\/app/);
+  const tabs = findAll("[data-test=board-pull-group] button").map((b) => b.textContent!.replace(/\s+/g, " ").trim());
+  assert.match(tabs[1]!, /toutes les PR ouvertes/);
+});

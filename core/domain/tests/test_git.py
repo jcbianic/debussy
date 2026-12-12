@@ -948,3 +948,10 @@ def test_claimed_is_every_local_branch_a_ref_finds_a_prefix_finding_all_of_them_
     assert claimed([Ref("card-7", prefix=True), Ref("other")], names) == {"card-7", "card-7-t1", "card-7-t2", "other"}
     assert claimed([Ref("nope"), Ref()], names) == frozenset()  # a name nobody has, and the remote's default branch, tie no local one
     assert claimed([], names) == frozenset() and claimed([Ref("card-7", prefix=True)], []) == frozenset()
+
+
+def test_pulls_without_labels_asks_no_label_and_at_most_100(tmp_path):
+    gh = Gh(fake_gh(tmp_path, "[]"))
+    assert not gh.pulls("acme/app", (), "")
+    args = (tmp_path / "args").read_text().splitlines()
+    assert "--label" not in args and args[args.index("--limit") + 1] == "100"

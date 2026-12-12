@@ -33,6 +33,21 @@ def test_a_pull_group_is_set_by_its_labels_and_reads_open_pull_requests(board):
     assert g.criteria == "PR ouvertes avec remise:backend, equipe"
 
 
+@pytest.mark.proves("473:C7")
+def test_a_pull_group_without_labels_is_set_and_says_it_reads_every_open_pull_request(board):
+    got = board.boards.group("p", GroupIssues(id="ouvertes", label="Ouvertes", kind="pulls"))
+    (g,) = got.groups
+    assert (g.kind, g.labels, g.state) == ("pulls", [], "open")
+    assert g.criteria == "toutes les PR ouvertes (100 au plus)"
+
+
+@pytest.mark.proves("473:C7")
+def test_labels_stay_refused_on_an_issue_group(board):
+    with pytest.raises(DomainError) as e:
+        board.boards.group("p", GroupIssues(id="bugs", labels=["a"]))
+    assert e.value.kind.name == "INVALID"
+
+
 @pytest.mark.proves("442:C7")
 @pytest.mark.parametrize(
     "bad",
@@ -41,8 +56,6 @@ def test_a_pull_group_is_set_by_its_labels_and_reads_open_pull_requests(board):
         {"status": "Todo"},
         {"state": "closed"},
         {"state": "all"},
-        {"labels": []},
-        {"labels": ["  "]},
     ],
 )
 def test_a_pull_group_refuses_a_milestone_a_status_or_a_state_other_than_open(board, bad):

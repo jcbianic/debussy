@@ -610,7 +610,7 @@
       "labelsLabel": "Labels",
       "labelsPlaceholder": "hand-over label: remise:front",
       "noteIssues": "An issue group reads the issues of its repository by these filters.",
-      "notePulls": "A PR group reads the open pull requests that carry all its labels (at least one, comma-separated). The repository is optional: empty, the default one. No milestone, no project status.",
+      "notePulls": "A PR group reads the open pull requests that carry all its labels (comma-separated; none: every open pull request, 100 at most). The repository is optional: empty, the default one. No milestone, no project status.",
       "anyone": "anyone",
       "any": "any",
       "edit": "Edit",
@@ -664,7 +664,7 @@
       "pull": {
         "groupLabel": "Pull request group",
         "reading": "Reading the pull requests on GitHub…",
-        "none": "No open pull request carries {labels} in {repository}.",
+        "none": "No pull request matches “{criteria}” in {repository}.",
         "noGroup": "No pull request group: paste the address or the number of a pull request. A group, set in the board's settings, would list here the ones to take up.",
         "address": "Address or number of the pull request",
         "addressMore": "A pull request outside the list",

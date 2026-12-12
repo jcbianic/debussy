@@ -52,7 +52,7 @@ class GroupIssues(BaseModel):
     milestone: str = ""
     status: str = ""
     repository: str = ""  # the id of one of the board's repositories; empty: its default one
-    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels` (card 442)
+    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels`, none: every open one (cards 442, 473)
     labels: list[str] = []
 
 

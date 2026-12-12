@@ -125,8 +125,14 @@ autre instance ou à la main entre ainsi dans un board sans recopier son context
 - **Un état d'entrée par un type de reprise**, pas par une option : le type déclare son chemin (`states = [...]`, `docs/examples/reprise.toml`
   naît en revue) et ses gates suivantes (`demo`, `pr`). Le core ne change pas et les gates restent cohérentes. Le corps de la PR tient lieu
   de cadrage.
-- **Des groupes de PR** : un groupe se déclare par labels (et un assigné, un dépôt ; l'état « ouverte » est fixé) à côté des groupes
+- **Des groupes de PR** : un groupe se déclare par labels, facultatifs depuis la carte 473 (et un assigné, un dépôt ; l'état « ouverte » est fixé) à côté des groupes
   d'issues, pour qu'un board voie les PR qu'une autre équipe lui adresse en posant un label. Ils sont livrés après la reprise par adresse.
 
 Écartés : empiler une PR sur la PR (le besoin est de reprendre) ; une option « état d'entrée » sur l'armement (elle casserait les gates
 et `verdicts()`) ; reprendre une PR de fork ou fermée ; transférer la tenue d'une PR tenue par une autre carte.
+
+## Amendement (carte 473)
+
+- **Groupe de PR sans label.** Les labels d'un groupe de PR sont facultatifs : aucun label, alors toutes les PR ouvertes du dépôt, 100 au
+  plus. Le critère se dit « toutes les PR ouvertes (100 au plus) », par la brique `board` seule : ni la CLI ni la console ne recalculent la
+  règle ou le libellé. Un groupe d'issues refuse toujours les labels.

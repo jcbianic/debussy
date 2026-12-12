@@ -112,14 +112,14 @@ test("442:C9 a pull group is set from the form with its labels, without mileston
   await set({ form: forms.at(-1) as never });
   for (const gone of ["milestone", "status", "state"]) assert.equal(find(`[data-test=board-group-${gone}]`), null);
   assert.match(find("[data-test=board-group-note]")!.textContent!, /tous ses labels/);
+  assert.doesNotMatch(find("[data-test=board-group-note]")!.textContent!, /au moins un/);
   const send = find("[data-test=board-group-set]") as HTMLButtonElement;
-  assert.equal(send.disabled, true);   // a pull group needs a label
+  assert.equal(send.disabled, false);   // labels are optional: none, every open pull request (card 473)
   const labels = find("[data-test=board-group-labels]") as HTMLInputElement;
   labels.value = "remise:front";
   labels.dispatchEvent(new Event("input"));
   assert.equal(forms.at(-1)!.labels, "remise:front");
   await set({ form: { ...(forms.at(-2) as object), labels: "remise:front" } as never });
-  assert.equal(send.disabled, false);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.set, [[]]);
 });
