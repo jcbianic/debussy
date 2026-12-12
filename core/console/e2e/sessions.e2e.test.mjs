@@ -5385,6 +5385,52 @@ test("470:C1 470:C2 470:C3 470:C4 a board's routine opens its card by itself; it
   await page.waitForURL(/\/boards\/hygiene$/);
 });
 
+test("470:C5 470:C6 a card born of a routine carries ↻ on its tile and its page; both lead to the Routines section, which opens, rings the routine and clears the address, the rail folded too", EACH, async () => {
+  writeFileSync(join(instance, "boards", "origine.toml"),
+    '[board]\nname = "Origine"\nicon = "wrench"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "tache"\nlabel = "Tâche"\n'
+    + '[[routines]]\nid = "veille"\nlabel = "Veille du dépôt"\nevery = "30m"\ntitle = "Veille du dépôt"\nbrief = "Regarder le dépôt."\n');
+  let held;
+  for (let i = 0; i < 100 && !held; i++) {
+    const got = await gateway("/boards/origine/routines");
+    if (got.ok) held = (await got.json()).routines?.find((r) => r.card);
+    if (!held) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(held, "the pass did not open the card of the routine");
+  const section = page.locator("#page-rail [data-test=board-page-routines]");
+  const ringed = page.locator("[data-test=board-routine-veille][data-chosen]");
+  // The tile carries the mark, its label in the tooltip; a click opens the section, rings the routine and leaves a plain address.
+  await page.goto(`${BASE}/boards/origine`);
+  const tile = page.locator("[data-test=board-card]", { hasText: `${held.card}` }).first();
+  const mark = tile.locator("[data-test=card-routine-mark]");
+  await mark.waitFor();
+  assert.equal(await mark.getAttribute("title"), "Née de la routine « Veille du dépôt »");
+  assert.equal(await mark.getAttribute("href"), "/boards/origine?rail=routines&routine=veille");
+  assert.equal(await ringed.count(), 0);
+  await mark.click();
+  await ringed.waitFor();
+  await page.waitForURL(`${BASE}/boards/origine`);   // the request left the address
+  // The rail folded: the same gesture shows the section in an overlay.
+  const fold = page.locator("[data-test=aside-fold]");
+  await fold.click();
+  try {
+    await page.locator("[data-test=board-routine-veille][data-chosen]").waitFor({ state: "detached" }).catch(() => {});
+    await mark.click();
+    await ringed.waitFor();
+    await page.waitForURL(`${BASE}/boards/origine`);
+  } finally {
+    await fold.click();
+  }
+  // The card's own page says the routine's id, and leads to the same place, from another page: once the board is read.
+  await page.goto(`${BASE}/cards/${held.card}`);
+  const line = page.locator("[data-test=card-routine]");
+  await line.waitFor();
+  assert.match(await line.innerText(), /Née de la routine\s+veille/);
+  await line.locator("a").click();
+  await page.waitForURL(`${BASE}/boards/origine`);
+  await ringed.waitFor();
+  assert.equal(await section.count(), 1);
+});
+
 // A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which
 // also waits for what the card was created with; « À valider » waits for what the verdict asked.
 const DEMANDES = `

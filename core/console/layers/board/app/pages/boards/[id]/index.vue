@@ -53,6 +53,25 @@ const chooseAxis = (on: boolean) => router.replace({ query: { ...route.query, ax
 const chooseShape = (s: DeliveredShape) => router.replace({ query: { ...route.query, shape: undefined, ...deliveredShapeQuery(s, phone.value) } });
 // What watches it (the Veille): its stewards, read again and again; the panel of one, and the conversation with its session.
 const veille = useBoardStewards(id, () => !!data.value?.board.problem);
+// A link to its Routines (a card's mark, its page: `?rail=routines&routine=`) is read in the browser only, once the board is read and its fold drawn: the address is cleared, the section shown
+// (the rail says how: open, a popover, the drawer) and the routine ringed. On the server, `asideShow` would write its request into the payload.
+const aside = useAside();
+const routineChosen = ref("");
+const routinesWanted = ref(false);
+const browser = ref(false);
+onMounted(() => { browser.value = true; });
+watch([() => boardRoutineAsked(route.query), browser], ([asked]) => {
+  if (asked === null || !browser.value) return;
+  routineChosen.value = asked;
+  routinesWanted.value = true;
+  router.replace({ query: { ...route.query, rail: undefined, routine: undefined } });
+}, { immediate: true });
+watch([routinesWanted, () => !!data.value?.board.routines.length], async ([wanted, drawn]) => {
+  if (!wanted || !drawn) return;
+  await nextTick();
+  asideShow(aside, "board-page-routines");
+  routinesWanted.value = false;
+}, { immediate: true });
 const routineShown = ref("");   // the routine whose panel is open; "": closed
 const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
 const routineOpen = computed({ get: () => !!routineShown.value, set: (v: boolean) => { if (!v) routineShown.value = ""; } });
@@ -205,6 +224,9 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :owed="awaiting" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
+        <template #mark="{ card }">
+          <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
+        </template>
         <template #drain="{ column }">
           <BoardColumnDrain :drain="drained.drains.value.find((d) => d.column === column.id)" />
         </template>
@@ -234,7 +256,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
         <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
       </BaseFold>
-      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @open="routineShown = $event" @run="runRoutine" @switch="switchRoutine" />
+      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="runRoutine" @switch="switchRoutine" />
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
         <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
