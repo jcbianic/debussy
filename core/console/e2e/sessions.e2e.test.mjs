@@ -6676,6 +6676,41 @@ test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click ope
   assert.deepEqual(warned, []);
 });
 
+test("476:C4 C6 a worktree whose folder is gone puts the alert dot on the Clone tab, from the cards, in the tools and in the compact header", EACH, async () => {
+  const gitIn = (cwd, ...args) => execFileSync("git", ["-c", "user.name=e2e", "-c", "user.email=e2e@example.org", ...NO_SIGN, ...args], { cwd });
+  writeFileSync(join(instance, "boards", "dot476.toml"),
+    '[board]\nname = "Dot476"\n[[repositories]]\nid = "demo"\nrepository = "acme/demo"\ndefault = true\n[[states]]\nid = "todo"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
+  for (let i = 0; i < 150; i++) {   // the engine's pass registers the file
+    if ((await gateway("/boards/dot476")).ok) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const clone = join(tmp, "runtime", "clones", "dot476");
+  execFileSync("git", ["clone", "-q", join(aside, "github", "acme", "demo.git"), clone]);
+  const [name, value] = cookie.split("=");
+  await page.context().addCookies([{ name, value, url: BASE }]);
+  const dot = (where) => page.locator(`[data-test=${where}] .segmented__dot`);
+  // A clone with nothing to look at: no dot on the tab.
+  await page.goto(`${BASE}/boards/dot476`);
+  await hydrated();
+  await page.locator("[data-test=board-tab]").getByText("Clone", { exact: true }).waitFor();
+  await page.waitForResponse((r) => r.url().includes("/board/dot476/clone"));   // the one read the page makes, after its mount
+  assert.equal(await dot("board-tab").count(), 0, "a quiet clone has no dot");
+  // A worktree whose folder is deleted: the next visit, on the cards, shows the dot.
+  gitIn(clone, "branch", "gone-wt");
+  gitIn(clone, "worktree", "add", "-q", join(tmp, "wt-dot476"), "gone-wt");
+  rmSync(join(tmp, "wt-dot476"), { recursive: true, force: true });
+  await page.goto(`${BASE}/boards/dot476`);
+  await hydrated();
+  await dot("board-tab").waitFor();
+  assert.match(await page.locator("[data-test=board-tab]").innerText(), /Clone\s*,?\s*le clone demande un regard/);   // said to a screen reader too
+  assert.equal(await dot("board-tab").count(), 1, "the dot is on one tab alone");
+  // C6: at 390 px the tools are folded, the compact header carries the dot.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await dot("board-tab-compact").waitFor();
+  assert.equal(await dot("board-tab-compact").count(), 1);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
 test("on a 560 px window the send button of the session page and of the board steward stays in view: Enter sends, Shift+Enter breaks the line, the area stops at eight lines, a failure does not push the button out", EACH, async () => {
   const before = errors.length;   // the refused sends below are logged by the browser: 409, expected
   await page.setViewportSize({ width: 1280, height: 560 });
