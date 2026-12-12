@@ -28,6 +28,7 @@ def rewired(world, folders, benches) -> Cards:
         cycle_for=world.boards.cycles,
         post_of=post_of,
         media=world.media,
+        gh=world.cards._gh,
         folders=folders,
         benches=benches,
     )

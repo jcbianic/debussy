@@ -25,7 +25,7 @@ from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, IssueGroupView, post_of
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, post_of
 from debussy.build import Debussy, card_history, card_jobs, waking
 from debussy.card import Cards
 from debussy.documents import Documents
@@ -194,6 +194,25 @@ class Watched:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._db, name)
+
+
+class Played:
+    """GitHub played by the world (`GitHub`): each verb reads what the world holds, watched like the executor's (`outside`)."""
+
+    def __init__(self, ledger: Ledger, world: Any):
+        self._ledger, self._world = ledger, world
+
+    def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
+        return outside(self._ledger, "GitHub", self._world._issues)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
+
+    def pull(self, url: str, fresh: bool = False) -> Pull | None:
+        return outside(self._ledger, "GitHub's pull requests", self._world._pull)(url, fresh)  # type: ignore[no-any-return]
+
+    def pulls(self, repository: str, labels: tuple[str, ...], assignee: str = "", fresh: bool = False) -> tuple[Pull, ...]:
+        return outside(self._ledger, "GitHub's pull request lists", self._world._pulls)(repository, labels, assignee, fresh)  # type: ignore[no-any-return]
+
+    def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
+        return outside(self._ledger, "GitHub's merged pull requests", self._world._merges)(repository, fresh)  # type: ignore[no-any-return]
 
 
 def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True) -> Any:
@@ -703,7 +722,7 @@ class World:
             director.Login
         ] = []  # the Directors' logins the plan may address an intake to (`Directors.logins`), set by a test
         self.on_github: dict[str, list[Issue]] = {}  # the issues GitHub gives for a repository, whatever the group asks
-        self.github_asked: list[tuple[str, IssueGroupView]] = []
+        self.github_asked: list[tuple[str, str, str, str]] = []
         self.github_down = ""  # why GitHub refuses ("": it answers)
         self.groups: tuple[
             tuple[str, tuple[str, ...]], ...
@@ -761,10 +780,7 @@ class World:
             history=outside(
                 ledger, "the queue's history", lambda owners: card_history(self.queue)(owners), noted=False
             ),  # the same, read for a timeline
-            github=outside(ledger, "GitHub", self._github),
-            pulls=outside(ledger, "GitHub's pull requests", self._pull),
-            pull_list=outside(ledger, "GitHub's pull request lists", self._pull_list),
-            merges=outside(ledger, "GitHub's merged pull requests", self._merges),
+            gh=Played(ledger, self),
             copies=self.folder.parent / "runtime" / "copies",
             where=lambda key: self.atelier.get(key, ""),
             runners=self.runners,
@@ -934,10 +950,10 @@ class World:
         assert self._claude_state is not None
         return self._claude_state
 
-    def _github(self, repository, group, fresh=False):
+    def _issues(self, repository, state, assignee="", milestone="", fresh=False):
         if self.github_down:
             raise refused("GITHUB", self.github_down)
-        self.github_asked.append((repository, group))
+        self.github_asked.append((repository, state, assignee, milestone))
         if fresh:
             self.fresh_asked.append(repository)
         return tuple(self.on_github.get(repository, []))
@@ -950,7 +966,7 @@ class World:
             raise refused("GITHUB", self.github_down)
         return self.on_pulls.get(url)
 
-    def _pull_list(self, repository, labels, assignee, fresh=False):
+    def _pulls(self, repository, labels, assignee, fresh=False):
         """`gh pr list`: the pull requests of `repository` (as `owner/name`, any case) that carry all `labels`, in the order they were set. It
         filters no state: a closed one it says anyway is what `Cards` must not list."""
         if self.github_down:
