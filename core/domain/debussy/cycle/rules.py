@@ -238,6 +238,8 @@ class CycleRules:
                 ", ".join(x.words for x in owed),
                 "",
             )
+        if word == "idle" and (back := self._cycle._returned(facts)):  # sent back with no piece to deposit again: still the handler's
+            return "handler", back, ""
         return "", "", ""
 
     def silences_at(self, word: str, last: str) -> str:

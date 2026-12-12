@@ -964,3 +964,15 @@ def test_a_validation_sent_back_on_its_demo_tells_the_resting_handler_once(retur
     returns.cards.sweep()
     told = [m.body for m in returns.sessions.get("card-1").messages if "est au repos" in m.body]
     assert len(told) == 1 and "« Validation » attend « La démo » déposé après la ligne" in told[0]
+
+
+@pytest.mark.proves("461:C3")
+def test_a_verdict_sent_back_with_no_demo_still_names_the_handler_on_the_resting_card(returns, tmp_path):
+    c = at_validation(returns, tmp_path, demo=False)
+    decide(returns, c, "validation", "fix", "Une note.")
+    rest(returns)
+    a = returns.cards.get(c).activity
+    assert (a.word, a.waits_for, a.waits_on) == ("idle", "handler", "verdict « Validation » : Corriger")
+    returns.cards.set(c, Change.to_state("build"))
+    returns.cards.set(c, Change.to_state("validation"))
+    assert returns.cards.get(c).activity.word == "awaits"
