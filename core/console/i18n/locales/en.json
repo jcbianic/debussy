@@ -230,6 +230,8 @@
       "more": "Show all"
     },
     "columns": {
+      "pinned": "Yours · pinned",
+      "pinnedHere": "{n} card pinned at the top | {n} cards pinned at the top",
       "birth": "birth",
       "seeAll": "see all {n}",
       "strays": "Off their path",
