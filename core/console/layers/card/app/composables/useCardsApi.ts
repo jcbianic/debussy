@@ -19,6 +19,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),
   /** The shape of a board's clone (the default repository unless `repository`), read from its refs, never fetched: outside the ledger, read again by the page's period. */
   clone: (board: string, repository = "") => gateway<Schemas["CloneTree"]>(`/api/cards/board/${encodeURIComponent(board)}/clone`, { query: { repository: repository || undefined } }),
+  /** A card armed from the open pull request `pull` (`owner/name#42`) of a board's repository, of the type `card arm --pull` gives it (409: armed, held, a fork, closed, merged). */
+  armPull: (board: string, pull: string) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: { board, pull } }),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart; `pull`, the artifact of the pull request chosen (0: the default read). */
   diff: (id: string, pull = 0) => gateway<CardDiff>(`${at(id)}/diff`, { query: { pull: pull > 0 ? pull : undefined } }),

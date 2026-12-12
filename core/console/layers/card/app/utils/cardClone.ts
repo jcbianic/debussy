@@ -39,6 +39,9 @@ export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "off" 
   return { branches: tree.at_work + tree.off.length + tree.at_rest, worktrees, work: tree.at_work, off: tree.off.length, rest: tree.at_rest };
 }
 
+/** What the region says of an off-circuit branch it is arming, or has armed: busy, done (the card it made), or failed (why, in the gateway's words). */
+export type CloneOffRow = { phase: "busy" } | { phase: "done"; card: number } | { phase: "failed"; why: string };
+
 /** What an off-circuit branch offers: `arm` (its open pull request may be armed), `held` (a card already holds it), `refused` (it may not be
  *  armed: a fork, closed…), `unknown` (GitHub did not answer: nothing is offered) or `none` (no pull request: the gesture to get one). */
 export function cloneOffAction(b: CloneBranch, pullsWhy: string): "arm" | "held" | "refused" | "unknown" | "none" {
