@@ -682,6 +682,8 @@
         "briefMore": "Add to the brief",
         "briefPlaceholder": "What the card must do beyond the pull request.",
         "briefHelp": "The brief will be the text of the pull request, followed by these lines, fixed when armed.",
+        "entry": "Resume at state",
+        "owed": "will still owe: {decision}, to go back to {gate}",
         "consequence": "The card will be born in {state} on {head}; its commits will go to this pull request, and no other will be opened.",
         "draftStays": "The pull request stays a draft.",
         "submit": "Arm pull request #{n}"

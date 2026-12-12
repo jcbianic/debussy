@@ -682,6 +682,8 @@
         "briefMore": "Ajouter au brief",
         "briefPlaceholder": "Ce que la carte doit faire de plus que la PR.",
         "briefHelp": "Le brief sera le texte de la PR, suivi de ces lignes, figé à l'armement.",
+        "entry": "Reprendre à l'état",
+        "owed": "devra encore : {decision}, pour revenir en {gate}",
         "consequence": "La carte naîtra en {state} sur {head} ; ses commits iront sur cette PR, aucune autre ne sera ouverte.",
         "draftStays": "La PR reste en brouillon.",
         "submit": "Armer la PR #{n}"
