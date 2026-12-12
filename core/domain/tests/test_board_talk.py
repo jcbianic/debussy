@@ -44,17 +44,17 @@ def test_only_the_director_talks_and_only_to_a_recruit(board):
     assert board.boards.talk("b", "lead", "x", DIRECTOR).outcome == "started"  # a holder is a recruit as well
 
 
-def test_a_conversation_belongs_to_the_board_works_where_its_cards_do_and_is_titled_by_both(board):
+def test_a_conversation_belongs_to_the_board_works_in_the_board_s_folder_and_is_titled_by_both(board):
     board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
     assert (talk.name, talk.role, talk.owner, talk.cwd, talk.title) == (
         "talk-b-dev",
         "dev",
         "board:b",
-        board.boards.workdir("b"),
+        str(board.folder.parent / "runtime" / "boards" / "b"),  # no clone: the board's folder, not where its cards work (ADR 0121, D-c)
         "Vivaldi · Deux",
     )
-    assert board.agent.launches[-1][0].cwd == "local:" + str(board.boards.workdir("b")).lstrip("/")
+    assert board.agent.launches[-1][0].cwd == "runtime:boards/b"  # the agent's own words for a folder under the runtime
     board.boards.talk("b", "dev", "Encore", DIRECTOR)
     board.boards.talk("b", "dev", "Autre sujet", DIRECTOR, new=True)
     assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["talk-b-dev.2", "talk-b-dev"]
@@ -77,12 +77,12 @@ def test_the_conversations_listed_are_this_agents_at_this_board_and_the_read_onl
     assert board.boards.talks("b", "other").conversations == []
 
 
-def test_the_brief_says_whom_it_speaks_to_the_board_and_where_it_is_and_copies_no_card_nor_post_brief(board):
+def test_the_brief_says_whom_it_speaks_to_the_board_and_where_to_read_it_and_copies_no_card_nor_post_brief(board):
     board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
     assert talk.current is not None
     first = board.sessions.get(talk.current.id).messages[0].body
-    for said in ("Directeur", "« Deux » (`b`)", "Le board des tests.", "debussy board show --id b", board.boards.workdir("b")):
+    for said in ("Directeur", "« Deux » (`b`)", "Le board des tests.", "debussy board show --id b"):
         assert said in first
     assert "BRIEF-DU-POSTE" not in first and "Tu mènes" not in first
 
@@ -161,3 +161,30 @@ def test_a_stage_steward_tells_the_board_in_a_conversation_of_its_own_post_born_
     assert board.boards.tell("b", "Et le reste ?", DIRECTOR).name == "steward-b"  # the Director's stays where it was
     threads = {a.name: a.thread for a in board.assignments.owned_by(["board:b"])["board:b"].assignments}
     assert threads["stage-b-landing"] == "stage-talk:landing" and threads["steward-b"] == "steward"
+
+
+def test_a_talk_on_a_board_without_a_clone_is_born_in_the_board_s_folder(board):  # 467:C4
+    root = board.folder.parent
+    board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
+    folder = root / "runtime" / "boards" / "b"
+    assert talk.cwd == str(folder) and folder.is_dir()  # made at its birth, never the instance's root
+    assert talk.cwd != str(root)
+    assert "Son dépôt est à" not in board.sessions.get(talk.current.id).messages[0].body  # no clone: no repository to point at
+
+
+def test_a_talk_on_a_board_with_its_clone_is_born_in_the_clone(board):
+    clone = board.folder.parent / "runtime" / "clones" / "b"
+    clone.mkdir(parents=True)
+    board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments
+    assert talk.cwd == str(clone)
+    assert f"Son dépôt est à `{clone}`" in board.sessions.get(talk.current.id).messages[0].body
+
+
+def test_a_talk_is_given_the_board_s_guidance(board):
+    (board.folder.parent / "guides").mkdir()
+    (board.folder.parent / "guides" / "b.md").write_text("# Guide du board b\n")
+    board.define("b", TEAM.replace('name = "Deux"\n', 'name = "Deux"\nguide = "guides/b.md"\n'))
+    board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
+    assert launched(board).instructions.endswith("# Guide du board b")

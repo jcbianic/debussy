@@ -217,6 +217,7 @@ class Boards:
         instance: str = "",
         product: str = "",
         clones_at: Path | None = None,
+        folders_at: Path | None = None,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
         cards: Callable[[], Cards] | None = None,
@@ -229,7 +230,7 @@ class Boards:
     ):
         """`draft`: where the verbs that write a board's file write it, and say what they did (card 331): the instance's draft, else the folder itself (`InPlace`);
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
-        sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `clones_at`: where
+        sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `folders_at`: where a board with no clone has the folder of its conversations (`<id>` in it; ADR 0121); `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
         read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
@@ -243,6 +244,9 @@ class Boards:
         self._cards_of, self._paused, self._quota = cards, paused, quota
         self._store, self._agents, self._files, self._clock = BoardStore(ledger), assignments, files, clock
         self._cwd, self._instance, self._product, self._clones = cwd, instance, product, clones_at
+        self._folders = (
+            folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
+        )
         self._groups, self._archive = groups, archive
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
@@ -305,6 +309,8 @@ class Boards:
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
+        if x.guide and self._files is not None and not (self._files.folder.parent / x.guide).is_file():
+            raise invalid("DEFINITION", f"board.guide : le guide {x.guide!r} n'est pas dans l'instance")
         found = grammar.places(text)
         known = {a.id: WorkflowAgent(agent=a.id, **_read_of(a.id, a)) for a in self._agents.agents().agents}
         return Checked(
@@ -633,12 +639,14 @@ class Boards:
             )
         known = {a.id: a for a in self._agents.agents().agents}
         who = (a.name if (a := known.get(agent)) else "") or agent
+        clone = self._clone_of(b.id)
+        where = clone or self._folder_of(b.id)
         birth = Birth(
             role=agent,
             owner=f"board:{b.id}",
             title=clipped_title(f"{who} · {x.name}"),
-            cwd=self.workdir(b.id),
-            brief=prompts.talk(b.id, x, self.workdir(b.id)),
+            cwd=where,
+            brief=prompts.talk(b.id, x, clone),
             read_only=True,
         )
         return self._agents.tell(
@@ -1197,6 +1205,25 @@ class Boards:
             return None
         return list(x.team())
 
+    def guidance(self, key: str, agent: str) -> str:
+        """What the board tells `agent` of its team (ADR 0121): its guide, then the member's instructions, a blank line apart. Empty for a
+        board that no longer reads, that does not exist, or that says neither. The guide's file is read outside the lock; one that cannot
+        be read is left out, the instructions stay."""
+        try:
+            with self._lock:
+                b = self._need(key)
+            x = _read(b)
+        except DomainError:
+            return ""
+        guide = ""
+        if x.guide and self._files is not None:
+            try:
+                guide = (self._files.folder.parent / x.guide).read_text(encoding="utf-8").strip()
+            except OSError, UnicodeDecodeError:
+                guide = ""
+        member = x.members.get(agent)
+        return "\n\n".join(t for t in (guide, member.instructions.strip() if member else "") if t)
+
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
         """The agents the instance declares that are not of the board's team (no post held, none listed in `recruits`), in the
         instance's order: none when the definition no longer reads. The agents' files are read, the lock is not held for it."""
@@ -1645,6 +1672,21 @@ class Boards:
         with self._lock:
             where = self._clone_path(self._need(board).id)
         return str(where) if where is not None and _present(where) else self._cwd
+
+    def _clone_of(self, board: str) -> str:
+        """The folder of the board's clone when it is there, else "" (looked at with the lock released)."""
+        with self._lock:
+            where = self._clone_path(board)
+        return str(where) if where is not None and _present(where) else ""
+
+    def _folder_of(self, board: str) -> str:
+        """The folder of a board's own conversations when it has no clone, made now: `<runtime>/boards/<id>` (ADR 0121, D4), the
+        instance's folder only for a brick wired without one. Never the instance's root for a board of an instance."""
+        if self._folders is None:
+            return self._cwd
+        folder = self._folders / board
+        folder.mkdir(parents=True, exist_ok=True)
+        return str(folder)
 
     # --------------------------------------------------------------------------------------------------------------- internals
 

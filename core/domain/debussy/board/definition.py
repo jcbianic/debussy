@@ -92,6 +92,13 @@ class Repository:
 
 
 @dataclass(frozen=True)
+class Member:
+    """What the board tells one agent of its team (`[team.<agent>]`, ADR 0121): its `instructions`, the text that is the board's and not the agent's."""
+
+    instructions: str = ""
+
+
+@dataclass(frozen=True)
 class Definition:
     """A board as its file declares it, checked whole: the cycle of its cards (`cards`: its states, the one a card is born in, its end
     states, its card types, the implicit one when the file gives none), its `columns`, always filled (a column per state when the file
@@ -127,6 +134,8 @@ class Definition:
     statuses: Mapping[str, str] = field(
         default_factory=dict
     )  # the project status each state names (`[[states]] project_status`), by state id, those that name one only
+    guide: str = ""  # the board's guide, a Markdown file of the instance (`[board] guide`, ADR 0121), a relative path; empty: none
+    members: Mapping[str, Member] = field(default_factory=dict)  # what the board tells each agent of its team (`[team.<agent>]`), by agent
 
     @property
     def addressee(self) -> tuple[str, str] | None:

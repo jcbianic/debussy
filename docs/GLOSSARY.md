@@ -808,6 +808,10 @@ A board's file that names nothing of one instance, offered by a source: pulled, 
 the repositories it leaves empty (ADR 0093). French: *template de board*.
 _Avoid_: Preset, blueprint, manifest
 
+**Guide** (of a board):
+A Markdown file of the instance (`[board] guide`) holding what belongs to the board and to no agent: its repository, branch and test rule. Every session under the board gets it after its agent's own instructions (ADR 0121). French: *guide*.
+_Avoid_: Brief (the work told at the start of an assignment), README
+
 ### Plan
 
 **Plan**:

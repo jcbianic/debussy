@@ -9,6 +9,10 @@ by their filters, that a card may be armed from (both this machine's, never in t
 each line signed. Boards live in an instance only. An instance that has an own board (`self = true`) has no board of post: the requests of its
 posts are the own board's cards (ADR 0101), `sync` writes no file of post and `delete` lets the remaining ones go.
 
+A board carries its own context (ADR 0121): a **guide**, a Markdown file of the instance (`[board] guide`), and for each agent of its team the
+instructions it gives it (`[team.<agent>] instructions`). `Boards.guidance(board, agent)` gives the first then the second, which the launch of
+a session born under the board appends to the agent's own instructions.
+
 Its interface is this package, and nothing else may be imported from outside the brick (the CLI, the gateway, `debussy.build`,
 another brick, an extension):
 
@@ -226,6 +230,7 @@ def wire(
         instance=inst.name,
         product=inst.product or "",
         clones_at=settings.runtime / "clones",
+        folders_at=settings.runtime / "boards",
         groups=lambda: _groups_of(inst.folder),
         archive=lambda: inst.archive,
         cards=cards,

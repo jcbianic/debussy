@@ -36,8 +36,9 @@ def docstring() -> list[tuple[str, list[str], str]]:
     tables: list[tuple[str, list[str], list[str]]] = []
     for x in textwrap.dedent("\n".join(lines[start:end])).split("\n"):
         if head := re.match(r"\[{1,2}([a-z.]+)\]{1,2}", x):
-            if not tables or tables[-1][0] != head[1] or x.startswith("[["):
-                tables.append((head[1], [], []))
+            name = table_of(head[1])
+            if not tables or tables[-1][0] != name or x.startswith("[["):
+                tables.append((name, [], []))
             else:
                 continue
         elif tables and (key := re.match(r"([a-z_]+) = ", x)):
@@ -49,6 +50,11 @@ def docstring() -> list[tuple[str, list[str], str]]:
         known = merged.get(name, ([], ""))
         merged[name] = (known[0] + [k for k in keys if k not in known[0]], known[1] + "\n".join(text) + "\n")
     return [(name, keys, text) for name, (keys, text) in merged.items()]
+
+
+def table_of(name: str) -> str:
+    """`team.architect` is a table of `KEYS["team"]`: the agent's id is the file's, not the grammar's."""
+    return "team" if name.startswith("team.") else name
 
 
 def read(table: str) -> frozenset[str]:
@@ -85,6 +91,10 @@ FULL = """
 [board]
 name = "Livraison"
 steward = { agents = "chef", threshold = 60, brief = "Le travail." }
+guide = "guides/livraison.md"
+
+[team.chef]
+instructions = "Tu travailles pour ce board."
 
 [[repositories]]
 id = "app"
@@ -176,7 +186,7 @@ def test_the_example_of_the_test_is_a_board():
 
 @pytest.mark.parametrize("table", sorted(t for t in KEYS if t and t not in INLINE and t not in EXEMPT))
 def test_the_reader_refuses_a_key_the_table_does_not_know(table):
-    head = f"[[{table}]]" if f"[[{table}]]" in FULL else f"[{table}]"
+    head = f"[[{table}]]" if f"[[{table}]]" in FULL else "[team.chef]" if table == "team" else f"[{table}]"
     text = FULL.replace(f"{head}\n", f"{head}\nzzz = 1\n", 1)
     assert text != FULL, f"{head} is not in the example"
     with pytest.raises(DomainError) as e:
