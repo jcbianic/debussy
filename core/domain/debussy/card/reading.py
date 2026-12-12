@@ -1,7 +1,7 @@
 """reading: `Reading`, what `Cards` and `BoardReads` read a board with, under both and private to the brick (card 469).
 
   activity(board, cycles, cards, *, whole, population)   the one read of the activity of cards (card 234): the page, the list and the board say the same
-  board(board, query, only, agent, live, receipts, measured)   a board's cards not archived, placed at their state (`Cards.on_board`)
+  board(board, query, only, agent, live, receipts, measured)   a board's cards not archived, placed at their state (`BoardReads.on_board`)
   facts, families, figures, journal, held, phases, awaits   what a card's journal and deposits say, and what the board's cycles make of it
   card, names, board_names, learned, asked   a card seen as the console shows it, and the names it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
