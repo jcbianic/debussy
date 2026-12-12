@@ -1174,6 +1174,10 @@ class Sessions:
                 missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
+            verdict = d.sleep_cut(ended, None, [x for x in self._store.runs(r.session) if x.n < ended.n])  # T2 gives the seconds slept
+            if verdict:
+                ended = replace(ended, sleep_cut=True)
+                self._store.save_run(ended)
             given = json.loads(ended.servers) if ended.servers else None
             saw = tr.seen_servers(ev.trace, given)
             self._store.keep_run_servers(
@@ -1199,6 +1203,8 @@ class Sessions:
             if lacking:  # the messages stay delivered: waiting again, they would launch a run that fails at every pass
                 detail = d.missing_why(lacking)
             cut = d.cut(ended)
+            if verdict is False:
+                detail = f"coupé par la veille {d.SLEEP_CUTS + 1} fois de suite : échec"
             self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=d.CUT_SETTLED[cut] if cut else detail)
             if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0094, D4)
                 self._tell_owner(ended)

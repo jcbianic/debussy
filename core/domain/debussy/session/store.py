@@ -1014,12 +1014,12 @@ class SessionStore:
         return int(self._db.execute(sql, (runner,)).fetchone()[0])
 
     def cut(self) -> list[SessionEntry]:
-        """The sessions not archived whose latest run the quota cut (`model.cut_by_quota`: failed, a refused window among its last
-        reading of the rate limits), whatever their status says, oldest first: those recorded before the status existed included."""
+        """The sessions not archived whose latest run was cut (`model.cut`: the quota's, failed with a refused window among its last
+        reading of the rate limits; or the machine's sleep), whatever their status says, oldest first: those recorded before the status existed included."""
         sql = (
             "SELECT s.* FROM sessions s WHERE s.archived_at IS NULL AND EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id"
             " AND r.n=(SELECT MAX(n) FROM runs WHERE session_id=s.id) AND r.status='failed' AND r.missing=''"
-            " AND r.rate_limits LIKE '%\"rejected\"%') ORDER BY s.started_at, s.id"
+            " AND (r.rate_limits LIKE '%\"rejected\"%' OR r.sleep_cut = 1)) ORDER BY s.started_at, s.id"
         )
         return [_load(SessionEntry, r) for r in self._db.execute(sql)]
 
