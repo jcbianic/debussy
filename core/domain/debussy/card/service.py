@@ -3577,7 +3577,9 @@ class Cards:
             got = self._sessions.get(last.id, steps=1 if state == "running" else 0)
             run = max(got.runs, key=lambda r: r.n)
             told = next((m for m in got.messages if m.run == run.id and not m.sender.startswith("engine")), None)
-            told = told or next((m for m in got.messages if not m.sender.startswith("engine")), None)  # a resumed run was told the engine's note: the brief stays
+            told = told or next(
+                (m for m in got.messages if not m.sender.startswith("engine")), None
+            )  # a resumed run was told the engine's note: the brief stays
             ask = (told.text or told.preamble) if told else ""  # its brief when it was told no more
             cuts = [r.cut for r in sorted(got.runs, key=lambda r: r.n)]
             resumed = next((c for c in (cuts[-1], cuts[-2] if len(cuts) > 1 else "") if c), "") if state == "running" else ""
