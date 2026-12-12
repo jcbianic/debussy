@@ -701,7 +701,7 @@ class Reading:
     ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
         hold: `held`), and its sub-cards not archived as the board reads them (`family`: read by the caller who holds them already; else
-        read here, `_families`, the one place that reads them)."""
+        read here, `families`, the one place that reads them)."""
         if family is None:
             family = self.families([c], cycles).get(c.id, ())
         return j.facts(c.state, journal, held, c.type, tuple(family))

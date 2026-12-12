@@ -61,7 +61,7 @@ its verbs:
                                 last lines, as a person reads them
   works(agent)                  the work of each handler post an agent holds (ADR 0042, D9): a card type of a board,
                                 and each card of that type with its outcome and the Director's interventions
-  reads                         the reads of a board, an interface of its own (`BoardReads`, reads.py: `on_board`)
+  reads                         the reads of a board, an interface of its own (`BoardReads`, reads.py: `on_board` and the other reads of a board)
   servers                       the servers of the cards, an interface of its own (`Servers`, servers.py: `read`, `switch`, `live`,
                                 `halt`; ADR 0097); `Cards` itself only ends a card's servers, at a decision, an archiving, a purge
 
