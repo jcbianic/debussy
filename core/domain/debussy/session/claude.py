@@ -99,6 +99,7 @@ class ClaudeLocal:
         return Events(
             alive=alive,
             exit_code=self._runs.exit_code(ref.run),
+            slept_s=self._runs.slept(ref.run),
             summary=summary,
             steps=all_steps[-steps:] if steps else (),
             transcript=None if alive else ref.transcript or self._transcript(ref.session),

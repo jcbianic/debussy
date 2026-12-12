@@ -268,6 +268,25 @@ def test_the_supervisor_writes_claude_s_exit_code_once_it_ends(tmp_path):
     assert (tmp_path / "out").read_text().strip() == "SALUT" and (tmp_path / "rc").read_text() == "4"
 
 
+def test_the_supervisor_writes_how_long_the_machine_slept_before_its_exit_code(tmp_path):
+    stub = tmp_path / "claude"
+    stub.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
+    stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+    (tmp_path / "p").write_text("x")
+    files = {k: str(tmp_path / k) for k in ("out", "err", "rc", "slept")} | {"prompt": str(tmp_path / "p")}
+    awake, wall = iter([100.0, 110.0]), iter([5000.0, 8610.0])  # +10 s awake, +3610 s in all: 3600 s asleep
+    assert supervise({"exe": str(stub), "args": [], "cwd": "", **files}, clocks=(lambda: next(wall), lambda: next(awake))) == 1
+    assert float((tmp_path / "slept").read_text()) == 3600 and (tmp_path / "rc").exists()
+
+
+def test_claude_local_observes_how_long_the_run_slept(tmp_path):
+    runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd")
+    (tmp_path / "logs").mkdir()
+    assert runner.observe(Ref("r-1", None, "s")).slept_s is None  # a run of an earlier supervisor: unknown
+    (tmp_path / "logs" / "r-1.slept").write_text("3600.5")
+    assert runner.observe(Ref("r-1", None, "s")).slept_s == 3600.5
+
+
 def test_the_supervisor_of_a_missing_claude_writes_127_and_why(tmp_path):
     (tmp_path / "p").write_text("x")
     files = {k: str(tmp_path / k) for k in ("out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
