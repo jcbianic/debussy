@@ -109,7 +109,7 @@ test("458:C6 3 rows stay around the anchor and the rest of its hunk folds into a
   const kept = p.flatMap((x) => ("row" in x ? [x.row] : []));
   assert.deepEqual(kept, [4, 5, 6, 7, 8, 9, 10]);
   assert.deepEqual(p.filter((x) => "fold" in x), [{ fold: [0, 3], unchanged: true }, { fold: [11, 14], unchanged: true }]);
-  assert.equal(p.find((x) => "row" in x && x.row === 7)!.edge, "only");
+  assert.equal(p.flatMap((x) => ("row" in x && x.row === 7 ? [x.edge] : []))[0], "only");
 });
 
 test("458:C6 a band of only context rows is unchanged, a mixed one is not", () => {
