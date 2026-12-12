@@ -26,9 +26,9 @@ test("the time until an instant is said to the minute, and an instant gone is th
 });
 
 test("470:C2 boardRoutinesBlocked counts off, quota and places, never paused, waiting, running nor nonempty", () => {
-  const held = (h: string) => routine({ held: h });
-  assert.equal(boardRoutinesBlocked(["off", "quota", "places"].map(held)), 3);
-  assert.equal(boardRoutinesBlocked(["paused", "waiting", "running", "nonempty", ""].map(held)), 0);
+  const held = (h: BoardRoutine["held"]) => routine({ held: h });
+  assert.equal(boardRoutinesBlocked((["off", "quota", "places"] as const).map(held)), 3);
+  assert.equal(boardRoutinesBlocked((["paused", "waiting", "running", "nonempty", ""] as const).map(held)), 0);
   assert.equal(boardRoutinesBlocked([held("off"), held("paused"), held("waiting"), held("quota")]), 2);
   assert.equal(boardRoutinesBlocked([]), 0);
 });
