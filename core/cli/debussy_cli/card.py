@@ -804,7 +804,7 @@ def awaiting(as_json: Json = False) -> None:
         return "\n".join([*rows, f"-- {len(waits.cards)} card(s) await the Director"])
 
     debussy = wiring.debussy()
-    output(debussy.cards.awaiting(caller=caller_of(debussy)), as_json, text)
+    output(debussy.cards.reads.awaiting(caller=caller_of(debussy)), as_json, text)
 
 
 @app.command()
@@ -829,7 +829,7 @@ def stats(board: Board = "", as_json: Json = False) -> None:
             ]
         )
 
-    output(wiring.debussy().cards.stats(board), as_json, text)
+    output(wiring.debussy().cards.reads.stats(board), as_json, text)
 
 
 def upstream_word(b: CloneBranch) -> str:
@@ -940,7 +940,7 @@ def trend(board: Board = "", as_json: Json = False) -> None:
             ]
         )
 
-    output(wiring.debussy().cards.trend(board), as_json, text)
+    output(wiring.debussy().cards.reads.trend(board), as_json, text)
 
 
 @app.command()
@@ -964,7 +964,7 @@ def waiting(board: Board = "", as_json: Json = False) -> None:
             [*note, *rows, f"-- {len(waits.cards)} card(s) wait on {waits.board}" + (f", {yours} for the Director" if yours else "")]
         )
 
-    output(wiring.debussy().cards.waiting(board), as_json, text)
+    output(wiring.debussy().cards.reads.waiting(board), as_json, text)
 
 
 @app.command()

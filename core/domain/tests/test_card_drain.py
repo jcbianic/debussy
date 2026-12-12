@@ -84,7 +84,7 @@ def move(w, n, to, when):
 
 def drains(w, now=NOW):
     w.at = now
-    return {d.column: d for d in w.cards.stays("d").drains}
+    return {d.column: d for d in w.cards.reads.stays("d").drains}
 
 
 def in_build(w, entered, left=None, to="validation"):
@@ -121,14 +121,14 @@ def w(world):
 def test_a_board_with_no_drain_has_no_drains_and_no_column_marked(world):
     world.define("d", HEAD)
     world.at = NOW
-    assert world.cards.stays("d").drains == []
-    assert not any(c.drain for c in world.cards.on_board("d").columns)
+    assert world.cards.reads.stays("d").drains == []
+    assert not any(c.drain for c in world.cards.reads.on_board("d").columns)
 
 
 def test_only_the_columns_that_declare_it_are_drains(w):
     w.at = NOW
     assert list(drains(w)) == ["build"]
-    assert [(c.id, c.drain) for c in w.cards.on_board("d").columns] == [
+    assert [(c.id, c.drain) for c in w.cards.reads.on_board("d").columns] == [
         ("framing", False),
         ("build", True),
         ("ship", False),
@@ -302,7 +302,7 @@ def test_a_board_with_no_drain_column_reads_no_session(world, monkeypatch):
     for verb in ("tree", "find", "get", "names"):
         monkeypatch.setattr(world.sessions, verb, boom)
     world.at = NOW
-    assert world.cards.stays("d").drains == []
+    assert world.cards.reads.stays("d").drains == []
 
 
 def test_the_drain_of_a_hundred_cards_with_ten_sessions_and_twenty_runs_each_answers_in_under_two_seconds(w):

@@ -68,7 +68,7 @@ def new(w, title="Un tableau", board="act"):
 
 def placed(w, c, board="act"):
     """The card as its board shows it."""
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     return next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
 
 
@@ -495,7 +495,7 @@ def test_the_cards_awaiting_the_director_are_listed_oldest_wait_first_across_boa
     deposit(act, older, tmp_path)
     tick(act, 1)
     deposit(act, newer, tmp_path)
-    got = act.cards.awaiting().cards
+    got = act.cards.reads.awaiting().cards
     assert [(a.card.id, a.card.board) for a in got] == [(int(other), "act2"), (int(older), "act"), (int(newer), "act")]
     assert [a.since for a in got] == sorted(a.since for a in got)
     assert int(quiet) not in [a.card.id for a in got]
@@ -504,9 +504,9 @@ def test_the_cards_awaiting_the_director_are_listed_oldest_wait_first_across_boa
 def test_a_card_that_no_longer_awaits_the_director_leaves_the_list(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
-    assert [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
+    assert [a.card.id for a in act.cards.reads.awaiting().cards] == [int(c)]
     act.cards.write(c, _go(act, c))
-    assert act.cards.awaiting().cards == []
+    assert act.cards.reads.awaiting().cards == []
 
 
 def test_what_awaits_is_read_from_the_ledger_and_a_board_that_no_longer_reads_keeps_its_cards_aside(act, tmp_path):
@@ -516,7 +516,7 @@ def test_what_awaits_is_read_from_the_ledger_and_a_board_that_no_longer_reads_ke
     deposit(act, aside, tmp_path)
     act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')  # adopted under a grammar Debussy no longer reads
     with touching() as touched:
-        got = act.cards.awaiting().cards
+        got = act.cards.reads.awaiting().cards
     assert [a.card.id for a in got] == [int(c)] and touched == []
 
 
@@ -524,7 +524,7 @@ def test_an_archived_card_awaits_no_one(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
     act.cards.set(c, Change.archived(reason="en double"), DIRECTOR)
-    assert act.cards.awaiting().cards == []
+    assert act.cards.reads.awaiting().cards == []
 
 
 # ---- the diff: what its branch changed, and nothing else
@@ -1105,32 +1105,32 @@ def test_counts_tell_how_many_cards_await_the_director_on_each_board(act, tmp_pa
         deposit(act, c, tmp_path)
     end_run(act, "card-4", rc=1, error=True)  # `failed` is not waiting for the Director
     act.cards.set(archived, Change.archived(reason="en double"), DIRECTOR)
-    counts = act.cards.counts()
+    counts = act.cards.reads.counts()
     assert counts.awaiting == {"act": 2, "act2": 1}
-    assert int(quiet) not in [x.card.id for x in act.cards.awaiting().cards] and int(failed) not in [
-        x.card.id for x in act.cards.awaiting().cards
+    assert int(quiet) not in [x.card.id for x in act.cards.reads.awaiting().cards] and int(failed) not in [
+        x.card.id for x in act.cards.reads.awaiting().cards
     ]
 
 
 def test_a_board_with_no_card_awaiting_the_director_is_absent_from_the_counts(act):
     new(act)
-    assert act.cards.counts().awaiting == {}
+    assert act.cards.reads.counts().awaiting == {}
 
 
 def test_a_board_that_no_longer_reads_has_no_badge_and_no_error(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
     act.outdate("act", ACT + '[[decisions]]\nid = "go"\n')
-    assert act.cards.counts().awaiting == {}
+    assert act.cards.reads.counts().awaiting == {}
 
 
 def test_a_paused_board_has_no_badge_and_lists_no_card_until_it_resumes(act, tmp_path):
     c = new(act)
     deposit(act, c, tmp_path)
     act.boards.set_pause("act", SetPause(paused=True))
-    assert act.cards.counts().awaiting == {} and act.cards.awaiting().cards == []
+    assert act.cards.reads.counts().awaiting == {} and act.cards.reads.awaiting().cards == []
     act.boards.set_pause("act", SetPause(paused=False))
-    assert act.cards.counts().awaiting == {"act": 1} and [a.card.id for a in act.cards.awaiting().cards] == [int(c)]
+    assert act.cards.reads.counts().awaiting == {"act": 1} and [a.card.id for a in act.cards.reads.awaiting().cards] == [int(c)]
 
 
 def test_the_pause_of_a_state_or_of_debussy_removes_no_badge(act, tmp_path):
@@ -1138,7 +1138,7 @@ def test_the_pause_of_a_state_or_of_debussy_removes_no_badge(act, tmp_path):
     deposit(act, c, tmp_path)
     act.boards.set_pause("act", SetPause(state="framing", paused=True))
     act.paused = True
-    assert act.cards.counts().awaiting == {"act": 1}
+    assert act.cards.reads.counts().awaiting == {"act": 1}
     act.paused = False
 
 
@@ -1147,8 +1147,8 @@ def test_the_counts_and_the_list_of_cards_that_await_agree_on_every_board(act, t
     for c in (new(act), new(act), new(act, board="act2")):
         deposit(act, c, tmp_path)
     new(act)
-    counts = act.cards.counts().awaiting
-    listed = act.cards.awaiting().cards
+    counts = act.cards.reads.counts().awaiting
+    listed = act.cards.reads.awaiting().cards
     for board in ("act", "act2"):
         assert counts.get(board, 0) == len([a for a in listed if a.card.board == board])
 
@@ -1167,30 +1167,30 @@ def test_one_board_s_cards_that_await_are_its_own_and_its_tally_is_what_the_side
     deposit(act, second, tmp_path)
     deposit(act, other, tmp_path)
     failed = without_bash(act)
-    one = act.cards.awaiting("act")
+    one = act.cards.reads.awaiting("act")
     assert [a.card.id for a in one.cards] == [int(first), int(second), int(failed)]
     assert list(one.boards) == ["act"]
     t = one.boards["act"]
     assert (t.board, t.total, t.asks, t.awaits, t.failed, t.verdict) == ("act", 3, 0, 2, 1, int(first))  # the longest verdict leads
-    every = act.cards.awaiting()
+    every = act.cards.reads.awaiting()
     assert every.boards["act"] == t and every.boards["act2"].total == 1
-    assert act.cards.counts().awaiting == {"act": 3, "act2": 1}
+    assert act.cards.reads.counts().awaiting == {"act": 3, "act2": 1}
 
 
 def test_a_board_asked_alone_that_is_paused_or_unknown_has_nothing_that_awaits(act, tmp_path):
     deposit(act, new(act), tmp_path)
-    assert act.cards.awaiting("ailleurs").cards == [] and act.cards.awaiting("ailleurs").boards == {}
+    assert act.cards.reads.awaiting("ailleurs").cards == [] and act.cards.reads.awaiting("ailleurs").boards == {}
     act.boards.set_pause("act", SetPause(paused=True))
-    assert act.cards.awaiting("act").cards == [] and act.cards.awaiting("act").boards == {}
+    assert act.cards.reads.awaiting("act").cards == [] and act.cards.reads.awaiting("act").boards == {}
 
 
 def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(act, tmp_path):
     mother = new(act)
     act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
     deposit(act, "2", tmp_path)
-    assert [p.card.id for col in act.cards.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
-    assert [(a.card.id, a.word) for a in act.cards.awaiting().cards] == [(2, "awaits")]
-    assert act.cards.counts().awaiting == {"act": 1}
+    assert [p.card.id for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
+    assert [(a.card.id, a.word) for a in act.cards.reads.awaiting().cards] == [(2, "awaits")]
+    assert act.cards.reads.counts().awaiting == {"act": 1}
 
 
 # ---- the list says what each card of its page is doing, when asked
@@ -1205,7 +1205,7 @@ def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_arc
     listing = act.cards.list(activity=True, archived=None)
     assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))
     assert listing.activity[int(waits)].word == "awaits"
-    on_board = {p.card.id: p.activity for col in act.cards.on_board("act").columns for s in col.states for p in s.cards}
+    on_board = {p.card.id: p.activity for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards}
     assert listing.activity[int(quiet)] == on_board[int(quiet)]  # the board's own reading, not another one
 
 
@@ -1240,7 +1240,7 @@ def test_such_a_card_is_in_what_awaits_the_director_with_its_reason_after_those_
     waiting = new(act)
     deposit(act, waiting, tmp_path)
     c = without_bash(act)
-    got = act.cards.awaiting().cards
+    got = act.cards.reads.awaiting().cards
     assert [(a.card.id, a.word, a.why) for a in got] == [(int(waiting), "awaits", ""), (int(c), "failed", "outils manquants : Bash")]
 
 
@@ -1248,7 +1248,7 @@ def test_any_other_failure_stays_out_of_what_awaits_the_director(act):
     c = new(act)
     end_run(act, rc=1, error=True)
     assert act.cards.get(c).activity.word == "failed" and act.cards.get(c).activity.failure == ""
-    assert act.cards.awaiting().cards == []
+    assert act.cards.reads.awaiting().cards == []
 
 
 def test_a_card_whose_handler_has_every_tool_is_unchanged(act):
@@ -1257,7 +1257,7 @@ def test_a_card_whose_handler_has_every_tool_is_unchanged(act):
     act.agent.init(act.sessions.get("card-1").runs[-1].id, model="opus", tools=("Bash", "Read"))
     act.sessions.sweep()
     assert act.cards.get(c).activity.word == "running" and act.cards.get(c).activity.failure == ""
-    assert act.cards.awaiting().cards == []
+    assert act.cards.reads.awaiting().cards == []
 
 
 def test_a_card_shows_the_sessions_of_its_delegations(act):
@@ -1381,7 +1381,7 @@ def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards
 
     def reads():
         asked.clear()
-        act.cards.on_board("act")
+        act.cards.reads.on_board("act")
         return sum(Path(f).parent.name == "card" for f in asked)  # the reads the Card brick makes
 
     c = new(act)
@@ -1440,11 +1440,11 @@ def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_num
             for c in range(2):
                 new(w, f"carte {c}", f"act{b}")
         reads = {
-            "counts": w.cards.counts,
-            "awaiting": w.cards.awaiting,
-            "lines": w.cards.lines,
+            "counts": w.cards.reads.counts,
+            "awaiting": w.cards.reads.awaiting,
+            "lines": w.cards.reads.lines,
             "quota_queued": w.cards.quota_queued,
-            "on_board": lambda: w.cards.on_board("act0"),
+            "on_board": lambda: w.cards.reads.on_board("act0"),
             "get": lambda: w.cards.get("1"),
         }
         seen = {}

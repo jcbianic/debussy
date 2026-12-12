@@ -47,7 +47,7 @@ def card(w, handled=False):
 
 def seen(w, c):
     """What the card and its board say of it, which are the same."""
-    on = w.cards.on_board("jobs")
+    on = w.cards.reads.on_board("jobs")
     board = next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c).activity
     a = w.cards.get(c).activity
     assert (board.word, board.waits_for, board.waits_on, board.since) == (a.word, a.waits_for, a.waits_on, a.since)

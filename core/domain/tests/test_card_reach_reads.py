@@ -61,16 +61,16 @@ def line(world):
 
 def test_the_reads_of_the_board_and_of_the_line_do_not_depend_on_the_delegations_below_the_cards(world):
     cards = [world.cards.create(NewCard(title=f"Carte {n}", board="col")).id for n in range(3)]
-    few = (len(queries(world, lambda: world.cards.on_board("col"))), len(queries(world, lambda: line(world))))
+    few = (len(queries(world, lambda: world.cards.reads.on_board("col"))), len(queries(world, lambda: line(world))))
     for card in cards:
         delegate(world, card, depth=3, n=0)
         delegate(world, card, depth=2, n=1)
-    many = (len(queries(world, lambda: world.cards.on_board("col"))), len(queries(world, lambda: line(world))))
+    many = (len(queries(world, lambda: world.cards.reads.on_board("col"))), len(queries(world, lambda: line(world))))
     assert many == few
     assert world.assignments.reach([f"card:{cards[0]}"], 8)[f"card:{cards[0]}"].below()  # the delegations are there to be read
 
 
-ACTS = (lambda w, c: w.cards._reach(c), lambda w, c: w.cards.tree(str(c)))
+ACTS = (lambda w, c: w.cards._reading.reach(c), lambda w, c: w.cards.tree(str(c)))
 
 
 def test_the_reads_of_a_card_s_reach_and_tree_do_not_depend_on_the_depth_of_its_delegations(world):
@@ -85,11 +85,11 @@ def test_the_reads_of_a_card_s_reach_and_tree_do_not_depend_on_the_depth_of_its_
 
 def test_the_reads_of_the_board_s_stats_depend_on_neither_the_missions_nor_the_sessions(world):
     cards = [world.cards.create(NewCard(title=f"Carte {n}", board="col")).id for n in range(3)]
-    few = len(queries(world, lambda: world.cards.stats("col")))
+    few = len(queries(world, lambda: world.cards.reads.stats("col")))
     for card in cards:
         delegate(world, card, depth=5, n=0)
         delegate(world, card, depth=3, n=1)
-    many = len(queries(world, lambda: world.cards.stats("col")))
+    many = len(queries(world, lambda: world.cards.reads.stats("col")))
     assert many == few
 
 
@@ -108,7 +108,7 @@ def one_reach(world, card: int) -> int:
 def test_the_reads_of_the_board_whole_are_a_constant_no_higher_than_before_card_234(world, n):
     for i in range(n):
         world.cards.create(NewCard(title=f"Carte {i}", board="col"))
-    assert len(queries(world, lambda: world.cards.on_board("col"))) <= BOARD_WHOLE
+    assert len(queries(world, lambda: world.cards.reads.on_board("col"))) <= BOARD_WHOLE
 
 
 def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_with_a_split_drawn(world):
@@ -116,13 +116,13 @@ def test_a_filtered_board_reads_the_whole_line_for_the_price_of_one_reach_even_w
     for i in range(4):
         world.cards.create(NewCard(title=f"Carte {i}", board="col"))
     reach = one_reach(world, 1)  # the work of one card, read from the line: a constant, whatever the cards
-    assert len(queries(world, lambda: world.cards.on_board("col", query="Carte 3"))) <= BOARD_BY_SEARCH + reach + LISTING
-    assert len(queries(world, lambda: world.cards.on_board("col", agent="card-handler"))) <= BOARD_BY_AGENT + reach + LISTING
-    plain = len(queries(world, lambda: world.cards.on_board("col")))
+    assert len(queries(world, lambda: world.cards.reads.on_board("col", query="Carte 3"))) <= BOARD_BY_SEARCH + reach + LISTING
+    assert len(queries(world, lambda: world.cards.reads.on_board("col", agent="card-handler"))) <= BOARD_BY_AGENT + reach + LISTING
+    plain = len(queries(world, lambda: world.cards.reads.on_board("col")))
     world.cards.split("1", Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))
-    with_split = len(queries(world, lambda: world.cards.on_board("col")))
+    with_split = len(queries(world, lambda: world.cards.reads.on_board("col")))
     assert with_split - plain <= one_reach(world, 1)  # a split drawn reads nothing the line does not
-    assert len(queries(world, lambda: world.cards.on_board("col", query="Deux"))) <= with_split + reach + LISTING
+    assert len(queries(world, lambda: world.cards.reads.on_board("col", query="Deux"))) <= with_split + reach + LISTING
 
 
 def test_the_page_of_a_card_reads_one_reach_more_than_before_card_234(world):

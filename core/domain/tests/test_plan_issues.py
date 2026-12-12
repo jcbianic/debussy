@@ -87,5 +87,9 @@ def test_when_github_fails_it_says_so_and_the_ideas_are_still_served(world_with_
 def test_a_pull_group_brings_nothing_into_the_plan(world_with_issues):
     world_with_issues.boards.group("p", GroupIssues(id="remises", kind="pulls", labels=["remise:backend"]))
     assert shown(world_with_issues)[0][:3] == ("acme/produit#12", "p", "backlog")
+    world_with_issues.github_asked.clear()
     assert {i.group for i in world_with_issues.plans.issues().issues} == {"backlog"}
-    assert {g.id for _, g in world_with_issues.github_asked} == {"backlog", "bugs"}
+    assert sorted(assignee for _, _, assignee, _ in world_with_issues.github_asked) == [
+        "",
+        "@me",
+    ]  # backlog's and bugs', one each; the pull group asked no issue

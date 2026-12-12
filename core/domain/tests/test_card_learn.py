@@ -135,7 +135,12 @@ def test_a_board_s_cards_show_the_agent_each_one_makes_learn(learnable):
     w = learnable
     learning = w.cards.create(Learn("lead", Learning(among="all")))
     plain = w.cards.create(NewCard(title="À la main", board="own"))
-    on = {c.card.id: (c.card.learns, c.card.learns_name) for col in w.cards.on_board("own").columns for st in col.states for c in st.cards}
+    on = {
+        c.card.id: (c.card.learns, c.card.learns_name)
+        for col in w.cards.reads.on_board("own").columns
+        for st in col.states
+        for c in st.cards
+    }
     assert on == {learning.id: ("lead", "Ravel"), plain.id: ("", "")}
     listed = {c.id: (c.learns, c.learns_name) for c in w.cards.list(board="own").cards}
     assert listed == on

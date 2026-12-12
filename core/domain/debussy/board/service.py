@@ -1067,8 +1067,8 @@ class Boards:
     def _routine(self, board: str, r: RoutineView) -> RoutineState:
         """Where a routine is now: its last card, when it is due, and the first thing that holds it back, in the order the Director
         would ask: the switch, the pause, its card in flight, its interval, the board not empty (if it asks it empty: its own card counts),
-        the quota, the places. The quota, which is read outside the ledger, is asked after what the ledger says, and only if nothing else holds the routine. What its cards say is Card's to read (`Cards.routined`)."""
-        cards = self._cards().routined(board)
+        the quota, the places. The quota, which is read outside the ledger, is asked after what the ledger says, and only if nothing else holds the routine. What its cards say is Card's to read (`cards.reads.routined`)."""
+        cards = self._cards().reads.routined(board)
         with self._lock:
             off = r.id in self._store.routines_off(board)
             halted, capacity = bool(self._store.board_paused(board)), self._store.capacity(board)

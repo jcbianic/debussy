@@ -224,7 +224,7 @@ def waits(w):
 
 
 def listed(w):
-    return [x.card.id for x in w.cards.awaiting().cards]
+    return [x.card.id for x in w.cards.reads.awaiting().cards]
 
 
 def test_answered_and_the_handler_stopped_without_the_framing_the_card_is_idle_and_says_what_is_due(card, tmp_path):

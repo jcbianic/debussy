@@ -178,9 +178,9 @@ def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, car
     total = world.cards.cost(str(card)).total_usd  # the handler 4, a delegation 1.75, a session by hand 2
     assert total == pytest.approx(7.75)
     assert world.cards.get(str(card)).activity.cost_usd == pytest.approx(total)
-    assert world.cards.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
+    assert world.cards.reads.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
     world.cards.set(str(card), Change.to_state("done"))
-    assert world.cards.stats("costs").budget_per_card_usd == pytest.approx(total)
+    assert world.cards.reads.stats("costs").budget_per_card_usd == pytest.approx(total)
 
 
 @pytest.fixture
@@ -218,6 +218,6 @@ def test_a_mother_s_parts_models_and_families_add_up_to_its_total(world, mother)
 
 def test_a_board_s_cost_counts_each_run_once(world, mother):
     world.at = "2026-11-08T11:00:00Z"
-    got = world.cards.stats("costs")
+    got = world.cards.reads.stats("costs")
     assert got.cost_usd == pytest.approx(5.75 + 3.5 + 9.0)  # the sum of the runs, not of the cards' costs: no sub-card twice
     assert got.cost_7d_usd == pytest.approx(got.cost_usd)

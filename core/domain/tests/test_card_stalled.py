@@ -60,7 +60,7 @@ def tick(w, minutes):
 
 def stalled(w, c, board="veille"):
     """Whether the card is stalled, read from its page and from its board's, which say the same."""
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     page = next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
     assert page.activity.stalled == w.cards.get(c).activity.stalled
     return page.activity.stalled

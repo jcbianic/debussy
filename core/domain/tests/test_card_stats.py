@@ -56,7 +56,7 @@ def card(w, born, ended=None, to="done", cost=0.0) -> int:
 
 def stats(w, now=NOW) -> BoardStats:
     w.at = now
-    found: BoardStats = w.cards.stats("stats")
+    found: BoardStats = w.cards.reads.stats("stats")
     return found
 
 
@@ -105,7 +105,7 @@ def test_the_delivery_and_the_failure_rate_look_at_the_last_30_days_only(world):
     card(world, at(1), at(2), "dropped")  # ended 18 days before: inside
     card(world, at(1), at(2), "done")
     world.at = "2026-12-20T12:00:00Z"
-    s = world.cards.stats("stats")  # 48 days after: nothing ended within 30 d
+    s = world.cards.reads.stats("stats")  # 48 days after: nothing ended within 30 d
     assert (s.delivery_median_s, s.failure_rate, s.delivered, s.failed) == (None, None, 1, 1)
 
 
@@ -198,7 +198,7 @@ FREE = Caller("session", "id-0099")  # a session no card owns
 
 def lines(w, now=NOW) -> dict[str, Any]:
     w.at = now
-    found: BoardLines = w.cards.lines()
+    found: BoardLines = w.cards.reads.lines()
     return {b.board: b for b in found.boards}
 
 
@@ -236,7 +236,7 @@ def test_a_board_with_no_card_has_a_line_of_zeros_and_each_card_is_counted_by_wh
     world.cards.set(str(ended), Change.to_state("done"))
     line = lines(world)["lines"]
     assert (line.awaiting, line.running, line.queued, line.failed) == (2, 1, 1, 1)
-    assert line.awaiting == world.cards.awaiting().boards["lines"].total
+    assert line.awaiting == world.cards.reads.awaiting().boards["lines"].total
     assert {running, asks, failed, tool, queued, ended} and line.delivered_7d == 1
 
 

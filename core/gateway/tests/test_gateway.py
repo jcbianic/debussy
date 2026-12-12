@@ -532,7 +532,7 @@ def test_every_get_but_changes_reads_apart(file_world, tmp_path, path):
 
             @r.get("/extra/hello")
             def hello() -> dict[str, int]:
-                return {"cards": len(bricks().cards.counts().boards)}
+                return {"cards": len(bricks().cards.reads.counts().boards)}
 
             return r
 

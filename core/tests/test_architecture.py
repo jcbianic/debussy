@@ -112,7 +112,7 @@ ADAPTERS = {
         "stewards",
     },  # stewards: holds the BoardStore and the ledger's lock of the stewards' passes (card 410)
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
-    "card": {"service", "store", "pass_", "servers"},
+    "card": {"service", "store", "pass_", "servers", "reading", "reads"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
@@ -703,6 +703,7 @@ INTERFACE = {
     # counted since the honest pins, a measurement corrected, not growth: + 11 on the 54 of Cards: `running` and `since`, the properties of the
     # exported Job; the 4 verbs of Servers, which Cards holds as `servers` (read, switch, live, halt); the 5 constructors of the exported Change
     # (to_state, to_type, titled, archived, aside), which a caller of `set` has to know
+    # card 469 (T2b, T3): `on_board` and the eleven other reads of a board pass to `cards.reads`, counted as `servers`, the total does not move
     "card": (
         113,
         69,

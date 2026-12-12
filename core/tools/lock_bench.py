@@ -9,7 +9,7 @@ Three modes, all on a COPY of the ledger (card 146's D2, see tools/perf/README.m
 `http` serves the copy on a local port with no background loop (`sweep_every=0`), times the short routes alone (p50, p95), then
 while the slowest read loops (one client, then two), and says the ratio and the `lock-wait` of `Server-Timing`.
 `inproc` is the experiment of the two Debussy: two `build()` on the same copy in one process, never a `sweep()`; thread 1 loops on
-the slowest read of the first, thread 2 times `cards.counts()` on the second (two connections, two locks: the design of T2 with no
+the slowest read of the first, thread 2 times `cards.reads.counts()` on the second (two connections, two locks: the design of T2 with no
 code of it), against a witness with both threads on one Debussy (today). Its ratio is the ceiling T2 and T3 can reach under the GIL.
 `profile` runs `cProfile` over the slowest read, and gives the SQL share: the own time of the C methods of `sqlite3`, which a
 Python callback (`card_fold`) is not part of, over the total.
@@ -223,14 +223,14 @@ def timed_counts(debussy: Any, reps: int, during: threading.Event) -> list[float
     ts: list[float] = []
     for _ in range(reps):
         t = time.perf_counter()
-        debussy.cards.counts()
+        debussy.cards.reads.counts()
         ts.append(time.perf_counter() - t)
     during.set()
     return ts
 
 
 def run_pair(slow_on: Any, counts_on: Any, spec: str, reps: int, head_start: float) -> list[float]:
-    """Thread 1 loops on the slow read of `slow_on`; thread 2 times `counts_on.cards.counts()`."""
+    """Thread 1 loops on the slow read of `slow_on`; thread 2 times `counts_on.cards.reads.counts()`."""
     stop, done = threading.Event(), threading.Event()
     call = slow_call(slow_on, spec)
 
@@ -256,9 +256,9 @@ def inproc(a: argparse.Namespace) -> dict[str, Any]:
     open_ledger(settings.ledger, migrate=True)  # a copy behind its schema is migrated once, by hand, never by `debussy start`
     first, second = build(settings), build(settings)
     for d in (first, second):
-        d.cards.counts()
+        d.cards.reads.counts()
         slow_call(d, a.slow)()
-    alone = [_once(second.cards.counts) for _ in range(a.reps)]
+    alone = [_once(second.cards.reads.counts) for _ in range(a.reps)]
     witness = run_pair(first, first, a.slow, a.reps, a.head_start)
     two = run_pair(first, second, a.slow, a.reps, a.head_start)
     r_today, r_ceiling = ratio(alone, witness), ratio(alone, two)

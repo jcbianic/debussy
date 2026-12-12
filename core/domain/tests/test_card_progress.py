@@ -58,7 +58,7 @@ def test_a_card_at_an_end_state_says_success_or_failure_and_one_in_progress_says
         going: ("framing", ""),
     }
     assert found[going].word == prog.cards.get(str(going)).activity.word
-    on = prog.cards.on_board("prog")
+    on = prog.cards.reads.on_board("prog")
     column = next(col.id for col in on.columns for s in col.states if s.state == "framing")
     assert found[going].column == column
 

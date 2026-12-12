@@ -209,7 +209,7 @@ def test_a_place_is_freed_by_the_ledger_even_when_the_card_is_past_the_boards_fi
 
 def kept_on_board(w, card):
     """The `kept_by` of the card's activity, as the board's page reads it."""
-    placed = [p for col in w.cards.on_board("veille").columns for at in col.states for p in at.cards]
+    placed = [p for col in w.cards.reads.on_board("veille").columns for at in col.states for p in at.cards]
     return next(p.activity.kept_by for p in placed if str(p.card.id) == card)
 
 
@@ -393,7 +393,7 @@ def test_a_card_whose_director_is_asked_is_neither_stopped_nor_unsaid_and_awaits
     watch = keepers(asking)
     assert watch.keepers[0].cards[0].asks
     assert (watch.unsaid, watch.stopped) == ([], 0)  # his now: the guard has nothing left of it
-    t = asking.cards.awaiting("veille").boards["veille"]
+    t = asking.cards.reads.awaiting("veille").boards["veille"]
     assert (t.total, t.asks, t.awaits, t.failed, t.verdict) == (1, 1, 0, 0, 0)
 
 

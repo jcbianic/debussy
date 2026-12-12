@@ -94,7 +94,7 @@ def put(w, c, text="Une page ou deux ?", kind="question", caller=None, to=0):
 
 def placed(w, c, board="ask"):
     """The card as its board shows it."""
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     return next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
 
 
@@ -206,17 +206,17 @@ def test_the_directors_queue_lists_a_card_that_awaits_only_a_waiting_line_and_no
     c, quiet = new(ask), new(ask, "advice")
     q = put(ask, c).entry
     put(ask, quiet)  # only a session may answer this one
-    [waits] = ask.cards.awaiting().cards  # it asks: an answer is awaited
+    [waits] = ask.cards.reads.awaiting().cards  # it asks: an answer is awaited
     assert (waits.card.id, waits.word, waits.since, waits.late) == (int(c), "asks", q.at, False)
     put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
-    assert ask.cards.awaiting().cards == []
+    assert ask.cards.reads.awaiting().cards == []
 
 
 def test_the_directors_queue_lists_the_cards_that_ask_before_those_that_await(ask, tmp_path):
     waiting, asking = new(ask), new(ask)
     deposit(ask, waiting, tmp_path)  # awaits its verdict, the older wait
     put(ask, asking)  # asks an answer, the younger wait
-    assert [(w.card.id, w.word) for w in ask.cards.awaiting().cards] == [(int(asking), "asks"), (int(waiting), "awaits")]
+    assert [(w.card.id, w.word) for w in ask.cards.reads.awaiting().cards] == [(int(asking), "asks"), (int(waiting), "awaits")]
 
 
 def test_the_boards_threshold_makes_a_waiting_line_late(ask):

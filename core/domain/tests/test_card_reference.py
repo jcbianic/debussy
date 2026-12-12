@@ -242,7 +242,7 @@ def test_the_trend_is_the_final_measures_of_the_cards_ended_in_success_in_the_or
     finish(board, early, "2026-11-02T12:00:00Z")
     finish(board, failed, "2026-11-02T13:00:00Z", "dropped")
     finish(board, no_measure, "2026-11-02T14:00:00Z")  # ended in success with no measure: no point
-    t = board.cards.trend("reference")
+    t = board.cards.reads.trend("reference")
     assert [p.card for p in t.points] == [int(early), int(late)] and [p.at for p in t.points] == [
         "2026-11-02T12:00:00Z",
         "2026-11-03T12:00:00Z",
@@ -259,7 +259,7 @@ def test_the_trend_gives_the_five_hot_spots_of_its_last_point_and_their_share(bo
         c = card(board)
         measured_at(board, repo, c, f"2026-11-0{day}T08:00:00Z", None, *touching)
         finish(board, c, f"2026-11-0{day}T12:00:00Z")
-    t = board.cards.trend("reference")
+    t = board.cards.reads.trend("reference")
     final = j.measurement(last(board, str(t.points[-1].card)))
     assert [(h.path, h.cards, h.lines) for h in t.hot] == list(final.hot) and t.hot_share == final.hot_share
     assert [h.path for h in t.hot] == [
@@ -271,21 +271,21 @@ def test_the_trend_gives_the_five_hot_spots_of_its_last_point_and_their_share(bo
 
 
 def test_the_trend_of_a_board_with_no_measure_is_empty_and_a_ghost_board_is_not_found(board):
-    t = board.cards.trend("reference")
+    t = board.cards.reads.trend("reference")
     assert (t.board, t.points, t.hot, t.hot_share, t.time_median_s) == ("reference", [], [], 0.0, None)
     with pytest.raises(Exception, match="ghost"):
-        board.cards.trend("ghost")
+        board.cards.reads.trend("ghost")
 
 
 def test_the_trend_lists_the_tracked_figures_even_with_no_card_measured(world):
     world.define("reference", BOARD + '[targets.usual]\ndebts = { side = "high" }\ncoverage = { side = "low", low = 80 }\n')
-    t = world.cards.trend("reference")
+    t = world.cards.reads.trend("reference")
     assert t.points == []
     assert [(u.name, u.side, u.low, u.high) for u in t.usual] == [("coverage", "low", 80, None), ("debts", "high", None, None)]
 
 
 def test_a_board_without_usual_has_an_empty_list(board):
-    assert board.cards.trend("reference").usual == []
+    assert board.cards.reads.trend("reference").usual == []
 
 
 def test_the_median_duration_reads_every_measure_of_the_board_of_the_last_seven_days(board, repo):
@@ -301,9 +301,9 @@ def test_the_median_duration_reads_every_measure_of_the_board_of_the_last_seven_
     finish(board, cards[1], "2026-11-16T12:00:00Z")  # one ended, the others under way: the median reads them all
     board.at = "2026-11-20T10:00:00Z"
     # seven days before now is 11-13T10:00: the measure of 11-01 is out
-    assert board.cards.trend("reference").time_median_s == 250  # 100, 200, 300, 400
+    assert board.cards.reads.trend("reference").time_median_s == 250  # 100, 200, 300, 400
     board.at = "2026-11-27T10:00:00Z"
-    assert board.cards.trend("reference").time_median_s is None  # all older than a week
+    assert board.cards.reads.trend("reference").time_median_s is None  # all older than a week
 
 
 def test_the_trend_keeps_the_last_fifty_points(board, repo):
@@ -311,7 +311,7 @@ def test_the_trend_keeps_the_last_fifty_points(board, repo):
         c = card(board)
         measured_at(board, repo, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z", None, "a")
         finish(board, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:30:00Z")
-    t = board.cards.trend("reference")
+    t = board.cards.reads.trend("reference")
     assert len(t.points) == 50 and t.points[-1].at == "2026-11-03T03:30:00Z"
 
 
@@ -421,7 +421,7 @@ def test_a_board_that_tracks_nothing_freezes_no_range(board, repo):
 
 
 def tracked_of(w, name="lines"):
-    return next(u for u in w.cards.trend("reference").usual if u.name == name)
+    return next(u for u in w.cards.reads.trend("reference").usual if u.name == name)
 
 
 def test_the_trend_bands_a_tracked_figure_with_what_learn_gives_on_its_suite_and_leaves_the_other_suite_out(board, repo):
@@ -479,7 +479,7 @@ def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_wi
     world.define("reference", TRACKED)
     t = tracked_of(world)
     assert t.points == [] and t.suite == "" and (t.range.low, t.range.high, t.range.n) == (None, None, 0)
-    assert "range_min" not in world.cards.trend("reference").model_dump()
+    assert "range_min" not in world.cards.reads.trend("reference").model_dump()
     assert tracked_of(world).range.need == 8
 
 
@@ -495,7 +495,7 @@ def test_without_a_tracked_figure_the_trend_is_what_it_was(board, repo):
         c = card(board)
         measured_at(board, repo, c, f"2026-11-0{i + 1}T08:00:00Z", report(lines))
         finish(board, c, f"2026-11-0{i + 1}T12:00:00Z")
-    t = board.cards.trend("reference")
+    t = board.cards.reads.trend("reference")
     assert t.usual == [] and [p.values["complexity.python"] for p in t.points] == [49000, 49400]
     assert t.model_dump().keys() == {"board", "points", "hot", "hot_share", "time_median_s", "usual"}
 
@@ -638,7 +638,7 @@ def test_a_cost_lead_or_stay_above_its_target_is_out_with_the_figures_of_the_mea
 
 def tiles(w) -> dict[int, int]:
     """`PlacedCard.out` of every card the board places, by number."""
-    on = w.cards.on_board("reference")
+    on = w.cards.reads.on_board("reference")
     return {p.card.id: p.out for col in on.columns for s in col.states for p in s.cards} | {p.card.id: p.out for p in on.strays}
 
 

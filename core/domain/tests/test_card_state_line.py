@@ -116,7 +116,7 @@ def test_lowering_the_capacity_interrupts_nobody_and_lifting_it_frees_the_line(l
 def test_the_board_says_its_states_capacity_and_the_state_must_exist(land):
     line(land, 2)
     assert land.boards.get("land").board.state_capacity == {"landing": 2}
-    assert land.cards.on_board("land").state_lines["landing"].capacity == 2
+    assert land.cards.reads.on_board("land").state_lines["landing"].capacity == 2
     line(land, 0)
     assert land.boards.get("land").board.state_capacity == {}
     with pytest.raises(DomainError) as e:
@@ -151,6 +151,6 @@ def test_a_card_resumed_at_a_full_state_queues_behind_the_one_that_took_its_plac
 
 def test_a_capacity_on_a_state_the_board_no_longer_declares_draws_no_line(land):
     line(land, 2, "build")
-    assert "build" in land.cards.on_board("land").state_lines
+    assert "build" in land.cards.reads.on_board("land").state_lines
     land.boards.edit("land", LANDING.replace('[[states]]\nid = "build"\n\n', ""))
-    assert "build" not in land.cards.on_board("land").state_lines
+    assert "build" not in land.cards.reads.on_board("land").state_lines

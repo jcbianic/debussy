@@ -60,7 +60,7 @@ def livre(world):
 def test_a_board_with_no_delivered_card_says_so(livre):
     card(livre, 1, state="build")
     card(livre, 2, state="dropped")
-    shown = livre.cards.delivered("livre")
+    shown = livre.cards.reads.delivered("livre")
     assert (shown.board, shown.board_name, shown.total, shown.themes, shown.cards) == ("livre", "Livré", 0, [], [])
 
 
@@ -69,7 +69,7 @@ def test_the_clusters_add_up_to_every_card_of_every_success_state_and_leave_out_
     b = card(livre, 2, state="shipped", theme="Quota")
     card(livre, 3, state="dropped", theme="Quota")
     card(livre, 4, state="build", theme="Quota")
-    shown = livre.cards.delivered("livre")
+    shown = livre.cards.reads.delivered("livre")
     wanted = sum(livre.cards.list(board="livre", state=s, archived=None).total for s in ("done", "shipped"))
     assert sum(t.cards for t in shown.themes) == shown.total == wanted == 2
     assert {c.id for c in shown.cards} == {a, b}
@@ -80,14 +80,14 @@ def test_a_card_archived_after_its_delivery_counts_and_one_archived_before_its_e
     gone = card(livre, 2, state="build")
     livre.cards.set(str(kept), Change.archived())
     livre.cards.set(str(gone), Change.archived())
-    shown = livre.cards.delivered("livre")
+    shown = livre.cards.reads.delivered("livre")
     assert [(c.id, c.archived) for c in shown.cards] == [(kept, True)]
 
 
 def test_a_card_with_no_theme_falls_in_the_cluster_with_no_name(livre):
     n = card(livre, 1)
-    assert [(t.theme, t.cards) for t in livre.cards.delivered("livre").themes] == [("", 1)]
-    assert livre.cards.delivered("livre").cards[0].id == n
+    assert [(t.theme, t.cards) for t in livre.cards.reads.delivered("livre").themes] == [("", 1)]
+    assert livre.cards.reads.delivered("livre").cards[0].id == n
 
 
 def test_the_themes_go_by_size_then_name_with_no_theme_last_and_the_cards_by_delivery_newest_first(livre):
@@ -97,7 +97,7 @@ def test_the_themes_go_by_size_then_name_with_no_theme_last_and_the_cards_by_del
     card(livre, 4, theme="Zèbre")
     first = card(livre, 5, theme="Zèbre")
     last = card(livre, 6, theme="Abeille")
-    shown = livre.cards.delivered("livre")
+    shown = livre.cards.reads.delivered("livre")
     assert [(t.theme, t.cards) for t in shown.themes] == [("Zèbre", 3), ("Abeille", 2), ("", 1)]
     assert [c.id for c in shown.cards][:2] == [last, first]
     top = shown.cards[0]
@@ -115,7 +115,7 @@ def test_the_themes_go_by_size_then_name_with_no_theme_last_and_the_cards_by_del
 def test_a_query_keeps_the_cards_it_matches(livre):
     card(livre, 1, title="Le quota")
     other = card(livre, 2, title="La file")
-    assert [c.id for c in livre.cards.delivered("livre", query="file").cards] == [other]
+    assert [c.id for c in livre.cards.reads.delivered("livre", query="file").cards] == [other]
 
 
 def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivered_one_is_not(livre):
@@ -130,7 +130,7 @@ def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivere
             livre.cards.set(str(mother), Change.to_state(state))
         made[mother] = [k.id for k in kids]
     open_, closed, won = made
-    shown = livre.cards.delivered("livre")
+    shown = livre.cards.reads.delivered("livre")
     assert {c.id: c.parent for c in shown.cards if c.parent} == {k: m for m, ks in made.items() for k in ks}
     assert {(p.id, p.title, p.state_label, p.outcome) for p in shown.parents} == {
         (open_, "Mère ouverte", "En cours", ""),
@@ -141,5 +141,5 @@ def test_a_mother_that_is_not_delivered_is_named_with_her_outcome_and_a_delivere
 
 def test_an_unknown_board_is_not_found(livre):
     with pytest.raises(DomainError) as e:
-        livre.cards.delivered("nope")
+        livre.cards.reads.delivered("nope")
     assert e.value.kind == Kind.NOT_FOUND

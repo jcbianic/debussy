@@ -19,21 +19,21 @@ another brick, an extension):
     cards.create(Arm(board="self", group="backlog", issue=12), caller) # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
-    cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
-    cards.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
+    cards.reads.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
+    cards.reads.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.delegations("12")                        # the delegations of it that work or gave back and wait to be read (`CardDelegations`), for the block at the end of its conversation; the ledger alone
     cards.works("satie")                           # the work of each handler post it holds: each card of the type, its outcome, the Director's interventions
-    cards.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
-    cards.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
+    cards.reads.waiting("self")                         # what waits on a board: the Director's first (asks, awaits), then by reason (capacity, start, state, paused, barrier), whatever its search
+    cards.reads.delivered("self")                       # what it delivered, in clusters by theme (ADR 0111): cards at a successful end, the mothers not delivered; the ledger alone
     cards.tuning("self", "idea")                   # the tuning a new card of this type is offered (ADR 0115, `Tuned`): its agent's defaults and where each comes from, the harnesses it may be tuned to;
                                                    # INVALID `NOT_TUNABLE` when the type offers none; read once when the form opens. `NewCard(tuning=Tuning(model="sonnet"))` asks one
-    cards.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
-    cards.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
-    cards.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
+    cards.reads.stats("self")                           # what a board has cost and delivered: cost by window, the mean per card, the median delivery, the failure rate
+    cards.reads.awaiting(board="")                       # the cards that await the Director, every board or one, the longest wait first, and each board's tally
+    cards.reads.lines()                                  # every working board on one line: awaiting, running, queued, failed, delivered over 7 days (the Home's, card 205; the ledger alone)
     cards.progress(ids=[12], issues=["acme/produit#7"])    # how far each card has come, by number, in one batch: its state, column, activity word, outcome (success, failure, none), archived, its sub-cards counted; the ledger alone, an unknown one left out (the Plan brick follows its entries with it, card 265)
-    cards.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
+    cards.reads.counts()                                 # every board's cards not archived, by state (the sidebar's bars)
     cards.set("12", Change.to_state("building"), caller)    # one field of its record changed, the journal says who and why: its state, a word its board admits (any, on no board);
     cards.set("12", Change.to_type("fix")); cards.set("12", Change.titled("Le tableau"))    # its type, one whose path holds its state; its title, one line;
     cards.set("12", Change.archived(reason="en double"), caller)    # archived: out of the lists and off its board, kept (`on=False`: back, at its state);
@@ -59,7 +59,7 @@ another brick, an extension):
     cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
-    cards.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
+    cards.reads.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
     cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
     cards.write("12", Measure(tree, report, timings), caller)    # its tree measured, a line of the core's kind `measured` (ADR 0072)
@@ -99,6 +99,9 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 `servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
     declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
     each one serves), the process being the module Chantier's.
+`reads.py`: the reads of a board (`BoardReads`, what `Cards.reads` is; card 469): `on_board`, its cards in their columns, each with its activity, and the other reads of a board (stays, stats, delivered, releases, waiting, lines, awaiting, counts, signals, routined, trend).
+`reading.py`: what a board and a card are read with (`Reading`, private to the brick, neither exported nor pinned): the activity of cards, a board's
+    cards placed at their state, a card's facts, journal and names, what each agent serves (card 469).
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).
 `stats.py`: what a board has cost and delivered, pure.
 `delegations.py`: which delegation of a card its conversation shows now, and in what state, pure (card 453).
@@ -117,7 +120,7 @@ from debussy.card.change import Change
 from debussy.card.lines import Measure
 from debussy.card.measure import TRACKABLE
 from debussy.card.model import DENIED, ENTRY_KINDS, TARGET_PROOF, Job, stop_told, target_key
-from debussy.card.service import Cards, issues_by
+from debussy.card.service import Cards
 from debussy.card.store import (
     SCHEMA_V1,
     SCHEMA_V2,
@@ -260,8 +263,7 @@ def wire(
         wake=wake,
         jobs=jobs,
         history=history,
-        github=issues_by(gh),
-        pulls=gh.pull,
+        gh=gh,
         folders=settings.runtime / "cards",
         benches=settings.benches,
         env=lambda: Work.of(settings).apart(os.environ),

@@ -32,7 +32,7 @@ def new(w, board="sort"):
 
 def numbers(w, state, board="sort"):
     """The numbers of the cards a board's page shows at `state`, in the order it shows them."""
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     return [p.card.id for col in on.columns for s in col.states if s.state == state for p in s.cards]
 
 
@@ -147,7 +147,7 @@ def test_a_state_sorted_by_activity_groups_its_cards_by_what_they_do(world):
     c1, c2 = new(world, "work"), new(world, "work")
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    on = world.cards.on_board("work")
+    on = world.cards.reads.on_board("work")
     words = {p.card.id: p.activity.word for col in on.columns for s in col.states for p in s.cards}
     assert words == {c1: "idle", c2: "running"}
     assert numbers(world, "doing", "work") == [c2, c1]
