@@ -1,13 +1,14 @@
 """local: a harness's CLI run on this machine, once for every adapter that runs one (`ClaudeLocal`, `VibeLocal`).
 
 What a harness does not decide: a run is a supervised process (`_supervise.py`, started by its path) in its own process group, its
-files `<logs>/<run>.prompt`, `.jsonl` (the stream), `.err` (stderr) and `.rc` (the exit code, written once, at its end).
+files `<logs>/<run>.prompt`, `.jsonl` (the stream), `.err` (stderr) and `.slept` (seconds the machine slept meanwhile) and `.rc` (the exit code, written once, at its end).
 
   Supervised(logs, work)   the runs an adapter starts, their files in `logs`, their environment the work's (`kernel.work`, ADR 0075), the keys of place a launch carries read at `roots`
     start(launch, exe=, args=, env=)   the run's process, started detached: its pid. `env` makes the harness's environment of the
                                        work's (what it adds, what it strips); the run's token (`DEBUSSY_TOKEN`) is added here
     alive(ref)                         whether the run's process is there (its own child, or a pid a former Debussy started)
     exit_code(run)                     what its `.rc` says, or None: gone with none, the run is lost
+    slept(run)                         seconds the machine slept during the run (its `.slept`), or None: not measured
     stop(ref)                          SIGTERM its process group
     file(run, suffix)                  one of the run's files
   skill_set(folders, root, ...)        a folder holding these skills alone, kept under `root` by what it holds
@@ -68,6 +69,7 @@ class Supervised:
         """Start `exe args` for this run, its prompt on stdin, and say its pid. What cannot be written or started is a `LaunchError`."""
         self._logs.mkdir(parents=True, exist_ok=True)
         self.file(launch.run, "rc").unlink(missing_ok=True)
+        self.file(launch.run, "slept").unlink(missing_ok=True)
         cfg = {
             "exe": exe,
             "cwd": at(launch.cwd, self._roots),
@@ -75,6 +77,7 @@ class Supervised:
             "out": str(self.file(launch.run, "jsonl")),
             "err": str(self.file(launch.run, "err")),
             "rc": str(self.file(launch.run, "rc")),
+            "slept": str(self.file(launch.run, "slept")),
             "args": args,
         }
         try:
@@ -103,6 +106,13 @@ class Supervised:
     def exit_code(self, run: str) -> int | None:
         try:
             return int(self.file(run, "rc").read_text().strip())
+        except OSError, ValueError:
+            return None
+
+    def slept(self, run: str) -> float | None:
+        """Seconds the machine slept during the run, as its supervisor measured them; None: not measured (an earlier supervisor, another platform)."""
+        try:
+            return float(self.file(run, "slept").read_text().strip())
         except OSError, ValueError:
             return None
 

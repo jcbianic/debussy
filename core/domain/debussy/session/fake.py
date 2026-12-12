@@ -36,6 +36,7 @@ from debussy.session.views import RateWindowView
 class _Script:
     alive: bool = True
     rc: int | None = None
+    slept_s: float | None = None
     stream: list[str] = field(default_factory=list)  # the stream-json events the run wrote, one JSON line each
     result: dict[str, Any] = field(default_factory=dict)  # what the run's `result` event says, so far
     window: int = 0
@@ -76,6 +77,7 @@ class FakeAgent:
             native=run.native,
             alive=run.alive,
             exit_code=run.rc,
+            slept_s=run.slept_s,
             summary=replace(summary, per_run=run.per_run),
             steps=tuple(all_steps[-steps:]) if steps else (),
             transcript=None if run.alive else ref.transcript or run.transcript,
@@ -176,9 +178,19 @@ class FakeAgent:
         for key in [k for k in self._served if k[0] == session]:
             del self._served[key]
 
-    def finish(self, run: str, *, result: str = "", cost: float = 0.0, turns: int = 1, rc: int = 0, error: bool = False) -> None:
+    def finish(
+        self,
+        run: str,
+        *,
+        result: str = "",
+        cost: float = 0.0,
+        turns: int = 1,
+        rc: int = 0,
+        error: bool = False,
+        slept_s: float | None = None,
+    ) -> None:
         r = self._runs[run]
-        r.alive, r.rc = False, rc
+        r.alive, r.rc, r.slept_s = False, rc, slept_s
         total = cost if r.per_run else r.base_total + cost
         self._total[r.session] = total
         self._result(run, total_cost_usd=total, num_turns=turns, is_error=error, result=result)

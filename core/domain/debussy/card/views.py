@@ -2298,6 +2298,9 @@ class CardDelegation(View):
     said: str = ""
     failure: str = ""
     step: DelegationStep | None = None
+    resumed: Literal["quota", "sleep", ""] = (
+        ""  # why its run was cut and it is resumed (held, or running again after): `quota`, `sleep`; empty when none
+    )
     waits: str = ""  # the name of the delegation of its own it waits for: itself over, one it gave that has not failed; empty otherwise
 
 

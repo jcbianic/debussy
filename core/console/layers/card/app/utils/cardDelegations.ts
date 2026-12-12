@@ -27,6 +27,11 @@ export const delegationTime = (d: Delegation, now: number, tongue: Tongue): stri
 /** Its state in a word and an icon: the colour is never alone. */
 export const delegationState = (d: Delegation, { label }: Tongue): { word: string; icon: string } => ({ word: label(WORDS[d.state]), icon: ICONS[d.state] });
 
+const RESUMED = { sleep: tk("card.delegations.resumed.sleep"), quota: tk("card.delegations.resumed.quota") } as const;
+
+/** « coupée par la veille, reprise »: the brick says why the run was cut and the delegation goes on (`resumed`); nothing when it was not. */
+export const delegationResumed = (d: Delegation, { label }: Tongue): string => (d.resumed ? label(RESUMED[d.resumed]) : "");
+
 /** « attend X »: the brick says whom the delegation waits for (`waits`), the console only writes it. */
 export const delegationWaiting = (d: Delegation, { t }: Tongue): string => (d.waits ? t("card.delegations.waits", { name: d.waits }) : "");
 

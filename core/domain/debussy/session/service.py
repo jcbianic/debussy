@@ -357,11 +357,12 @@ class Sessions:
         """Inside a transaction: the note of a resumption told to `s`, whose latest run the quota cut, so that it waits no more and
         the pass launches it (what waited for it is read with the note, in one run). False, nothing written, when it is no longer so."""
         runs = self._store.runs(s.id)
-        if not runs or any(r.live for r in runs) or not d.run_cut_by_quota(runs[-1]):
-            return False
         at = self._clock()
-        self._store.add_message(Message(s.id, at, d.QUOTA_NOTE, by=engine("sweep")))
-        self._act("tell", engine("sweep"), s.id, detail="reprise après le quota", at=at)
+        if not runs or any(r.live for r in runs) or not d.resumable(runs[-1], at):
+            return False
+        kind = d.cut(runs[-1])
+        self._store.add_message(Message(s.id, at, d.CUT_NOTES[kind], by=engine("sweep")))
+        self._act("tell", engine("sweep"), s.id, detail=f"reprise après {'le quota' if kind == 'quota' else 'la veille'}", at=at)
         return True
 
     # ------------------------------------------------------------------------------------------------------------------- reads
@@ -398,6 +399,7 @@ class Sessions:
                     update={
                         "models": [RunModelView.model_validate(m) for m in d.run_costs(r, served.get(r.id, ()), x.entry.model)],
                         "applied": f.applied,
+                        "cut": d.cut(r),
                     }
                 )
                 for r, f in zip(runs, shown, strict=True)
@@ -459,7 +461,7 @@ class Sessions:
                 return Ended(cursor=self._store.last_line())
             found = self._store.settled(after)
             cursor = found[-1][0] if found else after
-            found = [x for x in found if not d.run_cut_by_quota(x[1])]  # a run the quota cut is a wait, not an end (ADR 0094, D4)
+            found = [x for x in found if not d.cut(x[1])]  # a run the quota cut is a wait, not an end (ADR 0094, D4)
             named = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
         names = self._read(named)
         runs = [
@@ -1173,6 +1175,10 @@ class Sessions:
                 missing=json.dumps(list(lacking)) if lacking else "",
             )
             self._store.save_run(ended)
+            verdict = d.sleep_cut(ended, ev.slept_s, [x for x in self._store.runs(r.session) if x.n < ended.n])
+            if verdict:
+                ended = replace(ended, sleep_cut=True)
+                self._store.save_run(ended)
             given = json.loads(ended.servers) if ended.servers else None
             saw = tr.seen_servers(ev.trace, given)
             self._store.keep_run_servers(
@@ -1197,8 +1203,10 @@ class Sessions:
             detail = f"cumul en baisse : {ev.summary.cost} lu, {s.cost_base_usd} avant" if lower else ""
             if lacking:  # the messages stay delivered: waiting again, they would launch a run that fails at every pass
                 detail = d.missing_why(lacking)
-            cut = d.run_cut_by_quota(ended)
-            self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail="coupé par le quota : retenu" if cut else detail)
+            cut = d.cut(ended)
+            if verdict is False:
+                detail = f"coupé par la veille {d.SLEEP_CUTS + 1} fois de suite : échec"
+            self._act("settle", engine("sweep"), r.session, r.id, outcome=status, detail=d.CUT_SETTLED[cut] if cut else detail)
             if not cut:  # a run the quota cut tells its owner nothing: the session is held and the pass resumes it (ADR 0094, D4)
                 self._tell_owner(ended)
         if lacking and ev.alive:  # written first, as `stop` does: a pass in another process now reads the run as ended

@@ -597,6 +597,7 @@
       "for": "pour {name}",
       "waits": "attend {name}",
       "after": { "done": "{name} le lira à son prochain run.", "failed": "{name} l'apprendra à son prochain run." },
+      "resumed": { "sleep": "coupée par la veille, reprise", "quota": "coupée par le quota, reprise" },
       "quiet": "rien depuis 1 min",
       "doing": "Travaille…",
       "doingLine": "Travaille… · {line}",
