@@ -14,9 +14,9 @@ export const BOARD_TABS: readonly { id: BoardTab; label: MessageKey; hint: Messa
   { id: "journal", label: tk("board.tabs.journal"), hint: tk("board.tabs.journalHint") },
   { id: "clone", label: tk("board.tabs.clone"), hint: tk("board.tabs.cloneHint") },
 ];
-/** The views as the header's switch draws them, in the reader's language; the clone's only for a board that has a repository (`clone`). */
-export const boardTabs = ({ label }: Tongue, clone = false): { id: BoardTab; label: string; hint: string }[] =>
-  BOARD_TABS.filter((t) => clone || t.id !== "clone").map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint) }));
+/** The views as the header's switch draws them, in the reader's language; the clone's only for a board that has a repository (`clone`, which may carry the `alert` its tab shows as a dot). */
+export const boardTabs = ({ label }: Tongue, clone: boolean | { alert?: string } = false): { id: BoardTab; label: string; hint: string; alert?: string }[] =>
+  BOARD_TABS.filter((t) => clone || t.id !== "clone").map((t) => ({ id: t.id, label: label(t.label), hint: label(t.hint), ...(t.id === "clone" && typeof clone === "object" && clone.alert ? { alert: clone.alert } : {}) }));
 
 /** What the URL asks the page to show; an odd value is its cards, and so is the clone of a board that has none (`cloned`). */
 export function boardTab(query: RouteQuery, cloned = false): BoardTab {

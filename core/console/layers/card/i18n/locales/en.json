@@ -1248,6 +1248,7 @@
       "by": "by recipe {recipe} · job #{job} · {commit}"
     },
     "clone": {
+      "alert": "the clone needs a look",
       "title": "Clone",
       "local": "local clone on this host",
       "repository": "Repository",

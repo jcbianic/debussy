@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
-import { useCardClone } from "./useCardClone.ts";
+import { gateway, nuxt, mountComposable, tick, startEach } from "../../../../test/composable.ts";
+import { useCardClone, useCardCloneAlert } from "./useCardClone.ts";
 
 startEach(import.meta.url);
 
@@ -65,4 +65,43 @@ test("a mute first reading has nothing to keep and is not marked stale", async (
   await result.ready;
   assert.deepEqual([result.state.value, result.stale.value], ["mute", false]);
   await unmount();
+});
+
+const CLONE = "GET /api/cards/board/flux/clone";
+
+test("476:C4 the alert is said only when the clone asks for a look", async () => {
+  gateway.on(CLONE, tree("read"));
+  const calm = await mountComposable(() => useCardCloneAlert("flux"));
+  assert.equal(calm.result.value, "");
+  await calm.unmount();
+  nuxt.states.clear();
+  gateway.on(CLONE, tree("read", { alert: true }));
+  const warned = await mountComposable(() => useCardCloneAlert("flux"));
+  assert.equal(warned.result.value, "le clone demande un regard");
+  await warned.unmount();
+});
+
+test("476:C5 the alert reads the clone once, after the mount, and never again", async () => {
+  gateway.on(CLONE, tree("read"));
+  const { result, unmount } = await mountComposable(() => useCardCloneAlert("flux"));
+  assert.equal(gateway.to(CLONE).length, 1);
+  await tick(180_000);
+  assert.equal(gateway.to(CLONE).length, 1);
+  assert.equal(result.value, "");
+  await unmount();
+});
+
+test("a reading of the region on the default repository moves the dot, and spares the alert its own", async () => {
+  gateway.on(CLONE, tree("read", { alert: true }));
+  const both = await mountComposable(() => ({ clone: useCardClone(ref("flux"), ref("")), alert: useCardCloneAlert("flux") }));
+  await both.result.clone.ready;
+  assert.equal(both.result.alert.value, "le clone demande un regard");
+  gateway.on(CLONE, tree("read", { alert: false }));
+  await both.result.clone.refresh();
+  assert.equal(both.result.alert.value, "", "the region's reading puts the dot out");
+  await both.unmount();
+  const before = gateway.to(CLONE).length;
+  const later = await mountComposable(() => useCardCloneAlert("flux"));
+  assert.equal(gateway.to(CLONE).length, before, "mounted after a reading, it does not read");
+  await later.unmount();
 });

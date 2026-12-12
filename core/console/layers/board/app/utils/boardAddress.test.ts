@@ -77,3 +77,10 @@ test("476:C1 the clone tab comes last and only for a board that has a repository
   assert.deepEqual(four.map((t) => t.id), ["cards", "delivered", "journal", "clone"]);
   assert.deepEqual([four[3]!.label, four[3]!.hint], ["Clone", "les branches de son dépôt, sur cet hôte"]);
 });
+
+test("476:C4 only the Clone option carries the alert it is given", () => {
+  const tabs = boardTabs(FR_TONGUE, { alert: "le clone demande un regard" });
+  assert.deepEqual(tabs.filter((t) => t.alert).map((t) => [t.id, t.alert]), [["clone", "le clone demande un regard"]]);
+  assert.equal(boardTabs(FR_TONGUE, { alert: "" }).some((t) => t.alert), false);
+  assert.equal(boardTabs(FR_TONGUE, true).some((t) => t.alert), false);
+});

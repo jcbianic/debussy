@@ -35,7 +35,8 @@ const b = useBoard(id, search, agent);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);   // a board with no repository has no clone tab
 const tab = computed(() => boardTab(route.query, cloned.value));
-const tabs = computed(() => boardTabs(tongue.value, cloned.value));
+const cloneAlert = useCardCloneAlert(id);   // read once in the browser (the dot of the Clone tab), even when the clone is not shown
+const tabs = computed(() => boardTabs(tongue.value, cloned.value && { alert: cloneAlert.value }));
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
 // The release lens (T4) reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
