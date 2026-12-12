@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from debussy.card.views import CardsOnBoard
 from debussy.card.reading import Reading
+from debussy.card.views import CardsOnBoard
 
 
 class BoardReads:
