@@ -155,5 +155,5 @@ def test_search_reads_no_activity(world, monkeypatch):
     def trap(*a, **k):
         raise AssertionError("on_board must not be called")
 
-    monkeypatch.setattr(world.cards, "on_board", trap)
+    monkeypatch.setattr(world.cards.reads, "on_board", trap)
     assert titles(world.cards.search("evolution")) == ["Évolution"]
