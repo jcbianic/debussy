@@ -107,7 +107,8 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-focus] .card-panel__head h2 { display: none; }   /* the open tab of the bar says it */
 /* A note and a questionnaire keep a reading measure and are centred; the prototype, the walkthrough, the captures and the diff take the width. */
 .page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }
-.page[data-focus] .card-doc--md.md--page, .page[data-focus] .source[data-view="formatted"] { width: min(100%, 48rem); }   /* the column (66 signs of the reading face) and the sheet's paddings, in rem: the column's own measure is its `ch` */   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
+.page[data-focus] .card-doc--md.md--page { width: min(100%, 48rem); }
+.page[data-focus] .source[data-view="formatted"] { width: min(100%, 66.5rem); }   /* the column and the sheet's paddings, and the margin of the threads (card 462 T2): the column's own measure is its `ch` */   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
 @keyframes card-course-pop { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .page[data-focus] .card-split, .page[data-focus] .card-course-col[data-open] > .card-course { transition: none; animation: none; } }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

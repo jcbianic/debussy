@@ -2515,10 +2515,12 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   assert.equal(vue(), "framing");
   assert.equal(await focused(), true);
   // C9: the note keeps a reading measure (about 76 characters) and is centred in the panel.
+  // (card 462 T2: the sheet of a framing is wider than its column by the margin of the threads: the column, a paragraph, is what is measured, and the sheet is centred.)
   const text = page.locator(".card-doc--md, .source[data-view=formatted]").first();
-  const [t, p] = [await text.boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
+  const sheet = await text.boundingBox();
+  const [t, p] = [await text.locator("p").first().boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
   assert.ok(t.width > 400 && t.width < 900, `the measure is ${t.width}px`);
-  assert.ok(Math.abs((t.x - p.x) - (p.x + p.width - t.x - t.width)) < 4, "centred");
+  assert.ok(Math.abs((sheet.x - p.x) - (p.x + p.width - sheet.x - sheet.width)) < 4, "centred");
   // C6: « Revue » opens the review in a popover of the folded rail, the page staying in focus.
   await page.click("[data-test=card-bar-review]");
   await page.locator("[data-test=rail-peek]").waitFor({ state: "visible" });
@@ -7259,6 +7261,68 @@ label = "Le cadrage"
 [[states]]
 id = "framing"
 `;
+
+test("462 T2 an annotated passage carries a rule in the margin, one colour a state and no tint; the threads sit in the right margin without covering each other, and under their passage on a narrow sheet", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage annoté en marge", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, "# Cadrage\n\nUn para\n\n- un\n- deux\n- trois\n- quatre\n- cinq\n- six\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
+  // two threads on two neighbouring items: sent, so they are the deposit's
+  for (const [from, text] of [[7, "premier fil"], [8, "second fil"]]) {
+    await row(from).hover();
+    await row(from).locator("[data-test=source-talk]").click();
+    await page.fill("[data-test=source-composer] textarea", text);
+    await page.click("[data-test=review-form-add]");
+  }
+  await page.click(".page-head [data-test=review-finish]");
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.locator("[data-test=card-buffer-none]").waitFor();
+  await page.reload();
+  await hydrated();
+  // one of each other state, waiting: 👍, 👎 and a deletion
+  await row(5).locator("[data-test=proposal-conform]").click();
+  await row(6).locator("[data-test=proposal-adjust]").click();
+  await page.locator("[data-test=review-form-armed]").waitFor();
+  await page.press("[data-test=source-composer] textarea", "Escape");
+  await row(9).locator("[data-test=source-strike]").click();
+  await page.waitForFunction(() => document.querySelector('[data-view=formatted] [data-from="9"][data-strike]') && document.querySelector('[data-view=formatted] [data-from="6"][data-pending]'));
+  // C7: no row has a background; the rule of each state has its colour
+  const looks = await page.evaluate(() => [...document.querySelectorAll("[data-view=formatted] [data-test=source-row]")].map((r) => ({ from: r.dataset.from, bg: getComputedStyle(r).backgroundColor, image: getComputedStyle(r).backgroundImage, rule: getComputedStyle(r).borderLeftColor, width: getComputedStyle(r).borderLeftWidth })));
+  for (const l of looks) { assert.equal(l.bg, "rgba(0, 0, 0, 0)", `row ${l.from} has a fill`); assert.equal(l.image, "none", `row ${l.from} has a fill`); }
+  const rule = (from) => looks.find((l) => l.from === String(from));
+  assert.equal(new Set([7, 5, 6, 9].map((n) => rule(n).rule)).size, 4, JSON.stringify([7, 5, 6, 9].map(rule)));
+  assert.equal(rule(3).width, "0px", "a passage with nothing has no rule");
+  // C8: on a wide sheet each thread is right of the column, level with its passage, and the second under the first
+  const place = () => page.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
+    const insets = [...document.querySelectorAll("[data-view=formatted] .source__inset")];
+    const rows = ["7", "8"].map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"]`));
+    return { insets: insets.map(box), rows: rows.map(box), column: box(document.querySelector("[data-view=formatted] p")), position: insets.map((e) => getComputedStyle(e).position) };
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  const wide = await place();
+  assert.equal(wide.insets.length, 2);
+  assert.deepEqual(wide.position, ["absolute", "absolute"]);
+  assert.ok(wide.insets.every((n) => n.left >= wide.column.right - 1), `the threads are right of the column: ${JSON.stringify(wide)}`);
+  assert.ok(Math.abs(wide.insets[0].top - wide.rows[0].top) <= 8, `the first is level with its line: ${JSON.stringify(wide)}`);
+  assert.ok(wide.insets[0].bottom <= wide.insets[1].top, `the second does not cover the first: ${JSON.stringify(wide)}`);
+  // and on a narrow one each is a card under its line, on the column
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-view=formatted] .source__inset")).position === "static");
+  const narrow = await place();
+  narrow.insets.forEach((n, i) => {
+    assert.ok(n.top >= narrow.rows[i].bottom - 1, `thread ${i} is under its line: ${JSON.stringify(narrow)}`);
+    assert.ok(Math.abs(n.left - narrow.column.left) <= 2, `thread ${i} is aligned on the column: ${JSON.stringify(narrow)}`);
+    assert.ok(n.width <= narrow.column.width + 2, `thread ${i} is no wider than the column: ${JSON.stringify(narrow)}`);
+  });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
 
 test("a framing is commented in the Formatted view, blocks and a range, in one send; a block and the Source view point at the same line, whatever the line breaks", EACH, async () => {
   writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);

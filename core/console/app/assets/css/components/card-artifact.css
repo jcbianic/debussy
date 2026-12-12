@@ -153,11 +153,11 @@
 /* The Formatted view is a sheet to read, not a file in review: no frame, a quiet line for the head (the name in the interface's face), the same sheet as a
    note's page (`.card-doc--md.md--page`). Its right padding is the room of the ✓ ✗ 💬 of an item, which sit beside the column and take none of it. The Source and
    Changes views keep their frame. */
-.source[data-view="formatted"] { padding: 28px 96px 28px 28px; border: 0; border-radius: 0; background: var(--sk-float); }
+.source[data-view="formatted"] { container-type: inline-size; padding: 28px;  border: 0; border-radius: 0; background: var(--sk-float); }
 .source[data-view="formatted"] .source__head { gap: 2px 12px; padding: 0 0 20px; border: 0; border-radius: 0; background: none; font-size: 12px; }
 .source[data-view="formatted"] .source__name.mono { font-family: var(--sk-font-ui); font-weight: 500; }
 .source__table { overflow-x: auto; }
-.source__table--md { overflow: visible; font: 17px/1.68 var(--sk-font-read); }   /* the units' own margins carry the rhythm (a padding here would stop them merging); the measure of `ch` is the column's */
+.source__table--md { position: relative; margin-right: 68px; overflow: visible; font: 17px/1.68 var(--sk-font-read); }   /* the units' own margins carry the rhythm (a padding here would stop them merging); the measure of `ch` is the column's */
 .source__table--md .source__row { display: block; }
 .source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
 .source__cell { min-width: 0; }
@@ -182,9 +182,9 @@
 .source__table--changes .source__cell code { padding-left: 6px; }
 .source__row[data-kind="del"] .source__cell { opacity: .85; }
 .source__same { margin: 0; padding: 14px 16px; color: var(--sk-ink2); font-size: 13px; }
-.source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
-.source__row[data-pending] { background: color-mix(in oklab, var(--sk-warn) 9%, transparent); }   /* a passage that waits for the review's send: tinted, its number at the end */
-.source__row[data-pending][data-focus] { background: color-mix(in oklab, var(--sk-warn) 24%, transparent); box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__table--lines .source__row[data-noted] { box-shadow: inset 2px 0 0 var(--sk-warn); }
+.source__table--lines .source__row[data-pending] { background: color-mix(in oklab, var(--sk-warn) 9%, transparent); }   /* a passage that waits for the review's send: tinted, its number at the end */
+.source__table--lines .source__row[data-pending][data-focus] { background: color-mix(in oklab, var(--sk-warn) 24%, transparent); box-shadow: inset 2px 0 0 var(--sk-warn); }
 .source__row[data-pulse] { animation: source-pulse 1.2s ease-out 1; }
 @keyframes source-pulse { from { background: color-mix(in oklab, var(--sk-warn) 45%, transparent); } }
 .source__tag { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 8px; padding: 0 5px; border: 0; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-bg); font: 600 11px/1 var(--sk-font-ui); cursor: pointer; vertical-align: 1px; }
@@ -193,8 +193,8 @@
 .source__tag[data-kind="strike"] { background: var(--sk-strike); }
 .source__tally { margin-left: auto; color: var(--sk-ink2); font: 500 12px var(--sk-font-ui); }
 .source__row:is([data-proposal], [data-item]) { position: relative; }
-.source__row:is([data-proposal="conform"], [data-mark="conform"]) { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }
-.source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
+.source__table--lines .source__row:is([data-proposal="conform"], [data-mark="conform"]) { background: color-mix(in oklab, var(--sk-ok) 10%, transparent); }
+.source__table--lines .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
 .source__judge { display: inline-flex; gap: 4px; margin: 0 8px 0 24px; }   /* ✓ ✗ set back from the proposal's text */
 /* Formatted view: ✓ ✗ 💬 are a column of an item's row, at the end of its first line and outside its cell (a selection never takes them): their width, the « reprise » label of a `[Pn]` included, pushes the text aside, never over it. Hidden by opacity alone: `visibility` or `display` would take the buttons out of the Tab order. */
 .source__table--md .source__row[data-item], .source__table--md .source__row[data-proposal] { position: relative; }
@@ -309,16 +309,37 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 
 /* The words a pending item cites, highlighted in the text (CSS Custom Highlight API, `paint` in ArtifactSource): the passage itself is no longer tinted as a whole. */
 .source__row[data-pending][data-words]:not([data-focus]) { background: none; }
-::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); }
-::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); }
-::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); }
+::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-warn) 70%, transparent); text-underline-offset: .28em; }
+::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-ok) 70%, transparent); text-underline-offset: .28em; }
+::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-bad) 70%, transparent); text-underline-offset: .28em; }
 ::highlight(card-strike) { background-color: color-mix(in oklab, var(--sk-strike) 24%, transparent); text-decoration: line-through; text-decoration-color: var(--sk-strike); }
 
 /* A deletion proposed (a flag of the buffer, sent as a comment): the passage is struck through, magenta; the button of a line shows on hover like the « + ». */
-.source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
+.source__table--lines .source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
 .source__row[data-strike]:not([data-words]) .source__cell > :is(code, .md) { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
 .source__strike { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 8px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); vertical-align: middle; cursor: pointer; opacity: 0; user-select: none; }
 .source__row:is(:hover, :focus-within) .source__strike, .source__strike:focus-visible, .source__strike[aria-pressed="true"] { opacity: 1; }
 .source__strike[aria-pressed="true"] { border-color: var(--sk-strike); color: var(--sk-strike); }
 .source__strike:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 @media (hover: none) { .source__strike { opacity: .55; } }
+
+/* The Formatted view's annotation (card 462 T2): a passage annotated carries a rule in the sheet's left margin, its colour the state's, and no tint on the block
+   (only `data-range`, the selection's, keeps one). The rule is the row's own left border pulled back into the margin by as much (`margin-left`, `padding-left`):
+   no vertical padding or border, so the blocks' margins still merge, and the row stays unpositioned (the selection's button is placed against the root, not the row).
+   The cascade's order is the priority: sent, waiting, 👍, 👎, struck. `data-focus` thickens it. */
+.source__table--md .source__row:is([data-noted], [data-pending], [data-mark], [data-proposal], [data-strike]) { --trait: var(--sk-warn); margin-left: -17px; padding-left: 14px; border-left: 3px solid var(--trait); border-radius: 1px; }
+.source__table--md .source__row:is([data-proposal="conform"], [data-mark="conform"]) { --trait: var(--sk-ok); }
+.source__table--md .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { --trait: var(--sk-bad); }
+.source__table--md .source__row[data-strike] { --trait: var(--sk-strike); }
+.source__table--md .source__row[data-focus] { border-left-width: 5px; margin-left: -19px; }
+.source__table--md .source__row[data-pulse] { animation: none; }
+/* The threads (`.source__inset`) of the Formatted view are cards on the column, not bands: under the passage by default, in the margin from 940 px of sheet.
+   In the margin each is level with its passage, `trackCardMarginNotes` writes its `top` and pushes it under the one before; the CSS alone places it under
+   its line until then (its static position), so the server's render never moves text. A thread lights with its passage, and the passage with its thread. */
+.source__table--md > .source__inset { max-width: var(--sk-read-col); margin: 4px 0 1em; padding: 10px 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); transition: border-color .12s, box-shadow .12s; }
+.source__table--md > .source__row:hover + .source__inset, .source__table--md > .source__inset:hover { border-color: var(--sk-accent); box-shadow: 0 6px 18px -10px color-mix(in oklab, var(--sk-ink) 40%, transparent); }
+.source__table--md > .source__row:has(+ .source__inset:hover) { border-left-width: 5px; margin-left: -19px; }
+@container (min-width: 940px) {
+  .source__table--md { margin-right: -20px; }   /* the sheet's right padding goes to the margin: the notes take what the column leaves, 14rem at least */
+  .source__table--md > .source__inset { position: absolute; right: 0; left: calc(var(--sk-read-col) + 108px); min-width: 14rem; max-width: none; margin: 0; }
+}

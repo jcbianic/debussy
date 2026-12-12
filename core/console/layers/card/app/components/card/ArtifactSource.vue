@@ -310,6 +310,10 @@ watch(() => props.review?.target, async (target) => {
   document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
   pulsing.value = u.from;
 });
+/** The Formatted view's threads sit in the margin when the CSS says so: the util puts each level with its passage, one under the other. */
+let stopMargin = () => {};
+watch([root, () => props.formatted], ([el, formatted]) => { stopMargin(); stopMargin = el && formatted ? trackCardMarginNotes(el) : () => {}; }, { flush: "post", immediate: true });
+onBeforeUnmount(() => stopMargin());
 watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
 
