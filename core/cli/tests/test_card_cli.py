@@ -2052,6 +2052,36 @@ def test_card_pulls_lists_a_pull_group_with_its_cards(world, cli):
     assert cli("card", "pulls").exit_code == 2  # no board
 
 
+# Card 473, T3a: the state a pull request is taken up at.
+ENTERED = '[board]\nname = "P"\n[[types]]\nid = "work"\n[[states]]\nid = "framing"\n[[states]]\nid = "review"\n[[states]]\nid = "delivered"\nend = "success"\n'
+
+
+@pytest.mark.proves("473:C9")
+def test_card_arm_pull_state_creates_the_card_at_that_state_and_show_says_it_was_chosen(world, cli):
+    world.define("p", ENTERED)
+    world.on_pulls[PULL] = pull()
+    r = cli("card", "arm", "--board", "p", "--pull", "42", "--type", "work", "--state", "review")
+    assert r.exit_code == 0
+    shown = json.loads(cli("card", "show", "--id", "1", "--json").output)
+    assert shown["card"]["state"] == "review"
+
+
+@pytest.mark.proves("473:C10")
+@pytest.mark.parametrize("args", [["--pull", "42", "--state", "delivered"], ["--pull", "42", "--state", "nowhere"]])
+def test_card_arm_state_of_an_end_or_off_the_path_is_refused_and_lists_the_states_allowed(world, cli, args):
+    world.define("p", ENTERED)
+    world.on_pulls[PULL] = pull()
+    r = cli("card", "arm", "--board", "p", *args)
+    assert r.exit_code == 2 and "STATE" in r.output and "framing, review" in r.output
+
+
+@pytest.mark.proves("473:C10")
+def test_card_arm_state_goes_with_a_pull_only(world, cli):
+    world.define("p", ENTERED)
+    r = cli("card", "arm", "--board", "p", "--issue", "12", "--state", "review")
+    assert r.exit_code == 2 and "STATE" in r.output and "--pull" in r.output
+
+
 WALK = """
 [board]
 name = "Visite"
