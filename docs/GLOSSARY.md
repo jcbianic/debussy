@@ -803,6 +803,11 @@ A process launched on a card's work folder when the Director asks, for an artifa
 not itself an artifact (ADR 0097). French: *serveur*.
 _Avoid_: Dev server, preview
 
+**Merge a pull request** (from a card):
+The Director runs the board's merge recipe on one pull request of the card, and the forge's reading of it, not the command's exit code,
+says whether it is merged (ADR 0099, amendment of card 471). Not *merged* (an intake), *publish* nor *delivered*. French: *fusionner une PR*.
+_Avoid_: Land, ship, publish
+
 **Board template**:
 A board's file that names nothing of one instance, offered by a source: pulled, it becomes a board of the instance, the Director naming
 the repositories it leaves empty (ADR 0093). French: *template de board*.

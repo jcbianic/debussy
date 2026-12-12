@@ -34,6 +34,37 @@ main sur un type lié à une recette), `DIRTY` (l'arbre a des modifications non 
 
 **D6. `{ tested = true }`** (T4) : la condition se compte depuis l'entrée de la carte dans l'état.
 
+## Amendement de D2 (carte 471) : un `link` lancé par le Directeur, lien par lien
+
+Un type de forme `link` peut citer une recette : la commande qui **fusionne une PR**. Le Directeur la lance depuis l'onglet Changements
+d'une carte ou par `debussy card merge`, une PR à la fois ; aucun agent ne la lance.
+
+**Pourquoi cette exception à « ce qu'un agent peut faire, il le fait » se défend.** La fusion est irréversible, et la règle de fusion est
+celle de l'instance (squash, script maison) : elle ne se délègue pas à la session qui a écrit le code. La ligne que le core ajoute à la
+description du type (`prompts._typed`) dit au handler que la recette n'est pas la sienne, car il lit la commande et il a `gh`. Un droit
+ne fait pas frontière : c'est une consigne, comme pour `server`.
+
+**A1. L'établi, hors de tout dépôt.** La commande tourne dans l'établi de la carte (*bench*), qui existe aussi pour une carte à un atelier.
+`gh pr merge {url}` agit sur la forge par l'adresse et n'a besoin d'aucun arbre ; lancé dans un worktree, il échoue à son checkout local
+après avoir fusionné. La recette refuse donc `cwd` et `repository`. Un script maison se cite par son chemin absolu ou par le PATH.
+
+**A2. Quatre variables.** `{url}` (l'adresse de la PR), `{number}`, `{repository}` (`owner/name`) et `{card}`. Toute autre variable est
+refusée, `{out}` et `{port}` avec leur raison ; `ready` aussi (c'est le délai d'un serveur). Une recette n'a qu'un usage : citée par un
+`link`, elle n'est citée par aucune autre forme, et réciproquement ; le refus tombe là où le second la cite.
+
+**A3. Un délai fixe de 2 min, et le résultat est celui que dit la forge.** Pas de clé `timeout` (écartée plus haut). L'état de la PR est
+relu après la commande : fusionnée, c'est un succès quel que soit le code ; hors délai ou en échec et non fusionnée, c'est un échec ;
+code 0 et PR encore ouverte (fusion automatique programmée), c'est « non fusionnée ».
+
+**A4. Le handler n'est réveillé que sur une fusion réussie**, par un message qui porte des données et un pointeur, sans instruction
+(ADR 0017, A12). Un échec reste au journal de la carte et dans la console, pour ne pas griser le bouton d'un réessai.
+
+**Les gardes de la fusion** (carte 471, T2) : appelant Directeur ; carte vivante ; PR d'un dépôt du board ; type qui cite une recette ;
+aucun agent au travail sur la carte ; PR ni fusionnée ni fermée ; pas de fusion de cette PR déjà en cours.
+
+Ce que T1 livre : la grammaire (un board déclare la recette, `board show` refuse une recette mal formée) et la ligne du handler. Rien ne la
+lance encore.
+
 ## Options écartées
 
 - **Un parcours moqué** : il demande une gateway de fixtures ; le parcours réel moque déjà l'extérieur.
@@ -43,5 +74,5 @@ main sur un type lié à une recette), `DIRTY` (l'arbre a des modifications non 
 
 ## Les gardes
 
-- Les tests de la grammaire (`test_board_model.py`), du Chantier (`test_worksite_server.py`), de Card (`test_card_server.py`), de l'écran
+- Les tests de la grammaire (`test_board_model.py`, dont la recette d'un lien), du Chantier (`test_worksite_server.py`), de Card (`test_card_server.py`), de l'écran
   de confiance (`test_board_library.py`, `Screen.test.ts`) et de `board show` (`test_board_cli.py`).
