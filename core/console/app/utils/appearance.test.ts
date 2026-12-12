@@ -224,17 +224,24 @@ const TEXT = [
   ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
   ["ink", "docked"], ["ink2", "docked"], ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
   ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
+  ["ink", "float"], ["ink2", "float"], ["ink3", "float"],   // the sheet of a page to read (`md--page`) is drawn on the float
 ];
 const MARKS = [
   ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
   ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
+  ...["warn", "ok", "bad", "strike", "accent"].map((m) => [m, "float"]),   // an annotation's marks, on the sheet
 ];
 
 /** Asserts that every pair reads at `least` at least, in both modes of the palette; what is drawn on the accent reads on each colour
  *  of its fill, a gradient's too. */
 function assertReads(id: string, pairs: string[][], least: number) {
   for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
-    const token = (name: string) => tokens[`--sk-${name}`] ?? "";
+    // A token may be another's (`--sk-float: var(--sk-surface)`, or `var(--sk-lib-float, var(--sk-docked))`: the first that the palette gives).
+    const resolve = (value: string): string => {
+      const via = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(value.trim());
+      return via ? resolve(tokens[via[1]!] ?? via[2] ?? "") : value;
+    };
+    const token = (name: string) => resolve(tokens[`--sk-${name}`] ?? "");
     const fill = token("accent-fill") === "var(--sk-accent)" ? [token("accent")] : token("accent-fill").match(/#[0-9a-f]{6}/gi) ?? [];
     assert.ok(fill.length, `${id} (${mode}): the accent's fill has a colour`);
     const drawn = [...pairs.map(([fg = "", bg = ""]) => [fg, token(fg), bg, token(bg)]), ...fill.map((c) => ["on-accent", token("on-accent"), "accent-fill", c])];
