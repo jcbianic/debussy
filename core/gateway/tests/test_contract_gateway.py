@@ -32,6 +32,8 @@ FILL = {
 # (method, route as served with its query, body, status, part of the JSON: `{"code": ...}` for a refusal)
 CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/cards", None, 200, {"cards": [{"id": 1}]}),
+    ("GET", "/cards?board=idea&routine=x&all=true&limit=5", None, 200, {"cards": [], "total": 0}),  # 470:C8: the filter reaches the brick
+    ("GET", "/cards?routine=x", None, 422, {"code": "BOARD"}),  # a routine is a board's
     ("GET", "/cards/stats", None, 200, {"boards": [{"board": "idea", "running": 1}]}),
     ("GET", "/cards/search?q=un", None, 200, {"cards": [{"id": 1, "board": "idea"}]}),
     ("GET", "/cards/tuning?board=idea", None, 422, {"code": "NOT_TUNABLE"}),
@@ -349,6 +351,7 @@ def at_work(world, client):
 
 
 @pytest.mark.proves("437:C5")
+@pytest.mark.proves("470:C8")
 @pytest.mark.parametrize(("method", "template", "body", "status", "expected"), CASES, ids=[f"{c[0]} {c[1]}" for c in CASES])
 def test_every_route_keeps_its_contract(at_work, method, template, body, status, expected):
     got = at_work.request(

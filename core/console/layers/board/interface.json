@@ -1,4 +1,5 @@
 [
   "boardFilterQuery",
-  "boardPath"
+  "boardPath",
+  "boardRoutinesPath"
 ]

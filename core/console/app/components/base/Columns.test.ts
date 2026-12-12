@@ -463,3 +463,11 @@ test("475:C10 without search, every card of `owed` is drawn once, pinned or firs
   const titles = findAll("[data-test=board-card] .cardtile__title").map(text);
   assert.equal(new Set(titles).size, titles.length);
 });
+
+test("the mark slot reaches every tile with its card: the halo, the states, the strays", async () => {
+  const columns = withGroups({ todo: [{ parent: 40, here: 2, cards: [inState(40, "todo"), inState(42, "todo")] }] }, { todo: [placed(1, "todo")] });
+  const slots = { mark: ({ card }: { card: { id: number } }) => h("i", { "data-test": "mark" }, String(card.id)) };
+  const { findAll } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], strays: [placed(9, "ailleurs")] }), slots);
+  const tiles = findAll("[data-test=board-card]").filter((t) => !t.hasAttribute("data-meta"));
+  assert.deepEqual(tiles.map((t) => t.querySelector("[data-test=mark]")?.textContent), ["42", "1", "9"]);
+});

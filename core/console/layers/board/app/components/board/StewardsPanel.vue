@@ -3,13 +3,12 @@
 // stage steward (the archivist's included), with no tab, read from top to bottom: who it is, its status, what it has cost; « Maintenant », what the
 // keeper shown is doing; for a stage steward, « Relèves » (its sessions, the cards each had, BoardStewardReliefs); its keepers (a line each, for a task steward: a click filters its queue and picks who is talked to); its queue (at work,
 // to tell, handled with their outcome); its rule, folded. A switch turns the whole panel into the conversation with the keeper, and back: the
-// message being typed stays. Its menu ⋯ is in the header (relieve, suspend or resume, ask for a change of rule), each act confirmed over the panel. A routine opens it with no entry: BoardRoutines reduced to it,
-// with its actions, then the brief of its card. Presenter: the page reads and acts; the brick decides who is in charge, which card is next, when.
+// message being typed stays. Its menu ⋯ is in the header (relieve, suspend or resume, ask for a change of rule), each act confirmed over the panel. (A routine has its own panel,
+// BoardRoutinePanel.) Presenter: the page reads and acts; the brick decides who is in charge, which card is next, when.
 import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
-import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{
-  board: { id: string; name: string }; entry: BoardStewardState | undefined; routine: BoardRoutine | undefined; stateLabel: string; states: { id: string; label: string }[];
+  board: { id: string; name: string }; entry: BoardStewardState | undefined; stateLabel: string; states: { id: string; label: string }[];
   keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; live: { session: string; signature: string } | null;
   now: number; busy: boolean; failure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
 }>();
@@ -17,20 +16,18 @@ const open = defineModel<boolean>("open", { required: true });
 const view = defineModel<BoardStewardsView>("view", { required: true });
 const reason = defineModel<string>("reason", { required: true });
 const relievedKeeper = defineModel<string>("relievedKeeper", { required: true });
-defineEmits<{ choose: [name: string]; ask: []; run: [id: string]; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
+defineEmits<{ choose: [name: string]; ask: []; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
 
 const drafted = ref(false);   // a message is being written in the conversation, which stays mounted (hidden) behind the activity
 const { t } = useI18n();
 const tongue = useTongue();
 const m = computed(() => props.entry);
 const title = computed(() => {
-  if (props.routine) return props.routine.routine.label;
   if (!m.value) return "";
   if (m.value.kind === "task") return t("board.stewards.task");
   return m.value.archiving ? t("board.panel.archivistTitle", { state: props.stateLabel }) : t("board.panel.stageTitle", { state: props.stateLabel });
 });
 const context = computed(() => {
-  if (props.routine) return t("board.panel.routine", { board: props.board.name });
   if (!m.value) return "";
   return m.value.kind === "task" ? t("board.panel.taskContext", { board: props.board.name }) : t("board.panel.stageContext", { state: props.stateLabel });
 });
@@ -89,11 +86,6 @@ const views = computed(() => [
         <BoardStewardLine :board="board.id" :queue="queue" :keeper="keeper" :held="m.status === 'off'" :kind="m.kind" @unfilter="$emit('choose', keeper)" />
         <BoardStewardRule :entry="m" :state-label="stateLabel" :now="now" @ask="$emit('ask')" />
       </template>
-    </template>
-    <template v-else-if="routine" #body>
-      <BoardRoutines :board="board.id" :routines="[routine]" :now="now" :busy="busy" :failure="failure" @run="$emit('run', $event)" @switch="(id, on) => $emit('switch', id, on)" />
-      <h3 class="stewards-panel__label">{{ t('board.panel.routineBrief') }}</h3>
-      <pre class="stewards-panel__pre" data-test="stewards-brief">{{ routine.routine.brief }}</pre>
     </template>
     <template v-if="m && view !== 'talk'" #footer>
       <div class="stewards-panel__foot">

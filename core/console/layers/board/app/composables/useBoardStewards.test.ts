@@ -72,17 +72,6 @@ test("showing an entry opens the panel on its activity; closing it forgets the v
   await unmount();
 });
 
-test("a routine opens the same panel under its own key, which no entry carries", async () => {
-  gateway.on("GET /api/boards/flux/stewards", stewards);
-  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
-  await tick(0);
-  result.show("routine:hygiene");
-  assert.equal(result.open.value, true);
-  assert.equal(result.current.value, undefined);
-  assert.equal(result.routine.value, "hygiene");
-  await unmount();
-});
-
 test("choosing a keeper filters the queue and picks who is talked to; choosing it again lets the filter go", async () => {
   gateway.on("GET /api/boards/flux/stewards", two);
   gateway.on("GET /api/sessions/s2", session("s2"));

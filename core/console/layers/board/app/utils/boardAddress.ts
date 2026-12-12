@@ -63,3 +63,15 @@ export const boardAgentFilter = (current: string, clicked: string): string => (c
 /** The board's clone tab (the Card brick's region, read only), on its default repository unless `repository` is one of its ids. */
 export const boardClonePath = (board: string, repository = ""): string =>
   `${boardPath(board)}?view=clone${repository ? `&repository=${encodeURIComponent(repository)}` : ""}`;
+
+/** The board's page asking for its Routines section (`?rail=routines`), and the routine to ring in it (`&routine=`) when one is named. */
+export const boardRoutinesPath = (board: string, routine = ""): string => {
+  const q = new URLSearchParams({ rail: "routines", ...(routine ? { routine } : {}) });
+  return `${boardPath(board)}?${q}`;
+};
+
+/** The routine the URL asks the page to show (`?rail=routines&routine=`): its id, empty when only the section is asked; null for any other rail or none. */
+export function boardRoutineAsked(query: RouteQuery): string | null {
+  const first = (v: RouteQuery[string]) => (Array.isArray(v) ? v[0] : v);
+  return first(query.rail) === "routines" ? first(query.routine) ?? "" : null;
+}

@@ -5304,10 +5304,10 @@ test("460:C1 C2 C3 C4 C6 a zone on a prototype: Zone mode freezes the frame with
 // With E2E_SHOTS=<folder>, the page of the board is kept as a picture (the demo of the card): before its routine, then after.
 const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(process.env.E2E_SHOTS, `${name}.png`) });
 
-test("a board's routine opens its card by itself; the rail says where it is, runs it now, and switches it off", EACH, async () => {
+test("470:C1 470:C2 470:C3 470:C4 a board's routine opens its card by itself; its section of the rail says where it is, alerts when it is switched off, runs it now, opens its panel, its brief folded and its cards", EACH, async () => {
   await page.goto(`${BASE}/boards/${SELF}`);
   await page.locator("[data-test=board-new-card]").waitFor();
-  assert.equal(await page.locator("[data-test=board-veille-routines]").count(), 0);   // the board declares none: no section in the Veille
+  assert.equal(await page.locator("[data-test=board-page-routines]").count(), 0);   // the board declares none: no Routines section
   await shot("avant-sans-routine");
   // A board of the instance that declares one: the engine's pass registers the file, then opens the card of a routine that never ran.
   writeFileSync(join(instance, "boards", "hygiene.toml"),
@@ -5322,29 +5322,113 @@ test("a board's routine opens its card by itself; the rail says where it is, run
   assert.ok(held, "the pass did not open the card of the routine");
   await page.goto(`${BASE}/boards/hygiene`);
   const routine = page.locator("[data-test=board-routine-architecture]");
-  await page.locator("#page-rail").getByRole("button", { name: "Veille" }).first().waitFor();   // its section, in the rail, open or folded: the routines are in the Veille
-  if (!(await routine.isVisible())) await page.locator("#page-rail").getByRole("button", { name: "Veille" }).first().click();
-  await routine.waitFor();
+  const rail = page.locator("#page-rail");
+  const section = rail.locator("[data-test=board-page-routines]");
+  const tally = section.locator(".fold__head b.num");
+  await section.waitFor();
+  assert.equal(await rail.locator("[data-test=board-page-waiting] ~ [data-test=board-page-routines]").count(), 1);   // after « En attente »
+  assert.equal(await rail.locator("[data-test=board-stewards] [data-test=board-routines]").count(), 0);   // the Veille holds no routine
   assert.match(await routine.innerText(), /toutes les 30 min/);
   assert.match(await routine.locator("[data-test=board-routine-last]").innerText(), /Dernière carte : n° \d+/);
-  assert.match(await routine.locator("[data-test=board-routine-held]").innerText(), /Carte en cours|En attente/);   // its card is still at work: no second one
+  assert.match(await routine.locator("[data-test=board-routine-next]").innerText(), /travaille encore|Prochaine dans/);   // its card is still at work: no second one
+  assert.equal(await tally.count(), 0);   // what works or waits alerts nothing
   await shot("apres-routine-en-cours");
   await routine.locator("[data-test=board-routine-switch]").click();
   await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor();
+  await tally.waitFor();
+  assert.equal(await tally.innerText(), "1");   // switched off: one routine held, in the section's alert
   await shot("apres-routine-coupee");
+  // Folded into the gutter, the rail keeps the count on the section's icon.
+  const fold = page.locator("[data-test=aside-fold]");
+  await fold.click();
+  try {
+    await page.locator("[data-test=rail-gutter] button", { hasText: "1" }).waitFor();
+    assert.equal(await page.locator("[data-test=rail-gutter] .page__tally").innerText(), "1");
+  } finally {
+    await fold.click();
+  }
+  await routine.waitFor();
   await routine.locator("[data-test=board-routine-switch]", { hasText: "Réactiver" }).click();
   await routine.locator("[data-test=board-routine-held]", { hasText: "Coupée" }).waitFor({ state: "detached" });
+  await tally.waitFor({ state: "detached" });
+  // Its head opens its own panel: its label for a title, its brief.
+  await routine.locator("[data-test=board-routine-open]").click();
+  const panel = page.locator("[role=dialog]", { hasText: "Passer en revue l'architecture." });
+  await panel.waitFor();
+  assert.match(await panel.innerText(), /Hygiène d'architecture/);
+  // The brief is folded (a clamp of two lines), « Ses cartes » follows it in the first screen: the card the routine opened, a link to its page.
+  assert.equal(await panel.locator(".routine-brief.clamp[data-open]").count(), 0);
+  const cards = panel.locator("[data-test=routine-cards]");
+  await cards.locator("[data-test=routine-card]").first().waitFor();
+  assert.match(await cards.innerText(), /Ses cartes/);
+  assert.equal(await cards.locator("[data-test=routine-card]").count(), 1);
+  assert.equal(await cards.locator("[data-test=routine-card]").first().getAttribute("href"), `/cards/${held.card}`);
+  assert.equal(await cards.evaluate((el, h) => el.getBoundingClientRect().top < h, await page.evaluate(() => innerHeight)), true);   // visible without scrolling
+  await cards.locator("[data-test=routine-card]").first().click();
+  await page.waitForURL(new RegExp(`/cards/${held.card}$`));
+  await page.goBack();
+  await hydrated();
+  await routine.locator("[data-test=board-routine-open]").click();
+  await panel.waitFor();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
   // Its configuration says the same routine in the section Routines: its interval, the switch of this machine read only, and its link back to the board's page.
   await page.goto(`${BASE}/instance/boards/hygiene`);
   await hydrated();
   await page.click("[data-test=board-tile-routines]");
-  const section = page.locator("[data-test=board-settings-routines] [data-test=board-settings-routine-architecture]");
-  await section.waitFor();
-  assert.match(await section.locator("[data-key='routines.every']").innerText(), /30 min/);
-  assert.match(await section.locator("[data-test=board-routine-switch]").innerText(), /active/);
-  assert.equal(await section.locator("[data-test=board-routine-switch] button:not([data-test=board-setting-reveal])").count(), 0);   // read only: it is switched on the board's page
-  await section.locator("[data-test=board-routine-switch] [data-test=board-setting-machine]").click();
+  const setting = page.locator("[data-test=board-settings-routines] [data-test=board-settings-routine-architecture]");
+  await setting.waitFor();
+  assert.match(await setting.locator("[data-key='routines.every']").innerText(), /30 min/);
+  assert.match(await setting.locator("[data-test=board-routine-switch]").innerText(), /active/);
+  assert.equal(await setting.locator("[data-test=board-routine-switch] button:not([data-test=board-setting-reveal])").count(), 0);   // read only: it is switched on the board's page
+  await setting.locator("[data-test=board-routine-switch] [data-test=board-setting-machine]").click();
   await page.waitForURL(/\/boards\/hygiene$/);
+});
+
+test("470:C5 470:C6 a card born of a routine carries ↻ on its tile and its page; both lead to the Routines section, which opens, rings the routine and clears the address, the rail folded too", EACH, async () => {
+  writeFileSync(join(instance, "boards", "origine.toml"),
+    '[board]\nname = "Origine"\nicon = "wrench"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[types]]\nid = "tache"\nlabel = "Tâche"\n'
+    + '[[routines]]\nid = "veille"\nlabel = "Veille du dépôt"\nevery = "30m"\ntitle = "Veille du dépôt"\nbrief = "Regarder le dépôt."\n');
+  let held;
+  for (let i = 0; i < 100 && !held; i++) {
+    const got = await gateway("/boards/origine/routines");
+    if (got.ok) held = (await got.json()).routines?.find((r) => r.card);
+    if (!held) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(held, "the pass did not open the card of the routine");
+  const section = page.locator("#page-rail [data-test=board-page-routines]");
+  const ringed = page.locator("[data-test=board-routine-veille][data-chosen]");
+  // The tile carries the mark, its label in the tooltip; a click opens the section, rings the routine and leaves a plain address.
+  await page.goto(`${BASE}/boards/origine`);
+  const tile = page.locator("[data-test=board-card]", { hasText: `${held.card}` }).first();
+  const mark = tile.locator("[data-test=card-routine-mark]");
+  await mark.waitFor();
+  assert.equal(await mark.getAttribute("title"), "Née de la routine « Veille du dépôt »");
+  assert.equal(await mark.getAttribute("href"), "/boards/origine?rail=routines&routine=veille");
+  assert.equal(await ringed.count(), 0);
+  await mark.click();
+  await ringed.waitFor();
+  await page.waitForURL(`${BASE}/boards/origine`);   // the request left the address
+  // The rail folded: the same gesture shows the section in an overlay.
+  const fold = page.locator("[data-test=aside-fold]");
+  await fold.click();
+  try {
+    assert.equal(await ringed.isVisible(), false);   // folded, the section is not on the page
+    await mark.click();
+    await ringed.waitFor({ state: "visible" });   // an overlay shows it
+    await page.waitForURL(`${BASE}/boards/origine`);
+  } finally {
+    await fold.click();
+  }
+  // The card's own page says the routine's id, and leads to the same place, from another page: once the board is read.
+  await page.goto(`${BASE}/cards/${held.card}`);
+  const line = page.locator("[data-test=card-routine]");
+  await line.waitFor();
+  assert.match(await line.innerText(), /Née de la routine\s+veille/);
+  await line.locator("a").click();
+  await page.waitForURL(`${BASE}/boards/origine`);
+  await ringed.waitFor();
+  assert.equal(await section.count(), 1);
 });
 
 // A board whose steps ask what the Director demanded (`demandable`, ADR 0044): its verdict opens « Construction », which

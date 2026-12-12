@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
-import { ref } from "vue";
+import { h, ref } from "vue";
 import { QUOTA_RESET, tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
 import { inLanguage, tongueOf } from "../../../test/i18n.ts";
@@ -540,4 +540,21 @@ test("the range mark leaves the target marks as they were", async () => {
   const { findAll } = await mount(CardTile, props(placed({ word: "running", handler: "id-12", handler_name: "card-12", cost_usd: 3.2, missed: ["cost"] }, { out: 2 })));
   assert.equal(findAll("[data-miss]").length, 1);
   assert.equal(findAll("[data-out]").length, 1);
+});
+
+/** The page's mark, as it fills the slot: it is given the card. */
+const mark = { mark: ({ card }: { card: { id: number } }) => h("a", { "data-test": "mark", href: `#${card.id}` }, "↻") };
+const HANDLER = { id: "farrenc", name: "Farrenc", has_face: false, presence: "", state: "", to: "" };
+
+test("470:C5 the page's mark ends the agent's line; without an agent, the band; folded, the signals; no mark, nothing", async () => {
+  const withAgent = await mount(CardTile, props(placed(), { faces: { handler: HANDLER, others: [], more: [] } }), mark);
+  assert.equal(withAgent.find("[data-test=board-card] [data-test=mark]")!.parentElement!.classList.contains("cardtile__faces"), true);
+  assert.equal(withAgent.find("[data-test=mark]")!.previousElementSibling!.getAttribute("data-test"), "board-card-agent");
+  assert.equal(withAgent.find("[data-test=mark]")!.getAttribute("href"), "#12");   // given the card
+  const bare = await mount(CardTile, props(placed()), mark);
+  assert.equal(bare.find("[data-test=mark]")!.parentElement!.getAttribute("data-test"), "board-card-band");
+  const folded = await mount(CardTile, props(placed(), { folded: true }), mark);
+  assert.equal(folded.find("[data-test=mark]")!.parentElement!.getAttribute("data-test"), "board-card-signals");
+  const none = await mount(CardTile, props(placed(), { faces: { handler: HANDLER, others: [], more: [] } }));
+  assert.equal(none.find("[data-test=mark]"), null);
 });

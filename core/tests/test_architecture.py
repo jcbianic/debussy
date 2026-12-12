@@ -851,7 +851,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_changes_gateway.py": 62,
     "gateway/tests/test_cli_gateway.py": 222,
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 371,
+    "gateway/tests/test_contract_gateway.py": 374,  # card 470 (T1): the cases of the listing's filter `routine`
     "gateway/tests/test_director_gateway.py": 452,
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 655,

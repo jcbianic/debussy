@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery, boardClonePath } from "./boardAddress.ts";
+import { boardTabs, boardAgent, boardAgentQuery, boardAgentFilter, boardTab, boardTabQuery, boardSearch, boardSearchQuery, boardStatePath, boardFilterQuery, boardClonePath, boardRoutinesPath, boardRoutineAsked } from "./boardAddress.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -83,4 +83,15 @@ test("476:C4 only the Clone option carries the alert it is given", () => {
   assert.deepEqual(tabs.filter((t) => t.alert).map((t) => [t.id, t.alert]), [["clone", "le clone demande un regard"]]);
   assert.equal(boardTabs(FR_TONGUE, { alert: "" }).some((t) => t.alert), false);
   assert.equal(boardTabs(FR_TONGUE, true).some((t) => t.alert), false);
+});
+
+test("470:C6 boardRoutinesPath names the section and the routine; boardRoutineAsked reads them back, nothing for another rail", () => {
+  assert.equal(boardRoutinesPath("flux"), "/boards/flux?rail=routines");
+  assert.equal(boardRoutinesPath("flux", "veille"), "/boards/flux?rail=routines&routine=veille");
+  assert.equal(boardRoutinesPath("le flux", "a b"), "/boards/le%20flux?rail=routines&routine=a+b");
+  assert.equal(boardRoutineAsked({ rail: "routines", routine: "veille" }), "veille");
+  assert.equal(boardRoutineAsked({ rail: "routines" }), "");
+  assert.equal(boardRoutineAsked({ rail: ["routines", "x"], routine: ["veille"] }), "veille");
+  assert.equal(boardRoutineAsked({ rail: "stewards", routine: "veille" }), null);
+  assert.equal(boardRoutineAsked({}), null);
 });

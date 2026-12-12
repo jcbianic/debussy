@@ -281,12 +281,26 @@
 .segmented.board-new-card__types button { flex: 1 1 5.5rem; border-left: 0; }
 
 /* BoardRoutines: a board's routines in its rail, one block each: its name and interval, what holds it back, its last card, its buttons. */
-.board-routines { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
-.board-routine { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--sk-line); }
-.board-routine:last-child { padding-bottom: 0; border-bottom: 0; }
-.board-routine__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; }
+.board-routines { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.board-routine { display: flex; flex-direction: column; border: 1px solid var(--sk-line2); border-radius: 12px; background: var(--sk-raised); transition: border-color .14s; }
+.board-routine[data-chosen] { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in oklab, var(--sk-accent) 35%, transparent); }
+.board-routine:has(.board-routine__open:hover) { border-color: var(--sk-accent); }
+.board-routine[data-held="off"], .board-routine[data-held="quota"], .board-routine[data-held="places"] { border-color: color-mix(in oklab, var(--sk-warn) 55%, transparent); }
+.board-routine__open { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 8px 4px 10px; border: 0; border-radius: 12px 12px 0 0; background: none; text-align: left; cursor: pointer; }
+.board-routine__open b { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.board-routine__open:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.board-routine__open > .icon-s { color: var(--sk-ink3); }
+.board-routine[data-held="off"] .board-routine__open b { color: var(--sk-ink2); text-decoration: line-through; }
+.board-routine__dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sk-ink3); }
+.board-routine__dot[data-s="running"] { background: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-accent) 30%, transparent); }
+.board-routine__dot[data-s="waiting"] { border: 1.5px solid var(--sk-ink3); background: transparent; }
+.board-routine__dot[data-s="warn"] { background: var(--sk-warn); box-shadow: 0 0 0 3px color-mix(in oklab, var(--sk-warn) 25%, transparent); }
+.board-routine__body { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 8px 26px; }
+.board-routine__state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; color: var(--sk-ink); }
+.board-routine__why { color: var(--sk-ink2); font-size: 12px; }
 .board-routine small { color: var(--sk-ink2); font-size: 12px; }
-.board-routine[data-held="off"] .board-routine__head b { color: var(--sk-ink2); text-decoration: line-through; }
+.stewards-panel .board-routine { border: 0; background: none; }
+.stewards-panel .board-routine__body { padding: 0; }
 .board-routine__actions { display: inline-flex; gap: 12px; margin-top: 4px; }
 .board-routine__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-routine__actions button:disabled { opacity: .5; cursor: default; }
@@ -796,6 +810,18 @@ span.board-reveal { color: var(--sk-ink3); }
 .stage-mark[data-status="off"] { border-style: dashed; }
 .stewards-panel__label { margin: 12px 0 4px; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .stewards-panel__pre { margin: 0; padding: 12px; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 12.5px/1.55 var(--sk-font-mono); white-space: pre-wrap; }
+/* The brief of a routine, folded to two lines; its cards follow, the list in the panel's first screen. */
+.routine-brief .clamp__box { max-height: 3.1em; }
+.routine-brief .stewards-panel__pre { margin-top: 0; }
+.routine-cards__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: 12px; overflow: hidden; background: var(--sk-raised); }
+.routine-cards__list li + li { border-top: 1px solid var(--sk-line); }
+.routine-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; padding: 9px 12px; color: var(--sk-ink); text-decoration: none; }
+.routine-card:hover, .routine-card:focus-visible { background: color-mix(in oklab, var(--sk-ink) 6%, transparent); }
+.routine-card:hover .routine-card__title { text-decoration: underline; text-underline-offset: 3px; }
+.routine-card__n, .routine-card__at { color: var(--sk-ink3); font-size: 12px; }
+.routine-card__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-card__state { grid-column: 2 / -1; color: var(--sk-ink2); font-size: 12px; }
+.routine-cards__none { margin: 0; padding: 14px; border: 1px dashed var(--sk-line2); border-radius: 12px; color: var(--sk-ink2); font-size: 12.5px; }
 
 .board-quality { margin: 0 0 12px; }
 .board-quality__head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; }

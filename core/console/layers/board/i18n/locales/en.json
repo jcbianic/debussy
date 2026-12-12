@@ -256,7 +256,11 @@
       },
       "every": "every {every}",
       "asks": "Asks: {asks}",
-      "next": "next {until}",
+      "next": "Next {until}",
+      "running": "Its card {card} is still at work",
+      "blocked": "{n} routine held | {n} routines held",
+      "open": "Open the routine “{label}”",
+      "mark": "Born of the routine “{label}”",
       "ready": "ready: opens at the next pass",
       "asksQuota": "quota “{quota}” at worst",
       "asksPlaces": "{n} free place | {n} free places",
@@ -265,7 +269,12 @@
       "never": "No card opened yet.",
       "run": "Run now",
       "switchOff": "Switch off",
-      "switchOn": "Switch back on"
+      "switchOn": "Switch back on",
+      "cards": "Its cards",
+      "cardsCount": "{shown} of {total}",
+      "cardsNone": "No card yet: the routine has not run.",
+      "cardsList": "Cards the routine opened",
+      "cardsFailure": "Its cards could not be read."
     },
     "stays": {
       "crumb": "Stays by state",
@@ -370,6 +379,7 @@
       "openCards": "{n} open card(s)",
       "searchTitle": "Search a card",
       "waiting": "Waiting",
+      "routines": "Routines",
       "stats": "Stats",
       "quality": "Quality",
       "journal": "Journal",
@@ -801,8 +811,7 @@
       "unsaid": "{n} card stopped, not reported yet | {n} cards stopped, not reported yet",
       "states": "Watched states",
       "openPanel": "Open {name}'s panel",
-      "none": "No watched state out of {total}.",
-      "routines": "Routines"
+      "none": "No watched state out of {total}."
     },
     "now": {
       "offSince": "Suspended since {at}, on this machine",

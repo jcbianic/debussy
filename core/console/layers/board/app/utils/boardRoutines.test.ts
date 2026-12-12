@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRoutine } from "./boardRoutines.ts";
-import { boardEveryText, boardUntilText, boardRoutineNext, boardRoutineAsks, boardRoutineHeld, boardRoutineTone } from "./boardRoutines.ts";
+import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone, boardRoutineCardState, boardRoutineCardsCount, boardRoutineLabel } from "./boardRoutines.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -25,10 +25,22 @@ test("the time until an instant is said to the minute, and an instant gone is th
   assert.equal(until(""), "à la prochaine passe");
 });
 
-test("a routine says when its next card is due, or what holds it back, in the brick's words", () => {
-  assert.equal(boardRoutineNext(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT, FR_TONGUE), "prochaine dans 12 min");
-  assert.equal(boardRoutineNext(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, FR_TONGUE), "le quota dépasse « ok »");
-  assert.equal(boardRoutineNext(routine(), AT, FR_TONGUE), "prête : s'ouvre à la prochaine passe");
+test("470:C2 boardRoutinesBlocked counts off, quota and places, never paused, waiting, running nor nonempty", () => {
+  const held = (h: BoardRoutine["held"]) => routine({ held: h });
+  assert.equal(boardRoutinesBlocked((["off", "quota", "places"] as const).map(held)), 3);
+  assert.equal(boardRoutinesBlocked((["paused", "waiting", "running", "nonempty", ""] as const).map(held)), 0);
+  assert.equal(boardRoutinesBlocked([held("off"), held("paused"), held("waiting"), held("quota")]), 2);
+  assert.equal(boardRoutinesBlocked([]), 0);
+});
+
+test("470:C3 a routine's line says its next pass, its card still at work, what an empty board waits for, or its pill and why", () => {
+  const line = (more: Partial<BoardRoutine>) => boardRoutineLine(routine(more), AT, FR_TONGUE);
+  assert.deepEqual(line({ held: "waiting", next_at: "2026-11-10T12:05:00Z" }), { kind: "next", text: "Prochaine dans 2 h 05" });
+  assert.deepEqual(line({ held: "running", card: 468 }), { kind: "running", card: 468 });
+  assert.deepEqual(line({ held: "nonempty", why: "le board compte 1 carte ni finie ni archivée" }), { kind: "empty", text: "le board compte 1 carte ni finie ni archivée" });
+  assert.deepEqual(line({ held: "quota", why: "le quota dépasse « ok »" }), { kind: "held", pill: "Retenue par le quota", tone: "warn", text: "le quota dépasse « ok »" });
+  assert.deepEqual(line({ held: "paused", why: "board en pause" }), { kind: "held", pill: "En pause", tone: "warn", text: "board en pause" });
+  assert.deepEqual(line({}), { kind: "ready", text: "prête : s'ouvre à la prochaine passe" });
 });
 
 test("what a routine asks is read from its declaration, empty when it asks nothing", () => {
@@ -43,4 +55,32 @@ test("a board that is not empty holds a routine in a word, and only what works o
   assert.equal(boardRoutineHeld("nonempty", FR_TONGUE), "Board non vide");
   const tones = ["waiting", "running", "nonempty", "off", "paused", "quota", "places"].map((h) => boardRoutineTone(h));
   assert.deepEqual(tones, [undefined, undefined, undefined, "warn", "warn", "warn", "warn"]);
+});
+
+const st = (id: string, label: string, end = "") => ({ id, label, end }) as never;
+const STATES = [st("todo", "À faire"), st("doing", "En cours de travail"), st("done", "Livrée", "success"), st("closed", "Fermée", "failure")];
+const opened = (state: string, archived_at: string | null = null) => ({ id: 51, title: "T", state, archived_at, created_at: "2026-11-19T04:12:00Z" }) as never;
+const word = (w: string) => ({ word: w }) as never;
+
+test("470:C4 a card of a routine reads its state as its board words it, and what it does while it lives", () => {
+  const say = (state: string, w: string, archived: string | null = null) => boardRoutineCardState(opened(state, archived), word(w), STATES, FR_TONGUE);
+  assert.equal(say("doing", "running"), "En cours de travail · En cours");
+  assert.equal(say("doing", "awaits"), "En cours de travail · Verdict attendu");
+  assert.equal(say("done", "done"), "Livrée");
+  assert.equal(say("closed", "done"), "Fermée");
+  assert.equal(say("todo", "idle", "2026-11-20T00:00:00Z"), "À faire");   // archived: its state alone
+  assert.equal(boardRoutineCardState(opened("gone"), undefined, STATES, FR_TONGUE), "gone");   // a state the board no longer knows: its id
+});
+
+test("470:C4 the count says « 10 sur 47 » only when the page is cut", () => {
+  assert.equal(boardRoutineCardsCount(10, 47, FR_TONGUE), "10 sur 47");
+  assert.equal(boardRoutineCardsCount(5, 5, FR_TONGUE), "5");
+  assert.equal(boardRoutineCardsCount(0, 0, FR_TONGUE), "0");
+});
+
+test("470:C5 boardRoutineLabel: its label, its id when the file no longer declares it", () => {
+  const routines = [routine({}, { id: "hygiene", label: "Hygiène d'architecture" })];
+  assert.equal(boardRoutineLabel(routines, "hygiene"), "Hygiène d'architecture");
+  assert.equal(boardRoutineLabel(routines, "retiree"), "retiree");
+  assert.equal(boardRoutineLabel([], "retiree"), "retiree");
 });
