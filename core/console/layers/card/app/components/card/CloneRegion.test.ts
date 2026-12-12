@@ -36,7 +36,7 @@ test("476:C1 the region draws the clone's head line: its path, when it was read,
 
 test("476:C2 the repository is read from the address, and the selector changes it and keeps the view and the search", async () => {
   nuxt.route.query = { view: "clone", repository: "api", q: "work" };
-  gateway.on("GET /api/cards/board/flux/clone", (call) => tree({ repository: call.query?.repository ?? "app", path: `/w/${call.query?.repository ?? "app"}` }));
+  gateway.on("GET /api/cards/board/flux/clone", (call: { query?: Record<string, unknown> }) => tree({ repository: call.query?.repository ?? "app", path: `/w/${call.query?.repository ?? "app"}` }));
   const { find, unmount } = await mount(Page, { board: "flux" });
   await settle();
   assert.equal(gateway.to("GET /api/cards/board/flux/clone")[0]!.query?.repository, "api");
