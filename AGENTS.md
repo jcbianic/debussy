@@ -243,7 +243,7 @@ says why for each entry, and only shrinks.
    A working branch only ever rebases on `next`, never merges it: a merge tangles its history and the review's diff.
 4. Before merging, rebase on the latest `next` once more and run the fast track on that tree, `cd core && uv run debussy test --fast`:
    two pull requests that each pass alone can fail together. A green fast track is all a squash-merge needs.
-   The pull request's `fast` check (`.github/workflows/ci.yml`) runs that track on the rebased tree, and `next` requires it green on a
+   The pull request's `fast` check (`.github/workflows/ci.yml`) judges two lanes (`debussy test --fast --lane python|console`, one runner each) of that track on the rebased tree, green only when both are, and `next` requires it green on a
    branch that is up to date (`.github/rulesets/`).
 5. Squash-merge it; the commit's subject is the pull request's title.
 6. A branch stacked on the one just merged is rebased onto `next`, `git rebase --onto origin/next <old base>`.
@@ -256,7 +256,7 @@ cd core && uv run debussy test
 
 It runs Debussy's own steps in order and stops at the first failure (`default_steps`, `core/cli/debussy_cli/checkout.py`): ruff,
 lint-imports, mypy and pytest in `core/`, then the console's lint, tests, typecheck and e2e in `core/console/`. Run one alone while you
-work. `uv run debussy test --fast` is the fast track, under a minute: no `@pytest.mark.slow` test, no coverage floor, no typecheck nor
+work. `uv run debussy test --fast` is the fast track, under a minute: no `@pytest.mark.slow` test, no coverage floor, no
 e2e. From a checkout it runs on a temporary runtime of its own and measures nothing.
 
 - A test that waits on real time (a timeout, a kill, a whole pytest run) is marked `@pytest.mark.slow`.

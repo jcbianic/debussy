@@ -27,9 +27,9 @@
                      measure as it is, and a failing report step is said and fails nothing. Each step is timed (a light one here, a heavy one from its job's start
                      to its end, the wait in line left out) and the durations go to the measure beside the report's numbers.
                      `--fast` runs the fast track, Debussy's own under a minute: pytest without its slow tests (`-m 'not slow'`) nor its
-                     coverage floor, no console types, no end-to-end run, and a light report without coverage nor console complexity,
+                     coverage floor, the console's typecheck, no end-to-end run, and a light report without coverage nor console complexity,
                      the tests it counts leaving out the slow ones and the e2e; it measures all the same; a board's own steps have no fast
-                     track, `--fast` runs them all and says so.
+                     track, `--fast` runs them all and says so. `--lane python|console` runs one lane of the track (the CI's: one runner each) and measures nothing.
                      Run from a checkout of Debussy for no instance (not by an installed one, nor by the checkout an instance runs,
                      `init --dev`), it runs Debussy's own steps, never a board's, on a runtime of its own (a temporary one, removed at the
                      end): no instance's ledger is opened nor migrated and no job is written in one. Nothing is measured, said on stderr,
@@ -97,45 +97,48 @@ class Step:
     report: Path | None = None  # the file this step writes, a report of named numbers for the measure (ADR 0072); its failure fails nothing
 
 
-def default_steps(root: Path, fast: bool = False) -> list[Step]:
-    """Debussy's own steps in the checkout `root`: what to pass before pushing. Heavy: mypy, pytest (on every core), the console's types and
+LANES = ("python", "console")  # the two parts of a track, run by two runners on the CI (`debussy test --lane`); `report` belongs to neither
+
+
+def default_steps(root: Path, fast: bool = False, lane: str | None = None) -> list[Step]:
+    """Debussy's own steps in the checkout `root`: what to pass before pushing. Heavy: mypy, pytest (on every core), the console's typecheck and
     its end-to-end run (the one that opens Chromium); light: the rest, each a single quick process. The last, `report`, writes the report of
     named numbers the measure keeps (coverage, complexity, debts: `core/tools/report.py`), after the tests it reads. The fast track (`fast`)
-    keeps the checks under a minute: pytest without the tests marked slow nor the coverage floor, then a light `report --fast` (tests,
-    Python complexity, debts: no coverage, no console complexity, no e2e)."""
+    is the full one without the e2e: pytest without the tests marked slow nor the coverage floor, then a light `report --fast` (tests,
+    Python complexity, debts: no coverage, no console complexity). A lane (`python`: ruff to pytest; `console`: the gateway's types to the
+    typecheck, then the e2e when not `fast`) is one part of the track, without the report, which reads both: the CI runs one per runner."""
     core, console = root / "core", root / "core" / "console"
     first = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
     pytest = ("-m", "not slow", "--junitxml=.venv/junit-pytest.xml") if fast else ("--cov", "--junitxml=.venv/junit-pytest.xml")
-    steps = [
-        *first,
+    python = [
         Step("ruff", ("uv", "run", "ruff", "check"), core),
         Step("format", ("uv", "run", "ruff", "format", "--check"), core),
         Step("imports", ("uv", "run", "lint-imports"), core),
         Step("mypy", ("uv", "run", "mypy"), core, True),
         Step("pytest", ("uv", "run", "pytest", "-n", "auto", *pytest), core, True),
+    ]
+    node = [
         Step("types", ("pnpm", "gen:gateway"), console),  # the gateway's types, which the console's tests import
         Step("lint", ("pnpm", "lint"), console),
         Step("test", ("pnpm", "test"), console),
-    ]
-    if fast:  # the report is light: no coverage, no ESLint, and it reads the JUnit files of pytest and the console only
-        return [
-            *steps,
-            Step("report", ("uv", "run", "python", "tools/report.py", "--fast", REPORT_FILE), core, False, core / REPORT_FILE),
-        ]
-    return [
-        *steps,
         Step("typecheck", ("pnpm", "typecheck"), console, True),
-        Step("e2e", ("pnpm", "e2e"), console, True),
-        Step("report", ("uv", "run", "python", "tools/report.py", REPORT_FILE), core, True, core / REPORT_FILE),
+        *([] if fast else [Step("e2e", ("pnpm", "e2e"), console, True)]),
     ]
+    if lane is not None:
+        return [*first, *(python if lane == "python" else node)]
+    if fast:  # the report is light: no coverage, no ESLint, and it reads the JUnit files of pytest and the console only
+        report = Step("report", ("uv", "run", "python", "tools/report.py", "--fast", REPORT_FILE), core, False, core / REPORT_FILE)
+    else:
+        report = Step("report", ("uv", "run", "python", "tools/report.py", REPORT_FILE), core, True, core / REPORT_FILE)
+    return [*first, *python, *node, report]
 
 
-def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False) -> list[Step] | None:
+def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False, lane: str | None = None) -> list[Step] | None:
     """The steps to run in the repository at `root`: those the board declares (every one: a board's steps have no fast track), else Debussy's
-    own when `root` is a checkout of Debussy (its fast track when `fast`), else None: nothing says what to run."""
+    own when `root` is a checkout of Debussy (its fast track when `fast`, one lane of it when `lane`), else None: nothing says what to run."""
     if declared:
         return [Step(x.id, tuple(x.argv), root / x.cwd, x.heavy, root / x.cwd / x.report if x.report else None) for x in declared]
-    return default_steps(root, fast) if (root / "core" / "cli" / "debussy_cli").is_dir() else None
+    return default_steps(root, fast, lane) if (root / "core" / "cli" / "debussy_cli").is_dir() else None
 
 
 def repository(s: Site) -> Path | None:
@@ -243,8 +246,14 @@ def run_tests(
     list_steps: Annotated[bool, typer.Option("--list", help="Say what would run, light or heavy, and run nothing.")] = False,
     fast: Annotated[
         bool,
-        typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage, console types nor e2e; it measures."),
+        typer.Option("--fast", help="Debussy's fast track, under a minute: no slow test, coverage nor e2e; it measures."),
     ] = False,
+    lane: Annotated[
+        str | None,
+        typer.Option(
+            "--lane", help="Only one lane of the track, `python` or `console` (what the CI runs, one per runner); it measures nothing."
+        ),
+    ] = None,
     detach: Annotated[
         bool, typer.Option(help="Queue one job for the whole suite, print its id and leave (`debussy run wait --id N`).")
     ] = False,
@@ -254,11 +263,11 @@ def run_tests(
 ) -> None:
     """Run the steps to pass before pushing, in this repository's tree: the board's (`[\\[test]]`), else Debussy's own. A light step runs
     here, a heavy one goes through the queue; the first failure stops the rest (exit 1). `--list` says what would run. `--fast`, Debussy's
-    fast track: the checks under a minute, the full suite left for later; it measures, without coverage. For a long suite (a tool call has a time
+    fast track: the checks under a minute, the full suite left for later; it measures, without coverage. `--lane python|console`: one lane of the track (the CI's), nothing measured. For a long suite (a tool call has a time
     limit) `--detach`, then `debussy run wait --id N`. Any other heavy command: `debussy run -- <command>`."""
     settings = wiring.settings()
     if kernel_settings.checkout() is None or settings.instance is not None:  # installed, or the checkout an instance runs (`init --dev`)
-        _suite(settings, board, list_steps, fast, detach, timeout, isolated=False)
+        _suite(settings, board, list_steps, fast, lane, detach, timeout, isolated=False)
         return
     if detach:
         raise invalid(
@@ -267,21 +276,25 @@ def run_tests(
         )
     runtime = tempfile.mkdtemp("debussy-test-")  # a runtime of its own: the instance's ledger is never opened (ADR 0075)
     try:
-        _suite(replace(settings, runtime=Path(runtime)), "", list_steps, fast, False, timeout, isolated=True)
+        _suite(replace(settings, runtime=Path(runtime)), "", list_steps, fast, lane, False, timeout, isolated=True)
     finally:
         shutil.rmtree(runtime, ignore_errors=True)
 
 
-def _suite(settings, board: str, list_steps: bool, fast: bool, detach: bool, timeout: int | None, *, isolated: bool) -> None:  # type: ignore[no-untyped-def]
+def _suite(  # type: ignore[no-untyped-def]
+    settings, board: str, list_steps: bool, fast: bool, lane: str | None, detach: bool, timeout: int | None, *, isolated: bool
+) -> None:
     """`run_tests` on `settings`. Isolated (run from a checkout), the steps are Debussy's own, the caller the Director, nothing measured."""
     s = Site.of(settings)
     d = wiring.debussy(settings if isolated else None)
     who = DIRECTOR if isolated else caller_of(d)
+    if lane is not None and lane not in LANES:
+        raise invalid("LANE", f"couloir inconnu {lane!r} : {', '.join(LANES)}")
     if not board and who.kind == "session":
         board = _board_of(d, who.ref)
     root = repository(s)
     declared = d.boards.test_steps(board) if board else []
-    steps = steps_for(declared, root, fast) if root else None
+    steps = steps_for(declared, root, fast, lane) if root else None
     if steps is None:
         typer.echo(
             f"TEST: this board declares no test step (boards/{board}.toml, [[test]]), and this is not Debussy's checkout"
@@ -290,6 +303,8 @@ def _suite(settings, board: str, list_steps: bool, fast: bool, detach: bool, tim
             err=True,
         )
         raise typer.Exit(1)
+    if lane is not None and declared:
+        raise invalid("LANE", f"le board {board} déclare ses étapes (boards/{board}.toml, [[test]]) : un board n'a pas de couloirs")
     if fast and declared:
         typer.echo(
             f"TEST: board {board} declares its own steps (boards/{board}.toml, [[test]]), with no fast track: every one runs", err=True
@@ -303,7 +318,7 @@ def _suite(settings, board: str, list_steps: bool, fast: bool, detach: bool, tim
         if not queued:
             raise invalid("INLINE", "dans un job, une commande s'exécute en ligne : il n'y a rien à détacher, pas de --detach")
         job = d.queue.submit(
-            ["debussy", "test", *(["--board", board] if board else []), *(["--fast"] if fast else [])],
+            ["debussy", "test", *(["--board", board] if board else []), *(["--fast"] if fast else []), *(["--lane", lane] if lane else [])],
             os.getcwd(),
             who,
             timeout,
@@ -331,6 +346,9 @@ def _suite(settings, board: str, list_steps: bool, fast: bool, detach: bool, tim
         elif x.report and x.report.is_file():
             report = x.report.read_text(errors="replace")
     typer.echo(f"all {len(steps)} steps passed")
+    if lane is not None:
+        typer.echo(f"TEST: lane {lane} only: nothing is measured, the report needs both lanes", err=True)
+        return
     if isolated:
         typer.echo(
             "TEST: run from a checkout, on a runtime of its own: nothing is measured, `debussy test` of the instance measures", err=True
