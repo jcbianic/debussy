@@ -66,11 +66,12 @@ watch([() => boardRoutineAsked(route.query), browser], ([asked]) => {
   routinesWanted.value = true;
   router.replace({ query: { ...route.query, rail: undefined, routine: undefined } });
 }, { immediate: true });
-watch([routinesWanted, () => !!data.value?.board.routines.length], async ([wanted, drawn]) => {
-  if (!wanted || !drawn) return;
+watch([routinesWanted, () => !!data.value, () => !!data.value?.board.routines.length], async ([wanted, read, drawn]) => {
+  if (!wanted || !read) return;
+  routinesWanted.value = false;   // asked once: a board without routines answers nothing, and shows nothing later
+  if (!drawn) return;
   await nextTick();
   asideShow(aside, "board-page-routines");
-  routinesWanted.value = false;
 }, { immediate: true });
 const routineShown = ref("");   // the routine whose panel is open; "": closed
 const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
