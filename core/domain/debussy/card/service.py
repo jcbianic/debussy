@@ -2425,7 +2425,7 @@ class Cards:
 
     def _mothers(self, board: str, cycles: Cycles) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, str]]]]:
         """The live parent cards of the board (not at an end, with a sub-card not archived), each with the gates open now that read its
-        sub-cards (`CycleRules.reunion`): the families read in one place (`_families`), the mothers' journals in one read."""
+        sub-cards (`CycleRules.reunion`): the families read in one place (`Reading.families`), the mothers' journals in one read."""
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
