@@ -32,6 +32,8 @@ const owedSet = computed(() => new Set(props.owed));
 const isOwed = (p: PlacedCard) => owedSet.value.has(p.card.id);
 /** A column's pinned cards, in the order it would draw them: the halos' (the bands' order), then its states'. */
 const pinnedOf = (col: CardColumn) => [...groupsOf(col).flatMap((g) => g.cards), ...col.states.flatMap((s) => s.cards)].filter(isOwed);
+/** The strays, those owed to the Director first (card 475). */
+const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
 const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
 /** The order the quota cut the cards on the page in (a card's place in line for it), counted over every card drawn. */
@@ -90,7 +92,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
   <section v-if="strays.length" class="columns__strays" data-test="board-strays">
     <h2>{{ $t('shell.columns.strays') }}</h2>
     <p>{{ $t('shell.columns.straysText') }}</p>
-    <BaseCardTile v-for="p in strays" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
+    <BaseCardTile v-for="p in straysFirst" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                   @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p))" />
   </section>

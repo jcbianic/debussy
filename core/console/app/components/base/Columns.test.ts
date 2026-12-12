@@ -446,3 +446,20 @@ test("475:C8 a pinned card stays folded, its fold names its number, and in a col
   const open = await mount(Columns, props({ owed: [2] }));
   assert.equal(text(open.find("[data-test=board-pinned] [data-test=board-card-state]")), "En cours");
 });
+
+test("475:C9 a stray at the Director comes first of the strays", async () => {
+  const { find } = await mount(Columns, props({ strays: [placed(3, "gone"), placed(4, "gone")], owed: [4] }));
+  assert.deepEqual([...find("[data-test=board-strays]")!.querySelectorAll(".cardtile__title")].map(text), ["Carte 4", "Carte 3"]);
+});
+
+test("475:C10 without search, every card of `owed` is drawn once, pinned or first of the strays: as many as the pill counts", async () => {
+  const columns = withGroups({ work: [{ parent: 40, here: 1, cards: [inState(41, "doing")] }] }, { todo: [placed(1, "todo")] });
+  const { find, findAll } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], strays: [placed(3, "gone"), placed(4, "gone")], owed: [1, 41, 4] }));
+  const inBlocks = findAll("[data-test=board-pinned] [data-test=board-card]").length;
+  const first = find("[data-test=board-strays] [data-test=board-card] .cardtile__title");
+  assert.equal(inBlocks, 2);
+  assert.equal(text(first), "Carte 4");
+  assert.equal(inBlocks + 1, 3);
+  const titles = findAll("[data-test=board-card] .cardtile__title").map(text);
+  assert.equal(new Set(titles).size, titles.length);
+});
