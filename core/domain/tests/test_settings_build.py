@@ -594,7 +594,8 @@ def _two_boards_one_agent(folder: Path) -> build.Debussy:
     return d
 
 
-def test_a_card_s_handler_is_given_its_board_s_guide_and_not_another_s(tmp_path):  # 467:C1
+@pytest.mark.proves("467:C1")
+def test_a_card_s_handler_is_given_its_board_s_guide_and_not_another_s(tmp_path):
     d = _two_boards_one_agent(tmp_path)
     on_beta = d.cards.create(NewCard(title="x", board="beta")).id
     born = d.assignments.birth("cage-1", Birth(role="cage", owner=f"card:{on_beta}"))

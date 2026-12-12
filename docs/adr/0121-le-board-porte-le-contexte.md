@@ -21,7 +21,7 @@ D3 n'est pas livrée). Un board `model = "poste"` n'a ni guide ni équipe.
 **D3. (T2) Le gardien d'un document est le couple (board, agent).** `owns` quitte le fichier de l'agent et passe dans `[team.<agent>]` ; `repo:` désigne
 le dépôt par défaut du board. L'ancienne forme est refusée, une note dit où la corriger.
 
-**D4. (T1.3) La conversation d'un board a son dossier.** Le clone du board quand il y en a un, sinon `<runtime>/boards/<id>/`. Jamais la racine de l'instance.
+**D4. (T1.3) La conversation d'un board a son dossier.** Le clone du board quand il y en a un, sinon `<runtime>/boards/<id>/`. Jamais la racine de l'instance pour la conversation avec une recrue (le steward du board, lui, naît à la racine : il écrit les fichiers de l'instance).
 `Boards.workdir` ne change pas : les boards `poste` et le board `self` travaillent à dessein sur les fichiers de l'instance.
 
 **D5. (T3) Une leçon apprise s'écrit à l'étage où elle vaut :** le rôle (tous les boards) ou l'équipe du board. Le brief d'apprentissage dit le board de
@@ -47,8 +47,7 @@ signaler une alerte (exit 0), calculée sur les boards enregistrés : `check --f
 
 ## Les pins
 
-- **Board** : +1 verbe, `Boards.guidance` (T1.1). Elle n'a pas d'appelant avant T1.2, qui la branche sur le lancement : d'ici là, elle est gardée pour les
-  tests (`VERBS_FOR_TESTS`).
+- **Board** : +1 verbe, `Boards.guidance` (T1.1). `build.board_guidance` l'appelle à chaque lancement (T1.2).
 - **Agent** : aucun nouveau nom en T1 (D-b). T2 change la signature de Documents (D-h) ; le pin se lève alors par un ADR.
 
 ## Ce que cette décision ne fait pas

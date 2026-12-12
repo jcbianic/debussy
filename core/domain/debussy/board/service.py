@@ -622,8 +622,7 @@ class Boards:
         files: Sequence[Attachment] = (),
     ) -> Told:
         """A message from the Director to a recruit of the board (card 42, ADR 0079), in one of their conversations about it: an assignment
-        of the recruit owned by the board (`Assignments.converse` at a place, the one door: its refusals are its own, `DIRECTOR` and `PAUSED`), named `talk-<board>-<agent>`, working where the board's cards
-        do, read-only, told who it speaks to and where the board is (`prompts.talk`) after its own brief. The conversation named, a new one
+        of the recruit owned by the board (`Assignments.converse` at a place, the one door: its refusals are its own, `DIRECTOR` and `PAUSED`), named `talk-<board>-<agent>`, working in the board's clone if it has one, else in `<runtime>/boards/<id>/` (never the instance's root), read-only, told who it speaks to and where the board is (`prompts.talk`) after its own brief. The conversation named, a new one
         if `new`, else the newest not archived. Refused for an agent that is none of the team
         (`NOT_RECRUIT`): the agent's own page still talks to it (ADR 0050). A recruit's version is its file's: nothing is made of it here."""
         with self._lock:

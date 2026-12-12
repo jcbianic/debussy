@@ -163,7 +163,8 @@ def test_a_stage_steward_tells_the_board_in_a_conversation_of_its_own_post_born_
     assert threads["stage-b-landing"] == "stage-talk:landing" and threads["steward-b"] == "steward"
 
 
-def test_a_talk_on_a_board_without_a_clone_is_born_in_the_board_s_folder(board):  # 467:C4
+@pytest.mark.proves("467:C4")
+def test_a_talk_on_a_board_without_a_clone_is_born_in_the_board_s_folder(board):
     root = board.folder.parent
     board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
     [talk] = board.assignments.owned_by(["board:b"])["board:b"].assignments

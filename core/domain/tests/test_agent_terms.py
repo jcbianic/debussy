@@ -1,6 +1,8 @@
 """What an assignment says at each launch: the tools its run must have, read from the agent it keeps (never from the file now), with the
 tools this instance never gives (ADR 0042, D9). Through `Assignments`, the ledger's world and a FakeAgent."""
 
+import pytest
+
 from debussy.agent import Assignments, AssignmentTell, Birth
 from debussy.session import LaunchTerms
 
@@ -152,7 +154,8 @@ def test_a_launch_is_given_its_root_s_guidance_after_the_agent_s_instructions(wo
     assert ("ticket:7", "lead") in asked
 
 
-def test_a_delegate_of_a_delegate_is_given_the_guidance_of_the_root(world):  # 467:C2
+@pytest.mark.proves("467:C2")
+def test_a_delegate_of_a_delegate_is_given_the_guidance_of_the_root(world):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     for id in ("lead", "mid", "leaf"):

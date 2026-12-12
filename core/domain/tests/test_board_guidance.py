@@ -18,10 +18,20 @@ def refused(text: str) -> str:
     return e.value.why
 
 
-def test_a_team_table_for_an_agent_outside_the_team_is_refused():  # 467:C3
+@pytest.mark.proves("467:C3")
+def test_a_team_table_for_an_agent_outside_the_team_is_refused():
     text = BASE.replace('name = "Alpha"\n', 'name = "Alpha"\nrecruits = ["farrenc"]\n') + '[team.mozart]\ninstructions = "x"\n'
     why = refused(text)
     assert "team.mozart" in why and "équipe" in why
+
+
+def test_a_board_check_refuses_a_team_table_outside_the_team(world):  # the refusal `board check` turns into exit 2 (INVALID)
+    (world.folder.parent / "agents").mkdir()
+    write_agent(world.folder.parent / "agents", "farrenc", "", 'name = "Farrenc"\n')
+    text = BASE.replace('name = "Alpha"\n', 'name = "Alpha"\nrecruits = ["farrenc"]\n') + '[team.mozart]\ninstructions = "x"\n'
+    with pytest.raises(DomainError) as e:
+        world.boards.check(text)
+    assert e.value.kind.name == "INVALID" and "team.mozart" in e.value.why
 
 
 def staffed(extra: str = "", board: str = "") -> str:
