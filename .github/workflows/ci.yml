@@ -2,6 +2,9 @@ name: ci
 
 # Runs Debussy's own test tracks on GitHub: `debussy test` and nothing else, so the steps live in one place (`default_steps`,
 # core/cli/debussy_cli/checkout.py) and the CI can never drift from what a contributor runs.
+# `fast` is the required check and only judges: the job `lane` runs the fast track in two lanes (python, console), one runner each,
+# and `fast` is green only when `needs.lane.result` is `success`. `always()`: a skipped job counts as passed for a required check, so
+# without it a red lane would skip `fast` and open the gate; `success` is the one allowed value, so a cancelled lane is red too.
 # `fast` runs on every pull request, whatever its base (stacked pull requests get their check too), on every push to `next`, and by hand.
 # `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.
@@ -9,7 +12,7 @@ name: ci
 # It is not required: `fast` keeps the gate. Its run summary (tab Summary) reads the JUnit files there are, red or green, and the figures of
 # debussy-report.json; it publishes the JUnit reports (`full-reports`) every time. A red run never writes debussy-report.json,
 # since `debussy test` stops at the first failing step.
-# The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix,
+# The job id `fast` is the check name that .github/rulesets/ requires: do not rename it, give it a `name:` or a matrix (`lane` has one),
 # or the required check never shows up and every pull request is blocked.
 
 on:
@@ -22,15 +25,19 @@ permissions:
   contents: read
 
 jobs:
-  fast:
+  lane: # one runner per lane of the fast track: `debussy test --lane` says what each runs
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false # both lanes say their faults on the same push
+      matrix:
+        lane: [python, console] # = checkout.LANES (guarded by test_checkout)
     # The queue caps memory at a quarter of the RAM (about 4 GiB here), which kills pytest -n auto (exit 137). The runner is
     # dedicated to the job, so the cap is lifted.
     env:
       DEBUSSY_QUEUE_MEM: "0"
-    concurrency:
-      group: fast-${{ github.event.pull_request.number || github.sha }}
+    concurrency: # per lane, or the two legs of one pull request cancel each other
+      group: fast-${{ matrix.lane }}-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,9 +55,20 @@ jobs:
           node-version: 26
           cache: pnpm
           cache-dependency-path: core/console/pnpm-lock.yaml
-      - name: Fast track
+      - name: Lane
         working-directory: core
-        run: uv run debussy test --fast
+        run: uv run debussy test --fast --lane ${{ matrix.lane }}
+
+  fast: # the required check: green only when every lane is
+    if: always() # a skipped job counts as passed for a required check
+    needs: lane
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every lane passed
+        run: test "$LANES" = success
+        env:
+          LANES: ${{ needs.lane.result }}
 
   full:
     if: github.event_name != 'pull_request'

@@ -4,6 +4,7 @@ light step where `debussy test` runs, a heavy one as a job of the queue (a fake 
 import os
 import subprocess
 import tempfile
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -127,7 +128,7 @@ def test_debussys_fast_track_is_the_checks_then_a_light_report_with_pytest_spare
     root = debussy_checkout(tmp_path)
     (root / "core" / "console" / "node_modules").mkdir(parents=True)
     steps = checkout.default_steps(root, fast=True)
-    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test", "report"]
+    assert [s.id for s in steps] == ["ruff", "format", "imports", "mypy", "pytest", "types", "lint", "test", "typecheck", "report"]
     pytest_step = next(s for s in steps if s.id == "pytest")
     assert pytest_step.argv == ("uv", "run", "pytest", "-n", "auto", "-m", "not slow", "--junitxml=.venv/junit-pytest.xml")  # no --cov
     last = steps[-1]
@@ -135,6 +136,72 @@ def test_debussys_fast_track_is_the_checks_then_a_light_report_with_pytest_spare
     assert last.argv == ("uv", "run", "python", "tools/report.py", "--fast", ".venv/debussy-report.json")
     assert last.report == root / "core" / ".venv" / "debussy-report.json"
     assert checkout.default_steps(root)[:4] == steps[:4] and checkout.steps_for([], root, fast=True) == steps
+
+
+@pytest.mark.proves("468:C6")
+def test_the_fast_track_is_its_two_lanes_then_the_report(tmp_path):
+    for fast in (False, True):
+        root = debussy_checkout(tmp_path / str(fast))
+        (root / "core" / "console" / "node_modules").mkdir(parents=True)
+        whole = checkout.default_steps(root, fast)
+        python, console = (checkout.default_steps(root, fast, lane=x) for x in checkout.LANES)
+        assert checkout.LANES == ("python", "console")
+        assert [s.id for s in python] == ["ruff", "format", "imports", "mypy", "pytest"]
+        assert [s.id for s in console] == ["types", "lint", "test", "typecheck", *([] if fast else ["e2e"])]
+        assert whole == [*python, *console, whole[-1]] and whole[-1].id == "report"  # the same steps, the same argv: the counts cannot move
+
+
+def test_install_opens_every_lane_and_the_whole_track_when_node_modules_is_missing(tmp_path):
+    root = debussy_checkout(tmp_path)
+    for lane in (None, *checkout.LANES):
+        steps = checkout.default_steps(root, True, lane)
+        assert steps[0].id == "install" and [s.id for s in steps].count("install") == 1
+
+
+def test_a_lane_lists_its_steps_alone(world, cli, terminal, repo):
+    debussy_checkout(repo)
+    (repo / "core" / "console" / "node_modules").mkdir(parents=True)
+    r = cli("test", "--fast", "--lane", "console", "--list")
+    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()] == ["types", "lint", "test", "typecheck"]
+
+
+def test_a_lane_runs_its_steps_and_measures_nothing_saying_so(world, cli, terminal, repo, monkeypatch):
+    world.define("bare", WORK.split("[[test]]")[0])
+    world.cards.create(NewCard(title="Deux", board="bare"))
+    env = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
+    (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
+    (repo / "core" / "console" / "node_modules").mkdir(parents=True)
+    committed(repo)
+    r = cli("test", "--fast", "--lane", "python", env=env)
+    assert r.exit_code == 0 and "all 5 steps passed" in r.output and "lane" in r.stderr and "nothing is measured" in r.stderr
+    assert measures(world) == []
+
+
+@pytest.mark.parametrize("args", [("--lane", "x"), ("--lane", "python")])
+def test_an_unknown_lane_or_a_lane_on_a_board_with_its_own_steps_is_refused_and_runs_nothing(world, cli, terminal, alpha, args):
+    r = cli("test", *args, env={"DEBUSSY_SESSION_ID": alpha})
+    assert r.exit_code == 2 and terminal.ran == [] and world.queue.list() == []
+
+
+def test_detach_hands_the_lane_to_the_job(world, cli, terminal, repo, monkeypatch):
+    world.define("bare", WORK.split("[[test]]")[0])
+    world.cards.create(NewCard(title="Deux", board="bare"))
+    (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
+    world.executor.stay = True
+    env = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
+    assert cli("test", "--fast", "--lane", "console", "--detach", env=env).exit_code == 0
+    assert [j.command for j in world.queue.list()] == ["debussy test --board bare --fast --lane console"]
+
+
+@pytest.mark.proves("468:C4")
+def test_the_ci_runs_every_lane_and_its_fast_check_is_green_only_when_every_lane_is():
+    ci = (Path(__file__).parents[3] / ".github" / "workflows" / "ci.yml").read_text()
+    lane, fast = ci.split("\n  lane:")[1].split("\n  fast:")[0], ci.split("\n  fast:")[1].split("\n  full:")[0]
+    assert f"lane: [{', '.join(checkout.LANES)}]" in lane  # a third lane in default_steps breaks this
+    assert "matrix.lane" in lane.split("concurrency:")[1].split("steps:")[0]  # or the two legs of a pull request cancel each other
+    assert "uv run debussy test --fast --lane ${{ matrix.lane }}" in lane
+    assert "needs: lane" in fast and "if: always()" in fast  # a skipped job counts as passed for a required check
+    assert 'test "$LANES" = success' in fast and "needs.lane.result" in fast
 
 
 def test_the_consoles_types_are_generated_before_its_tests_which_import_them(tmp_path):
@@ -254,7 +321,7 @@ def test_fast_in_a_checkout_of_debussy_lists_its_fast_track(world, cli, terminal
     debussy_checkout(repo)
     (repo / "core" / "console" / "node_modules").mkdir(parents=True)
     r = cli("test", "--fast", "--list")
-    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-4:] == ["types", "lint", "test", "report"]
+    assert r.exit_code == 0 and [x.split()[0] for x in r.output.splitlines()][-5:] == ["types", "lint", "test", "typecheck", "report"]
     assert "-m not slow" in r.output and "e2e" not in r.output and "--cov" not in r.output
     assert r.output.splitlines()[-1].startswith("report    light uv run python tools/report.py --fast ")
 
@@ -313,7 +380,7 @@ def from_a_checkout(world, repo, terminal, monkeypatch, tmp_path):
         checkout.Step("lint", ("uv", "run", "ruff", "check"), repo),
         checkout.Step("pytest", ("true",), repo, heavy=True),
     ]
-    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False: steps)
+    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False, lane=None: steps)
     (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
 
     def invoke(*args, env=None):
@@ -383,7 +450,7 @@ def test_the_help_of_test_says_what_it_runs_and_how_to_follow_a_long_suite(world
     out = " ".join(cli("test", "--help").output.split())
     assert "board's" in out and "heavy" in out and "--list" in out and "--detach" in out and "debussy run wait --id N" in out
     assert "debussy run -- <command>" in out  # what is heavy and no step of the board goes through the line as well
-    assert "--fast" in out and "fast track" in out
+    assert "--fast" in out and "fast track" in out and "--lane" in out
     assert "(`[[test]]`)" in out  # the table's name is read whole: the help's markup takes a bracket for a style unless it is escaped
 
 
@@ -487,7 +554,7 @@ def test_the_fast_track_measures_with_the_fast_suite(world, cli, terminal, repo,
     world.cards.create(NewCard(title="Deux", board="bare"))
     env = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     (repo / "core" / "cli" / "debussy_cli").mkdir(parents=True)
-    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False: [checkout.Step("lint", ("lint",), root)])
+    monkeypatch.setattr(checkout, "default_steps", lambda root, fast=False, lane=None: [checkout.Step("lint", ("lint",), root)])
     committed(repo)
     assert cli("test", "--fast", env=env).exit_code == 0
     [line] = [e for e in Journal(world.ledger).of("card:1") if e.kind == "measured"]
@@ -533,7 +600,7 @@ def reporting(world, terminal, work, repo, monkeypatch):
     monkeypatch.setattr(
         checkout,
         "steps_for",
-        lambda declared, root, fast=False: [
+        lambda declared, root, fast=False, lane=None: [
             checkout.Step("lint", ("lint",), root),
             checkout.Step(REPORT_STEP, ("report",), root, report=path),
         ],

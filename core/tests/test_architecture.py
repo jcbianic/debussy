@@ -811,7 +811,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
     "cli/tests/test_card_split_cli.py": 88,
-    "cli/tests/test_checkout.py": 624,
+    "cli/tests/test_checkout.py": 691,
     "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 129,
     "cli/tests/test_contract_cli.py": 258,
