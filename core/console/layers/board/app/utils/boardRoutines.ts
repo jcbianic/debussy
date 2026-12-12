@@ -2,6 +2,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import { tileActivity } from "../../../../app/utils/tile.ts";
 
 /** A routine of the board and where it is (GET /boards/{id}/routines): what it declares, its last card, when it is due, what holds it back. */
 export type BoardRoutine = Schemas["RoutineState"];
@@ -68,3 +69,23 @@ export function boardRoutineAsks(r: BoardRoutine["routine"], { t }: Tongue): str
   const empty = r.empty ? t("board.routines.asksEmpty") : "";
   return [quota, places, empty].filter(Boolean).join(" · ");
 }
+
+/** How many of a routine's cards the panel lists, the most recent (GET /cards `limit`). */
+export const BOARD_ROUTINE_CARDS = 10;
+
+/** A card a routine opened, as the panel lists it, and what the page knows of what it does (CardListing). */
+export type BoardRoutineCard = Schemas["CardView"];
+export type BoardRoutineCardsRead = { cards: BoardRoutineCard[]; total: number; activity: Schemas["CardListing"]["activity"] };
+
+/** The state of a card of a routine as its board words it, and, while the card lives, what it does (« En cours », « Verdict attendu »: the tiles' words). An archived
+ * card or one at an end state shows its state alone; a state the board no longer declares shows its id. */
+export function boardRoutineCardState(card: Pick<BoardRoutineCard, "state" | "archived_at">, activity: Pick<Schemas["CardActivity"], "word"> | undefined, states: readonly { id: string; label: string; end: string }[], tongue: Tongue): string {
+  const state = states.find((s) => s.id === card.state);
+  const label = state?.label ?? card.state;
+  if (card.archived_at || state?.end || !activity || activity.word === "done") return label;
+  const doing = tileActivity(activity.word, tongue).label;
+  return doing ? `${label} · ${doing}` : label;
+}
+
+/** The count of the list: « 10 sur 47 » when the page is cut, the number alone when everything is shown. */
+export const boardRoutineCardsCount = (shown: number, total: number, { t }: Tongue): string => (total > shown ? t("board.routines.cardsCount", { shown, total }) : String(total));

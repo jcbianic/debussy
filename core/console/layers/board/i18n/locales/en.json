@@ -268,7 +268,12 @@
       "never": "No card opened yet.",
       "run": "Run now",
       "switchOff": "Switch off",
-      "switchOn": "Switch back on"
+      "switchOn": "Switch back on",
+      "cards": "Its cards",
+      "cardsCount": "{shown} of {total}",
+      "cardsNone": "No card yet: the routine has not run.",
+      "cardsList": "Cards the routine opened",
+      "cardsFailure": "Its cards could not be read."
     },
     "stays": {
       "crumb": "Stays by state",

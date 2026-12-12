@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardRoutine } from "./boardRoutines.ts";
-import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone } from "./boardRoutines.ts";
+import { boardEveryText, boardUntilText, boardRoutineLine, boardRoutinesBlocked, boardRoutineAsks, boardRoutineHeld, boardRoutineTone, boardRoutineCardState, boardRoutineCardsCount } from "./boardRoutines.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -55,4 +55,25 @@ test("a board that is not empty holds a routine in a word, and only what works o
   assert.equal(boardRoutineHeld("nonempty", FR_TONGUE), "Board non vide");
   const tones = ["waiting", "running", "nonempty", "off", "paused", "quota", "places"].map((h) => boardRoutineTone(h));
   assert.deepEqual(tones, [undefined, undefined, undefined, "warn", "warn", "warn", "warn"]);
+});
+
+const st = (id: string, label: string, end = "") => ({ id, label, end }) as never;
+const STATES = [st("todo", "À faire"), st("doing", "En cours de travail"), st("done", "Livrée", "success"), st("closed", "Fermée", "failure")];
+const opened = (state: string, archived_at: string | null = null) => ({ id: 51, title: "T", state, archived_at, created_at: "2026-11-19T04:12:00Z" }) as never;
+const word = (w: string) => ({ word: w }) as never;
+
+test("470:C4 a card of a routine reads its state as its board words it, and what it does while it lives", () => {
+  const say = (state: string, w: string, archived: string | null = null) => boardRoutineCardState(opened(state, archived), word(w), STATES, FR_TONGUE);
+  assert.equal(say("doing", "running"), "En cours de travail · En cours");
+  assert.equal(say("doing", "awaits"), "En cours de travail · Verdict attendu");
+  assert.equal(say("done", "done"), "Livrée");
+  assert.equal(say("closed", "done"), "Fermée");
+  assert.equal(say("todo", "idle", "2026-11-20T00:00:00Z"), "À faire");   // archived: its state alone
+  assert.equal(boardRoutineCardState(opened("gone"), undefined, STATES, FR_TONGUE), "gone");   // a state the board no longer knows: its id
+});
+
+test("470:C4 the count says « 10 sur 47 » only when the page is cut", () => {
+  assert.equal(boardRoutineCardsCount(10, 47, FR_TONGUE), "10 sur 47");
+  assert.equal(boardRoutineCardsCount(5, 5, FR_TONGUE), "5");
+  assert.equal(boardRoutineCardsCount(0, 0, FR_TONGUE), "0");
 });
