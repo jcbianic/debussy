@@ -1929,7 +1929,7 @@ class Cards:
         of the repository; GitHub refusing is no failure of the read: no pull request, and its words. Past `LIMIT` open pull requests, a
         branch shows without its own."""
         try:
-            listed = self._pull_list(repository, (), "", False)
+            listed = self._gh.pulls(repository, (), "", False)
         except DomainError as e:
             return {}, e.why
         heads: dict[str, Pull] = {}
