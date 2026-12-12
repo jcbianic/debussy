@@ -551,7 +551,7 @@ html.dark .viewer img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .composer[data-mode="form"] .composer__area textarea[readonly], .composer__area textarea[readonly] { color: var(--sk-ink3); }   /* frozen: it waits for the Director's choice */
 .composer__files { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 2px 0 6px; overflow-x: auto; }   /* one line, scrolling */
 .composer__files > * { flex: none; max-width: 16rem; }
-.composer__mentions { position: absolute; z-index: 30; left: 8px; bottom: calc(100% + 4px); width: max-content; min-width: 12rem; max-width: min(22rem, calc(100% - 16px)); max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: var(--sk-elevation); font-size: 13px; }   /* a dropdown that opens upward, over the thread */
+.composer__mentions { position: fixed; inset: auto; width: max-content; min-width: 12rem; max-width: 22rem; max-height: 14rem; overflow-y: auto; margin: 0; padding: 4px; list-style: none; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); color: var(--sk-ink); box-shadow: var(--sk-elevation); font-size: 13px; }   /* in the top layer (popover), placed by the composer (`mentionsPlace`) above its card or below it */
 .composer__mentions li { padding: 6px 10px; border-radius: var(--sk-radius); cursor: pointer; }
 .composer__mentions li:hover { background: var(--sk-raised); }
 .composer__mentions li[data-active] { background: var(--sk-accent); color: var(--sk-on-accent); }
