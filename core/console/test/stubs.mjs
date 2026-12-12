@@ -25,6 +25,9 @@ export const UButton = defineComponent({
     : h("button", { type: p.type ?? "button", disabled: p.disabled || p.loading, "data-icon": p.icon }, [p.label, slots.default?.()]),
 });
 export const UTooltip = element("UTooltip", "span", ["text", "content", "disabled", "kbds", "ui"], (p) => ({ "data-tip": p.text, "data-ui-content": p.ui?.content, "data-kbds": p.kbds?.join(" "), "data-disabled": p.disabled ? "" : undefined }));
+/** What only the browser draws: its default slot, as the browser has it (the fallback is for the server). */
+export const ClientOnly = element("ClientOnly", "div", [], () => ({}));
+export const USkeleton = element("USkeleton", "div", [], () => ({ "data-skeleton": "" }));
 export const UKbd = element("UKbd", "kbd", ["value"], (p) => ({ textContent: p.value }));
 export const UFormField = element("UFormField", "label", ["label"], (p) => ({ "data-label": p.label }));
 export const UAlert = element("UAlert", "p", ["title"], (p) => ({ role: "alert", textContent: p.title }));
