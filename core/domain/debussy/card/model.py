@@ -866,7 +866,7 @@ class Proof:
     more told it waits) under its `kind`: `line`, `wake`, `children` (the mother's `state_at` and the states of the gates open that read her
     sub-cards). The task stewards' proofs (`watch`, `target-*`) are Board's (card 410, T3)."""
 
-    kind: Literal["line", "wake", "children"]
+    kind: Literal["line", "wake", "children", "owed"]
     key: tuple[str, ...] | None
 
 
@@ -1022,6 +1022,35 @@ def reunited(
             f"{'est ouverte' if one else 'sont ouvertes'} : {what}. Relis-la : `debussy card show --id {mother.id}`."
         )
         out.append(Summons(mother, text, Proof("children", key)))
+    return out
+
+
+def owing(
+    resting: Sequence[tuple[CardEntry, Sequence[tuple[str, str, int]]]],
+    told: Mapping[int, tuple[str, ...]],
+    aside: Iterable[int],
+) -> list[Summons]:
+    """What each card at rest that owes a piece is told, once, to its handler: what waits for each piece and the line it must follow, a
+    fact and a pointer, no order (ADR 0017, A12). `resting`: each with its pieces (`CycleRules.owed`: what waits, label, line); the key is
+    (`state_at`, then `line:label` of each piece, sorted), which moves only when the card's journal does, so it cannot loop; `told`: where
+    each was told; `aside`: the cards put aside, told nothing."""
+    away = set(aside)
+    out: list[Summons] = []
+    for c, pieces in sorted(resting, key=lambda m: m[0].id):
+        if not pieces or c.id in away:
+            continue
+        key = (c.state_at, *sorted(f"{after}:{label}" for _, label, after in pieces))
+        if told.get(c.id) == key:
+            continue
+        what = " ; ".join(
+            f"« {awaits} » attend « {label} »" + (f" déposé après la ligne {after}" if after else "")
+            for awaits, label, after in sorted(pieces)
+        )
+        out.append(
+            Summons(
+                c, f"Ta carte {c.id} « {c.title} » est au repos : {what}. Relis-la : `debussy card show --id {c.id}`.", Proof("owed", key)
+            )
+        )
     return out
 
 

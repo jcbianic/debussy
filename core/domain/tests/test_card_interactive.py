@@ -326,3 +326,48 @@ def test_a_verdict_taken_ahead_opens_the_state_it_guards(card, tmp_path):
     card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"), DIRECTOR)
     assert ahead(card) == []  # taken: not asked any more
     assert {m.state: m.refused for m in card.cards.get("1").moves}.get("build") == ""  # the green verdict, fresh, admits it
+
+
+# ---- the handler at rest is told once what the verdict awaits (card 461, T2)
+
+
+def nudges(w):
+    return [m.body for m in w.sessions.get("card-1").messages if "est au repos" in m.body]
+
+
+@pytest.mark.proves("461:C5")
+def test_answered_and_the_handler_resting_without_the_framing_is_told_once_what_the_verdict_awaits(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    rest(card)
+    card.cards.sweep()
+    (text,) = nudges(card)
+    assert "« Verdict de cadrage » attend « Le cadrage » déposé après la ligne" in text and "debussy card show --id 1" in text
+
+
+@pytest.mark.proves("461:C6")
+def test_the_same_key_tells_nothing_again_and_a_new_answer_tells_again(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
+    card.cards.write("1", Write(kind="prototype-answer", text="Plutôt B."), DIRECTOR)
+    rest(card)
+    card.cards.sweep()
+    assert len(nudges(card)) == 1
+    rest(card)
+    card.cards.sweep()
+    assert len(nudges(card)) == 1  # same key
+    card.cards.write("1", Write(kind="prototype-answer", text="Finalement A."), DIRECTOR)
+    rest(card)
+    card.cards.sweep()
+    assert len(nudges(card)) == 2
+
+
+def test_a_card_that_awaits_the_director_or_works_is_told_nothing(card, tmp_path):
+    put(card, "framing", tmp_path, "cadrage.md")
+    card.cards.sweep()
+    assert nudges(card) == []  # fresh framing: the Director's turn
+    rest(card)
+    card.cards.sweep()
+    assert nudges(card) == []
