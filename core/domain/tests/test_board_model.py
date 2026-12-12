@@ -1877,7 +1877,7 @@ def test_one_recipe_cited_by_two_types_gives_both_the_same_command():
         (RECIPE + RECIPE + CITING, "recipes"),  # two at one id
         (RECIPE.replace("cwd", "dir") + CITING, "recipes[0].dir"),  # an unknown key
         (RECIPE + RECIPE.replace("apercu", "autre") + CITING, "recipes[1]"),  # nobody cites it
-        (RECIPE + CITING.replace("server", "link"), "types[0].artifacts[0].recipe"),  # not on a form that cites none
+        (RECIPE + CITING.replace("server", "questionnaire"), "types[0].artifacts[0].recipe"),  # not on a form that cites none
         (RECIPE + CITING + 'run = "make"\n', "types[0].artifacts[0].run"),  # a recipe and flat keys
         (RECIPE + CITING + 'cwd = "web"\n', "types[0].artifacts[0].cwd"),
         (RECIPE + CITING + 'repository = ""\n', "types[0].artifacts[0].repository"),
@@ -1925,7 +1925,7 @@ def test_a_file_type_cites_a_recipe_with_out():
         (SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n', "recipes[0].run"),  # both
         (SHOTS + 'ready = "3m"\n' + CAPTURING, "recipes[0].ready"),  # ready, no server
         (SHOTS + CAPTURING.replace("captures", "questionnaire"), "types[0].artifacts[0].recipe"),
-        (SHOTS + CAPTURING.replace("captures", "link"), "types[0].artifacts[0].recipe"),
+        (SHOTS + CAPTURING.replace("captures", "link"), "recipes[0].run"),  # a link's recipe takes no {out}
         (SHOTS + CAPTURING.replace("captures", "prototype"), "types[0].artifacts[0].recipe"),
         (SHOTS + CAPTURING.replace("captures", "dag"), "types[0].artifacts[0].recipe"),
         (SHOTS + CAPTURING + 'skill = "other"\n', "types[0].artifacts[0].skill"),  # one source
@@ -1939,6 +1939,45 @@ def test_a_recipe_of_captures_or_files_out_of_the_grammar_is_refused_with_its_pl
 def test_a_recipe_cited_by_a_server_and_by_captures_is_refused_saying_why():
     both = SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n'
     assert "{out}" in refused(minimal(both))
+
+
+# ---- the recipe of a link (card 471): the command that merges a pull request, launched by the Director
+
+MERGE = '[[recipes]]\nid = "fusion"\nlabel = "Fusion"\nrun = "gh pr merge {url} --squash"\n'
+LINKING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pull"\nform = "link"\nrecipe = "fusion"\n'
+
+
+@pytest.mark.proves("471:C2")
+def test_a_link_cites_a_recipe_with_the_four_variables():
+    run = 'run = "sh merge.sh {url} {number} {repository} {card}"\n'
+    d = grammar.parse(minimal(MERGE.replace('run = "gh pr merge {url} --squash"\n', run) + LINKING))
+    a = d.cards.types[0].artifacts[0]
+    assert (a.form, a.recipe, a.run[-4:], a.cwd, a.repository, a.ready) == ("link", "fusion", ("{url}", "{number}", "{repository}", "{card}"), "", "", 0)
+
+
+@pytest.mark.proves("471:C2")
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (MERGE.replace("{url}", "{out}") + LINKING, "recipes[0].run"),
+        (MERGE.replace("{url}", "{port}") + LINKING, "recipes[0].run"),
+        (MERGE.replace("{url}", "{branch}") + LINKING, "recipes[0].run"),
+        (MERGE + 'ready = "3m"\n' + LINKING, "recipes[0].ready"),
+        (MERGE + 'cwd = "core"\n' + LINKING, "recipes[0].cwd"),
+        (MERGE + 'repository = "api"\n' + LINKING, "recipes[0].repository"),
+        (MERGE + LINKING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "fusion"\n', "recipes[0].run"),  # a link and a server
+        (SHOTS + CAPTURING + LINKING.replace("fusion", "parcours").replace('[[types]]\nid = "idea"\n', "").replace("pull", "p2"), "recipes[0].run"),
+    ],
+)
+def test_a_recipe_cited_by_a_link_is_refused_with_its_place(text, place):
+    assert place in refused(minimal(text))
+
+
+def test_the_card_type_text_tells_the_handler_the_director_merges():
+    d = grammar.parse(minimal(MERGE + LINKING))
+    text = prompts.card_type(d.cards.types[0], d.recipes)
+    assert "Recette `fusion` « Fusion » : `gh pr merge {url} --squash`" in text
+    assert "Lancée par le Directeur depuis la carte, PR par PR ; le résultat t'est dit par un message." in text
 
 
 def test_the_card_type_text_says_the_recipe_of_an_artifact():
