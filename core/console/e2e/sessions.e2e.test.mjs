@@ -7282,7 +7282,7 @@ test("462 T2 an annotated passage carries a rule in the margin, one colour a sta
   }
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
-  await page.locator("[data-test=card-buffer-none]").waitFor();
+  await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] .source__inset").length === 2 && !document.querySelector("[data-view=formatted] [data-pending]"));
   await page.reload();
   await hydrated();
   // one of each other state, waiting: 👍, 👎 and a deletion
