@@ -7148,6 +7148,105 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+const READING_BOARD = `[board]
+name = "Lecture"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+form = "file"
+[[types.artifacts]]
+id = "notes"
+label = "Les notes"
+form = "link"
+[[states]]
+id = "framing"
+`;
+const READING_DOC = [
+  "# Un grand titre", "",
+  "Un long paragraphe pour mesurer la colonne de lecture : " + "il court sur plusieurs lignes, et aucune ne doit dépasser la mesure du texte, quelle que soit la largeur de la fenêtre. ".repeat(4), "",
+  "## Un titre de deuxième niveau", "",
+  "### Un titre de troisième niveau", "",
+  "Un paragraphe sous le troisième niveau, avec [un lien](https://example.org).", "",
+  "- un point", "  - un sous-point", "- un autre point", "",
+  "> Une citation, en retrait.", "",
+  "```py", "print('bonjour')", "```", "",
+  "| Nom | Valeur | " + Array.from({ length: 14 }, (_, i) => `Colonne ${i}`).join(" | ") + " |",
+  "|---|---|" + "---|".repeat(14),
+  "| un | 1 | " + Array.from({ length: 14 }, (_, i) => `un contenu large ${i}`).join(" | ") + " |", "",
+  "---", "", "Fin.", "",
+].join("\n");
+
+test("462 T1 a markdown reads as a page: a column of 66 signs, a hierarchy of headings, a table that scrolls, the same on both paths, no review frame, a hover that moves nothing", EACH, async () => {
+  writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un document à lire", board: "lecture" }) })).json();
+  const path = join(tmp, "lecture.md");
+  writeFileSync(path, READING_DOC);
+  for (const type of ["framing", "notes"]) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", type, "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  // what each block of the page measures: its place against the first block, its size, its look
+  const measure = () => page.evaluate(() => {
+    const doc = document.querySelector("[data-view=formatted], .card-doc--md");
+    const blocks = [...doc.querySelectorAll("h3, h4, h5, p, ul, blockquote, pre, .md__table, hr")].filter((b) => !b.closest("li, .md__table") || b.matches(".md__table"));
+    const [first] = blocks.map((b) => b.getBoundingClientRect());
+    return {
+      offsets: blocks.map((b) => { const r = b.getBoundingClientRect(); return [b.tagName, Math.round((r.x - first.x) * 2) / 2, Math.round((r.y - first.y) * 2) / 2]; }),
+    };
+  });
+  const lines = (selector) => page.evaluate((sel) => {
+    const p = [...document.querySelectorAll(sel)].sort((a, b) => b.textContent.length - a.textContent.length)[0];
+    const range = document.createRange(), rows = new Map(), walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) for (let i = 0; i < node.length; i++) {
+      range.setStart(node, i); range.setEnd(node, i + 1);
+      const r = range.getClientRects()[0];
+      if (r) rows.set(Math.round(r.top), (rows.get(Math.round(r.top)) ?? 0) + 1);
+    }
+    return [...rows.values()];
+  }, selector);
+  const seen = {};
+  for (const [type, version] of [["framing", 1], ["notes", 1]]) {
+    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/${type}/${version}`);
+    await hydrated();
+    await page.locator("h3").first().waitFor();
+    // C1: no line of a long paragraph is wider than 75 signs
+    const rows = await lines(".md--page p");
+    assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
+    assert.ok(Math.max(...rows) <= 75, `${type}: a line holds ${Math.max(...rows)} signs`);
+    // C3: the headings go down strictly, and the third stays above the body
+    const size = (selector) => page.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const [h3, h4, h5, body] = [await size("h3"), await size("h4"), await size("h5"), await size(".md--page p")];
+    assert.ok(h3 > h4 && h4 > h5 && h5 > body, `${type}: ${h3} > ${h4} > ${h5} > ${body}`);
+    // C4: the head of a table is not a row, and a wide table scrolls in its block without widening the page
+    const table = await page.evaluate(() => {
+      const [th, td] = [document.querySelector("th"), document.querySelector("td")].map((e) => getComputedStyle(e));
+      const box = document.querySelector(".md__table");
+      return { distinct: [th.fontSize, th.color, th.borderBottomColor].join() !== [td.fontSize, td.color, td.borderBottomColor].join(), scrolls: box.scrollWidth > box.clientWidth, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+    });
+    assert.deepEqual(table, { distinct: true, scrolls: true, page: true }, type);
+    seen[type] = await measure();
+  }
+  // C2: the same document, the same place of each block against the first, on the commentable path and on the other
+  assert.deepEqual(seen.framing.offsets, seen.notes.offsets);
+  // C5: in the Formatted view, no frame of a code review: no border to the sheet, a name in the interface's face
+  await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const frame = await page.locator("[data-view=formatted]").evaluate((e) => ({ border: getComputedStyle(e).borderTopWidth, name: getComputedStyle(e.querySelector(".source__name")).fontFamily }));
+  assert.equal(frame.border, "0px");
+  assert.doesNotMatch(frame.name, /mono/i);
+  // C6: hovering a point shows 👍 👎 💬 and moves no text
+  const item = page.locator("[data-view=formatted] [data-test=source-row][data-item]").first();
+  const judge = item.locator(".source__judge");
+  const text = () => item.locator("li").first().boundingBox();
+  const [before, hidden] = [await text(), await judge.evaluate((e) => getComputedStyle(e).opacity)];
+  assert.equal(hidden, "0");
+  await item.hover();
+  await page.waitForFunction((e) => getComputedStyle(e).opacity === "1", await judge.elementHandle());
+  assert.deepEqual(await text(), before);
+});
+
 const NOTES_BOARD = `[board]
 name = "Notes"
 [[types]]
@@ -7178,10 +7277,10 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
     await page.fill("[data-test=source-composer] textarea", text);
     await page.click("[data-test=review-form-add]");
   };
-  // no gutter in the Formatted view: no number, no « + », and the text sits against the frame's left edge
+  // no gutter in the Formatted view: no number, no « + », and the text sits at the sheet's left padding
   assert.equal(await page.locator("[data-view=formatted] [data-test=source-n], [data-view=formatted] [data-test=source-add]").count(), 0);
   const [frame, first] = [await page.locator("[data-view=formatted]").boundingBox(), await row(3).locator("p").first().boundingBox()];
-  assert.ok(first.x - frame.x < 16, `the paragraph starts ${first.x - frame.x}px from the frame's left edge`);
+  assert.ok(first.x - frame.x < 40, `the paragraph starts ${first.x - frame.x}px from the sheet's left edge`);   // the sheet's own padding (28px), no frame
   // the title: a triple-click takes its block and not the next one (the selection overflows to offset 0 of the next block)
   await row(1).locator("h1, h2, h3").first().click({ clickCount: 3 });
   await page.locator("[data-test=source-ask]").waitFor();
