@@ -182,6 +182,7 @@ TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposi
 TITLED: tuple[EntryKind, ...] = ("created", "renamed")  # the lines that give a card its title: the last one is the title's
 
 
+CHOSEN_AT_ARMING = "choisi à l'armement"  # what the birth line of a card says when its state was chosen, not its type's (card 473)
 GATE = ("decision", "state", "artifact", "demand", "reply")  # the core's kinds of line that change what a decision is taken on (ADR 0102)
 
 
@@ -1357,6 +1358,8 @@ def read(
         elif e.kind == "reply":
             r = replied(e)
             line = line.model_copy(update={"option": r.option, "note": r.note})
+        elif e.kind == "state" and "chosen" in e.data:
+            line = line.model_copy(update={"note": CHOSEN_AT_ARMING})
         elif e.kind in w.kinds:
             line = line.model_copy(update={"label": w.kinds[e.kind]})
         out.append(line)
@@ -1416,6 +1419,8 @@ def _line(e: Entry, c: CardEntry, w: Words, names: Mapping[str, str], row: Artif
         line = line.model_copy(update={"note": x.note, "tone": tone})
     elif e.kind == "reply":
         line = line.model_copy(update={"note": replied(e).note})
+    elif e.kind == "state" and "chosen" in e.data:
+        line = line.model_copy(update={"note": CHOSEN_AT_ARMING})
     elif e.kind in w.kinds:
         line = line.model_copy(update={"label": w.kinds[e.kind]})
     return line

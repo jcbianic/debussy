@@ -142,6 +142,7 @@ class Pulled(BaseModel, Born["CardView"]):
     board: str = Field(min_length=1)
     pull: str
     type: str = ""
+    state: str = ""  # the state it is taken up at, one of its type's path that is no end (empty: the one its type is born at); card 473
     director: str = ""
     brief: str = ""
 

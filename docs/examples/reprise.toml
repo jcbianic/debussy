@@ -3,6 +3,8 @@
 # Le type de reprise déclare ce que ses états demandent (`demo`, `pr`, la décision `validation`) et rien de ce que les états sautés demandaient.
 # Un groupe de PR liste celles qu'on remet à ce board par un label (réglage de l'instance, pas du fichier) :
 #   debussy board group --id reprise --group remises --pulls --labels remise:backend ; puis `debussy card pulls --board reprise`.
+# Sans --labels, le groupe liste toutes les PR ouvertes du dépôt, 100 au plus :
+#   debussy board group --id reprise --group ouvertes --pulls
 # Une instance le reprend dans son dépôt sous `boards/<id>.toml` ; `debussy board check --file docs/examples/reprise.toml` le vérifie.
 [board]
 name = "Reprise"
@@ -109,7 +111,21 @@ from = { validation = ["review"] }
 handler = { agents = "card-handler", brief = """
 Tu reprends une PR qui existe : tu pousses sur sa tête, tu n'ouvres pas de PR et tu ne crées pas de branche. Tu relis le travail, tu le complètes,
 tu déposes la démo (`demo`), puis la « Validation » du Directeur et le lien de la PR (`pr`) livrent la carte.
+Tu déposes la visite (`visite`) puis la revue (`revue`) sans pousser : tu ne pousses qu'après un lot de commentaires ou un « Corriger ».
+Lis l'état de naissance de la carte et ce qu'attend la porte suivante avec `debussy card show`.
 """ }
+
+[[types.artifacts]]
+id = "visite"
+label = "La visite"
+group = "Revue"
+walkthrough = true
+
+[[types.artifacts]]
+id = "revue"
+label = "La revue"
+group = "Revue"
+findings = true
 
 [[types.artifacts]]
 id = "demo"

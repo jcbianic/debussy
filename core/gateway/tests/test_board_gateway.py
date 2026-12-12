@@ -541,4 +541,11 @@ def test_a_pull_group_is_put_by_its_labels_and_read_apart_from_the_issue_groups(
     board = client.get("/boards/b").json()["board"]
     assert ([g["id"] for g in board["issues"]], [g["id"] for g in board["pulls"]]) == (["back"], ["remises"])
     assert client.put("/boards/b/groups", json={"id": "x", "kind": "pulls", "labels": ["a"], "milestone": "v5"}).status_code == 422
-    assert client.put("/boards/b/groups", json={"id": "x", "kind": "pulls"}).status_code == 422
+    assert client.put("/boards/b/groups", json={"id": "x", "kind": "issues", "labels": ["a"]}).status_code == 422
+
+
+@pytest.mark.proves("473:C7")
+def test_a_pull_group_without_labels_is_put(client, world):
+    world.define("b", FLOW)
+    r = client.put("/boards/b/groups", json={"id": "ouvertes", "kind": "pulls", "labels": []})
+    assert r.status_code == 200 and [(g["kind"], g["labels"]) for g in r.json()["groups"]] == [("pulls", [])]

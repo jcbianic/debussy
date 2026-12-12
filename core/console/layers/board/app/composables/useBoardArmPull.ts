@@ -2,7 +2,7 @@
 // when the dialog opens, from the module Git's minute of memory; anew on « Relire »; never polled), a pull request read by its address
 // (typed, or a row of the list: one path for both) with what arming it would meet, the type and the text added, and the act that arms it.
 // The board's groups and types are the page's own read (the same key: no second request).
-import { boardPullTypeChosen, type BoardPull, type BoardPulls } from "../utils/boardArmPull.ts";
+import { boardPullEntries, boardPullTypeChosen, type BoardPull, type BoardPulls } from "../utils/boardArmPull.ts";
 
 export function useBoardArmPull(board: MaybeRefOrGetter<string>, open: MaybeRefOrGetter<boolean>, armed: () => void) {
   const api = useBoardsApi();
@@ -19,6 +19,12 @@ export function useBoardArmPull(board: MaybeRefOrGetter<string>, open: MaybeRefO
   const previewing = useAct();
   const type = ref("");
   const brief = ref("");
+  /** The state the card is born at: the type's birth, until chosen otherwise ("" when the core names no birth). */
+  const state = ref("");
+  const entries = computed(() => boardPullEntries(types.value.find((x) => x.id === type.value) ?? {}));
+  /** The one place the state goes back to the birth of the type chosen (a type chosen, by hand or by `look`). */
+  const rebirth = () => { state.value = entries.value.length ? (types.value.find((x) => x.id === type.value)?.birth ?? "") : ""; };
+  watch(type, rebirth);
   const arming = useAct();
 
   /** The group's pull requests: from the minute of memory, or read anew on GitHub when `fresh`. A read for a group left since is dropped. */
@@ -42,6 +48,7 @@ export function useBoardArmPull(board: MaybeRefOrGetter<string>, open: MaybeRefO
     if (mine !== looked) return;   // another was asked since: its answer is the one that counts
     preview.value = pull;
     type.value = boardPullTypeChosen(types.value, pull.last_type);
+    rebirth();
   });
   /** A row of the list: its address is read, as a typed one is. */
   const choose = (number: number) => {
@@ -53,9 +60,9 @@ export function useBoardArmPull(board: MaybeRefOrGetter<string>, open: MaybeRefO
   /** The pull request read, armed into a card: the dialog is told, the form empties. A refusal stays in the tab (`arming.failure`) and no card is made. */
   const arm = () => arming.run(async () => {
     if (!preview.value || preview.value.refusal) return;
-    await api.armPull(toValue(board), preview.value.ref, type.value, brief.value);
+    await api.armPull(toValue(board), preview.value.ref, type.value, brief.value, state.value);
     preview.value = null; address.value = ""; brief.value = "";
     armed();
   });
-  return { groups, types, states, group, list, reading, address, preview, previewing, type, brief, arming, read, look, choose, arm };
+  return { groups, types, states, group, list, reading, address, preview, previewing, type, brief, state, entries, arming, read, look, choose, arm };
 }

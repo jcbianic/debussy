@@ -14,7 +14,7 @@ const p = useBoardArmPull(() => props.board, () => props.open, () => emit("armed
       :address-failure="p.previewing.failure.value" :chosen="p.preview.value?.ref ?? ''" @read="p.read(true)" @look="p.look" @choose="p.choose"
     />
     <BoardArmPullPreview
-      v-model:type="p.type.value" v-model:brief="p.brief.value" :pull="p.preview.value" :previewing="p.previewing.busy.value" :types="p.types.value" :states="p.states.value"
+      v-model:type="p.type.value" v-model:state="p.state.value" v-model:brief="p.brief.value" :entries="p.entries.value" :pull="p.preview.value" :previewing="p.previewing.busy.value" :types="p.types.value" :states="p.states.value"
       :busy="p.arming.busy.value" :error="p.arming.failure.value"
     />
   </form>

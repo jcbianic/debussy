@@ -67,8 +67,8 @@
         board's file
     debussy board group --id ID --group G [--label L] [--state open|closed|all] [--assignee LOGIN] [--milestone M] [--status S]
                         [--repository RID] [--json]
-    debussy board group --id ID --group G --pulls --labels A [--labels B …] [--assignee LOGIN] [--repository RID] [--json]
-        a pull request group instead (card 442): the open pull requests that carry all its labels (--labels is repeated; at least one),
+    debussy board group --id ID --group G --pulls [--labels A [--labels B …]] [--assignee LOGIN] [--repository RID] [--json]
+        a pull request group instead (card 442): the open pull requests that carry all its labels (--labels is repeated; without --labels: every open pull request, 100 at most),
         assigned to anyone unless --assignee says; no milestone, no status, no state (exit 2); `debussy card pulls` lists them
         one of the board's issue groups set, a card may be armed from (`debussy card arm`): the issues of one of its repositories (--repository:
         its id in the board; default: the default one; exit 2 for one it does not have) by their
@@ -826,15 +826,13 @@ def group(
     repository: Annotated[
         str, typer.Option(help="The id of the board's repository whose issues it reads (default: the default one).")
     ] = "",
-    pulls: Annotated[bool, typer.Option("--pulls", help="A group of open pull requests, read by --labels, instead of issues.")] = False,
+    pulls: Annotated[
+        bool, typer.Option("--pulls", help="A group of open pull requests, read by --labels (without: all of them), instead of issues.")
+    ] = False,
     labels: Annotated[list[str] | None, typer.Option("--labels", help="A label the pull requests all carry (repeat it).")] = None,
     as_json: Json = False,
 ) -> None:
     """Set one of a board's issue groups, or with --pulls one of its pull request groups (a new one, or its filters): a card may be armed from them."""
-    if pulls and not labels:
-        raise invalid(
-            "LABELS", "un groupe de PR lit les PR par leurs labels : au moins un, donné par --labels (--label est le nom du groupe)"
-        )
     req = GroupIssues.model_validate(
         {
             "id": group,

@@ -12,7 +12,7 @@ const emit = defineEmits<{ read: []; look: [address: string]; choose: [number: n
 const { t } = useI18n();
 const tongue = useTongue();
 const shown = computed(() => props.groups.find((g) => g.id === group.value) ?? props.groups[0]);
-const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.label, tag: g.labels.join(", ") })));
+const tabs = computed(() => props.groups.map((g) => ({ id: g.id, label: g.label, tag: g.criteria })));
 const tab = computed({ get: () => shown.value?.id ?? "", set: (g: string) => { group.value = g; } });
 function look() { if (boardPullAddressReadable(address.value)) emit("look", address.value); }
 </script>
@@ -27,7 +27,7 @@ function look() { if (boardPullAddressReadable(address.value)) emit("look", addr
       </div>
       <UAlert v-if="listFailure" color="error" variant="subtle" :title="listFailure" data-test="board-pull-list-failure" />
       <p v-else-if="!list" class="board-arm__empty">{{ t("board.arm.pull.reading") }}</p>
-      <p v-else-if="!list.pulls.length" class="board-arm__empty" data-test="board-pull-none">{{ t("board.arm.pull.none", { labels: list.group.labels.join(", "), repository: list.repository }) }}</p>
+      <p v-else-if="!list.pulls.length" class="board-arm__empty" data-test="board-pull-none">{{ t("board.arm.pull.none", { criteria: list.group.criteria, repository: list.repository }) }}</p>
       <ul v-else class="pull-list" data-test="board-pull-list">
         <li v-for="x in list.pulls" :key="x.number" :data-off="boardPullChoosable(x) ? undefined : true" :data-chosen="chosen === x.ref || undefined">
           <button type="button" class="pull-row" :disabled="!boardPullChoosable(x)" :aria-pressed="chosen === x.ref" :aria-description="x.why || undefined" data-test="board-pull-row" @click="emit('choose', x.number)">

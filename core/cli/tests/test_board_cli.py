@@ -873,15 +873,14 @@ def test_board_group_pulls_with_labels(world, cli):
 def test_board_group_pulls_with_a_milestone_exits_2(world, cli):
     world.add_board("p", "todo")
     assert cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--labels", "a", "--milestone", "v5").exit_code == 2
-    assert cli("board", "group", "--id", "p", "--group", "r", "--pulls").exit_code == 2  # no label
     assert cli("board", "group", "--id", "p", "--group", "r", "--labels", "a").exit_code == 2  # labels read pull requests only
 
 
-@pytest.mark.proves("442:C7")
-def test_a_pull_group_without_labels_says_the_flag_to_give_them(world, cli):
+@pytest.mark.proves("473:C7")
+def test_board_group_pulls_without_labels_exits_0(world, cli):
     world.add_board("p", "todo")
-    r = cli("board", "group", "--id", "p", "--group", "r", "--pulls", "--label", "remise:backend")  # --label is the group's name
-    assert r.exit_code == 2 and "--labels" in r.output
+    r = cli("board", "group", "--id", "p", "--group", "ouvertes", "--pulls")
+    assert r.exit_code == 0 and r.output.strip() == "ouvertes « ouvertes »: toutes les PR ouvertes (100 au plus)"
 
 
 @pytest.mark.proves("442:C4")

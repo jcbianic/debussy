@@ -93,6 +93,22 @@ def test_a_pull_group_lists_its_open_pull_requests_each_with_the_card_that_arms_
     assert listed.pull_lists[-1] == ("acme/produit", LABELS, "")
 
 
+@pytest.mark.proves("473:C7")
+def test_a_pull_group_without_labels_lists_every_open_pull_request_with_its_card(world):
+    world.define("p", PRODUIT)
+    world.boards.group("p", GroupIssues(id="ouvertes", label="Ouvertes", kind="pulls"))
+    for n in (1, 2, 3):
+        put(world, n, labels=("autre",) if n == 3 else ())
+    armed = world.cards.create(Pulled(board="p", pull="1"))
+    got = world.cards.pullables("p")
+    assert [(x.ref, x.card, x.refusal) for x in got.pulls] == [
+        ("acme/produit#1", armed.id, "ARMED"),
+        ("acme/produit#2", None, ""),
+        ("acme/produit#3", None, ""),
+    ]
+    assert world.pull_lists[-1] == ("acme/produit", (), "")
+
+
 @pytest.mark.proves("442:C8")
 def test_a_fork_is_listed_and_not_armable_a_closed_or_merged_one_is_not_listed(listed):
     put(listed, 1, cross=True)

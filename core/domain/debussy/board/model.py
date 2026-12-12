@@ -167,7 +167,7 @@ def checked_group(
     """An issue group as a caller set it, trimmed, or refused: its id a word, its label one line (default: the id), its state one of
     `ISSUE_STATES`, its assignee a GitHub login or @me (empty: anyone), its milestone one line (empty: any),
     its status one line (empty: none), its repository a repository's id in the board (empty: the default one). Its `kind` is `issues` or
-    `pulls`: a group of pull requests reads the open ones that carry all its `labels` (at least one), has no milestone, no status and no
+    `pulls`: a group of pull requests reads the open ones that carry all its `labels` (none: every open one), has no milestone, no status and no
     other state than open."""
     if kind not in GROUP_KINDS:
         raise invalid("KIND", f"ce que lit un groupe : {', '.join(GROUP_KINDS)}, pas {kind!r}")
@@ -190,8 +190,6 @@ def checked_group(
     if repository and not WORD.fullmatch(repository):
         raise invalid("REPOSITORY", f"l'id d'un dépôt du board : un mot, minuscules, chiffres, _ - (40 au plus), pas {repository!r}")
     if pulls:
-        if not labels:
-            raise invalid("LABELS", "un groupe de PR lit les PR par leurs labels : au moins un")
         if state != "open" or milestone or status:
             raise invalid("KIND", "un groupe de PR lit les PR ouvertes, sans milestone ni statut : ses labels seuls les choisissent")
     elif labels:
@@ -205,7 +203,8 @@ def criteria(g: IssueGroup) -> str:
     """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
     who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")
     if g.kind == "pulls":
-        return " · ".join(x for x in (f"PR ouvertes avec {', '.join(g.labels)}", who) if x)
+        what = f"PR ouvertes avec {', '.join(g.labels)}" if g.labels else "toutes les PR ouvertes (100 au plus)"
+        return " · ".join(x for x in (what, who) if x)
     return " · ".join(
         x
         for x in (

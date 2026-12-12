@@ -196,7 +196,15 @@ class Pass:
             title=f"Handler de la carte {c.id}",
             cwd=cwd,
             brief=d.briefed(
-                c, o.brief, repositories, mother, provisional, () if at else self._files(c), self._heads(mother), self._declared(c)
+                c,
+                o.brief,
+                repositories,
+                mother,
+                provisional,
+                () if at else self._files(c),
+                self._heads(mother),
+                self._declared(c),
+                self._chosen(c),
             ),
             threshold=o.threshold,
             runner=runner,
@@ -213,6 +221,11 @@ class Pass:
     def _declared(self, c: CardEntry) -> dict[str, tuple[str, str]]:
         """What the card declared itself (the head and base of the pull request it takes up); empty for a card with no pull request."""
         return j.declared(self._journals.of(d.owner(c.id))) if c.pull else {}
+
+    def _chosen(self, c: CardEntry) -> str:
+        """The label of the state a card was armed at when it was chosen (the `chosen` of its first `state` line); empty: its type's own."""
+        first = next((e for e in self._journals.of(d.owner(c.id)) if e.kind == "state"), None)
+        return first.data.get("chosen", "") if first else ""
 
     def _files(self, c: CardEntry) -> builtins.list[str]:
         """Where the files of the card's brief are, for its handler to read at their paths (ADR 0080)."""

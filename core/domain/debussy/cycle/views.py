@@ -248,6 +248,23 @@ class WaitingView(View):
         return cls(id=w.line.id, kind=w.kind.id, label=w.kind.label, by=w.by, answerable=[JournalKindView.of(k) for k in w._directors])
 
 
+class OwesView(View):
+    """What a card born at a state still owes: a decision of its type (id, label) and the earlier state whose entry asks it (id, label)."""
+
+    decision: str
+    label: str
+    gate: str
+    gate_label: str
+
+
+class BirthView(View):
+    """A state a card of a type may be born at (card 473: not an end), and what it then still owes: empty at the state the type is born at."""
+
+    state: str
+    label: str
+    owes: list[OwesView] = []
+
+
 class CardTypeView(View):
     """A card type of the board: what a card of it carries (its types of artifact, its decisions, the kinds of line of its journal), the
     handler it is given (None: none), and its path: the states its cards go through, in order, where they are born, the `from` it
@@ -262,6 +279,7 @@ class CardTypeView(View):
     decisions: list[DecisionView] = []
     journal: list[JournalKindView] = []
     handler: PostView | None = None
+    births: list[BirthView] = []  # where a card armed from a pull request may be born, each with what it still owes
 
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
@@ -276,6 +294,7 @@ class CardTypeView(View):
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             handler=PostView.of(o) if o else None,
+            births=[BirthView(state=b.state, label=b.label, owes=[OwesView(**dict(o._asdict())) for o in b.owes]) for b in x._births(t)],
         )
 
 

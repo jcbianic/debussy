@@ -141,3 +141,71 @@ test("442:C9 two pull requests read one after the other: the preview is of the l
   await new Promise((r) => setTimeout(r, 30));
   assert.match(find("[data-test=board-pull-preview]")!.textContent!, /PR 425/);
 });
+
+test("473:C7 a pull group without labels says the brick's criteria, in its tab and when it lists nothing", async () => {
+  reset();
+  const open = { ...group, id: "ouvertes", label: "Ouvertes", labels: [] as string[], criteria: "toutes les PR ouvertes (100 au plus)" };
+  gateway.on("GET /api/boards/flux", { board: { ...BOARD, pulls: [group, open], types, states: DETAIL.board.states } });
+  gateway.on("GET /api/cards/board/flux/pulls", { ...LIST, group: open, pulls: [] });
+  const { find, findAll } = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => !!find("[data-test=board-pull-none]"));
+  assert.match(find("[data-test=board-pull-none]")!.textContent!, /« toutes les PR ouvertes \(100 au plus\) » dans acme\/app/);
+  const tabs = findAll("[data-test=board-pull-group] button").map((b) => b.textContent!.replace(/\s+/g, " ").trim());
+  assert.match(tabs[1]!, /toutes les PR ouvertes/);
+});
+
+// Card 473 (T3b): « Reprendre à l'état », the states a card of the type may be born at, as the core gives them (`births`).
+const owes = { decision: "framing", label: "Verdict de cadrage", gate: "build", gate_label: "Implémentation" };
+const born = (rows: [string, string, unknown[]][]) => rows.map(([state, label, o]) => ({ state, label, owes: o }));
+const WITH_BIRTHS = { board: { ...DETAIL.board, types: [
+  { ...types[0]!, id: "work", label: "Travail", birth: "framing", births: born([["framing", "Cadrage", []], ["build", "Implémentation", []], ["review", "Revue", [owes]]]) },
+  { ...types[1]!, id: "resume", label: "Reprise", birth: "review", births: born([["review", "Revue", []], ["landing", "Atterrissage", []]]) },
+] } };
+const entries = (findAll: (s: string) => Element[]) => (findAll("[data-test=board-pull-state]") as HTMLInputElement[]).map((i) => [i.value, i.checked]);
+
+async function opened() {
+  serve();
+  gateway.on("GET /api/boards/flux", WITH_BIRTHS);
+  gateway.on("POST /api/cards/arm", { id: 460 });
+  const view = await mount(ArmPullRegion, { board: "flux", open: true });
+  await wait(() => view.findAll("[data-test=board-pull-row]").length === 2);
+  click(view.findAll("[data-test=board-pull-row]")[0]!);
+  await wait(() => view.findAll("[data-test=board-pull-state]").length > 0);
+  return view;
+}
+
+test("473:C12 Reprise starts at Revue and owes nothing", async () => {
+  const { find, findAll } = await opened();
+  assert.deepEqual(entries(findAll), [["review", true], ["landing", false]]);   // the last type armed is Reprise
+  assert.equal(find("[data-test=board-pull-owed]"), null);
+  assert.match(find("[data-test=board-pull-consequence]")!.textContent!, /naîtra en Revue sur branche-418/);
+});
+
+test("473:C12 choosing Work puts the state back at Cadrage", async () => {
+  const { findAll, set } = await opened();
+  click(findAll("[data-test=board-pull-state]")[1]!);   // Atterrissage, chosen by hand
+  await set({});
+  click(findAll("[data-test=board-pull-type]")[0]!);   // Work
+  await wait(() => entries(findAll)[0]?.[0] === "framing");
+  assert.deepEqual(entries(findAll), [["framing", true], ["build", false], ["review", false]]);
+});
+
+test("473:C12 Work at Revue says it will still owe Verdict de cadrage", async () => {
+  const { find, findAll, set } = await opened();
+  click(findAll("[data-test=board-pull-type]")[0]!);
+  await wait(() => entries(findAll)[0]?.[0] === "framing");
+  assert.equal(find("[data-test=board-pull-owed]"), null);
+  click(findAll("[data-test=board-pull-state]")[2]!);
+  await set({});
+  assert.match(find("[data-test=board-pull-owed]")!.textContent!, /devra encore : Verdict de cadrage, pour revenir en Implémentation/);
+  assert.match(find("[data-test=board-pull-consequence]")!.textContent!, /naîtra en Revue/);
+});
+
+test("473:C12 arming sends the state chosen", async () => {
+  const { find, findAll, set, emitted } = await opened();
+  click(findAll("[data-test=board-pull-state]")[1]!);
+  await set({});
+  click(find("[data-test=board-pull-submit]"));
+  await wait(() => !!emitted.armed);
+  assert.deepEqual(gateway.to("POST /api/cards/arm").map((c) => c.body), [{ board: "flux", pull: "acme/app#418", type: "resume", brief: "", state: "landing" }]);
+});

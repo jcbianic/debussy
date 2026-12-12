@@ -64,7 +64,7 @@ function set(field: keyof BoardGroupForm, v: string | number) { form.value = { .
       <UInput :model-value="form.assignee" size="sm" :placeholder="t('board.groups.anyone')" :aria-label="t('board.groups.assigneeLabel')" data-test="board-group-assignee" @update:model-value="(v) => set('assignee', v)" />
       <UInput v-if="!pulls" :model-value="form.milestone" size="sm" :placeholder="t('board.groups.any')" :aria-label="t('board.groups.milestoneLabel')" data-test="board-group-milestone" @update:model-value="(v) => set('milestone', v)" />
       <UInput v-if="!pulls" :model-value="form.status" size="sm" :placeholder="t('board.groups.statusPlaceholder')" :aria-label="t('board.groups.statusLabel')" data-test="board-group-status" @update:model-value="(v) => set('status', v)" />
-      <UButton type="submit" size="sm" :label="t('board.groups.set')" :loading="busy" :disabled="!form.id.trim() || (pulls && !form.labels.trim())" data-test="board-group-set" />
+      <UButton type="submit" size="sm" :label="t('board.groups.set')" :loading="busy" :disabled="!form.id.trim()" data-test="board-group-set" />
     </form>
     <p class="board-groups__note" data-test="board-group-note">{{ pulls ? t('board.groups.notePulls') : t('board.groups.noteIssues') }}</p>
     </details>

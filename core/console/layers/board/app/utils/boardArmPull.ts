@@ -9,7 +9,14 @@ export type BoardPull = Schemas["ArmablePull"];
 /** The pull requests of one of the board's pull groups (GET /cards/board/{id}/pulls). */
 export type BoardPulls = Schemas["ArmablePulls"];
 /** What the gateway receives (POST /cards/arm) for a pull request: the address as typed, the card type and the text added to the brief. */
-export const boardPullRequest = (board: string, address: string, type: string, brief: string): Schemas["Pulled"] => ({ board, pull: address.trim(), type, brief });
+export const boardPullRequest = (board: string, address: string, type: string, brief: string, state = ""): Schemas["Pulled"] => ({ board, pull: address.trim(), type, brief, ...(state ? { state } : {}) });
+/** A state a card of the type may be born at (the core left out the ends), what it is called and what a card born there still owes (card 473). */
+export type BoardPullEntry = Schemas["BirthView"];
+/** The states offered for a type, as the core gives them: the first is the type's birth. No path rule is written here. */
+export const boardPullEntries = (type: { births?: readonly BoardPullEntry[] }): readonly BoardPullEntry[] => type.births ?? [];
+/** What a card born at this state still owes, as the core says it, with the gate that asks it ("" when nothing). */
+export const boardPullOwedText = (entry: Pick<BoardPullEntry, "owes">, { t }: Tongue): string =>
+  entry.owes.map((o) => t("board.arm.pull.owed", { decision: o.label, gate: o.gate_label })).join(" ; ");
 /** Whether a row may be chosen: one a card arms or holds, or a fork's, may not (a draft may). */
 export const boardPullChoosable = (p: Pick<BoardPull, "refusal">): boolean => !p.refusal;
 /** The type offered first: the last one armed from a pull request on the board, if the board still has it, else its first. */

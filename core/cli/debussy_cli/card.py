@@ -492,20 +492,28 @@ def arm(
     ] = "",
     group: Group = "",
     type: Annotated[str, typer.Option("--type", help="Its card type, one its board declares (default: the board's first).")] = "",
+    state: Annotated[
+        str,
+        typer.Option(
+            "--state", help="With --pull: the state to take it up at, one of its type's path that is no end (default: the type's own)."
+        ),
+    ] = "",
     brief: Annotated[str, typer.Option("--brief", help="Written after the text of the issue or of the pull request.")] = "",
     as_json: Json = False,
 ) -> None:
     """Arm a card from an issue of one of its board's groups (its title and text become the card's, which keeps the issue), or
-    from a pull request that exists (`--pull`: the card pushes on its head, and is born at the state its type is born in)."""
+    from a pull request that exists (`--pull`: the card pushes on its head, and is born at the state its type is born in, or at `--state`)."""
     if pull and issue:
         raise invalid("ARM", "--pull et --issue ensemble : une carte est armée depuis une issue ou depuis une PR, pas les deux")
     if pull and group:
         raise invalid(
             "ARM", "--group ne va pas avec --pull : un groupe sert à armer depuis une issue ; une PR s'arme par son numéro ou son adresse"
         )
+    if state and not pull:
+        raise invalid("STATE", "--state ne va qu'avec --pull : une carte armée depuis une issue naît à l'état de son type")
     debussy = wiring.debussy()
     if pull:
-        taken = Pulled.model_validate({"board": board, "pull": pull, "type": type, "brief": brief})
+        taken = Pulled.model_validate({"board": board, "pull": pull, "type": type, "state": state, "brief": brief})
         output(debussy.cards.create(taken, caller_of(debussy)), as_json, lambda c: f"armed {c.id} « {c.title} » from {c.pull}")
         return
     req = Arm.model_validate({"board": board, "group": group, "issue": issue, "type": type, "brief": brief})

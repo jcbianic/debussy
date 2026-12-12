@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardPullChoosable, boardPullRequest, boardPullTypeChosen, boardPullBirth, boardPullAddressReadable, boardPullStateText, boardPullStateOf } from "./boardArmPull.ts";
+import { boardPullChoosable, boardPullRequest, boardPullTypeChosen, boardPullBirth, boardPullAddressReadable, boardPullStateText, boardPullStateOf, boardPullEntries, boardPullOwedText } from "./boardArmPull.ts";
 import type { BoardPull } from "./boardArmPull.ts";
 
 const pull = (number: number, more: Partial<BoardPull> = {}): BoardPull =>
@@ -37,4 +37,26 @@ test("442:C9 a pull request says its state in words, a draft being an open one t
   const fr = tongueOf("fr");
   assert.deepEqual([pull(1), pull(2, { draft: true }), pull(3, { state: "merged" }), pull(4, { state: "closed" })].map((p) => boardPullStateText(p, fr)), ["ouverte", "brouillon", "fusionnée", "fermée"]);
   assert.equal(boardPullStateOf(pull(2, { draft: true })), "draft");
+});
+
+const owes = { decision: "framing", label: "Verdict de cadrage", gate: "build", gate_label: "Implémentation" };
+const work = { id: "work", label: "Travail", birth: "framing", births: [{ state: "framing", label: "Cadrage", owes: [] }, { state: "review", label: "Revue", owes: [owes] }] };
+
+test("473:C12 the states offered are its type's births, the first its birth", () => {
+  assert.deepEqual(boardPullEntries(work).map((e) => e.state), ["framing", "review"]);
+  assert.deepEqual(boardPullEntries(work).map((e) => e.label), ["Cadrage", "Revue"]);
+  assert.deepEqual(boardPullEntries({ births: undefined }), []);   // a core that does not say
+});
+
+test("473:C12 what a birth still owes is said with its gate", async () => {
+  const { tongueOf } = await import("../../../../test/i18n.ts");
+  const [framing, review] = boardPullEntries(work);
+  assert.equal(boardPullOwedText(framing!, tongueOf("fr")), "");
+  assert.equal(boardPullOwedText(review!, tongueOf("fr")), "devra encore : Verdict de cadrage, pour revenir en Implémentation");
+  assert.equal(boardPullOwedText(review!, tongueOf("en")), "will still owe: Verdict de cadrage, to go back to Implémentation");
+});
+
+test("473:C12 the request carries the state chosen, and none when none is", () => {
+  assert.deepEqual(boardPullRequest("p", "#4", "work", "", "review"), { board: "p", pull: "#4", type: "work", brief: "", state: "review" });
+  assert.deepEqual(boardPullRequest("p", "#4", "work", ""), { board: "p", pull: "#4", type: "work", brief: "" });
 });

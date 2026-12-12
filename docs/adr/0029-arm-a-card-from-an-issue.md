@@ -125,8 +125,24 @@ autre instance ou à la main entre ainsi dans un board sans recopier son context
 - **Un état d'entrée par un type de reprise**, pas par une option : le type déclare son chemin (`states = [...]`, `docs/examples/reprise.toml`
   naît en revue) et ses gates suivantes (`demo`, `pr`). Le core ne change pas et les gates restent cohérentes. Le corps de la PR tient lieu
   de cadrage.
-- **Des groupes de PR** : un groupe se déclare par labels (et un assigné, un dépôt ; l'état « ouverte » est fixé) à côté des groupes
+- **Des groupes de PR** : un groupe se déclare par labels, facultatifs depuis la carte 473 (et un assigné, un dépôt ; l'état « ouverte » est fixé) à côté des groupes
   d'issues, pour qu'un board voie les PR qu'une autre équipe lui adresse en posant un label. Ils sont livrés après la reprise par adresse.
 
 Écartés : empiler une PR sur la PR (le besoin est de reprendre) ; une option « état d'entrée » sur l'armement (elle casserait les gates
-et `verdicts()`) ; reprendre une PR de fork ou fermée ; transférer la tenue d'une PR tenue par une autre carte.
+et `verdicts()` ; *revenu dessus par l'amendement de la carte 473*) ; reprendre une PR de fork ou fermée ; transférer la tenue d'une PR tenue par une autre carte.
+
+## Amendement (carte 473)
+
+- **Groupe de PR sans label.** Les labels d'un groupe de PR sont facultatifs : aucun label, alors toutes les PR ouvertes du dépôt, 100 au
+  plus. Le critère se dit « toutes les PR ouvertes (100 au plus) », par la brique `board` seule : ni la CLI ni la console ne recalculent la
+  règle ou le libellé. Un groupe d'issues refuse toujours les labels.
+- **Un état d'entrée choisi à l'armement, en revenant sur l'option écartée plus haut.** Le Directeur veut faire entrer chaque PR là où elle en
+  est, sans un type par état : le type et l'état d'entrée sont deux choix indépendants. `--state <id>` (`Pulled.state`) est facultatif, ne
+  vaut que pour `--pull`, et se limite aux états du chemin du type qui ne sont pas des fins ; sinon `STATE` (exit 2), le message listant les
+  états permis. Pourquoi l'option ne casse plus rien : les portes d'entrée ne sont jamais jugées à la naissance (`_born` écrit l'état sans
+  juger son `when`, déjà vrai de « Reprise » en `review`) ; les portes suivantes dépendent du type, de l'état et des faits, jamais du lieu de
+  naissance, donc une décision sautée reste **due** (une carte `work` née en Revue doit encore le « Verdict de cadrage ») ; `verdicts()` ne
+  décrit que le chemin d'un type depuis son état de naissance, qui ne change pas. Le cœur dit ce qui reste dû par état d'entrée
+  (`CardTypeView.births`, règle de Cycle : décisions demandées plus loin et dont la porte est avant l'état choisi) : on avertit, on ne refuse
+  pas. Quand l'état choisi diffère de la naissance du type, la ligne `state` de naissance dit « choisi à l'armement » et le premier message du
+  handler le dit aussi ; sinon rien ne change. Ne s'ouvre pas : changer le type ou l'état d'une carte après sa naissance (D5, toujours ouvert).
