@@ -156,8 +156,8 @@
 
 /* BaseMarkdown: a markdown text drawn, at a reading size; its code on the sunk ground, a wide table scrolls on its own. */
 .md { color: var(--sk-ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
-.md > :first-child { margin-top: 0; }
-.md > :last-child { margin-bottom: 0; }
+.md:not(.md--page) > :first-child { margin-top: 0; }
+.md:not(.md--page) > :last-child { margin-bottom: 0; }
 .md [tabindex="-1"]:focus { outline: none; }   /* a heading takes the focus after a jump, to carry Tab on: it is not a control */
 .md p { margin: 0 0 .75em; }
 .md h3, .md h4, .md h5, .md h6 { margin: 1.15em 0 .35em; font-size: 1em; font-weight: 600; line-height: 1.3; }
@@ -190,6 +190,34 @@
 .md a { color: var(--sk-accent); text-decoration: underline; text-underline-offset: 2px; }
 .md strong { font-weight: 600; }
 .md em { font-style: italic; }
+/* BaseMarkdown `page`: a text to read, not a text to glance at (the artifact's page, the card's tab, the Formatted view). The column is 66 signs of the
+   reading face; the headings are the interface's, `#` `##` `###` at 31 / 20.5 / 18 px (h3 h4 h5, under = 2), the body 17 px. The margins are made
+   to merge: a block's own margins stay its own whether it is drawn in one document or in a `.md` of its own per unit (a row, a cell and a unit
+   carry no padding, border, grid or overflow: the Formatted view's row keeps it so), and only the document's first and last block are brought to
+   the sheet's edge. */
+.md--page { color: var(--sk-ink); font-family: var(--sk-font-read); font-size: 17px; line-height: 1.68; text-wrap: pretty; }
+.md--page > * { max-width: 66ch; }
+.md--page:not(.md-units .md--page) > :first-child { margin-top: 0; }
+.md--page:not(.md-units .md--page) > :last-child { margin-bottom: 0; }
+.md--page p { margin: 0 0 1em; }
+.md--page :is(h3, h4, h5, h6) { margin: 1.6em 0 .5em; font-family: var(--sk-font-ui); font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.md--page h3 { font-size: 31px; font-weight: 600; letter-spacing: -.02em; }
+.md--page h4 { font-size: 20.5px; font-weight: 600; }
+.md--page h5 { font-size: 18px; font-weight: 600; }
+.md--page :is(ul, ol) { margin: 0 0 1em; padding-left: 1.4em; }
+.md--page li { margin: .3em 0; }
+.md--page li > :is(ul, ol) { margin: .3em 0 0; }
+.md-units .md--page :is(ul, ol) { margin-bottom: 0; }   /* a unit is one item: the list's end, and only it, leaves a space */
+.md-units .md--page :is(ul, ol)[data-end] { margin-bottom: 1em; }
+.md-units .md--page > [data-depth] { margin-left: 1.55em; }   /* the sub-item's own indent: the list's 1.4em and its item's .15em, as in the document */
+.md--page pre { margin: 1.2em 0 1.3em; padding: 12px 16px; border: 0; border-radius: 8px; background: var(--sk-sunk); box-shadow: inset 0 1px 3px color-mix(in oklab, var(--sk-ink) 10%, transparent); }
+.md--page pre[data-lang]::before { content: attr(data-lang); display: block; margin-bottom: 8px; color: var(--sk-ink3); font: 600 11px/1 var(--sk-font-ui); letter-spacing: .06em; text-transform: uppercase; }
+.md--page blockquote { margin: 1.2em 0; padding: 0 0 0 1.5em; border: 0; color: var(--sk-ink2); }
+.md--page .md__table { margin: 1.2em 0 1.4em; }
+.md--page table { width: max-content; font: 14.5px/1.5 var(--sk-font-ui); font-variant-numeric: tabular-nums; }
+.md--page th, .md--page td { padding: 9px 20px 9px 0; overflow-wrap: normal; }
+.md--page th { border-bottom: 1px solid var(--sk-line2); color: var(--sk-ink2); font-size: 12.5px; letter-spacing: .02em; }
+.md--page hr { margin: 2em 0; }
 
 /* BaseDisclosure: a folded detail one unfolds; `data-dense` for a line in a list. */
 .disclosure__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }

@@ -150,19 +150,22 @@
 .source__head { border-radius: var(--sk-radius) var(--sk-radius) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font: 12.5px/1.4 var(--sk-font-ui); }
 .source__name { color: var(--sk-ink); font-size: 12px; font-weight: 600; }
 .source__hint { margin-left: auto; color: var(--sk-ink3); font-size: 12px; }
+/* The Formatted view is a sheet to read, not a file in review: no frame, a quiet line for the head (the name in the interface's face), the same sheet as a
+   note's page (`.card-doc--md.md--page`). Its right padding is the room of the ✓ ✗ 💬 of an item, which sit beside the column and take none of it. The Source and
+   Changes views keep their frame. */
+.source[data-view="formatted"] { padding: 28px 96px 28px 28px; border: 0; border-radius: 0; background: var(--sk-float); }
+.source[data-view="formatted"] .source__head { gap: 2px 12px; padding: 0 0 20px; border: 0; border-radius: 0; background: none; font-size: 12px; }
+.source[data-view="formatted"] .source__name.mono { font-family: var(--sk-font-ui); font-weight: 500; }
 .source__table { overflow-x: auto; }
-.source__table--md { padding: 10px 0 4px; }
+.source__table--md { overflow: visible; font: 17px/1.68 var(--sk-font-read); }   /* the units' own margins carry the rhythm (a padding here would stop them merging); the measure of `ch` is the column's */
 .source__table--md .source__row { display: block; }
 .source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
 .source__cell { min-width: 0; }
 .source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; }   /* after the shorthand, which resets them: the code inherits it */
 .source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; }
-.source__table--md .source__cell { padding: 0 12px; font-size: 14.5px; line-height: 1.65; }   /* a block's own margins are its cell's padding: the number stays on its first line */
-.source__table--md .source__cell:has(> .md > :is(p, pre, blockquote, .md__table, hr, [data-end])) { padding-bottom: 10px; }
-.source__table--md .source__cell:has(> .md > :is(h3, h4, h5, h6)) { padding-block: 16px 4px; }
-.source__table--md .source__row:first-child .source__cell { padding-top: 0; }
-.source__table--md .source__row:has(+ .source__inset) .source__cell { padding-bottom: 4px; }   /* a block keeps close to what is inserted under it */
-.source__table--md .md > [data-depth] { margin-left: 1.4em; }
+/* The Formatted view is one page: row, cell and unit are `display: block` with no padding, so that the blocks' margins merge through them as they do in the document. */
+.source__table--md > .source__row:first-child .md > :first-child { margin-top: 0; }
+.source__table--md > .source__row:last-child .md > :last-child { margin-bottom: 0; }
 .source__n { position: relative; padding: 0 10px; color: var(--sk-ink3); font: 12px/20px var(--sk-font-mono); text-align: right; white-space: nowrap; user-select: none; }
 .source--margin .source__n { cursor: pointer; }
 .source--margin .source__n:hover { color: var(--sk-ink); }
@@ -194,8 +197,8 @@
 .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { background: color-mix(in oklab, var(--sk-bad) 10%, transparent); }
 .source__judge { display: inline-flex; gap: 4px; margin: 0 8px 0 24px; }   /* ✓ ✗ set back from the proposal's text */
 /* Formatted view: ✓ ✗ 💬 are a column of an item's row, at the end of its first line and outside its cell (a selection never takes them): their width, the « reprise » label of a `[Pn]` included, pushes the text aside, never over it. Hidden by opacity alone: `visibility` or `display` would take the buttons out of the Tab order. */
-.source__table--md .source__row[data-item] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 8px; }
-.source__table--md .source__judge { position: static; margin: 0; flex-wrap: wrap; justify-content: flex-end; max-width: 40vw; user-select: none; opacity: 0; transition: opacity 0.12s; }
+.source__table--md .source__row[data-item], .source__table--md .source__row[data-proposal] { position: relative; }
+.source__table--md .source__judge { position: absolute; top: .3em; left: calc(66ch + 12px); margin: 0; flex-wrap: nowrap; font: 12px/1.4 var(--sk-font-ui); user-select: none; opacity: 0; transition: opacity 0.12s; }   /* out of the flow, right of the column: appearing moves no text */
 .source__table--md .source__row:is(:hover, :focus-within, [data-proposal], [data-mark]) .source__judge { opacity: 1; }
 @media (hover: none) { .source__table--md .source__judge { opacity: 0.55; } }
 .source__judge button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); cursor: pointer; }
