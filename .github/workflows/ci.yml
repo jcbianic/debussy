@@ -5,6 +5,8 @@ name: ci
 # `fast` is the required check and only judges: the job `lane` runs the fast track in two lanes (python, console), one runner each,
 # and `fast` is green only when `needs.lane.result` is `success`. `always()`: a skipped job counts as passed for a required check, so
 # without it a red lane would skip `fast` and open the gate; `success` is the one allowed value, so a cancelled lane is red too.
+# `report` is not run here: on the CI nothing is measured (no instance), and giving it the lanes' JUnit files would cost about 30 s on the
+# critical path for a file nobody reads. It stays in the whole track, the one an instance runs and measures (`debussy test --fast`, no lane).
 # `fast` runs on every pull request, whatever its base (stacked pull requests get their check too), on every push to `next`, and by hand.
 # `pull_request` only, never `pull_request_target`: a fork's pull request sees no secret and runs with a read-only token.
 # Nothing is cancelled on `next`: each commit keeps its own `fast`, since `main` may only advance to a commit whose `fast` is green.

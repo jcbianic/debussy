@@ -48,7 +48,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 import typer
 
@@ -97,10 +97,13 @@ class Step:
     report: Path | None = None  # the file this step writes, a report of named numbers for the measure (ADR 0072); its failure fails nothing
 
 
-LANES = ("python", "console")  # the two parts of a track, run by two runners on the CI (`debussy test --lane`); `report` belongs to neither
+Lane = Literal["python", "console"]
+LANES: tuple[Lane, ...] = get_args(
+    Lane
+)  # the two parts of a track, run by two runners on the CI (`debussy test --lane`); `report` belongs to neither
 
 
-def default_steps(root: Path, fast: bool = False, lane: str | None = None) -> list[Step]:
+def default_steps(root: Path, fast: bool = False, lane: Lane | None = None) -> list[Step]:
     """Debussy's own steps in the checkout `root`: what to pass before pushing. Heavy: mypy, pytest (on every core), the console's typecheck and
     its end-to-end run (the one that opens Chromium); light: the rest, each a single quick process. The last, `report`, writes the report of
     named numbers the measure keeps (coverage, complexity, debts: `core/tools/report.py`), after the tests it reads. The fast track (`fast`)
@@ -108,6 +111,8 @@ def default_steps(root: Path, fast: bool = False, lane: str | None = None) -> li
     Python complexity, debts: no coverage, no console complexity). A lane (`python`: ruff to pytest; `console`: the gateway's types to the
     typecheck, then the e2e when not `fast`) is one part of the track, without the report, which reads both: the CI runs one per runner."""
     core, console = root / "core", root / "core" / "console"
+    # `install` opens every lane, the python one too: pytest reads the Lucide icons in `node_modules` (core/tests/test_board_look.py), and
+    # without them that test is skipped, so the lane would count one test fewer than the whole track.
     first = [] if (console / "node_modules").is_dir() else [Step("install", ("pnpm", "install", "--frozen-lockfile"), console)]
     pytest = ("-m", "not slow", "--junitxml=.venv/junit-pytest.xml") if fast else ("--cov", "--junitxml=.venv/junit-pytest.xml")
     python = [
@@ -120,11 +125,13 @@ def default_steps(root: Path, fast: bool = False, lane: str | None = None) -> li
     node = [
         Step("types", ("pnpm", "gen:gateway"), console),  # the gateway's types, which the console's tests import
         Step("lint", ("pnpm", "lint"), console),
+        Step("typecheck", ("pnpm", "typecheck"), console, True),  # before `test`, which takes longer: a type error shows sooner
         Step("test", ("pnpm", "test"), console),
-        Step("typecheck", ("pnpm", "typecheck"), console, True),
         *([] if fast else [Step("e2e", ("pnpm", "e2e"), console, True)]),
     ]
     if lane is not None:
+        if lane not in LANES:
+            raise ValueError(f"unknown lane {lane!r}: {', '.join(LANES)}")
         return [*first, *(python if lane == "python" else node)]
     if fast:  # the report is light: no coverage, no ESLint, and it reads the JUnit files of pytest and the console only
         report = Step("report", ("uv", "run", "python", "tools/report.py", "--fast", REPORT_FILE), core, False, core / REPORT_FILE)
@@ -133,7 +140,7 @@ def default_steps(root: Path, fast: bool = False, lane: str | None = None) -> li
     return [*first, *python, *node, report]
 
 
-def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False, lane: str | None = None) -> list[Step] | None:
+def steps_for(declared: Sequence[TestStepView], root: Path, fast: bool = False, lane: Lane | None = None) -> list[Step] | None:
     """The steps to run in the repository at `root`: those the board declares (every one: a board's steps have no fast track), else Debussy's
     own when `root` is a checkout of Debussy (its fast track when `fast`, one lane of it when `lane`), else None: nothing says what to run."""
     if declared:
