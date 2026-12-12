@@ -28,12 +28,19 @@ whose grammar is this module's:
     recruits = ["architect", "developer"] # optional: the agents of its team beside the holders of its posts (ADR 0079), each declared by the
                                         # instance, none twice; a holder may be listed too, it is one recruit. The key absent says nothing
                                         # of the team; an empty list says the holders alone
+    guide = "guides/alpha.md"           # optional: the board's guide (ADR 0121), a Markdown file of the instance, a relative path without `..`: its text
+                                        # opens the instructions of every session born under the board, its team's and its cards'. Absent from
+                                        # the instance, it is refused; a board of `model = "poste"` has none
     project = "acme/3"                  # optional: its GitHub project, owner/<number> (the number from 1, no leading zero): data the core checks
                                         # and applies nowhere; an agent of the instance sets the status of each state on the card's issue
     model = "poste"                     # optional: the board takes the core's model of a post's board (ADR 0051) whole: its states, its
                                         # type `requete`, no steward. The file then says only name, description, icon and color (and `for`,
                                         # whose requests it holds, which only the core writes); any other key or table is the model's,
                                         # refused (the models: poste)
+
+    [team.architect]                    # optional, one table per agent of the board's team (its posts' holders and `[board] recruits`; another is
+                                        # refused): what the board tells this agent, after its guide, in every session it works under the board
+    instructions = "…"                  # the text, any length, the board's alone: nothing of another board's reaches this agent. No other key
 
     [[states]]                          # one or more, in order; a card is born in the first (or in the one marked `start = true`)
     id = "todo"                         # a word: lowercase, digits, _ - (40 at most), what the card's state holds

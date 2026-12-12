@@ -4,6 +4,7 @@ and `Boards.guidance`."""
 
 import pytest
 
+from conftest import write_agent
 from debussy.board import grammar
 from debussy.kernel.errors import DomainError
 
@@ -46,3 +47,41 @@ def test_a_post_s_board_takes_no_guide_nor_team(extra):
     with pytest.raises(DomainError) as e:
         grammar.parse(text)
     assert "poste" in e.value.why
+
+
+def guide_at(world, text: str, path: str = "guides/alpha.md") -> None:
+    (world.folder.parent / path).parent.mkdir(parents=True, exist_ok=True)
+    (world.folder.parent / path).write_text(text, encoding="utf-8")
+
+
+def test_a_board_check_refuses_a_guide_that_is_not_there(world):
+    (world.folder.parent / "agents").mkdir()
+    write_agent(world.folder.parent / "agents", "farrenc", "", 'name = "Farrenc"\n')
+    text = staffed(board='guide = "guides/alpha.md"\n')
+    with pytest.raises(DomainError) as e:
+        world.boards.check(text)
+    assert e.value.kind.name == "INVALID" and "guides/alpha.md" in e.value.why
+    guide_at(world, "# Guide\n")
+    assert world.boards.check(text).name == "Alpha"
+
+
+TEAM = '[team.farrenc]\ninstructions = "Tu es l\'architecte de ce board."\n'
+
+
+def test_guidance_is_the_guide_then_the_member_s_instructions(world):
+    guide_at(world, "# Guide du board alpha (acme/a)\n")
+    world.define("alpha", staffed(TEAM, 'guide = "guides/alpha.md"\n'))
+    assert world.boards.guidance("alpha", "farrenc") == "# Guide du board alpha (acme/a)\n\nTu es l'architecte de ce board."
+    assert world.boards.guidance("alpha", "mozart") == "# Guide du board alpha (acme/a)"  # the guide alone for a member it says nothing to
+
+
+def test_guidance_of_a_board_with_neither_is_empty(world):
+    world.define("alpha", BASE)
+    assert world.boards.guidance("alpha", "farrenc") == ""
+    assert world.boards.guidance("nowhere", "farrenc") == ""  # no such board
+
+
+def test_a_guide_that_cannot_be_read_at_launch_is_left_out_and_the_instructions_stay(world):
+    world.define("alpha", staffed(TEAM, 'guide = "guides/alpha.md"\n'))  # defined while the guide was there…
+    (world.folder.parent / "guides").mkdir()
+    assert world.boards.guidance("alpha", "farrenc") == "Tu es l'architecte de ce board."  # …no longer is: the run goes on

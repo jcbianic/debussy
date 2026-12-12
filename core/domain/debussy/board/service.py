@@ -305,6 +305,8 @@ class Boards:
     def check(self, text: str) -> Checked:
         """A definition read as a board, the agents it names declared by the instance or the core; or its first mistake."""
         x = _checked(text, self._agents.declared())
+        if x.guide and self._files is not None and not (self._files.folder.parent / x.guide).is_file():
+            raise invalid("DEFINITION", f"board.guide : le guide {x.guide!r} n'est pas dans l'instance")
         found = grammar.places(text)
         known = {a.id: WorkflowAgent(agent=a.id, **_read_of(a.id, a)) for a in self._agents.agents().agents}
         return Checked(
@@ -1196,6 +1198,25 @@ class Boards:
         if x.recruits is None and not whole:
             return None
         return list(x.team())
+
+    def guidance(self, key: str, agent: str) -> str:
+        """What the board tells `agent` of its team (ADR 0121): its guide, then the member's instructions, a blank line apart. Empty for a
+        board that no longer reads, that does not exist, or that says neither. The guide's file is read outside the lock; one that cannot
+        be read is left out, the instructions stay."""
+        try:
+            with self._lock:
+                b = self._need(key)
+            x = _read(b)
+        except DomainError:
+            return ""
+        guide = ""
+        if x.guide and self._files is not None:
+            try:
+                guide = (self._files.folder.parent / x.guide).read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeDecodeError):
+                guide = ""
+        member = x.members.get(agent)
+        return "\n\n".join(t for t in (guide, member.instructions.strip() if member else "") if t)
 
     def recruitable(self, key: str) -> builtins.list[Recruitable]:
         """The agents the instance declares that are not of the board's team (no post held, none listed in `recruits`), in the
