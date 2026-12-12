@@ -67,7 +67,7 @@ def test_a_session_that_creates_and_moves_a_card_is_keyed_by_its_id_and_read_by_
     assert world.cards.set(str(c.id), Change.to_state("shipped"), lead).requester_name == "lead"
     assert {(e.actor, e.actor_name) for e in world.cards.get(str(c.id)).journal} == {(lead.ref, "lead")}
     assert [x.requester_name for x in world.cards.list().cards] == ["lead"]
-    assert world.cards.on_board("self").columns[1].states[0].cards[0].card.requester_name == "lead"
+    assert world.cards.reads.on_board("self").columns[1].states[0].cards[0].card.requester_name == "lead"
     assert card(world, caller=Caller("session", "id-gone")).requester_name == "id-gone"  # no such session: shown as it is
     assert card(world).requester_name == "director"
 
@@ -182,15 +182,15 @@ def test_a_board_search_keeps_the_cards_whose_title_brief_or_number_match(world)
     card(world, "Deuxième", board="self", brief="un tableau")
 
     def titles(**kw: str) -> list[str]:
-        on = world.cards.on_board("self", **kw)
+        on = world.cards.reads.on_board("self", **kw)
         return sorted(c.card.title for col in on.columns for s in col.states for c in s.cards)
 
     assert titles() == ["Deuxième", "Première"]
     assert titles(query="TABLEAU") == ["Deuxième"]  # the brief, whatever the case
     assert titles(query="prem") == ["Première"]
     assert titles(query=f"#{first.id}") == ["Première"] and titles(query=str(first.id)) == ["Première"]  # its number
-    assert world.cards.on_board("self", query="tableau").total == 1
-    assert titles(query="rien") == [] and world.cards.on_board("self", query="rien").total == 0
+    assert world.cards.reads.on_board("self", query="tableau").total == 1
+    assert titles(query="rien") == [] and world.cards.reads.on_board("self", query="rien").total == 0
 
 
 def test_the_list_may_be_narrowed_to_the_cards_named(world):
@@ -213,7 +213,7 @@ def test_a_board_shows_only_the_cards_named_and_past_the_default_cap(world):
     other = card(world, "Ailleurs", board="garden")
 
     def titles(**kw):
-        on = world.cards.on_board("self", **kw)
+        on = world.cards.reads.on_board("self", **kw)
         return sorted(c.card.title for col in on.columns for s in col.states for c in s.cards), on.total
 
     assert titles(only=[b.id]) == (["B"], 1)
@@ -226,9 +226,9 @@ def test_a_board_shows_only_the_cards_named_and_past_the_default_cap(world):
 def test_a_board_page_of_named_cards_has_no_cap(world):
     world.add_board("self", "draft")
     made = [card(world, f"C{i}", board="self").id for i in range(503)]
-    on = world.cards.on_board("self", only=made)
+    on = world.cards.reads.on_board("self", only=made)
     assert sum(col.count for col in on.columns) == 503 and on.total == 503
-    assert sum(col.count for col in world.cards.on_board("self").columns) == 503  # all in progress: none is cut
+    assert sum(col.count for col in world.cards.reads.on_board("self").columns) == 503  # all in progress: none is cut
 
 
 # ---- set: its state
@@ -299,7 +299,7 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
     a, b = card(world, "A", board="flux"), card(world, "B", board="flux")
     world.cards.set(str(b.id), Change.to_state("doing"))
     card(world, "ailleurs")
-    on = world.cards.on_board("flux")
+    on = world.cards.reads.on_board("flux")
     assert on.board == "flux" and on.total == 2 and on.strays == []
     assert [
         (c.id, c.label, c.count, [(s.state, s.label, s.start, [p.card.title for p in s.cards]) for s in c.states]) for c in on.columns
@@ -322,14 +322,14 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         '[board]\nname = "Flux"\n[[states]]\nid = "todo"\nfrom = ["done"]\n[[states]]\nid = "review"\nfrom = ["todo"]\n'
         '[[states]]\nid = "done"\nfrom = ["review"]\n[[types]]\nid = "card"\n',
     )
-    on = world.cards.on_board("flux")
+    on = world.cards.reads.on_board("flux")
     assert [(p.card.title, offered(p)) for p in on.strays] == [("B", (["todo", "review", "done"], []))] and a.id in [
         p.card.id for p in on.columns[0].states[0].cards
     ]
     assert world.cards.set(str(b.id), Change.to_state("done")).state == "done"
-    on = world.cards.on_board("flux")  # back on a state of the board: its `from` holds again
+    on = world.cards.reads.on_board("flux")  # back on a state of the board: its `from` holds again
     assert on.strays == [] and offered(on.columns[2].states[0].cards[0]) == (["todo"], ["review"])
-    assert kind_of(lambda: world.cards.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
+    assert kind_of(lambda: world.cards.reads.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
 class Unread(BoardFiles):
@@ -363,7 +363,7 @@ def test_a_boards_cards_and_a_cards_moves_are_read_from_the_ledger_alone(world):
         gh=world.cards._gh,
         clock=world.clock,
     )
-    on = cards.on_board("self")  # what the board's page polls: its file is no part of it
+    on = cards.reads.on_board("self")  # what the board's page polls: its file is no part of it
     assert [p.card.id for p in on.columns[0].states[0].cards] == [c.id] and [m.state for m in cards.get(str(c.id)).moves] == ["done"]
     assert cards.create(NewCard(title="Une autre", board="self")).state == "todo"
     assert cards.set(str(c.id), Change.to_state("done")).state == "done"
@@ -397,7 +397,7 @@ def test_a_boards_cards_are_placed_on_its_definition_read_once_whatever_their_nu
         gh=world.cards._gh,
         clock=world.clock,
     )
-    on = cards.on_board("self")
+    on = cards.reads.on_board("self")
     assert (on.total, on.columns[0].count, boards.asked) == (3, 3, 1)  # each card placed and given its moves: one read
 
 
@@ -432,7 +432,7 @@ def test_an_archived_card_leaves_the_default_lists_and_its_board(world):
     assert [c.title for c in listing.cards] == ["Gardée"] and listing.total == 1
     assert [c.title for c in world.cards.list(archived=True).cards] == ["Rangée"]
     assert [c.title for c in world.cards.list(archived=None).cards] == ["Rangée", "Gardée"]
-    on = world.cards.on_board("self")
+    on = world.cards.reads.on_board("self")
     assert on.total == 1 and [p.card.id for p in on.columns[0].states[0].cards] == [kept.id]
 
 
@@ -481,7 +481,7 @@ def test_an_unarchived_card_is_back_on_its_board_at_its_state_and_moves_again(wo
     world.cards.set(c, Change.archived())
     assert world.cards.get(c).moves == []
     world.cards.set(c, Change.archived(on=False))
-    on = world.cards.on_board("self")
+    on = world.cards.reads.on_board("self")
     assert on.total == 1 and [p.card.id for p in on.columns[0].states[0].cards] == [int(c)]
     assert [m.state for m in world.cards.get(c).moves] == ["livree"]
     assert world.cards.set(c, Change.to_state("livree")).state == "livree"
@@ -494,7 +494,7 @@ def test_an_unarchived_card_whose_state_its_board_no_longer_declares_is_a_stray(
     world.cards.set(c, Change.archived())
     world.add_board("self", "cadrage")  # the instance drops the state while the card is archived
     world.cards.set(c, Change.archived(on=False))
-    on = world.cards.on_board("self")
+    on = world.cards.reads.on_board("self")
     assert [p.card.id for p in on.strays] == [int(c)] and on.columns[0].count == 0
 
 
@@ -624,7 +624,7 @@ def test_a_card_at_an_end_state_says_how_it_finished(world):
     assert world.cards.get(c).outcome == ""
     world.cards.set(c, Change.to_state("dropped"))
     assert world.cards.get(c).outcome == "failure"
-    [placed] = [p for col in world.cards.on_board("flux").columns for s in col.states for p in s.cards]
+    [placed] = [p for col in world.cards.reads.on_board("flux").columns for s in col.states for p in s.cards]
     assert (placed.card.id, placed.outcome) == (int(c), "failure")
 
 
@@ -633,12 +633,12 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_steward_puts_back(
     c = card(world, board="flux")
     world.cards.set(str(c.id), Change.to_state("doing"))
     world.define("flux", TYPED.replace('id = "evolution"', 'id = "evo"'))  # its type renamed: the card is off its type
-    on = world.cards.on_board("flux")
+    on = world.cards.reads.on_board("flux")
     assert [p.card.id for p in on.strays] == [c.id] and world.cards.get(str(c.id)).stray
     assert world.cards.set(str(c.id), Change.to_type("vite")).type == "vite"  # off its type: any, though doing is off the path of a vite
-    assert [p.card.id for p in world.cards.on_board("flux").strays] == [c.id]  # a vite at doing: off its path
+    assert [p.card.id for p in world.cards.reads.on_board("flux").strays] == [c.id]  # a vite at doing: off its path
     assert world.cards.set(str(c.id), Change.to_state("dropped")).state == "dropped"  # a stray goes anywhere on its path
-    assert world.cards.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
+    assert world.cards.reads.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
 
 
 # ---- its handler changes session at its post's threshold (ADR 0042, D5, D6)

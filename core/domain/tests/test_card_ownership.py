@@ -414,14 +414,14 @@ def test_the_handler_replaces_a_provisional_title_once_and_the_card_is_no_longer
     assert (d.card.title, d.title_provisional) == ("Liste des sessions", False)
     [renamed] = [e for e in d.journal if e.kind == "renamed"]
     assert renamed.text == "Liste des sessions"
-    assert two.cards.on_board("auto").columns[0].states[0].cards[-1].title_provisional is False
+    assert two.cards.reads.on_board("auto").columns[0].states[0].cards[-1].title_provisional is False
 
 
 def test_the_placed_card_says_it_is_provisional_until_it_is_renamed(two):
     c = provisional_card(two)
 
     def placed():
-        cards = [p for col in two.cards.on_board("auto").columns for s in col.states for p in s.cards if p.card.id == int(c)]
+        cards = [p for col in two.cards.reads.on_board("auto").columns for s in col.states for p in s.cards if p.card.id == int(c)]
         return cards[0].title_provisional
 
     assert placed() is True

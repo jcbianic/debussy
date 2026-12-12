@@ -71,7 +71,7 @@ def answer(world, card, line):
 
 
 def receipts(world, card):
-    on = world.cards.on_board("ac")
+    on = world.cards.reads.on_board("ac")
     (placed,) = (p for col in on.columns for s in col.states for p in s.cards if p.card.id == int(card))
     return placed.answered
 

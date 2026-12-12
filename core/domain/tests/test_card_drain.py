@@ -122,13 +122,13 @@ def test_a_board_with_no_drain_has_no_drains_and_no_column_marked(world):
     world.define("d", HEAD)
     world.at = NOW
     assert world.cards.stays("d").drains == []
-    assert not any(c.drain for c in world.cards.on_board("d").columns)
+    assert not any(c.drain for c in world.cards.reads.on_board("d").columns)
 
 
 def test_only_the_columns_that_declare_it_are_drains(w):
     w.at = NOW
     assert list(drains(w)) == ["build"]
-    assert [(c.id, c.drain) for c in w.cards.on_board("d").columns] == [
+    assert [(c.id, c.drain) for c in w.cards.reads.on_board("d").columns] == [
         ("framing", False),
         ("build", True),
         ("ship", False),

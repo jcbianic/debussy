@@ -414,7 +414,7 @@ def test_an_answer_whose_telling_is_refused_stays_written(auto, tmp_path):
 
 
 def placed_card(w):
-    on = w.cards.on_board("self")
+    on = w.cards.reads.on_board("self")
     return next(p for col in on.columns for s in col.states for p in s.cards)
 
 

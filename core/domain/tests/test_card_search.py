@@ -46,7 +46,7 @@ def test_the_count_equals_the_cards_listed(world):
 def test_the_board_search_ignores_case_and_accents(world):
     world.add_board("self", "draft")
     card(world, "Évolution")
-    on = world.cards.on_board("self", query="evolution")
+    on = world.cards.reads.on_board("self", query="evolution")
     assert on.total == 1
     assert [p.card.title for col in on.columns for s in col.states for p in s.cards] == ["Évolution"]
 

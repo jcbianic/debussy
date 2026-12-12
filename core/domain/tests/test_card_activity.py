@@ -68,7 +68,7 @@ def new(w, title="Un tableau", board="act"):
 
 def placed(w, c, board="act"):
     """The card as its board shows it."""
-    on = w.cards.on_board(board)
+    on = w.cards.reads.on_board(board)
     return next(p for col in on.columns for s in col.states for p in s.cards if str(p.card.id) == c)
 
 
@@ -1188,7 +1188,7 @@ def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(
     mother = new(act)
     act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
     deposit(act, "2", tmp_path)
-    assert [p.card.id for col in act.cards.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
+    assert [p.card.id for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
     assert [(a.card.id, a.word) for a in act.cards.awaiting().cards] == [(2, "awaits")]
     assert act.cards.counts().awaiting == {"act": 1}
 
@@ -1205,7 +1205,7 @@ def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_arc
     listing = act.cards.list(activity=True, archived=None)
     assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))
     assert listing.activity[int(waits)].word == "awaits"
-    on_board = {p.card.id: p.activity for col in act.cards.on_board("act").columns for s in col.states for p in s.cards}
+    on_board = {p.card.id: p.activity for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards}
     assert listing.activity[int(quiet)] == on_board[int(quiet)]  # the board's own reading, not another one
 
 
@@ -1381,7 +1381,7 @@ def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards
 
     def reads():
         asked.clear()
-        act.cards.on_board("act")
+        act.cards.reads.on_board("act")
         return sum(Path(f).parent.name == "card" for f in asked)  # the reads the Card brick makes
 
     c = new(act)
@@ -1444,7 +1444,7 @@ def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_num
             "awaiting": w.cards.awaiting,
             "lines": w.cards.lines,
             "quota_queued": w.cards.quota_queued,
-            "on_board": lambda: w.cards.on_board("act0"),
+            "on_board": lambda: w.cards.reads.on_board("act0"),
             "get": lambda: w.cards.get("1"),
         }
         seen = {}

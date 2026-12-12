@@ -253,7 +253,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/board/{board}", response_model=CardsOnBoard)
     def cards_on_board(board: str, query: str = "", agent: str = "") -> CardsOnBoard:
-        return bricks().cards.on_board(board, query, agent=agent)
+        return bricks().cards.reads.on_board(board, query, agent=agent)
 
     @r.get("/counts", response_model=CardCounts)
     def card_counts(who: Who) -> CardCounts:

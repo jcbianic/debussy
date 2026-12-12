@@ -19,8 +19,8 @@ another brick, an extension):
     cards.create(Arm(board="self", group="backlog", issue=12), caller) # a card armed from an issue: its title and text, the issue kept
     cards.get("12"); cards.list(board="self", query="tableau")   # the list: the cards not archived (archived=None: all); ids=[3, 5]: only those numbers
     cards.search("#99", limit=8)                   # what a palette or a mention proposes: the cards of every board by number, title or brief (case and accents ignored), the exact number first, the archived last; the ledger alone
-    cards.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
-    cards.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
+    cards.reads.on_board("self", only=[3, 5])            # (only: just those cards of the board, none cut)
+    cards.reads.on_board("self")                         # its cards in its columns, each with its activity (ADR 0023), who works and who waits (`turns`)
     cards.relations("12")                          # who worked on it, with whom, and what they said: parties, runs, states, exchanges word for word (the registry alone)
     cards.instruments("12", party="archi-12")      # the tools (Bash by command), skills and connectors one party used on it, over its sessions: read from their traces, on demand, never polled
     cards.delegations("12")                        # the delegations of it that work or gave back and wait to be read (`CardDelegations`), for the block at the end of its conversation; the ledger alone
@@ -99,6 +99,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
 `servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
     declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
     each one serves), the process being the module Chantier's.
+`reads.py`: the reads of a board (`BoardReads`, what `Cards.reads` is; card 469): `on_board`, its cards in their columns, each with its activity.
 `reading.py`: what a board and a card are read with (`Reading`, private to the brick, neither exported nor pinned): the activity of cards, a board's
     cards placed at their state, a card's facts, journal and names, what each agent serves (card 469).
 `prune.py`: which files of a card's earlier versions can go, and which stay (pure; ADR 0055).

@@ -438,12 +438,12 @@ def test_a_decision_on_a_card_whose_handler_was_born_during_the_pause_starts_its
 
 
 def test_a_boards_cards_are_offered_the_moves_their_own_journal_opens(auto, tmp_path):
-    assert auto.cards.on_board("auto").total == 0
+    assert auto.cards.reads.on_board("auto").total == 0
     a, b = new(auto, "A"), new(auto, "B")
     deposit(auto, b, "framing", tmp_path)
     decide(auto, b, "framing", "go")
     deposit(auto, a, "framing", tmp_path)
-    placed = {p.card.title: p for p in auto.cards.on_board("auto").columns[0].states[0].cards}
+    placed = {p.card.title: p for p in auto.cards.reads.on_board("auto").columns[0].states[0].cards}
     assert auto.cards.get(str(a)).moves[0].refused and auto.cards.get(str(b)).moves[0].refused == ""
     assert [x.label for x in placed["A"].awaited] == ["Verdict de cadrage"] and placed["B"].awaited == []  # seen on the board
     assert a != b
@@ -709,7 +709,7 @@ def test_a_card_gone_past_the_verdict_is_not_made_stray_by_a_later_plan(planned,
     decide(planned, c, "framing", "go")
     planned.cards.set(c, Change.to_state("build"))
     deposit(planned, c, "plan", tmp_path)  # in build: freshness is judged at the entry only
-    assert planned.cards.get(c).card.state == "build" and planned.cards.on_board("planned").strays == []
+    assert planned.cards.get(c).card.state == "build" and planned.cards.reads.on_board("planned").strays == []
 
 
 # ---- a decision that carries comments (card 349)

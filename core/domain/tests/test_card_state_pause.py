@@ -59,7 +59,7 @@ def test_cards_that_arrive_at_a_paused_state_wait_in_line_and_the_ones_there_kee
     pause(land)
     b, c = new(land), new(land)
     assert [activity(land, x) for x in (a, b, c)] == [("running", 0, False), ("queued", 1, True), ("queued", 2, True)]
-    line = land.cards.on_board("land").state_lines["landing"]
+    line = land.cards.reads.on_board("land").state_lines["landing"]
     assert (line.paused, line.placed, line.queue) == (True, [a], [b, c])
     assert "en pause" in said(land, b)[-1] and "n° 1" in said(land, b)[-1]
     assert not any("n°" in m for m in said(land, a))  # the one that was there is told nothing
@@ -100,7 +100,7 @@ def test_a_pause_holds_one_state_alone(land):
     assert land.boards.get("land").board.state_pause.keys() == {"landing"}
     pause(land, False)
     assert land.boards.get("land").board.state_pause == {}
-    assert land.cards.on_board("land").state_lines == {}
+    assert land.cards.reads.on_board("land").state_lines == {}
 
 
 @pytest.mark.parametrize("state", ["nowhere", "done"])

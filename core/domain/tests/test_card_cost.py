@@ -178,7 +178,7 @@ def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, car
     total = world.cards.cost(str(card)).total_usd  # the handler 4, a delegation 1.75, a session by hand 2
     assert total == pytest.approx(7.75)
     assert world.cards.get(str(card)).activity.cost_usd == pytest.approx(total)
-    assert world.cards.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
+    assert world.cards.reads.on_board("costs").columns[0].states[0].cards[0].activity.cost_usd == pytest.approx(total)
     world.cards.set(str(card), Change.to_state("done"))
     assert world.cards.stats("costs").budget_per_card_usd == pytest.approx(total)
 
