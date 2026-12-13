@@ -370,7 +370,10 @@ def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[
     for n, _ in found:
         clip = n.lower().endswith((".mp4", ".webm"))  # the name picks the player in the console: it must tell the truth
         if not (is_video(_head(by[n])) if clip else is_image(_head(by[n]))):
-            raise invalid("IMAGE", f"{n} n'est ni une image (PNG, JPEG, GIF, WebP) ni une vidéo (MP4, WebM) : ses octets ne disent pas ce que son nom dit")
+            raise invalid(
+                "IMAGE",
+                f"{n} n'est ni une image (PNG, JPEG, GIF, WebP) ni une vidéo (MP4, WebM) : ses octets ne disent pas ce que son nom dit",
+            )
     ref = {"before": "origin/HEAD", "after": commit[:7]}
     return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, commit
 

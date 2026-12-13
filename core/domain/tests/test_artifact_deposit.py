@@ -306,19 +306,18 @@ def test_a_capture_whose_bytes_do_not_say_its_name_is_refused_and_the_message_ci
 
 
 @pytest.mark.proves("507:C5")
-def test_a_clip_over_fifty_megabytes_is_refused_in_captures_and_in_a_file_and_at_fifty_it_passes(w):
-    for size, ok in ((50_000_000, True), (50_000_001, False)):
-        m = w.file("m.toml", manifest(("a.webm", "after", "")))
-        clip = _sparse(w, "a.webm", size)
-        if ok:
-            assert [x.name for x in w.deposit(CLIPS, [m, clip])] == ["a.webm"]
-        else:
-            assert kind_of(lambda: w.deposit(CLIPS, [m, clip])) == (Kind.INVALID, "VIDEO")
-        film = _sparse(w, "film.mov", size)  # a file piece: no bytes read, only the ceiling
-        if ok:
-            assert [x.name for x in w.deposit(NOTES, [film])] == ["film.mov"]
-        else:
-            assert kind_of(lambda: w.deposit(NOTES, [film])) == (Kind.INVALID, "VIDEO")
+def test_a_clip_at_fifty_megabytes_passes_in_captures_and_in_a_file(w):
+    m = w.file("m.toml", manifest(("a.webm", "after", "")))
+    assert [x.name for x in w.deposit(CLIPS, [m, _sparse(w, "a.webm", 50_000_000)])] == ["a.webm"]
+    assert [x.name for x in w.deposit(NOTES, [_sparse(w, "film.mov", 50_000_000)])] == ["film.mov"]  # a file piece: only the ceiling
+
+
+@pytest.mark.proves("507:C5")
+def test_a_clip_over_fifty_megabytes_is_refused_in_captures_and_in_a_file(w):
+    m = w.file("m.toml", manifest(("a.webm", "after", "")))
+    clip, film = _sparse(w, "a.webm", 50_000_001), _sparse(w, "film.mov", 50_000_001)
+    assert kind_of(lambda: w.deposit(CLIPS, [m, clip])) == (Kind.INVALID, "VIDEO")
+    assert kind_of(lambda: w.deposit(NOTES, [film])) == (Kind.INVALID, "VIDEO")
 
 
 @pytest.mark.proves("507:C6")

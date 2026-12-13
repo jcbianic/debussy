@@ -20,15 +20,15 @@ from debussy.artifact import (
 from debussy.artifact.model import (  # the forms' rules, behind `Artifacts.prepare`
     MERMAID_MAX,
     SVG_MAX,
+    VIDEO_MAX,
     Deposit,
     checked_url,
     content,
-    VIDEO_MAX,
     diagram,
     is_image,
     is_video,
-    video,
     questionnaire,
+    video,
 )
 from debussy.artifact.model import held as held_row
 from debussy.kernel.caller import Caller

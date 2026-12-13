@@ -63,6 +63,7 @@ from debussy.artifact import (
     applicable,
     proofs,
     shelves,
+    video_named,
 )
 from debussy.card import boxes
 from debussy.card import measure as ms
@@ -1444,7 +1445,10 @@ def _file(e: Entry, label: str, row: Artifact | None) -> FileRef:
     """The file a deposit is, from its row (a link, or a row not found, is never an image)."""
     if row is None:
         return FileRef(name=e.text, label=label)
-    image = bool(row.deposit.shot) or (not row.deposit.url and (mimetypes.guess_type(row.name)[0] or "").startswith("image/"))
+    kind = mimetypes.guess_type(row.name)[0] or ""
+    image = not video_named(row.name) and (
+        bool(row.deposit.shot) or (not row.deposit.url and kind.startswith("image/"))
+    )  # a capture is an image unless it is a clip (card 507)
     return FileRef(name=row.name, label=label, image=image)
 
 

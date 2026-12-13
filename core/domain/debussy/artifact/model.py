@@ -1152,9 +1152,14 @@ VIDEO_MAX = 50_000_000  # bytes: a video, a capture's clip or a file the console
 _VIDEOS = (".mp4", ".webm", ".mov", ".m4v", ".ogv")  # what the console reads as a video by its name (`cardArtifactIsVideo`)
 
 
+def video_named(name: str) -> bool:
+    """Whether the console plays a file of this name as a video."""
+    return name.lower().endswith(_VIDEOS)
+
+
 def video(name: str, size: int) -> None:
     """A video's file is bounded: a name the console plays (`_VIDEOS`) is `VIDEO_MAX` bytes at most. Other files have no limit."""
-    if name.lower().endswith(_VIDEOS) and size > VIDEO_MAX:
+    if video_named(name) and size > VIDEO_MAX:
         raise invalid("VIDEO", f"{name} : une vidéo fait {VIDEO_MAX // 1_000_000} Mo au plus")
 
 
