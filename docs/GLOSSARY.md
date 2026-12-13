@@ -314,6 +314,11 @@ _Avoid_: Rank, preemption
 The agent CLI a session runs on (Claude Code, Mistral Vibe), fixed at its birth from its agent's file (ADR 0090). French: *harnais*.
 _Avoid_: Runtime, provider, engine
 
+**Provider**:
+The account of a harness that the instance has added on the Accounts page (Claude Code, Mistral Vibe), the Director's choice and kept in the
+ledger; a provider not added has no quota (ADR 0020 D13). In the code, `Provider` is the port of a harness's account. French: *provider*.
+_Avoid_: Harness (the harness is the CLI a session runs on, not its account)
+
 **Connector**:
 An MCP server the instance defines and an agent may be given (ADR 0098). French: *connecteur*.
 _Avoid_: tool

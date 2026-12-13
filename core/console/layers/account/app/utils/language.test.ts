@@ -2,21 +2,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
-import { accountExpectedSaid, accountFacts, accountVerdict, quotaHistoryStatus, quotaLabel, quotaPace, quotaResets, quotaSeen, quotaShort, QUOTA_PERIODS } from "./account.ts";
+import { accountDetails, accountExpectedSaid, quotaHistoryStatus, quotaLabel, quotaPace, quotaResets, quotaSeen, quotaShort, QUOTA_PERIODS } from "./account.ts";
 
 const fr = tongueOf("fr");
 const en = tongueOf("en");
 const win = (over: object = {}) => ({ kind: "seven_day", used: 0.77, resets_at: "", status: "allowed", reset: false, level: "ok", target: 0.5, pace: "above", ...over }) as never;
 const NOW = Date.parse("2026-11-09T09:00:00Z");
 
-test("the account's verdict, its warning and its facts are said in English, and in French", () => {
+test("the account's warning and its details are said in English, and in French", () => {
   const account = (over: object = {}) => ({ logged_in: true, email: "jean@example.org", organization: "Acme", plan: "max", provider: "firstParty", method: "oauth", expires_at: "", expected: { email: "", seen: "", seen_at: null, differs: false }, login: null, ...over }) as never;
-  assert.equal(accountVerdict(account({ logged_in: false }), en).text, "Not connected");
-  assert.equal(accountVerdict(account(), en).text, "Connected: jean@example.org");
-  assert.equal(accountVerdict(account({ expected: { email: "a@x.org", seen: "b@x.org", differs: true } }), en).text, "Connected: jean@example.org, expected: a@x.org");
-  assert.equal(accountVerdict(account(), fr).text, "Connecté : jean@example.org");
   assert.equal(accountExpectedSaid({ email: "a@x.org", seen: "b@x.org", seen_at: null, differs: true }, en), "Claude Code is connected to b@x.org, but this instance expects a@x.org: the sessions use up b@x.org's quota.");
-  assert.deepEqual(accountFacts(account(), en).map((f) => f.label), ["Email", "Organization", "Plan", "Provider", "Method"]);
+  assert.deepEqual(accountDetails(account(), en).map((f) => f.label), ["Provider", "Method"]);
 });
 
 test("a quota window, its pace, who read it and when it starts again are said in English, and in French", () => {

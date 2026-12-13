@@ -7,9 +7,9 @@ import type { AccountPaceKind, AccountPaceMode, AccountTried } from "../utils/ac
 // answered, or is still closed; `n`: the cards in line when it was asked); `refusedAt` is when it found the quota still closed, "" otherwise.
 // `queued` (the layout gives it) is how many cards wait in line for the quota, which the instance's attention says: when the quota reopens by itself (never by that
 // click), a toast says it and how many cards resumed; `dismiss` forgets a result that was read.
-export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<number>>; harness?: "vibe" } = {}) {
+export function useAccountQuota(o: { look?: boolean; queued?: Readonly<Ref<number>>; harness?: "claude" | "vibe" } = {}) {
   const api = useAccountApi();
-  const harness = o.harness ?? "";
+  const harness = o.harness === "claude" ? "" : o.harness ?? "";   // Claude Code is the quota's default: its key and its calls say no harness
   const { data: quota, refresh } = usePolledRead(harness ? `account-quota-${harness}` : "account-quota", () => api.quota(harness).catch(() => null), { default: () => null, ms: 60_000 });
   if (o.look) onMounted(() => { api.probe(false, harness).then((q) => { quota.value = q; }).catch(() => {}); });
 

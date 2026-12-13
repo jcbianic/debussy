@@ -3,6 +3,7 @@
 
     claude = Claude("claude", config_dir=folder)   every command below runs with CLAUDE_CONFIG_DIR=folder, the instance's (made if missing)
     claude.status()                  Answer(code, out, err) of `claude auth status --json`
+    claude.status(here=True)         the same, in Claude Code's own folder (no CLAUDE_CONFIG_DIR): what this machine is logged in to
     claude.logout()                  Answer of `claude auth logout`
     prompt = claude.login()          `claude auth login` started, its sign-in address read (`prompt.url`), waiting for the code
     prompt.answer(code)              the code written on its input, which is then closed: Answer once it has ended
@@ -42,15 +43,18 @@ class Claude:
     def __init__(self, claude: str, *, timeout: float = TIMEOUT, config_dir: Path | None = None, login_dir: Path | None = None):
         self._claude, self._timeout, self._config_dir, self._login_dir = claude, timeout, config_dir, login_dir
 
-    def _env(self) -> dict[str, str] | None:
-        """The environment of every command: the instance's folder as CLAUDE_CONFIG_DIR, made if missing (None: Claude Code's own)."""
+    def _env(self, here: bool = False) -> dict[str, str] | None:
+        """The environment of every command: the instance's folder as CLAUDE_CONFIG_DIR, made if missing (None: Claude Code's own).
+        `here`: this machine's, without the instance's folder (and without the one the shell may name)."""
+        if here:
+            return {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
         if self._config_dir is None:
             return None
         self._config_dir.mkdir(parents=True, exist_ok=True)
         return {**os.environ, "CLAUDE_CONFIG_DIR": str(self._config_dir)}
 
-    def status(self) -> Answer:
-        return self._run("auth", "status", "--json")
+    def status(self, here: bool = False) -> Answer:
+        return self._run("auth", "status", "--json", here=here)
 
     def logout(self) -> Answer:
         return self._run("auth", "logout")
@@ -98,7 +102,7 @@ class Claude:
     def probe(self, folder: Path) -> Answer:
         return self._run(*PROBE, cwd=folder)
 
-    def _run(self, *args: str, cwd: Path | None = None) -> Answer:
+    def _run(self, *args: str, cwd: Path | None = None, here: bool = False) -> Answer:
         try:
             r = subprocess.run(
                 [self._claude, *args],
@@ -107,7 +111,7 @@ class Claude:
                 timeout=self._timeout,
                 stdin=subprocess.DEVNULL,
                 cwd=cwd,
-                env=self._env(),
+                env=self._env(here),
             )
         except (OSError, subprocess.TimeoutExpired) as e:
             # the verb alone: `mcp add` carries a header's value, which `TimeoutExpired` repeats in its text
@@ -130,6 +134,15 @@ class ClaudeAccount:
         return Status(a.logged_in, a.method, a.provider, a.email, a.organization, a.plan, a.expires_at)
 
     def login(self) -> Prompt:
+        return self.claude.login()
+
+    def machine(self) -> Status:
+        a = parse(*(lambda said: (said.code, said.out))(self.claude.status(here=True)))
+        return Status(a.logged_in, a.method, a.provider, a.email, a.organization, a.plan, a.expires_at)
+
+    def adopt(self) -> Prompt:
+        """`auth login`, and nothing else: the browser, if it is signed in to claude.ai, concludes it. No credential of the machine is read
+        or copied (card 463, ADR 0020 D11)."""
         return self.claude.login()
 
     def logout(self) -> Answer:

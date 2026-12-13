@@ -1,22 +1,14 @@
 /* What belongs to the account alone (layers/account/app/components/account/); the rest comes from the base components (base.css). */
 
-/* AccountLogin: under the facts, how to log in, then the address and the code. AccountExpected: under the facts, the account the
-   instance expects, and the warning when Claude Code is logged in to another. */
-.account-login, .account-expected { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
-.account-login h2, .account-expected h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+/* AccountExpected: in a connected section, the account the instance expects, and the warning when Claude Code is logged in to another. */
+.account-expected { display: grid; gap: 12px; margin-top: 24px; max-width: 72ch; }
+.account-expected h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 .account-hint { margin: 0; color: var(--sk-ink2); font-size: 13.5px; line-height: 1.55; }
 .account-steps { display: grid; gap: 6px; margin: 0; padding-left: 20px; list-style: decimal; color: var(--sk-ink); font-size: 13.5px; line-height: 1.55; }
 .account-link { color: var(--sk-ink); font-weight: 600; }
 .account-link:hover { text-underline-offset: 3px; }
 .account-code { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* The page's section headings: Claude Code's (before its facts), and AccountKey's, Mistral Vibe's, the key's state, its steps, its acts. */
-.account-heading, .account-key h2 { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.account-key { display: grid; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--sk-line2); max-width: 72ch; }
-.account-key__command { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.account-key__line { padding: 4px 10px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-family: var(--sk-font-mono); user-select: all; }
-.account-key__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.account-key__state { display: flex; }
 
 /* AccountLogout: the header's button, then its confirmation. */
 .account-logout { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -119,3 +111,66 @@ button.quota-card { cursor: pointer; }
 .account-connect { display: grid; gap: 12px; padding: 12px 0; max-width: 72ch; }
 .account-connect__url { display: block; margin-top: 4px; overflow-wrap: anywhere; font-family: var(--sk-font-mono); font-size: 12px; user-select: all; }
 @media (max-width: 640px) { .account-connect { max-width: none; } .account-code > * { flex: 1 1 100%; } }
+
+/* AccountProviderRegion: a section per provider, the same anatomy (head, body, foot), numbered steps, who is connected (card 463). */
+.provider { display: grid; gap: 16px; max-width: 72ch; padding: 24px 0 28px; }
+.provider + .provider { border-top: 1px solid var(--sk-line2); }
+.provider__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.provider__logo { width: 22px; height: 22px; flex: none; }
+.provider__name { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.005em; }
+.provider__body { display: grid; gap: 20px; }
+.provider__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--sk-line); }
+.provider__foot > .account-hint { flex: 1 1 100%; font-size: 12.5px; color: var(--sk-ink3); }
+.connect { display: grid; gap: 6px; }
+.connect__title { margin: 0; color: var(--sk-ink); font-size: 14.5px; font-weight: 600; }
+.connect__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.terminal { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
+.terminal code { padding: 2px 8px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink2); font-size: 12px; user-select: all; }
+.steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.step { position: relative; display: grid; grid-template-columns: 24px 1fr; column-gap: 12px; padding-bottom: 16px; }
+.step:last-child { padding-bottom: 0; }
+.step:not(:last-child)::before { content: ""; position: absolute; left: 11.5px; top: 28px; bottom: 4px; width: 1px; background: var(--sk-line2); }
+.step[data-state="done"]:not(:last-child)::before { background: color-mix(in oklab, var(--sk-ok) 55%, transparent); }
+.step__mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--sk-line2); color: var(--sk-ink3); font: 600 11.5px/1 var(--sk-font-mono); }
+.step__main { display: grid; gap: 10px; min-width: 0; padding-top: 2px; }
+.step__title { margin: 0; color: var(--sk-ink2); font-size: 14px; line-height: 20px; }
+.step__said { margin: 0; color: var(--sk-ink3); font-size: 13px; line-height: 1.5; }
+.step[data-state="current"] .step__mark { box-shadow: inset 0 0 0 2px var(--sk-accent); color: var(--sk-accent); background: color-mix(in oklab, var(--sk-accent) 9%, transparent); }
+.step[data-state="current"] .step__title { color: var(--sk-ink); font-weight: 600; }
+.step[data-state="current"] .step__said { color: var(--sk-ink2); }
+.step[data-state="done"] .step__mark { background: var(--sk-ok); box-shadow: none; color: var(--sk-ground); }
+.step[data-state="done"] .step__title { color: var(--sk-ink3); }
+.step[data-state="failed"] .step__mark { box-shadow: inset 0 0 0 2px var(--sk-bad); color: var(--sk-bad); }
+.step[data-state="failed"] .step__title, .step[data-state="busy"] .step__title { color: var(--sk-ink); font-weight: 600; }
+.step[data-state="busy"] .step__mark { color: var(--sk-accent); box-shadow: none; }
+.step__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.who { display: grid; gap: 4px; margin: -4px -12px 0; padding: 8px 12px; border-radius: 12px; }
+.who__name { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.who__line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--sk-ink2); font-size: 13.5px; }
+.who__line .sep { color: var(--sk-ink3); }
+.who__line .ok { display: inline-flex; align-items: center; gap: 5px; color: var(--sk-ok); font-weight: 500; }
+.provider[data-fresh] .who { animation: provider-fresh 2.6s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes provider-fresh { 0%, 35% { background: color-mix(in oklab, var(--sk-ok) 13%, transparent); } 100% { background: transparent; } }
+.spin { animation: provider-spin 1s linear 60; }   /* bounded: a check is given up after a minute, the console rests */
+@keyframes provider-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } .provider[data-fresh] .who { animation: none; } }
+
+/* The empty page and the way to add a provider (card 463, T3b): the choice opens in place; Retirer sits at the foot's right. */
+.blank { display: grid; justify-items: center; gap: 12px; margin-top: 8px; padding: 40px 28px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); text-align: center; }
+.blank__title { margin: 0; font-size: 16px; font-weight: 600; }
+.blank .account-hint { max-width: 52ch; }
+.blank .picker { width: min(100%, 460px); text-align: left; }
+.adder { display: grid; gap: 12px; justify-items: start; padding-top: 24px; border-top: 1px solid var(--sk-line2); }
+.adder .picker { width: min(100%, 460px); }
+.picker { display: grid; gap: 8px; }
+.picker__title { margin: 0; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.picker__opt { display: grid; grid-template-columns: 22px 1fr 16px; align-items: center; gap: 2px 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.picker__opt:hover { border-color: var(--sk-accent); }
+.picker__opt b { font-size: 14.5px; font-weight: 600; }
+.picker__acts { display: flex; justify-content: flex-start; }
+.provider__gap { flex: 1; }
+.provider__foot .confirm { display: grid; gap: 8px; flex: 1 1 100%; }
+.provider__foot .foot__fail { flex: 1 1 100%; }
+.found { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
+.found__line { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.picker__found { grid-column: 2; color: var(--sk-muted); font-size: 12.5px; }

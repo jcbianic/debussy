@@ -7,7 +7,8 @@ const reading = (windows: object[]) => ({ seen_at: "2026-11-09T09:00:00Z", windo
 const win = (kind: string, used: number, status = "allowed") => ({ kind, used, resets_at: "", status, reset: false, level: status === "allowed_warning" ? "warn" : "ok", target: null, pace: "unknown" });
 const NONE = { email: "", seen: "", seen_at: null, differs: false };
 const ACCOUNT = { logged_in: true, email: "jean@example.org", organization: "", plan: "max", provider: "", method: "", expires_at: "", expected: NONE, login: null };
-const base = { account: null, leaving: false, failure: "", get now() { return Date.now(); } };   // the page's time, the test's clock when it mounts
+const BOTH = [{ harness: "claude", name: "Claude Code", added: true }, { harness: "vibe", name: "Mistral Vibe", added: true }];
+const base = { providers: BOTH, account: null, leaving: false, failure: "", get now() { return Date.now(); } };   // the page's time, the test's clock when it mounts
 const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "2026-11-09T09:00:00Z", differs: true };
 
 test("it shows each window's share, tinted by its level, and is a button, not a link", async () => {
@@ -165,4 +166,13 @@ test("with no reopening time known the block says the probe reads it again; open
   assert.match(quiet(find)!.textContent!, /L'heure de reprise n'est pas connue/);
   await set({ quota: { reading: reading([win("seven_day", 0.3)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, closed: null } });
   assert.equal(quiet(find), null);
+});
+
+test("463:C11 no provider added, no card, whatever was read", async () => {
+  const { find, set } = await mounted({ providers: [] });
+  assert.equal(find("[data-test=quota-card]"), null);
+  await set({ providers: [{ harness: "claude", name: "Claude Code", added: false }, { harness: "vibe", name: "Mistral Vibe", added: true }] });
+  assert.equal(find("[data-test=quota-card]"), null);   // Claude's windows are not drawn for a provider not added, and Mistral has no reading here
+  await set({ providers: BOTH });
+  assert.notEqual(find("[data-test=quota-card]"), null);
 });

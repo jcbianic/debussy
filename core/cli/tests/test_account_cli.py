@@ -76,6 +76,16 @@ def test_quota_has_the_probe_read_it_when_never_read(world, cli):
     assert json.loads(cli("account", "quota", "--json").output)["reading"]["source"] == "probe"
 
 
+@pytest.mark.proves("463:C2")
+def test_quota_probes_again_after_a_login_that_followed_a_failed_probe(world, cli):
+    world.claude(account={"loggedIn": False}, next=MARIE, probe_fails=True, quota=WEEK)
+    assert "probe failed" in cli("account", "quota").output
+    assert cli("account", "login", input="bon\n", tty=True).exit_code == 0
+    world.claude(probe_fails=False)
+    j = json.loads(cli("account", "quota", "--json").output)
+    assert j["problem"] == "" and j["reading"] is not None
+
+
 def test_quota_from_a_run_never_read_and_a_failed_probe(world, cli):
     world.claude(probe_fails=True)
     r = cli("account", "quota")

@@ -19,7 +19,10 @@ brick (the CLI, the gateway, `debussy.build`):
     accounts.history("7d")                  # QuotaHistory: the quota over the period (24h, 7d, 30d), a series per window
     accounts.sample()                       # the engine's pass: who is logged in, when due; the newest reading kept, one per 5 min, 31 days
 
-    SCHEMA_V1 … SCHEMA_V5    its tables, entries of the one ledger's migrations (`debussy.schema`)
+    accounts.providers()                    # [AccountProvider]: the harnesses with an account, and whether the instance added each (card 463)
+    accounts.add("vibe", caller)             # the Director adds a provider; `remove` logs it out (refused while a session of it runs) and forgets it
+
+    SCHEMA_V1 … SCHEMA_V6    its tables, entries of the one ledger's migrations (`debussy.schema`)
 
 Behind it: model.py (the account, a login, the expected account, the quota, when to probe it, its history's buckets; pure), claude.py (Claude Code's `auth`
 commands and the probe, the processes), quota.py (the readings: the runs', kept by Session, and the probe's, in
@@ -43,6 +46,7 @@ from debussy.account.claude import Claude, ClaudeAccount
 from debussy.account.model import (
     Account,
     AccountCheck,
+    AccountProvider,
     Closed,
     Expected,
     KeyAccount,
@@ -55,7 +59,7 @@ from debussy.account.model import (
 from debussy.account.provider import Meter, Provider
 from debussy.account.quota import Quotas
 from debussy.account.service import Accounts
-from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5
+from debussy.account.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6
 from debussy.account.vibe import API, Vibe
 from debussy.kernel.clock import now
 from debussy.kernel.settings import Settings
@@ -80,7 +84,14 @@ def wire(
         Claude(settings.env.get("DEBUSSY_CLAUDE", "claude"), config_dir=settings.claude_dir, login_dir=settings.runtime / "mcp-login"),
         settings.runtime,
     )
-    vibe = Vibe(settings.env.get("DEBUSSY_VIBE", "vibe"), settings.vibe_dir, api=settings.env.get("DEBUSSY_MISTRAL_API", API))
+    home = settings.env.get("HOME")
+    vibe = Vibe(
+        settings.env.get("DEBUSSY_VIBE", "vibe"),
+        settings.vibe_dir,
+        api=settings.env.get("DEBUSSY_MISTRAL_API", API),
+        home=Path(home) if home else None,
+        env={k: v for k in ("MISTRAL_API_KEY",) if (v := settings.env.get(k))},
+    )
     providers: list[Provider] = [claude, vibe]  # the first is the main account: the one expected, whose quota is read
     # a quota for each provider that is a `Meter`; what the runs saw of it is Claude's alone
     quotas = {
@@ -101,8 +112,10 @@ __all__ = [
     "SCHEMA_V3",
     "SCHEMA_V4",
     "SCHEMA_V5",
+    "SCHEMA_V6",
     "Account",
     "AccountCheck",
+    "AccountProvider",
     "Accounts",
     "Closed",
     "Expected",

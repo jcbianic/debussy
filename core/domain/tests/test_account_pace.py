@@ -51,6 +51,7 @@ def test_a_ledger_migrated_from_v89_stays_on_burn(tmp_path):
     ledger = open_ledger(path, migrate=True)
     settings = Settings(home=None, runtime=tmp_path, env={})
     accounts = account.wire(ledger, settings, session.wire(ledger, settings))
+    accounts.add("claude")
     assert accounts.quota().pacing == Pacing(mode="burn", kind="seven_day", set_at=None, held="")
 
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The account's quota on the Compte page: a gauge per window (its share, when it starts again), who read it and when, and a way to
 // have the probe read it now (a tiny run of Claude Code: it spends a little of the quota). Presenter: the page measures.
-import type { AccountQuota } from "../../utils/account";
+import type { AccountQuota, AccountQuotaWindow } from "../../utils/account";
 
 defineProps<{ quota: AccountQuota | null; busy: boolean; failure: string; now: number }>();
 defineEmits<{ measure: [] }>();
@@ -13,7 +13,12 @@ const { zone } = useFormat();
 <template>
   <section class="account-quota" data-test="account-quota">
     <h2>{{ t("account.quota") }}</h2>
-    <ul v-if="quota?.reading?.windows.length" class="account-quota__windows">
+    <ul v-if="busy && !quota?.reading" class="account-quota__windows">
+      <li v-for="kind in ['five_hour', 'seven_day']" :key="kind" class="account-quota__window" data-test="quota-placeholder">
+        <BaseGauge :value="0" tone="neutral" label="…" :caption="quotaLabel({ kind } as AccountQuotaWindow, tongue)" />
+      </li>
+    </ul>
+    <ul v-else-if="quota?.reading?.windows.length" class="account-quota__windows">
       <li v-for="w in quota.reading.windows" :key="w.kind" class="account-quota__window" :data-test="`quota-${w.kind}`">
         <BaseGauge :value="w.reset ? 0 : w.used" :tone="accountTone(w.level)" :mark="w.reset ? null : w.target" :label="quotaPct(w)" :caption="quotaLabel(w, tongue)" />
         <p class="account-quota__resets">{{ quotaResets(w, now, zone, tongue) }}</p>
@@ -32,8 +37,9 @@ const { zone } = useFormat();
       <p v-if="pacingState(quota, tongue)" class="account-quota__pacing-state" :data-held="!!quota.pacing.held || undefined">{{ pacingState(quota, tongue) }}</p>
       <p class="account-hint">{{ t("account.pacing.outside") }}</p>
     </section>
-    <p class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, now, tongue) : t("account.quotaUnread") }}</p>
-    <BaseNotice v-if="quota?.problem" tone="bad" icon="i-lucide-circle-alert">{{ t("account.probeFailed", { problem: quota.problem }) }}</BaseNotice>
+    <p v-if="busy && !quota?.reading" class="account-hint" role="status" data-test="quota-reading">{{ t("account.reading") }}</p>
+    <p v-else class="account-hint" data-test="quota-seen">{{ quota ? quotaSeen(quota, now, tongue) : t("account.quotaUnread") }}</p>
+    <BaseNotice v-if="quota?.problem && !busy" tone="bad" icon="i-lucide-circle-alert">{{ t("account.probeFailed", { problem: quota.problem }) }}</BaseNotice>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
     <div>
       <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-refresh-cw" :label="t('account.measure')" :loading="busy"

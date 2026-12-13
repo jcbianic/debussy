@@ -6,6 +6,7 @@ token is read and no endpoint is called: Claude Code itself reports the quota in
                              the ledger alone
     quotas.probe(force)      when the reading is stale and the probe has not tried for a while (or `force`), the harness's meter
                              measures the quota (for Claude Code, its smallest run: it spends a little of it); then `read()`
+    quotas.forget()          what the probe kept is forgotten (a login: the failure of before says nothing of the account now)
     quotas.sample()          the engine's pass: the newest reading kept in the ledger, one per slot of 5 minutes (the newest of the
                              slot), those older than 31 days dropped
     quotas.history(period)   QuotaHistory: what was kept over the period (24h, 7d, 30d), a series per window
@@ -69,6 +70,12 @@ class Quotas:
             if force or probe_due(self.read(), self._clock()):
                 self._probe()
         return self.read()
+
+    def forget(self) -> None:
+        """What the probe kept, its reading and how it went (not the history): a login makes it of another account, and a failure kept
+        from before it says nothing of this one. Waits for a probe under way, which would write its answer after."""
+        with self._probing, self._lock, self._store.transaction():
+            self._store.forget_probe()
 
     def sample(self) -> QuotaSampled:
         """The newest reading, kept when it is newer than the last kept; in the same slot of STEP seconds, it replaces that one. Most

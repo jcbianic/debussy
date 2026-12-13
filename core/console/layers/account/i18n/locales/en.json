@@ -3,12 +3,6 @@
     "title": "Account",
     "quota": "Quota",
     "page": "Accounts",
-    "verdict": {
-      "out": "Not connected",
-      "differs": "Connected: {email}, expected: {expected}",
-      "in": "Connected: {email}",
-      "connected": "Connected"
-    },
     "expectedSaid": "Claude Code is connected to {seen}, but this instance expects {email}: the sessions use up {seen}'s quota.",
     "fact": {
       "email": "Email",
@@ -67,15 +61,19 @@
     "expectNone": "Stop expecting an account",
     "expectsNothing": "This instance expects no account: nothing warns you if Claude Code logs in to another.",
     "expectThis": "Expect this account for this instance",
-    "connect": "Connect Claude Code",
+    "connect": "Connect your Claude account",
     "connectHint": "Sessions run under the Claude Code account on this machine: Debussy asks Claude Code to log in there, and keeps nothing.",
     "logIn": "Log in",
     "openPage": "Open the login page and log in:",
     "openPageLink": "open the login page",
-    "pasteCode": "Paste the code it shows here (if this machine's browser finished the login by itself, confirm without a code).",
     "code": "Login code",
     "validate": "Confirm",
     "again": "Start over",
+    "empty": { "title": "No provider: no session can run.", "said": "Add the one your agents use." },
+    "add": { "button": "Add a provider", "choose": "Choose a provider" },
+    "remove": "Remove",
+    "removeConfirm": "Remove {name} from this instance? Debussy logs out of it; the agents that run on {name} can no longer run.",
+    "removeYes": "Confirm the removal",
     "claudeCode": "Claude Code",
     "logOutClaude": "Log out of Claude Code",
     "logOut": "Log out",
@@ -96,9 +94,6 @@
     "usagePeriod": "Usage period",
     "unit": "from 0 to 100 % used",
     "chartLabel": "Quota usage: the share used of each window, as a percentage",
-    "retry": "Try again",
-    "notConnected": "Claude Code is not connected: no session can run.{expects}",
-    "expectsEmail": " This instance expects {email}.",
     "meta": "The Claude Code account's quota: what is left of it and how it is used.",
     "pacing": {
       "burn": "Burn it all",
@@ -109,9 +104,16 @@
       "followed": "{window}, target {target}%",
       "outside": "Use outside Debussy (terminal, claude.ai) counts in the same window."
     },
-    "claude": "Claude Code",
     "key": {
       "title": "Mistral Vibe",
+      "connect": "Connect your Mistral plan",
+      "step": {
+        "open": "Open the Mistral console",
+        "openSaid": "Sign in with your plan's account and make a key.",
+        "paste": "Paste the key",
+        "pasteSaid": "It is sent once, tried by a tiny call, taken out if Mistral refuses it, and never shown again.",
+        "checkSaid": "Vibe says the account type, then Debussy reads the month's plan. A refused key is taken out."
+      },
       "verdict": {
         "out": "No key",
         "in": "Key …{hint}",
@@ -122,10 +124,8 @@
         "source": "Source",
         "plan": "Plan"
       },
-      "hint": "Mistral Vibe sessions run on an API key from the Mistral console. Debussy keeps it in the instance's folder, shows only its last four characters and never shows it again.",
-      "command": "In the instance's folder, run this command: Vibe opens its sign-in screen and the key is kept for the instance. Then reload this page.",
+      "hint": "Vibe uses your plan through a key: Debussy keeps it in the instance's folder and shows only its last four characters.",
       "commandLine": "debussy account login --harness vibe",
-      "commandOr": "Or paste a key below:",
       "notRevoked": "Logging out removes the key from this folder; it is not revoked at Mistral: revoke it on the Mistral console if it must stop working.",
       "plan": {
         "chat": "subscription",
@@ -133,14 +133,23 @@
         "unknown": "unknown until Vibe has run"
       },
       "notSaid": "Mistral Vibe does not say who is logged in; the plan is the one Vibe cached for this key.",
-      "openConsole": "Make a key in the Mistral console:",
       "openConsoleLink": "open the Mistral console",
-      "pasteKey": "Paste the key here: it is sent once, tried by a tiny call, and taken out if Mistral refuses it.",
       "field": "Mistral API key",
-      "verify": "Check",
       "verifyHint": "A tiny call to Mistral: it spends a few tokens.",
-      "checkOk": "The key works (checked {ago}).",
-      "checkFailed": "The check failed: {why}"
+      "useApi": "Use an API key",
+      "usePlan": "Back to the plan",
+      "api": {
+        "connect": "Connect a Mistral API key",
+        "hint": "Mistral bills an API key by use: no plan, so no quota to follow.",
+        "openSaid": "Make an API key in your organization's space.",
+        "checkSaid": "Vibe says the account type. No plan to read."
+      },
+      "type": {
+        "chat": "Mistral plan",
+        "api": "Mistral API key"
+      },
+      "line": "key …{hint}",
+      "billedByUse": "billed by use"
     },
     "hold": {
       "title": "Quota reached ({window}): nothing starts.",
@@ -168,7 +177,9 @@
       "deniedHint": "It needs the {permission} permission, given in the Mistral console; sessions still run.",
       "failed": "Reading at Mistral failed: {problem}",
       "measure": "Read again",
-      "measureHint": "Reads the allowance at Mistral: spends nothing"
+      "measureHint": "Reads the allowance at Mistral: spends nothing",
+      "api": "API key: no quota.",
+      "apiWhy": "Mistral bills it by use; nothing to follow here."
     },
     "mcp": {
       "hint": "{server} asks for a connection: Debussy asks Claude Code to make it, and keeps nothing.",
@@ -177,6 +188,54 @@
       "pasteRedirect": "Once signed in, paste here the address the page led to (it starts with http://localhost).",
       "waiting": "Claude Code is waiting for the answer",
       "done": "connected · next mission"
-    }
+    },
+    "state": {
+      "out": "Not connected",
+      "connecting": "Connecting…",
+      "checking": "Checking…",
+      "unchecked": "Connected, not checked",
+      "other": "Other account",
+      "in": "Connected"
+    },
+    "failed": {
+      "url": "The login address did not arrive: {why}",
+      "code": "Code refused: {why}",
+      "key": "Key refused by Mistral: {why}",
+      "check": "Connected, but the check failed: {why}"
+    },
+    "step": {
+      "open": "Open the login page",
+      "openSaid": "Sign in on the Claude page that opens.",
+      "paste": "Paste the code",
+      "pasteSaid": "Paste the code the page shows here. If this machine's browser finished the sign-in by itself, confirm without a code.",
+      "check": "Automatic check",
+      "checkSaid": "Claude Code says who is connected and on which plan, then the probe reads the quota.",
+      "label": "Steps of the connection",
+      "sr": {
+        "wait": "to come",
+        "current": "under way",
+        "busy": "under way",
+        "done": "done",
+        "failed": "failed"
+      }
+    },
+    "justIn": "Connected just now",
+    "reading": "Reading the quota…",
+    "details": "Account details",
+    "verified": "checked {ago}",
+    "verify": "Check",
+    "verifyHint": "A tiny Claude Code call: it spends a little of the quota",
+    "terminal": "Or, in the instance's folder:",
+    "command": "debussy account login",
+    "found": {
+      "nothing": "Nothing on this machine",
+      "claude": "Connection found: {who}",
+      "key": "Plan found: key …{hint} · {source}{plan}",
+      "tab": "A tab opens on claude.ai; it closes by itself if this browser is already signed in. From a machine other than the instance's, paste the code.",
+      "failed": "The connection found could not be used: {why}. You can paste the code or the key below.",
+      "timeout": "nothing arrived within 2 minutes"
+    },
+    "useFound": "Use this connection",
+    "useFoundKey": "Use this key"
   }
 }

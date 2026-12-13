@@ -28,6 +28,15 @@ POST /account/check        {account, ok, why, at}: the account tried by the smal
 PUT  /account/expected {email}
                            the account, the instance now expecting the account of that email ("" none); 422 for one that is not
                            an email
+GET  /account/found?harness=  the account this machine already has outside the instance (Claude Code logged in, a Mistral key by its last four
+                           characters only; `logged_in` false when nothing): read on demand, kept nowhere (card 463)
+POST /account/adopt?harness=  use it: Claude Code's own sign-in opens (the browser concludes it; poll GET /account), Mistral's key is copied and
+                           tried; 422 NOTHING_FOUND when the machine has nothing, KEY_REFUSED for a key Vibe refuses
+GET  /account/providers    [{harness, name, added}]: the harnesses with an account and whether the instance added each (card 463)
+PUT  /account/providers/{harness}
+                           {harness, name, added}: the provider added; 422 HARNESS for another; 403 from a session
+DELETE /account/providers/{harness}
+                           204: the provider logged out, its probe forgotten and taken off; 409 RUNNING while a session of it runs
 GET  /account/quota?harness=claude|vibe
                            {reading: {seen_at, windows: [{kind, used, resets_at, status, reset, level, beyond}],
                            source: run|probe|provider, session_name, blank} | null, fresh, probed_at, problem, expected, pacing}
@@ -51,7 +60,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
-from debussy.account import Account, AccountCheck, KeyAccount, Login, Quota, QuotaHistory
+from debussy.account import Account, AccountCheck, AccountProvider, KeyAccount, Login, Quota, QuotaHistory
 from debussy.build import Debussy
 from debussy_gateway.director import Who
 
@@ -111,6 +120,26 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/expected", response_model=Account)
     def expect(body: Expect, who: Who) -> Account:
         return bricks().account.expect(body.email, caller=who)
+
+    @r.get("/found", response_model=Account | KeyAccount)
+    def found(harness: str = "") -> Account | KeyAccount:
+        return bricks().account.found(harness)
+
+    @r.post("/adopt", response_model=Account | KeyAccount)
+    def adopt(who: Who, harness: str = "") -> Account | KeyAccount:
+        return bricks().account.adopt(who, harness)
+
+    @r.get("/providers", response_model=list[AccountProvider])
+    def providers() -> list[AccountProvider]:
+        return bricks().account.providers()
+
+    @r.put("/providers/{harness}", response_model=AccountProvider)
+    def add_provider(harness: str, who: Who) -> AccountProvider:
+        return bricks().account.add(harness, who)
+
+    @r.delete("/providers/{harness}", status_code=204, response_class=Response)
+    def remove_provider(harness: str, who: Who) -> None:
+        bricks().account.remove(harness, who)
 
     @r.get("/quota", response_model=Quota)
     def quota(harness: str = "") -> Quota:
