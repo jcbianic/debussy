@@ -1385,7 +1385,15 @@ class Assignments:
             given=sum(given.values()),
             received=sum(received.values()),
             partners=[
-                DelegationPartner(agent=a, agent_name=n, given=g, received=r, title=known.title(a), description=known.description(a))
+                DelegationPartner(
+                    agent=a,
+                    agent_name=n,
+                    given=g,
+                    received=r,
+                    title=known.title(a),
+                    description=known.description(a),
+                    has_face=a in known.personas.faced,
+                )
                 for a, n, g, r in rows
             ],
         )
