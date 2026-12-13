@@ -6224,11 +6224,14 @@ test("510:C5 a face that does not load is never a broken image: cold, the agent'
 });
 
 test("510:C5 the two maps drawn in SVG, the workflow and the card's relations, fall back to the initial and the glyph when a face does not load, cold", EACH, async () => {
-  faced("ondine", "Ondine");
+  const ondine = agentNamed("Ondine");   // an id the system emitted: a board names its agents by it
+  const cast = join(instance, "cast.toml");   // `agent create` may cast a persona itself: `faced` casts its own, one line per agent
+  if (existsSync(cast)) writeFileSync(cast, readFileSync(cast, "utf8").split("\n").filter((l) => !l.startsWith(`${ondine} `) && !l.startsWith(`${ondine}=`)).join("\n"));
+  faced(ondine, "Ondine");
   const carte = await boardNamed("Cartes", () => [
-    `[board]\nname = "Cartes"`,
-    `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Fabrication"\nfrom = ["todo"]\nsteward = "ondine"`,
-    `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "ondine"`,
+    `[board]\nname = "Cartes"\nsteward = "${ondine}"`,
+    `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Fabrication"\nfrom = ["todo"]\nsteward = "${ondine}"\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["build"]`,
+    `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "${ondine}"`,
   ].join("\n") + "\n");
   const card = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à visage", board: carte, brief: "Livre." }) })).json();
   await gateway(`/cards/${card.id}/relaunch`, { method: "POST", headers: json, body: "{}" });   // its handler starts: ondine is a party of the relations
@@ -6246,9 +6249,9 @@ test("510:C5 the two maps drawn in SVG, the workflow and the card's relations, f
   };
   // The face is drawn when it loads: without it, the checks below would hold of a drawing that never had one.
   await open();
-  await workflow().locator("image[href*='/face']").first().waitFor();
+  await workflow().locator("image[href*='/face']").first().waitFor({ state: "attached" });
   await relations();
-  await page.locator("[data-test=relations] image[href*='/face']").first().waitFor();
+  await page.locator("[data-test=relations] image[href*='/face']").first().waitFor({ state: "attached" });
   await page.route("**/api/agents/*/face", (r) => r.fulfill({ status: 404 }));
   try {
     await open();
