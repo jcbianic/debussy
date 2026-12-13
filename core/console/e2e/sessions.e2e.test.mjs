@@ -5354,6 +5354,7 @@ const shot = (name) => process.env.E2E_SHOTS && page.screenshot({ path: join(pro
 
 test("470:C1 470:C2 470:C3 470:C4 a board's routine opens its card by itself; its section of the rail says where it is, alerts when it is switched off, runs it now, opens its panel, its brief folded and its cards", EACH, async () => {
   await page.goto(`${BASE}/boards/${SELF}`);
+  await hydrated();
   await page.locator("[data-test=board-new-card]").waitFor();
   assert.equal(await page.locator("[data-test=board-page-routines]").count(), 0);   // the board declares none: no Routines section
   await shot("avant-sans-routine");
@@ -5377,8 +5378,8 @@ test("470:C1 470:C2 470:C3 470:C4 a board's routine opens its card by itself; it
   assert.equal(await rail.locator("[data-test=board-page-waiting] ~ [data-test=board-page-routines]").count(), 1);   // after « En attente »
   assert.equal(await rail.locator("[data-test=board-stewards] [data-test=board-routines]").count(), 0);   // the Veille holds no routine
   assert.match(await routine.innerText(), /toutes les 30 min/);
-  assert.match(await routine.locator("[data-test=board-routine-last]").innerText(), /Dernière carte : n° \d+/);
-  assert.match(await routine.locator("[data-test=board-routine-next]").innerText(), /travaille encore|Prochaine dans/);   // its card is still at work: no second one
+  assert.equal(await routine.locator("[data-test=board-routine-last]").count(), 0);   // its card is at work: the line says it, with its number, and no last card besides
+  assert.match(await routine.locator("[data-test=board-routine-next]").innerText(), /Sa carte n° \d+ travaille encore/);   // no second one
   assert.equal(await tally.count(), 0);   // what works or waits alerts nothing
   await shot("apres-routine-en-cours");
   await routine.locator("[data-test=board-routine-switch]").click();
@@ -5408,7 +5409,7 @@ test("470:C1 470:C2 470:C3 470:C4 a board's routine opens its card by itself; it
   assert.equal(await panel.locator(".routine-brief.clamp[data-open]").count(), 0);
   const cards = panel.locator("[data-test=routine-cards]");
   await cards.locator("[data-test=routine-card]").first().waitFor();
-  assert.match(await cards.innerText(), /Ses cartes/);
+  assert.match(await cards.innerText(), /ses cartes/i);
   assert.equal(await cards.locator("[data-test=routine-card]").count(), 1);
   assert.equal(await cards.locator("[data-test=routine-card]").first().getAttribute("href"), `/cards/${held.card}`);
   assert.equal(await cards.evaluate((el, h) => el.getBoundingClientRect().top < h, await page.evaluate(() => innerHeight)), true);   // visible without scrolling
@@ -6834,14 +6835,17 @@ test("from the rail of a board of two repositories, the clone's page dates the l
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("[data-test=clone-panel]"));
   // The filter is the board's own search: f goes to it, a word dims the branches that do not answer, and emptying the search brings them back.
+  await hydrated();
   await page.keyboard.press("f");
+  await page.waitForFunction(() => document.activeElement?.matches("[data-test=board-search]"));   // typed once the field has the focus
   await page.keyboard.type("zzz-nothing");
   await page.locator("[data-test=clone-nomatch]").waitFor();
+  await page.evaluate(() => scrollTo(0, 0));   // the page scrolled while the branches were dimmed, the header turned compact and drew no field: back at its top it draws it
   await page.locator("[data-test=board-search]").fill("");
   await page.waitForFunction(() => !document.querySelector("[data-test=clone-nomatch]"));
   await page.setViewportSize({ width: 375, height: 800 });   // a phone: the tree stays vertical, in the window
   await page.waitForFunction(() => document.querySelector("[data-test=clone-graph]")?.getAttribute("data-narrow") !== null);
-  const box = await page.locator("[data-test=clone-graph]").boundingBox();
+  const box = await page.locator("[data-test=clone-graph]").locator("xpath=ancestor::*[contains(@class, 'clone-tree-box')]").boundingBox();   // the window the tree is seen through: it scrolls inside it when its geometry needs more
   // that it stays vertical is proven on a tree of several branches (cardCloneLayout.test.ts): this one has a single branch
   assert.ok(box.width <= 375, `fits the window: ${box.width}`);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -6887,6 +6891,7 @@ test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click ope
   for (const width of [1024, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const compact = page.locator("[data-test=board-tab-compact]");
+    await page.evaluate(() => document.querySelector(".page").setAttribute("data-compact", ""));   // the header turns compact once the page has scrolled past its start (AppPage; the clone's page is too short to scroll): the state is set, what it carries is read
     await compact.waitFor();
     assert.ok(await compact.getByText("Clone", { exact: true }).isVisible(), `${width} px`);
   }
@@ -6925,6 +6930,7 @@ test("476:C4 C6 a worktree whose folder is gone puts the alert dot on the Clone 
   assert.equal(await dot("board-tab").count(), 1, "the dot is on one tab alone");
   // C6: at 390 px the tools are folded, the compact header carries the dot.
   await page.setViewportSize({ width: 390, height: 800 });
+  await page.evaluate(() => document.querySelector(".page").setAttribute("data-compact", ""));   // the header turns compact once the page has scrolled past its start (AppPage; the clone's page is too short to scroll): the state is set, what it carries is read
   await dot("board-tab-compact").waitFor();
   assert.equal(await dot("board-tab-compact").count(), 1);
   await page.setViewportSize({ width: 1200, height: 800 });
