@@ -9,8 +9,8 @@ const { t } = useI18n();
 
 <template>
   <div class="board-flow-key" aria-hidden="true" data-test="board-flow-legend">
-    <span><span class="dir"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>{{ t("board.flow.legend.verdict") }}</span>
-    <span><span class="dir" data-same><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>{{ t("board.flow.legend.same") }}</span>
+    <span><span class="dir"><BasePersonaFace :voice="director" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>{{ t("board.flow.legend.verdict") }}</span>
+    <span><span class="dir" data-same><BasePersonaFace :voice="director" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>{{ t("board.flow.legend.same") }}</span>
     <span><span class="ring" /><UIcon name="i-lucide-flag" class="icon-s" />{{ t("board.flow.legend.post") }}</span>
     <span><span class="ring" data-kind="recruit" />{{ t("board.flow.legend.recruit") }}</span>
     <span class="board-flow-key__sep" />

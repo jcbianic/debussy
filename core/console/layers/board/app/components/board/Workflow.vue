@@ -29,10 +29,10 @@ const pick = (key: string) => emit("select", props.selected === key ? "" : key);
     <div v-if="flow && flow.types.length" class="board-flow__types">
       <BaseSegmented v-model="type" :options="types" :label="t('board.flow.typeLabel')" data-test="board-flow-type" />
       <span v-if="handling && handling.handler" class="flow-handler" :title="t('board.flow.handler.title', { name: named(handling.handler).name, type: handling.id, n: handling.states.length })" data-test="board-flow-handler">
-        <UIcon name="i-lucide-route" class="icon-s" /><BaseVoiceFace :voice="named(handling.handler)" />{{ named(handling.handler).name }}<b class="num">{{ handling.states.length }}</b>
+        <UIcon name="i-lucide-route" class="icon-s" /><BasePersonaFace :voice="named(handling.handler)" size="s" />{{ named(handling.handler).name }}<b class="num">{{ handling.states.length }}</b>
       </span>
       <button v-if="lit" type="button" class="lit-tag" :title="t('board.flow.lit.give')" :aria-label="t('board.flow.lit.label', { name: named(lit).name, n: flowLit(flow, lit)!.size }, flowLit(flow, lit)!.size)" data-test="board-flow-lit" @click="emit('light', '')">
-        <BaseVoiceFace :voice="named(lit)" />{{ named(lit).name }}<b class="num">{{ flowLit(flow, lit)!.size }}</b><UIcon name="i-lucide-x" class="icon-s" />
+        <BasePersonaFace :voice="named(lit)" size="s" />{{ named(lit).name }}<b class="num">{{ flowLit(flow, lit)!.size }}</b><UIcon name="i-lucide-x" class="icon-s" />
       </button>
     </div>
     <p v-if="!layout" class="board-none" data-test="board-flow-none">{{ t('board.flow.none') }}</p>

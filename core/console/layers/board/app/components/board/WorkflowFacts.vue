@@ -30,7 +30,7 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
           <template v-for="g in gate" :key="g.hand">
             <li class="gate-list__by" data-test="board-gate-hand"><UIcon :name="HAND[g.hand].icon" class="icon-s" />{{ g.hand === 'director' ? t('board.flowFacts.gate.by.director') : g.hand === 'handler' ? t('board.flowFacts.gate.by.handler') : t('board.flowFacts.gate.by.children') }}</li>
             <li v-for="(r, i) in g.rows" :key="`${g.hand}${i}`" :data-k="r.kind" :data-same="r.same ? '' : undefined" data-test="board-gate-row">
-              <span v-if="r.kind === 'decision'" class="dir" :data-same="r.same ? '' : undefined"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
+              <span v-if="r.kind === 'decision'" class="dir" :data-same="r.same ? '' : undefined"><BasePersonaFace :voice="director" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
               <span v-else class="gdisc" :data-k="r.kind"><UIcon :name="r.kind === 'children' ? 'i-lucide-layers' : r.kind === 'tested' ? 'i-lucide-check-check' : (FLOW_FORM_ICONS[r.form] ?? FLOW_FORM_ICONS.file)" /></span>
               <span>
                 <b v-if="r.kind === 'decision'">{{ t('board.flowFacts.gate.decision', { label: r.label, option: r.option }) }}</b>
@@ -52,22 +52,22 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
         <ul class="who-list" data-test="board-flow-who">
           <template v-for="p in at('state')" :key="p.agent">
             <li v-if="p.kind === 'director'" class="who-list__dir">
-              <span class="dir" :data-same="p.verdicts.every((v) => v.same) ? '' : undefined"><BaseVoiceFace :voice="director" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
+              <span class="dir" :data-same="p.verdicts.every((v) => v.same) ? '' : undefined"><BasePersonaFace :voice="director" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
               <span>
                 <b>{{ t('board.flow.who.you') }}</b>
                 <span v-if="p.verdicts.some((v) => !v.same && v.options.length)" class="who-list__opts"><template v-for="(o, i) in p.verdicts.find((v) => !v.same)!.options" :key="o.label">{{ i ? ' · ' : '' }}<b v-if="o.green">{{ o.label }}</b><template v-else>{{ o.label }}</template></template></span>
               </span>
               <small>{{ p.verdicts.map((v) => (v.same ? t('board.flowFacts.who.same', { state: v.same }) : `« ${v.label} »`)).join(', ') }}</small>
             </li>
-            <li v-else><BaseVoiceFace :voice="voice(p.agent)" class="face" :data-kind="p.kind" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ p.kind === 'post' ? t('board.flowFacts.who.post') : t('board.flowFacts.who.recruit') }}</small></li>
+            <li v-else><BasePersonaFace :voice="voice(p.agent)" class="face" :data-kind="p.kind" size="m" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ p.kind === 'post' ? t('board.flowFacts.who.post') : t('board.flowFacts.who.recruit') }}</small></li>
           </template>
           <li v-if="!at('state').length" class="who-list__empty">{{ t('board.flowFacts.who.none') }}</li>
           <template v-if="at('type').length">
             <li class="who-list__sep"><UIcon name="i-lucide-route" class="icon-s" />{{ t('board.flowFacts.who.byType') }}</li>
-            <li v-for="p in at('type')" :key="p.agent" data-far><BaseVoiceFace :voice="voice(p.agent)" class="face" data-kind="post" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ t('board.flowFacts.who.handler', { types: p.types.join(', ') }) }}</small></li>
+            <li v-for="p in at('type')" :key="p.agent" data-far><BasePersonaFace :voice="voice(p.agent)" class="face" data-kind="post" size="m" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ t('board.flowFacts.who.handler', { types: p.types.join(', ') }) }}</small></li>
           </template>
           <li class="who-list__sep"><UIcon name="i-lucide-kanban" class="icon-s" />{{ t('board.flowFacts.who.board') }}</li>
-          <li v-for="p in at('board')" :key="p.agent" data-far><BaseVoiceFace :voice="voice(p.agent)" class="face" data-kind="post" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ t('board.flowFacts.who.steward') }}</small></li>
+          <li v-for="p in at('board')" :key="p.agent" data-far><BasePersonaFace :voice="voice(p.agent)" class="face" data-kind="post" size="m" /><NuxtLink :to="agentPath(p.agent)">{{ voice(p.agent).name }}</NuxtLink><small>{{ t('board.flowFacts.who.steward') }}</small></li>
         </ul>
       </template>
       <UButton v-if="facts.line" size="sm" color="neutral" variant="outline" icon="i-lucide-text-cursor" :label="t('board.flowFacts.reveal')" data-test="board-flow-reveal" @click="$emit('reveal', facts.line)" />

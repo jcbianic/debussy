@@ -22,7 +22,7 @@ const persona = (r: { agent: string; agent_name: string; has_face: boolean }) =>
     </div>
     <div v-else-if="recruit" class="plan-team__faces" role="list" :aria-label="t('plan.team.label')">
       <button v-for="r in recruits" :key="r.agent" type="button" role="listitem" class="plan-team__face" :data-presence="r.working ? 'working' : 'quiet'" :data-awaits="r.awaits || undefined" :aria-current="r.agent === recruit" :title="label(r)" :aria-label="label(r)" data-test="plan-recruit-face" @click="recruit = r.agent">
-        <BasePersonaFace :persona="persona(r)" />
+        <BasePersonaFace :persona="persona(r)" size="m" />
       </button>
       <small>{{ t("plan.team.collapsed") }}</small>
     </div>
@@ -31,7 +31,7 @@ const persona = (r: { agent: string; agent_name: string; has_face: boolean }) =>
       <ul class="plan-recruits">
         <li v-for="r in recruits" :key="r.agent" class="plan-recruit" :data-presence="r.working ? 'working' : 'quiet'" :data-awaits="r.awaits || undefined">
           <button type="button" class="plan-recruit__talk" :aria-label="label(r)" data-test="plan-recruit" @click="recruit = r.agent">
-            <span class="plan-recruit__face"><BasePersonaFace :persona="persona(r)" /></span>
+            <span class="plan-recruit__face"><BasePersonaFace :persona="persona(r)" size="m" /></span>
             <span class="plan-recruit__text">
               <span class="plan-recruit__name">{{ r.agent_name }}<span class="plan-recruit__state">{{ r.working ? t("plan.team.working") : t("plan.team.quiet") }}</span></span>
               <BaseRole :title="r.title" :description="r.description" />

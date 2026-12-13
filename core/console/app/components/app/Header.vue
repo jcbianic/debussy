@@ -24,7 +24,7 @@ defineEmits<{ open: []; aside: []; palette: [] }>();
       </button>
       <slot name="tools" />
       <span v-if="director" class="topbar__who" :title="director.name" data-test="director-who">
-        <BaseVoiceFace :voice="director" class="topbar__face" />
+        <BasePersonaFace :voice="director" class="topbar__face" size="s" />
         <span class="topbar__name">{{ director.name }}</span>
       </span>
     </div>

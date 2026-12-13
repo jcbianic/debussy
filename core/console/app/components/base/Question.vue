@@ -21,7 +21,7 @@ const send = () => {
 
 <template>
   <div class="question" :data-compact="compact || undefined" data-test="question">
-    <p class="question__who" data-test="question-who"><BasePersonaFace v-if="line.actor_name" :persona="{ id: line.actor, name: line.actor_name, has_face: false }" small /><b>{{ line.actor_name || line.label }}</b></p>
+    <p class="question__who" data-test="question-who"><BasePersonaFace v-if="line.actor_name" :persona="{ id: line.actor, name: line.actor_name, has_face: false }" size="s" /><b>{{ line.actor_name || line.label }}</b></p>
     <p class="question__text" data-test="question-text">{{ line.text }}</p>
     <BaseComposer v-if="open" v-model="text" surface="reply" :about="`card-line:${line.id}`" :placeholder="t('shell.question.placeholder')" :label="t('shell.question.send')" :busy="busy" :failure="failure" data-test="question-composer" @submit="send" />
     <span class="question__acts">

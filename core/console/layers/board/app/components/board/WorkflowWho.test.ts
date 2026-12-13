@@ -36,7 +36,7 @@ test("whoever stands on a state is a button, the Director first; a number tells 
   assert.equal(find("[data-agent=chopin] .who__n")!.textContent, "2");
   assert.equal(find("[data-agent=schubert] .who__n"), null);
   assert.equal(find("[data-agent=chopin] img"), null, "an agent without image has its initial");
-  assert.equal(find("[data-agent=chopin] .voice__initial")!.textContent, "C");
+  assert.equal(find("[data-agent=chopin] .persona__initial")!.textContent, "C");
   assert.ok(find("[data-agent=dir] .dir .dir__g"), "the Director has his face and his gavel");
   find("[data-agent=schubert]")!.dispatchEvent(new Event("click"));
   assert.deepEqual(emitted.light, [["schubert"]]);

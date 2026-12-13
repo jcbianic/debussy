@@ -22,7 +22,7 @@ const click = () => { setPeek(false); emit("open", props.recruit.agent); };
 <template>
   <UPopover :open="peeking && !held" mode="hover" :open-delay="220" :close-delay="90" :content="{ side: 'bottom', align: 'center' }" @update:open="setPeek">
     <button type="button" class="recruit-avatar" :data-presence="presence" :data-awaits="recruit.awaits || undefined" :aria-label="label" :aria-describedby="peeking ? `peek-${recruit.agent}` : undefined" data-test="board-recruit-pill" @click="click">
-      <BasePersonaFace :persona="{ id: recruit.agent, name: recruit.agent_name, has_face: recruit.has_face }" />
+      <BasePersonaFace :persona="{ id: recruit.agent, name: recruit.agent_name, has_face: recruit.has_face }" size="m" />
     </button>
     <template #content><BoardAgentPeek :recruit="recruit" :presence="presence" :work="own" @talk="(a: string) => { setPeek(false); $emit('talk', a); }" /></template>
   </UPopover>
