@@ -264,7 +264,7 @@ def test_a_folder_is_refused_on_any_other_form(w):
     assert kind_of(lambda: w.deposit(NOTES, [w.file("x.md")], folder=folder)) == (Kind.INVALID, "ARTIFACT")
 
 
-# ---- a clip is a capture (card 507)
+# ---- a clip is a capture
 
 WEBM = b"\x1a\x45\xdf\xa3" + b"\0" * 8
 MP4 = b"\0\0\0\x18ftypisom"
