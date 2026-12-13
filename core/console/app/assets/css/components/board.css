@@ -737,9 +737,11 @@ span.board-reveal { color: var(--sk-ink3); }
 .stewards-panel__body--talk { overflow: hidden; }
 .steward-head { display: flex; flex-direction: column; gap: 10px; }
 .steward-who { display: flex; align-items: center; gap: 10px; }
-.steward-avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 14px var(--sk-font-display); }
-.steward-avatar[data-status="running"] { background: var(--sk-accent-fill); color: var(--sk-on-accent); box-shadow: var(--sk-glow); }
-.steward-avatar[data-status="unborn"] { border: 1.5px dashed var(--sk-line2); background: none; color: var(--sk-ink3); }
+.steward-face { position: relative; flex: none; display: inline-flex; }
+.steward-face .persona__face { width: 36px; height: 36px; font-size: 14px; }
+.steward-face .persona__face[data-status="running"] { border-color: var(--sk-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sk-accent) 28%, transparent); }
+.steward-face .persona__face[data-status="unborn"], .steward-face .persona__face[data-status="off"] { border: 1.5px dashed color-mix(in srgb, var(--sk-line2) 55%, transparent); }
+.steward-count { position: absolute; right: -4px; bottom: -4px; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--sk-ink2); color: var(--sk-bg); font: 600 10px/16px var(--sk-font-display); text-align: center; }
 .steward-who__id, .steward-who__cost { display: flex; flex-direction: column; min-width: 0; }
 .steward-who__id { flex: 1; }
 .steward-who__cost { flex: none; max-width: 40%; align-items: flex-end; text-align: right; }

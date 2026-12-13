@@ -19,7 +19,7 @@ const task = (more: Partial<BoardStewardState> = {}) => ({
 }) as unknown as BoardStewardState;
 const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", ...holder("lander") }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], reliefs: [], reliefs_out: 0, ...more });
 const base = {
-  open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), stateLabel: "", states: [{ id: "staging", label: "Staging" }], keeper: "",
+  open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), states: [{ id: "staging", label: "Staging" }, { id: "landing", label: "Atterrissage" }], keeper: "",
   target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, now: NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
 // The conversation of the keeper's session stays mounted behind the activity (hidden): its session is read on the fake gateway.
@@ -48,7 +48,7 @@ test("a task steward's panel gives its context and title, who it is, its status 
 
 test("a stage steward's panel names its state, its agent and its keeper; the archivist says what it is", async () => {
   const entry = stage({ status: "idle", agents: [seat("stage-flux-landing")] as never, keepers: [keeper("stage-flux-landing", "idle")] as never });
-  const { find, set } = await mount(StewardsPanel, { ...base, entry, stateLabel: "Atterrissage", target: entry.keepers[0], session: null });
+  const { find, set } = await mount(StewardsPanel, { ...base, entry, target: entry.keepers[0], session: null });
   assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Stage Steward · Atterrissage");
   assert.equal(find("[data-description]")!.textContent, "État « Atterrissage » · maître d'étape");
   assert.equal(text(find("[data-test=steward-who]")), "lander");
@@ -216,7 +216,7 @@ test("a post is named by its agent's name, never by its raw id", async () => {
 
 test("a stage steward's panel has the Relèves section between Maintenant and the queue; the guard's has none", async () => {
   const entry = stage({ reliefs: [{ assignment: "assignment:1", n: 1, born_at: "2026-11-19T09:00:00Z", ended_at: "", live: true, cards: [] }] as never });
-  const { find } = await mount(StewardsPanel, { ...base, entry, stateLabel: "Atterrissage", target: undefined, session: null });
+  const { find } = await mount(StewardsPanel, { ...base, entry, target: undefined, session: null });
   const sections = [...document.querySelectorAll(".steward-sec, [data-test=steward-line]")].map((e) => e.getAttribute("data-test") ?? e.className);
   assert.ok(find("[data-test=steward-reliefs]"));
   assert.equal(find("[data-test=steward-reliefs] [data-test=relief]") !== null, true, sections.join());
@@ -235,4 +235,34 @@ test("a task steward with several keepers keeps its keeper selector when the cho
   const { find, findAll } = await mount(StewardsPanel, { ...base, view: "talk", session: null });
   assert.deepEqual(findAll("[data-test=steward-talk-to] button").map((b) => text(b)), ["task-flux-1", "task-flux-2"]);
   assert.ok(find("[data-test=steward-talk] .steward-talk__start"));
+});
+
+test("510:C2 a steward's face is its persona's: the image when it has one, its initial when it has none", async () => {
+  const entry = stage({ status: "idle", agents: [seat("stage-flux-landing")] as never, keepers: [keeper("stage-flux-landing", "idle")] as never });
+  const { find, set } = await mount(StewardsPanel, { ...base, entry, target: entry.keepers[0], session: null, face: { id: "lander", name: "Élodie", has_face: true } });
+  assert.equal(find(".steward-face img")!.getAttribute("src"), "/api/agents/lander/face");
+  await set({ face: { id: "lander", name: "Élodie", has_face: false } });
+  assert.equal(find(".steward-face img"), null);
+  assert.equal(text(find(".steward-face .persona__initial")), "É");
+  await set({ face: undefined });
+  assert.equal(find(".steward-face img"), null, "an agent not known is never the provider's logo");
+  assert.equal(text(find(".steward-face .persona__initial")), "L");
+  assert.equal(find(".steward-face .persona__face")!.getAttribute("data-status"), "idle");
+});
+
+test("510:C2 the panel counts a task's keepers on its face, 9+ past nine, nothing for one or none", async () => {
+  const many = (n: number) => task({ keepers: Array.from({ length: n }, (_, i) => keeper(`task-flux-${i}`, "idle")) as never });
+  const { find, set } = await mount(StewardsPanel, { ...base, entry: many(3) });
+  assert.equal(text(find(".steward-count")), "3");
+  await set({ entry: many(12) });
+  assert.equal(text(find(".steward-count")), "9+");
+  await set({ entry: many(1) });
+  assert.equal(find(".steward-count"), null);
+  await set({ entry: many(0) });
+  assert.equal(find(".steward-count"), null);
+});
+
+test("510:C2 the title still reads the state's label from the states it is given", async () => {
+  const { find } = await mount(StewardsPanel, { ...base, entry: stage({ status: "idle" }) });
+  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Stage Steward · Atterrissage");
 });

@@ -534,6 +534,7 @@
       "keepers": "{n} steward · {agents} | {n} stewards · {agents}",
       "noKeeper": "Aucun steward",
       "noKeeperYet": "aucun steward encore",
+      "keepersMany": "9+",
       "toBeBorn": "à naître",
       "costTitle": "Coût cumulé du poste, relèves comprises",
       "viewLabel": "Vue du panneau",
