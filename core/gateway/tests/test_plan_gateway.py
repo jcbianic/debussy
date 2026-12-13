@@ -1,5 +1,7 @@
 """The Plan brick over HTTP: the plan read, an idea typed in (201), a decision taken (`Changed`), and the refusals' codes."""
 
+import pytest
+
 from conftest import write_agent
 
 IDEA = {"title": "Un tri des idées", "brief": "Pour ne pas les perdre"}
@@ -108,3 +110,20 @@ def test_an_intake_is_addressed_to_an_active_director_and_the_addressees_are_lis
     ok = client.post("/plan/changes", json={"key": "intake:1", "change": {"kind": "addressed", "addressee": "boris"}})
     assert (ok.status_code, ok.json()["before"]["addressee"]) == (200, "")
     assert client.get("/plan").json()["triage"][0]["addressee"] == "boris"
+
+
+@pytest.mark.proves("491:C9")
+def test_the_plan_is_read_limited_to_boards_and_an_unknown_board_is_a_cut_refused(client, world):
+    world.board("parent", "p")
+    world.board("parent", "q")
+    on_q = client.post("/plan/ideas", json={"title": "De q", "board": "q"})
+    assert (on_q.status_code, on_q.json()["board"], on_q.json()["triage"]) == (201, "q", "raw")
+    client.post("/plan/ideas", json={"title": "De p", "board": "p"})
+    client.post("/plan/ideas", json=IDEA)
+    got = client.get("/plan", params={"board": "p,q"}).json()
+    assert got["cut"]["boards"] == ["p", "q"]
+    assert [i["title"] for i in client.get("/plan", params={"board": "p"}).json()["triage"]] == ["De p", "Un tri des idées"]
+    refused = client.get("/plan", params={"board": "zz"})
+    assert (refused.status_code, refused.json()["code"]) == (422, "CUT")
+    assert client.post("/plan/ideas", json={"title": "B", "board": "zz"}).status_code == 422
+    assert client.get("/plan/issues", params={"board": "q"}).json()["issues"] == []  # the scope is read here too

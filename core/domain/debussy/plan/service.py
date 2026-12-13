@@ -75,8 +75,18 @@ class Plan:
         self._boards, self._cards = boards, cards
         self._arming = threading.Lock()  # one arming at a time: Card creates, then the plan writes, without a transaction in common
 
-    def issues(self, fresh: bool = False) -> PlanIssues:
-        """The issues of every group of every board, read on GitHub through Card (`fresh`: asked anew; never otherwise), each once, those
+    def _lines(self) -> list[tuple[str, str]]:
+        """The boards Card knows, as (id, name), in the order of its lines: the ledger alone."""
+        return [(b.board, b.board_name) for b in self._cards.reads.lines().boards] if self._cards is not None else []
+
+    def _on_boards(self, boards: Iterable[str], code: str) -> None:
+        """INVALID `code` unless every one of `boards` is a board of the instance."""
+        have = {b for b, _ in self._lines()}
+        if unknown := next((b for b in boards if b not in have), None):
+            raise invalid(code, f"coupe non admise : pas de board {unknown!r}" if code == "CUT" else f"pas de board {unknown!r}")
+
+    def issues(self, fresh: bool = False, boards: Sequence[str] = ()) -> PlanIssues:
+        """The issues of every group of every board (of `boards` alone, when given), read on GitHub through Card (`fresh`: asked anew; never otherwise), each once, those
         already taken into the plan left out (dropped or merged included). A group GitHub does not answer for is said in `failure`."""
         if self._boards is None or self._cards is None:
             return PlanIssues(issues=[])
@@ -85,6 +95,8 @@ class Plan:
         found: dict[str, PlanIssue] = {}
         failures: list[str] = []
         for board in self._boards.list().boards:
+            if boards and board.id not in boards:
+                continue
             for group in board.issues:
                 try:
                     read = self._cards.armable(board.id, group.id, fresh)
@@ -326,9 +338,11 @@ class Plan:
     def read(self, cut: c.Cut, caller: Caller = DIRECTOR) -> PlanView:
         """The plan at a cut. The tile is the smallest unit that is not already an axis: with rows none, the features and the free intakes;
         with rows feature or board, the intakes; in the view of one feature (its scope), its intakes. Every column and row the cut declares
-        is there, empty or not, with the one for what has none. `yours` is the caller's: the frontier's intakes addressed to their login (a
+        is there, empty or not, with the one for what has none. Limited to `cut.boards`, it keeps the intakes of those boards and those without a
+        board, the features that have an intake on them (shown whole), the releases of those features; the rule is written here, once. `yours` is the caller's: the frontier's intakes addressed to their login (a
         named Director's alone; the anonymous one has none)."""
         c.checked(cut)
+        self._on_boards(cut.boards, "CUT")
         with self._lock:
             intakes, (_, problem), horizons, features, blocks, releases = (
                 self._store.all(),
@@ -385,13 +399,21 @@ class Plan:
         features = [f for f in features if f.id not in gone]
         alive = [i for i in alive if i.feature not in gone]
 
-        boards = (
-            [(b.board, b.board_name) for b in self._cards.reads.lines().boards] if self._cards is not None and cut.rows == "board" else []
-        )  # the ledger alone
+        want = set(cut.boards)
+        sortable = alive  # the sorting keeps every raw intake with no board, whatever its feature
+        shown_releases = [r for r in made if r.state != "delivered"]
+        if want:
+            on = {i.feature for i in alive if i.board in want}  # a feature with an intake on the boards is kept, and shown whole
+            features = [f for f in features if f.id in on]
+            sortable = [i for i in alive if i.board in want or not i.board]
+            alive = [i for i in sortable if i.feature is None or i.feature in on]
+            filed = {m.release_key(f.release) for f in features if f.release is not None}
+            shown_releases = [r for r in shown_releases if r.key in filed]
+        boards = [(b, n) for b, n in self._lines() if not want or b in want] if cut.rows == "board" else []  # the ledger alone
         row = _row_of(cut.rows, boards)
         whole = cut.rows == "none" and scope is None  # the features are tiles themselves
         visible = [i for i in alive if scope is None or i.feature == scope.id]
-        shown_releases = [r for r in made if r.state != "delivered"]
+        sorting = [i for i in sortable if scope is None or i.feature == scope.id]
         axis = [r.key for r in shown_releases] if cut.columns == "release" else list(horizons)
         home = _home(cut.columns, horizons)
 
@@ -415,8 +437,8 @@ class Plan:
             else [RowView(key=k, name=n) for k, n in boards]
         )
         return PlanView(
-            cut=cut, yours=[v for v in views.values() if v.frontier and mine and v.addressee == mine], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
-            feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in visible if i.triage == "raw" and i.id not in armed], problem=problem,
+            cut=cut, yours=[v for v in views.values() if v.frontier and mine and v.addressee == mine and (not want or v.key in {m.intake_key(i.id) for i in alive})], columns=[live, *(column(h) for h in (*axis, ""))], rows=[*rows, RowView(key="")] if cut.rows != "none" else [],
+            feature=shown(scope) if scope else None, releases=shown_releases, triage=[views[i.id] for i in (sorted(sorting, key=lambda i: not i.board) if want else sorting) if i.triage == "raw" and i.id not in armed], problem=problem,
         )  # fmt: skip
 
     def _progress(self, alive: list[m.Intake]) -> dict[int, IntakeProgress]:
@@ -464,9 +486,11 @@ class Plan:
             with self._lock, self._store.transaction():
                 gathered = m.Feature(id=0, title=title, destination=new.destination.strip(), seq=self._store.next_feature_seq())
                 return FeatureView.of(self._feature(self._store.add_feature(gathered)))
+        if new.board:
+            self._on_boards([new.board], "BOARD")
         with self._lock, self._store.transaction():
             made = m.Intake(
-                id=0, source="idea", title=title, brief=new.brief.strip(), created_at=self._clock(), created_by=caller_key(caller),
+                id=0, source="idea", board=new.board, title=title, brief=new.brief.strip(), created_at=self._clock(), created_by=caller_key(caller),
                 seq=self._store.next_seq(),
             )  # fmt: skip
             return IntakeView.of(self._found(self._store.add(made)))

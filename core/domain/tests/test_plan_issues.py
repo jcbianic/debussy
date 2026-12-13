@@ -93,3 +93,13 @@ def test_a_pull_group_brings_nothing_into_the_plan(world_with_issues):
         "",
         "@me",
     ]  # backlog's and bugs', one each; the pull group asked no issue
+
+
+def test_the_issues_offered_follow_the_boards_of_the_scope(world_with_issues):
+    world_with_issues.board("idea", "q")
+    world_with_issues.boards.group("q", GroupIssues(id="backlog"))
+    world_with_issues.on_github["acme/produit"] = [TABLEAU]
+    plans = world_with_issues.plans
+    assert [i.board for i in plans.issues(boards=("q",)).issues] == ["q"]
+    assert [i.board for i in plans.issues(boards=("p",)).issues] == ["p"]
+    assert plans.issues(boards=("nope",)).issues == []

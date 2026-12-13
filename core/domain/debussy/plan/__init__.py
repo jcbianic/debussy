@@ -14,7 +14,8 @@ another brick, an extension):
     plans.create(NewFeature(title="Un tri", destination="…"), caller)   # FeatureView `feature:1`: gathers intakes, in no horizon until placed
     plans.set("intake:3", PlanChange.attached("feature:1")); plans.set("feature:1", PlanChange.placed("now"))   # the intake takes its feature's horizon (its own goes)
     plans.read(Cut(columns="horizon", rows="feature"|"board")); plans.read(Cut(scope="feature:1"))   # PlanView.rows; PlanView.feature, one feature's view
-    plans.issues(fresh)     PlanIssues: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
+    plans.read(Cut(boards=("p", "q")))   # limited to those boards (empty: all): their intakes and those without a board, the features on them (whole); an unknown board is INVALID `CUT`
+    plans.issues(fresh, boards)   PlanIssues, of those boards alone when given: the issues of the boards' groups still to take in, read through Card (GitHub is asked anew only with `fresh`)
     plans.take(TakeIssue(board="p", group="backlog", number=12), caller)   # an issue taken in: a raw intake, offered no more
     plans.arming("intake:3")  PlanArming: the load of the board a ready intake would be armed on, its addressee, their runner (name, absent), the handoffs its brief will receive (asked when the arming opens)
     plans.read(cut, caller).yours   the frontier's intakes (views) addressed to the caller's login (a named Director's: the console filters nothing)

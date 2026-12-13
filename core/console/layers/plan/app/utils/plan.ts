@@ -72,9 +72,9 @@ export const planBoards = (listing: Pick<Schemas["BoardListing"], "boards"> | un
 /** What the Director fills in to rank an intake: where it will be armed, as which type, asking what. */
 export interface PlanForm { board: string; type: string; brief: string }
 
-/** The form an intake starts with: its own board, type and brief when it has them, else the first board and its first type. */
-export function planForm(intake: Pick<PlanIntake, "board" | "type" | "brief"> | undefined, boards: readonly PlanBoard[]): PlanForm {
-  const board = boards.find((b) => b.id === intake?.board) ?? boards[0];
+/** The form an intake starts with: its own board, type and brief when it has them, else the first board of the scope that can take a card, else the first board, and its first type. */
+export function planForm(intake: Pick<PlanIntake, "board" | "type" | "brief"> | undefined, boards: readonly PlanBoard[], scope: readonly string[] = []): PlanForm {
+  const board = boards.find((b) => b.id === intake?.board) ?? boards.find((b) => scope.includes(b.id)) ?? boards[0];
   const type = board?.types.find((t) => t.id === intake?.type) ?? board?.types[0];
   return { board: board?.id ?? "", type: type?.id ?? "", brief: intake?.brief ?? "" };
 }
@@ -110,4 +110,6 @@ const RELEASE_WORDS: Record<string, MessageKey> = { open: tk("plan.release.open"
 export const planReleaseWord = (state: string): MessageKey | null => RELEASE_WORDS[state] ?? null;
 
 /** What the plan reads at the cut by release, with no rows: the one cut the releases' region reads, and the key of its poll (the road's, at that cut). */
-export const PLAN_RELEASE_CUT = { columns: "release", rows: "none", scope: "all" } as const;
+const PLAN_RELEASE_CUT = { columns: "release", rows: "none", scope: "all" } as const;
+/** The same cut, limited to `boards` (the releases a scope keeps). */
+export const planReleaseCut = (boards: string[] = []) => ({ ...PLAN_RELEASE_CUT, boards });

@@ -376,6 +376,7 @@
       "tools": "{n} outil manquant | {n} outils manquants"
     },
     "page": {
+      "plan": "Planification",
       "openCards": "{n} carte(s) ouverte(s)",
       "searchTitle": "Chercher une carte",
       "waiting": "En attente",

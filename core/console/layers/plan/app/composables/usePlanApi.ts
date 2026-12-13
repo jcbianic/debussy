@@ -3,17 +3,18 @@
 // it; the pages and the regions go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { PlanAddressee, PlanArming, PlanRecruit, PlanTalkAim, PlanTalks, PlanTold, PlanChange, PlanChanged, PlanFeatureView, PlanIntake, PlanIssue, PlanIssues, PlanRelease, PlanView } from "../utils/plan";
+import type { PlanCut } from "../utils/planAddress";
 import { planNumber } from "../utils/plan";
 
 export const usePlanApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
   /** The plan at its default cut: its columns and the intakes still raw. The ledger alone, cheap: read again when it moves. */
-  read: (cut?: { columns: string; rows: string; scope: string }) => gateway<PlanView>("/api/plan", { query: { ...cut } }),
+  read: (cut?: PlanCut) => gateway<PlanView>("/api/plan", { query: cut ? { columns: cut.columns, rows: cut.rows, scope: cut.scope, ...(cut.boards.length && { board: cut.boards.join(",") }) } : {} }),
   /** The issues of the boards' groups still to take in, read on GitHub: only on opening or on demand (`fresh` asks it anew), never polled. */
-  issues: (fresh = false) => gateway<PlanIssues>("/api/plan/issues", { query: { fresh } }),
+  issues: (fresh = false, boards: readonly string[] = []) => gateway<PlanIssues>("/api/plan/issues", { query: { fresh, ...(boards.length && { board: boards.join(",") }) } }),
   /** An issue taken into the plan: a raw intake. */
   take: (issue: Pick<PlanIssue, "board" | "group" | "number">) => gateway<PlanIntake>("/api/plan/issues", { method: "POST", body: { board: issue.board, group: issue.group, number: issue.number } }),
   /** An idea typed in: a raw intake, no card is born. */
-  idea: (body: { title: string; brief: string }) => gateway<PlanIntake>("/api/plan/ideas", { method: "POST", body }),
+  idea: (body: { title: string; brief: string; board?: string }) => gateway<PlanIntake>("/api/plan/ideas", { method: "POST", body }),
   /** A feature made: a title and its destination, in no horizon until it is placed. */
   feature: (body: { title: string; destination: string }) => gateway<PlanFeatureView>("/api/plan/features", { method: "POST", body }),
   /** A release made: a name and an indicative date (`AAAA-MM-JJ`, or empty); filled by changes (`feature:N` filed) and delivered by the Director. */

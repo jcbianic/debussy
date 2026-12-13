@@ -4,12 +4,14 @@
 // (planCommands) on the same state, and awaits the first read (the region does not: it draws what the page has read). `capturing` (v-model) opens the form of an idea, which the page's button and its key `n` also open.
 
 const capturing = defineModel<boolean>("capturing", { required: true });
+const props = withDefaults(defineProps<{ cut?: PlanCut }>(), { cut: () => PLAN_PLAIN_CUT });
 const { t } = useI18n();
 const tongue = useTongue();
 const now = useNow();
-const triage = usePlanTriage();
+const triage = usePlanTriage(() => props.cut);
 const { intakes, issues, issuesFailure, current, first, boards, targets, features, feature, addressees, addressee, form, dropping, merging, motive, busy, failure } = triage;
-const roadTo = `${planPath()}?vue=route`;
+const limited = computed(() => props.cut.boards.length > 0);   // the plan puts the intakes of the boards first, then those without one: the title says where they begin
+const roadTo = computed(() => `${planPath()}?${new URLSearchParams({ vue: "route", ...planCutQuery(planTriageCut(props.cut)) })}`);
 const noted = async (idea: { title: string; brief: string }) => { if (await triage.capture(idea)) capturing.value = false; };
 </script>
 
@@ -29,7 +31,10 @@ const noted = async (idea: { title: string; brief: string }) => { if (await tria
     <div v-else class="plan-triage__layout">
       <div class="plan-list" role="listbox" :aria-label="t('plan.list.label')">
         <h3 class="plan-list__group"><UIcon name="i-lucide-lightbulb" />{{ t("plan.list.ideas") }}<span>{{ intakes.length }}</span></h3>
-        <PlanIntake v-for="i in intakes" :key="i.key" :intake="i" :current="i.key === current.key" :now="now" @open="triage.open" />
+        <template v-for="(i, at) in intakes" :key="i.key">
+          <h3 v-if="limited && !i.board && !(at && !intakes[at - 1]!.board)" class="plan-list__group plan-list__group--without" data-test="plan-without-board"><UIcon name="i-lucide-circle-dashed" />{{ t("plan.scope.without") }}</h3>
+          <PlanIntake :intake="i" :current="i.key === current.key" :now="now" @open="triage.open" />
+        </template>
       </div>
       <div class="plan-focus" data-test="plan-focus">
         <div class="plan-focus__source">

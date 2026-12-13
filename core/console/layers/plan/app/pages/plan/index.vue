@@ -10,10 +10,10 @@ const tongue = useTongue();
 const route = useRoute();
 useHead({ title: () => t("plan.title") });
 
-const triage = usePlanTriage();
+const cut = computed(() => planCut(route.query));
+const triage = usePlanTriage(cut);
 await triage.ready;
 const tab = computed(() => planTab(route.query));
-const cut = computed(() => planCut(route.query));
 await usePlanRoadmap(cut).ready;   // read on the server too: the road is drawn as the browser will
 await usePlanTeam().ready;   // the team is read on the server too: the rail is drawn as the browser will
 // The rail: the plan's team and, once a recruit is chosen, the conversation with it. The address says which (`?recrue=`); the regions take it as a model, for a region does not navigate.
@@ -22,6 +22,14 @@ const recruit = computed({
   get: () => planRecruit(route.query),
   set: (id: string) => { const { recrue: _, ...rest } = route.query; void router.push({ query: { ...rest, ...planRecruitQuery(id) } }); },
 });
+// The scope: the boards the page is limited to, in the address (`?board=`). The selector (a presenter) takes it as a model; setting it writes the address and keeps everything else.
+const scopes = triage.scopes;
+const scope = computed({
+  get: () => cut.value.boards,
+  set: (boards: string[]) => { const { board: _, ...rest } = route.query; void router.push({ query: { ...rest, ...(boards.length ? { board: boards.join(",") } : {}) } }); },
+});
+const scopeName = computed(() => { const o = planScopeOf(cut.value, scopes.value); return !o ? t("plan.scope.some", { n: cut.value.boards.length }, cut.value.boards.length) : o.kind === "group" ? t("plan.scope.group", { name: o.name }) : o.name; });
+const whole = computed(() => ({ query: Object.fromEntries(Object.entries(route.query).filter(([k]) => k !== "board")) }));
 const tabs = computed(() => planTabs(tongue.value, cut.value, recruit.value));
 const counts = computed(() => ({ [tabs.value[0]!.label]: triage.intakes.value.length }));
 const capturing = ref(false);
@@ -43,13 +51,16 @@ useCommands(() => ({
 
 <template>
   <AppPage>
-    <template #title>{{ t("plan.title") }}</template>
-    <template #meta><BaseMeta class="meta--fixed"><span>{{ t("plan.meta") }}</span></BaseMeta></template>
+    <template #title>{{ t("plan.title") }}<PlanScope v-model="scope" :options="scopes" /></template>
+    <template #meta>
+      <BaseMeta class="meta--fixed"><span>{{ t("plan.meta") }}</span></BaseMeta>
+      <BaseMeta v-if="cut.boards.length" class="meta--fixed" data-test="plan-limited"><span>{{ t("plan.scope.limited", { scope: scopeName }) }}</span> <NuxtLink :to="whole">{{ t("plan.scope.full") }}</NuxtLink></BaseMeta>
+    </template>
     <template #actions><UButton size="sm" color="neutral" variant="outline" icon="i-lucide-plus" :label="t('plan.capture.action')" data-test="plan-capture-open" @click="capturing = true" /></template>
     <BaseTabs :tabs="tabs" :label="t('plan.tabs.label')" :counts="counts" />
-    <PlanTriageRegion v-if="tab === 'tri'" v-model:capturing="capturing" />
+    <PlanTriageRegion v-if="tab === 'tri'" v-model:capturing="capturing" :cut="cut" />
     <template v-else>
-      <PlanForYouRegion />
+      <PlanForYouRegion :cut="cut" />
       <PlanRoadmapRegion :cut="cut" />
     </template>
     <template #rail>

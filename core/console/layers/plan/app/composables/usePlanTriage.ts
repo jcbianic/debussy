@@ -3,17 +3,18 @@
 // the page (which binds the keys) and the region (which draws) share it. No card is born here: a decision changes the plan alone.
 import type { PlanAddressee, PlanBoard, PlanChange, PlanFeatureChoice, PlanForm, PlanIntake, PlanIssue, PlanIssues, PlanMotive } from "../utils/plan";
 
-export function usePlanTriage() {
+export function usePlanTriage(cut: MaybeRefOrGetter<PlanCut> = PLAN_PLAIN_CUT) {
   const api = usePlanApi();
   const label = useLabel();
   const toast = useToast();
   const { busy, failure, run } = useAct();
-  const { ready: planReady, plan, error, refresh } = usePlanRead();
+  const scope = computed(() => toValue(cut).boards);   // the boards the page is limited to (none: all): the plan keeps their intakes and those without a board
+  const { ready: planReady, plan, error, refresh } = usePlanRead(() => planTriageCut(toValue(cut)));
   const boardsRead = usePolledRead("plan-boards", () => api.boards(), { outside: true });   // the boards' files: on its period, whatever the ledger says
   // The issues are GitHub's: read once when the page opens (in the browser, so that the page is not held by it) and again only when asked,
   // never on a tick: not a polled read. `fresh` is what the next read asks of GitHub, given back to false once asked.
   let fresh = false;
-  const issuesRead = useRead<PlanIssues>("plan-issues", () => { const asked = fresh; fresh = false; return api.issues(asked); }, { server: false, lazy: true });
+  const issuesRead = useRead<PlanIssues>(() => `plan-issues:${scope.value.join(",")}`, () => { const asked = fresh; fresh = false; return api.issues(asked, scope.value); }, { server: false, lazy: true });
   const issues = computed<PlanIssue[]>(() => issuesRead.data.value?.issues ?? []);
   const issuesFailure = computed(() => issuesRead.data.value?.failure ?? "");
   // The Directors an intake may be addressed to: a file outside the ledger, read when the page opens, never on a tick.
@@ -24,6 +25,8 @@ export function usePlanTriage() {
 
   const intakes = computed<PlanIntake[]>(() => plan.value?.triage ?? []);
   const boards = computed<PlanBoard[]>(() => planBoards(boardsRead.data.value));
+  /** What the page can be limited to: every board, the instance's groups, each board. */
+  const scopes = computed(() => planScopes(boardsRead.data.value));
   const front = useState<string>("plan:front", () => "");
   const form = useState<PlanForm>("plan:form", () => ({ board: "", type: "", brief: "" }));
   const dropping = useState("plan:dropping", () => false);
@@ -44,7 +47,7 @@ export function usePlanTriage() {
   const first = computed(() => intakes.value.length === 0 && !(plan.value?.columns ?? []).some((c) => c.tiles.length) && undoing.value.length === 0);
 
   const settle = () => { dropping.value = false; merging.value = false; motive.value = null; };
-  watch([() => current.value?.key, boards], () => { form.value = planForm(current.value ?? undefined, boards.value); feature.value = { feature: current.value?.feature ?? "", title: "", destination: "" }; addressee.value = current.value?.addressee ?? ""; settle(); }, { immediate: true });
+  watch([() => current.value?.key, boards, () => scope.value.join(",")], () => { form.value = planForm(current.value ?? undefined, boards.value, scope.value); feature.value = { feature: current.value?.feature ?? "", title: "", destination: "" }; addressee.value = current.value?.addressee ?? ""; settle(); }, { immediate: true });
   watch(() => form.value.board, (board) => { if (!boards.value.find((b) => b.id === board)?.types.some((t) => t.id === form.value.type)) form.value = planFormOn(form.value, board, boards.value); });
 
   const move = (by: number) => { const to = intakes.value[Math.min(Math.max(index.value + by, 0), intakes.value.length - 1)]; if (to) front.value = to.key; };
@@ -113,10 +116,10 @@ export function usePlanTriage() {
     return run(async () => { const made = await api.take(issue); await Promise.all([refresh(), issuesRead.refresh()]); front.value = made.key; });
   }
 
-  /** An idea noted: a raw intake, put in front. True when the plan took it. */
+  /** An idea noted: a raw intake, put in front, born on the board of the scope when it has just one. True when the plan took it. */
   async function capture(idea: { title: string; brief: string }) {
-    return run(async () => { const made = await api.idea(idea); await refresh(); front.value = made.key; });
+    return run(async () => { const made = await api.idea({ ...idea, ...(planCaptureBoard(toValue(cut)) && { board: planCaptureBoard(toValue(cut)) }) }); await refresh(); front.value = made.key; });
   }
 
-  return { ready, error, first, intakes, issues, issuesFailure, reread, take, current, index, boards, targets, features, feature, addressees, addressee, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
+  return { ready, error, scopes, first, intakes, issues, issuesFailure, reread, take, current, index, boards, targets, features, feature, addressees, addressee, form, dropping, merging, motive, busy, failure, move, open, rank, clarify, merge, drop, undo, capture, refresh };
 }

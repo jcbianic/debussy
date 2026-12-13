@@ -27,3 +27,9 @@ test("nothing yours and nothing to sort: no badge", async () => {
   serve([], []);
   assert.equal((await entry()).badge, undefined);
 });
+
+test("491 the badge counts the whole instance: the sidebar reads the plan at the plain cut, never limited to boards", async () => {
+  serve([], [{}]);
+  await entry();
+  assert.equal(gateway.to("GET /api/plan")[0]!.query?.board, undefined);
+});

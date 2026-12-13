@@ -4,7 +4,7 @@ debussy plan idea --title … [--brief …] [--json]          an idea typed in, 
 debussy plan triage --id N --to raw|unclear|ready [--board … --type … --brief …]   sorted; ready needs a board, a type and a brief
 debussy plan drop --id N --reason …                       dropped, with why
 debussy plan merge --id N --into M                        merged into another intake
-debussy plan show [--json]                                the intakes still to triage
+debussy plan show [--board ID[,ID…]] [--json]               the intakes still to triage (of those boards, then those without a board, when limited)
 debussy plan issues [--fresh] [--json]                    the issues of the boards' groups still to take in (GitHub is asked anew with --fresh)
 debussy plan take --board … [--group …] --number N        an issue taken into the plan, raw
 debussy plan arm --id N [--json]                          a ready intake armed: its card is born, once (an idea by a new card, an issue by arming it); the Director's alone (exit 3 for a session)
@@ -101,9 +101,15 @@ def address(id: Id, director: Annotated[str, typer.Option("--director", help="Th
 
 @app.command()
 @guarded
-def show(as_json: Json = False) -> None:
+def show(
+    board: Annotated[
+        str, typer.Option(help="Limit the plan to these boards (a comma-separated list); the ideas without a board stay.")
+    ] = "",
+    as_json: Json = False,
+) -> None:
     """The plan's intakes still to triage."""
-    output(wiring.debussy().plans.read(Cut(), caller_of(wiring.debussy())), as_json, show_text)
+    boards = tuple(dict.fromkeys(b for b in (x.strip() for x in board.split(",")) if b))
+    output(wiring.debussy().plans.read(Cut(boards=boards), caller_of(wiring.debussy())), as_json, show_text)
 
 
 def issues_text(p: PlanIssues) -> str:
