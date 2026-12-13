@@ -15,6 +15,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   list: (query: Record<string, string | number> = {}) => gateway<CardListing>("/api/cards", { query }),
   /** The cards that await the Director, on every board, the longest wait first. */
   awaiting: () => gateway<CardsAwaiting>("/api/cards/awaiting"),
+  /** A board's cards in its columns, the whole of it (no search, no agent): what the page of a card walks its column on (card 497). */
+  board: (board: string) => gateway<Schemas["CardsOnBoard"]>(`/api/cards/board/${encodeURIComponent(board)}`),
   /** Every working board on one line (awaiting, running, queued, failed, delivered over 7 days): the ledger alone, one call. */
   lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),
   /** The shape of a board's clone (the default repository unless `repository`), read from its refs, never fetched: outside the ledger, read again by the page's period. */

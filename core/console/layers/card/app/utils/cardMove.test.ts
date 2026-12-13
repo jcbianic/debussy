@@ -34,3 +34,18 @@ test("going back from or to anything but a card moves nothing", () => {
   assert.equal(cardMove(card("1"), board, true), null);
   assert.equal(cardMove(card("1"), card("1"), true), null);
 });
+
+test("497 within a suite the page arrives back from a card to one that stands before it, forward after it", () => {
+  const suite = [5, 6, 7];
+  assert.equal(cardMove(card("6"), card("5"), false, suite), "back");
+  assert.equal(cardMove(card("6"), card("7"), false, suite), "forward");
+});
+
+test("497 the history that went back wins over the suite", () => {
+  assert.equal(cardMove(card("5"), card("6"), true, [5, 6, 7]), "back");
+});
+
+test("497 a card out of the suite arrives forward, and a page that is not a card nothing", () => {
+  assert.equal(cardMove(card("6"), card("9"), false, [5, 6, 7]), "forward");
+  assert.equal(cardMove(card("6"), board, false, [5, 6, 7]), null);
+});

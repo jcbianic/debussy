@@ -2,7 +2,7 @@
 // Handler: a card, at its one address `/cards/<n>` (its board, when it has one, is shown by the icon of its header and by its trail). Its header is
 // a line (`head="line"`): the title and its meta, then what awaits the Director, its state and Pause. Under it, its dashboard: what is asked, its course as a frieze in its left column (its stages, its decisions, its pieces), what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
 // click talks to one about the card), what it holds, its figures, and its settings. It
-// alone reads and acts (useCardPage); the components present.
+// alone reads and acts (useCardPage); the components present. The last group of its header is the card's place in its column, « 2 / 7 · En revue » and its two arrows (CardColumnRegion).
 definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const { t } = useI18n();
 const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
@@ -43,6 +43,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
         v-if="!data.card.archived_at" :paused="!!data.activity.paused_since" :reason="data.activity.paused_reason" :since="data.activity.paused_since ? lasting(cardAge(data.activity.paused_since, now)) : ''" :busy="pausing.busy.value" :failure="pausing.failure.value"
         @pause="pausing.pause" @resume="pausing.resume"
       />
+      <CardColumnRegion :card="id" />
     </template>
     <p class="sr-only" aria-live="polite" data-test="card-live">{{ live }}</p>
     <CardDashboard

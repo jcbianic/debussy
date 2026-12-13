@@ -34,6 +34,7 @@
 @import "./components/card-artifact.css";
 @import "./components/card-relations.css";
 @import "./components/card-page.css";
+@import "./components/card-column.css";
 @import "./components/card-dag.css";
 @import "./components/card-walk.css";
 @import "./components/card-clone.css";

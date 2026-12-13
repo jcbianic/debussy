@@ -47,6 +47,11 @@ les flèches, `home`, `end`, `pageup`, `pagedown`, `f1` à `f12`) ; les lettres 
 `escape`, `enter`, `tab`, `backspace`, `delete`. Une suite ne prend ni `-` ni `_`. Un accord avec `ctrl`, `alt` ou `meta` agit même
 pendant la saisie dans un champ ; une touche seule ou une suite, jamais (on tape alors du texte).
 
+*Amendement (carte 497).* Une touche qui est un caractère, ni lettre ni chiffre, déclarée sans modificateur (`{`, `]`, `?`) répond à son
+caractère, que ⌥ (macOS) ou AltGr (Windows, Linux : `ctrl+alt` avec `AltGraph`) le produise ou non. Nuxt UI écarte toute touche faite avec ⌥
+(`defineShortcuts`) : sur un clavier AZERTY `{` `}` `[` `]` ne répondaient donc pas. `useKeymap` lit ce seul cas, ⌥ posé (`symbolUnderAlt`),
+et `defineShortcuts` reste seul pour tout le reste : rien ne se déclenche deux fois. Il se tait pendant la saisie dans un champ.
+
 **D4. Où on les voit.** La palette (`⌘K`, `?`, ou le bouton de l'en-tête, qui montre son raccourci) liste les commandes du moment,
 groupées (cette page, aller à, la console), cherchables par leur libellé, chacune avec son raccourci : c'est le moyen d'aller partout au
 clavier, et l'aide du clavier. Une infobulle montre le raccourci lié, jamais un raccourci écrit en dur : celle du bouton qui replie la
@@ -97,6 +102,9 @@ défaut, celles que l'instance choisit) et comment vérifier (`debussy instance 
 
 **D9. Les touches par défaut**, mnémoniques en français, sans chiffre ni crochet seuls (qui demandent Maj ou AltGr sur un clavier
 AZERTY) :
+
+*Amendement (carte 497).* Deux exceptions assumées à « ni crochet seul » : `[` `]` (les artefacts, #901) et `{` `}` (la carte voisine de la
+colonne), des paires qui prolongent un geste, et que l'instance redéfinit dans `[shortcuts]`. Elles répondent sur AZERTY grâce à l'amendement de D3.
 
 | Commande | Id | Touches |
 |---|---|---|
