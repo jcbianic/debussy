@@ -9,5 +9,10 @@ export default defineNuxtPlugin(() => {
   const router = useRouter();
   let back = false;
   router.options.history.listen((_to, _from, info) => { back = info.direction === "back"; });
-  router.beforeEach((to, from) => { to.meta.cardMove = cardMove(from, to, back); back = false; });
+  const frozen = useCardColumnSuite();   // the column walked (card 497): it gives the direction of a step, and ends with the walk, when the route is no card's
+  router.beforeEach((to, from) => {
+    to.meta.cardMove = cardMove(from, to, back, frozen.value?.rows.map((r) => r.id));
+    back = false;
+    if (cardRouteNumber(to) === null) frozen.value = null;
+  });
 });

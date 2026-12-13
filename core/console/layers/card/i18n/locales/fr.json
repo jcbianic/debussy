@@ -13,6 +13,8 @@
       "textStrike": "Supprimer la sélection",
       "diffSeen": "Fichier lu : le marquer vu, puis le non vu suivant",
       "courseNext": "Artefact suivant",
+      "columnPrevious": "Carte précédente de la colonne",
+      "columnNext": "Carte suivante de la colonne",
       "coursePrevious": "Artefact précédent",
       "focus": "Agrandir l'artefact",
       "walkthroughPrevious": "Étape précédente, dans la visite",
@@ -36,6 +38,15 @@
     "noState": "sans état",
     "arrived": "Carte #{n} : {title}",
     "railLabel": "Carte",
+    "column": {
+      "group": "Colonne {label}",
+      "previous": "Carte précédente de la colonne",
+      "next": "Carte suivante de la colonne",
+      "previousTitle": "Précédente : {n} · {title}",
+      "nextTitle": "Suivante : {n} · {title}",
+      "first": "Première carte de la colonne {label}",
+      "last": "Dernière carte de la colonne {label}"
+    },
     "awaiting": "À vous : {n} · suivante →",
     "demand": {
       "asked": "demandé",

@@ -57,6 +57,15 @@ export function useKeymap(o: { destinations: () => readonly Destination[]; acts:
     ...extensionSpecs(declared, tongue.value),
   ], pages, o.chosen() ?? {}, tongue.value));
   defineShortcuts(computed(() => shortcuts(bound.value.map((c) => announced(c, "key", emitConsoleEvent)))));
+  // A symbol key made with ⌥ or AltGr (a keyboard where `{` or `]` needs it): defineShortcuts drops it, this answers it (symbolUnderAlt; ADR 0031 D3).
+  if (import.meta.client) {
+    const onKey = (e: KeyboardEvent) => {
+      const found = typing(e.target as HTMLElement | null) ? undefined : symbolUnderAlt(bound.value, { key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altGraph: e.getModifierState("AltGraph") });
+      if (found) { e.preventDefault(); announced(found, "key", emitConsoleEvent).run(); }
+    };
+    onMounted(() => document.addEventListener("keydown", onKey, true));
+    onBeforeUnmount(() => document.removeEventListener("keydown", onKey, true));
+  }
   provide(KEYBOARD, { bound, catalogue });
   const run = (id: string) => { const c = bound.value.find((b) => b.id === id); if (c) announced(c, "palette", emitConsoleEvent).run(); };
   return { bound, run };

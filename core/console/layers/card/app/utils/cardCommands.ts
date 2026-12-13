@@ -40,6 +40,8 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.decide", label: tk("card.commands.decide"), icon: "i-lucide-gavel", keys: ["d"] },
   { id: "card.course.previous", label: tk("card.commands.coursePrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "card.course.next", label: tk("card.commands.courseNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
+  { id: "card.column.previous", label: tk("card.commands.columnPrevious"), icon: "i-lucide-chevron-left", keys: ["{"] },
+  { id: "card.column.next", label: tk("card.commands.columnNext"), icon: "i-lucide-chevron-right", keys: ["}"] },
   { id: "card.forYou.next", label: tk("card.forYou.next"), icon: "i-lucide-arrow-right-to-line", keys: ["n"] },
   { id: "card.split.parent", label: tk("card.commands.splitParent"), icon: "i-lucide-corner-left-up", keys: ["shift+u"] },
   { id: "card.pause", label: tk("card.commands.pause"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
@@ -62,6 +64,9 @@ export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"),
 /** Whether the page of a version draws a viewer: captures, or an image that is not pruned away, of no prototype, questionnaire, dag or link. */
 export const cardArtifactViewed = (form: string, deposit?: Pick<CardArtifact, "name" | "pruned">) =>
   form === "captures" || (!["prototype", "questionnaire", "dag", "link"].includes(form) && !!deposit && !deposit.pruned && cardArtifactIsImage(deposit));
+
+/** The acts of the card's column region (card 497): the previous and the next card of its column, each given only where there is a card to go to (at an end, no act: the key does nothing and the palette does not show it). */
+export const cardColumnActs = (column?: { previous?: () => void; next?: () => void }) => ({ "card.column.previous": column?.previous, "card.column.next": column?.next });
 
 /** The acts of the Diff tab, given by its region while it is mounted: `step` (the next and the previous file, only with two files or more to go between, it takes 1 or −1) and `seen` (`v`: the open file read, then the next unseen one, only with a file open) and `hunk` (`J` and `K`, 1 or −1: a hunk of the open file, only with a file open) and `note` (`m` and `M`: a comment, only with a file). */
 export const cardDiffActs = (diff?: { step?: (by: number) => void; seen?: () => void; hunk?: (by: 1 | -1) => void; note?: (by: 1 | -1) => void }) => ({

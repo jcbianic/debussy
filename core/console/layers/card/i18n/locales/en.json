@@ -13,6 +13,8 @@
       "textStrike": "Delete the selection",
       "diffSeen": "File read: mark it seen, then the next unseen one",
       "courseNext": "Next artifact",
+      "columnPrevious": "Previous card in the column",
+      "columnNext": "Next card in the column",
       "coursePrevious": "Previous artifact",
       "focus": "Focus the artifact",
       "walkthroughPrevious": "Previous step, in the walkthrough",
@@ -36,6 +38,15 @@
     "noState": "no state",
     "arrived": "Card #{n}: {title}",
     "railLabel": "Card",
+    "column": {
+      "group": "Column {label}",
+      "previous": "Previous card in the column",
+      "next": "Next card in the column",
+      "previousTitle": "Previous: {n} · {title}",
+      "nextTitle": "Next: {n} · {title}",
+      "first": "First card in the column {label}",
+      "last": "Last card in the column {label}"
+    },
     "awaiting": "Yours: {n} · next →",
     "demand": {
       "asked": "asked for",

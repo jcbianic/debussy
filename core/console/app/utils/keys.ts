@@ -142,6 +142,17 @@ export const announced = <T extends { id: string; run: () => void }>(command: T,
 export const shortcuts = (bound: readonly BoundCommand[]): Record<string, { handler: () => void; usingInput: boolean }> =>
   Object.fromEntries(bound.flatMap((c) => c.keys.map((k) => [shortcutKey(k), { handler: c.run, usingInput: whileTyping(k) }])));
 
+/** Whether the event's target is somewhere the Director types: a field, a text area, a `contenteditable`. */
+export const typing = (el: { tagName?: string; isContentEditable?: boolean } | null | undefined): boolean =>
+  !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || !!el.isContentEditable);
+
+/** The command a symbol key reaches under ⌥ (macOS) or AltGr (`ctrl+alt` with `AltGraph`), which `defineShortcuts` refuses (it drops any key made with ⌥; ADR 0031 D3, card 497):
+ * a key of one character, neither letter nor digit, declared with no modifier (`{`, `]`, `?`). Only the case with ⌥ is read here: the case without it stays `defineShortcuts`', so nothing fires twice. */
+export const symbolUnderAlt = (bound: readonly BoundCommand[], e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; altGraph: boolean }): BoundCommand | undefined => {
+  if (!e.altKey || e.metaKey || (e.ctrlKey && !e.altGraph) || e.key.length !== 1) return undefined;
+  return bound.find((c) => c.keys.some((k) => k === e.key && !/[\p{L}\p{N}+ ]/u.test(k)));
+};
+
 /** A shortcut's keys, as UKbd draws them one by one, a letter as on its keycap (`meta+k`: meta, K; `g s`: G, S); none for no shortcut. */
 export const kbds = (k: string | undefined): string[] => (k ? k.split(/[+ ]/).map((key) => (key.length === 1 ? key.toUpperCase() : key)) : []);
 

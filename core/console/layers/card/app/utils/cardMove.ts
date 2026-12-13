@@ -8,9 +8,12 @@ export function cardRouteNumber(route: Where): string | null {
   return route.name === "cards-id" ? String(route.params.id) : null;
 }
 
-/** How the page of `to` arrives from `from`: between two different cards `"back"` when the history went back, else `"forward"`; `null` everywhere else. */
-export function cardMove(from: Where, to: Where, back = false): "forward" | "back" | null {
+/** How the page of `to` arrives from `from`: between two different cards `"back"` when the history went back, or when `to` stands before `from` in the column's `suite` (the numbers of the cards walked), else `"forward"`; `null` everywhere else. */
+export function cardMove(from: Where, to: Where, back = false, suite: readonly number[] = []): "forward" | "back" | null {
   const a = cardRouteNumber(from);
   const b = cardRouteNumber(to);
-  return a !== null && b !== null && a !== b ? (back ? "back" : "forward") : null;
+  if (a === null || b === null || a === b) return null;
+  const i = suite.indexOf(Number(a));
+  const j = suite.indexOf(Number(b));
+  return back || (i >= 0 && j >= 0 && j < i) ? "back" : "forward";
 }

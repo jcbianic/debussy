@@ -50,8 +50,8 @@ test("the console has no export without a user but those UNUSED pins, and useAct
   assert.ok(!found.has("app/composables/useActiveField.ts#useActiveField"));
 });
 
-test("UNUSED does not grow: 96 names are pinned, and the count falls with each one that goes", () => {
-  assert.equal(pinned(UNUSED).length, 96);
+test("UNUSED does not grow: 95 names are pinned, and the count falls with each one that goes", () => {
+  assert.equal(pinned(UNUSED).length, 95);
 });
 
 test("a name said only in a comment has no user, and each pin says why", () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { tk } from "./i18n.ts";
 import { extensionEntries } from "./nav.ts";
-import { CONSOLE_COMMANDS, announced, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, whileTyping, navWithKeys, type Command } from "./keys.ts";
+import { CONSOLE_COMMANDS, announced, catalogueSections, commandKbds, consoleCommands, consoleSpecs, extensionCommands, extensionSpecs, keyCatalogue, pageCommands, goCommand, goId, kbds, keymap, paletteGroups, shortcutKey, shortcuts, symbolUnderAlt, typing, whileTyping, navWithKeys, type Command } from "./keys.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const ran: string[] = [];
@@ -265,4 +265,36 @@ test("j and k step through the threads: gestures of the console, plain keys that
   assert.deepEqual([config.j!.usingInput, config.k!.usingInput], [false, false]);
   const chosen = keymap([command("thread.next", ["j"]), command("thread.prev", ["k"])], { "thread.next": ["n"] });
   assert.deepEqual(chosen.map((c) => [c.id, c.keys]), [["thread.next", ["n"]], ["thread.prev", ["k"]]]);
+});
+
+const keyEvent = (key: string, more: Partial<Parameters<typeof symbolUnderAlt>[1]> = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, altGraph: false, ...more });
+const symbols = [{ ...command("card.column.next", ["}"]), keys: ["}"] }, { ...command("card.course.next", ["]"]), keys: ["]"] }, { ...command("card.pause", ["shift+p"]), keys: ["shift+p"] }, { ...command("alt.b", ["alt+b"]), keys: ["alt+b"] }, { ...command("card.decide", ["d"]), keys: ["d"] }];
+
+test("a symbol key answers when ⌥ (Mac) or AltGr (ctrl+alt, AltGraph) makes it", () => {
+  assert.equal(symbolUnderAlt(symbols, keyEvent("}", { altKey: true }))?.id, "card.column.next");
+  assert.equal(symbolUnderAlt(symbols, keyEvent("]", { altKey: true, ctrlKey: true, altGraph: true }))?.id, "card.course.next");
+});
+
+test("ctrl+alt without AltGraph, and meta, never answer", () => {
+  assert.equal(symbolUnderAlt(symbols, keyEvent("}", { altKey: true, ctrlKey: true })), undefined);
+  assert.equal(symbolUnderAlt(symbols, keyEvent("}", { altKey: true, metaKey: true })), undefined);
+});
+
+test("a symbol without ⌥ is left to defineShortcuts: it must not fire twice", () => {
+  assert.equal(symbolUnderAlt(symbols, keyEvent("}")), undefined);
+});
+
+test("a letter under ⌥, a key declared with a modifier, and a key no command has are not touched", () => {
+  assert.equal(symbolUnderAlt(symbols, keyEvent("d", { altKey: true })), undefined);
+  assert.equal(symbolUnderAlt(symbols, keyEvent("b", { altKey: true })), undefined);
+  assert.equal(symbolUnderAlt(symbols, keyEvent("P", { altKey: true })), undefined);
+  assert.equal(symbolUnderAlt(symbols, keyEvent("{", { altKey: true })), undefined);
+});
+
+test("nothing answers while the Director types in a field", () => {
+  assert.equal(typing({ tagName: "INPUT" }), true);
+  assert.equal(typing({ tagName: "TEXTAREA" }), true);
+  assert.equal(typing({ tagName: "DIV", isContentEditable: true }), true);
+  assert.equal(typing({ tagName: "DIV" }), false);
+  assert.equal(typing(null), false);
 });

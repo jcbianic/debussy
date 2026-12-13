@@ -23,15 +23,12 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n();
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
-/** A column's groups in the order of the bands' rows (a group with no band last, by parent), so the top halo answers the top band. */
-const groupsOf = (col: CardColumn) => {
-  const row = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.row ?? Infinity;
-  return [...col.groups].sort((a, b) => row(a.parent) - row(b.parent) || a.parent - b.parent);
-};
+/** What a column draws at its head, from the one model the card page walks too (`columnDrawing`, card 497). */
+const drawing = (col: CardColumn) => columnDrawing({ columns: props.columns, splits: props.splits }, col.id, props.owed);
+const groupsOf = (col: CardColumn) => drawing(col).halos;
 const owedSet = computed(() => new Set(props.owed));
 const isOwed = (p: PlacedCard) => owedSet.value.has(p.card.id);
-/** A column's pinned cards, in the order it would draw them: the halos' (the bands' order), then its states'. */
-const pinnedOf = (col: CardColumn) => [...groupsOf(col).flatMap((g) => g.cards), ...col.states.flatMap((s) => s.cards)].filter(isOwed);
+const pinnedOf = (col: CardColumn) => drawing(col).pinned;
 /** The strays, those owed to the Director first (card 475). */
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
 const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;

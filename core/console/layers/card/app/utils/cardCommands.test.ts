@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONSOLE_COMMANDS } from "../../../../app/utils/keys.ts";
-import { CARD_COMMANDS, cardActs, cardDiffActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
+import { CONSOLE_COMMANDS, keyCatalogue } from "../../../../app/utils/keys.ts";
+import { CARD_COMMANDS, cardActs, cardColumnActs, cardDiffActs, CARD_ARTIFACT_COMMANDS, cardArtifactViewed } from "./cardCommands.ts";
 test("459 card commands declare card.focus with f, given only with an act, and no card.artifact.open any more", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.focus")?.keys, ["f"]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.artifact.open"), false);
@@ -150,4 +151,22 @@ test("458:C4 `v` is also the walkthrough's: card.walkthrough.seen, on the card's
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.walkthrough.seen")?.keys, ["v"]);
   assert.equal(CARD_ARTIFACT_COMMANDS.list.some((c) => c.id === "card.walkthrough.seen"), false);
   assert.equal("card.walkthrough.seen" in cardActs(), false);
+});
+
+test("497:C6 the card's page declares the previous and next card of its column on { and }, and an instance's choice replaces them", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.column.previous")?.keys, ["{"]);
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.column.next")?.keys, ["}"]);
+  assert.equal(CARD_ARTIFACT_COMMANDS.list.some((c) => c.id.startsWith("card.column")), false);
+  const entry = keyCatalogue([], [CARD_COMMANDS], { "card.column.next": ["shift+n"] }, tongueOf("fr")).find((e) => e.id === "card.column.next")!;
+  assert.deepEqual(entry.keys, ["shift+n"]);
+  assert.equal(entry.chosen, true);
+});
+
+test("the column's commands have an act only where there is a card to go to", () => {
+  assert.equal(cardColumnActs()["card.column.next"], undefined);
+  assert.equal(cardColumnActs({ previous: undefined, next: undefined })["card.column.previous"], undefined);
+  const seen: number[] = [];
+  const acts = cardColumnActs({ previous: () => seen.push(-1), next: () => seen.push(1) });
+  acts["card.column.next"]!(); acts["card.column.previous"]!();
+  assert.deepEqual(seen, [1, -1]);
 });

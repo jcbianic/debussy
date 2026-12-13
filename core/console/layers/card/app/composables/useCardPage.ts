@@ -115,12 +115,15 @@ export function useCardPage(id: Ref<string>) {
   const instrumented = useCardInstruments(() => id.value, () => wanting.value.map((party) => ({ party, signature: runsOf(party) })),
     () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!related.relations.value);
   const wantInstruments = (parties: string[]) => { wanting.value = parties; };
-  /** Decided, the Director is led to the card that has waited longest on the same board, if one waits; else the card stays. */
+  /** Decided, the Director is led to the first card that waits in the column the card was decided in (the brick's order), else to the first of the board; if none waits the card stays (card 497). */
+  const column = useCardColumn(id);
   const decide: typeof card.decide = async (choice) => {
+    const from = column.rows();   // before the verdict: the card decided leaves its column
     const done = await card.decide(choice);
     if (done) {
       await waiting.refresh();
-      if (waiting.next.value) await navigateTo(cardPath(waiting.next.value.card));
+      const to = waiting.after(from);
+      if (to) await navigateTo(cardPath(to.card));
     }
     return done;
   };

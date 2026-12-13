@@ -5,6 +5,7 @@ import type { PlacedActivity, CardColumn, PlacedCard } from "../../utils/tile.ts
 import { defineComponent, h } from "vue";
 import type { CardSplit, SplitGroup } from "../../utils/split.ts";
 import Columns from "./Columns.vue";
+import { columnOrder } from "../../utils/columnOrder.ts";
 
 /** A move to `state`, refused with `why` (empty: admitted), as the brick judged it. */
 const quiet: PlacedActivity = { word: "manual", since: "", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] };
@@ -470,4 +471,17 @@ test("the mark slot reaches every tile with its card: the halo, the states, the 
   const { findAll } = await mount(Columns, props({ columns, board: "flux", splits: [SPLIT40], strays: [placed(9, "ailleurs")] }), slots);
   const tiles = findAll("[data-test=board-card]").filter((t) => !t.hasAttribute("data-meta"));
   assert.deepEqual(tiles.map((t) => t.querySelector("[data-test=mark]")?.textContent), ["42", "1", "9"]);
+});
+
+test("497:C2 the cards of a column are linked in the order columnOrder gives, the one the card page walks", async () => {
+  const columns: CardColumn[] = [{ id: "work", label: "Travail", count: 5, drain: false, groups: [{ parent: 10, cards: [placed(11, "doing"), placed(12, "doing")] } as SplitGroup], states: [
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(4, "doing"), placed(3, "doing")] },
+    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(2, "review")] },
+  ] }];
+  const owed = [2, 12];
+  const { findAll } = await mount(Columns, props({ columns, owed }));
+  const hrefs = findAll("[data-test=board-column-work] [data-test=board-card]").map((c) => c.querySelector("a")!.getAttribute("href"));
+  const order = columnOrder({ columns, splits: [] }, "work", owed).map((p) => `/boards/flux/cards/${p.card.id}`);
+  assert.deepEqual(order, ["12", "2", "11", "4", "3"].map((n) => `/boards/flux/cards/${n}`));   // the literal the board draws
+  assert.deepEqual(hrefs, order);
 });
