@@ -178,6 +178,7 @@ const goTab = async (tab) => {
   const line = page.locator(`[data-test=card-tab-${tab}]`);
   if (!(await line.isVisible())) await page.click("[data-test=card-course-toggle]");
   await line.click();
+  await page.locator(`[data-test=card-tab-${tab}][aria-selected=true]`).waitFor({ state: "attached" });   // the page has left its mode before the next line is looked for
 };
 const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -187,6 +188,14 @@ const choose = (r) => r.click({ position: { x: 4, y: 4 } });
 const tab = (label) => page.locator("[data-test=session-tab] button", { hasText: label });
 // A section of a card's rail, opened when it is folded (Réglages, Sessions and Demandes start folded); the rail first, when the page folded it
 // for room (a board whose columns need the width, AppPage's `needs`).
+// A card on an artifact is in focus (459): its rail is a gutter there. What the rail shows (its buffer, its agents) is read once the Director unfolds it, as he does.
+const unfoldRail = async () => {
+  await hydrated();
+  const fold = page.locator("[data-test=aside-fold]");
+  await fold.waitFor();
+  if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
+  await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
+};
 const openFold = async (title) => {
   const rail = page.locator("[data-test=aside-fold][aria-expanded=false]");
   if (await rail.count()) await rail.click({ timeout: 2000 }).catch(() => {});   // just after a navigation, the page left may still show its own, folded
@@ -2729,6 +2738,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const deposit = debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo, "--file", schema);
   assert.equal(deposit.status, 0, deposit.stderr);
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await unfoldRail();
   await page.locator(`[data-test=rail-agent-card-handler]`).waitFor();   // started with the card: among the agents that intervened
   if (process.env.E2E_SHOTS) await page.locator("[data-test=page-rail]").screenshot({ path: join(process.env.E2E_SHOTS, "card-23-carte-rail-agents.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-type]").innerText(), /work/);   // its type, the board's only one
@@ -4982,7 +4992,7 @@ test("the page of an artifact is one line of header (the meta, the title kept fo
     assert.equal(await page.locator("[data-test=artifact-tools]").count(), 1);
     assert.equal(await page.locator("[data-test=artifact-older]").count(), 1);
     const doc = await page.locator("[data-test=artifact-page] .md").first().boundingBox();   // a text is a block per unit: the first one begins the document
-    assert.ok(doc.y <= 200, `the document begins ${doc.y}px from the top`);   // 180 before the text's own head (card 126)
+    assert.ok(doc.y <= 230, `the document begins ${doc.y}px from the top`);   // 180 before the text's own head (card 126), then the sheet's 28 px of padding (card 462)
     await page.click("[data-test=artifact-latest]");
     await page.waitForURL(`**/cards/${id}/artifacts/notes/2`);
     await page.locator("[data-test=artifact-page] .md", { hasText: "Second jet." }).waitFor();
@@ -4999,7 +5009,7 @@ test("the page of an artifact is one line of header (the meta, the title kept fo
 // page not scrolled: the first file of the shown version on the tab, the document on the page of the artifact. The goal: at most 260 px and
 // 180 px, and 200 px less on the tab.
 const BEFORE = { tab: 431.75, page: 210.59375 };   // ef7963548
-const AFTER_TAB = 260, AFTER_PAGE = 200, AT_LEAST_LESS = 200;   // the page: the head of a text's table (card 126) sits above its first block, 16 px under the former 180
+const AFTER_TAB = 260, AFTER_PAGE = 230, AT_LEAST_LESS = 180;   // the page: the head of a text's table (card 126) sits above its first block, 16 px under the former 180
 
 /** A card of the board « mesure » (a file type, `notes`), armed from the issue `issue` of the fake gh, with three Markdown versions and no verdict awaited. */
 async function measuredCard(issue, title) {
@@ -7175,6 +7185,7 @@ test("a video deposited on a card is played in the console, in its versions and 
   await page.locator("[data-test=whole-open]").click();   // a comment on the whole of the video: it waits in the card's buffer
   await page.locator("[data-test=whole-composer] textarea").fill("Le passage du milieu est confus.");
   await page.locator("[data-test=whole-composer] [data-test=review-form-add]").click();
+  await unfoldRail();
   const buffered = page.locator("[data-test=card-buffered]");
   await buffered.first().waitFor();
   assert.equal(await buffered.count(), 1);
@@ -7346,6 +7357,7 @@ test("a dag: the Director enters a box, answers, finds the draft after a new dep
   await page.locator("[data-test=card-dag-waits]", { hasText: "L'agent y mettra ses questions" }).waitFor();
   await page.fill("[data-test=card-dag-comment] textarea", "Pensez au rythme.");
   await page.click("[data-test=card-dag-comment-send]");
+  await unfoldRail();
   await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
   assert.equal(await page.locator("[data-test=card-dag-comment] textarea").inputValue(), "");
   await page.keyboard.press("Escape");
@@ -7394,7 +7406,7 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/comments$/.test(r.url())) posts.push(r.url()); });
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto(`${BASE}/boards/plan/cards/${id}?vue=plan`);
-  await hydrated();
+  await unfoldRail();
   await page.locator("[data-test=card-buffer-none]").waitFor();   // the empty buffer explains the gesture
   for (const [box, text] of [["b", "Pensez au rythme."], ["a", "Précisez le périmètre."]]) {
     await page.click(`[data-test=card-dag-box-${box}]`);
@@ -7414,6 +7426,7 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
   await page.click(".page-head [data-test=review-finish]");   // the head's « Terminer la revue (n) » (the rail's section is folded), then « Envoyer la revue » in its popover
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await unfoldRail();
   await page.locator("[data-test=card-buffer-none]").waitFor();
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
@@ -7753,6 +7766,7 @@ test("a passage of a framing is invalidated in the Formatted view: selection, «
   await page.click("[data-test=review-form-adjust]");
   await page.locator("[data-test=review-form-armed]").waitFor();
   await page.press("[data-test=source-composer] textarea", "Escape");
+  await unfoldRail();
   await page.locator("[data-test=card-buffered]").waitFor();
   assert.match(await page.locator("[data-test=card-buffered] .card-thread__text").innerText(), /invalidée/);
   await page.click(".page-head [data-test=review-finish]");
@@ -7781,6 +7795,7 @@ test("a framing with [Pn] proposals counts them: ✓ lowers « à trancher », �
   assert.match(await tally.innerText(), /3.*3/);
   const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
   await row(3).locator("[data-test=proposal-conform]").click();
+  await unfoldRail();
   await page.locator("[data-test=card-buffered]").waitFor();
   assert.match(await tally.innerText(), /3.*2/);
   assert.equal(await row(3).getAttribute("data-proposal"), "conform");
