@@ -3,11 +3,11 @@
 // Run alone: `node --test e2e/clips.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { onKilled } from "./env.mjs";
+import { demoClip, demoRecording, onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
 import { filmed } from "./webm.mjs";
 
@@ -61,7 +61,7 @@ async function open() {
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   await instance.signIn(context);
   const page = await context.newPage();
-  await page.goto(`${instance.url}/boards/${BOARD}/cards/${id}/artifacts/screens/1`);
+  await page.goto(`${instance.url}/cards/${id}?vue=screens`);
   await page.locator("[data-test=card-captures]").waitFor();
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   await page.waitForFunction(() => { const v = document.querySelectorAll("[data-test=card-shots] video"); return v.length === 2 && [...v].every((e) => e.readyState >= 1); });
@@ -100,4 +100,40 @@ test("507:C2 between two commits, the same bar acts on both", { timeout: 180_000
   await page.waitForFunction(() => { const v = document.querySelectorAll("[data-test=card-shots] video"); return v.length === 2 && [...v].every((e) => e.readyState >= 1); });
   await linked(page);
   await page.context().close();
+});
+
+test("507:T3 a journey that films itself produces clips the deposit accepts and the console shows", { timeout: 180_000 }, async () => {
+  const shots = mkdtempSync(join(tmpdir(), "debussy-shots-"));
+  const saved = { E2E_SHOTS: process.env.E2E_SHOTS, E2E_SIDE: process.env.E2E_SIDE, E2E_REF: process.env.E2E_REF };
+  try {
+    process.env.E2E_SHOTS = shots;
+    for (const side of ["before", "after"]) {
+      process.env.E2E_SIDE = side;
+      process.env.E2E_REF = side === "before" ? "v5" : "";
+      const context = await browser.newContext(demoRecording({ viewport: { width: 320, height: 200 } }));
+      const page = await context.newPage();
+      await page.setContent(`<body style="margin:0;background:${side === "before" ? "#c84" : "#4a8"}"><h1 id=t>0</h1>`);
+      await page.evaluate(() => { const t0 = performance.now(); setInterval(() => { document.getElementById("t").textContent = ((performance.now() - t0) / 1000).toFixed(1); }, 50); });
+      await page.waitForTimeout(1500);
+      await demoClip(page, { key: "parcours", description: "Le parcours", expect: "Les deux clips se lisent ensemble." });   // closes the page: the video is finished
+      await context.close();
+    }
+  } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+  assert.deepEqual(readdirSync(shots).sort(), ["manifeste.toml", "parcours-after.webm", "parcours-before.webm"]);
+  // The recipe opens the manifest on the commit; the journey does not write it.
+  const manifest = join(shots, "manifeste.toml");
+  writeFileSync(manifest, `commit = "c0ffee3"\n${readFileSync(manifest, "utf8")}`);
+  const created = await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", "Un parcours filmé", "--json"));
+  const card = String(JSON.parse(created.stdout).id);
+  const r = instance.debussy("card", "artifact", "--id", card, "--type", "screens", "--file", manifest, "--file", join(shots, "parcours-before.webm"), "--file", join(shots, "parcours-after.webm"));
+  assert.equal(r.status, 0, r.stderr);
+  const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+  await instance.signIn(context);
+  const page = await context.newPage();
+  await page.goto(`${instance.url}/cards/${card}?vue=screens`);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=card-shots] video").length === 2);
+  await context.close();
+  rmSync(shots, { recursive: true, force: true });
 });
