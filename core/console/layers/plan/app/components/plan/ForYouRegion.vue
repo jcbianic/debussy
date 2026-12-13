@@ -3,7 +3,8 @@
 // its feature and board, its finished blockers with the handoff version each left, and offers « Armer », which opens the arming (the intake's
 // region). The rows are the brick's (`PlanView.yours`): nothing is filtered here. It acts through usePlanForYou and binds no key.
 const { t } = useI18n();
-const { rows, refresh } = usePlanForYou();
+const props = withDefaults(defineProps<{ cut?: PlanCut }>(), { cut: () => PLAN_PLAIN_CUT });
+const { rows, refresh } = usePlanForYou(() => props.cut);
 const arming = ref("");   // the intake whose arming is open: its region reads the board's load when it opens
 const title = computed(() => rows.value.find((r) => r.intake.key === arming.value)?.intake.title);
 </script>

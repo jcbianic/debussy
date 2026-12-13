@@ -875,7 +875,7 @@ _Avoid_: Sprint, quarter, date, column (a board's)
 
 **Cut**:
 How the plan's page lays it out: its columns (horizon or release) and its rows (feature, board or none), from a closed list, kept in
-the address; the plan decides what a tile is. French: *coupe*.
+the address; the plan decides what a tile is. It also holds the boards the page is limited to (all by default). French: *coupe*.
 _Avoid_: View, lens, layout, filter
 
 ### Queue and host

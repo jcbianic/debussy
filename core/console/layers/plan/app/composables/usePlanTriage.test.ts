@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ref } from "vue";
 import { gateway, mountComposable, nuxt, settle, startEach, tick } from "../../../../test/composable.ts";
 import { usePlanIntake } from "./usePlanIntake.ts";
 import { PLAN_NEW_FEATURE } from "../utils/plan.ts";
@@ -267,5 +268,34 @@ test("424:C4 ranking to a Director sends the addressee after the triage, and one
   assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: unknown }).change).slice(1), [
     { kind: "addressed", addressee: "boris" }, { kind: "addressed", addressee: "alma" }, { kind: "triaged", triage: "raw" },
   ]);
+  await unmount();
+});
+
+test("491:C6 an idea noted in a scope of one board is sent with it; in a wider one, without; the form proposes the board of the scope", async () => {
+  serve([idea(1, "A")]);
+  gateway.on("POST /api/plan/ideas", (call: { body?: unknown }) => idea(9, "Nouvelle", { board: (call.body as { board?: string }).board ?? "" }));
+  const { result, unmount } = await mountComposable(() => usePlanTriage({ columns: "horizon", rows: "none", scope: "all", boards: ["b2"] }));
+  await result.ready;
+  assert.equal(result.form.value.board, "b2");
+  await result.capture({ title: "Nouvelle", brief: "" });
+  assert.deepEqual(gateway.to("POST /api/plan/ideas")[0]!.body, { title: "Nouvelle", brief: "", board: "b2" });
+  assert.equal(gateway.to("GET /api/plan")[0]!.query?.board, "b2");
+  await unmount();
+  const wide = await mountComposable(() => usePlanTriage({ columns: "horizon", rows: "none", scope: "all", boards: ["b1", "b2"] }));
+  await wide.result.ready;
+  await wide.result.capture({ title: "Autre", brief: "" });
+  assert.deepEqual(gateway.to("POST /api/plan/ideas")[1]!.body, { title: "Autre", brief: "" });
+  await wide.unmount();
+});
+
+test("491:C6 an address that changes without changing the scope leaves the form as typed", async () => {
+  serve([idea(1, "A")]);
+  const address = ref(0);   // stands for the route's query: each change gives a new cut, with a new array, the same boards
+  const { result, unmount } = await mountComposable(() => usePlanTriage(() => ({ columns: "horizon", rows: "none", scope: "all", boards: address.value >= 0 ? ["b2"] : [] })));
+  await result.ready;
+  result.form.value = { ...result.form.value, brief: "en cours de saisie" };
+  address.value++;
+  await settle();
+  assert.equal(result.form.value.brief, "en cours de saisie");
   await unmount();
 });

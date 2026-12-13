@@ -173,3 +173,34 @@ test("with no one to address, the field is hidden and ranking addresses nobody",
   await settle();
   assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { change: { kind: string } }).change.kind), ["triaged"]);
 });
+
+const LIMITED = { columns: "horizon", rows: "none", scope: "all", boards: ["b1"] };
+
+test("491:C3 limited to a board, the triage asks it, counts what the plan answers, and heads the intakes without a board « Sans board »", async () => {
+  gateway.on("GET /api/plan", () => ({ cut: {}, columns: [], triage: [{ ...idea(1, "Du board"), board: "b1" }, idea(2, "Sans board"), idea(3, "Sans board encore")] }));
+  gateway.on("GET /api/boards", BOARDS);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "" });
+  const { findAll } = await region({ capturing: false, cut: LIMITED });
+  assert.equal(gateway.to("GET /api/plan")[0]!.query?.board, "b1");
+  assert.equal(gateway.to("GET /api/plan/issues")[0]!.query?.board, "b1");
+  assert.equal(findAll("[data-test=plan-intake]").length, 3);
+  const heads = findAll("[data-test=plan-without-board]");
+  assert.equal(heads.length, 1);
+  assert.match(heads[0]!.textContent ?? "", /Sans board/);
+  assert.equal(heads[0]!.nextElementSibling, findAll("[data-test=plan-intake]")[1]);
+});
+
+test("without a limit, no title « Sans board » is drawn", async () => {
+  serve([idea(1, "A"), idea(2, "B")]);
+  const { findAll } = await region();
+  assert.equal(findAll("[data-test=plan-without-board]").length, 0);
+});
+
+test("491:C9 a scope the plan refuses is told as a failed read is today, and the region stands", async () => {
+  gateway.on("GET /api/plan", () => { throw gateway.failure(422, "coupe non admise : pas de board 'zz'", "CUT"); });
+  gateway.on("GET /api/boards", BOARDS);
+  gateway.on("GET /api/plan/issues", { issues: [], failure: "" });
+  const { find } = await region({ capturing: false, cut: { ...LIMITED, boards: ["zz"] } });
+  assert.ok(find("[data-test=plan-triage]"));
+  assert.match(find("[data-test=plan-triage]")!.textContent ?? "", /La passerelle ne répond pas/);   // the notice a failed read has today, as for any refusal
+});

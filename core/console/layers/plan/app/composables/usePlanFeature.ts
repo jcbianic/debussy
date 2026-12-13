@@ -2,7 +2,7 @@
 // progress in intakes and its intakes, each with the state of its card. Nothing is written here.
 export function usePlanFeature(key: MaybeRefOrGetter<string>) {
   const api = usePlanApi();
-  const cut = () => ({ columns: "horizon", rows: "none", scope: toValue(key) });
+  const cut = () => ({ columns: "horizon", rows: "none", scope: toValue(key), boards: [] });
   const { ready, data, error, refresh } = usePolledRead(() => `plan:${toValue(key)}`, () => api.read(cut()));
 
   const feature = computed(() => data.value?.feature ?? null);

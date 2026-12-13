@@ -1,8 +1,8 @@
 """plan: the Plan brick over HTTP. Each route calls `Plan` and returns its view.
 
-GET  /plan?columns=&rows=&scope=   the plan at a cut (`yours`: the caller's intakes to arm) (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view): its columns, and the intakes still raw. Cheap: the
-                                   ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit
-GET  /plan/issues?fresh=           what the boards' groups offer to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
+GET  /plan?columns=&rows=&scope=&board=   the plan at a cut (`yours`: the caller's intakes to arm) (default: horizons, no rows, all; columns `release`; rows `feature` or `board`; scope `feature:N`, one feature's view; `board` a comma-separated list of boards the plan is limited to, none: all): its columns, and the intakes still raw. Cheap: the
+                                   ledger alone, the console reads it again when `/changes` says the ledger moved; 422 `CUT` for a cut it does not admit (an unknown board, boards with a feature's view)
+GET  /plan/issues?fresh=&board=    what the boards' groups offer (those of `board`, a comma-separated list, alone, when given) to triage, read on GitHub (never polled: `fresh` asks anew); `failure` says a group GitHub did not answer
 POST /plan/issues                  an issue taken into the plan (`board`, `group`, `number`): a raw intake (201); 409 `NOT_IN_GROUP` when the group no longer offers it
 GET  /plan/intakes/{id}/arming     the load of the board a ready intake would be armed on (`PlanArming`): asked when the Director opens the arming, the ledger alone;
                                    409 `NOT_READY`, `ARMED` or `BLOCKED`, 404 for an unknown intake
@@ -11,7 +11,7 @@ POST /plan/features                a feature (`title`, `destination`): 201, its 
                                    (`feature:N` placed, an intake `attached`)
 POST /plan/releases               a release (`name`, `date` indicative, `AAAA-MM-JJ`): 201, its view; 422 without a name or with a wrong date. A feature is filed in it, and it is
                                    placed or delivered (the Director's, 409 `DIRECTOR` for any other, 409 `DELIVERED` twice), by `/plan/changes`
-POST /plan/ideas                   an idea typed in, a raw intake (201), no card is born
+POST /plan/ideas                   an idea typed in (`title`, `brief`, `board`), a raw intake (201), no card is born; 422 `BOARD` for an unknown board
 GET  /plan/addressees              the Directors an intake may be addressed to (active logins, `login` and `name`): a file outside the ledger, read when the triage opens, never polled. An intake is addressed by `/plan/changes` (`kind: addressed`; 422 `ADDRESSEE`, 409 `ARMED`)
 GET  /plan/recruits                the plan's team (`recruits` of `plans/plan.toml`): each agent with its name, face, and whether a conversation runs or awaits the Director's answer
 POST /plan/recruits/{agent}/conversations   {text, conversation?, new?, files?}  the Director's message to a recruit, in one of its conversations about the plan (201, `Told`;
@@ -63,16 +63,21 @@ class Say(BaseModel):
     files: list[Attachment] = []
 
 
+def _boards(text: str) -> tuple[str, ...]:
+    """The boards of `?board=a,b`, each once, in order: reading the address is the gateway's work, the plan receives a list."""
+    return tuple(dict.fromkeys(b for b in (x.strip() for x in text.split(",")) if b))
+
+
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
     r = APIRouter(prefix="/plan", tags=["plan"])
 
     @r.get("", response_model=PlanView)
-    def get_plan(who: Who, columns: str = "horizon", rows: str = "none", scope: str = "all") -> PlanView:
-        return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope), who)
+    def get_plan(who: Who, columns: str = "horizon", rows: str = "none", scope: str = "all", board: str = "") -> PlanView:
+        return bricks().plans.read(Cut(columns=columns, rows=rows, scope=scope, boards=_boards(board)), who)
 
     @r.get("/issues", response_model=PlanIssues)
-    def get_issues(fresh: bool = False) -> PlanIssues:
-        return bricks().plans.issues(fresh)
+    def get_issues(fresh: bool = False, board: str = "") -> PlanIssues:
+        return bricks().plans.issues(fresh, _boards(board))
 
     @r.post("/issues", response_model=IntakeView, status_code=201)
     def take_issue(body: TakeIssue, who: Who) -> IntakeView:

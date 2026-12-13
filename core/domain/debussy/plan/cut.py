@@ -1,6 +1,7 @@
 """cut: how the plan is sliced for a reading. Pure.
 
-A cut says the columns (what the grid is divided by), the rows (what each column is divided by) and the scope. The list of cuts the plan
+A cut says the columns (what the grid is divided by), the rows (what each column is divided by), the scope, and the boards it is limited to (none:
+all of them; card 491). The list of cuts the plan
 admits is closed, slice by slice: any other combination is INVALID, so that a page nobody has seen cannot be asked for."""
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ class Cut(View):
     columns: str = "horizon"
     rows: str = "none"
     scope: str = "all"
+    boards: tuple[str, ...] = ()  # the boards the reading is limited to, empty: every board; the rule is `Plan.read`'s alone
 
 
 def checked(cut: Cut) -> Cut:
@@ -28,4 +30,6 @@ def checked(cut: Cut) -> Cut:
         (cut.columns, cut.rows) == ("horizon", "none") and cut.scope.removeprefix("feature:").isdigit() and cut.scope.startswith("feature:")
     ):
         raise invalid("CUT", f"coupe non admise : {cut.columns} par {cut.rows} ({cut.scope})")
+    if cut.boards and cut.scope != "all":
+        raise invalid("CUT", f"coupe non admise : la vue d'une feature ({cut.scope}) ne se limite pas à des boards")
     return cut

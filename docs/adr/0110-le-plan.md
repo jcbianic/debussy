@@ -18,6 +18,10 @@ couvre ni les idées sans issue ni les dépendances entre boards.
 Board ; rien ne la nomme. Dans le contrat des couches, `debussy.instance | debussy.plan` forme une couche de deux modules indépendants.
 Elle est présente aux quatre endroits de l'ADR 0014 : `domain/debussy/plan/`, `cli/debussy_cli/plan.py`, `gateway/debussy_gateway/plan.py`
 et `console/layers/plan/`. Elle ne garde aucun état d'exécution : ni session, ni état de carte, ni journal de carte.
+Exception (carte 491, choix du Directeur) : **la couche console du board nomme l'adresse du plan, et rien d'autre.** La page d'un board porte un
+lien « Planification » vers la planification limitée à ce board ; il passe par `planBoardPath`, seul nom de `layers/plan/interface.json`
+(garde : `debussy/layer-calls`, pin de `lint/interface.test.mjs`). La brique Board, côté domaine, ne nomme toujours pas Plan (`lint-imports`),
+et la page du board ne lit rien du plan : ni compte, ni état.
 
 **D2. L'intake : une idée ou une issue GitHub prise dans le plan avant toute carte.** Son tri a cinq états gardés : *raw*, *unclear*,
 *ready*, *dropped* (avec un motif) et *merged* (dans une autre entrée). *Ready* exige un board, un type et un brief. *Fusionner* est
@@ -65,7 +69,7 @@ les lignes (feature, board ou aucune) et la portée. Les combinaisons admises so
 horizon × aucune ; T2 : horizon × feature, horizon × board, la vue d'une feature ; T3 : release × aucune, feature, board) ; toute autre est
 refusée par `INVALID` (code 2). Le plan décide ce qu'est une tuile : la plus petite unité qui n'est pas déjà un axe (les features et les
 entrées libres quand les lignes sont `none`, des entrées sinon). Toutes les colonnes et lignes déclarées sont présentes même vides, avec
-« Sans horizon », « Sans release », « Sans feature » et « Sans board ». La coupe est dans l'adresse de la page, pas dans un état local.
+« Sans horizon », « Sans release », « Sans feature » et « Sans board ». La coupe est dans l'adresse de la page, pas dans un état local. Amendement (carte 491) : **une coupe peut se limiter à des boards** (`Cut.boards`, vide : tous), la portée de la page Planification, dans son adresse `?board=<id>,<id>`. La console propose chaque board et chaque groupe de l'instance (ses `[[groups]]`), qu'elle traduit en liste de boards ; le plan ne connaît que la liste. La règle est calculée une fois, dans `read` : une entrée est gardée si son board est de la liste ou si elle n'en a pas (une idée sans board n'est perdue dans aucune portée ; au tri, elle vient après celles des boards, sous « Sans board ») ; une feature l'est si l'une de ses entrées est sur la liste, et elle est montrée entière, avec son avancement complet (D5) ; une release l'est si l'une de ses features l'est ; les lignes `board` sont celles de la liste, puis « Sans board » ; `yours` et les issues offertes au tri suivent la même liste. Un board inconnu, ou des boards joints à la vue d'une feature (qui se montre toujours entière), sont refusés `INVALID` (`CUT`). Une idée notée dans une portée d'un seul board naît brute sur ce board (`NewIdea.board`). Un seul plan par instance : la portée est une lecture, jamais un état ; l'équipe du plan, sa conversation et le badge de la barre latérale restent ceux de toute l'instance.
 
 **D9. L'ordre du plan ne pilote jamais l'exécution.** L'ordre d'affichage est un champ `seq` ; il ne devient ni un état, ni une Priorité
 (ADR 0038), ni une place dans une file. Le glossaire ne nomme pas cet ordre : *Order* est celui du Hub (ADR 0106), on écrit « in order »

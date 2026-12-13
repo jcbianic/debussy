@@ -32,25 +32,46 @@ export function planTab(query: RouteQuery): PlanTab {
 export const planTabQuery = (tab: PlanTab): Record<string, string> => (tab === "route" ? { vue: "route" } : {});
 
 /** How the road is cut (what its columns, its rows and its scope are). The core says which cuts it admits; the address only carries one. */
-export interface PlanCut { columns: string; rows: string; scope: string }
-const PLAIN: PlanCut = { columns: "horizon", rows: "none", scope: "all" };
+export interface PlanCut { columns: string; rows: string; scope: string; boards: string[] }
+export const PLAN_PLAIN_CUT: PlanCut = { columns: "horizon", rows: "none", scope: "all", boards: [] };
+
+/** The boards the URL limits the page to (`?board=a,b`): the ids, once each; an odd id is not one, none is every board. */
+function planBoardIds(query: RouteQuery): string[] {
+  const v = Array.isArray(query.board) ? query.board[0] : query.board;
+  return [...new Set((v ?? "").split(",").filter((id) => /^[\w-]+$/.test(id)))];
+}
+
+/** The address of the page limited to `board`: how a board's page opens the plan. */
+export const planBoardPath = (board: string): string => `${planPath()}?${new URLSearchParams({ board })}`;
+
+/** The cut of the triage: the plain one, limited to the boards of `cut` (the road's axes mean nothing to it). */
+export const planTriageCut = (cut: PlanCut): PlanCut => ({ ...PLAN_PLAIN_CUT, boards: cut.boards });
 
 /** The cut the URL asks (`?coupe=colonnes:lignes[:périmètre]`); anything odd is the plain cut, by horizons and without rows. */
 export function planCut(query: RouteQuery): PlanCut {
   const v = Array.isArray(query.coupe) ? query.coupe[0] : query.coupe;
+  const boards = planBoardIds(query);
   const [columns, rows, ...scope] = (v ?? "").split(":");
-  if (!columns || !rows || !/^[a-z]+$/.test(columns) || !/^[a-z]+$/.test(rows)) return PLAIN;
-  return { columns, rows, scope: scope.join(":") || "all" };
+  if (!columns || !rows || !/^[a-z]+$/.test(columns) || !/^[a-z]+$/.test(rows)) return { ...PLAN_PLAIN_CUT, boards };
+  return { columns, rows, scope: scope.join(":") || "all", boards };
 }
 
-/** What goes into the URL for a cut: nothing for the plain one. */
-export const planCutQuery = (cut: PlanCut): Record<string, string> =>
-  cut.columns === PLAIN.columns && cut.rows === PLAIN.rows && cut.scope === PLAIN.scope ? {} : { coupe: [cut.columns, cut.rows, cut.scope].join(":") };
+/** The key a read of the plan at `cut` is kept under: `plan` for the plain cut (shared with the sidebar, whose badge counts the whole instance), else `plan:` and the cut's query. The one place that says it. */
+export const planReadKey = (cut: PlanCut): string => {
+  const q = new URLSearchParams(planCutQuery(cut)).toString();
+  return q ? `plan:${q}` : "plan";
+};
+
+/** What goes into the URL for a cut: nothing for the plain one, `coupe` for its axes and `board` for the boards it is limited to. */
+export const planCutQuery = (cut: PlanCut): Record<string, string> => ({
+  ...(cut.columns === PLAN_PLAIN_CUT.columns && cut.rows === PLAN_PLAIN_CUT.rows && cut.scope === PLAN_PLAIN_CUT.scope ? {} : { coupe: [cut.columns, cut.rows, cut.scope].join(":") }),
+  ...(cut.boards.length ? { board: cut.boards.join(",") } : {}),
+});
 
 /** The views as the tabs draw them: a link each, in the reader's language; the road keeps the cut it is shown at, and each keeps the conversation open. */
-export const planTabs = ({ label }: Tongue, cut: PlanCut = PLAIN, recruit = ""): { id: PlanTab; to: string; label: string }[] =>
+export const planTabs = ({ label }: Tongue, cut: PlanCut = PLAN_PLAIN_CUT, recruit = ""): { id: PlanTab; to: string; label: string }[] =>
   TABS.map((t) => {
-    const q = new URLSearchParams({ ...planTabQuery(t.id), ...(t.id === "route" ? planCutQuery(cut) : {}), ...planRecruitQuery(recruit) }).toString();
+    const q = new URLSearchParams({ ...planTabQuery(t.id), ...(t.id === "route" ? planCutQuery(cut) : planCutQuery(planTriageCut(cut))), ...planRecruitQuery(recruit) }).toString();
     return { id: t.id, to: q ? `${planPath()}?${q}` : planPath(), label: label(t.label) };
   });
 

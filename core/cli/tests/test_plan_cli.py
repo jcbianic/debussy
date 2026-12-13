@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from conftest import write_agent
 from debussy.session import Start, Tell
 
@@ -137,3 +139,21 @@ def test_address_names_the_director_an_intake_is_born_for_and_an_unknown_login_i
     assert cli("plan", "address", "--id", "1", "--director", "boris").output.strip() == "1 addressed to boris"
     assert json.loads(cli("plan", "show", "--json").output)["triage"][0]["addressee"] == "boris"
     assert cli("plan", "address", "--id", "1").output.strip() == "1 addressed to nobody"
+
+
+@pytest.mark.proves("491:C10")
+def test_show_limited_to_boards_lists_their_intakes_then_those_without_a_board(world, cli):
+    world.board("parent", "p")
+    world.board("parent", "q")
+    for title in ("Libre", "De q", "De p"):
+        idea(cli, title)
+    cli("plan", "triage", "--id", "2", "--to", "raw", "--board", "q")
+    cli("plan", "triage", "--id", "3", "--to", "raw", "--board", "p")
+    assert cli("plan", "show", "--board", "p").output.splitlines() == ["to triage (2)", "  3  raw  De p", "  1  raw  Libre"]
+    assert cli("plan", "show", "--board", "p,q").output.splitlines() == [
+        "to triage (3)",
+        "  2  raw  De q",
+        "  3  raw  De p",
+        "  1  raw  Libre",
+    ]
+    assert cli("plan", "show", "--board", "zz").exit_code != 0

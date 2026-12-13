@@ -8,8 +8,7 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
   const toast = useToast();
   const tongue = useTongue();
   const { busy, failure, run } = useAct();
-  const plain = () => Object.keys(planCutQuery(toValue(cut))).length === 0;
-  const { ready, data, error, refresh } = usePolledRead(() => (plain() ? "plan" : `plan:${planCutQuery(toValue(cut)).coupe}`), () => api.read(toValue(cut)));
+  const { ready, plan: data, error, refresh } = usePlanRead(cut);
 
   const columns = computed(() => data.value?.columns ?? []);
   const rows = computed(() => data.value?.rows ?? []);

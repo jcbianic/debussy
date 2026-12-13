@@ -236,6 +236,15 @@
       "hint": "Addressed to you, blockers finished · they will be born in your name",
       "empty": "Nothing addressed to you can be armed",
       "handoff": "handoff v{version}"
+    },
+    "scope": {
+      "label": "Planning scope",
+      "all": "All boards",
+      "group": "{name} group",
+      "some": "{n} board | {n} boards",
+      "limited": "Limited to {scope}; ideas without a board stay visible.",
+      "full": "See the whole plan",
+      "without": "No board"
     }
   }
 }

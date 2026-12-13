@@ -236,6 +236,15 @@
       "hint": "Adressées à vous, bloquantes finies · elles naîtront à votre nom",
       "empty": "Rien ne vous est adressé d'armable",
       "handoff": "remise v{version}"
+    },
+    "scope": {
+      "label": "Portée de la planification",
+      "all": "Tous les boards",
+      "group": "Groupe {name}",
+      "some": "{n} board | {n} boards",
+      "limited": "Limitée à {scope} ; les idées sans board restent visibles.",
+      "full": "Voir le plan entier",
+      "without": "Sans board"
     }
   }
 }

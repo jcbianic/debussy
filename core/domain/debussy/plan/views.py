@@ -187,6 +187,7 @@ class PlanView(View):
 class NewIdea(View):
     title: str
     brief: str = ""
+    board: str = ""  # the board it is noted on (a portée of one board, card 491): born raw on it; empty: on none
 
 
 class NewFeature(View):

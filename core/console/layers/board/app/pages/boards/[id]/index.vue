@@ -183,6 +183,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseMeta v-if="data.board.problem" data-test="board-meta"><span>{{ $t('board.unreadableShort') }}</span></BaseMeta>
     </template>
     <template #actions>
+      <UButton v-if="!boardIsPost(data.board)" size="sm" color="neutral" variant="outline" icon="i-lucide-list-checks" :to="planBoardPath(data.board.id)" :label="$t('board.page.plan')" data-test="board-plan-link" />
       <BoardToDecide v-if="!data.board.problem" :tally="toDecide" :first="longest" @open="decide" />
       <BoardStewardPill v-if="data.board.steward" :board="data.board" :steward="data.steward ?? null" :persona="stewardFace ?? talk.stewardPersona.value" :tally="talk.tally.value" :presence="stewardPresence" @open="openAgent(head ?? '')" />
       <BoardRecruitPills v-model:open="teamOpen" :shown="pills.shown" :more="pills.more.length" :all="recruited.recruits.value.length" :working="working" :at-work="atWork" :awaiting="moreAwait" :work="peeked.work.value" :held="recruited.open.value || talk.open.value" @open="openAgent" @peek="peek = $event" @talk="recruited.talk">
