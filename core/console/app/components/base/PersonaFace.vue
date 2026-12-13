@@ -3,7 +3,7 @@
 // `voice` (a name and an image) wins over `persona`; with neither it is the provider's logo. `size` is the scale (`xs` to `xl`, in base.css); the ring and the margins are the place's, on `class` / `data-*`. Presenter.
 import type { Persona, Voice } from "~/utils/persona";
 
-const props = withDefaults(defineProps<{ persona?: Persona | null; voice?: Voice; size?: "xs" | "s" | "m" | "l" | "xl" }>(), { size: "l" });
+const props = withDefaults(defineProps<{ persona?: Persona | null; voice?: Voice; size?: "xs" | "s" | "m" | "l" | "xl" }>(), { size: "l", persona: undefined, voice: undefined });
 const logo = computed(() => !props.voice && !props.persona);
 const who = computed(() => props.voice ?? agentVoice(props.persona));
 const broken = ref(false);
