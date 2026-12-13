@@ -304,7 +304,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <clipPath :id="`card-rel-clip-${b.i}`"><circle :r="Math.max(0.1, b.r - 1.5)" /></clipPath>
           <circle class="card-rel__disc" :r="b.r" />
           <g :clip-path="`url(#card-rel-clip-${b.i})`">
-            <image v-if="b.face && !failed.has(b.face)" :href="b.face" @error="failed.add(b.face)" :x="-b.r" :y="-b.r" :width="2 * b.r" :height="2 * b.r" preserveAspectRatio="xMidYMid slice" />
+            <image v-if="b.face && !failed.has(b.face)" :href="b.face" :x="-b.r" :y="-b.r" :width="2 * b.r" :height="2 * b.r" preserveAspectRatio="xMidYMid slice" @error="failed.add(b.face)" />
             <g v-else class="card-rel__glyph" :transform="`scale(${b.r / 20})`" data-test="relations-glyph"><circle cx="0" cy="-6" r="6" /><path d="M-11 12a11 9 0 0 1 22 0z" /></g>
           </g>
           <circle class="card-rel__rim" :r="b.r" />

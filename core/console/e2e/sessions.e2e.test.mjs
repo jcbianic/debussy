@@ -6223,6 +6223,44 @@ test("510:C5 a face that does not load is never a broken image: cold, the agent'
   } finally { await page.unroute("**/api/agents/*/face"); }
 });
 
+test("510:C5 the two maps drawn in SVG, the workflow and the card's relations, fall back to the initial and the glyph when a face does not load, cold", EACH, async () => {
+  faced("ondine", "Ondine");
+  const carte = await boardNamed("Cartes", () => [
+    `[board]\nname = "Cartes"`,
+    `[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Fabrication"\nfrom = ["todo"]\nsteward = "ondine"`,
+    `[[types]]\nid = "carte"\nlabel = "Carte"\nhandler = "ondine"`,
+  ].join("\n") + "\n");
+  const card = await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à visage", board: carte, brief: "Livre." }) })).json();
+  await gateway(`/cards/${card.id}/relaunch`, { method: "POST", headers: json, body: "{}" });   // its handler starts: ondine is a party of the relations
+  const workflow = () => page.locator("[data-test=board-settings-states]");
+  const open = async () => {
+    await page.goto(`${BASE}/instance/boards/${carte}`);
+    await hydrated();
+    await page.click("[data-test=board-tile-states]");
+    await workflow().locator("[data-test=board-flow-state-build]").waitFor();
+  };
+  const relations = async () => {
+    await page.goto(`${BASE}/cards/${card.id}?vue=echange&lecture=relations`);
+    await hydrated();
+    await page.locator("[data-test=relations-node]").first().waitFor();
+  };
+  // The face is drawn when it loads: without it, the checks below would hold of a drawing that never had one.
+  await open();
+  await workflow().locator("image[href*='/face']").first().waitFor();
+  await relations();
+  await page.locator("[data-test=relations] image[href*='/face']").first().waitFor();
+  await page.route("**/api/agents/*/face", (r) => r.fulfill({ status: 404 }));
+  try {
+    await open();
+    await workflow().locator(".board-flow__initial").first().waitFor();
+    assert.equal(await workflow().locator("image[href*='/face']").count(), 0, "the workflow draws no image that failed");
+    assert.equal((await workflow().locator("[data-test^=board-flow-face-build-] .board-flow__initial").first().textContent()).trim(), "O");
+    await relations();
+    await page.locator("[data-test=relations] [data-test=relations-glyph]").first().waitFor();
+    assert.equal(await page.locator("[data-test=relations] image[href*='/face']").count(), 0, "the relations draw no image that failed");
+  } finally { await page.unroute("**/api/agents/*/face"); }
+});
+
 test("the discussions with the steward are listed on the agent's page, and one is reopened from its row", EACH, async () => {
   // Begun with the steward about the agent (the menu now asks for an evolution, card 206): the page lists what was begun.
   assert.equal((await gateway("/agents/air/discuss", { method: "POST", headers: json, body: JSON.stringify({ text: "Que penses-tu d'AIR ?" }) })).status, 201);
