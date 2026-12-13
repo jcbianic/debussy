@@ -55,8 +55,7 @@ before(async () => {
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: "jc", password: "un mot de passe" }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();
-  // 1800 px: the rail (320 px) and the sidebar leave the page too little at 1200 px (the drop button under the rail, the road's columns out of reach): issue #1250.
-  const context = await browser.newContext({ viewport: { width: 1800, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);
   page = await context.newPage();
@@ -118,6 +117,51 @@ test("z brings it back, raw, in front of the list", EACH, async () => {
   assert.match(await page.locator("[data-test=plan-focus]").innerText(), /Juger les captures au pouce/);
   assert.deepEqual(await triaged("raw"), ["Juger les captures au pouce"]);
   assert.equal(await cards(), 0);
+});
+
+test("511:C1 at 1200 px the rail is a gutter on arrival, and « Écarter » and its confirmation are reachable", EACH, async () => {
+  await page.goto(`${BASE}/plan`);
+  await page.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
+  await page.locator("[data-test=plan-intake]").waitFor();
+  assert.equal((await page.locator("[data-test=page-rail]").boundingBox()).width, 48);
+  assert.ok(await page.locator("[data-test=rail-gutter] .iconify, [data-test=rail-gutter] svg, [data-test=rail-gutter] [class*=i-]").count() > 0, "the gutter carries the team's icon");
+  assert.ok(await reachable(page, "[data-test=plan-drop]"), "« Écarter » is under something");
+  await page.locator("[data-test=plan-drop]").click();
+  assert.ok(await reachable(page, "[data-test=plan-drop-submit]"), "the confirmation is under something");
+  assert.ok(await reachable(page, "[data-test=plan-drop-cancel]"), "the cancel is under something");
+  await page.locator("[data-test=plan-drop-cancel]").click();
+});
+
+test("511:C5 the fold for room writes no preference: another page with a rail keeps its own", EACH, async () => {
+  const cookies = await page.context().cookies();
+  assert.ok(!cookies.some((c) => c.name === "debussy-aside-folded" && c.value === "true"), "the preference was written");
+  await page.goto(`${BASE}/boards/${BOARD}`);
+  await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await settled(page);
+  assert.equal(await folded(page), false, "the board's rail is folded");
+});
+
+test("511:C4 at 1200 px the Director's unfold holds until the view changes: the triage stacks, « Écarter » stays reachable, only the road scrolls", EACH, async () => {
+  await page.goto(`${BASE}/plan`);
+  await page.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
+  await page.locator("[data-test=plan-intake]").waitFor();
+  await page.locator("[data-test=aside-fold]").click();
+  await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
+  await settled(page);
+  assert.equal(await folded(page), false, "the unfold did not hold");
+  const [list, focus] = await Promise.all([page.locator("[role=listbox]").boundingBox(), page.locator("[data-test=plan-focus]").boundingBox()]);
+  assert.ok(list.y + list.height <= focus.y, `the list is not above the panel: ${JSON.stringify([list, focus])}`);
+  assert.ok(await reachable(page, "[data-test=plan-drop]"), "« Écarter » is under something");
+  await page.locator('a.tabs__tab[href*="vue=route"]').click();
+  await page.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
+  await page.locator("[data-test=aside-fold]").click();
+  await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor();
+  const sizes = await page.evaluate(() => {
+    const g = document.querySelector(".plan-grid"), d = document.documentElement;
+    return { grid: g.scrollWidth > g.clientWidth, page: d.scrollWidth <= d.clientWidth };
+  });
+  assert.ok(sizes.grid, "the road does not scroll");
+  assert.ok(sizes.page, "the page scrolls sideways");
 });
 
 test("the board's group offers its issues, apart from the ideas; one is taken in and dropped, and reloading does not bring it back", EACH, async () => {
@@ -275,6 +319,13 @@ async function at(width, path, run) {
 const folded = (p) => p.locator("[data-test=aside-fold]").getAttribute("aria-expanded").then((v) => v === "false");
 // An open rail is read two frames after hydration: the first ResizeObserver callback must have passed.
 const settled = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// True when the middle of `selector`, scrolled into view, is the element itself (or inside it): nothing lies over it.
+const reachable = (p, selector) => p.locator(selector).evaluate((el) => {
+  el.scrollIntoView({ block: "center" });
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return !!hit && el.contains(hit);
+});
 
 test("511:C2 at 1200 px the road shows its five columns side by side and does not scroll", EACH, async () => {
   await at(1200, "/plan?vue=route", async (p) => {

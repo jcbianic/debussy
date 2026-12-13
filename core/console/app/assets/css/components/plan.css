@@ -1,8 +1,8 @@
 /* What belongs to the Plan brick alone (layers/plan/app/): the page Planification's triage, its list, the intake in front, the form that decides it. */
 
 /* PlanTriageRegion: the list beside the intake in front (stacked on a narrow screen). */
-.plan-triage { min-width: 0; }
-.plan-triage__layout { display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.plan-triage { min-width: 0; container: plan-triage / inline-size; }
+.plan-triage__layout { display: grid; grid-template-columns: clamp(260px, 100% - 464px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
 
 /* PlanIntake: a row, its icon, its title, its age, its sorting. */
 .plan-list { display: grid; gap: 2px; min-width: 0; }
@@ -35,7 +35,7 @@
 .plan-decide, .plan-drop, .plan-merge { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); }
 .plan-decide__row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .plan-decide__row--brief { align-items: flex-start; }
-.plan-decide__row--brief .composer { flex: 1; min-width: 220px; }
+.plan-decide__row--brief .composer { flex: 1; min-width: min(220px, 100%); }
 .plan-decide__label { flex: none; width: 76px; color: var(--sk-ink2); font-size: 13px; }
 .plan-decide__hint, .plan-decide__none { margin: 0; color: var(--sk-ink3); font-size: 12.5px; }
 .plan-decide__foot, .plan-drop__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 14px; border-top: 1px solid var(--sk-line); }
@@ -59,7 +59,7 @@
 .plan-empty p { margin: 0 0 18px; color: var(--sk-ink2); line-height: 1.6; }
 .plan-empty__actions { display: flex; justify-content: center; gap: 8px; }
 
-@media (max-width: 899px) {
+@container plan-triage (max-width: 699px) {
   .plan-triage__layout { grid-template-columns: minmax(0, 1fr); }
 }
 
