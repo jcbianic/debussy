@@ -49,6 +49,18 @@ export function tileFaces(p: Pick<PlacedActivity, "handler_agent" | "active" | "
   return { handler, others: all.slice(0, room), more: all.slice(room) };
 }
 
+/** A type the card carries or is still asked for, as the brick computed it (`count` files, `asked` when the Director demanded it and it is not served). */
+export type PlacedDeposit = Schemas["DepositCount"];
+
+/** What a pill of the tile says of its type (`aria`, always; `title` only for a demand, the label of a deposit being visible): its label and
+ * its state, in the words of the card's page (« demandé · obligatoire · manquant »: `card.demand.*`, as the page of the card says them). */
+export function tileDeposit(x: PlacedDeposit, { t }: Tongue): { aria: string; title: string | undefined } {
+  const { label, count: n } = x;
+  if (!x.asked) return { aria: t("shell.tile.depositOpen", { label, n }), title: undefined };
+  const mark = [t("card.demand.asked"), (x.asked === "required" ? t("card.demand.required") : t("card.demand.optional")), t("card.demand.missing")].join(" · ");
+  return { aria: n ? t("shell.tile.depositAsk", { label, n, mark }) : t("shell.tile.askOpen", { label, mark }), title: t("shell.tile.askTitle", { label, mark }) };
+}
+
 /** What a card on the board awaits, in words (empty: nothing): the decisions its board names, then the lines that wait for the
  * Director's answer (their kinds' labels), as the brick computed them. */
 export const tileAwaitedText = (p: Pick<PlacedCard, "awaited" | "waiting">, { t }: Tongue): string => {

@@ -63,6 +63,7 @@ another brick, an extension):
     cycles.cards.demand(facts, "", ["shots"], ["proto"])    # a demand for the next step (or `to` one ahead): artifacts required or optional, or refused
     cycles.cards.ask_steps(facts)                 # (`StepView`) the steps a demand may aim at: ahead on the path, applying demands
     cycles.cards.demands(facts)                   # (`DemandedView`) the artifacts demanded for the card: required, deposited, missing, asked anyway
+    cycles.cards.pending(facts)                   # the types demanded and not served yet, their step still ahead: {type: "required"|"optional"}
     ICONS; COLORS                                # the icons and the colours a board may take for its look
     boards.sync()                                # the engine's pass over the boards' folder
     boards.orphans()                             # (`Orphan`) the references of the files and of `[[groups]]` that lead nowhere (card 322): a `for`, a post, a recruit, a group; it says, corrects nothing

@@ -1415,6 +1415,21 @@ def test_the_demands_of_a_card_say_for_each_type_whether_it_is_required_deposite
     assert d.cards.demands(Facts("review", type="t")) == []
 
 
+def test_a_demand_is_pending_while_it_is_not_served_and_its_step_is_still_ahead_and_required_wins_over_optional():
+    cards = Cycles.of(grammar.parse(ASKED).cards).cards
+    ask = {"validation": c.Demand(5, ("shots",), ("proto",))}
+    assert cards.pending(Facts("framing", demands=ask, type="t")) == {"shots": "required", "proto": "optional"}
+    served = Facts("framing", {"shots": 7}, demands=ask, type="t")
+    assert cards.pending(served) == {"proto": "optional"}  # deposited after the demand: served
+    early = Facts("framing", {"shots": 3}, demands=ask, type="t")
+    assert cards.pending(early) == {"shots": "required", "proto": "optional"}  # deposited before it: not an answer
+    gone = Facts("validation", demands={"review": c.Demand(5, ("shots",), ("proto",))}, type="t")
+    assert cards.pending(gone) == {}  # its step is behind the card: an optional one never served would show for ever
+    both = {"review": c.Demand(5, (), ("shots",)), "validation": c.Demand(6, ("shots",), ())}
+    assert cards.pending(Facts("framing", demands=both, type="t")) == {"shots": "required"}
+    assert cards.pending(Facts("framing", type="t")) == {}
+
+
 def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_apply_demands():
     c = grammar.parse(ASKED).cards
     assert [(s.id, s.demandable) for s in c.ask_steps(Facts("framing", type="t"))] == [

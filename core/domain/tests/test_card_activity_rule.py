@@ -178,6 +178,47 @@ def test_deposits_are_counted_by_type_and_a_link_once_by_address():
     assert counts == {"diff": 2, "link": 1}
 
 
+ASKING = (
+    BOARD.replace(
+        '[[states]]\nid = "done"',
+        '[[states]]\nid = "review"\nfrom = ["doing"]\ndemandable = ["diff", "link", "shots"]\n\n[[states]]\nid = "done"',
+    )
+    .replace('from = ["doing"]\n\n[[columns]]', 'from = ["review"]\n\n[[columns]]')
+    .replace('states = ["todo", "doing", "done"]', 'states = ["todo", "doing", "review", "done"]')
+    .replace('[[states]]\nid = "todo"', '[[types.artifacts]]\nid = "shots"\nlabel = "Les captures"\n\n[[states]]\nid = "todo"', 1)
+)
+ASKS = Cycles.of(grammar.parse(ASKING).cards)
+
+
+def demand(place: int, required: str = "", optional: str = "") -> Entry:
+    return Entry("card:1", THEN, DIRECTOR, "demand", id=place, data={"for": "review", "required": required, "optional": optional})
+
+
+def shown(journal: Any) -> list[tuple[str, int, str]]:
+    return [(x.id, x.count, x.asked) for x in j.activity(card(), read(journal), ASKS, NOW).deposited]
+
+
+def test_only_the_types_deposited_are_shown_the_others_stay_out():
+    assert shown([deposit(1, "link")]) == [("link", 1, "")]  # criterion 1
+    assert shown([]) == []  # criterion 3
+
+
+def test_deposits_and_pending_demands_come_in_the_order_the_type_declares_them():
+    got = shown([deposit(1, "link"), deposit(2, "diff"), demand(3, required="shots")])
+    assert got == [("diff", 1, ""), ("link", 1, ""), ("shots", 0, "required")]  # criterion 6
+
+
+def test_a_demand_alone_shows_its_type_and_a_deposit_after_it_makes_it_an_ordinary_one():
+    assert shown([demand(1, optional="shots")]) == [("shots", 0, "optional")]
+    assert shown([demand(1, required="shots"), deposit(2, "shots")]) == [("shots", 1, "")]
+    assert shown([deposit(1, "shots"), demand(2, required="shots")]) == [("shots", 1, "required")]
+
+
+def test_a_card_that_is_archived_shows_no_pending_demand():
+    got = j.activity(card(archived_at=THEN), read([demand(1, required="shots")]), ASKS, NOW).deposited
+    assert got == []
+
+
 def test_jobs_come_in_order_and_a_long_wait_is_dated_from_the_request():
     jobs = [Job(2, "s1", "make", "2026-11-28T09:30:00Z", place=1), Job(1, "s1", "pytest", THEN, started=THEN)]
     got = j.activity(card(), read(jobs=jobs), CYCLES, NOW).jobs

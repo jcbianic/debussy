@@ -11,7 +11,7 @@ const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-09T12:00:00Z");
 const quiet: PlacedActivity = {
   word: "manual", since: "2026-11-09T11:48:00Z", late: false, stalled: false, handler: "", handler_name: "", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0,
-  deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 0 }], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [],
+  deposited: [], jobs: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [],
 };
 const FRAMING = { id: "framing", label: "Verdict de cadrage", on: ["framing"], by: "director", options: [{ id: "go", label: "Go", green: true, note: false }] };
 /** A card on the board `self`, created at 09:00, doing what `activity` says (the rest as a quiet card's). */
@@ -144,11 +144,21 @@ test("a card that is done shows its state's label, when it was done, and the tim
   assert.equal(parts(find("[data-test=board-card-skeleton]"))[1], "2 h");   // from 09:00 to its end at 11:00, not until now
 });
 
-test("a card shows its type's artifacts, deposited or not, and how many", async () => {
-  const { findAll } = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 3 }] })));
+test("a card shows what was deposited, with how many files, even one, and nothing else", async () => {
+  const { findAll } = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 1, asked: "" }, { id: "demo", label: "La démo", count: 3, asked: "" }] })));
   const chips = findAll("[data-test=board-card-deposits] .cardtile__deposit");
-  assert.deepEqual(chips.map(text), ["Le cadrage —", "La démo · 3"]);
-  assert.deepEqual(chips.map((c) => c.hasAttribute("data-none")), [true, false]);
+  assert.deepEqual(chips.map(text), ["Le cadrage · 1", "La démo · 3"]);
+  assert.equal(chips.some((c) => c.hasAttribute("data-asked")), false);
+  const one = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 1, asked: "" }] })));
+  assert.deepEqual(one.findAll(".cardtile__deposit").map(text), ["Le cadrage · 1"]);
+  assert.equal(one.find("[data-none]"), null);
+});
+
+test("a card with nothing deposited and nothing asked has no row of pills, and says nothing in its place", async () => {
+  const { find } = await mount(CardTile, props(placed()));
+  assert.equal(find("[data-test=board-card-deposits]"), null);
+  assert.equal(find("[data-none]"), null);
+  assert.doesNotMatch(text(find("[data-test=board-card]")) ?? "", /aucun dépôt/);
 });
 
 test("folded, a card is one line: its title and its signals; it unfolds, and folds back, on its button", async () => {
@@ -403,29 +413,56 @@ test("the sessions' count stays only when the row is empty", async () => {
 
 const depositTo = (type: string) => `/cards/12?vue=${type}`;
 
-test("a pill with a deposit is a link to its type's tab, one with none is inert", async () => {
-  const { findAll } = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 0 }, { id: "demo", label: "La démo", count: 3 }] }), { depositTo }));
-  const [none, demo] = findAll(".cardtile__deposit");
-  assert.equal(demo!.tagName, "A");
-  assert.equal(demo!.getAttribute("href"), "/cards/12?vue=demo");
-  assert.equal(demo!.getAttribute("aria-label"), "Ouvrir La démo, 3 fichiers");
-  assert.equal(none!.tagName, "SPAN");
-  assert.equal(none!.getAttribute("href"), null);
-  assert.equal(none!.getAttribute("tabindex"), null);
-  assert.equal(none!.getAttribute("aria-label"), "Le cadrage : aucun dépôt");
-  const one = await mount(CardTile, props(placed({ deposited: [{ id: "plan", label: "Plan", count: 1 }] }), { depositTo }));
-  assert.equal(one.find(".cardtile__deposit")!.getAttribute("aria-label"), "Ouvrir Plan, 1 fichier");
+const ASKED = (asked: "required" | "optional", count = 0) => ({ id: "demo", label: "La démo", count, asked });
+
+test("a pill is a link to its type's tab, a demand too, and each says its label and its state", async () => {
+  const { find, findAll } = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 1, asked: "" }, ASKED("required")] }), { depositTo }));
+  const [framing, demo] = findAll(".cardtile__deposit");
+  assert.deepEqual([framing!.tagName, framing!.getAttribute("href"), framing!.getAttribute("aria-label"), framing!.getAttribute("title")], ["A", "/cards/12?vue=framing", "Ouvrir Le cadrage, 1 fichier", null]);
+  assert.deepEqual([demo!.tagName, demo!.getAttribute("href"), demo!.getAttribute("data-asked")], ["A", "/cards/12?vue=demo", "required"]);
+  assert.equal(demo!.getAttribute("title"), "La démo : demandé · obligatoire · manquant");
+  assert.equal(demo!.getAttribute("aria-label"), "Ouvrir La démo : demandé · obligatoire · manquant");
+  assert.equal(text(demo!), "La démo");   // no number: nothing deposited yet
+  assert.equal(demo!.innerHTML.includes("hand-helping"), true);
+  assert.equal(framing!.innerHTML.includes("hand-helping"), false);
+  assert.equal(find("[data-none]"), null);
+});
+
+test("an optional demand says so, in its border's data and in its words", async () => {
+  const { findAll } = await mount(CardTile, props(placed({ deposited: [ASKED("optional")] }), { depositTo }));
+  const [demo] = findAll(".cardtile__deposit");
+  assert.equal(demo!.getAttribute("data-asked"), "optional");
+  assert.equal(demo!.getAttribute("title"), "La démo : demandé · facultatif · manquant");
+  assert.equal(demo!.getAttribute("aria-label"), "Ouvrir La démo : demandé · facultatif · manquant");
+});
+
+test("a deposit made before the demand keeps its count and carries the mark", async () => {
+  const { findAll } = await mount(CardTile, props(placed({ deposited: [ASKED("required", 2)] }), { depositTo }));
+  const [demo] = findAll(".cardtile__deposit");
+  assert.equal(text(demo!), "La démo · 2");
+  assert.equal(demo!.innerHTML.includes("hand-helping"), true);
+  assert.equal(demo!.getAttribute("aria-label"), "Ouvrir La démo, 2 fichiers : demandé · obligatoire · manquant");
+  assert.equal(demo!.getAttribute("title"), "La démo : demandé · obligatoire · manquant");
+});
+
+test("without a page for its tab, a pill is inert, a demand too", async () => {
+  const { findAll } = await mount(CardTile, props(placed({ deposited: [{ id: "framing", label: "Le cadrage", count: 1, asked: "" }, ASKED("required")] })));
+  for (const pill of findAll(".cardtile__deposit")) {
+    assert.equal(pill.tagName, "SPAN");
+    assert.equal(pill.getAttribute("href"), null);
+  }
 });
 
 test("faces and pills are named in English too", async () => {
   await inLanguage("en", async () => {
-    const { find, findAll } = await mount(CardTile, props(placed({ ...RUNNING, deposited: [{ id: "framing", label: "Framing", count: 0 }, { id: "plan", label: "Plan", count: 2 }] }),
+    const { find, findAll } = await mount(CardTile, props(placed({ ...RUNNING, deposited: [{ id: "framing", label: "Framing", count: 1, asked: "optional" }, { id: "plan", label: "Plan", count: 2, asked: "" }, { id: "demo", label: "Demo", count: 0, asked: "required" }] }),
       { ...faces({ ...RAVEL, state: "at work" }, [OUTSIDER, { ...VERDI, state: "at work" }], [{ ...BACH, state: "at work" }]), depositTo })); 
     assert.equal(find("[role=group]")!.getAttribute("aria-label"), "Agents on the card");
     assert.equal(find("[data-test=board-card-face]")!.getAttribute("aria-label"), "Open Zoé's session (outside the team)");
     assert.equal(find("[data-test=board-card-more]")!.getAttribute("aria-label"), "Also at work: Bach");
-    const [none, plan] = findAll(".cardtile__deposit");
-    assert.deepEqual([plan!.getAttribute("aria-label"), none!.getAttribute("aria-label")], ["Open Plan, 2 files", "Framing: nothing deposited"]);
+    const [framing, plan, demo] = findAll(".cardtile__deposit");
+    assert.deepEqual([plan!.getAttribute("aria-label"), framing!.getAttribute("aria-label"), demo!.getAttribute("aria-label"), demo!.getAttribute("title")],
+      ["Open Plan, 2 files", "Open Framing, 1 file: asked for · optional · missing", "Open Demo: asked for · required · missing", "Demo: asked for · required · missing"]);
   });
 });
 

@@ -5,7 +5,7 @@ on an in-memory ledger."""
 import pytest
 
 from debussy.board import SetCapacity
-from debussy.card import Change, NewCard, Split, SubCard
+from debussy.card import Ask, Change, NewCard, Split, SubCard
 
 BOARD = """
 [board]
@@ -209,3 +209,41 @@ def test_a_sub_card_in_line_says_its_board_rank_in_its_split(world):
         world.cards.reads.on_board("cut", query="Deux").splits[0],
     ):
         assert next(x.word for x in split.cards if x.id == last) == on_page
+
+
+ASKED = """
+[board]
+name = "Demandé"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "review"
+from = ["build"]
+when = { demanded = true }
+demandable = ["demo"]
+"""
+
+
+def test_a_card_with_a_demand_pending_shows_it_the_same_on_its_page_its_board_and_its_listing(world):
+    world.define("asked", ASKED)
+    c = world.cards.create(NewCard(title="Attend la démo", board="asked", ask=Ask(required=["demo"]))).id
+    on_page = world.cards.get(str(c)).activity
+    assert [(x.id, x.count, x.asked) for x in on_page.deposited] == [("demo", 0, "required")]
+    assert placed(world.cards.reads.on_board("asked"))[c].activity == on_page
+    assert placed(world.cards.reads.on_board("asked", query="Attend"))[c].activity == on_page
+    assert world.cards.list(board="asked", ids=[c], activity=True).activity[c] == on_page
