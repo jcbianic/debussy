@@ -1214,6 +1214,12 @@ def test_captures_are_a_form_whose_grammar_the_session_is_told_and_comment_is_a_
     assert "comment" in m.CORE_KINDS
 
 
+def test_507_the_agents_are_told_a_capture_may_be_a_clip_and_its_rules():
+    d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "screens"\nlabel = "Écrans"\nform = "captures"\n'))
+    text = prompts.card_type(d.cards.types[0])
+    assert all(word in text for word in ("clip", "MP4", "H.264", "HEVC", "WebM", "50 Mo", "60 s"))
+
+
 def test_a_prototype_is_a_form_the_session_is_told_and_another_word_is_refused_with_the_forms():
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nlabel = "Maquette"\nform = "prototype"\n'))
     text = prompts.card_type(d.cards.types[0])

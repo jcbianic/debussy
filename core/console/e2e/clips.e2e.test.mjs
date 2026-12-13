@@ -94,7 +94,9 @@ test("507:C2 side by side, one bar plays, seeks and pauses both clips", { timeou
 test("507:C2 between two commits, the same bar acts on both", { timeout: 180_000 }, async () => {
   await deposit("c0ffee2", "two", [3, 2]);
   const page = await open();
-  await page.getByRole("button", { name: "Entre commits" }).click();
+  const between = page.getByRole("button", { name: "Entre commits" });
+  if (!(await between.count())) assert.fail(`no « Entre commits »; the bar offers ${JSON.stringify(await page.$$eval(".segmented button", (b) => b.map((x) => x.textContent)))} at ${page.url()}`);
+  await between.click();
   await page.waitForFunction(() => { const v = document.querySelectorAll("[data-test=card-shots] video"); return v.length === 2 && [...v].every((e) => e.readyState >= 1); });
   await linked(page);
   await page.context().close();

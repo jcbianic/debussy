@@ -75,7 +75,8 @@ CAPTURES = (
     ' que le board déclare (`default` de l\'artefact) ; une `config` (`"axe=valeur,…"`, une valeur pour chaque axe déclaré dans `axes`)'
     " est celle d'une capture hors du flux. En tête du manifeste, `commit` dit le commit où les captures sont prises, tel qu'il est"
     " déclaré : deux dépôts au même commit sont une seule version, un commit nouveau en ouvre une autre ; sans `commit`, chaque dépôt est"
-    " sa propre version. Le Directeur commente une capture ; chaque commentaire est dit par un message. Le skill `manage-card` dit comment"
+    " sa propre version. Une capture peut être un clip MP4 (H.264, pas de HEVC) ou WebM : le `file` finit par `.mp4` ou `.webm`, 50 Mo au plus,"
+    " 60 s au plus (le domaine ne vérifie ni la durée ni le codec : c'est la règle) ; ni rideau ni zone sur un clip. Le Directeur commente une capture ; chaque commentaire est dit par un message. Le skill `manage-card` dit comment"
     " les tenir."
 )
 
