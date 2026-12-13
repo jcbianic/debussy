@@ -272,7 +272,7 @@ MOV = b"\0\0\0\x14ftypqt  "
 CLIPS = ArtifactType("clips", "Clips", form="captures")
 
 
-def _sparse(w, name: str, size: int) -> Path:
+def _sparse(w: World, name: str, size: int) -> Path:
     p = w.files / name
     with p.open("wb") as f:
         f.write(WEBM)

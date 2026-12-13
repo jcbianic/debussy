@@ -48,7 +48,7 @@ const swept = computed(() => !offer.value.sweepWhy);
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
 const modes = computed(() => [
   { id: "side", label: t("card.captures.sideBySide") },
-  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : t(offer.value.sweepWhy === "clip" ? "card.captures.sweepClip" : "card.captures.sweepWhy") },
+  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : offer.value.sweepWhy === "clip" ? t("card.captures.sweepClip") : t("card.captures.sweepWhy") },
   ...(versions.value.length > 1 ? [{ id: "commits", label: t("card.captures.betweenCommits") }] : []),
 ]);
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
