@@ -70,6 +70,21 @@ test("the section the address names is brought up once the text is there, only o
   } finally { Element.prototype.scrollIntoView = was.scroll; globalThis.ResizeObserver = was.resize; }
 });
 
+test("a text that scrolls inside its page is put back on its line when the text itself moves, not only the document (card 459: the document never scrolls)", async () => {
+  reset();
+  const observed: Element[] = [];
+  const was = { scroll: Element.prototype.scrollIntoView, resize: globalThis.ResizeObserver };
+  Element.prototype.scrollIntoView = function () { /* brought */ };
+  globalThis.ResizeObserver = class { observe(el: Element) { observed.push(el); } disconnect() { /* nothing is kept */ } } as never;
+  try {
+    nuxt.route.hash = "#md-b";
+    const { find, unmount } = await mount(Markdown, { text: HEADINGS, outlined: true });
+    assert.ok(observed.includes(document.documentElement), "the document");
+    assert.ok(observed.some((el) => el === find(".md")), "the text itself: what moves above its heading moves it, with the document still");
+    unmount();
+  } finally { Element.prototype.scrollIntoView = was.scroll; globalThis.ResizeObserver = was.resize; }
+});
+
 test("headings go under the level asked for: `under` shifts them, to h6 at most", async () => {
   const { findAll } = await mount(Markdown, { text: "# Un\n\n## Deux\n\n##### Cinq", under: 3 });
   assert.deepEqual(findAll("h4, h5, h6").map((h) => h.tagName), ["H4", "H5", "H6"]);
