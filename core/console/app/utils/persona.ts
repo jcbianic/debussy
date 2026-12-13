@@ -13,8 +13,10 @@ export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id
 /** What it is called: its persona's name, its provider's (« Claude ») while nobody is known. */
 export const personaName = (p: Persona | null | undefined, harness?: string) => p?.name ?? harnessVoice(harness).name;
 
-/** The initial that stands in for a face it has none of. */
-export const personaInitial = (p: Persona | null | undefined, harness?: string) => personaName(p, harness).charAt(0).toUpperCase();
+/** The initial that stands in for a face it has none of: the first letter of the name (a whole character, « É » for « Élodie »), « ? » for an empty name. The one rule. */
+export const initialOf = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? "?";
+
+export const personaInitial = (p: Persona | null | undefined, harness?: string) => initialOf(personaName(p, harness));
 
 /** Who speaks, as a face draws it: a name, an image (a URL, null while there is none) . */
 export interface Voice { name: string; face: string | null }
