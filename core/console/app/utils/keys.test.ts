@@ -157,6 +157,15 @@ test("a page's commands act while it gives them an act: those without one are ne
   assert.deepEqual(pageCommands(undefined, {}, french), []);
 });
 
+test("two pages of one name that share a command list it once: the board's page and its configuration, which both carry the board's commands (card 476)", () => {
+  const board = tk("board.one");
+  const pages = [
+    { page: board, list: [{ id: "board.steward", label: tk("board.commands.steward"), keys: ["s"] }, { id: "board.clone", label: tk("board.commands.team"), keys: ["c"] }] },
+    { page: board, list: [{ id: "board.steward", label: tk("board.commands.steward"), keys: ["s"] }, { id: "board.team", label: tk("board.commands.team"), keys: ["e"] }] },
+  ];
+  assert.deepEqual(keyCatalogue([], pages, {}, french).map((e) => [e.id, e.page]), [["board.steward", "Board"], ["board.clone", "Board"], ["board.team", "Board"]]);
+});
+
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
   assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["draft.publish", "console"], ["evolution.ask", "console"], ["curtain.preview", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"], ["thread.next", "console"], ["thread.prev", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];

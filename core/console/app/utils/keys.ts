@@ -108,10 +108,11 @@ export function keyCatalogue(global: readonly (Said<CommandSpec> & { group: Comm
   const entry = (c: Said<CommandSpec> & { group: CommandGroup; own: readonly string[]; keys: readonly string[] }, page = ""): CatalogueEntry =>
     ({ id: c.id, label: c.label, icon: c.icon, group: c.group, page, own: c.own, keys: c.keys, chosen: Object.hasOwn(chosen, c.id) });
   const everywhere = global.map(own);
+  const listed = new Set<string>();   // pages of one name may carry the same command (a board's page and its configuration): it is listed once under that name
   return [
     ...keymap(everywhere, chosen).map((c) => entry(c)),
     ...pages.flatMap((p) => keymap([...p.list.map((c) => own({ ...c, label: label(c.label), group: "page" as const })), ...everywhere], chosen)
-      .slice(0, p.list.length).map((c) => entry(c, label(p.page)))),
+      .slice(0, p.list.length).map((c) => entry(c, label(p.page))).filter((e) => !listed.has(`${e.page}\0${e.id}`) && !!listed.add(`${e.page}\0${e.id}`))),
   ];
 }
 
