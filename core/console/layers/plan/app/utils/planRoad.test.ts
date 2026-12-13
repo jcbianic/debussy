@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planAfter, planColumnWord, planHorizonWord } from "./planRoad.ts";
+import { readFileSync } from "node:fs";
+import { planAfter, planColumnWord, planHorizonWord, planNeeds } from "./planRoad.ts";
 import { planFeaturePath, planFeatures, planTileKey, type PlanTile } from "./plan.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
@@ -43,4 +44,16 @@ test("on the axis of releases a column is named by its release, the live one and
   const releases = [{ key: "release:1", name: "1.0" }];
   assert.deepEqual(["live", "release:1", "release:2", ""].map((k) => planColumnWord(fr, "release", k, releases)), ["En cours", "1.0", "release:2", "Sans release"]);
   assert.equal(planColumnWord(fr, "horizon", "now", releases), "Maintenant");
+});
+
+test("511:C2 the road asks 150 px a column and its frame, the triage 720 px", () => {
+  assert.equal(planNeeds("route", 5), 760);
+  assert.equal(planNeeds("route", 6), 910);
+  assert.equal(planNeeds("tri", 5), 720);
+  assert.equal(planNeeds("tri", 0), 720);
+});
+
+test("511:C2 the road's need and plan.css say the same column width", () => {
+  const css = readFileSync(new URL("../../../../app/assets/css/components/plan.css", import.meta.url), "utf8");
+  assert.match(css, /\.plan-grid \{[^}]*grid-auto-columns: minmax\(150px, 1fr\)/);
 });

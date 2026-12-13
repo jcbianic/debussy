@@ -2,7 +2,7 @@
 // Orchestrator: the page Planification (ADR 0110). Its views are in the address (`?vue=tri|route`): the triage, where the Director sorts the
 // intakes still raw (their ideas, noted here, and the issues of the boards' groups) and decides each from the keyboard without a card being
 // born, and the road, the horizons in columns where an intake is placed (its cut in `?coupe=`). The page binds the keys of the sorting (planCommands: r p m x z j k n) on the state the triage
-// region draws, reads the plan first (so the server draws what the browser will), and counts what waits on the tab and in the sidebar. Its rail holds the plan's team and the conversation with a
+// region draws, reads the plan first (so the server draws what the browser will), and asks `AppPage` for the room of its view (planNeeds: the rail folds when it lacks), and counts what waits on the tab and in the sidebar. Its rail holds the plan's team and the conversation with a
 // recruit (`?recrue=<id>`, card 346): the page only translates the address into the regions' `v-model:recruit`.
 definePageMeta({ crumbs: [{ label: tk("plan.title") }], commands: PLAN_COMMANDS });
 const { t } = useI18n();
@@ -14,7 +14,8 @@ const cut = computed(() => planCut(route.query));
 const triage = usePlanTriage(cut);
 await triage.ready;
 const tab = computed(() => planTab(route.query));
-await usePlanRoadmap(cut).ready;   // read on the server too: the road is drawn as the browser will
+const road = usePlanRoadmap(cut);
+await road.ready;   // read on the server too: the road is drawn as the browser will
 await usePlanTeam().ready;   // the team is read on the server too: the rail is drawn as the browser will
 // The rail: the plan's team and, once a recruit is chosen, the conversation with it. The address says which (`?recrue=`); the regions take it as a model, for a region does not navigate.
 const router = useRouter();
@@ -50,7 +51,7 @@ useCommands(() => ({
 </script>
 
 <template>
-  <AppPage>
+  <AppPage :needs="planNeeds(tab, road.columns.value.length)">
     <template #title>{{ t("plan.title") }}<PlanScope v-model="scope" :options="scopes" /></template>
     <template #meta>
       <BaseMeta class="meta--fixed"><span>{{ t("plan.meta") }}</span></BaseMeta>
