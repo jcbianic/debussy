@@ -39,6 +39,8 @@ que la session apprend ; ce n'est pas la `function` refusée par l'ADR 0067 D4, 
 
 *Amendé le 2026-11-23 (carte 124) : les clés de `[persona]` deviennent `name`, `face`, `personality`, `title`, `description`. `description` a le statut de `title` : hors kit, hors `prompt()`, hors empreinte. La console nomme « rôle » le titre court.*
 
+*Amendé le 2026-12-12 (carte 492) : le tableau se trie par colonne (Agent, chaque lieu, Coût cumulé), à l'intérieur de chaque département ; les départements, leur ordre et leurs sous-totaux ne bougent pas. L'ordre de D2, nom affiché puis id, devient le tri par défaut, montré sur « Agent ». Le tri vit dans l'adresse avec le lieu (D3) : `?sort=<clé>&asc=1`, la clé étant `agent`, `cost` ou le scope d'un lieu. Rien ne s'écrit pour le défaut, et une clé inconnue y revient. Le premier clic trie en croissant, sauf le coût, qui commence en décroissant. Les ex æquo se départagent par nom affiché puis id. Dans la colonne d'un lieu, une cellule vide reste en dernier dans les deux sens.*
+
 ## Ce qui n'est pas décidé
 
 L'activité en direct, le coût par période, le point d'attention dans la navigation : cartes suivantes. Au-delà de quatre ou cinq boards, le
