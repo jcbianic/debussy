@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -56,12 +57,18 @@ test("the id is not in the text of a row", async () => {
   assert.doesNotMatch(find("[data-test=board-row]")!.textContent ?? "", /k7m2qx/);
 });
 
-test("each row has a button that copies its id, exactly, and a click on it does not select the row", async () => {
-  const { findAll, emitted } = await mount(Table, { boards: [board("k7m2qx", "Atelier"), board("b3xk9d", "Atelier")] });   // two boards may bear the same name
-  const buttons = findAll("[data-test=board-row] [data-test=copy-id]") as HTMLButtonElement[];
-  buttons[1]!.click();
+test("each row copies its id from its « ⋯ » menu, exactly, without showing it, and a click there does not select the row", async () => {
+  const { find, findAll, emitted } = await mount(Table, { boards: [board("k7m2qx", "Atelier"), board("b3xk9d", "Atelier")] });   // two boards may bear the same name
+  assert.equal(find("[data-test=copy-id]"), null);
+  (findAll("[data-test=board-row] [data-test=board-more]")[1] as HTMLButtonElement).click();
+  await nextTick();
+  assert.deepEqual([...findAll("[data-test=board-more-menu] [role=menuitem]")].map((i) => i.textContent!.trim()), ["Copier l'id"]);
+  (find("[data-test=board-copy-id]") as HTMLButtonElement).click();
+  await nextTick();
   assert.deepEqual(emitted.copy, [["b3xk9d"]]);
   assert.equal(emitted.select, undefined);
+  assert.doesNotMatch(find("[data-test=boards]")!.textContent ?? "", /k7m2qx|b3xk9d/);
+  assert.equal(find("[title*='b3xk9d']"), null);   // nor in a tooltip
 });
 
 test("the column « Dans ma barre » (« Pour vous seul ») is not the pause: a paused, shown row wears the amber capsule and « Affiché » pressed, and a hidden row is not dimmed", async () => {
