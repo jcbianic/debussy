@@ -1842,6 +1842,7 @@ class Cards:
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
         ahead = cycle_rules.ahead(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
+        asking = {w.id for w in asked}
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
         labels = {x.id: x.label for x in cycles.cards.states} if cycles else {}
         figures = self._reading.figures(c, cycles, doing.cost_usd, now)  # read once: the page's targets and its signal are these
@@ -1880,7 +1881,7 @@ class Cards:
             gates=cycle_rules.gates(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             ahead=j.awaiting(ahead, journal, held, w, names, now),
-            waiting=j.waiting(asked, journal, names, self._reading.personas(e.actor for e in journal if e.id in {w.id for w in asked})),
+            waiting=j.waiting(asked, journal, names, self._reading.personas(e.actor for e in journal if e.id in asking)),
             course=j.course(journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited]),
             since=j.since(journal),
             groups=groups,
