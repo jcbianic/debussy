@@ -16,7 +16,7 @@ const action = computed(() => (running.value ? t("card.server.stop") : state.val
 /** Where it listens, as the Director's tab reaches it: the host of the address, never the console's own. */
 const where = computed(() => (props.url ? new URL(props.url).host : `127.0.0.1:${props.server.port}`));
 const elapsed = computed(() => Math.min(props.server.within, Math.max(0, Math.floor((props.now - Date.parse(props.server.started_at)) / 1000))));
-const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within }) : props.server.why === "exposed" ? t("card.server.why.exposed") : props.server.why));
+const reason = computed(() => (props.server.why === "exit" ? t("card.server.why.exit", { code: props.server.code ?? "?" }) : props.server.why === "timeout" ? t("card.server.why.timeout", { within: props.server.within, port: props.server.port }) : props.server.why === "exposed" ? t("card.server.why.exposed") : props.server.why));
 /** Why it is off, in the Chantier's closed words (the Director's stop, its end of life, a verdict, the archiving, Debussy's stop, a loss). */
 const stoppedKey = computed(() => (state.value === "off" ? cardServerStopped(props.server.why) : null));
 const stopped = computed(() => (stoppedKey.value ? { manual: t("card.server.stopped.manual"), expired: t("card.server.stopped.expired"), verdict: t("card.server.stopped.verdict"), archive: t("card.server.stopped.archive"), stop: t("card.server.stopped.stop"), lost: t("card.server.stopped.lost") }[stoppedKey.value] ?? "" : ""));

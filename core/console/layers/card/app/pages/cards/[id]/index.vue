@@ -59,6 +59,7 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
         <CardLinksRegion :card="id" :shelf="shelf" :links="links.states.value" :review="feedback.review.value" :who="reviewer" @merged="links.read()" @buffer="feedback.add" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" />
       </template>
       <template #walkthrough="{ type, n }"><CardWalkthroughRegion :card="id" :type="type" :n="n" /></template>
+      <template #server="{ type, label, quote }"><CardServerRegion :card="id" :type="type" :label="label" @quote="quote" /></template>
       <template #bar-end>
         <UButton
           v-if="data.card.board" size="xs" color="neutral" variant="ghost" icon="i-lucide-message-square-text" :label="feedback.count.value ? t('card.bar.reviewCount', { n: feedback.count.value }) : t('card.bar.review')" :title="t('card.bar.reviewTitle')"

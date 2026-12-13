@@ -109,7 +109,7 @@ watch(() => props.detail.card.id, close);
       </CardArtifactBar>
       <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">
         <template v-if="shelf">
-          <header v-if="!['file', 'prototype', 'captures'].includes(shelf.form)" class="card-panel__head">
+          <header v-if="!['file', 'prototype', 'captures', 'server'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
             <small>{{ shelf.form === "link" ? linksHead : `${t("card.dash.versions", { n: shelf.versions.length })} · ${t("card.versions.files", { n: shelf.count })}` }}<template v-if="shelf.open"> · {{ t("card.questions.open", { n: shelf.open }) }}</template></small>
             <UButton
@@ -132,7 +132,9 @@ watch(() => props.detail.card.id, close);
             </template>
             <slot v-if="cardIsWalkthrough(shelf)" name="walkthrough" :type="shelf.type" :n="shelf.versions.at(-1)!.n" />
             <slot v-else-if="shelf.form === 'link' && $slots.links" name="links" :shelf="shelf" />
-            <CardVersions v-else v-model:view="view" :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="reading.texts" :sources="reading.sources" :links="links" :shown="shown" :fresh="fresh" :review="review" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)" />
+            <CardVersions v-else v-model:view="view" :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="reading.texts" :sources="reading.sources" :links="links" :shown="shown" :fresh="fresh" :review="review" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)">
+              <template v-if="$slots.server" #server="slot"><slot name="server" :type="shelf.type" :label="shelf.label" :quote="slot.quote" /></template>
+            </CardVersions>
           </template>
         </template>
         <CardTalk

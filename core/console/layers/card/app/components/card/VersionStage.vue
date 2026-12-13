@@ -20,6 +20,8 @@ const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArti
 const viewing = ref<number | undefined>(undefined);   // the image shown in the viewer (none: the viewer is closed)
 const images = computed<CardArtifact[]>(() => props.version.deposits.filter(cardArtifactIsImage));
 const decision = computed(() => props.version.decision);
+/** What the server's region quotes (a failure's log) goes to the card's buffer as a comment on the whole of the version's deposit. */
+const quote = (text: string) => emit("buffer", { artifact: props.version.deposits[0]!.id, text, type: props.shelf.type, version: props.version.n });
 </script>
 
 <template>
@@ -36,6 +38,7 @@ const decision = computed(() => props.version.decision);
         </figure>
       </template>
     </BaseViewer>
+    <slot v-else-if="shelf.form === 'server'" name="server" :quote="quote" />
     <div v-else class="card-version__files">
       <template v-for="d in version.deposits" :key="d.id">
         <figure v-if="d.pruned" class="card-file" data-pruned data-test="card-file-pruned">

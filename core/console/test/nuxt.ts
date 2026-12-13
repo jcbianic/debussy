@@ -63,16 +63,19 @@ export const nuxt = {
   reloads: 0,
   /** What `useRuntimeConfig().app` says: the build this page was loaded from. */
   buildId: "build-1",
+  url: "http://127.0.0.1:3000/",
 };
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0; nuxt.reloads = 0; nuxt.buildId = "build-1";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0; nuxt.reloads = 0; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
 export const useToast = () => ({ add: (t: (typeof nuxt.toasts)[number]) => { nuxt.toasts.push(t); } });
 export const useRoute = () => nuxt.route;
+/** The address the console was reached at: its host is what a server's address swaps (ADR 0097 D5). A test sets `nuxt.url`. */
+export const useRequestURL = () => new URL(nuxt.url);
 export const useRouter = () => ({ replace: async (to: { query: Record<string, string | string[]> }) => { nuxt.route.query = to.query; } });
 export function useState<T>(key: string, init: () => T): Ref<T> {
   if (!nuxt.states.has(key)) nuxt.states.set(key, ref(init()) as Ref<unknown>);

@@ -1245,7 +1245,7 @@
       "progress": "Time to answer",
       "why": {
         "exit": "exit {code}",
-        "timeout": "no answer in {within} s",
+        "timeout": "no answer on 127.0.0.1:{port} in {within} s",
         "exposed": "listening beyond the loopback"
       },
       "stopped": {

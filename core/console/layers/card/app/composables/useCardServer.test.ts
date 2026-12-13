@@ -11,7 +11,7 @@ const reads = () => gateway.to("GET /api/cards/1/servers/app").length;
 test("while it starts the read repeats every 2 s, and when it is off nothing is read again", async () => {
   let state = "starting";
   gateway.on("GET /api/cards/1/servers/app", () => server(state));
-  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app"));
   await settle();
   assert.equal(result.server.value?.state, "starting");
   const first = reads();
@@ -29,7 +29,7 @@ test("while it starts the read repeats every 2 s, and when it is off nothing is 
 
 test("while it runs the read is every 15 s", async () => {
   gateway.on("GET /api/cards/1/servers/app", () => server("up"));
-  const { unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  const { unmount } = await mountComposable(() => useCardServer(() => "1", () => "app"));
   await settle();
   const first = reads();
   await tick(14_000);
@@ -39,12 +39,14 @@ test("while it runs the read is every 15 s", async () => {
   await unmount();
 });
 
-test("a page that is no server's reads nothing", async () => {
-  gateway.on("GET /api/cards/1/servers/app", () => server("off"));
-  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => false));
+test("the address is the other host's, empty without a port", async () => {
+  gateway.on("GET /api/cards/1/servers/app", () => server("off", { port: 0, path: "/panier" }));
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app"));
   await settle();
-  assert.equal(reads(), 0);
-  assert.equal(result.server.value, null);
+  assert.equal(result.url.value, "");
+  gateway.on("POST /api/cards/1/servers/app", () => server("up", { port: 5173, path: "/panier" }));
+  await result.start();
+  assert.equal(result.url.value, "http://localhost:5173/panier");
   await unmount();
 });
 
@@ -52,7 +54,7 @@ test("start and stop send the Director's act, show the answer at once, and a ref
   gateway.on("GET /api/cards/1/servers/app", () => server("off"));
   gateway.on("POST /api/cards/1/servers/app", () => server("starting"));
   gateway.on("DELETE /api/cards/1/servers/app", () => server("off", { why: "manual" }));
-  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app"));
   await settle();
   assert.equal(await result.start(), true);
   assert.equal(result.server.value?.state, "starting");
@@ -73,7 +75,7 @@ test("a launch refused at the ceiling reads the servers that live, and ■ stops
   gateway.on("POST /api/cards/1/servers/app", () => { throw refusedFull(); });
   gateway.on("GET /api/cards/servers", () => ({ servers: lives }));
   gateway.on("DELETE /api/cards/171/servers/app", () => { lives = lives.filter((s) => s.card !== 171); return server("off", { why: "manual" }); });
-  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app"));
   await settle();
   assert.equal(result.full.value.length, 0);
   assert.equal(await result.start(), false);
@@ -89,7 +91,7 @@ test("another refusal does not read the servers, and a launch that goes through 
   gateway.on("GET /api/cards/1/servers/app", () => server("off"));
   gateway.on("GET /api/cards/servers", () => ({ servers: [live(171, "app")] }));
   gateway.on("POST /api/cards/1/servers/app", () => { throw gateway.failure(409, "pas déposé"); });
-  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app", () => true));
+  const { result, unmount } = await mountComposable(() => useCardServer(() => "1", () => "app"));
   await settle();
   await result.start();
   assert.equal(gateway.to("GET /api/cards/servers").length, 0);

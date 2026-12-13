@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
-import { ADVICE, AWAITED, CAPTURES, DAG, DEMO, GROUPS, WAITING, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, AWAITED, CAPTURES, DAG, DEMO, GROUPS, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
@@ -867,4 +867,15 @@ test("459 css: the artifact page's rail rests on the page's foot padding, so the
 test("459 css: from 700 px tall the artifact page is the window's height and its panel scrolls inside, so the document never scrolls", () => {
   const artifact = readFileSync(new URL("../../../../../app/assets/css/components/card-artifact.css", import.meta.url), "utf8");
   assert.match(artifact, /@media \(min-height: 700px\) \{ \.page:has\(\.card-artifact\) \{ height: calc\(100dvh - var\(--sk-bar-h\)\); \} \.page__main > \.card-artifact \{ overflow-y: auto; \} \}/);
+});
+
+test("500:C1 the tab of a server draws the page's slot with its type and label, under the row of versions, without a head that counts files", async () => {
+  const withServer = detail({ groups: [{ label: "Livraison", types: [SERVER] }] });
+  const seen: unknown[] = [];
+  const { find } = await mount(Dashboard, props({ detail: withServer, tab: "app" }), { server: ((p: unknown) => { seen.push(p); return h("p", { "data-test": "srv" }, "le serveur"); }) as never });
+  assert.equal(find("[data-test=card-panel] [data-test=srv]")!.textContent, "le serveur");
+  assert.deepEqual([(seen[0] as { type: string }).type, (seen[0] as { label: string }).label], ["app", "L'application"]);
+  assert.ok(find("[data-test=card-panel] .card-panel__head") === null);
+  assert.ok(find("[data-test=card-panel] a.card-link") === null);
+  assert.ok(find("[data-test=card-version-open-1]") !== null, "« Ouvrir en pleine page » stays");
 });
