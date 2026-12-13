@@ -52,3 +52,20 @@ test("without its numbers a unit keeps its anchor, its span, its tints and its n
   assert.equal(find(".source__inset")!.textContent, "fil");
   unmount();
 });
+
+test("488:C2 a numbered unit draws no Supprimer in its cell, whatever `strikes` says, and a bullet's group keeps its ⌫", async () => {
+  const line = await mount(TextUnit, { unit: { from: 3, to: 3 }, margin: true, strikes: "can" }, { default: () => h("code", "x") });
+  assert.equal(line.find("[data-test=source-strike]"), null);
+  line.unmount();
+  const item = await mount(TextUnit, { unit: { from: 3, to: 3 }, margin: true, numbered: false, item: true, strikes: "set" }, { default: () => h("p", "x") });
+  assert.equal(item.find(".source__judge [data-test=source-strike]")!.getAttribute("aria-pressed"), "true");
+  item.unmount();
+});
+
+test("488:C5 the tag of a waiting passage sits in the line's cell, right after its content", async () => {
+  const waiting = { lit: false, pulse: false, tags: [{ index: 0, n: 1, kind: "comment" }] };
+  const { find } = await mount(TextUnit, { unit: { from: 3, to: 3 }, margin: true, waiting }, { default: () => h("code", "x") });
+  const tag = find(".source__cell > [data-test=source-tag]")!;
+  assert.ok(tag);
+  assert.equal(tag.previousElementSibling!.tagName, "CODE");
+});

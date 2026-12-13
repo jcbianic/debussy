@@ -161,8 +161,8 @@
 .source__table--md .source__row { display: block; }
 .source__row { display: grid; grid-template-columns: var(--sk-source-gutter) minmax(0, 1fr); align-items: baseline; }   /* the number on the first line of its unit, whatever its size */
 .source__cell { min-width: 0; }
-.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; }   /* after the shorthand, which resets them: the code inherits it */
-.source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; }
+.source__table--lines .source__cell { font: 12px/20px var(--sk-font-mono); font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; white-space: pre; display: flex; align-items: baseline; }   /* after the shorthand, which resets them: the code inherits it */
+.source__table--lines .source__cell code { display: block; padding: 0 12px 0 22px; font: inherit; flex: none; }
 /* The Formatted view is one page: row, cell and unit are `display: block` with no padding, so that the blocks' margins merge through them as they do in the document. */
 .source__table--md > .source__row:first-child .md > :first-child { margin-top: 0; }
 .source__table--md > .source__row:last-child .md > :last-child { margin-bottom: 0; }
@@ -314,15 +314,9 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 ::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-bad) 70%, transparent); text-underline-offset: .28em; }
 ::highlight(card-strike) { background-color: color-mix(in oklab, var(--sk-strike) 24%, transparent); text-decoration: line-through; text-decoration-color: var(--sk-strike); }
 
-/* A deletion proposed (a flag of the buffer, sent as a comment): the passage is struck through, magenta; the button of a line shows on hover like the « + ». */
+/* A deletion proposed (a flag of the buffer, sent as a comment): the passage is struck through, magenta; the « + » of the gutter is the only thing that shows on hover. */
 .source__table--lines .source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
 .source__row[data-strike]:not([data-words]) .source__cell > :is(code, .md) { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
-.source__strike { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 8px; padding: 0; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-raised); color: var(--sk-ink3); vertical-align: middle; cursor: pointer; opacity: 0; user-select: none; }
-.source__row:is(:hover, :focus-within) .source__strike, .source__strike:focus-visible, .source__strike[aria-pressed="true"] { opacity: 1; }
-.source__strike[aria-pressed="true"] { border-color: var(--sk-strike); color: var(--sk-strike); }
-.source__strike:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
-@media (hover: none) { .source__strike { opacity: .55; } }
-
 /* The Formatted view's annotation (card 462 T2): a passage annotated carries a rule in the sheet's left margin, its colour the state's, and no tint on the block
    (only `data-range`, the selection's, keeps one). The rule is a shadow of the row, in the margin (a shadow takes no room: the row's box, its
    width and its text never move when a mark comes or goes); a first shadow in the sheet's colour leaves the gap between the rule and the text, and the row stays
