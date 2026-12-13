@@ -912,3 +912,67 @@ test("507:C3 clips: a mark waits and goes on to the next config, and « Tout vu 
   assert.equal(emitted.buffer?.length, 2);
   assert.deepEqual(emitted.buffer!.map((a) => (a[0] as { mark: string }).mark), ["conform", "adjust"]);
 });
+
+/** Gives the clips on screen a length and a stub player, as a browser would once their metadata is read. */
+const playable = (els: Element[], durations: number[]) => {
+  const log: string[] = [];
+  els.forEach((el, i) => {
+    const v = el as HTMLVideoElement;
+    Object.defineProperties(v, { duration: { value: durations[i], configurable: true }, paused: { value: true, writable: true, configurable: true }, currentTime: { value: 0, writable: true, configurable: true } });
+    v.play = () => { log.push(`play${i}`); return Promise.resolve(); };
+    v.pause = () => { log.push(`pause${i}`); };
+    v.dispatchEvent(new Event("loadedmetadata"));
+  });
+  return log;
+};
+const clipsAtCommits = () => {
+  const s = structuredClone(CAPTURES_AT_COMMITS) as CardShelf;
+  for (const v of s.versions) for (const p of v.proofs) for (const x of [p.before, p.after]) if (x) x.name = x.name.replace(/\.png$/, ".webm");
+  return s;
+};
+
+test("507:C2 clips: one bar for both sides, no native controls, and its button plays them together", async () => {
+  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  assert.equal(findAll("[data-test=card-clip-bar]").length, 1);
+  assert.equal(findAll("[data-test=card-shots] video[controls]").length, 0);
+  assert.match(find("[data-test=card-clip-bar]")!.textContent!, /Lecture liée des deux côtés/);
+  const log = playable(findAll("[data-test=card-shots] video"), [20, 10]);
+  click(find("[data-test=card-clip-toggle]"));
+  await Promise.resolve();
+  assert.deepEqual(log, ["play0", "play1"]);
+});
+
+test("507:C2 clips: the bar is there between commits too, and not on images", async () => {
+  const { find, findAll } = await mount(Captures, { shelf: clipsAtCommits(), card: 16 });
+  click(button(findAll, "Entre commits"));
+  await Promise.resolve();
+  assert.equal(findAll("[data-test=card-shots] video").length, 2);
+  assert.equal(findAll("[data-test=card-clip-bar]").length, 1);
+  const images = await mount(Captures, { shelf: CAPTURES, card: 16 });
+  assert.equal(images.find("[data-test=card-clip-bar]"), null);
+  assert.ok(find("[data-test=card-note]"));
+});
+
+test("507:C3 clips: the note starts from the instant shown, and a seed alone is no text", async () => {
+  const { find, findAll, emitted } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const videos = findAll("[data-test=card-shots] video");
+  playable(videos, [20, 10]);
+  (videos[0] as HTMLVideoElement).currentTime = 12;
+  videos[0]!.dispatchEvent(new Event("timeupdate"));
+  await Promise.resolve();
+  assert.match((find("[data-test=card-note]") as HTMLTextAreaElement).value, /^à 0:12 : $/i);
+  assert.equal((find("[data-test=card-buffer-add]") as HTMLButtonElement).disabled, true, "the seed alone is not a text");
+  click(find("[data-test=card-mark-conform]"));
+  await Promise.resolve();
+  assert.equal((emitted.buffer![0]![0] as { text: string }).text, "", "a mark alone goes without the seed");
+});
+
+test("507:C3 clips: writing pauses the playback", async () => {
+  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const log = playable(findAll("[data-test=card-shots] video"), [20, 10]);
+  click(find("[data-test=card-clip-toggle]"));
+  await Promise.resolve();
+  log.length = 0;
+  await type(find("[data-test=card-note]"), "Le fond saute");
+  assert.deepEqual(log, ["pause0", "pause1"]);
+});
