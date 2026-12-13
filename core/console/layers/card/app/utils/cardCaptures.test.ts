@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardShotPath, cardShotAt } from "./cardCaptures.ts";
+import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardShotPath, cardShotAt, cardCaptureOffer } from "./cardCaptures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -110,4 +110,18 @@ test("309:C2 a step of the walk has an address that names its version, key and c
   assert.deepEqual(cardShotAt(path.slice(path.indexOf("#"))), { version: 2, key: "la carte", config: "device=mobile,theme=dark" });
   assert.deepEqual(cardShotAt("#shot=1:home:"), { version: 1, key: "home", config: "" });
   for (const bad of ["", "#L12", "#shot=x:home:", "#shot=1:home", "#shot=1:%E0%A4%A:", "#shot=1:home:%E0"]) assert.equal(cardShotAt(bad), null);
+});
+
+test("507:C3 a clip offers neither the curtain nor a zone, a missing side says so, two images (a GIF among them) offer all", () => {
+  const f = (name: string) => ({ name }) as never;
+  const offer = (before: string | null, after: string | null) => {
+    const shots = [before, after].map((n) => (n ? f(n) : null));
+    return cardCaptureOffer({ before: shots[0], after: shots[1] } as never, shots.map((shot) => ({ shot })));
+  };
+  assert.deepEqual(offer("a-before.webm", "a-after.webm"), { clip: true, sweepWhy: "clip", zones: false });
+  assert.deepEqual(offer("a.png", "a.MP4"), { clip: true, sweepWhy: "clip", zones: false }, "one clip among the sides is enough");
+  assert.deepEqual(offer(null, "a.webm"), { clip: true, sweepWhy: "clip", zones: false });
+  assert.deepEqual(offer(null, "a.png"), { clip: false, sweepWhy: "missing", zones: true });
+  assert.deepEqual(offer("a.gif", "b.png"), { clip: false, sweepWhy: "", zones: true });
+  assert.deepEqual(offer(null, null), { clip: false, sweepWhy: "missing", zones: false });
 });

@@ -3,7 +3,7 @@
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { CardProof, CardMark } from "./cards.ts";
 import type { CardFeedbackItem } from "./cardFeedback.ts";
-import { cardTabPath } from "./cards.ts";
+import { cardTabPath, cardArtifactIsVideo } from "./cards.ts";
 
 /** A key of a proof plan, with the configs the plan asks it in (each a proof, with its two sides). */
 export type CardCaptureKey = { key: string; label: string; expect: string; proofs: readonly CardProof[] };
@@ -123,4 +123,12 @@ export function cardShotAt(hash: string): { version: number; key: string; config
   } catch {
     return null;   // a hash edited by hand or cut short: it names no step
   }
+}
+
+/** What a proof's panes offer (card 507): `clip` when a side or a pane is a video (told by its name, as the player is); the curtain only with two
+ *  images (`sweepWhy` says why not: a side `missing`, or a `clip`); a zone only on an image, never over a clip. */
+export type CardCaptureOffer = { clip: boolean; sweepWhy: "" | "missing" | "clip"; zones: boolean };
+export function cardCaptureOffer(proof: Pick<CardProof, "before" | "after"> | undefined, panes: readonly { shot?: { name: string } | null }[]): CardCaptureOffer {
+  const clip = [proof?.before, proof?.after, ...panes.map((p) => p.shot)].some((s) => !!s && cardArtifactIsVideo(s));
+  return { clip, sweepWhy: clip ? "clip" : proof?.before && proof?.after ? "" : "missing", zones: !clip && panes.some((p) => !!p.shot) };
 }
