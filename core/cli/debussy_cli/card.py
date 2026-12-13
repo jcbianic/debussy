@@ -631,6 +631,7 @@ def timeline(id: Id = "", as_json: Json = False) -> None:
 
     def text(t: Timeline) -> str:
         head = f"card {t.card}  {'live' if t.live else 'ended'}  {duration(t.total_s)}  {split_text(t.split)}  ${t.cost_usd:.2f}"
+        head += f"  after its end {duration(t.after_s)}" if t.after_s else ""
         lines = [head + (f"  awaiting the Director for {duration(t.waiting_s)}" if t.waiting_s else "")]
         if t.friction:
             lines.append("friction: " + ", ".join(f"{f.kind} {f.count}" for f in t.friction))
