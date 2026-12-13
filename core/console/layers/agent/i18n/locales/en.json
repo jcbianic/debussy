@@ -279,7 +279,6 @@
       "persona": "Persona",
       "permissions": "Permissions",
       "posts": "Posts",
-      "faceOf": "{name}'s face",
       "noPersona": "No persona: the agent does not introduce itself.",
       "department": "Department",
       "declaredBy": "Declared by",
