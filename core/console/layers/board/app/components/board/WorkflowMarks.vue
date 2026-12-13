@@ -46,7 +46,7 @@ onMounted(() => { for (const href of [props.director.face, ...shown.value.map((p
     <rect v-if="!compact" :width="v.w" height="20" rx="10" />
     <circle cx="10" cy="10" r="10" />
     <image v-if="drawn(director.face)" :href="director.face!" x="1.75" y="1.75" width="16.5" height="16.5" clip-path="url(#board-flow-face)" @error="failed.add(director.face!)" />
-    <text v-else x="10" y="14" text-anchor="middle" class="board-flow__initial">{{ director.name.charAt(0).toUpperCase() }}</text>
+    <text v-else x="10" y="14" text-anchor="middle" class="board-flow__initial">{{ initialOf(director.name) }}</text>
     <text v-if="!compact" x="25" y="14">{{ v.text }}</text>
   </g>
   <g v-for="p in pieces" :key="p.i" class="gate" :data-k="p.kind" :data-test="`board-flow-piece-${state.id}-${p.i}`" :transform="`translate(${p.x},0)`">
@@ -58,7 +58,7 @@ onMounted(() => { for (const href of [props.director.face, ...shown.value.map((p
     <title>{{ p.kind === "post" ? t("board.flow.face.post", { name: name(p.agent) }) : t("board.flow.face.recruit", { name: name(p.agent) }) }}</title>
     <circle r="13" class="fx__ground" />
     <image v-if="drawn(voice(p.agent).face)" :href="voice(p.agent).face!" x="-11" y="-11" width="22" height="22" clip-path="url(#board-flow-face)" @error="failed.add(voice(p.agent).face!)" />
-    <text v-else y="4" text-anchor="middle" class="board-flow__initial">{{ name(p.agent).charAt(0).toUpperCase() }}</text>
+    <text v-else y="4" text-anchor="middle" class="board-flow__initial">{{ initialOf(name(p.agent)) }}</text>
     <circle r="11" class="fx__ring" />
     <g v-if="p.kind === 'post'" class="fx__badge" transform="translate(-11,-9)"><circle r="7.5" /><path transform="translate(-5,-5) scale(.42)" vector-effect="non-scaling-stroke" :d="iconParts('flag')[0]!.attrs.d" /></g>
   </g>

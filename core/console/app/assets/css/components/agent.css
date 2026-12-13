@@ -88,8 +88,8 @@
 .agent-dbar:not(:disabled):hover .agent-dfill { filter: brightness(1.12) saturate(1.1); }
 .agent-dbar:not(:disabled):hover .agent-dnum { text-decoration: underline; text-underline-offset: 3px; }
 .agent-drow > .agent-dname { grid-area: n; justify-content: center; gap: 6px; border-inline: 1px solid var(--sk-line2); border-radius: 0; color: var(--sk-ink); font-size: 13px; font-weight: 500; }
-.agent-dname > span:not(.agent-dface) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-dname:hover > span:not(.agent-dface, .role) { text-decoration: underline; text-underline-offset: 3px; }
+.agent-dname > span:not(.persona__face) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-dname:hover > span:not(.persona__face, .role) { text-decoration: underline; text-underline-offset: 3px; }
 .agent-dname .role { flex: 0 1 auto; max-width: 16ch; font-weight: 400; }
 /* the choice: the picked line stands out, the others fade, and a picked way fades the other */
 .agent-dsum[data-picked] .agent-drow:not([data-selected]) { opacity: 0.38; }

@@ -6212,7 +6212,7 @@ test("510:C5 a face that does not load is never a broken image: cold, the agent'
   try {
     await page.goto(`${BASE}/agents/ondine`);
     await hydrated();
-    await page.locator("[data-test=agent-initial]").waitFor();
+    await page.locator(".agent-persona .persona__initial[data-test=agent-face]").waitFor();
     assert.equal(await page.locator("img[src*='/face']").count(), 0, "no image tag left on the agent's page: header, rail");
     assert.equal((await page.locator(".agent-head > .persona__initial").innerText()).trim(), "O");
     const equipe = await boardNamed("Visages", () => `[board]\nname = "Visages"\nsteward = "ondine"\n`);
