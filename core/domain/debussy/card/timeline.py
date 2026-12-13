@@ -31,7 +31,7 @@ No I/O, no clock: the end is given."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -150,15 +150,18 @@ def timeline(
     jobs: Sequence[Job] = (),
     end: str,
     live: bool,
-    lead_end: str | None = "",
+    outcome: Callable[[str], str] = lambda _: "",
 ) -> Timeline:
     """The card's timeline: `entries` its journal, in order (its first line opens it); `runs` those of its sessions; `awaited` the
     decisions only the Director takes that the card awaits after each line (as many as `entries`); `jobs` those its sessions asked of the
     queue, live or ended (each a row, in the phase it was asked in; the split does not read them); `end` now, or when it was archived.
-    `lead_end`: where the delay stops (`lead`, the same five parts from the birth to there): the success of a card that succeeded, `end`
-    (the default, empty) for one under way, none for one that failed, which has no delay."""
+    `outcome`: how the card's board says a state ends (`success`, `failure`, empty for one under way; none by default). The delay
+    (`lead`, the same five parts from the birth to the card's entry into the end it rests in, `ended_at`) stops there, `end` for a card
+    under way; none for one that failed, which has no delay."""
     start = entries[0].at if entries else end
     t0, t1 = _s(start), max(_s(start), _s(end))
+    ended = ended_at(entries, outcome)
+    failed = bool(entries) and outcome(_last_state(entries)) == "failure"
     spent = waits(entries, awaited, end, live)
     waited = _union([*((_s(w.start), _s(w.end)) for w in spent), *_pauses(entries, end)])
     blocked = {
@@ -224,7 +227,7 @@ def timeline(
         end=_iso(t1),
         live=live,
         split=split(t0, t1),
-        lead=None if lead_end is None else split(t0, min(t1, max(t0, _s(lead_end))) if lead_end else t1),
+        lead=None if failed else split(t0, min(t1, max(t0, _s(ended))) if ended else t1),
         cost=round(sum(r.cost or 0.0 for r in runs), 6),
         phases=phases,
         waiting=next((w.seconds for w in spent if w.open), 0),
@@ -233,6 +236,21 @@ def timeline(
         sessions=len({r.session for r in runs}),
         interventions=interventions(entries),
     )
+
+
+def ended_at(entries: Sequence[Entry], outcome: Callable[[str], str]) -> str:
+    """When the card entered the end it rests in: the first `state` line of the last unbroken run of end states (`outcome(state)` not
+    empty); empty when its last state is not an end. Reads the `state` lines alone: the whole journal or those lines only."""
+    since = ""
+    for e in entries:
+        if e.kind != "state":
+            continue
+        since = (since or e.at) if outcome(e.text) else ""
+    return since
+
+
+def _last_state(entries: Sequence[Entry]) -> str:
+    return next((e.text for e in reversed(entries) if e.kind == "state"), "")
 
 
 # --------------------------------------------------------------------------------------------------------------- internals

@@ -3,7 +3,7 @@
 
 from conftest import seen_of
 from debussy.card import Change, Decide, Job, NewCard
-from debussy.card.timeline import Run, Split, timeline
+from debussy.card.timeline import Run, Split, ended_at, timeline
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import instant
@@ -430,8 +430,39 @@ def test_a_cards_lead_parts_add_up_to_its_lead(world):
     assert sum(getattr(t.lead, k) for k in ("work_s", "job_run_s", "job_queued_s", "wait_s", "system_s")) == t.lead.total_s
 
 
-def test_the_rule_cuts_the_lead_at_the_instant_it_is_given():
-    t = timeline(FRAMED, RUNS, AWAITED, end=at("11:00"), live=True, lead_end=at("10:42"))
-    assert t.lead is not None and t.lead.total == 2520 and t.lead.wait == 1800  # 10:10 to 10:40 awaited
+def test_the_rule_cuts_the_lead_where_the_card_entered_the_end_it_rests_in():
+    ended = {"done": "success", "shipped": "success", "dropped": "failure"}
+    outcome = lambda state: ended.get(state, "")  # noqa: E731
+    journal = [*FRAMED[:5], line(7, "10:42", "state", "done"), line(8, "10:55", "state", "shipped")]
+    awaited = [*AWAITED[:5], (), ()]
+    t = timeline(journal, RUNS, awaited, end=at("11:00"), live=True, outcome=outcome)
+    assert t.lead is not None and t.lead.total == 2520 and t.lead.wait == 1800  # 10:00 to 10:42, the entry into `done`
     assert t.split.total == 3600
-    assert timeline(FRAMED, RUNS, AWAITED, end=at("11:00"), live=True, lead_end=None).lead is None
+    failed = [*FRAMED[:5], line(7, "10:42", "state", "dropped")]
+    assert timeline(failed, RUNS, AWAITED[:5] + [()], end=at("11:00"), live=True, outcome=outcome).lead is None
+
+
+def _ends(*states):
+    return [line(i, f"10:{i:02d}", "state", s) for i, s in enumerate(states, 1)]
+
+
+OUTCOME = {"done": "success", "published": "success", "dropped": "failure"}.get
+
+
+def test_ended_at_is_empty_for_a_card_that_is_not_at_an_end():
+    assert ended_at(_ends("build", "review"), lambda s: OUTCOME(s, "")) == ""
+
+
+def test_ended_at_is_the_entry_into_the_first_of_chained_ends():
+    entries = _ends("build", "done", "published")
+    assert ended_at(entries, lambda s: OUTCOME(s, "")) == entries[1].at
+
+
+def test_ended_at_of_a_reopened_card_is_its_second_entry_into_the_end():
+    entries = _ends("done", "review", "done")
+    assert ended_at(entries, lambda s: OUTCOME(s, "")) == entries[2].at
+
+
+def test_ended_at_of_a_failure_is_its_instant():
+    entries = _ends("build", "dropped")
+    assert ended_at(entries, lambda s: OUTCOME(s, "")) == entries[1].at
