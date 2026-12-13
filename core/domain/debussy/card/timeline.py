@@ -140,7 +140,7 @@ class Timeline:
     runs: int = 0  # the runs of its sessions, and how many sessions they were of
     sessions: int = 0
     interventions: int = 0  # the Director's lines of its journal on its work (`model.interventions`)
-    lead: Split | None = None  # the delay's time: the same measure as `split` (since the total stops at the end, it is a copy of it); it only says "no delay" (None) when the card failed
+    lead: Split | None = None  # the same measure as `split` (the total stops at the end); None says "no delay": the card failed
     after: int = 0  # the seconds from its entry into its end to `end` (post-mortem, clean-up): outside `split`
 
 
