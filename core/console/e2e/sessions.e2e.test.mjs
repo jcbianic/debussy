@@ -3676,7 +3676,7 @@ test("a board's issue group is set on its configuration, not in its file", EACH,
   await page.fill("[data-test=board-group-milestone]", "v5");
   await page.click("[data-test=board-group-set]");
   await page.locator("[data-test=board-group-backlog]", { hasText: "@me" }).waitFor();   // open issues assigned to @me, by default
-  assert.match(await page.locator("[data-test=board-group-backlog]").innerText(), /À cadrer\s+backlog\s+ouvertes\s+@me\s+v5/);
+  assert.match(await page.locator("[data-test=board-group-backlog]").innerText(), /À cadrer\s+backlog\s+issues\s+aucun\s+ouvertes\s+@me\s+v5 · tout/);   // its kind, its project (none), then its criteria
   assert.ok(!readFileSync(join(instance, "boards", "produit.toml"), "utf8").includes("backlog"));   // this machine's, never committed
 });
 
@@ -8565,7 +8565,7 @@ const RICHE = (watcher) => [
   '[board]\nname = "Riche"\ndescription = "Un board qui dit tout : de quoi mettre la page à l\'épreuve d\'un téléphone."',
   '[[repositories]]\nid = "app"\nrepository = "acme/application-mobile-et-son-long-nom"\nrole = "l\'application mobile, avec une description assez longue pour passer à la ligne"\ndefault = true\n[[repositories]]\nid = "api"\nrepository = "acme/api"',
   '[activity]\nfirst = "failed"\nlate = 60',
-  '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Chantier"\nfrom = ["todo"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["build"]\nend = "success"',
+  '[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "build"\nlabel = "Chantier"\nfrom = ["todo"]\n[[states]]\nid = "done"\nlabel = "Fait"\nfrom = ["todo", "build"]\nend = "success"\nwhen = { children = "ended" }',
   '[[types]]\nid = "carte"\nlabel = "Carte"\n[[types]]\nid = "large"\nlabel = "Grande"',
   `[watch]\nsteward = "${watcher}"\nstalled = "30m"\npool = 3`,
   '[split]\nparent = "large"',
@@ -8618,7 +8618,7 @@ test("the table of the states reads at 1280, 900 and 375 px: no word broken lett
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const box = node.parentElement;
           if (box.closest("thead") && getComputedStyle(box.closest("thead")).position === "absolute") continue;   // the phone's labels are said by each cell
-          for (const m of node.textContent.matchAll(/\S+/g)) {
+          for (const m of node.textContent.matchAll(/[^\s-]+-?/g)) {   // a compound (« sous-cartes ») may break after its hyphen: it is its pieces that stay whole
             const range = document.createRange();
             range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
             if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) out.push(m[0]);
