@@ -126,11 +126,11 @@ export function cardShotAt(hash: string): { version: number; key: string; config
 }
 
 /** What a proof's panes offer (card 507): `clip` when a side or a pane is a video (told by its name, as the player is); the curtain only with two
- *  images (`sweepWhy` says why not: a side `missing`, or a `clip`); a zone only on an image, never over a clip. */
-export type CardCaptureOffer = { clip: boolean; sweepWhy: "" | "missing" | "clip"; zones: boolean };
+ *  images (`sweepWhy` says why not: a side `missing`, or a `clip`); never a zone over a clip. */
+export type CardCaptureOffer = { clip: boolean; sweepWhy: "" | "missing" | "clip" };
 export function cardCaptureOffer(proof: Pick<CardProof, "before" | "after"> | undefined, panes: readonly { shot?: { name: string } | null }[]): CardCaptureOffer {
   const clip = [proof?.before, proof?.after, ...panes.map((p) => p.shot)].some((s) => !!s && cardArtifactIsVideo(s));
-  return { clip, sweepWhy: clip ? "clip" : proof?.before && proof?.after ? "" : "missing", zones: !clip && panes.some((p) => !!p.shot) };
+  return { clip, sweepWhy: clip ? "clip" : proof?.before && proof?.after ? "" : "missing" };
 }
 
 /** A clip's note (card 507): while the draft is empty or only the last seed, it follows the instant shown (`next`, « à 0:12 : » or nothing at 0);

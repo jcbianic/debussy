@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -97,13 +97,18 @@ function demoSide() {
   return side;
 }
 
+const recordings = [];   // the folders `demoRecording` made: the raw videos are gone once `demoClip` saved them, the folders go when the run ends
+process.on("exit", () => { for (const d of recordings) rmSync(d, { recursive: true, force: true }); });
+
 /**
  * The options of the browser context of a journey that films (card 507): with `E2E_SHOTS`, they gain `recordVideo` (Playwright records only from the
  * creation of the context, which is why `demoClip` is a second call); without it, they are returned as they are.
  */
 export function demoRecording(options = {}) {
   if (!process.env.E2E_SHOTS) return options;
-  return { ...options, recordVideo: { dir: mkdtempSync(join(tmpdir(), "debussy-recording-")), size: options.viewport ?? { width: 1280, height: 720 } } };
+  const dir = mkdtempSync(join(tmpdir(), "debussy-recording-"));
+  recordings.push(dir);
+  return { ...options, recordVideo: { dir, size: options.viewport ?? { width: 1280, height: 720 } } };
 }
 
 /**

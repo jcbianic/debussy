@@ -295,7 +295,16 @@ def test_a_manifest_that_names_two_clips_is_accepted(w):
 @pytest.mark.proves("507:C4")
 @pytest.mark.parametrize(
     ("name", "data"),
-    [("a.mp4", "du texte"), ("a.mov", MOV), ("a.png", WEBM), ("a.webm", PNG), ("a.webm", MOV), ("a.mp4", PNG)],
+    [
+        ("a.mp4", "du texte"),
+        ("a.mov", MOV),
+        ("a.png", WEBM),
+        ("a.webm", PNG),
+        ("a.webm", MOV),
+        ("a.mp4", PNG),
+        ("a.mov", PNG),
+        ("a.m4v", PNG),
+    ],
 )
 def test_a_capture_whose_bytes_do_not_say_its_name_is_refused_and_the_message_cites_the_six_formats(w, name, data):
     m = w.file("m.toml", manifest((name, "after", "")))

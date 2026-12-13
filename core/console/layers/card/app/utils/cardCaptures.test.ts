@@ -118,12 +118,12 @@ test("507:C3 a clip offers neither the curtain nor a zone, a missing side says s
     const shots = [before, after].map((n) => (n ? f(n) : null));
     return cardCaptureOffer({ before: shots[0], after: shots[1] } as never, shots.map((shot) => ({ shot })));
   };
-  assert.deepEqual(offer("a-before.webm", "a-after.webm"), { clip: true, sweepWhy: "clip", zones: false });
-  assert.deepEqual(offer("a.png", "a.MP4"), { clip: true, sweepWhy: "clip", zones: false }, "one clip among the sides is enough");
-  assert.deepEqual(offer(null, "a.webm"), { clip: true, sweepWhy: "clip", zones: false });
-  assert.deepEqual(offer(null, "a.png"), { clip: false, sweepWhy: "missing", zones: true });
-  assert.deepEqual(offer("a.gif", "b.png"), { clip: false, sweepWhy: "", zones: true });
-  assert.deepEqual(offer(null, null), { clip: false, sweepWhy: "missing", zones: false });
+  assert.deepEqual(offer("a-before.webm", "a-after.webm"), { clip: true, sweepWhy: "clip" });
+  assert.deepEqual(offer("a.png", "a.MP4"), { clip: true, sweepWhy: "clip" }, "one clip among the sides is enough");
+  assert.deepEqual(offer(null, "a.webm"), { clip: true, sweepWhy: "clip" });
+  assert.deepEqual(offer(null, "a.png"), { clip: false, sweepWhy: "missing" });
+  assert.deepEqual(offer("a.gif", "b.png"), { clip: false, sweepWhy: "" });
+  assert.deepEqual(offer(null, null), { clip: false, sweepWhy: "missing" });
 });
 
 test("a clip's note follows the instant shown while it is empty or only the last seed, and a written text is left alone (card 507)", () => {

@@ -43,6 +43,7 @@ from debussy.artifact.model import (
     served,
     tickets,
     video,
+    video_named,
     walkthrough,
 )
 from debussy.artifact.store import ArtifactStore
@@ -368,8 +369,8 @@ def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[
     configured(found, dict(t.axes))
     by = {f.name: f for f in files}
     for n, _ in found:
-        clip = n.lower().endswith((".mp4", ".webm"))  # the name picks the player in the console: it must tell the truth
-        if not (is_video(_head(by[n])) if clip else is_image(_head(by[n]))):
+        clip = video_named(n)  # the name picks the player in the console (`cardArtifactIsVideo`): it must tell the truth
+        if not (is_video(_head(by[n])) and n.lower().endswith((".mp4", ".webm")) if clip else is_image(_head(by[n]))):
             raise invalid(
                 "IMAGE",
                 f"{n} n'est ni une image (PNG, JPEG, GIF, WebP) ni une vidéo (MP4, WebM) : ses octets ne disent pas ce que son nom dit",

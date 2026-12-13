@@ -2,7 +2,8 @@
 // A shorter clip stops on its last frame (`ended` says at what time) while the other goes on; a clip that drifts more than DRIFT from the one that leads is set right.
 const DRIFT = 0.3;
 
-export function cardClips(elements: () => HTMLVideoElement[]) {
+/** `key` changes when the panes show other clips: a pane keeps its `<video>` and only its `src` changes, which loads again and pauses it. */
+export function cardClips(elements: () => HTMLVideoElement[], key: () => unknown = () => null) {
   const playing = ref(false);
   const at = ref(0);
   const length = ref(0);
@@ -13,7 +14,7 @@ export function cardClips(elements: () => HTMLVideoElement[]) {
   const lead = () => els.reduce<HTMLVideoElement | undefined>((best, e) => (Number.isFinite(e.duration) && (!best || e.duration > best.duration) ? e : best), undefined);
   const measure = () => {
     length.value = lead()?.duration ?? 0;
-    ended.value = els.map((e) => ended.value[els.indexOf(e)] ?? null);
+    ended.value = els.map((e, i) => ended.value[i] ?? null);
   };
   const play = (e: HTMLVideoElement) => { try { void Promise.resolve(e.play()).catch(() => {}); } catch { /* a refused play is not an error */ } };
 
@@ -53,8 +54,10 @@ export function cardClips(elements: () => HTMLVideoElement[]) {
     }
   }
 
-  watch(elements, (next) => {
-    if (next.length === els.length && next.every((e, i) => e === els[i])) return;
+  let shown: unknown;
+  watch(() => [elements(), key()] as const, ([next, now]) => {
+    if (now === shown && next.length === els.length && next.every((e, i) => e === els[i])) return;
+    shown = now;
     for (const e of els) e.pause();
     for (const f of off) f();
     off = [];

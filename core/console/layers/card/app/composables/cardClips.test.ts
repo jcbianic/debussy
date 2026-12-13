@@ -87,3 +87,22 @@ test("507:C2 a lone clip is enough, and new panes pause everything at 0", async 
   assert.deepEqual([a.paused, result.playing.value, result.at.value], [true, false, 0]);
   await unmount();
 });
+
+test("507:C2 the same video elements on another src (the next capture) pause everything at 0 and bind the new clip again", async () => {
+  const a = clip(5);
+  const key = shallowRef("one");
+  const list = shallowRef([a]);
+  const { result, unmount } = await mountComposable(() => cardClips(() => list.value as unknown as HTMLVideoElement[], () => key.value));
+  result.toggle();
+  a.finish();
+  assert.deepEqual([result.playing.value, result.at.value], [false, 5]);
+  result.toggle();
+  a.tick(2);
+  key.value = "two";   // the pane keeps its <video>: only its src changes, and the browser pauses it
+  a.paused = true;
+  await settle();
+  assert.deepEqual([result.playing.value, result.at.value, result.ended.value], [false, 0, [null]]);
+  result.toggle();
+  assert.deepEqual([a.paused, result.playing.value], [false, true]);
+  await unmount();
+});
