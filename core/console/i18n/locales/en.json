@@ -352,7 +352,9 @@
       "more": "+{n}",
       "moreTitle": "Also at work: {names}",
       "depositOpen": "Open {label}, {n} file | Open {label}, {n} files",
-      "depositNone": "{label}: nothing deposited",
+      "askOpen": "Open {label}: {mark}",
+      "askTitle": "{label}: {mark}",
+      "depositAsk": "Open {label}, {n} file: {mark} | Open {label}, {n} files: {mark}",
       "outsideTeam": "Open {name}'s session (outside the team)",
       "seeQuota": "see the quota"
     },

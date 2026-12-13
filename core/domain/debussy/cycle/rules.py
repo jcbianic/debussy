@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
+from typing import Literal
 
 from debussy.cycle import judge
 from debussy.cycle import model as d
@@ -277,6 +278,17 @@ class CycleRules:
     def ask_steps(self, facts: d.Facts) -> list[StepView]:
         """The steps a demand may aim at for the card (`judge.Cycle.ask_steps`), with their labels."""
         return [StepView(state=s.id, label=s.label, demandable=list(s.demandable)) for s in self._cycle.ask_steps(facts)]
+
+    def pending(self, facts: d.Facts) -> dict[str, Literal["required", "optional"]]:
+        """The artifact types demanded for the card and not served yet, whose step is still ahead of it (`judge.Cycle.ask_steps`): a
+        required one before the card enters its step, an optional one never served would else show for ever. A type demanded for
+        several steps is required if any demand makes it so."""
+        ahead = {s.id for s in self._cycle.ask_steps(facts)}
+        found: dict[str, Literal["required", "optional"]] = {}
+        for w in self._cycle.demands(facts):
+            if w.state in ahead and not w.deposited and (w.required or w.type not in found):
+                found[w.type] = "required" if w.required else "optional"
+        return found
 
     def demands(self, facts: d.Facts) -> list[DemandedView]:
         """The artifacts demanded for the card, state by state, with whether each is required, deposited, missing (`judge.Cycle.demands`)."""

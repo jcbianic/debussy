@@ -352,7 +352,9 @@
       "more": "+{n}",
       "moreTitle": "Aussi à l'œuvre : {names}",
       "depositOpen": "Ouvrir {label}, {n} fichier | Ouvrir {label}, {n} fichiers",
-      "depositNone": "{label} : aucun dépôt",
+      "askOpen": "Ouvrir {label} : {mark}",
+      "askTitle": "{label} : {mark}",
+      "depositAsk": "Ouvrir {label}, {n} fichier : {mark} | Ouvrir {label}, {n} fichiers : {mark}",
       "outsideTeam": "Ouvrir la session de {name} (hors équipe)",
       "seeQuota": "voir le quota"
     },

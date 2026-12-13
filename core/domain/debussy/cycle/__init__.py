@@ -32,7 +32,7 @@ Its interface is this package:
                                                    # decisions before the state each opens, the place of each type of artifact), built once per type
     rules.sort("doing")                            # a state's `Sort` (`Sort()` when it declares none): the order of its cards, `.key(number, entered, word)`
     rules.writable(facts, "director"); rules.waiting(facts); rules.weighed    # the kinds it may write; the lines that wait
-    rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts)    # a demand, its steps, what was demanded
+    rules.demand(facts, "", ["shots"], ["proto"]); rules.ask_steps(facts); rules.demands(facts); rules.pending(facts)    # a demand, its steps, what was demanded, what is still awaited
     rules.doing(facts, awaited, asked, Works(handler_status="idle", waits=(Wait(...),)), at=stamps, entered=t, now=now)    # what a card is doing
                                                    # now (`Doing`: its activity, since when, late, stalled)
     fold(lines)                                    # what a cycle reads of a journal (any brick's lines): the last deposit of each type,

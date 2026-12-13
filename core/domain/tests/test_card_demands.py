@@ -218,3 +218,45 @@ def test_a_card_says_which_steps_a_demand_may_aim_at(world_):
     states = {s.id: s.demandable for s in world_.boards.get("dem").board.states}
     assert states == {"framing": [], "build": ["framing", "shots", "proto"], "review": ["shots", "proto"], "delivered": []}
     assert world_.cards.get(new(world_, board="")).ask_steps == []  # a card on no board offers none
+
+
+def tile(w, c):
+    """What the card's tile shows of its types (board's reading) and what its page shows: the same."""
+    on = w.cards.reads.on_board("dem")
+    board = next(p for col in on.columns for st in col.states for p in st.cards if str(p.card.id) == c).activity.deposited
+    page = w.cards.get(c).activity.deposited
+    assert board == page
+    return [(x.id, x.count, x.asked) for x in board]
+
+
+def test_a_tile_shows_only_what_is_deposited_and_what_the_director_asked_for_and_is_still_missing(world_, tmp_path):
+    c = new(world_)
+    assert tile(world_, c) == []
+    deposit(world_, c, "framing", tmp_path)
+    assert tile(world_, c) == [("framing", 1, "")]
+    world_.cards.write(c, Ask(required=["proto"]))
+    assert tile(world_, c) == [("framing", 1, ""), ("proto", 0, "required")]  # asked, in the order the type declares
+    deposit(world_, c, "proto", tmp_path)  # after the demand: an ordinary deposit again
+    assert tile(world_, c) == [("framing", 1, ""), ("proto", 1, "")]
+
+
+def test_an_optional_demand_says_so_and_a_deposit_made_before_the_demand_keeps_its_count_and_stays_asked(world_, tmp_path):
+    c = new(world_)
+    world_.cards.write(c, Ask(optional=["proto"]))
+    assert tile(world_, c) == [("proto", 0, "optional")]
+    deposit(world_, c, "framing", tmp_path)
+    deposit(world_, c, "shots", tmp_path)
+    world_.cards.write(c, Ask(required=["shots"]))  # the last demand of a step replaces the one before
+    assert tile(world_, c) == [("framing", 1, ""), ("shots", 1, "required")]
+
+
+def test_an_optional_demand_never_served_is_forgotten_once_the_card_is_past_its_step(world_, tmp_path):
+    c = new(world_)
+    deposit(world_, c, "framing", tmp_path)
+    world_.cards.write(c, Decide(seen=seen_of(world_.cards, c), decision="framing", option="go"))
+    world_.cards.set(c, Change.to_state("build"))
+    deposit(world_, c, "demo", tmp_path)
+    world_.cards.write(c, Ask(optional=["proto"], to="review"))
+    assert ("proto", 0, "optional") in tile(world_, c)
+    world_.cards.set(c, Change.to_state("review"))
+    assert all(t != "proto" for t, _, _ in tile(world_, c))

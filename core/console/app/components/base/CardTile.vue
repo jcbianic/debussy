@@ -2,7 +2,7 @@
 // A card on its board, as the brick computed it (ADR 0022), shared by every page that draws a board's cards (BaseColumns). Unfolded: a
 // band says what it is doing and since when (late, when it has awaited the Director longer than its board allows; stalled, when its handler stopped without a word for longer than its board's watch allows), its title leads to
 // its page, one message says what matters, a fixed skeleton gives its number, its time, what its sessions cost and how many are at
-// work, its type's artifacts say what was deposited, and its foot offers the one useful gesture (decide, relaunch, start or open).
+// work, its type's artifacts say what was deposited (a pill per type the card carries, with its count, or is still asked for: the hand, and no count when nothing is deposited yet), and its foot offers the one useful gesture (decide, relaunch, start or open).
 // Folded: one line. It decides nothing: the activity arrives computed, its words come from utils/tile.ts; the card's page (`to`) and its
 // handler's (`cardHandlerTo`, empty when it has none: it is then not linked) are named by the page, which knows its routes; its faces (`faces`: the handler first, then the other participants, three at most and « +N ») are drawn above the foot, and a click emits the agent (`agent`); the sessions' count shows only when that row is empty; a pill that has a deposit leads to its type's tab (`depositTo`, named by the page); it
 // emits a relaunch, a fold, a decide (« Trancher »: the page opens the verdict where the card is; the title stays the link to its page), and, on a card a steward holds (`kept_by`, the brick's: the tile counts nothing; a task steward's when it is stalled, a badge in the band; a stage steward's when it is handed, a link in the message, a flag once folded), the keeper. A stray (at a state its board does not declare) shows its state, which no column names, and so does a card
@@ -30,6 +30,7 @@ const label = computed(() => tileBand(a.value, props.state, tongue.value, props.
 const message = computed(() => tileMessage(props.placed, props.now, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn }));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
+const deposits = computed(() => a.value.deposited.map((x) => ({ x, ...tileDeposit(x, tongue.value) })));
 const out = computed(() => tileOut(props.placed, tongue.value));
 const job = computed(() => a.value.jobs[0] ?? null);
 const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongue.value) : ""));
@@ -114,12 +115,12 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span v-if="!crowded" class="num" :title="t('shell.tile.sessionsTitle')"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
       </p>
       <p v-if="a.deposited.length" class="cardtile__deposits" data-test="board-card-deposits">
-        <template v-for="x in a.deposited" :key="x.id">
-          <NuxtLink v-if="x.count && depositTo" :to="depositTo(x.id)" class="cardtile__deposit" :aria-label="t('shell.tile.depositOpen', { label: x.label, n: x.count }, x.count)">
-            <UIcon name="i-lucide-paperclip" class="icon-s" />{{ x.label }}{{ x.count > 1 ? ` · ${x.count}` : "" }}
+        <template v-for="d in deposits" :key="d.x.id">
+          <NuxtLink v-if="depositTo" :to="depositTo(d.x.id)" class="cardtile__deposit" :data-asked="d.x.asked || undefined" :title="d.title" :aria-label="d.aria">
+            <UIcon name="i-lucide-paperclip" class="icon-s" />{{ d.x.label }}{{ d.x.count ? ` · ${d.x.count}` : "" }}<UIcon v-if="d.x.asked" name="i-lucide-hand-helping" class="icon-s" />
           </NuxtLink>
-          <span v-else class="cardtile__deposit" :data-none="!x.count || undefined" :role="x.count ? undefined : 'img'" :aria-label="x.count ? undefined : t('shell.tile.depositNone', { label: x.label })">
-            <UIcon name="i-lucide-paperclip" class="icon-s" />{{ x.label }}{{ x.count > 1 ? ` · ${x.count}` : x.count ? "" : " —" }}
+          <span v-else class="cardtile__deposit" :data-asked="d.x.asked || undefined" :title="d.title" :aria-label="d.aria">
+            <UIcon name="i-lucide-paperclip" class="icon-s" />{{ d.x.label }}{{ d.x.count ? ` · ${d.x.count}` : "" }}<UIcon v-if="d.x.asked" name="i-lucide-hand-helping" class="icon-s" />
           </span>
         </template>
       </p>

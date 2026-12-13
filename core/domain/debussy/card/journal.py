@@ -150,7 +150,7 @@ OFF_BOARD = (
     "Hors du board",
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
-WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "reply", "state")
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "demand", "reply", "state")
 PROTOTYPE_ANSWER = "prototype-answer"  # a kind its type declares, which `_interactive` reads like a reply: a board's page must weigh it too
 
 
@@ -1555,6 +1555,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         opened=opened,
         session=handler.name if handler is not None else f"card-{c.id}",
     )
+    pending = cycles.cards.pending(read.facts) if cycles is not None and type is not None and c.archived_at is None else {}
     kept = read.kept if doing.stalled and stop_told(read.told, doing.since) else ""
     return CardActivity(
         word=doing.word,
@@ -1572,7 +1573,11 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         at_work=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in agents_at_work(played, read.agent)],
         participants=[AgentAtWork(agent=a, agent_name=read.agent_names.get(a, a), session=i) for a, i in participants(played, read.agent)],
         cost_usd=round(read.cost, 6),
-        deposited=[DepositCount(id=a.id, label=a.label, count=counts[a.id]) for a in (type.artifacts if type else [])],
+        deposited=[
+            DepositCount(id=a.id, label=a.label, count=counts[a.id], asked=pending.get(a.id, ""))
+            for a in (type.artifacts if type else [])
+            if counts[a.id] or a.id in pending
+        ],
         progress=read.said.text if read.said is not None else "",
         progress_at=read.said.at if read.said is not None else "",
         turn=read.turn,
