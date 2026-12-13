@@ -74,6 +74,8 @@ export default defineNuxtConfig({
       { name: "Big Shoulders", provider: "google", global: true, weights: [600, 700, 800] },
       { name: "Archivo", provider: "google", global: true, weights: [400, 500, 600, 700, 800] },
       { name: "Rubik", provider: "google", global: true, weights: [400, 500, 600, 700] },
+      // The prose a page reads in (`--sk-font-read`): a global token, not a style's to choose, so it is not one of the domain's FONTS.
+      { name: "Source Serif 4", provider: "google", global: true, weights: [400, 600], styles: ["normal", "italic"] },
     ],
   },
   // The tab's title and its favicon are the instance's: the layout sets them (its titleTemplate, the favicon under the same key).

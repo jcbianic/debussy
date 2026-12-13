@@ -50,7 +50,8 @@ def refusal(fn):
 def test_the_fonts_are_the_families_the_console_declares_and_the_bases_its_styles():
     nuxt = (CONSOLE / "nuxt.config.ts").read_text()
     families = nuxt.split("families: [")[1].split("\n    ],")[0]
-    assert set(style.FONTS) == set(re.findall(r'\{ name: "([^"]+)"', families))
+    # the reading face (`--sk-font-read`) is global, the console's own: no style names it
+    assert set(style.FONTS) == set(re.findall(r'\{ name: "([^"]+)"', families)) - {"Source Serif 4"}
     styles = (CONSOLE / "app/utils/appearance.ts").read_text().split("export const STYLES = [")[1].split("] as const")[0]
     assert tuple(re.findall(r'\{ id: "([a-z-]+)"', styles)) == style.BASES
 

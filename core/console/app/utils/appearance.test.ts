@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
+/** The face of the prose a page reads in (`--sk-font-read`): global, a style does not choose it. */
+const READ_FONT = "Source Serif 4";
 const css = (path: string) => readFileSync(new URL(`../assets/css/${path}`, import.meta.url), "utf8");
 
 /** The tokens a block of a CSS file declares, its comments aside. */
@@ -222,17 +224,24 @@ const TEXT = [
   ...["ink", "ink2", "ink3"].flatMap((ink) => ["ground", "surface", "raised"].map((on) => [ink, on])),
   ["ink", "docked"], ["ink2", "docked"], ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
   ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
+  ["ink", "float"], ["ink2", "float"], ["ink3", "float"],   // the sheet of a page to read (`md--page`) is drawn on the float
 ];
 const MARKS = [
   ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
   ...["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"].map((t) => ["tint-on", `tint-${t}`]),
+  ...["warn", "ok", "bad", "strike", "accent"].map((m) => [m, "float"]),   // an annotation's marks, on the sheet
 ];
 
 /** Asserts that every pair reads at `least` at least, in both modes of the palette; what is drawn on the accent reads on each colour
  *  of its fill, a gradient's too. */
 function assertReads(id: string, pairs: string[][], least: number) {
   for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
-    const token = (name: string) => tokens[`--sk-${name}`] ?? "";
+    // A token may be another's (`--sk-float: var(--sk-surface)`, or `var(--sk-lib-float, var(--sk-docked))`: the first that the palette gives).
+    const resolve = (value: string): string => {
+      const via = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(value.trim());
+      return via ? resolve(tokens[via[1]!] ?? via[2] ?? "") : value;
+    };
+    const token = (name: string) => resolve(tokens[`--sk-${name}`] ?? "");
     const fill = token("accent-fill") === "var(--sk-accent)" ? [token("accent")] : token("accent-fill").match(/#[0-9a-f]{6}/gi) ?? [];
     assert.ok(fill.length, `${id} (${mode}): the accent's fill has a colour`);
     const drawn = [...pairs.map(([fg = "", bg = ""]) => [fg, token(fg), bg, token(bg)]), ...fill.map((c) => ["on-accent", token("on-accent"), "accent-fill", c])];
@@ -513,7 +522,15 @@ test("a value the console does not know, of another type or out of its bounds, i
 
 test("the families a style may name are those the console declares (nuxt.config.ts), as the domain's FONTS", () => {
   const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
-  assert.deepEqual([...FONTS], [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name));
+  const declared = [...config.matchAll(/\{ name: "([^"]+)", provider: "google"/g)].map(([, name]) => name);
+  assert.deepEqual([...FONTS], declared.filter((name) => name !== READ_FONT));
+});
+
+test("the reading face is declared by the console, and named by a global token no style may set", () => {
+  const config = readFileSync(new URL("../../nuxt.config.ts", import.meta.url), "utf8");
+  const read = css("theme/base.css").match(/:root\s*\{[^}]*--sk-font-read:\s*"([^"]+)"/)?.[1];
+  assert.equal(read, READ_FONT);
+  assert.match(config, new RegExp(`\\{ name: "${READ_FONT}", provider: "google", global: true, weights: \\[400, 600\\], styles: \\["normal", "italic"\\] \\}`));
 });
 
 test("the grain a style may lay is a token of the theme", () => {
