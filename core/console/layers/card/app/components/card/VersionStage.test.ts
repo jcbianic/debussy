@@ -1,7 +1,8 @@
 import { test } from "node:test";
+import { h } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { DEMO, FRAMING } from "../../../test/fixtures.ts";
+import { DEMO, FRAMING, SERVER } from "../../../test/fixtures.ts";
 import VersionStage from "./VersionStage.vue";
 import { select, textIn } from "../../../../../test/selection.ts";
 
@@ -122,4 +123,21 @@ test("the image of an SVG carries data-svg, in the thumbnail and in the viewer; 
   click(find("[data-test=viewer-next]"));
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(find("[data-test=card-viewer] img")!.hasAttribute("data-svg"), false);
+});
+
+const slotted = (slots: Record<string, (...args: never[]) => unknown>) => mount(VersionStage, { shelf: SERVER, version: SERVER.versions[0]!, card: 1, texts: {}, view: "formatted" }, slots);
+
+test("500:C1 a version of a server draws the server's slot in place of its files, and no link to a file", async () => {
+  const { find, findAll } = await slotted({ server: () => h("p", { "data-test": "srv" }, "le serveur") });
+  assert.equal(find("[data-test=srv]")!.textContent, "le serveur");
+  assert.equal(findAll("a.card-link").length, 0);
+  assert.equal(findAll("figcaption").length, 0);
+  assert.ok(find(".card-version__files") === null);
+});
+
+test("500:C2 the slot's quote buffers a comment on the whole of the version's deposit", async () => {
+  let quote: (text: string) => void = () => {};
+  const { emitted } = await slotted({ server: ((p: { quote: (text: string) => void }) => { quote = p.quote; return h("p"); }) as never });
+  quote("Cannot bind");
+  assert.deepEqual(emitted.buffer?.[0]?.[0], { artifact: 20, text: "Cannot bind", type: "app", version: 1 });
 });

@@ -4,10 +4,10 @@
 // of several files offers each (the page chooses which is shown); an older version, one whose file was pruned away, a version that
 // is not there and a link (which has no page) say so. A version of captures, a questionnaire and a prototype are read as in the card's tab,
 // as of that version (the newer ones left out), and share its drafts (`v-model:answer-drafts`, `v-model:capture-drafts`): going between
-// the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays. A server (ADR 0097) is drawn by CardServer; the page launches and stops it.
+// the tab and this page loses nothing. A prototype's frame is read again when the page is: it says so; a proposal it made stays. A server (ADR 0097) is the page's `server` slot, which CardServerRegion fills: it hands its `quote` to the slot, and the comment on the whole opens with it.
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
-import type { CardAnswers, CardArtifact, CardLiveServer, CardServerState, CardShelf, CardSource, CardVersion } from "../../utils/cards";
+import type { CardAnswers, CardArtifact, CardShelf, CardSource, CardVersion } from "../../utils/cards";
 import type { CardTextView } from "../../utils/cardText";
 import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { Voice } from "~/utils/persona";
@@ -17,9 +17,8 @@ const props = defineProps<{
   shelf: CardShelf; version?: CardVersion; latest: boolean; deposit?: CardArtifact; card: number; texts: Readonly<Record<number, string>>;
   dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; proposal?: string; prototyping?: boolean; prototypeFailure?: string;
   read?: CardSource | null; review?: CardReview; who?: Voice;
-  server?: CardServerState | null; serverUrl?: string; serverBusy?: boolean; serverFailure?: string; serverFull?: CardLiveServer[]; now: number;
 }>();
-const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; startServer: []; stopServer: []; stopOtherServer: [card: number, type: string]; copyServer: [text: string] }>();
+const emit = defineEmits<{ latest: []; file: [id: number]; answer: [a: CardAnswers]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; sendPrototype: []; dropPrototype: []; }>();
 const answerDrafts = defineModel<CardAnswerDrafts>("answerDrafts", { default: () => ({}) });
 const boxDrafts = defineModel<CardBoxDrafts>("boxDrafts", { default: () => ({}) });
 const dagLast = defineModel<string>("dagLast", { default: "" });   // the box the arrows chose in the DAG
@@ -83,14 +82,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
       />
       <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :shelf="upto" :card="card" :pending="review?.items ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
-      <CardServer
-        v-else-if="shelf.form === 'server' && server" :server="server" :type="shelf.label" :url="serverUrl ?? ''" :busy="serverBusy" :failure="serverFailure" :now="now"
-        @start="emit('startServer')" @stop="emit('stopServer')" @copy="(text) => emit('copyServer', text)" @quote="quoteServer"
-      >
-        <template #below>
-          <CardServerFull v-if="serverFull?.length" :servers="serverFull" :busy="serverBusy" :now="now" @stop="(c, kind) => emit('stopOtherServer', c, kind)" />
-        </template>
-      </CardServer>
+      <slot v-else-if="shelf.form === 'server'" name="server" :quote="quoteServer" />
       <template v-else-if="shelf.form === 'prototype' && deposit">
         <BaseNotice icon="i-lucide-refresh-cw" data-test="artifact-reload">{{ t("card.artifactPage.reload") }}</BaseNotice>
         <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />

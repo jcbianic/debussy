@@ -60,7 +60,9 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
           </div>
         </template>
       </CardVersionRow>
-      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :view="chosen" :review="review" :who="who" @update:view="view = $event" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @discard-feedback="(i) => emit('discardFeedback', i)" />
+      <CardVersionStage :key="current" :shelf="shelf" :version="version" :card="card" :board="board" :texts="texts" :sources="sources" :view="chosen" :review="review" :who="who" @update:view="view = $event" @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @discard-feedback="(i) => emit('discardFeedback', i)" >
+        <template v-if="$slots.server" #server="slot"><slot name="server" v-bind="slot" /></template>
+      </CardVersionStage>
     </template>
   </div>
 </template>

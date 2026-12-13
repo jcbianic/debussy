@@ -1245,7 +1245,7 @@
       "progress": "Délai pour répondre",
       "why": {
         "exit": "exit {code}",
-        "timeout": "{within} s sans réponse",
+        "timeout": "{within} s sans réponse sur 127.0.0.1:{port}",
         "exposed": "écoute hors boucle locale"
       },
       "stopped": {

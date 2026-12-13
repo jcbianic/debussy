@@ -114,10 +114,13 @@ test("failed: an alert with the reason, the last 20 lines of the log, copy and q
   assert.equal(emitted.start?.length, 1);
 });
 
-test("a timeout says its delay; a refusal of the launch is an alert of its own", async () => {
-  const { find } = await mounted("failed", { why: "timeout" }, { failure: "carte 1 : pas de dossier de travail" });
-  assert.match(text(find("[data-test=server-reason]"))!, /60 s sans réponse/);
+test("500:C4 a timeout says its delay and the port Debussy waited on, in the reason, the alert and the quotation; a refusal of the launch is an alert of its own", async () => {
+  const { find, emitted } = await mounted("failed", { why: "timeout", port: 51234 }, { failure: "carte 1 : pas de dossier de travail" });
+  assert.match(text(find("[data-test=server-reason]"))!, /60 s sans réponse sur 127\.0\.0\.1:51234/);
+  assert.match(text(find("[data-test=server-failed]"))!, /60 s sans réponse sur 127\.0\.0\.1:51234/);
   assert.match(text(find("[data-test=server-failure]"))!, /pas de dossier de travail/);
+  (find("[data-test=server-quote]") as HTMLElement).click();
+  assert.match(String(emitted.quote?.[0]?.[0]), /60 s sans réponse sur 127\.0\.0\.1:51234/);
 });
 
 test("the state is announced in a polite region", async () => {
