@@ -123,4 +123,11 @@ test("513:C3 the phases after the end sit under their own heading and do not set
   const widths = findAll("[data-test=card-phase] .timeline__bar").map((b) => (b as HTMLElement).style.width);
   assert.equal(widths[0], "100%"); // the longest of the phases before the end: 41 min, not the day after
   assert.equal(widths[1], "46%");
+  assert.equal(widths[2], "100%"); // a phase after the end is capped like the others: a full bar, it sets no scale
+});
+
+test("513:C3 a card closed in failure titles what follows 'after closing', not 'after delivery'", async () => {
+  const dropped = phase({ state: "dropped", label: "Abandonnée", start: "2026-11-09T11:00:00Z", end: "2026-11-10T11:00:00Z", total_s: 86400, after: true, by: "", by_name: "", rows: [], split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 86400 } });
+  const { find } = await mount(Timeline, { timeline: timeline({ live: false, after_s: 86400, phases: [FRAMING, BUILD, dropped] }), outcome: "failure" });
+  assert.match(find("[data-test=card-after-title]")!.textContent!, /Après fermeture/);
 });

@@ -46,7 +46,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${say(p.label)} ${lasting(x[
       <p class="timeline__title">{{ t("card.timeline.phases") }}</p>
       <ol class="timeline__phases">
         <template v-for="(p, i) in timeline.phases" :key="i">
-        <li v-if="p.after && !timeline.phases[i - 1]?.after" class="timeline__title" data-test="card-after-title">{{ t("card.timeline.afterTitle") }}</li>
+        <li v-if="p.after && !timeline.phases[i - 1]?.after" class="timeline__title" data-test="card-after-title">{{ t(outcome === "failure" ? "card.timeline.afterClosedTitle" : "card.timeline.afterTitle") }}</li>
         <li class="timeline__phase" :data-open="p.open || undefined" :data-friction="p.rows.some((r) => r.friction) || undefined" data-test="card-phase">
           <span class="timeline__node" aria-hidden="true" />
           <button type="button" class="timeline__head" :aria-expanded="unfolded(p, i)" @click="toggle(p, i)">
