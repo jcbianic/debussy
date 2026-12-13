@@ -51,6 +51,7 @@ export function cardTimelineSummary(tl: CardTimelineView, outcome = "", tongue: 
   const out: CardSaid = [{ text: head }, { text: lasting(tl.total_s, tongue), bold: true }];
   if (tl.cost_usd > 0) out.push({ text: ", " }, { text: usd(tl.cost_usd), bold: true });
   out.push({ text: "." });
+  if (tl.after_s > 0) out.push({ text: t("card.timeline.then") }, { text: lasting(tl.after_s, tongue), bold: true }, { text: t(outcome === "failure" ? "card.timeline.afterClosed" : "card.timeline.afterDelivered") });
   if (tl.waiting_s > 0) out.push({ text: t("card.timeline.awaitsYou") }, { text: lasting(tl.waiting_s, tongue), bold: true }, { text: "." });
   if (!outcome && tl.live) return out;
   const pct = cardSplitPct(tl.split);

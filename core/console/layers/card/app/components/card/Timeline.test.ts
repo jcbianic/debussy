@@ -9,7 +9,7 @@ const row = (o: Partial<CardRow>): CardRow => ({
   status: "", seconds: 0, cost_usd: null, open: false, friction: false, job: 0, code: null, queued_s: 0, long_queue: false, detached: true, ...o,
 });
 const phase = (o: Partial<CardPhase>): CardPhase => ({
-  state: "framing", label: "Cadrage", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
+  state: "framing", label: "Cadrage", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, after: false, by: "director", by_name: "director",
   total_s: 2460, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 const FRAMING = phase({
@@ -26,7 +26,7 @@ const BUILD = phase({
 });
 const BEFORE = phase({ state: "draft", label: "Brouillon", rows: [row({ kind: "note", text: "x" })], split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 2460 } });
 const timeline = (o: Partial<CardTimelineView> = {}): CardTimelineView => ({
-  card: 1, lead: null, lead_why: "", start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 },
+  card: 1, lead: null, lead_why: "", start: "2026-11-09T10:00:00Z", end: "2026-11-09T11:00:00Z", live: true, runs: 0, sessions: 0, interventions: 0, after_s: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 },
   cost_usd: 1.7, waiting_s: 0, friction: [{ kind: "long_wait", count: 1 }], phases: [FRAMING, { ...BUILD, open: true }], ...o,
 });
 
@@ -113,4 +113,14 @@ test("a job is a row of its phase: its number as a link to its panel, its comman
   assert.equal(queued!.querySelector("[data-test=card-job-ran]")!.textContent, "");
   assert.notEqual(queued!.querySelector("[data-test=card-job-queued]")!.getAttribute("data-long"), null);
   assert.deepEqual([...find("[data-test=card-friction]")!.querySelectorAll("li")].map((c) => [c.textContent, c.getAttribute("data-tone")]), [["1 job en échec", "bad"], ["Job > 20 min en file", "warn"]]);
+});
+
+test("513:C3 the phases after the end sit under their own heading and do not set the width of the bars", async () => {
+  const done = phase({ state: "done", label: "Livrée", start: "2026-11-09T11:00:00Z", end: "2026-11-10T11:00:00Z", total_s: 86400, after: true, by: "", by_name: "", rows: [], split: { work_s: 0, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 86400 } });
+  const { find, findAll } = await mount(Timeline, { timeline: timeline({ live: false, after_s: 86400, phases: [FRAMING, BUILD, done] }), outcome: "success" });
+  assert.equal(findAll("[data-test=card-after-title]").length, 1);
+  assert.match(find("[data-test=card-after-title]")!.textContent!, /Après livraison/);
+  const widths = findAll("[data-test=card-phase] .timeline__bar").map((b) => (b as HTMLElement).style.width);
+  assert.equal(widths[0], "100%"); // the longest of the phases before the end: 41 min, not the day after
+  assert.equal(widths[1], "46%");
 });
