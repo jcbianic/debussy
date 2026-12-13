@@ -703,6 +703,8 @@ class WaitingLine(WaitingView):
     at: str
     actor: str
     actor_name: str = ""
+    agent: str = ""  # the agent that plays the session which wrote it, empty when none does (`actor` is a session's id, not an agent's)
+    has_face: bool = False  # that agent's persona has a face to fetch
 
 
 class Answer(BaseModel, Writes["Answered"]):

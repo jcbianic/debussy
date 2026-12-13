@@ -1880,7 +1880,7 @@ class Cards:
             gates=cycle_rules.gates(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
             ahead=j.awaiting(ahead, journal, held, w, names, now),
-            waiting=j.waiting(asked, journal, names),
+            waiting=j.waiting(asked, journal, names, self._reading.personas(e.actor for e in journal if e.id in {w.id for w in asked})),
             course=j.course(journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited]),
             since=j.since(journal),
             groups=groups,
