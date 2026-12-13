@@ -1536,9 +1536,13 @@ test("a card is created in its board and seen there: what is asked, its state as
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-brief-2-unfolded.png") });
   await brief.locator("[data-test=clamp-toggle]").click();
   assert.equal(await page.locator("[data-test=card-state]").first().innerText(), "draft");   // born in its board's first state
-  const meta = await page.locator(".page-head [data-test=card-meta]").innerText();   // the number and the type: the board is the icon and the trail's, the creator the rail's
-  assert.match(meta, /^n° 1\s+Carte\s+Directeur jc$/);   // and the Director it is held for (card 222)
+  const metaBox = page.locator(".page-head [data-test=card-meta]");   // the number and the type: the board is the icon and the trail's, the creator the rail's
+  assert.match(await metaBox.innerText(), /^n° 1$/);   // at 1200 px the header's container is under 900 px: the meta gives up its type and its Director, which the rail repeats (card 497)
+  const meta = await metaBox.evaluate((el) => el.textContent.trim());   // all three are in the page all the same
+  assert.match(meta, /^n° 1\s*Carte\s*Directeur jc$/);   // the Director it is held for (card 222)
   assert.doesNotMatch(meta, /board|créée par/);
+  await goTab("journal");   // a card opens on its talk (card 459): its journal is read from its tab
+  await page.locator("[data-test=journal] li").first().waitFor();
   assert.equal(await page.locator("[data-test=journal] li").count(), 2);
   await crumbs().locator("[aria-current=page]", { hasText: "Journal" }).waitFor();   // Board › Carte › the tab open
   assert.match(await crumbs().innerText(), /Auto-amélioration\s+Le tableau des cartes\s+Journal/);
@@ -1560,7 +1564,7 @@ test("the reader's time zone is the browser's from the first render: Tokyo's hou
     const problems = [];
     visit.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     visit.on("pageerror", (e) => problems.push(e.message));
-    await visit.goto(`${BASE}/boards/${SELF}/cards/1`);
+    await visit.goto(`${BASE}/boards/${SELF}/cards/1?vue=journal`);
     await visit.locator("[data-test=journal] time").first().waitFor();
     await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
     // (a) the browser's zone is kept, once the page is hydrated
@@ -1571,7 +1575,7 @@ test("the reader's time zone is the browser's from the first render: Tokyo's hou
     assert.ok(shownNow.length > 0);
     for (const [at, shown] of shownNow) assert.equal(shown, tokyo(at), at);
     // (b) the server's own HTML, asked with the cookie the browser now holds, already draws Tokyo's hours
-    const html = await (await context.request.get(`${BASE}/boards/${SELF}/cards/1`)).text();
+    const html = await (await context.request.get(`${BASE}/boards/${SELF}/cards/1?vue=journal`)).text();
     const drawn = times(html);
     assert.ok(drawn.length > 0, "the server draws the journal's times");
     for (const [at, shown] of drawn) assert.equal(shown, tokyo(at), `server: ${at}`);
@@ -1610,6 +1614,7 @@ test("the rail offers no move: the state is changed by the CLI, as a handler doe
   assert.equal(debussy("card", "state", "--id", "1", "--to", "on-hold").status, 0);
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "on-hold");
+  await goTab("journal");   // the reloaded card opens on its talk
   await page.waitForFunction(() => document.querySelectorAll("[data-test=journal] li").length === 3);   // its journal, read again once the card is
   await page.locator("[data-test=journal] li", { hasText: /jc a passé la carte à En attente/ }).waitFor();   // in its episode, in the order they came
 });
@@ -1705,8 +1710,8 @@ test("the list shows the cards, each opening in its board; a card is archived in
   await page.locator("[data-test=tab-count-Cartes]").waitFor();
   assert.match(await page.locator("[data-test=tab-count-Missions]").innerText(), /^[\d–]+$/);
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "observability-badges.png") });   // for a demo, not a check
-  await page.goto(`${BASE}/cards/2`);   // its own address; kept: its page says it is archived, and its journal says who did it
-  await page.waitForURL("**/cards/2");
+  await page.goto(`${BASE}/cards/2?vue=journal`);   // its own address; kept: its page says it is archived, and its journal says who did it
+  await page.waitForURL("**/cards/2?vue=journal");
   await page.locator("[data-test=card-archived]").waitFor();
   await page.locator("[data-test=journal] li", { hasText: /jc a archivé la carte/ }).waitFor();
   assert.equal(await page.locator("[data-test=archive]").count(), 0);
@@ -1723,6 +1728,7 @@ test("the archived cards are listed apart; one is unarchived from its page and i
   await page.waitForURL("**/cards/2");
   await openFold("Réglages");
   await page.click("[data-test=card-unarchive]");
+  await goTab("journal");
   await page.locator("[data-test=archive]").waitFor();   // back: it may be archived again, and its state changes again
   assert.equal(await page.locator("[data-test=card-archived]").count(), 0);
   await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
@@ -2397,6 +2403,7 @@ test("a board with two card types: a card is put on it of the type chosen, and f
   await page.selectOption("[data-test=card-retype]", "rapide");
   await page.click("[data-test=card-retype-submit]");
   await page.locator("[data-test=card-facts]", { hasText: "Rapide" }).waitFor();
+  await goTab("journal");
   await page.locator("[data-test=journal] li", { hasText: "a changé le type de la carte : rapide" }).waitFor();
   assert.equal(debussy("card", "state", "--id", new URL(page.url()).pathname.split("/").at(-1), "--to", "done").status, 0);   // as its handler would
   await page.reload();
@@ -3036,8 +3043,8 @@ test("a card whose handler ran opens on its talk until it is read, when no verdi
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);
   await page.locator(".card-split[data-talk]").waitFor();   // the Échange is open: no line of the frieze is
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-unread-talk.png") });   // for a demo, not a check
-  await page.goto(`${BASE}/boards/livraison/cards/${id}`);   // read since: it opens on the journal
-  await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor({ state: "attached" });
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);   // read since: it still opens on the talk, never on the journal (card 459, cardOpening)
+  await page.locator("[data-test=card-tab-echange][aria-selected=true]").waitFor({ state: "attached" });
 });
 
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", EACH, async () => {
@@ -8895,13 +8902,13 @@ test("`?vue=` wins over the tab a card opens on, even with a verdict awaited", E
   await page.locator("[data-test=card-tab-diff][aria-selected=true]").waitFor({ state: "attached" });
 });
 
-test("a validation with no before / after (the demo is optional) opens the card on its journal, and « À toi » leads with « Validation »", EACH, async () => {
+test("a validation with no before / after (the demo is optional) opens the card on its talk, never its journal, and « À toi » leads with « Validation »", EACH, async () => {
   const board = await boardNamed("Sans preuve", () => LIVRAISON.replace('name = "Livraison"\n', 'name = "Sans preuve"\n').replace('label = "La démo"', 'label = "La démo"\noptional = true'));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une validation sans captures", board }) })).json();
   assert.equal((await (await gateway(`/cards/${id}`)).json()).awaited.length, 1, "the Validation is awaited with nothing deposited");
   await page.goto(`${BASE}/cards/${id}`);
   await hydrated();
-  await page.locator("[data-test=card-tab-journal][aria-selected=true]").waitFor({ state: "attached" });
+  await page.locator("[data-test=card-tab-echange][aria-selected=true]").waitFor({ state: "attached" });   // « À toi » lists the journal's text as the proof, but the page opens on the talk (cardOpening)
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-284-validation-journal.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-foryou-item]").first().innerText(), /Validation/);
 });
@@ -8951,7 +8958,7 @@ test("two Directors act on one card: the journal signs each by their login, and 
     [["director:jc", "jc"], ["director:carol", "carol"], ["director:jc", "jc"]]);
   const [name, ...value] = cookie.split("=");
   await page.context().addCookies([{ name, value: value.join("="), url: BASE }]);   // the page is opened with jc's badge, whichever test ran before
-  await page.goto(`${BASE}/cards/${id}`);   // the page, opened with jc's badge, draws each line under its login
+  await page.goto(`${BASE}/cards/${id}?vue=journal`);   // the page, opened with jc's badge, draws each line under its login
   await page.locator("[data-test=journal] li", { hasText: /carol a archivé la carte/ }).waitFor();
   await page.locator("[data-test=journal] li", { hasText: /jc a désarchivé la carte/ }).waitFor();
 });
