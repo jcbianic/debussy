@@ -49,6 +49,10 @@ class Copies:
         hidden = f".{owner}.{repo}"
         failed, fetched = self._root / f"{hidden}.failed", self._root / f"{hidden}.fetched"
         if folder.is_dir():
+            if (
+                not fetched.exists() and self._lock(hidden) is None
+            ):  # the first clone holds the lock and the folder is half there: not a copy yet
+                return None
             self._fetch(folder, hidden, prune=True)
             return folder
         if _age(failed) >= EVERY and (held := self._lock(hidden)):
