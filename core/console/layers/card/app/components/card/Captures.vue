@@ -58,7 +58,7 @@ const panes = computed(() => shown.value === "commits"
   : sides.value.map((s) => ({ ...s, version: current.value?.n ?? 0, shot: kept(proof.value?.[s.id]) })));
 
 const players = ref<Record<string, HTMLVideoElement | null>>({});   // the video of each pane, given by its presenter
-const clips = useCardClips(() => (offer.value.clip ? panes.value.flatMap((p) => (players.value[p.id] && p.shot ? [players.value[p.id]!] : [])) : []));
+const clips = cardClips(() => (offer.value.clip ? panes.value.flatMap((p) => (players.value[p.id] && p.shot ? [players.value[p.id]!] : [])) : []));
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";

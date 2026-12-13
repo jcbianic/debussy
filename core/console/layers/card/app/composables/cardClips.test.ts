@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shallowRef } from "vue";
 import { mountComposable, settle, startEach } from "../../../../test/composable.ts";
-import { useCardClips } from "./useCardClips.ts";
+import { cardClips } from "./cardClips.ts";
 
 startEach(import.meta.url);
 
@@ -19,7 +19,7 @@ function clip(duration: number) {
 }
 const mount = async (...els: ReturnType<typeof clip>[]) => {
   const list = shallowRef(els);
-  const m = await mountComposable(() => useCardClips(() => list.value as unknown as HTMLVideoElement[]));
+  const m = await mountComposable(() => cardClips(() => list.value as unknown as HTMLVideoElement[]));
   return { ...m, list };
 };
 

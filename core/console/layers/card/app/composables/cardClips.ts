@@ -2,7 +2,7 @@
 // A shorter clip stops on its last frame (`ended` says at what time) while the other goes on; a clip that drifts more than DRIFT from the one that leads is set right.
 const DRIFT = 0.3;
 
-export function useCardClips(elements: () => HTMLVideoElement[]) {
+export function cardClips(elements: () => HTMLVideoElement[]) {
   const playing = ref(false);
   const at = ref(0);
   const length = ref(0);

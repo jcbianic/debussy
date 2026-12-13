@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The one bar of a proof's clips (card 507): play or pause, the position and « m:ss / length », for every clip at once. It only draws; `useCardClips` holds the clock.
+// The one bar of a proof's clips (card 507): play or pause, the position and « m:ss / length », for every clip at once. It only draws; `cardClips` holds the clock.
 const props = defineProps<{ playing: boolean; at: number; length: number; linked: boolean }>();
 const emit = defineEmits<{ toggle: []; seek: [seconds: number] }>();
 const { t } = useI18n();
@@ -18,9 +18,3 @@ const text = computed(() => `${said(props.at)} / ${said(props.length)}`);
     <span v-if="linked" class="card-clip-bar__linked">{{ t("card.captures.clipLinked") }}</span>
   </div>
 </template>
-
-<style scoped>
-.card-clip-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; }
-.card-clip-bar__range { flex: 1; min-width: 0; }
-.card-clip-bar__linked { font-size: 0.75rem; color: var(--ui-text-muted); }
-</style>
