@@ -34,3 +34,14 @@ test("Ctrl+Entrée sends: reply carries the kind, the question's line and the te
   await nextTick();
   assert.deepEqual(emitted.reply, [[{ kind: "answer", to: 4, text: "Oui." }]]);
 });
+
+test("510:C3 the author's face is the agent's, never the session's", async () => {
+  const { find } = await mount(Question, props({ line: line({ agent: "farrenc", has_face: true }) }));
+  assert.equal(find("[data-test=question-who] img")!.getAttribute("src"), "/api/agents/farrenc/face");
+});
+
+test("510:C3 an agent with no face shows its initial", async () => {
+  const { find } = await mount(Question, props({ line: line({ agent: "farrenc", has_face: false }) }));
+  assert.equal(find("[data-test=question-who] img"), null);
+  assert.equal(find("[data-test=question-who] .persona__initial")!.textContent, "S");
+});

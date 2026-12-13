@@ -19,7 +19,7 @@ test("what a card awaits reads as its decisions' labels, and nothing when it awa
 });
 
 const LINE: PlacedCard["waiting"][number] = {
-  id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }],
+  id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", agent: "", has_face: false, at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }],
 };
 
 test("the lines that wait for the Director's answer are named after the decisions, and a card may await a line alone", () => {
