@@ -259,3 +259,45 @@ test("a blocked intake offers no « Armer » and says what it waits for; its blo
   assert.equal(await page.locator(`[data-test=plan-tile][data-tile="${second}"]`).locator("[data-test=plan-tile-arm]").count(), 1);
   assert.deepEqual(errors, []);
 });
+
+// A fresh window of `width` px on the Director's cookie, hydrated on `path`; `run` gets its page, the window is closed after.
+async function at(width, path, run) {
+  const context = await browser.newContext({ viewport: { width, height: 800 } });
+  try {
+    const [name, ...value] = cookie.split("=");
+    await context.addCookies([{ name, value: value.join("="), url: BASE, httpOnly: true }]);
+    const p = await context.newPage();
+    await p.goto(`${BASE}${path}`);
+    await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    return await run(p);
+  } finally { await context.close(); }
+}
+const folded = (p) => p.locator("[data-test=aside-fold]").getAttribute("aria-expanded").then((v) => v === "false");
+// An open rail is read two frames after hydration: the first ResizeObserver callback must have passed.
+const settled = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+test("511:C2 at 1200 px the road shows its five columns side by side and does not scroll", EACH, async () => {
+  await at(1200, "/plan?vue=route", async (p) => {
+    await p.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
+    const grid = await p.locator(".plan-grid").first().evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    assert.ok(grid.scroll <= grid.client, `the road scrolls: ${grid.scroll} > ${grid.client}`);
+    const columns = p.locator("[data-test=plan-column]");
+    assert.equal(await columns.count(), 5);
+    for (let i = 0; i < 5; i++) {
+      const box = await columns.nth(i).boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 1200, `column ${i} is out of the window: ${JSON.stringify(box)}`);
+    }
+  });
+});
+
+test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1800 px it stays open in both", EACH, async () => {
+  for (const [width, tri, route] of [[1440, true, false], [1800, true, true]]) {
+    await at(width, "/plan", async (p) => {
+      if (tri) { await settled(p); assert.equal(await folded(p), false, `${width}: triage`); }
+      await p.goto(`${BASE}/plan?vue=route`);
+      await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+      if (route) { await settled(p); assert.equal(await folded(p), false, `${width}: road`); }
+      else await p.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
+    });
+  }
+});

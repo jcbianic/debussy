@@ -72,10 +72,15 @@
 .plan-issue__ref { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
 
 /* The road: a column per horizon (the one for what has none last), a tile per intake, a column that is a drop target. */
-.plan-road { display: grid; gap: 12px; min-width: 0; }
+.plan-road { container: plan-road / inline-size; display: grid; gap: 12px; min-width: 0; }
 .plan-road__hint { margin: 0; color: var(--sk-ink3); font-size: 13px; }
-.plan-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); overflow-x: auto; }
+.plan-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); box-shadow: var(--sk-elevation); overflow-x: auto; }
 .plan-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 160px; padding: 0 12px 14px; border-left: 1px solid var(--sk-line); }
+@container plan-road (max-width: 899px) {
+  .plan-column { padding: 0 8px 10px; }
+  .plan-column__head { margin: 0 -8px 2px; padding: 10px 10px 8px; }
+  .plan-tile { padding: 8px; }
+}
 .plan-column:first-child { border-left: 0; }
 .plan-column__head { display: flex; align-items: center; gap: 8px; margin: 0 -12px 2px; padding: 12px 14px 10px; border-bottom: 1px solid var(--sk-line); background: var(--sk-raised); font-size: 14px; font-weight: 600; }
 .plan-column__head span { color: var(--sk-ink3); font-size: 12px; font-weight: 400; }

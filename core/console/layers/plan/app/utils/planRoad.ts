@@ -2,6 +2,7 @@
 // intake is in which column, in which order) is the plan's and is shown as it comes. Without Vue or Nuxt; tested by `pnpm test`.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
+import type { PlanTab } from "./planAddress.ts";
 import { planTileKey, type PlanView } from "./plan.ts";
 
 const WORDS: Record<string, MessageKey> = { now: tk("plan.road.horizons.now"), next: tk("plan.road.horizons.next"), later: tk("plan.road.horizons.later"), live: tk("plan.road.horizons.live") };
@@ -24,3 +25,7 @@ export function planAfter(columns: PlanView["columns"], horizon: string, dragged
   const keys = (columns.find((c) => c.key === horizon)?.tiles ?? []).map(planTileKey).filter((k) => k !== dragged && k.startsWith(`${kind}:`));
   return keys.at(-1) ?? "";
 }
+
+/** The room the page asks of `AppPage` (`needs`): the triage its list and a readable focus panel (720 px); the road 150 px a column (the
+ * `minmax` of `.plan-grid` in plan.css) plus its border and a margin for rounding. Beyond it the rail folds into its gutter. */
+export const planNeeds = (tab: PlanTab, columns: number): number => (tab === "tri" ? 720 : columns * 150 + 10);
