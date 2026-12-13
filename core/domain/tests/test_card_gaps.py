@@ -2,6 +2,8 @@
 the target each has, the gap of those that have one; and, by type, a board's medians beside its targets. Through the interface, on
 an in-memory ledger, the clock held still by the test. The lead and the stay of a card under way are read at the moment of the read."""
 
+import pytest
+
 from debussy.card import Change, NewCard, Split, SubCard
 from debussy.cycle import USUAL_MIN, Targets, Usual
 from debussy.kernel.caller import Caller
@@ -37,6 +39,11 @@ when = { children = "ended" }
 id = "dropped"
 end = "failure"
 """
+
+CHAINED = BOARD.replace(
+    '[[states]]\nid = "dropped"',
+    '[[states]]\nid = "published"\nend = "success"\nfrom = ["done"]\n\n[[states]]\nid = "dropped"',
+)
 
 TARGETS = """
 [targets]
@@ -429,3 +436,27 @@ def test_a_type_figure_says_it_is_short_how_many_values_a_range_asks_and_which_p
     assert figures(world).cost.short is False  # a target is a bound: never short
     world.define("gaps", BOARD)
     assert figures(world).cost.short is False  # not followed: not short, no range
+
+
+def _published(world):
+    """A card of a board that chains two ends: delivered at 10:40, published at 15:00."""
+    world.define("gaps", CHAINED + TARGETS)
+    n = born(world, at(10), cost=1.0)
+    world.at = at(10, 40)
+    world.cards.set(str(n), Change.to_state("done"))
+    world.at = at(15)
+    world.cards.set(str(n), Change.to_state("published"))
+    return n
+
+
+@pytest.mark.proves("513:C4")
+def test_a_published_card_s_lead_is_frozen_at_its_delivery(world):
+    n = _published(world)
+    assert gaps(world, n, at(18))[("lead", "")].value == 2400
+
+
+@pytest.mark.proves("513:C4")
+def test_the_lead_history_of_a_type_stops_at_the_delivery_of_its_published_cards(world):
+    n = _published(world)
+    world.at = at(18)
+    assert [(p.card, p.value) for p in figures(world).lead.points] == [(n, 2400)]

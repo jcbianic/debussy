@@ -734,21 +734,27 @@ class Reading:
 
     def figures(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
         """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
-        `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
+        `cost`; its lead runs from its birth to now while it is under way, to its entry into the end it rests in (`ended_at`) when it has succeeded, and none when it failed;
         its stay, under way alone, is the time in its state, and, when that is above the target, its net time (`Split.net`, read from
         the open phase of its journal: no session is read): waiting for a place counts. Nothing is read when no target applies, or off
         the board (archived)."""
         if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
             return ()
         outcome = cycles.cards.outcome(c.state)
-        lead = None if outcome == "failure" else round(seconds(c.created_at, c.state_at if outcome else now))
-        stay, limit = None, dict(targets.stay).get(c.state)
-        if not outcome and limit is not None:
-            stay = round(seconds(c.state_at or c.created_at, now))
-            with self._lock:
-                journal, held = self.journal(c.id)
-            if stay > limit and (phase := next((p for p in self.phases(c, journal, held, cycles, now) if p.open), None)):
-                stay = phase.split.net
+        lead, stay, limit = None, None, dict(targets.stay).get(c.state)
+        if outcome:
+            if outcome != "failure":
+                with self._lock:
+                    ended = tl.ended_at(self._journals.of_each([d.owner(c.id)], ["state"]).get(d.owner(c.id), ()), cycles.cards.outcome)
+                lead = round(seconds(c.created_at, ended or c.state_at))
+        else:
+            lead = round(seconds(c.created_at, now))
+            if limit is not None:
+                stay = round(seconds(c.state_at or c.created_at, now))
+                with self._lock:
+                    journal, held = self.journal(c.id)
+                if stay > limit and (phase := next((p for p in self.phases(c, journal, held, cycles, now) if p.open), None)):
+                    stay = phase.split.net
         return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
 
     def journal(self, card: int) -> tuple[builtins.list[Entry], dict[int, Artifact]]:
