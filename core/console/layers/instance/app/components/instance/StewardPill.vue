@@ -19,7 +19,7 @@ function start() { open.value = false; emit("start"); }
 <template>
   <UPopover v-model:open="open" :content="{ side: 'bottom', align: 'end' }">
     <button type="button" class="instance-steward" data-test="steward-pill" :aria-label="t('instance.stewardPill.aria', { text })">
-      <BasePersonaFace v-if="sessions.length" :persona="persona" small />
+      <BasePersonaFace v-if="sessions.length" :persona="persona" size="s" />
       <UIcon v-else name="i-lucide-crown" class="icon-s instance-steward__crown" />
       <span class="instance-steward__label" data-test="steward-name">{{ sessions.length ? personaName(persona ?? undefined) : t("shell.crumbs.instance") }}</span>
       <small class="instance-steward__text" data-test="steward-text">{{ text }}</small>

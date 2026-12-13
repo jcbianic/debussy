@@ -8,7 +8,7 @@
 import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
 
 const props = defineProps<{
-  board: { id: string; name: string }; entry: BoardStewardState | undefined; stateLabel: string; states: { id: string; label: string }[];
+  board: { id: string; name: string }; entry: BoardStewardState | undefined; face?: { id: string; name: string; has_face: boolean }; states: { id: string; label: string }[];
   keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; live: { session: string; signature: string } | null;
   now: number; busy: boolean; failure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
 }>();
@@ -22,25 +22,27 @@ const drafted = ref(false);   // a message is being written in the conversation,
 const { t } = useI18n();
 const tongue = useTongue();
 const m = computed(() => props.entry);
+const label = (state: string) => props.states.find((s) => s.id === state)?.label ?? state;
+const stateLabel = computed(() => (m.value?.state ? label(m.value.state) : ""));
 const title = computed(() => {
   if (!m.value) return "";
   if (m.value.kind === "task") return t("board.stewards.task");
-  return m.value.archiving ? t("board.panel.archivistTitle", { state: props.stateLabel }) : t("board.panel.stageTitle", { state: props.stateLabel });
+  return m.value.archiving ? t("board.panel.archivistTitle", { state: stateLabel.value }) : t("board.panel.stageTitle", { state: stateLabel.value });
 });
 const context = computed(() => {
   if (!m.value) return "";
-  return m.value.kind === "task" ? t("board.panel.taskContext", { board: props.board.name }) : t("board.panel.stageContext", { state: props.stateLabel });
+  return m.value.kind === "task" ? t("board.panel.taskContext", { board: props.board.name }) : t("board.panel.stageContext", { state: stateLabel.value });
 });
-const label = (state: string) => props.states.find((s) => s.id === state)?.label ?? state;
 const queue = computed(() => (m.value ? boardQueue(m.value, props.keeper, props.now, label, tongue.value) : { current: [], upcoming: [], handled: [] }));
 const card = computed(() => (m.value && props.target ? boardQueue(m.value, props.target.name, props.now, label, tongue.value).current[0] : undefined));
 const who = computed(() => {
   const e = m.value;
-  if (!e) return { name: "", sub: "", initial: "" };
+  if (!e) return { name: "", sub: "" };
   const agent = e.post.agent_name || e.post.agent;
-  if (e.kind === "task") return { name: e.keepers.length ? t("board.panel.keepers", { n: e.keepers.length, agents: agent }) : t("board.panel.noKeeper"), sub: e.keepers.map((k) => k.name).join(" · ") || t("board.panel.noKeeperYet"), initial: String(e.keepers.length || "·") };
-  return { name: agent, sub: e.keepers[0]?.name ?? t("board.panel.toBeBorn"), initial: (agent || "?").slice(0, 1).toUpperCase() };
+  if (e.kind === "task") return { name: e.keepers.length ? t("board.panel.keepers", { n: e.keepers.length, agents: agent }) : t("board.panel.noKeeper"), sub: e.keepers.map((k) => k.name).join(" · ") || t("board.panel.noKeeperYet") };
+  return { name: agent, sub: e.keepers[0]?.name ?? t("board.panel.toBeBorn") };
 });
+const badge = computed(() => { const n = m.value?.kind === "task" ? m.value.keepers.length : 0; return n < 2 ? "" : n > 9 ? t("board.panel.keepersMany") : String(n); });
 const pick = (v: BoardStewardsView) => { view.value = v; };
 const views = computed(() => [
   { id: "activity" as const, label: t("board.panel.activity") },
@@ -56,7 +58,7 @@ const views = computed(() => [
     <template v-if="m" #body>
       <header class="steward-head">
         <div class="steward-who">
-          <span class="steward-avatar" :data-status="m.status" aria-hidden="true">{{ who.initial }}</span>
+          <span class="steward-face"><BasePersonaFace :persona="face ?? { id: boardStewardAgent(m), name: boardStewardAgentName(m), has_face: false }" :data-status="m.status" /><span v-if="badge" class="steward-count" aria-hidden="true">{{ badge }}</span></span>
           <div class="steward-who__id"><b data-test="steward-who">{{ who.name }}</b><small>{{ who.sub }}</small></div>
           <div class="steward-who__cost" :title="t('board.panel.costTitle')"><b class="num" data-test="steward-cost">{{ usd(m.cost_usd) }}</b><small>{{ boardSessionsText(m, tongue) }}</small></div>
         </div>

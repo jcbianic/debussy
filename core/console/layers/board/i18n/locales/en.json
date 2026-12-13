@@ -534,6 +534,7 @@
       "keepers": "{n} steward · {agents} | {n} stewards · {agents}",
       "noKeeper": "No steward",
       "noKeeperYet": "no steward yet",
+      "keepersMany": "9+",
       "toBeBorn": "to be born",
       "costTitle": "Cumulative cost of the post, reliefs included",
       "viewLabel": "Panel view",

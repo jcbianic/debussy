@@ -49,6 +49,7 @@ from dataclasses import dataclass, field
 from statistics import median
 from typing import Literal, cast
 
+from debussy.agent import AgentPersona
 from debussy.artifact import (
     AnswerView,
     Artifact,
@@ -1278,15 +1279,30 @@ def awaiting(
     return out
 
 
-def waiting(found: Iterable[WaitingView], lines: Iterable[Entry], names: Mapping[str, str]) -> list[WaitingLine]:
-    """The lines of the card's journal that wait for an answer (its board says which), each with what it says, when and by whom; one
-    the journal does not hold is left out (as `awaiting_since` leaves it out)."""
+def waiting(
+    found: Iterable[WaitingView], lines: Iterable[Entry], names: Mapping[str, str], personas: Mapping[str, AgentPersona | None]
+) -> list[WaitingLine]:
+    """The lines of the card's journal that wait for an answer (its board says which), each with what it says, when and by whom, and
+    the agent that plays its session and whether it has a face (`personas`, by session's id: a session of none has no entry); one the
+    journal does not hold is left out (as `awaiting_since` leaves it out)."""
     said = {e.id: e for e in lines if e.id is not None}
-    return [
-        WaitingLine(**w.model_dump(), text=e.text, at=e.at, actor=key(e.actor), actor_name=shown(e.actor, names))
-        for w in found
-        if (e := said.get(w.id)) is not None
-    ]
+    out: list[WaitingLine] = []
+    for w in found:
+        if (e := said.get(w.id)) is None:
+            continue
+        p = personas.get(e.actor.ref) if e.actor.kind == "session" else None
+        out.append(
+            WaitingLine(
+                **w.model_dump(),
+                text=e.text,
+                at=e.at,
+                actor=key(e.actor),
+                actor_name=shown(e.actor, names),
+                agent=p.id if p else "",
+                has_face=p.has_face if p else False,
+            )
+        )
+    return out
 
 
 def options_chosen(lines: Iterable[Entry], artifact: int) -> dict[str, str]:

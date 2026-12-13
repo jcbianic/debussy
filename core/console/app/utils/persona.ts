@@ -10,11 +10,15 @@ export type Persona = Omit<Schemas["AgentPersona"], "title" | "description"> & P
 /** An agent's face, as the gateway serves it from the instance's repository. */
 export const agentFaceUrl = (id: string) => `/api/agents/${encodeURIComponent(id)}/face`;
 
+/** Whether a face loads, for a drawing that cannot ask its `<image>` (an SVG one exposes no `complete`, and an error before the page hydrates never reaches `@error`):
+ *  `fail` is called when `url` does not load. Written once for the two cards drawn in SVG. */
+export const probeFace = (url: string, fail: () => void) => { const img = new Image(); img.onerror = fail; img.src = url; };
+
 /** What it is called: its persona's name, its provider's (« Claude ») while nobody is known. */
 export const personaName = (p: Persona | null | undefined, harness?: string) => p?.name ?? harnessVoice(harness).name;
 
-/** The initial that stands in for a face it has none of. */
-export const personaInitial = (p: Persona | null | undefined, harness?: string) => personaName(p, harness).charAt(0).toUpperCase();
+/** The initial that stands in for a face it has none of: the first letter of the name (a whole character, « É » for « Élodie »), « ? » for an empty name. The one rule. */
+export const initialOf = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? "?";
 
 /** Who speaks, as a face draws it: a name, an image (a URL, null while there is none) . */
 export interface Voice { name: string; face: string | null }

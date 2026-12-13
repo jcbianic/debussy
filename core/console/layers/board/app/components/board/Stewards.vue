@@ -60,7 +60,7 @@ const stopped = computed(() => props.watch?.stopped ?? 0);
       <ul v-if="watched.length" class="veille__states">
         <li v-for="w in watched" :key="w.state.id">
           <button type="button" class="veille__row" :data-status="w.steward.status" :data-archiving="w.steward.archiving || undefined" :title="t('board.veille.openPanel', { name: w.face?.name ?? w.agent })" aria-haspopup="dialog" :data-test="`board-veille-state-${w.state.id}`" @click="$emit('open', w.steward.id)">
-            <BasePersonaFace v-if="w.face" :persona="w.face" small />
+            <BasePersonaFace v-if="w.face" :persona="w.face" size="s" />
             <UIcon v-else name="i-lucide-flag" class="icon-s" />
             <span class="veille__text">
               <b>{{ w.state.label }}</b>

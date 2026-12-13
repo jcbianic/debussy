@@ -6,10 +6,11 @@ import DelegationSummary from "./DelegationSummary.vue";
 
 const summary = (partners: AgentDelegations["partners"], given = 0, received = 0) => ({ given, received, partners }) as AgentDelegations;
 const some = summary(
-  [{ agent: "f1", agent_name: "Farrenc", title: "Compositrice", description: "", given: 14, received: 3 }, { agent: "c2", agent_name: "Chopin", title: "", description: "", given: 11, received: 0 }, { agent: "s3", agent_name: "Satie", title: "", description: "", given: 0, received: 2 }],
+  [{ agent: "f1", agent_name: "Farrenc", title: "Compositrice", description: "", has_face: false, given: 14, received: 3 }, { agent: "c2", agent_name: "Chopin", title: "", description: "", has_face: false, given: 11, received: 0 }, { agent: "s3", agent_name: "Satie", title: "", description: "", has_face: false, given: 0, received: 2 }],
   25, 5,
 );
-const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, title: "", description: "", given: 12 - i, received: 1 })), 78, 12);
+const faced = summary([{ agent: "f1", agent_name: "Farrenc", title: "", description: "", has_face: true, given: 2, received: 0 }, { agent: "c2", agent_name: "Chopin", title: "", description: "", has_face: false, given: 1, received: 0 }], 3, 0);
+const many = summary(Array.from({ length: 12 }, (_, i) => ({ agent: `a${i}`, agent_name: `Agent ${i}`, title: "", description: "", has_face: false, given: 12 - i, received: 1 })), 78, 12);
 
 test("the head says the delegations given, received and the number of agents", async () => {
   const { find } = await mount(DelegationSummary, { summary: some });
@@ -64,4 +65,12 @@ test("while it is read, still skeleton bars; unreadable, its own notice", async 
   const bad = await mount(DelegationSummary, { summary: null, error: true });
   assert.match(bad.find("[data-test=delegations-summary-unreadable]")!.textContent!, /classement par partenaire/);
   assert.equal(bad.find("[data-test=delegations-summary-skeleton]"), null);
+});
+
+test("510:C4 a partner that has a face shows it, another shows its initial", async () => {
+  const { findAll } = await mount(DelegationSummary, { summary: faced });
+  const [farrenc, chopin] = findAll("[data-test=delegation-partner]");
+  assert.equal(farrenc!.querySelector("img")!.getAttribute("src"), "/api/agents/f1/face");
+  assert.equal(chopin!.querySelector("img"), null);
+  assert.equal(chopin!.querySelector(".persona__initial")!.textContent, "C");
 });

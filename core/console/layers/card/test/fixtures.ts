@@ -74,7 +74,7 @@ export const AWAITED: CardAwaited = {
 };
 /** A line of its journal that waits for an answer the Director may write (a second, that a session answers, is `ADVICE`). */
 export const WAITING: CardWaitingLine = {
-  id: 14, kind: "question", label: "Question au Directeur", text: "Une page ou deux ?\n\nLe **tri** change selon le choix.", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42",
+  id: 14, kind: "question", label: "Question au Directeur", text: "Une page ou deux ?\n\nLe **tri** change selon le choix.", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42", agent: "", has_face: false,
   by: "director", answerable: [{ id: "answer", label: "Réponse du Directeur", by: "director", answers: "question" }],
 };
 /** A line of the card's journal, every field there (as the gateway answers): the question of `WAITING` once written, and its answer, are two of them. */

@@ -22,6 +22,5 @@
 .crumbs__sep { opacity: .45; flex: none; }
 /* Who this browser's badge says is here: their name and image (ADR 0107). */
 .topbar__who { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink2); }
-.topbar__face { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
 .topbar__name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .topbar__name { display: none; } }

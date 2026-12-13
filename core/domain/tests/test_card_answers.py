@@ -273,7 +273,7 @@ def test_an_answer_keeps_the_rules_of_a_line_who_writes_it_and_what_it_says(ask)
 
 def test_a_waiting_line_the_journal_does_not_hold_is_left_out_of_the_cards_view():
     # since when a card awaits, and the line the board's rule leaves out as well, is the board's (`test_board_activity.py`)
-    assert j.waiting([WaitingView(id=99, kind="question", label="Q")], [], {}) == []
+    assert j.waiting([WaitingView(id=99, kind="question", label="Q")], [], {}, {}) == []
 
 
 def test_a_board_edited_so_that_it_no_longer_declares_the_answering_kind_still_reads_and_its_answered_lines_reopen(ask):

@@ -75,7 +75,7 @@ useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, 
 
 <template>
   <AppPage v-if="data" :rail-label="$t('agent.page.agentRail')">
-    <template #title>{{ data.agent.name || data.agent.id }}</template>
+    <template #title><span class="agent-head"><BasePersonaFace :persona="agentFace" />{{ data.agent.name || data.agent.id }}</span></template>
     <template #meta><BaseMeta class="meta--fixed"><BaseCopyId :id="data.agent.id" @copy="copy" /><span>{{ $t('agent.page.affectationsMeta', { n: data.agent.assignments, cost: usd(data.agent.cost_usd) }) }}</span></BaseMeta></template>
     <template #actions>
       <BaseSegmented :model-value="tab" :options="tabs" :label="$t('agent.page.agentViewLabel')" data-test="agent-tab" @update:model-value="showTab" />

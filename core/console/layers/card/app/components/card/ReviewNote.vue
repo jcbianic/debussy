@@ -12,7 +12,6 @@ const menu = ref(false);
 const editing = ref(false);
 const draft = ref("");
 const attached = ref<File[]>([]);
-const initial = computed(() => props.who.name.trim().charAt(0).toUpperCase() || "?");
 function edit() { menu.value = false; draft.value = props.text; attached.value = []; editing.value = true; }
 function save() {
   const text = draft.value.trim();
@@ -35,8 +34,7 @@ function drop() { menu.value = false; emit("discard"); }
     <p v-if="span" class="card-thread__span" data-test="review-note-span">{{ span }}</p>
     <div class="card-thread__body">
       <header class="card-thread__head">
-        <img v-if="who.face" class="card-thread__face" :src="who.face" alt="">
-        <span v-else class="card-thread__face" aria-hidden="true">{{ initial }}</span>
+        <BasePersonaFace :voice="who" size="s" class="card-thread__face" />
         <b class="card-thread__who">{{ who.name }}</b>
         <span v-if="pending" class="card-thread__pending" data-test="review-note-pending">{{ t("card.review.pending") }}</span>
         <small v-else-if="at" class="card-thread__at num">{{ at }}</small>

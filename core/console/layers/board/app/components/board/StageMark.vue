@@ -33,7 +33,7 @@ const said = computed(() => {
   <button v-if="steward" type="button" class="stage-mark" data-test="board-stage-mark" data-watched="true" :data-status="steward.status" :data-archiving="steward.archiving || undefined" :title="title" :aria-label="awaits ? title : undefined" :data-awaits="awaits || undefined" aria-haspopup="dialog" @click="$emit('open', steward.id)">
     <UIcon :name="steward.archiving ? 'i-lucide-archive' : 'i-lucide-flag'" class="icon-s" />
     <small v-if="steward.archiving">{{ t('board.stage.archiving') }}</small>
-    <BasePersonaFace v-if="face" :persona="face" small />
+    <BasePersonaFace v-if="face" :persona="face" size="xs" />
     <b v-else>{{ name }}</b>
     <small v-if="presence" data-test="board-stage-presence">{{ boardPresenceText(presence, tongue) }}</small>
     <small v-if="steward.after">{{ t('board.stage.after', { after: boardMinutesText(steward.after, tongue) }) }}</small>

@@ -48,7 +48,9 @@ const pose = shallowRef<Record<string, Pose>>({});
 const signs = ref<Sign[]>([]);
 const clock = ref(0);
 let ready = false, frame = 0, last = 0, centreBefore = props.centre, widthBefore = width.value;
-onMounted(() => { ready = true; });
+// A face that does not load gives way to the glyph: those that failed, by their URL. An error before the page is alive is lost, so each face drawn is probed once mounted.
+const failed = reactive(new Set<string>());
+onMounted(() => { ready = true; for (const b of bubbles.value) if (b.face) probeFace(b.face, () => failed.add(b.face)); });
 const SPARK = 650, SIGN_LIFE = 1500, FLASH = 1200;
 function kick() { if (!frame && !calm.value) frame = requestAnimationFrame(tick); }
 function tick(now: number) {
@@ -302,7 +304,7 @@ const y = (side: string, n: number, i: number, running: boolean) =>
           <clipPath :id="`card-rel-clip-${b.i}`"><circle :r="Math.max(0.1, b.r - 1.5)" /></clipPath>
           <circle class="card-rel__disc" :r="b.r" />
           <g :clip-path="`url(#card-rel-clip-${b.i})`">
-            <image v-if="b.face" :href="b.face" :x="-b.r" :y="-b.r" :width="2 * b.r" :height="2 * b.r" preserveAspectRatio="xMidYMid slice" />
+            <image v-if="b.face && !failed.has(b.face)" :href="b.face" :x="-b.r" :y="-b.r" :width="2 * b.r" :height="2 * b.r" preserveAspectRatio="xMidYMid slice" @error="failed.add(b.face)" />
             <g v-else class="card-rel__glyph" :transform="`scale(${b.r / 20})`" data-test="relations-glyph"><circle cx="0" cy="-6" r="6" /><path d="M-11 12a11 9 0 0 1 22 0z" /></g>
           </g>
           <circle class="card-rel__rim" :r="b.r" />

@@ -84,7 +84,7 @@ test("the stalled badge says who was told and which try, or that nobody was yet"
 });
 
 test("a card that awaits only a line waiting for the Director's answer shows that question, with its author, in place of the message and of the link", async () => {
-  const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
+  const line = { id: 14, kind: "question", label: "Question au Directeur", by: "director", actor: "session-1", actor_name: "Schubert", agent: "", has_face: false, at: "2026-11-09T11:50:00Z", text: "Une page ou deux ?", answerable: [{ id: "answer", label: "Réponse", by: "director", answers: "question" }] };
   const { find } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [line] })));
   assert.equal(text(find("[data-test=question-text]")), "Une page ou deux ?");
   assert.match(text(find("[data-test=question-who]"))!, /Schubert/);
@@ -527,7 +527,7 @@ test("a card queued because the quota cut its handler says why, when it resumes 
   assert.equal(aside.find("[data-test=board-card-quota]"), null);
 });
 
-const ask = (o = {}) => ({ id: 4, actor: "s1", actor_name: "Schubert", at: "2026-11-09T11:50:00Z", by: "", kind: "question", label: "Question au Directeur", text: "Je fusionne ?", answerable: [{ id: "answer", label: "Réponse", answers: "question", by: "director" }], ...o });
+const ask = (o = {}) => ({ id: 4, actor: "s1", actor_name: "Schubert", agent: "", has_face: false, at: "2026-11-09T11:50:00Z", by: "", kind: "question", label: "Question au Directeur", text: "Je fusionne ?", answerable: [{ id: "answer", label: "Réponse", answers: "question", by: "director" }], ...o });
 const receipt = (o = {}) => ({ at: "2026-11-09T11:55:00Z", line: 5, to: 4, recipient: "s1", recipient_name: "Schubert", step: "sent" as "sent" | "read" | "resumed", read_at: "", resumed_at: "", said: "", lost_at: "2026-11-09T12:00:00Z", until: "", ...o });
 
 test("a question that waits says who asks and what, and answers in place: reply is relayed with the card", async () => {

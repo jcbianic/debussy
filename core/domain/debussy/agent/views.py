@@ -536,6 +536,7 @@ class DelegationPartner(View):
     received: int  # the delegations it received from this partner
     title: str = ""  # what its file writes of its role and of it: empty when it writes none
     description: str = ""
+    has_face: bool = False  # its persona has a face to fetch (`AgentPersona.has_face`)
 
 
 class AgentDelegations(View):

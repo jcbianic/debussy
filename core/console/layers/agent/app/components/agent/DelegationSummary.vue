@@ -12,7 +12,6 @@ const open = ref(false);
 const view = computed(() => agentDelegationRows(props.summary?.partners ?? [], open.value, props.partner ?? ""));
 const SKELETON = [[78, 22], [55, 40], [62, 0], [30, 48], [0, 36], [24, 12]];
 const width = (n: number) => ({ "--sk-fill": (n / view.value.max).toFixed(3) });
-const initial = (name: string) => Array.from(name)[0] ?? "";
 </script>
 
 <template>
@@ -48,7 +47,7 @@ const initial = (name: string) => Array.from(name)[0] ?? "";
         </button>
         <button type="button" class="agent-dname" :aria-pressed="p.agent === partner && !side" :title="$t('agent.delegations.summary.row', { name: p.agent_name, given: p.given, received: p.received })"
                 data-test="partner-line" @click="$emit('pick', p.agent, null)">
-          <span class="agent-dface" aria-hidden="true">{{ initial(p.agent_name) }}</span><span>{{ p.agent_name }}</span><BaseRole :title="p.title" :description="p.description" />
+          <BasePersonaFace :persona="{ id: p.agent, name: p.agent_name, has_face: p.has_face }" size="s" /><span>{{ p.agent_name }}</span><BaseRole :title="p.title" :description="p.description" />
         </button>
         <button type="button" class="agent-dbar agent-dbar--received" :disabled="!p.received" :aria-pressed="p.agent === partner && side === 'received'"
                 :aria-label="$t('agent.delegations.summary.barReceived', { n: p.received, name: p.agent_name })" data-test="bar-received" @click="$emit('pick', p.agent, 'received')">

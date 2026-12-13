@@ -76,7 +76,6 @@ watch([routinesWanted, () => !!data.value, () => !!data.value?.board.routines.le
 const routineShown = ref("");   // the routine whose panel is open; "": closed
 const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
 const routineOpen = computed({ get: () => !!routineOne.value, set: (v: boolean) => { if (!v) routineShown.value = ""; } });
-const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
 const listed = useBoardList();   // the sidebar's read (the same key): its name and mark while the board is read
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
 useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id
@@ -278,7 +277,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                  :fresh="talk.fresh.value" :tally="talk.tally.value" :shown="talk.shown.value" :send="send" :prefill="talk.prefill.value" :busy="evolving.asking.busy.value || talk.closing.busy.value" :failure="evolving.asking.failure.value || talk.closing.failure.value" :persona="stewardFace ?? talk.stewardPersona.value" :narrow="narrow"
                  :evolution="evolution" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh"
                  @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
-    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :state-label="stateLabel" :states="data.board.states"
+    <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :face="veille.current.value ? boardFaceOf(recruited.recruits.value, boardStewardAgent(veille.current.value)) : undefined" :states="data.board.states"
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :now="now"
                        :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @switch="veille.switchSteward" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />

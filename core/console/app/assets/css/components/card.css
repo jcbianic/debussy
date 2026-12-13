@@ -516,7 +516,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .deleg[data-state="failed"] { border-color: color-mix(in oklab, var(--sk-bad) 55%, var(--sk-line)); background: color-mix(in oklab, var(--sk-bad) 5%, var(--sk-surface)); }
 /* the state sits under the name, never beside it: the block is narrow in its column whatever the screen, and a state with a cost squeezed the name onto it */
 .deleg__head { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "face who open" "face state open"; align-items: center; gap: 0 10px; min-width: 0; }
-.deleg__head .persona__face { width: 28px; height: 28px; grid-area: face; align-self: start; margin-top: 2px; }
+.deleg__head .persona__face { grid-area: face; align-self: start; margin-top: 2px; }
 .deleg[data-state="running"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
 .deleg__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; grid-area: who; min-width: 0; }
 .deleg__name { color: var(--sk-ink); font-size: 13px; font-weight: 600; }

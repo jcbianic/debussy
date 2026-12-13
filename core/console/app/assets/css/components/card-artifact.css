@@ -233,7 +233,7 @@
 .card-thread__span { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--sk-line); background: var(--sk-surface); color: var(--sk-ink2); font-size: 12px; }
 .card-thread__body { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
 .card-thread__head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-.card-thread__face { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sk-human-bg); color: var(--sk-human); font-size: 11px; font-weight: 600; object-fit: cover; }
+.card-thread__face { background: var(--sk-human-bg); color: var(--sk-human); }
 .card-thread__who { font-weight: 600; }
 .card-thread__pending { display: inline-flex; align-items: center; padding: 0 7px; border: 1px solid var(--sk-warn); border-radius: var(--sk-round); color: var(--sk-warn); font: 500 12px/18px var(--sk-font-ui); white-space: nowrap; }
 .card-thread__at { color: var(--sk-ink3); font-size: 12px; }

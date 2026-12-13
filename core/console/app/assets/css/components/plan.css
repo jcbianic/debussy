@@ -159,7 +159,7 @@
 .plan-recruit[data-presence="working"] .persona__face, .plan-team__face[data-presence="working"] .persona__face { border-color: var(--sk-accent); box-shadow: 0 0 0 2px color-mix(in sRGB, var(--sk-accent) 35%, transparent); }
 .plan-team__faces { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 2px; }
 .plan-team__face { padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.plan-team__face .persona__face { width: 32px; height: 32px; border: 1.5px solid var(--sk-line2); font-size: 13px; }
+.plan-team__face .persona__face { border: 1.5px solid var(--sk-line2); }
 .plan-team__face[aria-current="true"] .persona__face { border-color: var(--sk-ink); }
 .plan-team__faces small { color: var(--sk-ink3); font-size: 12px; }
 .plan-team__source { display: flex; align-items: center; gap: 6px; margin: 2px 4px 0; color: var(--sk-ink3); font-size: 12px; }

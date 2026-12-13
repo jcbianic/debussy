@@ -7,14 +7,11 @@ import type { Persona, Voice } from "~/utils/persona";
 
 const props = defineProps<{ persona?: Persona | null; voice?: Voice; side?: "left" | "right" }>();
 const who = computed(() => props.voice ?? agentVoice(props.persona));
-const broken = ref(false);
-watch(() => who.value.face, () => { broken.value = false; });
 </script>
 
 <template>
   <div class="persona" :data-side="side" data-test="persona">
-    <img v-if="who.face && !broken" class="persona__face" :src="who.face" alt="" @error="broken = true">
-    <span v-else class="persona__face persona__initial" aria-hidden="true">{{ who.name.charAt(0).toUpperCase() }}</span>
+    <BasePersonaFace :voice="who" />
     <div class="persona__main">
       <div class="persona__head">
         <b>{{ who.name }}</b>

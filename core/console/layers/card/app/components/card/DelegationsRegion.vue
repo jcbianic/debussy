@@ -35,7 +35,7 @@ watch(signature, (_, before) => {
     </div>
     <article v-for="(d, i) in ordered" :key="`${d.key}:${d.run}`" class="deleg" :data-state="d.state" :aria-label="t('card.delegations.block', { name: delegationName(d) })" data-test="card-delegation">
       <div class="deleg__head">
-        <BasePersonaFace :persona="persona(d)" />
+        <BasePersonaFace :persona="persona(d)" size="m" />
         <div class="deleg__who">
           <b class="deleg__name">{{ delegationName(d) }}</b>
           <span v-if="d.title" class="deleg__role">{{ d.title }}</span>

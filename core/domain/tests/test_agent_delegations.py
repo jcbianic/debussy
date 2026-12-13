@@ -73,6 +73,18 @@ def test_a_partner_carries_the_title_and_description_its_file_writes_and_none_wh
     assert (by["poulenc"].title, by["poulenc"].description) == ("", "")  # 393:C8
 
 
+@pytest.mark.proves("510:C4")
+def test_a_partner_with_a_face_says_so_and_another_does_not(ravel):
+    root = ravel.folder.parent
+    (root / "personas").mkdir()
+    (root / "personas" / "farrenc.toml").write_text('name = "Farrenc"\nface = "avatars/farrenc.png"\n')
+    (root / "avatars").mkdir()
+    (root / "avatars" / "farrenc.png").write_bytes(b"png")
+    (root / "cast.toml").write_text('satie = "farrenc"\n')
+    by = {p.agent: p.has_face for p in ravel.assignments.delegations("ravel").partners}
+    assert by == {"satie": True, "poulenc": False, "faure": False}
+
+
 def test_a_tie_is_broken_by_name():
     from debussy.agent import model
 

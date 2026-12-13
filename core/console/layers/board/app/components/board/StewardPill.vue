@@ -18,7 +18,7 @@ const text = computed(() => [boardStewardText(props.board, props.steward, props.
 
 <template>
   <button type="button" class="steward-pill" :data-presence="presence" data-test="board-steward-pill" :title="text" :aria-label="text" aria-keyshortcuts="s" @click="$emit('open')">
-    <span v-if="persona" class="steward-pill__face"><BasePersonaFace :persona="persona" /><UIcon name="i-lucide-crown" class="icon-s steward-pill__crown" /></span>
+    <span v-if="persona" class="steward-pill__face"><BasePersonaFace :persona="persona" size="m" /><UIcon name="i-lucide-crown" class="icon-s steward-pill__crown" /></span>
     <UIcon v-else name="i-lucide-crown" class="icon-s steward-pill__crown" />
     <span class="steward-pill__text">
       <span v-if="persona" class="steward-pill__label steward-pill__name" data-test="board-steward-name">{{ persona.name }}</span>

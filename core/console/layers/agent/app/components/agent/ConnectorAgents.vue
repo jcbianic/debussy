@@ -19,7 +19,7 @@ const COLUMNS = computed<TableColumn[]>(() => [
 <template>
   <BaseTable :rows="uses" :columns="COLUMNS" :row-key="(u) => u.agent" :row-attrs="(u) => ({ 'data-test': 'connector-agent', 'data-agent': u.agent })" class="mcp-table">
     <template #cell-agent="{ row }">
-      <BasePersonaFace v-if="known(row.agent)" :persona="skillHolders([row.agent], listing)[0]!.persona" small />
+      <BasePersonaFace v-if="known(row.agent)" :persona="skillHolders([row.agent], listing)[0]!.persona" size="s" />
       <NuxtLink v-if="known(row.agent)" :to="{ path: agentPath(row.agent), query: agentTabQuery('connectors') }" class="mcp-name" data-test="connector-agent-link">{{ known(row.agent)!.name }}</NuxtLink>
       <BaseRole v-if="known(row.agent)" :title="known(row.agent)!.title" :description="known(row.agent)!.description" />
       <span v-else class="mcp-name">{{ row.agent_name || row.agent }}</span>

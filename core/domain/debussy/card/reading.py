@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, Protocol
 
-from debussy.agent import Assignments, AssignmentView
+from debussy.agent import AgentPersona, Assignments, AssignmentView
 from debussy.artifact import Artifact, Artifacts
 from debussy.card import journal as j
 from debussy.card import measure as ms
@@ -580,6 +580,7 @@ class Reading:
         names = self.names(  # the requesters' and the authors of the questions: one read
             [*(c.requester for c in found), *(e.actor for c in found for e in read.weighed[d.owner(c.id)] if e.id in asking)]
         )
+        personas = self.personas(e.actor for c in found for e in read.weighed[d.owner(c.id)] if e.id in asking)
         answered = self._receipts(board, cycles, found, read.weighed, now) if receipts else {}
         boards, learned, where = self.board_names([board]), self.learned(found), self.asked(found)
         return {
@@ -588,7 +589,7 @@ class Reading:
                 title_provisional=j.provisional(titles.get(d.owner(c.id))),
                 activity=read.activity[c.id],
                 awaited=read.awaited[c.id],
-                waiting=j.waiting(_for_the_director(read.asked[c.id]), read.weighed[d.owner(c.id)], names),
+                waiting=j.waiting(_for_the_director(read.asked[c.id]), read.weighed[d.owner(c.id)], names, personas),
                 answered=answered.get(c.id, []),
                 outcome=cycles.cards.outcome(c.state),
                 out=self._out(c, cycles, measured.get(d.owner(c.id)), read.activity[c.id].cost_usd, now),
@@ -791,6 +792,22 @@ class Reading:
     def names(self, parties: Iterable[Caller]) -> dict[str, str]:
         """The names of the sessions among `parties`, which a view shows by their names (`kernel.caller.shown`)."""
         return self._sessions.names(p.ref for p in parties if p.kind == "session")
+
+    def personas(self, parties: Iterable[Caller]) -> dict[str, AgentPersona | None]:
+        """The persona of the agent that plays each session among `parties`, by its id (None when none does): one read of the sessions
+        (`states`, which gives their owners) and one of each distinct owner's persona, whatever the number of lines. No read when no
+        party is a session (the home, which reads this list in a loop, is most often there)."""
+        ids = {p.ref for p in parties if p.kind == "session"}
+        if not ids:
+            return {}
+        owners = {s.id: s.owner for s in self._sessions.states(ids).values()}
+        found: dict[str, AgentPersona | None] = {}
+        for owner in set(owners.values()):
+            try:
+                found[owner] = self._agents.persona(owner)
+            except DomainError:
+                found[owner] = None
+        return {id: found[owner] for id, owner in owners.items()}
 
     def board_names(self, ids: Iterable[str]) -> dict[str, str]:
         """The name of each of these boards, by id (the ledger's active definition: no file); a board that does not read is its id."""

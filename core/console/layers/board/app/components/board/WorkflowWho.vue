@@ -21,7 +21,7 @@ const role = (kind: string) => (kind === "director" ? t("board.flow.band.roleDir
     <div class="board-who__group" data-level="board">
       <span class="board-who__label"><UIcon name="i-lucide-kanban" class="icon-s" /><span class="board-who__text">{{ t("board.flow.band.board") }}</span></span>
       <span v-for="b in band.board" :key="b.agent" class="who__agent" :title="t('board.flow.band.posts', { name: named(b.agent) })">
-        <BaseVoiceFace :voice="voice(b.agent)" class="face" data-kind="post" />
+        <BasePersonaFace :voice="voice(b.agent)" class="face" data-kind="post" size="m" />
         <span class="post">
           <span v-if="b.posts.includes('steward')" :title="t('board.flow.band.steward')"><UIcon name="i-lucide-crown" class="icon-s" /></span>
           <span v-if="b.posts.includes('watch') && flow.watch" :title="t('board.flow.band.watch', { n: flow.watch.stalled })"><UIcon name="i-lucide-eye" class="icon-s" />{{ t('board.flow.band.minutes', { n: flow.watch.stalled }) }}</span>
@@ -33,8 +33,8 @@ const role = (kind: string) => (kind === "director" ? t("board.flow.band.roleDir
       <span class="board-who__faces">
         <button v-for="f in band.states" :key="f.agent" type="button" class="who__face" :aria-pressed="lit === f.agent" :data-agent="f.agent"
                 :title="`${named(f.agent)}, ${role(f.kind)} · ${t('board.flow.band.states', { n: f.n }, f.n)}`" :aria-label="`${named(f.agent)}, ${role(f.kind)}, ${t('board.flow.band.states', { n: f.n }, f.n)} : ${t('board.flow.band.light')}`" @click="$emit('light', f.agent)">
-          <span v-if="f.kind === 'director'" class="dir"><BaseVoiceFace :voice="voice(f.agent)" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
-          <BaseVoiceFace v-else :voice="voice(f.agent)" class="face" :data-kind="f.kind" />
+          <span v-if="f.kind === 'director'" class="dir"><BasePersonaFace :voice="voice(f.agent)" size="m" /><span class="dir__g"><UIcon name="i-lucide-gavel" /></span></span>
+          <BasePersonaFace v-else :voice="voice(f.agent)" class="face" :data-kind="f.kind" size="m" />
           <span v-if="f.kind === 'post'" class="who__badge"><UIcon name="i-lucide-flag" class="icon-s" /></span>
           <span v-if="f.n > 1" class="who__n num">{{ f.n }}</span>
         </button>
@@ -44,7 +44,7 @@ const role = (kind: string) => (kind === "director" ? t("board.flow.band.roleDir
       <span class="board-who__label"><UIcon name="i-lucide-circle-dashed" class="icon-s" /><span class="board-who__text">{{ t("board.flow.band.none") }}</span></span>
       <span v-if="band.unplaced.length" class="board-who__faces">
         <button v-for="a in band.unplaced" :key="a" type="button" class="who__face" :aria-pressed="lit === a" :data-agent="a" :title="`${named(a)}, ${role('recruit')}`" :aria-label="`${named(a)}, ${role('recruit')}`" @click="$emit('light', a)">
-          <BaseVoiceFace :voice="voice(a)" class="face" data-kind="recruit" />
+          <BasePersonaFace :voice="voice(a)" class="face" data-kind="recruit" size="m" />
         </button>
       </span>
       <span v-else class="who__zero" :title="t('board.flow.band.noneTitle')"><UIcon name="i-lucide-check" class="icon-s" />0</span>
