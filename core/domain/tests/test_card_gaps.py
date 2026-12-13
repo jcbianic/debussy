@@ -460,3 +460,36 @@ def test_the_lead_history_of_a_type_stops_at_the_delivery_of_its_published_cards
     n = _published(world)
     world.at = at(18)
     assert [(p.card, p.value) for p in figures(world).lead.points] == [(n, 2400)]
+
+
+def test_the_board_list_reads_the_state_lines_of_its_delivered_cards_at_once(world, monkeypatch):
+    """A list or a tile counts the figures out of range of each card: the lead of a delivered one stops at its entry into the end, read
+    from its journal; those lines come in one read whatever the number of delivered cards."""
+    from debussy.journal import Journal
+
+    world.define("gaps", BOARD + TARGETS)
+    calls: list[list[str]] = []
+    real = Journal.of_each
+
+    def spy(self, owners, kinds=None, actor=None):
+        if kinds and "state" in kinds:
+            calls.append(list(owners))
+        return real(self, owners, kinds, actor)
+
+    monkeypatch.setattr(Journal, "of_each", spy)
+
+    def deliver(minute):
+        n = born(world, at(10, minute))
+        world.at = at(10, minute + 20)
+        world.cards.set(str(n), Change.to_state("done"))
+
+    def reads():
+        calls.clear()
+        world.cards.reads.on_board("gaps")
+        return len(calls)
+
+    deliver(0)
+    few = reads()
+    for m in (1, 2, 3, 4):
+        deliver(m)
+    assert reads() == few
