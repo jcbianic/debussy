@@ -702,7 +702,9 @@ def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
 
 
 def test_timeline_head_tells_the_time_after_the_end(world, cli):
-    world.define("fin", '[board]\nname = "Fin"\n[[types]]\nid = "work"\n[[states]]\nid = "draft"\n[[states]]\nid = "done"\nend = "success"\n')
+    world.define(
+        "fin", '[board]\nname = "Fin"\n[[types]]\nid = "work"\n[[states]]\nid = "draft"\n[[states]]\nid = "done"\nend = "success"\n'
+    )
     world.at = "2026-11-20T10:00:00Z"
     cli("card", "create", "--title", "Le tableau", "--board", "fin")
     world.at = "2026-11-20T10:40:00Z"

@@ -2,6 +2,7 @@
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
 import pytest
+
 from conftest import seen_of
 from debussy.card import Change, Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, ended_at, timeline
