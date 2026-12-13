@@ -34,6 +34,7 @@ from debussy.artifact.model import (
     diagram,
     findings,
     is_image,
+    is_video,
     manifest,
     named_files,
     proposals,
@@ -41,6 +42,7 @@ from debussy.artifact.model import (
     questionnaire,
     served,
     tickets,
+    video,
     walkthrough,
 )
 from debussy.artifact.store import ArtifactStore
@@ -302,6 +304,7 @@ def _checked(t: ArtifactType, files: Sequence[Path], commit: str = "") -> tuple[
     declare; a mistake is refused. Captures drop their manifest: it is not kept."""
     for f in files:
         diagram(f.name, _size(f))
+        video(f.name, _size(f))
     if t.form == "captures":
         shots, sha = _captures(t, files, commit)
         return [_Read(f, shot=s) for f, s in shots.items()], sha  # in the manifest's order: the flow's, not the command line's
@@ -365,8 +368,9 @@ def _captures(t: ArtifactType, files: Sequence[Path], given: str = "") -> tuple[
     configured(found, dict(t.axes))
     by = {f.name: f for f in files}
     for n, _ in found:
-        if not is_image(_head(by[n])):
-            raise invalid("IMAGE", f"{n} n'est pas une image (PNG, JPEG, GIF ou WebP)")
+        clip = n.lower().endswith((".mp4", ".webm"))  # the name picks the player in the console: it must tell the truth
+        if not (is_video(_head(by[n])) if clip else is_image(_head(by[n]))):
+            raise invalid("IMAGE", f"{n} n'est ni une image (PNG, JPEG, GIF, WebP) ni une vidéo (MP4, WebM) : ses octets ne disent pas ce que son nom dit")
     ref = {"before": "origin/HEAD", "after": commit[:7]}
     return {by[n]: replace(s, ref=s.ref or ref[s.side]) for n, s in found}, commit
 

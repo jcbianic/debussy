@@ -23,8 +23,11 @@ from debussy.artifact.model import (  # the forms' rules, behind `Artifacts.prep
     Deposit,
     checked_url,
     content,
+    VIDEO_MAX,
     diagram,
     is_image,
+    is_video,
+    video,
     questionnaire,
 )
 from debussy.artifact.model import held as held_row
@@ -337,3 +340,29 @@ def test_a_title_with_a_number_in_front_is_refused_with_its_place(ask, title, re
     with pytest.raises(DomainError) as e:
         questionnaire(text)
     assert e.value.code == "QUESTIONNAIRE" and "questions[2].text" in e.value.why and "pas de numéro en tête" in e.value.why
+
+
+@pytest.mark.proves("507:C4")
+def test_a_video_is_told_by_its_first_bytes():
+    assert all(
+        is_video(h) for h in (b"\0\0\0\x18ftypisom", b"\0\0\0\x18ftypmp42", b"\x1a\x45\xdf\xa3" + b"\0" * 8)
+    )  # an MP4 of any brand but QuickTime's, a WebM (EBML)
+    assert not any(
+        is_video(h) for h in (b"\0\0\0\x14ftypqt  ", b"\x89PNG\r\n\x1a\n" + b"0" * 8, b"RIFF\0\0\0\0AVI LIST", b"ftyp", b"")
+    )  # a MOV, a PNG, an AVI, a head too short
+
+
+@pytest.mark.proves("507:C5")
+@pytest.mark.parametrize("name", ["a.webm", "a.mp4", "A.MP4", "a.mov", "a.m4v", "a.ogv"])
+def test_a_video_is_bounded_to_the_byte(name):
+    video(name, VIDEO_MAX)
+    assert VIDEO_MAX == 50_000_000
+    with pytest.raises(DomainError) as e:
+        video(name, VIDEO_MAX + 1)
+    assert (e.value.code, name in e.value.why, "50 Mo" in e.value.why) == ("VIDEO", True, True)
+
+
+@pytest.mark.proves("507:C5")
+def test_a_file_that_is_no_video_has_no_video_limit():
+    video("a.png", 60_000_000)
+    video("webm", 60_000_000)  # a name with no extension
