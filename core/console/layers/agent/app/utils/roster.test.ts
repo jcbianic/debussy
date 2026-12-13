@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentRoster, rosterPlace, rosterQuery } from "./roster.ts";
+import { agentRoster, nextRosterSort, rosterQuery, rosterState } from "./roster.ts";
 import type { AgentListing, AgentView } from "./assignments.ts";
 
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
@@ -31,7 +31,7 @@ const WORLD = listing(
 );
 
 test("one row per agent, under its department, a cell per place: its first post, « Équipe » for a recruit, nothing otherwise", () => {
-  const r = agentRoster(WORLD, "");
+  const r = agentRoster(WORLD, rosterState({}));
   assert.deepEqual(r.places.map((p) => [p.scope, p.name]), [["instance:i", "Medicis"], ["b:1", "Un"], ["b:2", "Deux"]]);
   assert.deepEqual(r.groups.map((g) => [g.department, g.rows.map((x) => x.agent.id)]), [["Dev", ["ravel", "satie", "idle"]], ["", ["cage"]]]);
   const [ravel, satie] = r.groups[0]!.rows;
@@ -40,57 +40,147 @@ test("one row per agent, under its department, a cell per place: its first post,
 });
 
 test("a department's cost is the sum of its agents'; the agents on no place are said so and counted, the registry's entries apart", () => {
-  const r = agentRoster(WORLD, "");
+  const r = agentRoster(WORLD, rosterState({}));
   assert.equal(r.groups[0]!.cost, 3.25);
   assert.deepEqual(r.groups[0]!.rows.map((x) => x.noPlace), [false, false, true]);
   assert.deepEqual(r.counts, { agents: 4, departments: 1, noPlace: 1 });   // ghost is no agent of the team; « no department » is no department
 });
 
 test("an entry of the registry with no file and no post is apart, with its count and cost", () => {
-  const r = agentRoster(WORLD, "");
+  const r = agentRoster(WORLD, rosterState({}));
   assert.deepEqual(r.registry.entries.map((e) => [e.id, e.assignments, e.cost]), [["ghost", 3, 4]]);
   assert.equal(r.registry.cost, 4);
-  const held = agentRoster(listing([agent("g", { declared_by: [] })], [place("b:1", "Un", [team("g")])]), "");
+  const held = agentRoster(listing([agent("g", { declared_by: [] })], [place("b:1", "Un", [team("g")])]), rosterState({}));
   assert.deepEqual(held.registry.entries, []);   // a post or the team makes it of the team, with or without a file
   assert.equal(held.groups[0]!.rows.length, 1);
 });
 
 test("two agents with the same shown name each say whom they share it with", () => {
-  const r = agentRoster(listing([agent("a1", { name: "Ravel" }), agent("b2", { name: "Ravel" }), agent("c3", { name: "Cage" })]), "");
+  const r = agentRoster(listing([agent("a1", { name: "Ravel" }), agent("b2", { name: "Ravel" }), agent("c3", { name: "Cage" })]), rosterState({}));
   const rows = r.groups[0]!.rows;
   assert.deepEqual(rows.map((x) => x.sameName), [[], ["b2"], ["a1"]]);
 });
 
 test("an agent file that does not read is warned of, with its file and its error", () => {
-  const r = agentRoster(listing([agent("ravel", { error: "ligne 9 : effort inconnu" }), agent("satie")]), "");
+  const r = agentRoster(listing([agent("ravel", { error: "ligne 9 : effort inconnu" }), agent("satie")]), rosterState({}));
   assert.deepEqual(r.unreadable, [{ id: "ravel", shown: "ravel", file: "agents/ravel.toml", error: "ligne 9 : effort inconnu" }]);
-  assert.deepEqual(agentRoster(listing([agent("satie")]), "").unreadable, []);
+  assert.deepEqual(agentRoster(listing([agent("satie")]), rosterState({})).unreadable, []);
 });
 
 test("the second line of an agent is its title, else « model · effort », else nothing", () => {
-  const rows = agentRoster(WORLD, "").groups[0]!.rows;
+  const rows = agentRoster(WORLD, rosterState({})).groups[0]!.rows;
   assert.deepEqual(rows.map((x) => x.line), ["Développeur", "opus · high", ""]);
 });
 
 test("a place restricts the rows to those who hold something there; one that is unknown restricts nothing; the counts stay the team's", () => {
-  const r = agentRoster(WORLD, "b:2");
+  const r = agentRoster(WORLD, rosterState({ place: "b:2" }));
   assert.deepEqual(r.groups.map((g) => g.rows.map((x) => x.agent.id)), [["ravel", "satie"]]);
   assert.equal(r.groups[0]!.cost, 3);
   assert.deepEqual(r.counts, { agents: 4, departments: 1, noPlace: 1 });
-  assert.equal(agentRoster(WORLD, "b:9").groups.length, 2);
-  assert.equal(agentRoster(WORLD, "b:2").place, "b:2");
-  assert.equal(agentRoster(WORLD, "b:9").place, "");
+  assert.equal(agentRoster(WORLD, rosterState({ place: "b:9" })).groups.length, 2);
+  assert.equal(agentRoster(WORLD, rosterState({ place: "b:2" })).place, "b:2");
+  assert.equal(agentRoster(WORLD, rosterState({ place: "b:9" })).place, "");
 });
 
 test("the place is the URL's, and the URL says none for all the places", () => {
-  assert.equal(rosterPlace({ place: "b:2" }), "b:2");
-  assert.equal(rosterPlace({ place: ["b:2", "b:1"] }), "b:2");
-  assert.equal(rosterPlace({}), "");
-  assert.deepEqual(rosterQuery({ view: "list", place: "x", other: "1" }, "b:1"), { other: "1", place: "b:1" });   // the former ?view= goes
-  assert.deepEqual(rosterQuery({ place: "x" }, ""), {});
+  assert.equal(rosterState({ place: "b:2" }).place, "b:2");
+  assert.equal(rosterState({ place: ["b:2", "b:1"] }).place, "b:2");
+  assert.equal(rosterState({}).place, "");
+  assert.deepEqual(rosterQuery({ view: "list", place: "x", other: "1" }, { place: "b:1", sort: { key: "agent", asc: true } }), { other: "1", place: "b:1" });   // the former ?view= goes
+  assert.deepEqual(rosterQuery({ place: "x" }, rosterState({})), {});
 });
 
 test("the line's tooltip is the role's description, and nothing for the fallback « model · effort »", () => {
-  const rows = agentRoster(listing([agent("a", { name: "A", title: "PO", description: "Tient le backlog." }), agent("b", { name: "B", model: "opus", description: "ignorée" })]), "").groups.flatMap((g) => g.rows);
+  const rows = agentRoster(listing([agent("a", { name: "A", title: "PO", description: "Tient le backlog." }), agent("b", { name: "B", model: "opus", description: "ignorée" })]), rosterState({})).groups.flatMap((g) => g.rows);
   assert.deepEqual(rows.map((x) => x.hint), ["Tient le backlog.", ""]);
+});
+
+const ids = (r: ReturnType<typeof agentRoster>) => r.groups.map((g) => g.rows.map((x) => x.agent.id));
+const sorted = (key: string, asc: boolean, place = "") => agentRoster(WORLD, { place, sort: { key, asc } });
+
+test("492:C1 by default the order is the shown name then the id, and the roster says so", () => {
+  const r = agentRoster(WORLD, rosterState({}));
+  assert.deepEqual(r.sort, { key: "agent", asc: true });
+  assert.deepEqual(ids(r), [["ravel", "satie", "idle"], ["cage"]]);
+});
+
+test("492:C2 492:C4 492:C8 the cost sorts inside each department, dearest first when descending; the name then the id break ties either way", () => {
+  assert.deepEqual(ids(sorted("cost", false))[0], ["ravel", "satie", "idle"]);
+  assert.deepEqual(ids(sorted("cost", true))[0], ["idle", "satie", "ravel"]);
+  const tie = listing([agent("b2", { name: "Ravel", cost_usd: 1 }), agent("a1", { name: "Ravel", cost_usd: 1 }), agent("c3", { name: "Cage", cost_usd: 1 })]);
+  const at = (asc: boolean) => agentRoster(tie, { place: "", sort: { key: "cost", asc } }).groups[0]!.rows.map((x) => x.agent.id);
+  assert.deepEqual(at(false), ["c3", "a1", "b2"]);
+  assert.deepEqual(at(true), ["c3", "a1", "b2"]);
+});
+
+test("492:C8 « Agent » descending reverses the name then the id", () => {
+  assert.deepEqual(ids(sorted("agent", false)), [["idle", "satie", "ravel"], ["cage"]]);
+});
+
+test("492:C7 whatever the order, the departments, costs, counts, registry and unreadable files are the same", () => {
+  const base = agentRoster(WORLD, rosterState({}));
+  for (const [key, asc] of [["cost", false], ["cost", true], ["agent", false]] as const) {
+    const r = sorted(key, asc);
+    assert.deepEqual(r.groups.map((g) => [g.department, g.cost, g.rows.length]), base.groups.map((g) => [g.department, g.cost, g.rows.length]));
+    assert.deepEqual([r.counts, r.registry, r.unreadable], [base.counts, base.registry, base.unreadable]);
+  }
+});
+
+test("492:C5 an unknown key falls back to the default order, and the roster says the effective one", () => {
+  for (const key of ["nope", "b:9"]) {
+    const r = agentRoster(WORLD, rosterState({ sort: key }));
+    assert.deepEqual(r.sort, { key: "agent", asc: true });
+    assert.deepEqual(ids(r), [["ravel", "satie", "idle"], ["cage"]]);
+  }
+  assert.deepEqual(nextRosterSort(agentRoster(WORLD, rosterState({ sort: "nope" })).sort, "agent"), { key: "agent", asc: false });
+});
+
+test("492:C5 492:C8 the address: sort and asc are read (first value, 1 or true); nothing is written for the default, an orphan asc and view go", () => {
+  assert.deepEqual(rosterState({ sort: "cost", asc: "1" }), { place: "", sort: { key: "cost", asc: true } });
+  assert.deepEqual(rosterState({ sort: ["cost", "agent"], asc: ["true"] }).sort, { key: "cost", asc: true });
+  assert.deepEqual(rosterState({ sort: "cost" }).sort, { key: "cost", asc: false });
+  assert.deepEqual(rosterState({ asc: "1" }).sort, { key: "agent", asc: true });   // no sort: the default, whatever asc says
+  assert.deepEqual(rosterQuery({ view: "list", asc: "1", sort: "x", other: "1" }, rosterState({})), { other: "1" });
+  assert.deepEqual(rosterQuery({}, { place: "b:1", sort: { key: "cost", asc: false } }), { place: "b:1", sort: "cost" });
+  assert.deepEqual(rosterQuery({}, { place: "", sort: { key: "cost", asc: true } }), { sort: "cost", asc: "1" });
+  assert.deepEqual(rosterQuery({}, { place: "", sort: { key: "agent", asc: false } }), { sort: "agent" });
+  for (const s of [{ place: "", sort: { key: "agent", asc: true } }, { place: "b:1", sort: { key: "cost", asc: false } }, { place: "", sort: { key: "cost", asc: true } }, { place: "", sort: { key: "agent", asc: false } }]) {
+    assert.deepEqual(rosterState(rosterQuery({}, s)), s);
+  }
+});
+
+test("492:C2 492:C8 the next order: the same key reverses, another starts ascending, the cost descending", () => {
+  assert.deepEqual(nextRosterSort({ key: "agent", asc: true }, "agent"), { key: "agent", asc: false });
+  assert.deepEqual(nextRosterSort({ key: "agent", asc: true }, "cost"), { key: "cost", asc: false });
+  assert.deepEqual(nextRosterSort({ key: "cost", asc: false }, "cost"), { key: "cost", asc: true });
+  assert.deepEqual(nextRosterSort({ key: "cost", asc: false }, "agent"), { key: "agent", asc: true });
+});
+
+const POSTS = listing(
+  [agent("a", { name: "A" }), agent("b", { name: "B" }), agent("c", { name: "C" }), agent("d", { name: "D" }), agent("e", { name: "E" }), agent("f", { name: "F" }), agent("g", { name: "G" })],
+  [place("b:1", "Un", [holds("a", "Build"), holds("b", "Arrange"), team("c"), holds("e", "Build"), team("f")]), place("b:2", "Deux", [holds("d", "Task"), holds("g", "Task")])],
+);
+const order = (key: string, asc: boolean, at = "") => agentRoster(POSTS, { place: at, sort: { key, asc } }).groups[0]!.rows.map((x) => x.agent.id);
+
+test("492:C3 492:C8 a place's column sorts the posts A to Z, then « Équipe », then the empty cells; reversed, the empty cells stay last", () => {
+  assert.deepEqual(order("b:1", true), ["b", "a", "e", "c", "f", "d", "g"]);   // Arrange, Build, Build, Équipe, Équipe, empty, empty
+  assert.deepEqual(order("b:1", false), ["c", "f", "a", "e", "b", "d", "g"]);   // Équipe, Équipe, Build, Build, Arrange, empty, empty
+});
+
+test("492:C5 a place is a known key; a place the listing lost is the default order", () => {
+  assert.deepEqual(agentRoster(POSTS, rosterState({ sort: "b:1", asc: "1" })).sort, { key: "b:1", asc: true });
+  assert.deepEqual(agentRoster(POSTS, rosterState({ sort: "b:9", asc: "1" })).sort, { key: "agent", asc: true });
+});
+
+test("492:C6 492:C7 the place filter and the sort combine, the subtotals being the filter's alone", () => {
+  const r = agentRoster(WORLD, { place: "b:2", sort: { key: "b:1", asc: true } });
+  assert.deepEqual(ids(r), [["ravel", "satie"]]);
+  assert.equal(r.groups[0]!.cost, 3);
+  assert.deepEqual(ids(agentRoster(WORLD, { place: "b:1", sort: { key: "b:2", asc: false } })), [["ravel"], ["cage"]]);
+});
+
+test("492:C5 492:C8 the address keeps a place's key: ?sort=b:x&asc=1", () => {
+  const s = { place: "", sort: { key: "b:x", asc: true } };
+  assert.deepEqual(rosterQuery({}, s), { sort: "b:x", asc: "1" });
+  assert.deepEqual(rosterState(rosterQuery({}, s)).sort, s.sort);
 });

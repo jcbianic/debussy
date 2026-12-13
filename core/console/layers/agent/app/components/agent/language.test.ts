@@ -11,7 +11,7 @@ import SkillsCatalogue from "./SkillsCatalogue.vue";
 import LibrarySources from "./LibrarySources.vue";
 import LibraryUpdates from "./LibraryUpdates.vue";
 import Roster from "./Roster.vue";
-import { agentRoster } from "../../utils/roster.ts";
+import { agentRoster, rosterState } from "../../utils/roster.ts";
 import Evolve from "./Evolve.vue";
 import Discussions from "./Discussions.vue";
 import Costs from "./Costs.vue";
@@ -52,7 +52,7 @@ test("the roster says its columns, its flags and its folded entries in English, 
   const ghost = { ...agent, id: "g", declared_by: [], shown: "g", assignments: 1, cost_usd: 1 } as AgentView;
   const places = [{ scope: "b:1", scope_name: "One", agents: [{ agent: "lead", posts: [], recruit: true }] }];
   await inLanguage("en", async () => {
-    const roster = agentRoster({ agents: [agent, bad, ghost], departments: [], places, posts: [] } as never, "");
+    const roster = agentRoster({ agents: [agent, bad, ghost], departments: [], places, posts: [] } as never, rosterState({}));
     const { find, findAll } = await mount(Roster, { roster });
     assert.deepEqual([...find("[data-test=agents] thead")!.querySelectorAll("th")].map((h) => h.textContent!.trim()), ["Agent", "One", "Cumulative cost"]);
     assert.match(find("[data-test=agents-department]")!.textContent!, /No department[\s\S]*2 agents/);

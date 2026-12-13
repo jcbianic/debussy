@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import type { AgentListing, AgentView } from "../../utils/assignments.ts";
-import { agentRoster } from "../../utils/roster.ts";
+import { agentRoster, rosterState } from "../../utils/roster.ts";
 import Roster from "./Roster.vue";
 
 const agent = (id: string, o: Partial<AgentView> = {}): AgentView =>
@@ -14,7 +14,7 @@ type Place = AgentListing["places"][number];
 const holds = (id: string, ...posts: string[]) => ({ agent: id, posts: posts.map((post) => ({ post, function_name: "F", requests: "" })), recruit: false });
 const team = (id: string) => ({ agent: id, posts: [], recruit: true });
 const place = (scope: string, scope_name: string, agents: Place["agents"]): Place => ({ scope, scope_name, agents });
-const roster = (agents: AgentView[], places: Place[] = [], at = "") => agentRoster({ agents, departments: [], places, posts: [] } as AgentListing, at);
+const roster = (agents: AgentView[], places: Place[] = [], at = "") => agentRoster({ agents, departments: [], places, posts: [] } as AgentListing, rosterState({ place: at }));
 
 const WORLD = roster(
   [
@@ -83,4 +83,37 @@ test("the description of the role is the tooltip of the line, the fallback has n
   assert.equal(ravel!.querySelector("[data-test=agent-line]")!.getAttribute("title"), "Écrit le code.");
   assert.equal(satie!.querySelector("[data-test=agent-line]")!.hasAttribute("title"), false);
   assert.equal(ravel!.querySelector("[data-test=role]"), null);
+});
+
+test("492:C1 492:C2 « Agent » and « Coût cumulé » are sort buttons: the order in effect has its arrow and aria-sort, a click says the column", async () => {
+  const { findAll, emitted } = await mount(Roster, { roster: WORLD });
+  const [agentHead, , , costHead] = findAll("[data-test=agents] thead th");
+  assert.equal(agentHead!.getAttribute("aria-sort"), "ascending");
+  assert.equal(agentHead!.querySelector("button.table__sort [data-icon]")?.getAttribute("data-icon"), "i-lucide-arrow-up");
+  assert.equal(costHead!.getAttribute("aria-sort"), "none");
+  assert.equal(costHead!.querySelector("[data-icon]"), null);
+  (costHead!.querySelector("button.table__sort") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.sort, [["cost"]]);
+});
+
+test("492:C2 a roster sorted by cost, dearest first, puts « descending » on the cost and « none » on Agent", async () => {
+  const byCost = agentRoster({ agents: [agent("a")], departments: [], places: [], posts: [] } as AgentListing, { place: "", sort: { key: "cost", asc: false } });
+  const { findAll } = await mount(Roster, { roster: byCost });
+  const heads = findAll("[data-test=agents] thead th");
+  assert.equal(heads[1]!.getAttribute("aria-sort"), "descending");
+  assert.equal(heads[0]!.getAttribute("aria-sort"), "none");
+});
+
+test("492:C1 492:C6 each place's header is a sort button that says its scope; the sorted place has its arrow and aria-sort, the filtered one keeps data-lit", async () => {
+  const places = [place("instance:i", "Medicis", [holds("ravel", "Steward")]), place("b:1", "Un", [holds("ravel", "Build")])];
+  const at = agentRoster({ agents: [agent("ravel")], departments: [], places, posts: [] } as AgentListing, { place: "b:1", sort: { key: "b:1", asc: true } });
+  const { findAll, emitted } = await mount(Roster, { roster: at });
+  const heads = findAll("[data-test=agents] thead th");
+  assert.equal(heads[1]!.getAttribute("aria-sort"), "none");
+  assert.equal(heads[1]!.querySelector("[data-icon]"), null);
+  assert.equal(heads[2]!.getAttribute("aria-sort"), "ascending");
+  assert.equal(heads[2]!.querySelector("button.table__sort [data-icon]")?.getAttribute("data-icon"), "i-lucide-arrow-up");
+  assert.equal(heads[2]!.hasAttribute("data-lit"), true);
+  (heads[1]!.querySelector("button.table__sort") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.sort, [["instance:i"]]);
 });

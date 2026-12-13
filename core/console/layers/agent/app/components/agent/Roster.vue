@@ -1,12 +1,19 @@
 <script setup lang="ts">
 // The Agents page's one view (ADR 0091): a warning when an agent file does not read, the team as a table (a row per agent under its department;
 // its badge with « Converser », and under it its title or « model · effort », « Sur aucun lieu », a same name; a column per place, the post or
-// « Équipe »; the cost last), then, folded, the registry's entries that have neither file nor post. A presenter: the page computes the roster.
+// « Équipe »; the cost last; the headers sort, ADR 0091), then, folded, the registry's entries that have neither file nor post. A presenter: the page computes the roster.
 import type { Roster } from "../../utils/roster";
 
-defineProps<{ roster: Roster }>();
-defineEmits<{ talk: [agent: string] }>();
+const props = defineProps<{ roster: Roster }>();
+defineEmits<{ talk: [agent: string]; sort: [key: string] }>();
 const { t } = useI18n();
+// The headers: the agent, a column per place, the cost; `key` is the sort's (the place's scope for a place).
+const heads = computed(() => [
+  { key: "agent", label: t("agent.col.agent"), lit: false, num: false },
+  ...props.roster.places.map((p) => ({ key: p.scope, label: p.name, lit: p.scope === props.roster.place, num: false })),
+  { key: "cost", label: t("agent.roster.cost"), lit: false, num: true },
+]);
+const ariaSort = (key: string) => (props.roster.sort.key !== key ? "none" : props.roster.sort.asc ? "ascending" : "descending");
 </script>
 
 <template>
@@ -24,9 +31,11 @@ const { t } = useI18n();
       <table class="table roster__table" data-test="agents">
         <thead>
           <tr>
-            <th scope="col">{{ t("agent.col.agent") }}</th>
-            <th v-for="p in roster.places" :key="p.scope" scope="col" :data-lit="p.scope === roster.place || undefined">{{ p.name }}</th>
-            <th scope="col" class="num">{{ t("agent.roster.cost") }}</th>
+            <th v-for="h in heads" :key="h.key" scope="col" :class="{ num: h.num }" :data-lit="h.lit || undefined" :aria-sort="ariaSort(h.key)">
+              <button type="button" class="table__sort" @click="$emit('sort', h.key)">
+                {{ h.label }}<UIcon v-if="roster.sort.key === h.key" :name="roster.sort.asc ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="icon-s" />
+              </button>
+            </th>
           </tr>
         </thead>
         <tbody v-for="g in roster.groups" :key="g.department">
