@@ -29,6 +29,12 @@ test("never read, a failed probe, and a failed measure are said", async () => {
   assert.deepEqual(findAll("[role=alert]").map((n) => n.textContent!.trim()), ["La sonde a échoué : pas connecté", "erreur"]);
 });
 
+test("463:C1 a measure in flight hides the failed probe of before", async () => {
+  const failed = { reading: null, level: "neutral", fresh: false, probed_at: "x", problem: "pas connecté" };
+  const { findAll } = await mount(Quota, { quota: failed, busy: true, failure: "" });
+  assert.deepEqual(findAll("[role=alert]"), []);
+});
+
 test("without the gateway, it says so", async () => {
   const { find } = await mount(Quota, { quota: null, busy: false, failure: "" });
   assert.match(find("[data-test=quota-seen]")!.textContent!, /passerelle/);
@@ -46,4 +52,14 @@ test("it shows the pace, the window followed, its target and the state, and has 
   for (const b of findAll("button")) (b as HTMLElement).click();
   assert.equal(emitted.pace, undefined);
   assert.equal(find("[data-test=quota-pacing] button"), null);
+});
+
+test("463:C7 a measure in flight with nothing read yet says « Lecture du quota… » on empty gauges, and not when it was read", async () => {
+  const none = { reading: null, level: "neutral", fresh: false, probed_at: null, problem: "" };
+  const { find, findAll } = await mount(Quota, { quota: none, busy: true, failure: "" });
+  assert.match(find("[data-test=quota-reading]")!.textContent!, /Lecture du quota…/);
+  assert.equal(find("[data-test=quota-seen]"), null);
+  assert.equal(findAll("[data-test=quota-placeholder]").length, 2);
+  const { find: again } = await mount(Quota, { quota, busy: true, failure: "" });
+  assert.equal(again("[data-test=quota-placeholder]"), null);
 });

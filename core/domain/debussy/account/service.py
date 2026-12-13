@@ -17,9 +17,19 @@ the console, the gateway and the CLI. Each verb takes the harness (`claude`, the
     probe(force=False)      a person looks: a stale quota is read again by the probe, at most once per STALE_S (`force`: now)
     set_pace(mode, kind, caller)  the pace asked of the quota (`Quota.pacing`): the Director's
     history(period)         the quota over the period (24h, 7d, 30d), as the pass kept it (`model.QuotaHistory`)
+    providers()             the harnesses with an account and whether the instance added each (`model.AccountProvider`); a provider not added
+                            has no quota: `quota` is empty, `probe` and `sample` measure and ask nothing, so `holds` and `within` let all pass
+    add(harness, caller), remove(harness, caller)   the Director's; `remove` logs the provider out and forgets its probe (RUNNING while a
+                            session of it runs). A ledger that had served before them counts every provider as added until the pass
+                            adds those that are connected (the seed, card 463)
+    found(harness)          what this machine already has for the harness (`Account` | `KeyAccount`; a key by its last characters), read on demand
+    adopt(caller, harness)  use it: Claude Code's `auth login` (nothing copied; the browser concludes it), Mistral's key copied and tried
     sample()                the engine's pass: Claude Code asked who is logged in, at most once per STALE_S and only when an account
                             is expected; the probe when the pace follows the target, the reading is stale and a message waits, or when the
                             quota is closed with no end known and the reading is stale; the newest reading kept, one per slot of 5 minutes
+
+A connection that succeeds (`code` but not an MCP server's, `setup`, a login that ended on its own and `show` saw) adds the provider and makes
+the probe forget what it kept for the harness: a failure from before the login (card 463) must not be shown after it; the history stays.
 
 `expect` and `sample` are Claude Code's alone (ADR 0020 D9, D12): Mistral's expected account is out of scope. `quota`, `probe` and `history`
 take a `harness` (the main one's by default): Mistral Vibe's month is read from its billing, once per call (ADR 0020 D12, amended by card 286). The login under way lives in this object, in the process that started it (the gateway for the console, the command for a
@@ -41,6 +51,7 @@ from debussy.account.model import (
     PACE_KINDS,
     Account,
     AccountCheck,
+    AccountProvider,
     Expected,
     KeyAccount,
     Login,
@@ -98,10 +109,35 @@ class Accounts:
     def show(self, harness: str = "") -> Account:
         harness, provider = self._provider(harness)
         with self._logins:
-            login = self._settled(harness)
+            login, signed_in = self._settled(harness)
+        if signed_in:
+            self._connected(harness)  # outside `_logins`: it waits for a probe under way
         status = provider.status()
         expected = self._saw(status.email if status.logged_in else "") if harness == self._main else Expected()
         return account_of(provider, status, login, expected)
+
+    def found(self, harness: str = "") -> Account | KeyAccount:
+        """What this machine already has for the harness, outside the instance, as an account (a key only by its last characters): read on
+        demand, kept nowhere."""
+        harness, provider = self._provider(harness)
+        return account_of(provider, provider.machine(), None, Expected())
+
+    def adopt(self, caller: Caller = DIRECTOR, harness: str = "") -> Account:
+        """The connection found on this machine, used: a login that may end on its own (Claude Code's `auth login`: the browser concludes
+        it, and `show` sees it; Vibe's key copied and tried, ended already). Nothing found: INVALID `NOTHING_FOUND`. A key refused is
+        KEY_REFUSED, as a pasted one."""
+        harness, provider = self._provider(harness)
+        self._director_only(caller, "connecte", harness)
+        if not provider.machine().logged_in:
+            raise invalid(
+                "NOTHING_FOUND", f"{self._name(harness)} n'a rien de connecté sur cette machine : connectez-vous ou collez le code"
+            )
+        with self._logins:
+            self._drop(harness)
+            prompt = provider.adopt()
+            self._pending[harness] = (prompt, Login(url=prompt.url, started_at=self._clock(), wants=prompt.wants))
+            ended = prompt.ended() is not None
+        return self.code("", caller, harness) if ended else self.show(harness)
 
     def check(self, harness: str = "") -> AccountCheck:
         """The account, and the smallest run of its CLI, in an empty folder made for it and removed. Nothing is kept. A harness not
@@ -121,6 +157,41 @@ class Accounts:
         with self._lock:
             self._store.expect(expected)
         return self.show()
+
+    def providers(self) -> list[AccountProvider]:
+        """The harnesses with an account, each with whether the instance has added it."""
+        return [AccountProvider(harness=h, name=self._name(h), added=self._added(h)) for h in self._providers]
+
+    def add(self, harness: str, caller: Caller = DIRECTOR) -> AccountProvider:
+        """The provider added to the instance (already: nothing changes). The Director's."""
+        harness, _ = self._provider(harness)
+        self._director_only(caller, "ajoute", harness)
+        self._seed()
+        self._keep(harness)
+        return AccountProvider(harness=harness, name=self._name(harness), added=True)
+
+    def remove(self, harness: str, caller: Caller = DIRECTOR) -> None:
+        """The provider taken off the instance: logged out, its probe forgotten, its row gone. RUNNING while a session of it runs."""
+        harness, _ = self._provider(harness)
+        self._director_only(caller, "retire", harness)
+        if running := self._running(harness):
+            raise refused("RUNNING", f"{running} session(s) tournent : leur prochain tour échouerait ; attendez-les ou arrêtez-les")
+        self._seed()
+        try:
+            connected = self.show(harness).logged_in
+        except DomainError:  # its CLI is absent or broken: nothing to log out of, the row goes all the same
+            connected = False
+        if connected:
+            self.logout(caller, harness)
+        if (quotas := self._by_harness.get(harness)) is not None:
+            quotas.forget()
+        with self._lock, self._store.transaction():
+            if self._store.seed_due():  # the seed could not run: the others stay added, as they were, and the mark falls
+                for other in self._providers:
+                    if other != harness:
+                        self._store.add(other, self._clock())
+                self._store.seeded()
+            self._store.remove(harness)
 
     def login(self, caller: Caller = DIRECTOR, harness: str = "") -> Login:
         harness, provider = self._provider(harness)
@@ -184,6 +255,7 @@ class Accounts:
                 f"{self._name(harness)} n'a rangé aucune clé {provider.about.key} dans le dossier de l'instance (code {said.code}) : "
                 "relancez la connexion, ou collez une clé avec --key",
             )
+        self._connected(harness)
         return account
 
     def code(self, code: str, caller: Caller = DIRECTOR, harness: str = "", mcp: str = "") -> Account:
@@ -214,6 +286,8 @@ class Accounts:
                 )
             what = "l'adresse" if mcp else "le code"
             raise invalid("CODE", f"{self._name(harness)} n'a pas pris {what} ({said.last}) : relancez la connexion")
+        if not mcp:
+            self._connected(harness)
         return self.show(harness)
 
     def logout(self, caller: Caller = DIRECTOR, harness: str = "") -> Account:
@@ -231,6 +305,8 @@ class Accounts:
     def quota(self, harness: str = "") -> Quota:
         """The quota and the expected account against the one last seen, from the ledger alone: the console reads it again and again."""
         harness, quotas = self._metered(harness)
+        if not self._added(harness):
+            return Quota()  # a provider not added has no quota
         q = quotas.read()
         if harness != self._main:
             return q.model_copy(update={"pacing": None})
@@ -261,6 +337,8 @@ class Accounts:
 
     def probe(self, force: bool = False, harness: str = "") -> Quota:
         harness, quotas = self._metered(harness)
+        if not self._added(harness):
+            return Quota()  # nothing is measured for a provider not added
         quotas.probe(force)
         if harness != self._main:
             return self.quota(harness)
@@ -272,6 +350,9 @@ class Accounts:
 
     def sample(self) -> QuotaSampled:
         """The engine's pass: Claude Code asked who is logged in when it is due (`model.look_due`), and the newest reading kept."""
+        self._seed()
+        if not self._added(self._main):
+            return QuotaSampled()  # no provider, nothing to ask and nothing to read
         self._looked()
         q = self.quota()
         if q.pacing and q.pacing.mode == "target" and probe_due(q, self._clock()) and self._sessions.capacity().waiting:
@@ -310,13 +391,51 @@ class Accounts:
         """The sessions of the harness with a live run: its next turn would fail without its login."""
         return sum(1 for s in self._sessions.find(archived=None) if s.status in LIVE and s.harness == harness)
 
-    def _settled(self, harness: str) -> Login | None:
-        """The login under way; one that has ended on its own is forgotten (the account says how it went)."""
+    def _settled(self, harness: str) -> tuple[Login | None, bool]:
+        """The login under way; one that has ended on its own is forgotten (the account says how it went): the second is true when it
+        ended with the code 0, a connection."""
         under_way = self._pending.get(harness)
-        if under_way is not None and under_way[0].ended() is not None:
+        if under_way is not None and (said := under_way[0].ended()) is not None:
             del self._pending[harness]
-            return None
-        return under_way[1] if under_way else None
+            return None, said.code == 0
+        return (under_way[1] if under_way else None), False
+
+    def _connected(self, harness: str) -> None:
+        """A connection that succeeded: what the probe kept of before it is forgotten, its failure above all (it was made while the harness
+        was logged out). Called with no lock held: a probe under way, up to 30 s, is waited for."""
+        if (quotas := self._by_harness.get(harness)) is not None:
+            quotas.forget()
+        self._keep(harness)
+
+    def _added(self, harness: str) -> bool:
+        """Whether the provider counts as added: all do while the seed is due (the ledger served before providers were kept)."""
+        with self._lock:
+            return self._store.seed_due() or harness in self._store.providers()
+
+    def _keep(self, harness: str) -> None:
+        """The provider's row, kept even while the seed is due: the seed adds the connected ones, never takes one away."""
+        with self._lock, self._store.transaction():
+            self._store.add(harness, self._clock())
+
+    def _seed(self) -> None:
+        """A ledger that had served before the providers: those that are logged in are added, then the mark falls. A provider that does
+        not answer (its CLI is absent or broken) counts as not connected: the seed does not wait for it."""
+        with self._lock:
+            if not self._store.seed_due():
+                return
+        connected = []
+        for harness, provider in self._providers.items():
+            try:
+                if provider.status().logged_in:
+                    connected.append(harness)
+            except DomainError:
+                continue
+        with self._lock, self._store.transaction():
+            if not self._store.seed_due():  # a `remove` or another pass came in meanwhile: it has decided
+                return
+            for harness in connected:
+                self._store.add(harness, self._clock())
+            self._store.seeded()
 
     def _saw(self, email: str) -> Expected:
         """Who Claude Code was logged in to just now ("" nobody), kept: the expected account against it."""

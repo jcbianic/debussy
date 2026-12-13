@@ -2,6 +2,8 @@
 that reads it again when it is stale and a person looks, at most once per 30 min; its history (`Accounts.sample`, `Accounts.history`):
 the newest reading kept by the pass, one per slot of 5 minutes, and the period's series. Claude Code is played by fake-claude-auth.py."""
 
+import time
+
 import pytest
 
 from conftest import touching
@@ -117,6 +119,7 @@ def test_the_newest_reading_wins_a_run_s_or_the_probe_s(world, accounts, clock):
 
 def test_a_missing_claude_is_a_problem_not_an_error(world, tmp_path):
     accounts = wire(world.ledger, Settings(home=None, runtime=tmp_path, env={"DEBUSSY_CLAUDE": str(tmp_path / "nowhere")}), world.sessions)
+    accounts.add("claude")
     q = accounts.probe()
     assert q.reading is None and "nowhere" in q.problem
 
@@ -378,3 +381,55 @@ def test_the_quota_is_closed_until_the_last_rejected_window_reopens():
 def test_an_allowed_window_does_not_close_the_quota():
     ok = QuotaWindow(kind="seven_day", used=0.99, resets_at=LATER, status="allowed_warning")
     assert closed_at(ok, "2026-11-09T09:30:00Z").closed is None
+
+
+# ---------------------------------------------------------------------------------------------------------------------- a login forgets the probe's failure
+
+LOGGED_OUT = {"loggedIn": False, "authMethod": "none", "apiProvider": "firstParty"}
+MARIE = {"loggedIn": True, "authMethod": "claude.ai", "email": "marie@example.org", "orgName": "Marie", "subscriptionType": "pro"}
+
+
+def failed_before_login(world, accounts, **state):
+    """A probe that failed while Claude Code was logged out, and a login about to start."""
+    world.claude(account=LOGGED_OUT, next=MARIE, probe_fails=True, **state)
+    assert "Claude Code n'a pas dit le quota" in accounts.probe(force=True).problem
+
+
+@pytest.mark.proves("463:C3")
+def test_a_code_that_logs_in_forgets_the_failed_probe(world, accounts):
+    failed_before_login(world, accounts)
+    accounts.login()
+    accounts.code("bon")
+    assert accounts.quota().problem == ""
+
+
+@pytest.mark.proves("463:C3")
+def test_a_login_that_ends_on_its_own_forgets_the_failed_probe_once_shown(world, accounts):
+    failed_before_login(world, accounts, by_itself=True)
+    accounts.login()
+    for _ in range(100):
+        if accounts.show().login is None:
+            break
+        time.sleep(0.02)
+    assert accounts.quota().problem == ""
+
+
+@pytest.mark.proves("463:C3")
+def test_forgetting_keeps_the_history_and_probes_again(world, accounts, clock):
+    world.claude(quota=WEEK)
+    accounts.probe()
+    accounts.sample()
+    failed_before_login(world, accounts)
+    accounts.login()
+    accounts.code("bon")
+    world.claude(probe_fails=False)
+    assert accounts.history("24h").series != [] and accounts.probe().problem == ""
+
+
+@pytest.mark.proves("463:C3")
+def test_an_mcp_login_forgets_nothing(world, accounts):
+    (world.folder.parent / "mcp.toml").write_text('[notion]\nurl = "https://mcp.notion.com/mcp"\n')
+    failed_before_login(world, accounts)
+    accounts.connect("notion")
+    accounts.code("http://localhost:3118/callback?code=abc&state=x", mcp="notion")
+    assert "Claude Code n'a pas dit le quota" in accounts.quota().problem

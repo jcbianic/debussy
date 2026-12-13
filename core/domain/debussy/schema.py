@@ -221,6 +221,7 @@ MIGRATIONS: tuple[str, ...] = (
     card.SCHEMA_V30,  # 131. cards.pull: the pull request a card takes up, `owner/name#42`; empty for any other (card 442)
     board.SCHEMA_V21,  # 132. board_issue_groups.kind, labels: a group reads pull requests by their labels as well as issues (card 442, T4)
     session.SCHEMA_V27,  # 133. runs.sleep_cut: 1 when the machine's sleep cut the run, kept with its end, 0 for the runs before it (card 466, T1)
+    account.SCHEMA_V6,  # 134. account_providers, account_seed: the providers an instance has added, and the mark of a ledger that had served before them (card 463, T3a)
 )
 
 

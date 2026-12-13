@@ -51,10 +51,11 @@ test("a month reached without payment by use says when it starts again, and prom
 
 test("an API key has no allowance: paid by use, said neutrally", async () => {
   const { find } = await mount(Allowance, props(quota({}, [], "billed")));
-  assert.equal(find("[data-test=quota-billed]")!.textContent!.trim(), "Facturée à l'usage : pas de forfait.");
+  assert.equal(find("[data-test=quota-api]")!.textContent!.trim(), "Clé API : pas de quota. Mistral la facture à l'usage ; rien à suivre ici.");
   assert.equal(find("[data-test^=quota-month]"), null);
   assert.equal(find("[role=alert]"), null);
-  assert.match(find("[data-test=quota-seen]")!.textContent!, /chez Mistral/);
+  assert.equal(find("[data-test=quota-measure]"), null, "nothing to read again");
+  assert.equal(find("[data-test=quota-seen]"), null);
 });
 
 test("a key that may not read the usage says so, then the permission it needs", async () => {
@@ -90,6 +91,6 @@ test("« Relire » is free, and asks to measure", async () => {
 test("a key with nothing to read shows no allowance at all", async () => {
   const { find } = await mount(Allowance, props(quota({}, [], "")));
   assert.equal(find("[data-test=quota-month]"), null);
-  assert.equal(find("[data-test=quota-billed]"), null);
+  assert.equal(find("[data-test=quota-api]"), null);
   assert.equal(find("[data-test=quota-denied]"), null);
 });

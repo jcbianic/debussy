@@ -3,7 +3,7 @@
 Identity and end date are not said: Vibe does not say them. The plan is read from the file Vibe keeps of its own /whoami
 (`whoami_cache.json`, under the key's hash), never asked of Mistral: empty until Vibe has run. The only file of the module that writes a key.
 
-    vibe = Vibe("vibe", vibe_dir)    the folder is made at the first key written; never `~/.vibe`
+    vibe = Vibe("vibe", vibe_dir)    the folder is made at the first key written; never `~/.vibe` but by `machine` and `adopt` (below)
     vibe.status()                    the key present or not, its last four characters (`.env` is the source), its plan if Vibe cached it
     prompt = vibe.login()            the address of the console where a key is made (CONSOLE_URL), waiting for the key
     prompt.answer(key)               the key written (atomically, mode 0600, the other lines kept), then tried by `probe`: a key Vibe
@@ -11,6 +11,10 @@ Identity and end date are not said: Vibe does not say them. The plan is read fro
     vibe.setup()                     `vibe --setup` run in the caller's terminal, waited for, under VIBE_HOME and VIBE_TEST_DISABLE_KEYRING=1 (the
                                      key goes to the file, not the Mac's keychain), without the shell's key nor any other `VIBE_*`; the file
                                      then put back in mode 0600
+    vibe.machine()                   what this machine has: the key of `<home>/.vibe/.env`, else the injected `MISTRAL_API_KEY`, as its last four
+                                     characters, its source and the plan Vibe cached for it; read each time, kept nowhere, the keychain never
+    vibe.adopt()                     that key copied into the instance's `.env` (0600) and tried as a pasted one: a prompt already ended; the machine's
+                                     file is never written, a refused key is not kept
     vibe.logout()                    the key's line taken out of the file, the others kept
     vibe.measure()                   the month's allowance, read from Mistral (`GET billing/budget`, and `billing/subscription` when
                                      payg is not said), with the key in the `Authorization` header alone and no process: it spends nothing.
@@ -31,6 +35,7 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
@@ -59,8 +64,20 @@ PROBE = ("-p", "ping", "--max-turns", "1", "--max-tokens", "20", "--enabled-tool
 class Vibe:
     about = About("vibe", "VIBE", "aucune clé Mistral n'est enregistrée pour cette instance", key=VAR)
 
-    def __init__(self, vibe: str, folder: Path, *, timeout: float = TIMEOUT, api: str = API, api_timeout: float = API_TIMEOUT):
+    def __init__(
+        self,
+        vibe: str,
+        folder: Path,
+        *,
+        timeout: float = TIMEOUT,
+        api: str = API,
+        api_timeout: float = API_TIMEOUT,
+        home: Path | None = None,
+        env: Mapping[str, str] | None = None,
+    ):
+        """`home`, `env`: this machine's home folder and environment, which `machine` and `adopt` read (none: nothing is found there)."""
         self._vibe, self._dir, self._timeout = vibe, folder, timeout
+        self._home, self._env = home, env or {}
         self._api, self._api_timeout = api.rstrip("/"), api_timeout
 
     def status(self) -> Status:
@@ -78,6 +95,43 @@ class Vibe:
 
     def login(self) -> KeyPrompt:
         return KeyPrompt(self)
+
+    def machine(self) -> Status:
+        key, source = self._found()
+        if not key:
+            return Status(logged_in=False)
+        return Status(
+            logged_in=True,
+            method="api_key",
+            provider="mistral",
+            plan=self._plan(key, self._machine_dir()),
+            hint=key[-4:] if len(key) >= HINT_FROM else "",
+            source=source,
+        )
+
+    def adopt(self) -> Done:
+        key, _ = self._found()
+        if not key:
+            raise invalid("NOTHING_FOUND", "aucune clé Mistral n'a été trouvée sur cette machine")
+        before = self._key()  # a key of the machine refused does not take away the one the instance already has
+        try:
+            answer = KeyPrompt(self).answer(key)
+        except BaseException:
+            self._write(before or None)
+            raise
+        if answer.code != 0:
+            self._write(before or None)
+        return Done(answer)
+
+    def _machine_dir(self) -> Path | None:
+        return self._home / ".vibe" if self._home is not None else None
+
+    def _found(self) -> tuple[str, str]:
+        """The key this machine has and where it is read from: the file first, then the environment. The keychain is never read."""
+        folder = self._machine_dir()
+        if folder is not None and (key := dotenv.read(folder / ".env", VAR)):
+            return key, "~/.vibe/.env"
+        return (key, VAR) if (key := self._env.get(VAR, "").strip()) else ("", "")
 
     def setup(self) -> Answer:
         """`vibe --setup`, in front of the person: its screen, its browser. Nothing of the shell's Vibe reaches it but the folder's and the
@@ -178,11 +232,11 @@ class Vibe:
 
     # ------------------------------------------------------------------------------------------------------------------ the key
 
-    def _plan(self, key: str) -> str:
+    def _plan(self, key: str, folder: Path | None = None) -> str:
         """The plan Vibe cached for this key, `plan_type` as it wrote it (`chat`: the subscription, `api`, `mistral_code`), or "": a file
         read, no call to Mistral. Its entry is under the key's hash, and its age does not count: the type of a key does not change."""
         try:
-            entries = json.loads((self._dir / CACHE).read_text(encoding="utf-8"))
+            entries = json.loads(((folder or self._dir) / CACHE).read_text(encoding="utf-8"))
             plan = entries[sha256(key.encode()).hexdigest()[:CACHE_HASH]]["payload"]["plan_type"]
         except OSError, ValueError, KeyError, TypeError:
             return ""
@@ -222,6 +276,25 @@ class KeyPrompt:
 
     def ended(self) -> Answer | None:
         return None
+
+    def cancel(self) -> None:
+        return None
+
+
+class Done:
+    """The login of a machine's key, already made: what it came to is known when it is handed out."""
+
+    wants: Literal["code", "key"] = "key"
+    url = ""
+
+    def __init__(self, answer: Answer):
+        self._answer = answer
+
+    def answer(self, secret: str) -> Answer:
+        return self._answer
+
+    def ended(self) -> Answer:
+        return self._answer
 
     def cancel(self) -> None:
         return None

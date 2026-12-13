@@ -14,6 +14,8 @@ export type Account = Schemas["Account"];
 export type AccountLogin = Schemas["Login"];
 /** The Mistral Vibe account: a key kept in the instance's folder, shown by its last four characters; who and plan are not said. */
 export type AccountKey = Schemas["KeyAccount"];
+/** A harness with an account, and whether the instance has added it (card 463). */
+export type AccountProvider = Schemas["AccountProvider"];
 /** An account tried by the smallest run of its CLI (`POST /account/check`): kept nowhere. */
 export type AccountCheck = Schemas["AccountCheck"];
 /** The account the instance expects, against the one Claude Code was last seen logged in to (`differs`: another one). */
@@ -27,18 +29,20 @@ export interface Fact { label: string; value: string; mono?: boolean }
 /** The account's page: its link at the foot of the sidebar, and a place to go (g c, « compte »). */
 export const ACCOUNT_PAGE = { to: "/account", label: tk("account.title"), icon: "i-lucide-user-round", keys: ["g c"] } as const satisfies Destination;
 
-/** What the account says in one pill: logged in (as whom), or not, which stops the sessions; to another account than the one the
- * instance expects, a warning. */
-export function accountVerdict(a: Account, { t }: Tongue): { tone: Tone; text: string } {
-  if (!a.logged_in) return { tone: "bad", text: t("account.verdict.out") };
-  if (a.expected.differs) return { tone: "warn", text: t("account.verdict.differs", { email: a.email, expected: a.expected.email }) };
-  return { tone: "ok", text: a.email ? t("account.verdict.in", { email: a.email }) : t("account.verdict.connected") };
-}
-
 /** What the Mistral account says in one pill: a key is there (its last four characters), or none. */
-export function keyVerdict(a: AccountKey, { t }: Tongue): { tone: Tone; text: string } {
+function keyVerdict(a: AccountKey, { t }: Tongue): { tone: Tone; text: string } {
   if (!a.logged_in) return { tone: "neutral", text: t("account.key.verdict.out") };
   return { tone: "ok", text: a.hint ? t("account.key.verdict.in", { hint: a.hint }) : t("account.key.verdict.set") };
+}
+
+const KEY_TYPES: Record<string, MessageKey> = { chat: tk("account.key.type.chat"), api: tk("account.key.type.api") };
+
+/** The name of a connected Mistral key, from the type Vibe read: « Forfait Mistral » (`chat`), « Clé API Mistral » (`api`), another type as said;
+ * its line: the end of the key, and that an API key is billed by use. A type not read yet falls back to the key's pill. */
+export function keyWho(a: AccountKey, tongue: Tongue): { name: string; line: string[] } {
+  const { t, label } = tongue;
+  const name = a.plan ? (KEY_TYPES[a.plan] ? label(KEY_TYPES[a.plan]!) : a.plan) : keyVerdict(a, tongue).text;
+  return { name, line: [...(a.hint ? [t("account.key.line", { hint: a.hint })] : []), ...(a.plan === "api" ? [t("account.key.billedByUse")] : [])] };
 }
 
 const KEY_PLANS: Record<string, MessageKey> = { chat: tk("account.key.plan.chat"), api: tk("account.key.plan.api") };
@@ -54,10 +58,15 @@ export function keyFacts(a: AccountKey, { t, label }: Tongue): Fact[] {
   return [...facts.filter((f) => f.value !== ""), { label: t("account.key.fact.plan"), value: plan }];
 }
 
-/** What trying the key came to, in words: it works (and when), or why it does not. */
-export function checkSaid(c: AccountCheck, now: number, tongue: Tongue): string {
-  const { t } = tongue;
-  return c.ok ? t("account.key.checkOk", { ago: ago(c.at, now, tongue) }) : t("account.key.checkFailed", { why: c.why });
+/** Who is connected, for the head of the section: the email, then the plan and the organization; what Claude Code does not say is left out. */
+export function accountWho(a: Account, { t }: Tongue): { name: string; line: string[] } {
+  return { name: a.email || t("account.state.in"), line: [PLANS[a.plan] ?? a.plan, a.organization].filter((x) => x !== "") };
+}
+
+/** What the folded « Détails du compte » keeps: what `accountWho` does not say. */
+export function accountDetails(a: Account, tongue: Tongue): Fact[] {
+  const said = [tongue.t("account.fact.email"), tongue.t("account.fact.organization"), tongue.t("account.fact.plan")];
+  return accountFacts(a, tongue).filter((f) => !said.includes(f.label));
 }
 
 /** The warning, in words, when Claude Code is logged in to another account than the one the instance expects; "" when it is not. */
@@ -67,7 +76,7 @@ export function accountExpectedSaid(e: AccountExpected, { t }: Tongue): string {
 }
 
 /** The facts of a logged-in account, in the order they are read; what Claude Code does not say is left out. */
-export function accountFacts(a: Account, { t }: Tongue): Fact[] {
+function accountFacts(a: Account, { t }: Tongue): Fact[] {
   const facts: Fact[] = [
     { label: t("account.fact.email"), value: a.email },
     { label: t("account.fact.organization"), value: a.organization },

@@ -3,12 +3,6 @@
     "title": "Compte",
     "quota": "Quota",
     "page": "Comptes",
-    "verdict": {
-      "out": "Non connecté",
-      "differs": "Connecté : {email}, attendu : {expected}",
-      "in": "Connecté : {email}",
-      "connected": "Connecté"
-    },
     "expectedSaid": "Claude Code est connecté à {seen}, mais cette instance attend {email} : les sessions consomment le quota de {seen}.",
     "fact": {
       "email": "Email",
@@ -67,15 +61,19 @@
     "expectNone": "Ne plus attendre de compte",
     "expectsNothing": "Cette instance n'attend aucun compte : rien ne vous avertit si Claude Code se connecte à un autre.",
     "expectThis": "Attendre ce compte pour cette instance",
-    "connect": "Connecter Claude Code",
+    "connect": "Connecter votre compte Claude",
     "connectHint": "Les sessions tournent sous le compte de Claude Code sur cette machine : Debussy demande à Claude Code de s'y connecter, et ne garde rien.",
     "logIn": "Se connecter",
     "openPage": "Ouvrez la page de connexion et connectez-vous :",
     "openPageLink": "ouvrir la page de connexion",
-    "pasteCode": "Collez ici le code qu'elle affiche (si le navigateur de cette machine a fini la connexion de lui-même, validez sans code).",
     "code": "Code de connexion",
     "validate": "Valider",
     "again": "Recommencer",
+    "empty": { "title": "Aucun provider : aucune session ne peut tourner.", "said": "Ajoutez celui de vos agents." },
+    "add": { "button": "Ajouter un provider", "choose": "Choisir un provider" },
+    "remove": "Retirer",
+    "removeConfirm": "Retirer {name} de cette instance ? Debussy s'en déconnecte ; les agents qui tournent sur {name} ne peuvent plus tourner.",
+    "removeYes": "Confirmer le retrait",
     "claudeCode": "Claude Code",
     "logOutClaude": "Déconnecter Claude Code",
     "logOut": "Se déconnecter",
@@ -96,9 +94,6 @@
     "usagePeriod": "Période de la consommation",
     "unit": "de 0 à 100 % utilisé",
     "chartLabel": "Consommation du quota : la part utilisée de chaque fenêtre, en pourcentage",
-    "retry": "Réessayer",
-    "notConnected": "Claude Code n'est pas connecté : aucune session ne peut tourner.{expects}",
-    "expectsEmail": " Cette instance attend {email}.",
     "meta": "Le quota du compte Claude Code : sa part restante et sa consommation.",
     "pacing": {
       "burn": "Tout brûler",
@@ -109,9 +104,16 @@
       "followed": "{window}, cible {target} %",
       "outside": "L'usage hors Debussy (terminal, claude.ai) compte dans la même fenêtre."
     },
-    "claude": "Claude Code",
     "key": {
       "title": "Mistral Vibe",
+      "connect": "Connecter votre forfait Mistral",
+      "step": {
+        "open": "Ouvrir la console Mistral",
+        "openSaid": "Connectez-vous avec le compte de votre forfait et créez une clé.",
+        "paste": "Coller la clé",
+        "pasteSaid": "Elle est envoyée une seule fois, essayée par un tout petit appel, retirée si Mistral la refuse, et jamais réaffichée.",
+        "checkSaid": "Vibe dit le type de compte, puis Debussy lit le forfait du mois. Une clé refusée est retirée."
+      },
       "verdict": {
         "out": "Aucune clé",
         "in": "Clé …{hint}",
@@ -122,10 +124,8 @@
         "source": "Source",
         "plan": "Offre"
       },
-      "hint": "Les sessions Mistral Vibe tournent avec une clé API de la console Mistral. Debussy la garde dans le dossier de l'instance, n'en montre que les quatre derniers caractères et ne la réaffiche jamais.",
-      "command": "Dans le dossier de l'instance, lancez cette commande : Vibe ouvre son écran de connexion et la clé est rangée pour l'instance. Rechargez ensuite cette page.",
+      "hint": "Vibe utilise votre forfait par une clé : Debussy la garde dans le dossier de l'instance et n'en montre que les quatre derniers caractères.",
       "commandLine": "debussy account login --harness vibe",
-      "commandOr": "Ou collez une clé ci-dessous :",
       "notRevoked": "Se déconnecter retire la clé de ce dossier ; elle n'est pas révoquée chez Mistral : révoquez-la dans la console Mistral si elle doit cesser de valoir.",
       "plan": {
         "chat": "abonnement",
@@ -133,14 +133,23 @@
         "unknown": "inconnue tant que Vibe n'a pas tourné"
       },
       "notSaid": "Mistral Vibe ne dit pas qui est connecté ; l'offre est celle que Vibe a gardée en cache pour cette clé.",
-      "openConsole": "Créez une clé dans la console Mistral :",
       "openConsoleLink": "ouvrir la console Mistral",
-      "pasteKey": "Collez ici la clé : elle est envoyée une seule fois, essayée par un tout petit appel, et retirée si Mistral la refuse.",
       "field": "Clé API Mistral",
-      "verify": "Vérifier",
       "verifyHint": "Un tout petit appel à Mistral : il dépense quelques jetons.",
-      "checkOk": "La clé fonctionne (vérifiée {ago}).",
-      "checkFailed": "La vérification a échoué : {why}"
+      "useApi": "Utiliser une clé API",
+      "usePlan": "Revenir au forfait",
+      "api": {
+        "connect": "Connecter une clé API Mistral",
+        "hint": "Une clé API est facturée à l'usage par Mistral : pas de forfait, donc pas de quota à suivre.",
+        "openSaid": "Créez une clé API dans l'espace de votre organisation.",
+        "checkSaid": "Vibe dit le type de compte. Pas de forfait à lire."
+      },
+      "type": {
+        "chat": "Forfait Mistral",
+        "api": "Clé API Mistral"
+      },
+      "line": "clé …{hint}",
+      "billedByUse": "facturée à l'usage"
     },
     "hold": {
       "title": "Quota atteint ({window}) : rien ne démarre.",
@@ -168,7 +177,9 @@
       "deniedHint": "Il lui faut la permission {permission}, à donner dans la console Mistral ; les sessions, elles, tournent.",
       "failed": "La lecture chez Mistral a échoué : {problem}",
       "measure": "Relire",
-      "measureHint": "Lit le forfait chez Mistral : ne dépense rien"
+      "measureHint": "Lit le forfait chez Mistral : ne dépense rien",
+      "api": "Clé API : pas de quota.",
+      "apiWhy": "Mistral la facture à l'usage ; rien à suivre ici."
     },
     "mcp": {
       "hint": "{server} demande une connexion : Debussy demande à Claude Code de la faire, et ne garde rien.",
@@ -177,6 +188,54 @@
       "pasteRedirect": "Une fois connecté, collez ici l'adresse où la page vous a menés (elle commence par http://localhost).",
       "waiting": "Claude Code attend la réponse",
       "done": "connexion faite · prochaine mission"
-    }
+    },
+    "state": {
+      "out": "Non connecté",
+      "connecting": "Connexion…",
+      "checking": "Vérification…",
+      "unchecked": "Connecté, non vérifié",
+      "other": "Autre compte",
+      "in": "Connecté"
+    },
+    "failed": {
+      "url": "L'adresse de connexion n'est pas arrivée : {why}",
+      "code": "Code refusé : {why}",
+      "key": "Clé refusée par Mistral : {why}",
+      "check": "Connecté, mais la vérification a échoué : {why}"
+    },
+    "step": {
+      "open": "Ouvrir la page de connexion",
+      "openSaid": "Connectez-vous sur la page Claude qui s'ouvre.",
+      "paste": "Coller le code",
+      "pasteSaid": "Collez ici le code que la page affiche. Si le navigateur de cette machine a fini la connexion de lui-même, validez sans code.",
+      "check": "Vérification automatique",
+      "checkSaid": "Claude Code dit qui est connecté et sur quelle offre, puis la sonde lit le quota.",
+      "label": "Étapes de la connexion",
+      "sr": {
+        "wait": "à venir",
+        "current": "en cours",
+        "busy": "en cours",
+        "done": "faite",
+        "failed": "en échec"
+      }
+    },
+    "justIn": "Connecté à l'instant",
+    "reading": "Lecture du quota…",
+    "details": "Détails du compte",
+    "verified": "vérifiée {ago}",
+    "verify": "Vérifier",
+    "verifyHint": "Un tout petit appel de Claude Code : il dépense un peu du quota",
+    "terminal": "Ou, dans le dossier de l'instance :",
+    "command": "debussy account login",
+    "found": {
+      "nothing": "Rien sur cette machine",
+      "claude": "Connexion trouvée : {who}",
+      "key": "Forfait trouvé : clé …{hint} · {source}{plan}",
+      "tab": "Un onglet va s'ouvrir sur claude.ai ; il se ferme seul si ce navigateur y est déjà connecté. Depuis une autre machine que celle de l'instance, collez le code.",
+      "failed": "La connexion trouvée n'a pas pu servir : {why}. Vous pouvez coller le code ou la clé ci-dessous.",
+      "timeout": "rien n'est arrivé en 2 minutes"
+    },
+    "useFound": "Utiliser cette connexion",
+    "useFoundKey": "Utiliser cette clé"
   }
 }

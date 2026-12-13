@@ -36,6 +36,7 @@ TOUCHING = {
     "/cards/board/{}/releases": "the first tag of each delivered card: GitHub's merged pull requests (one `gh pr list`) and the clone's tags (a process a tag), read on demand once the lens opens, then every 5 minutes while it stays open",
     "/runners": "each runner's last beat, read from its small file under <runtime>/runners (a beat is kept in a file and moves no mark: ADR 0106): every 10 s while the Observabilité page is shown",
     "/instance/repository": "the instance's folder read by git, no fetch and no lock (one status, a log when behind): every 60 s while a page is shown",
+    "/account": "the account of a provider, whose CLI is a process (`claude auth status`): read every 3 s, 2 minutes at most, only while a Claude Code sign-in adopted from the machine is waited for and the tab is shown",
     "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
     "/instance/draft": "what waits in the instance's draft and how the last publication went: the draft's gestures (a git log of its worktree) and two small files under <runtime>",
 }

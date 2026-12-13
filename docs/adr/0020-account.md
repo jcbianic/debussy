@@ -1,6 +1,6 @@
 # ADR 0020 — Le compte : Claude Code le tient, Debussy le montre et demande à Claude Code de s'y connecter
 
-**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais ; 2026-12-01, carte 286 : le quota Mistral).
+**Statut** : accepté (2026-11-09) : le Directeur en a demandé la fusion. Amendé : D10 (2026-11-10), D11 (2026-11-14), D12 (2026-11-22, carte 101 : le compte d'un harnais ; 2026-12-01, carte 286 : le quota Mistral), D13 (2026-12-12, carte 463 : les providers ajoutés ; la connexion trouvée sur la machine, [P4] et D11).
 
 Les sessions tournent sous un compte Claude Code, et `v5` ne disait rien de lui : pour savoir qui est connecté, sur quelle offre, ou
 pour se connecter, il fallait sortir de Debussy et lancer `claude` à la main. Cet ADR dit où le compte se range dans `v5` et ce que
@@ -161,6 +161,31 @@ harnais a un adaptateur. D1 en est amendé : « le compte Claude Code » devient
 - **Les bords** : `show`, `login`, `code`, `logout`, `check`, `quota` et `probe` prennent le harnais (`claude` par défaut ; CLI `--harness`, passerelle
   `?harness=`) ; la page Compte a une section « Mistral Vibe » à côté de celle de Claude Code. Le compte Claude garde sa forme ; celui
   d'un harnais à clé est une `KeyAccount` (indice, source), sans rien de ce que son CLI ne dit pas.
+
+**D13. Les providers ajoutés** (amendement, 2026-12-12, carte 463). L'instance garde dans le ledger les providers que le Directeur y a
+ajoutés (`account_providers`, SCHEMA_V6) ; une instance neuve n'en a aucun.
+- **Un provider non ajouté n'a pas de quota** : `quota` rend un `Quota` vide, `probe` ne mesure rien, `sample` ne sonde ni ne demande `auth status`.
+  `holds` et `within` suivent, puisqu'ils lisent `quota`. La règle vit à un seul endroit du service (`_added`) ; la sonde n'est pas limitée
+  à « ajouté et connecté » : `forget()` (D12) efface déjà l'échec d'un provider ajouté mais déconnecté à sa reconnexion.
+- **Ajouter, retirer** : `providers()`, `add`, `remove`, réservés au Directeur (`DIRECTOR_ONLY`). `remove` refuse `RUNNING` tant qu'une session
+  du harnais tourne ; sinon il déconnecte, oublie la sonde et retire la ligne. Une connexion réussie (`code`, `setup`, un login fini seul que `show`
+  constate), y compris par la CLI, ajoute son provider.
+- **L'amorce des instances existantes** : la migration pose une marque (`account_seed`) sur un ledger qui a déjà servi (une ligne dans `account`,
+  `quota_probe` ou `quota_samples`). Tant qu'elle est là, tous les providers comptent comme ajoutés (le comportement d'avant). La première
+  passe (`sample`) demande `status()` à chacun, ajoute ceux qui sont connectés, puis efface la marque ; si un `status()` échoue, la marque reste
+  et la passe suivante recommence. Un `add` ou un `remove` lance d'abord l'amorce.
+- **Les bords** : `GET /account/providers`, `PUT` et `DELETE /account/providers/{harness}` ; l'en-tête de la console ne dessine la carte de quota
+  que des providers ajoutés.
+
+**Ce que la machine a déjà (carte 463, T4, 2026-12-12).** D11 tient : l'instance a son compte, et **Claude ne copie jamais d'identifiants** de la
+machine. Ce qui s'ajoute n'en copie aucun :
+- `found(harness)` dit ce que la machine a hors de l'instance : Claude Code connecté dans son dossier à lui (`auth status` sans
+  `CLAUDE_CONFIG_DIR`), ou une clé Mistral dans `~/.vibe/.env` ou `MISTRAL_API_KEY`, par ses quatre derniers caractères, sa source et le type
+  que Vibe a en cache. Lu **à la demande** (à l'ouverture du choix ou d'une section non connectée), **rien n'est gardé**, jamais dans la passe ni dans
+  une session ; le trousseau n'est jamais lu.
+- `adopt(harness)` est le seul acte, au clic. Claude : `auth login`, que le navigateur déjà connecté à claude.ai conclut ; rien n'est copié.
+  Mistral : la clé de la machine est copiée dans le `.env` de l'instance (0600) puis essayée comme une clé collée ; refusée, elle n'est pas gardée,
+  et le fichier de la machine n'est jamais écrit. Rien de trouvé : INVALID `NOTHING_FOUND`.
 
 ## Ce qui reste hors de cet ADR
 

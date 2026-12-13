@@ -3,13 +3,13 @@
 // is of, each window with a bar and when it starts again, the way to the consumption (the Observabilité page's tab) and the logout.
 // A closed quota (ADR 0094, `quota.closed`) shows its reopening time in the pastille, and its popover opens with a block: « Quota atteint : rien ne démarre »,
 // the cards in line (`queued`), when everything resumes by itself and « Relancer maintenant » (`relaunch`, a forced probe); what the last try found is `tried`
-// (the quota answered: everything restarted, or it is still closed), and the popover closing says it was read (`settled`). Dimmed when the reading is stale; nothing before a first reading. When Claude Code was seen logged in to another account than the one
+// (the quota answered: everything restarted, or it is still closed), and the popover closing says it was read (`settled`). Dimmed when the reading is stale; nothing before a first reading, and nothing for a provider the instance has not added (`providers`: none, no card). When Claude Code was seen logged in to another account than the one
 // the instance expects, it says so, reading or not, and the popover leads to the Compte page. Mistral Vibe's month (`vibe`, the allowance of its key) follows Claude Code's windows after a thin rule, and is a group of its own in the popover
 // (`AccountAllowancePop`); the dot takes the worst of both; an API key, a refused key, no key or no reading show no month in the pill. Presenter: the layout reads the account
 // (when the popover opens: Claude Code is asked, never in the background) and logs out.
-import type { Account, AccountPaceKind, AccountPaceMode, AccountQuota, AccountTried } from "../../utils/account";
+import type { Account, AccountPaceKind, AccountPaceMode, AccountProvider, AccountQuota, AccountTried } from "../../utils/account";
 
-const props = withDefaults(defineProps<{ quota: AccountQuota | null; vibe?: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null; now: number }>(), { vibe: null, queued: 0, relaunching: false, tried: null });
+const props = withDefaults(defineProps<{ providers: AccountProvider[]; quota: AccountQuota | null; vibe?: AccountQuota | null; account: Account | null; leaving: boolean; failure: string; queued?: number; relaunching?: boolean; tried?: AccountTried | null; now: number }>(), { vibe: null, queued: 0, relaunching: false, tried: null });
 const emit = defineEmits<{ open: []; logout: []; pace: [mode: AccountPaceMode, kind: AccountPaceKind]; relaunch: []; settled: [] }>();
 const open = ref(false);
 const { t } = useI18n();
@@ -27,9 +27,10 @@ const refused = computed(() => {
 const target = computed(() => props.quota?.pacing?.mode === "target");
 const kind = computed(() => (props.quota?.pacing?.kind as AccountPaceKind | undefined) ?? "seven_day");
 const kinds = computed(() => PACE_KINDS.map((k) => ({ id: k.id, label: tongue.value.label(k.label) })));
-const months = computed(() => (props.vibe && allowanceOf(props.vibe) === "windows" ? props.vibe.reading!.windows : []));
-const vibeSays = computed(() => !!props.vibe && ["windows", "billed", "denied"].includes(allowanceOf(props.vibe)));
-const claudeSays = computed(() => !!props.quota && !!(props.quota.reading?.windows.length || props.quota.expected.differs || target.value));
+const has = (harness: string) => props.providers.some((p) => p.harness === harness && p.added);   // a provider not added has no part in the card
+const months = computed(() => (has("vibe") && props.vibe && allowanceOf(props.vibe) === "windows" ? props.vibe.reading!.windows : []));
+const vibeSays = computed(() => has("vibe") && !!props.vibe && ["windows", "billed", "denied"].includes(allowanceOf(props.vibe)));
+const claudeSays = computed(() => has("claude") && !!props.quota && !!(props.quota.reading?.windows.length || props.quota.expected.differs || target.value));
 const tone = computed(() => quotaWorst(props.quota ? (closed.value ? "bad" : props.quota.level) : null, ...months.value.map((w) => (props.vibe?.closed ? "bad" : w.level))));
 const who = computed(() => props.account?.email || props.quota?.expected.seen || "");
 </script>
@@ -55,7 +56,7 @@ const who = computed(() => props.account?.email || props.quota?.expected.seen ||
     </button>
     <template #content>
       <div class="quota-pop" data-test="quota-pop">
-        <section v-if="quota" class="quota-pop__harness" data-test="quota-pop-claude">
+        <section v-if="quota && has('claude')" class="quota-pop__harness" data-test="quota-pop-claude">
         <p v-if="vibeSays" class="quota-pop__name">{{ t("account.claudeCode") }}</p>
         <p class="quota-pop__who" data-test="quota-pop-who">
           <UIcon name="i-lucide-user-round" class="icon-s" />

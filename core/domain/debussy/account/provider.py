@@ -7,6 +7,10 @@ Claude Code answers it with its `auth` commands (`claude.py`), Mistral Vibe with
     prompt.answer(secret)    what was awaited, given: Answer once the login has ended. The secret goes nowhere else.
     prompt.ended()           Answer if it has ended on its own (the browser on this machine finished), else None
     prompt.cancel()          it is stopped
+    provider.machine()       Status of what this machine already has outside the instance (Claude Code's own login, a Mistral key of `~/.vibe`
+                             or the environment): read on demand, kept nowhere, the secret never in it (only its last characters)
+    provider.adopt()         Prompt: the login of that connection, which may end on its own: Claude Code's `auth login` (the browser, already
+                             signed in, concludes it; no credential is copied), Vibe's key copied from the machine and tried, ended already
     provider.logout()        Answer
     provider.probe(folder)   Probe: the smallest run of the CLI, in `folder` (empty), that proves the account works
 
@@ -100,6 +104,8 @@ class Provider(Protocol):
 
     def status(self) -> Status: ...
     def login(self) -> Prompt: ...
+    def machine(self) -> Status: ...
+    def adopt(self) -> Prompt: ...
     def logout(self) -> Answer: ...
     def probe(self, folder: Path) -> Probe: ...
 

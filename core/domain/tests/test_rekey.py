@@ -311,6 +311,7 @@ WITHOUT_ID = {
     "messages": "at state delivered_at sender_kind",
     "queue_ceilings": "hold_at paused_at",
     "quota_pace": "mode kind set_at",
+    "account_providers": "harness added_at",  # card 463: a harness's word (claude, vibe) and a stamp: no board, no agent
     "quota_probe": "harness reading probed_at problem",
     "quota_samples": "harness at kind resets_at",
     "instructions": "digest persona text",  # the text a run was given, kept as it was: a record with no id, never rewritten

@@ -9,7 +9,8 @@ const NONE = { email: "", seen: "", seen_at: null, differs: false };
 const claude = { reading: reading([win("five_hour", 0.34), win("seven_day", 0.61)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE };
 const vibe = (windows: object[], o: Record<string, unknown> = {}, blank = "") => ({ reading: reading(windows, blank, "provider"), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: null, closed: null, ...o });
 const month = (used: number, level = "ok", extra = {}) => win("month", used, level, { beyond: "refused", ...extra });
-const base = { account: null, leaving: false, failure: "" };
+const BOTH = [{ harness: "claude", name: "Claude Code", added: true }, { harness: "vibe", name: "Mistral Vibe", added: true }];
+const base = { providers: BOTH, account: null, leaving: false, failure: "" };
 const values = (findAll: (s: string) => Element[]) => findAll(".quota-card__value").map((v) => [v.textContent, v.getAttribute("data-tone")]);
 
 test("after 5 h and 7 j, a thin rule then the month, tinted by its level", async () => {

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  accountExpectedSaid, accountFacts, checkSaid, keyFacts, keyVerdict, accountVerdict, pacingFollowed, pacingState, quotaHistoryStatus, quotaLabel, accountTone, quotaPace, quotaPct, quotaResets, quotaSeen, quotaSeries,
-  quotaShort, type Account, type AccountCheck, type AccountKey, type AccountQuotaHistory, type AccountQuotaWindow,
+  accountDetails, accountExpectedSaid, accountWho, keyFacts, keyWho, pacingFollowed, pacingState, quotaHistoryStatus, quotaLabel, accountTone, quotaPace, quotaPct, quotaResets, quotaSeen, quotaSeries,
+  quotaShort, type Account, type AccountKey, type AccountQuotaHistory, type AccountQuotaWindow,
 } from "./account.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -12,27 +12,19 @@ const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "
 const account = (o: Partial<Account>): Account =>
   ({ logged_in: true, method: "claude.ai", provider: "firstParty", email: "", organization: "", plan: "", expires_at: "", login: null, expected: NONE, setup: false, ...o });
 
-test("the verdict says who is logged in, or that no one is, and warns of another account than the expected one", () => {
-  assert.deepEqual(accountVerdict(account({ email: "jean@example.org" }), FR_TONGUE), { tone: "ok", text: "Connecté : jean@example.org" });
-  assert.deepEqual(accountVerdict(account({}), FR_TONGUE), { tone: "ok", text: "Connecté" });
-  assert.equal(accountVerdict(account({ logged_in: false }), FR_TONGUE).tone, "bad");
-  assert.deepEqual(accountVerdict(account({ email: "marie@example.org", expected: OTHER }), FR_TONGUE),
-    { tone: "warn", text: "Connecté : marie@example.org, attendu : jean@example.org" });
-});
-
 test("the warning names both accounts, and says nothing when they do not differ", () => {
   assert.equal(accountExpectedSaid(OTHER, FR_TONGUE),
     "Claude Code est connecté à marie@example.org, mais cette instance attend jean@example.org : les sessions consomment le quota de marie@example.org.");
   assert.equal(accountExpectedSaid({ ...OTHER, seen: "jean@example.org", differs: false }, FR_TONGUE), "");
 });
 
-test("the facts name the plan and the provider, and leave out what Claude Code does not say", () => {
-  const facts = accountFacts(account({ email: "jean@example.org", plan: "max", organization: "Atelier" }), FR_TONGUE);
-  assert.deepEqual(facts.map((f) => [f.label, f.value]), [
-    ["Email", "jean@example.org"], ["Organisation", "Atelier"], ["Offre", "Claude Max"], ["Fournisseur", "Anthropic"], ["Méthode", "claude.ai"],
-  ]);
-  const raw = accountFacts(account({ plan: "galactic", provider: "elsewhere", method: "", expires_at: "2027-01-01" }), FR_TONGUE);
-  assert.deepEqual(raw.map((f) => f.value), ["galactic", "elsewhere", "2027-01-01"]);
+test("who is connected names the plan, and the details name the provider and leave out what Claude Code does not say", () => {
+  const a = account({ email: "jean@example.org", plan: "max", organization: "Atelier" });
+  assert.deepEqual(accountWho(a, FR_TONGUE), { name: "jean@example.org", line: ["Claude Max", "Atelier"] });
+  assert.deepEqual(accountDetails(a, FR_TONGUE).map((f) => [f.label, f.value]), [["Fournisseur", "Anthropic"], ["Méthode", "claude.ai"]]);
+  const raw = account({ plan: "galactic", provider: "elsewhere", method: "", expires_at: "2027-01-01" });
+  assert.deepEqual(accountWho(raw, FR_TONGUE).line, ["galactic"]);
+  assert.deepEqual(accountDetails(raw, FR_TONGUE).map((f) => f.value), ["elsewhere", "2027-01-01"]);
 });
 
 const win = (o: Partial<AccountQuotaWindow>): AccountQuotaWindow => ({ kind: "seven_day", used: 0.5, resets_at: "", status: "allowed", reset: false, level: "ok", target: null, pace: "unknown", ...o });
@@ -107,10 +99,12 @@ test("the pace is said: the reason it holds, within the target, nothing in burn;
 const key = (o: Partial<AccountKey>): AccountKey =>
   ({ harness: "vibe", logged_in: true, method: "api_key", provider: "mistral", email: "", organization: "", plan: "", expires_at: "", hint: "abcd", source: ".env", login: null, expected: NONE, setup: true, ...o });
 
-test("the Mistral verdict says a key is there, by its last four characters, or that none is", () => {
-  assert.deepEqual(keyVerdict(key({}), FR_TONGUE), { tone: "ok", text: "Clé …abcd" });
-  assert.deepEqual(keyVerdict(key({ hint: "" }), FR_TONGUE), { tone: "ok", text: "Clé enregistrée" });
-  assert.deepEqual(keyVerdict(key({ logged_in: false, hint: "" }), FR_TONGUE), { tone: "neutral", text: "Aucune clé" });
+test("463:C14 a Mistral key is named by the type Vibe read, and said by its end; an API key is billed by use", () => {
+  assert.deepEqual(keyWho(key({ plan: "chat" }), FR_TONGUE), { name: "Forfait Mistral", line: ["clé …abcd"] });
+  assert.deepEqual(keyWho(key({ plan: "api" }), FR_TONGUE), { name: "Clé API Mistral", line: ["clé …abcd", "facturée à l'usage"] });
+  assert.equal(keyWho(key({ plan: "team" }), FR_TONGUE).name, "team", "another type is said as it is");
+  assert.deepEqual(keyWho(key({}), FR_TONGUE), { name: "Clé …abcd", line: ["clé …abcd"] }, "a type not read yet: the key's pill");
+  assert.equal(keyWho(key({ hint: "" }), FR_TONGUE).name, "Clé enregistrée");
 });
 
 test("the Mistral facts are the key's end, where it is read from and the plan Vibe cached, never who", () => {
@@ -123,9 +117,9 @@ test("the Mistral facts are the key's end, where it is read from and the plan Vi
   assert.deepEqual(facts({ plan: "mistral_code" }).at(-1), ["Offre", "mistral_code"]);  // a type Vibe may add: said as it wrote it
 });
 
-test("the check says the key works and when, or why it does not", () => {
-  const NOW_ = Date.parse("2026-11-09T10:12:00Z");
-  const check = (o: Partial<AccountCheck>): AccountCheck => ({ account: key({}), ok: true, why: "", at: "2026-11-09T10:00:00Z", ...o });
-  assert.equal(checkSaid(check({}), NOW_, FR_TONGUE), "La clé fonctionne (vérifiée il y a 12 min).");
-  assert.equal(checkSaid(check({ ok: false, why: "Invalid API key" }), NOW_, FR_TONGUE), "La vérification a échoué : Invalid API key");
+test("463:C7 who is connected: the email, then the plan and the organization; the details keep what the head does not say", () => {
+  const a = account({ email: "jean@example.org", plan: "max", organization: "Atelier", provider: "firstParty", method: "claude.ai", expires_at: "2027-01-10 09:12" });
+  assert.deepEqual(accountWho(a, FR_TONGUE), { name: "jean@example.org", line: ["Claude Max", "Atelier"] });
+  assert.deepEqual(accountDetails(a, FR_TONGUE).map((f) => f.value), ["Anthropic", "claude.ai", "2027-01-10 09:12"]);
+  assert.deepEqual(accountWho(account({}), FR_TONGUE), { name: "Connecté", line: [] });
 });

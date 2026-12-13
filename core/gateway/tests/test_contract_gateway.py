@@ -27,6 +27,7 @@ FILL = {
     "post": "board-steward",
     "routine": "x",
     "group": "g",
+    "harness": "vibe",
 }
 
 # (method, route as served with its query, body, status, part of the JSON: `{"code": ...}` for a refusal)
@@ -241,6 +242,17 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/account/login/code", {"code": "c"}, 404, {"code": "NO_LOGIN"}),
     ("POST", "/account/logout", None, 409, {"code": "RUNNING"}),
     ("PUT", "/account/expected", {"email": "a@b.c"}, 200, {"logged_in": True}),
+    (
+        "GET",
+        "/account/providers",
+        None,
+        200,
+        [{"harness": "claude", "name": "Claude Code", "added": True}, {"harness": "vibe", "name": "Mistral Vibe", "added": True}],
+    ),
+    ("PUT", "/account/providers/{harness}", None, 200, {"harness": "vibe", "added": True}),
+    ("DELETE", "/account/providers/{harness}", None, 204, None),
+    ("GET", "/account/found", None, 200, {"logged_in": False}),
+    ("POST", "/account/adopt", None, 422, {"code": "NOTHING_FOUND"}),
     ("GET", "/account/quota", None, 200, {"level": "neutral", "fresh": False}),
     ("POST", "/account/quota/probe", {}, 200, {"level": "neutral"}),
     ("PUT", "/account/pace", {"mode": "x", "kind": "y"}, 422, {"code": "PACING"}),

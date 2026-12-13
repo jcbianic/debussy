@@ -197,3 +197,14 @@ def test_a_failure_reads_the_status_and_never_the_body(world):
     world.mistral.serve("billing/budget", {"detail": "your key is " + KEY}, 500)
     q = month(world)
     assert q.problem and KEY not in q.problem and "your key" not in q.problem
+
+
+@pytest.mark.proves("463:C3")
+def test_a_setup_that_connects_forgets_the_failed_probe(world):
+    serve(world, OBSERVED / "chat")
+    month(world)
+    world.mistral.serve("billing/budget", {"detail": "boom"}, 500)
+    assert "500" in world.accounts.probe(force=True, harness="vibe").problem
+    world.vibe(setup_key=KEY)
+    world.accounts.setup(harness="vibe")
+    assert world.accounts.quota(harness="vibe").problem == ""

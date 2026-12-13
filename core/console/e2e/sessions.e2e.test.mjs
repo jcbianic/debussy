@@ -160,6 +160,15 @@ async function atSession(name) {
 // The row of the session named `name`: by its link, whole. Never by a substring of the row, which a sub-session's « sous-session de demo » would match too.
 /** Wait until the page is hydrated: what the server drew answers clicks only from then on. */
 const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+// The Compte page opens empty on a new instance (card 463): a test of a provider's section adds it first, if the instance has not yet (the ledger keeps it).
+async function addProvider(harness) {
+  const section = page.locator(`[data-test=provider-region][data-provider=${harness}]`);
+  await page.locator("[data-test=provider-region], [data-test=providers-empty], [data-test=providers-adder]").first().waitFor();
+  if (await section.count()) return;
+  await page.click("[data-test=provider-add]");
+  await page.click(`[data-test=provider-pick-${harness}]`);
+  await section.waitFor();
+}
 /** Wait until what moves has stopped: the next frame drawn, then every animation and transition that ends (the curtain's scene loops) ended. */
 const atRest = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   .then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));
@@ -4209,56 +4218,61 @@ test("the account, reached from the sidebar's foot, is shown, expected, logged o
   await page.goto(`${BASE}/observability/sessions`);
   await page.click("[data-test=account-link]");   // not an entry of the navigation: a link at the foot, beside the appearance
   await page.waitForURL(/\/account$/);
-  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /Connecté : jean@example\.org/);
-  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Max/);
-  assert.equal(await page.locator("[data-test=account-login]").count(), 0);   // logged in: no login offered; to change, log out
+  await hydrated();
+  await addProvider("claude");
+  const claude = page.locator("[data-test=provider-region][data-provider=claude]");   // Claude Code's section: its head, its steps or its account, its foot
+  const state = claude.locator("[data-test=provider-state]");
+  assert.equal((await state.innerText()).trim(), "Connecté");
+  assert.match(await claude.locator("[data-test=provider-who]").innerText(), /jean@example\.org[\s\S]*Claude Max/);
+  assert.equal(await claude.locator("[data-test=provider-steps]").count(), 0);   // logged in: no login offered; to change, log out
   await page.click("[data-test=account-expect]");   // this instance expects this account (its ledger keeps it)
   await page.locator("[data-test=account-expected]", { hasText: "attend ce compte" }).waitFor();
   // No logout while a session runs (its next turn would fail): wait for the sessions the tests above started to end.
   for (let i = 0; i < 150 && (await (await gateway(`/sessions`)).json()).capacity.running; i++) await new Promise((r) => setTimeout(r, 200));
-  await page.click("[data-test=account-logout]");
-  await page.click("[data-test=account-logout-confirm]");
-  await page.locator("[data-test=account-verdict]", { hasText: "Non connecté" }).waitFor();
+  await claude.locator("[data-test=provider-foot] [data-test=account-logout]").click();   // in the section's foot, no longer in the page's header
+  await claude.locator("[data-test=account-logout-confirm]").click();
+  await state.filter({ hasText: "Non connecté" }).waitFor();
   await page.click("[data-test=account-login-start]");
   assert.equal(await page.locator("[data-test=account-login-url]").getAttribute("href"), "https://claude.example/oauth/authorize?e2e=1");
   await page.locator("[data-test=account-login-code]").fill("le-code");
   await page.click("[data-test=account-login-send]");
-  await page.locator("[data-test=account-verdict]", { hasText: "marie@example.org" }).waitFor();
-  assert.match(await page.locator("[data-test=account-facts]").innerText(), /Claude Pro/);
-  // Logged in to another account than the expected one: the page and the header's card warn of it, until this one is expected.
-  assert.match(await page.locator("[data-test=account-verdict]").innerText(), /attendu : jean@example\.org/);
+  await claude.locator("[data-test=provider-who]", { hasText: "marie@example.org" }).waitFor();   // the probe proved it, then the account shows
+  assert.match(await claude.locator("[data-test=provider-who]").innerText(), /Claude Pro/);
+  // Logged in to another account than the expected one: the section and the header's card warn of it, until this one is expected.
+  assert.equal((await state.innerText()).trim(), "Autre compte");
   await page.locator("[data-test=quota-card-other]").waitFor();
   await page.click("[data-test=account-expect]");
-  await page.locator("[data-test=account-verdict]", { hasText: /^Connecté : marie@example\.org$/ }).waitFor();
+  await state.filter({ hasText: /^Connecté$/ }).waitFor();
   await page.locator("[data-test=quota-card-other]").waitFor({ state: "detached" });
 });
 
-test("the account page shows Claude Code's section and Mistral Vibe's: a refused key is not kept, a good one is shown by its end only, checked, then taken out", EACH, async () => {
+test("the account page shows Claude Code's section and Mistral Vibe's on the same region: a refused key is not kept, a good one is shown by its end only, checked, then taken out", EACH, async () => {
   await page.goto(`${BASE}/account`);
   await hydrated();
-  await page.locator("[data-test=account-claude-title]").waitFor();
-  const section = page.locator("[data-test=account-key]");
-  await section.waitFor();   // beside Claude Code's: its verdict and facts are on the page too
-  assert.match(await section.innerText(), /Mistral Vibe[\s\S]*Aucune clé/i);   // its title in capitals, by the CSS
-  await page.click("[data-test=account-key-start]");
-  assert.equal(await page.locator("[data-test=account-key-url]").getAttribute("href"), "https://console.mistral.ai/api-keys");
-  assert.equal(await page.locator("[data-test=account-key-field]").getAttribute("type"), "password");
-  await page.locator("[data-test=account-key-field]").fill("sk-refused-9999wxyz");
-  await page.click("[data-test=account-key-send]");
+  await addProvider("claude");
+  await addProvider("vibe");
+  const section = page.locator("[data-test=provider-region][data-provider=vibe]");
+  await section.waitFor();   // beside Claude Code's, the same region
+  assert.match(await section.innerText(), /Mistral Vibe[\s\S]*Non connecté/);
+  await section.locator("[data-test=account-login-start]").click();
+  assert.equal(await section.locator("[data-test=account-login-url]").getAttribute("href"), "https://console.mistral.ai/api-keys");
+  assert.equal(await section.locator("[data-test=account-login-code]").getAttribute("type"), "password");
+  await section.locator("[data-test=account-login-code]").fill("sk-refused-9999wxyz");
+  await section.locator("[data-test=account-login-send]").click();
   await section.locator("[role=alert]").waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /9999wxyz/);
   assert.equal((await (await gateway("/account?harness=vibe")).json()).logged_in, false);
   await expected(422, "/api/account/login/code?harness=vibe");   // the refusal, which the browser said
-  await page.click("[data-test=account-key-again]");   // a refused key ends its login: « Recommencer » starts another
-  await page.locator("[data-test=account-key-field]").fill("sk-e2e-0000abcd");
-  await page.click("[data-test=account-key-send]");
-  await page.locator("[data-test=account-key-verdict]", { hasText: "…abcd" }).waitFor();
+  await section.locator("[data-test=account-login-again]").click();   // a refused key ends its login: « Recommencer » starts another
+  await section.locator("[data-test=account-login-code]").fill("sk-e2e-0000abcd");
+  await section.locator("[data-test=account-login-send]").click();
+  await section.locator("[data-test=provider-who]", { hasText: "…abcd" }).waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /sk-e2e-0000/);
-  await page.click("[data-test=account-key-check]");
-  await page.locator("[data-test=account-key-checked]", { hasText: "fonctionne" }).waitFor();
-  await page.click("[data-test=account-key] [data-test=account-logout]");
-  await page.click("[data-test=account-key] [data-test=account-logout-confirm]");
-  await page.locator("[data-test=account-key-out]").waitFor();
+  await section.locator("[data-test=provider-check]").click();
+  await section.locator("[data-test=provider-checked]", { hasText: "vérifiée" }).waitFor();
+  await page.click("[data-test=provider-region][data-provider=vibe] [data-test=account-logout]");
+  await page.click("[data-test=provider-region][data-provider=vibe] [data-test=account-logout-confirm]");
+  await section.locator("[data-test=provider-state]", { hasText: "Non connecté" }).waitFor();
 });
 
 // The month's allowance of the Mistral key, read at Mistral (e2e/fake-mistral.py plays it, in the mode written in `mistralMode`): « Relire » costs nothing,
@@ -4269,12 +4283,13 @@ test("the account page shows Mistral's month: « Relire » reads it, spends no s
   writeFileSync(mistralMode, "normal");
   await page.goto(`${BASE}/account`);
   await hydrated();
-  const section = page.locator("[data-test=account-key]");
+  await addProvider("vibe");
+  const section = page.locator("[data-test=provider-region][data-provider=vibe]");
   await section.waitFor();
-  await page.click("[data-test=account-key-start]");
-  await page.locator("[data-test=account-key-field]").fill(KEY);
-  await page.click("[data-test=account-key-send]");
-  await page.locator("[data-test=account-key-verdict]").waitFor();
+  await section.locator("[data-test=account-login-start]").click();
+  await section.locator("[data-test=account-login-code]").fill(KEY);
+  await section.locator("[data-test=account-login-send]").click();
+  await section.locator("[data-test=provider-who]").waitFor();
   const before = await sessions();
   await section.locator("[data-test=quota-month]", { hasText: "42 %" }).waitFor();   // read after the login, with no click
   assert.match(await section.locator("[data-test=quota-seen]").innerText(), /chez Mistral/);
@@ -4289,13 +4304,14 @@ test("the account page shows Mistral's month: « Relire » reads it, spends no s
   writeFileSync(mistralMode, "full");
   await section.locator("[data-test=quota-measure]").click();
   await section.locator("[role=alert]", { hasText: "Forfait Mistral du mois atteint" }).waitFor();
-  writeFileSync(mistralMode, "billed");
-  await section.locator("[data-test=quota-measure]").click();
-  await section.locator("[data-test=quota-billed]").waitFor();
   writeFileSync(mistralMode, "denied");
   await section.locator("[data-test=quota-measure]").click();
   await section.locator("[data-test=quota-denied]").waitFor();
   assert.match(await section.locator("[data-test=quota-denied-hint]").innerText(), /see_org_inference_usage/);
+  writeFileSync(mistralMode, "billed");   // an API key: « Clé API : pas de quota », and nothing to read again (so the last reading of the test)
+  await section.locator("[data-test=quota-measure]").click();
+  await section.locator("[data-test=quota-api]").waitFor();
+  assert.equal(await section.locator("[data-test=quota-measure]").count(), 0);
   assert.equal(await sessions(), before, "reading the allowance started no session");
   assert.doesNotMatch(await page.locator("body").innerText(), /sk-e2e-7q3z/);   // the page may say the end of the key (« …limn »), never the key
   const said = [serviceOutput];
@@ -4303,7 +4319,7 @@ test("the account page shows Mistral's month: « Relire » reads it, spends no s
   for (const text of said) for (const secret of [KEY, KEY.slice(-4)]) if (text.includes(secret)) assert.fail(`the key (or its end) is in what was said: ${secret}`);
   await section.locator("[data-test=account-logout]").click();
   await section.locator("[data-test=account-logout-confirm]").click();
-  await page.locator("[data-test=account-key-out]").waitFor();
+  await section.locator("[data-test=provider-state]", { hasText: "Non connecté" }).waitFor();
 });
 
 // Mistral's month in the header, next to Claude Code's: in the pill after a thin rule, as a titled group of the popover, in each state
@@ -4318,12 +4334,12 @@ test("the header shows Mistral's month next to Claude Code's: the pill, the popo
   };
   await page.goto(`${BASE}/account`);
   await hydrated();
-  const section = page.locator("[data-test=account-key]");
+  const section = page.locator("[data-test=provider-region][data-provider=vibe]");
   await section.waitFor();
-  await page.click("[data-test=account-key-start]");
-  await page.locator("[data-test=account-key-field]").fill(KEY);
-  await page.click("[data-test=account-key-send]");
-  await page.locator("[data-test=account-key-verdict]").waitFor();
+  await section.locator("[data-test=account-login-start]").click();
+  await section.locator("[data-test=account-login-code]").fill(KEY);
+  await section.locator("[data-test=account-login-send]").click();
+  await section.locator("[data-test=provider-who]").waitFor();
   const card = page.locator("[data-test=quota-card]");
   const mois = page.locator("[data-test=quota-card-vibe]");
   await read("normal");
@@ -4364,7 +4380,7 @@ test("the header shows Mistral's month next to Claude Code's: the pill, the popo
   await page.waitForURL(/\/account$/);
   await section.locator("[data-test=account-logout]").click();
   await section.locator("[data-test=account-logout-confirm]").click();
-  await page.locator("[data-test=account-key-out]").waitFor();
+  await section.locator("[data-test=provider-state]", { hasText: "Non connecté" }).waitFor();
 });
 
 test("the quota the runs reported is in the header, and in its tab of Observabilité: its gauges, its consumption, the probe", EACH, async () => {

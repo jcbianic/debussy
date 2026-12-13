@@ -861,9 +861,10 @@ class World:
             self._played = self._accounts(self.folder.parent / "claude")
         return self._played
 
-    def _accounts(self, at, clock=None):
+    def _accounts(self, at, clock=None, *, added=True, ledger=None):
         """The account module on a played Claude Code (FAKE_CLAUDE), its state in `at/state.json`, logged in as LOGGED_IN unless a state
-        is there already: a test's own brick on the test's folder, made before `accounts`, keeps the state the test gave it."""
+        is there already: a test's own brick on the test's folder, made before `accounts`, keeps the state the test gave it. A provider
+        is added to it, both, unless `added` is false (an instance that has chosen none, card 463); `ledger`: another than the World's."""
         at.mkdir(parents=True, exist_ok=True)
         self._claude_state = at / "state.json"
         if not self._claude_state.exists():
@@ -878,18 +879,32 @@ class World:
         vibe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{FAKE_VIBE}" "{self._vibe_state}" "$@"\n')
         vibe.chmod(0o755)
         self.vibe_exe = vibe
+        self.machine_home = at / "machine-home"  # this machine's HOME, where `found` looks for a Vibe key (`.vibe/.env`)
         settings = Settings(
-            home=None, runtime=at, env={"DEBUSSY_CLAUDE": str(claude), "DEBUSSY_VIBE": str(vibe), "DEBUSSY_MISTRAL_API": fake_mistral().url}
+            home=None,
+            runtime=at,
+            env={
+                "DEBUSSY_CLAUDE": str(claude),
+                "DEBUSSY_VIBE": str(vibe),
+                "DEBUSSY_MISTRAL_API": fake_mistral().url,
+                "HOME": str(self.machine_home),
+            },
         )
         self.vibe_dir = settings.vibe_dir
+        quiet = [added]  # the providers are added with the clock still: a test's clock counts its reads (the probe's stamps)
+        base = clock or self.clock
         made = account.wire(
-            self.ledger,
+            ledger or self.ledger,
             settings,
             self.sessions,
-            clock=clock or self.clock,
+            clock=lambda: "2026-11-08T10:00:00Z" if quiet[0] else base(),
             server=self.assignments.server,
             env_local=self.folder.parent / ".env.local",
         )
+        if added:
+            for harness in ("claude", "vibe"):
+                made.add(harness)
+        quiet[0] = False
         self._made.append(made)
         return made
 

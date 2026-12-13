@@ -54,6 +54,15 @@ def look_due(e: Expected, now: str) -> bool:
     return bool(e.email) and (e.seen_at is None or seconds(e.seen_at, now) >= STALE_S)
 
 
+class AccountProvider(View):
+    """A harness's account as the instance's Accounts page knows it: `name` is what a person calls the harness's CLI (Session's word), `added`
+    whether the instance has added it (a provider not added has no quota)."""
+
+    harness: str
+    name: str
+    added: bool
+
+
 class Account(View):
     """The Claude Code account Debussy's sessions run under. Each text is "" when Claude Code does not say it."""
 

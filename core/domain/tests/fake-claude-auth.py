@@ -3,8 +3,8 @@
 it through `World.claude`). `login` prints its address and its prompt as Claude Code does, then waits for a code on its input: "bon"
 logs in (as `next`, the account the test prepared), anything else fails. Keys of the file that play a broken Claude Code:
 `broken` (status prints no JSON), `no_url` (login ends without an address), `by_itself` (login ends on its own, as when the browser
-of the machine finishes the sign-in), `logout_fails`. The probe reports `quota` (a `rate_limit_info`; none: it reports nothing) and
-counts itself in `probes`; `probe_fails` makes it fail.
+of the machine finishes the sign-in), `logout_fails`. `auth status` run without CLAUDE_CONFIG_DIR (the machine's own Claude Code, card 463) answers `machine` (none: logged out). The probe reports `quota` (a `rate_limit_info`; none: it reports nothing) and
+counts itself in `probes` (and `auth status` in `status_calls`); `probe_fails` makes it fail.
 
 `mcp add|remove|login|list` play Claude Code's MCP commands (ADR 0098, M2), as measured by card 352's T1 (claude 2.1.337). The servers are
 kept by the folder the command runs in (`scopes[cwd]`, Claude Code's local scope: a project's): what is added from one folder is not seen
@@ -34,11 +34,14 @@ def save(account):
 
 
 if args[:2] == ["auth", "status"]:
+    state["status_calls"] = state.get("status_calls", 0) + 1
+    write(state)
     if state.get("broken"):
         print("Error: something went wrong", file=sys.stderr)
         sys.exit(1)
-    print(json.dumps(state["account"]))
-    sys.exit(0 if state["account"].get("loggedIn") else 1)
+    shown = state["account"] if "CLAUDE_CONFIG_DIR" in os.environ else state.get("machine", {"loggedIn": False})
+    print(json.dumps(shown))
+    sys.exit(0 if shown.get("loggedIn") else 1)
 elif args[:2] == ["auth", "logout"]:
     if state.get("logout_fails"):
         print("Error: could not log out", file=sys.stderr)
