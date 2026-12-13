@@ -439,7 +439,7 @@ def test_the_rule_cuts_the_lead_where_the_card_entered_the_end_it_rests_in():
     assert t.lead is not None and t.lead.total == 2520 and t.lead.wait == 1800  # 10:00 to 10:42, the entry into `done`
     assert t.split.total == 3600
     failed = [*FRAMED[:5], line(7, "10:42", "state", "dropped")]
-    assert timeline(failed, RUNS, AWAITED[:5] + [()], end=at("11:00"), live=True, outcome=outcome).lead is None
+    assert timeline(failed, RUNS, [*AWAITED[:5], ()], end=at("11:00"), live=True, outcome=outcome).lead is None
 
 
 def _ends(*states):
