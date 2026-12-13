@@ -25,10 +25,11 @@ test("the button opens the form", async () => {
   assert.deepEqual(opened, [true]);
 });
 
-test("the form has a tab per board, the one chosen pressed, each by its name with its id beside it in monospace", async () => {
+test("the form has a tab per board, the one chosen pressed, each by its name alone, its id nowhere", async () => {
   const { find, findAll } = await mount(NewCardFab, props({ open: true }));
-  assert.deepEqual(findAll("[data-test=card-fab-boards] button").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Selfself", "true"], ["Fluxflux", "false"]]);
-  assert.deepEqual(findAll("[data-test=card-fab-boards] .segmented__tag.mono").map((t) => t.textContent), ["self", "flux"]);
+  assert.deepEqual(findAll("[data-test=card-fab-boards] button").map((b) => [b.textContent, b.getAttribute("aria-pressed")]), [["Self", "true"], ["Flux", "false"]]);
+  assert.equal(find("[data-test=card-fab-boards] .segmented__tag"), null);
+  assert.doesNotMatch(find("[data-test=card-fab-boards]")!.textContent ?? "", /self|flux/);
   assert.ok(find("[data-test=board-new-card-title]"));
 });
 

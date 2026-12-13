@@ -43,7 +43,7 @@ const configure = (id: string) => navigateTo(boardConfigPath(id));
       <section v-if="ofPosts.length" class="board-unloaded" data-test="board-of-posts">
         <h2>{{ t('board.list.posts') }}</h2>
         <p class="board-none">{{ t('board.list.postsHint') }}</p>
-        <ul class="board-sessions"><li v-for="b in ofPosts" :key="b.id"><NuxtLink :to="boardPath(b.id)" class="board-link">{{ b.name }}</NuxtLink><BaseCopyId :id="b.id" @copy="copy" /></li></ul>
+        <ul class="board-sessions"><li v-for="b in ofPosts" :key="b.id"><NuxtLink :to="boardPath(b.id)" class="board-link">{{ b.name }}</NuxtLink><BoardMore :editable="false" :configurable="false" :to="boardConfigPath(b.id)" @copy="copy(b.id)" /></li></ul>
       </section>
       <section v-if="pending.length" class="board-unloaded" data-test="board-pending">
         <h2>{{ t('board.list.creating') }}</h2>

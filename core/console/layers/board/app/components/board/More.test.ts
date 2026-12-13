@@ -120,3 +120,18 @@ test("Copier l'id asks the page to copy, and closes the menu", async () => {
   assert.deepEqual(emitted.copy, [[]]);
   assert.equal(find("[data-test=board-more-menu]"), null);
 });
+
+test("where a board cannot be edited, Modifier is not offered", async () => {
+  const { find } = await mount(More, props({ editable: false, configurable: false }));
+  trigger(find).click();
+  await nextTick();
+  assert.deepEqual([...find("[data-test=board-more-menu]")!.querySelectorAll("[role=menuitem]")].map((i) => i.textContent!.trim()), ["Copier l'id"]);
+});
+
+test("where Modifier is not offered the button is discreet (ghost, small); with it, it keeps its outline", async () => {
+  const quiet = await mount(More, props({ editable: false }));
+  assert.equal(trigger(quiet.find).getAttribute("variant"), "ghost");
+  assert.equal(trigger(quiet.find).getAttribute("size"), "xs");
+  const full = await mount(More, props());
+  assert.equal(trigger(full.find).getAttribute("variant"), "outline");
+});
