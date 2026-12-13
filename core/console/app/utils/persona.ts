@@ -16,8 +16,6 @@ export const personaName = (p: Persona | null | undefined, harness?: string) => 
 /** The initial that stands in for a face it has none of: the first letter of the name (a whole character, « É » for « Élodie »), « ? » for an empty name. The one rule. */
 export const initialOf = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? "?";
 
-export const personaInitial = (p: Persona | null | undefined, harness?: string) => initialOf(personaName(p, harness));
-
 /** Who speaks, as a face draws it: a name, an image (a URL, null while there is none) . */
 export interface Voice { name: string; face: string | null }
 
