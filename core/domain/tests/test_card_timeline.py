@@ -1,6 +1,7 @@
 """A card's timeline: its journal told as time. The rule (`card.timeline`) on lines, runs and waits written out, to the second; then
 `Cards.timeline` through the interface, on an in-memory ledger shared with `Sessions` and `Boards`, its handler played."""
 
+import pytest
 from conftest import seen_of
 from debussy.card import Change, Decide, Job, NewCard
 from debussy.card.timeline import Run, Split, ended_at, timeline
@@ -379,6 +380,11 @@ id = "done"
 end = "success"
 
 [[states]]
+id = "published"
+end = "success"
+from = ["done"]
+
+[[states]]
 id = "dropped"
 end = "failure"
 """
@@ -390,15 +396,69 @@ def _started(world, when="2026-11-20T10:00:00Z"):
     return str(world.cards.create(NewCard(title="Une carte", board="ends")).id)
 
 
-def test_the_lead_of_a_succeeded_card_stops_at_its_success_when_it_is_left_in_place(world):
+def test_the_total_of_a_succeeded_card_stops_at_its_success_when_it_is_left_in_place(world):
     c = _started(world)
     world.at = "2026-11-20T10:40:00Z"
     world.cards.set(c, Change.to_state("done"))
-    world.at = "2026-11-20T15:00:00Z"  # left in place, not archived: the timeline runs on to now
+    world.at = "2026-11-20T14:20:00Z"  # left in place, not archived: the timeline runs on to now
     t = world.cards.timeline(c)
     state_at = world.cards.get(c).card.state_at
     assert t.lead is not None and t.lead.total_s == 2400 == (instant(state_at) - instant("2026-11-20T10:00:00Z")).seconds
-    assert t.total_s > t.lead.total_s
+    assert t.total_s == t.lead.total_s
+    assert t.after_s == 13200
+
+
+@pytest.mark.proves("513:C1")
+def test_a_delivered_card_lasts_the_same_tomorrow(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:40:00Z"
+    world.cards.set(c, Change.to_state("done"))
+    world.at = "2026-11-20T12:00:00Z"
+    today = world.cards.timeline(c).total_s
+    world.at = "2026-11-21T12:00:00Z"
+    assert world.cards.timeline(c).total_s == today == 2400
+    world.at = "2026-11-22T12:00:00Z"
+    world.cards.set(c, Change.archived(reason="fini"))
+    assert world.cards.timeline(c).total_s == today
+
+
+@pytest.mark.proves("513:C2")
+def test_the_total_stops_at_the_entry_into_a_failure_end_too(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:20:00Z"
+    world.cards.set(c, Change.to_state("dropped"))
+    world.at = "2026-11-20T12:00:00Z"
+    t = world.cards.timeline(c)
+    assert (t.total_s, t.after_s) == (1200, 6000)
+    d = _started(world, "2026-11-21T10:00:00Z")
+    world.at = "2026-11-21T10:30:00Z"
+    world.cards.set(d, Change.to_state("done"))
+    world.at = "2026-11-21T11:00:00Z"
+    world.cards.set(d, Change.to_state("published"))
+    world.at = "2026-11-21T12:00:00Z"
+    t = world.cards.timeline(d)
+    assert (t.total_s, t.after_s) == (1800, 5400)  # stops at `done`, not at `published`
+
+
+@pytest.mark.proves("513:C3")
+def test_the_time_after_the_end_is_after_s_and_its_phases_say_so(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:40:00Z"
+    world.cards.set(c, Change.to_state("done"))
+    world.at = "2026-11-20T11:00:00Z"
+    t = world.cards.timeline(c)
+    assert [p.after for p in t.phases] == [False, True]
+    assert t.after_s == sum(p.total_s for p in t.phases if p.after) == 1200
+    assert t.total_s + t.after_s == (instant(t.end) - instant(t.start)).seconds
+
+
+@pytest.mark.proves("513:C5")
+def test_a_card_under_way_keeps_its_whole_time(world):
+    c = _started(world)
+    world.at = "2026-11-20T10:25:00Z"
+    t = world.cards.timeline(c)
+    assert (t.total_s, t.after_s) == (1500, 0)
+    assert not any(p.after for p in t.phases)
 
 
 def test_the_lead_of_a_card_under_way_is_its_whole_time_at_that_instant(world):
@@ -437,7 +497,7 @@ def test_the_rule_cuts_the_lead_where_the_card_entered_the_end_it_rests_in():
     awaited = [*AWAITED[:5], (), ()]
     t = timeline(journal, RUNS, awaited, end=at("11:00"), live=True, outcome=outcome)
     assert t.lead is not None and t.lead.total == 2520 and t.lead.wait == 1800  # 10:00 to 10:42, the entry into `done`
-    assert t.split.total == 3600
+    assert t.split.total == 2520 and t.after == 1080  # the total stops there too; the rest is told apart
     failed = [*FRAMED[:5], line(7, "10:42", "state", "dropped")]
     assert timeline(failed, RUNS, [*AWAITED[:5], ()], end=at("11:00"), live=True, outcome=outcome).lead is None
 

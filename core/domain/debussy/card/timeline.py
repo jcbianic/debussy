@@ -4,8 +4,8 @@
 after line, the decisions only the Director takes that it then awaited) and says it as **phases**, one per state the card went
 through: from the line that moved it there to the next, the last one running to the card's end (now, or when it was archived). Lines
 written before its first state open a phase of no state, folded into the next when it lasted no time. Each phase, and the whole,
-splits its time five ways, which add up to it. The whole runs to the card's end, but the delay (`lead`, the one the targets read) stops at its
-success: the same split, cut there. At each instant the card is in one of them, the first that applies:
+splits its time five ways, which add up to it. The whole runs to the card's entry into its end (`ended_at`), and so does the delay (`lead`, the one the targets read: the same split); the time after it
+(`after`, post-mortem, clean-up) is told apart, its phases marked `after`. At each instant the card is in one of them, the first that applies:
 
     wait        the Director's wait: while the card awaits a decision (always the Director's) (what its board says after each line), and while
                 he has put it aside (from its `paused` line to its `resumed` one, ADR 0059)
@@ -124,6 +124,7 @@ class Phase:
     moved: Entry | None = None  # the `state` line that opened it: who moved the card there
     rows: tuple[Row, ...] = ()
     open: bool = False  # the card is in it now
+    after: bool = False  # it opened at or after the card's entry into its end: its time is the time after the end
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,7 @@ class Timeline:
     start: str
     end: str
     live: bool  # the card goes on: its end is now
-    split: Split
+    split: Split  # from birth to the card's entry into its end (`end` for a card under way)
     cost: float
     phases: tuple[Phase, ...]
     waiting: int = 0  # how long the Director has been awaited, when he is now (seconds)
@@ -139,7 +140,8 @@ class Timeline:
     runs: int = 0  # the runs of its sessions, and how many sessions they were of
     sessions: int = 0
     interventions: int = 0  # the Director's lines of its journal on its work (`model.interventions`)
-    lead: Split | None = None  # the delay's time: from birth to `lead_end`; none when the card has no delay (it failed)
+    lead: Split | None = None  # the delay's time: the same as `split`; none when the card has no delay (it failed)
+    after: int = 0  # the seconds from its entry into its end to `end` (post-mortem, clean-up): outside `split`
 
 
 def timeline(
@@ -161,6 +163,7 @@ def timeline(
     start = entries[0].at if entries else end
     t0, t1 = _s(start), max(_s(start), _s(end))
     ended = ended_at(entries, outcome)
+    fin = min(t1, max(t0, _s(ended))) if ended else t1
     failed = bool(entries) and outcome(_last_state(entries)) == "failure"
     spent = waits(entries, awaited, end, live)
     waited = _union([*((_s(w.start), _s(w.end)) for w in spent), *_pauses(entries, end)])
@@ -180,6 +183,7 @@ def timeline(
         wait, work_, run_, queue_ = (_measure(x, a, b) for x in (waited, work, running, queued))
         return Split(work=work_, job_run=run_, job_queued=queue_, wait=wait, system=(b - a) - wait - work_ - run_ - queue_)
 
+    whole = split(t0, fin)
     bounds = _phases(entries, t0, t1)
     rows: list[list[Row]] = [[] for _ in bounds]
     for i, e in enumerate(entries):
@@ -212,6 +216,7 @@ def timeline(
             moved=moved,
             rows=tuple(sorted(found, key=lambda x: _s(x.at))),  # stable: the journal's order within a second
             open=live and k == len(bounds) - 1,
+            after=bool(ended) and a >= fin,
         )
         for k, ((a, b, state, moved, _), found) in enumerate(zip(bounds, rows, strict=True))
     )
@@ -226,8 +231,9 @@ def timeline(
         start=start,
         end=_iso(t1),
         live=live,
-        split=split(t0, t1),
-        lead=None if failed else split(t0, min(t1, max(t0, _s(ended))) if ended else t1),
+        split=whole,
+        lead=None if failed else whole,
+        after=t1 - fin,
         cost=round(sum(r.cost or 0.0 for r in runs), 6),
         phases=phases,
         waiting=next((w.seconds for w in spent if w.open), 0),

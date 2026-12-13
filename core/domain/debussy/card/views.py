@@ -2084,6 +2084,7 @@ class TimelinePhase(View):
     start: str
     end: str
     open: bool = False
+    after: bool = False  # it began at or after the card's entry into its end: its time is counted in `after_s`
     by: str = ""
     by_name: str = ""
     total_s: int
@@ -2108,9 +2109,10 @@ class Timeline(View):
     start: str
     end: str
     live: bool
-    total_s: int
+    total_s: int  # to its entry into its end (to now under way)
+    after_s: int = 0  # what follows that entry (post-mortem, clean-up), outside `total_s`
     split: TimeSplit
-    lead: TimeLead | None = None  # the delay, from its birth to its success (to now under way); none when it failed
+    lead: TimeLead | None = None  # the delay, from its birth to its entry into its end (to now under way); none when it failed
     lead_why: Literal["", "failed"] = ""  # why there is no `lead`, when the timeline knows: the card failed, it has no delay
     cost_usd: float = 0.0
     waiting_s: int = 0
@@ -2129,6 +2131,7 @@ class Timeline(View):
             end=t.end,
             live=t.live,
             total_s=t.split.total,
+            after_s=t.after,
             split=TimeSplit.of(t.split),
             lead=TimeLead.lead(t.lead) if t.lead else None,
             lead_why="" if t.lead else "failed",
@@ -2145,6 +2148,7 @@ class Timeline(View):
                     start=p.start,
                     end=p.end,
                     open=p.open,
+                    after=p.after,
                     by=key(p.moved.actor) if p.moved else "",
                     by_name=shown(p.moved.actor, names) if p.moved else "",
                     total_s=p.split.total,
