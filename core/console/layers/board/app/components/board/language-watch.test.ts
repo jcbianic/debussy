@@ -43,7 +43,7 @@ test("the Veille says in English its task steward, its watched states and its gu
 test("a steward's panel is in English: its title, its status, its rule and its queue, the brick's brief as it is", async () => {
   const card = (n: number, told: boolean) => ({ card: n, title: `Carte ${n}`, since: "2026-11-19T09:36:00Z", at: "2026-11-19T10:04:00Z", told, kept_by: "" });
   const task = entry("watch", { status: "running", cards: [card(57, false)] as never, next_card: 57, next_at: "2026-11-19T10:04:00Z" });
-  const base = { open: true, view: "activity", message: "", reason: "", relievedKeeper: "", board: { id: "flux", name: "Flux" }, entry: task, routine: undefined, stateLabel: "", states: [], keeper: "", target: undefined, session: null, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null };
+  const base = { open: true, view: "activity", message: "", reason: "", relievedKeeper: "", board: { id: "flux", name: "Flux" }, entry: task, routine: undefined, states: [], keeper: "", target: undefined, session: null, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null };
   await inLanguage("en", async () => {
     const panel = await mount(StewardsPanel, base);
     assert.equal(panel.find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");
@@ -55,7 +55,7 @@ test("a steward's panel is in English: its title, its status, its rule and its q
     assert.match(text(panel.find, "[data-test=steward-rule]"), /Its rule/);
     const off = await mount(StewardsPanel, { ...base, entry: entry("watch", { status: "off" }) });
     assert.match(text(off.find, "[data-test=steward-now]"), /^Suspended since 09:05, on this machine/);
-    const stage = await mount(StewardsPanel, { ...base, entry: entry("stage:landing", { archiving: true, status: "unborn" }), stateLabel: "Landing" });
+    const stage = await mount(StewardsPanel, { ...base, entry: entry("stage:landing", { archiving: true, status: "unborn" }), states: [{ id: "landing", label: "Landing" }] as never });
     assert.equal(stage.find("[data-slideover]")!.getAttribute("data-slideover"), "Archivist · Landing");
     assert.match(text(stage.find, "[data-test=steward-now]"), /^Not born yet/);
   });
