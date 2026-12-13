@@ -2778,6 +2778,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await page.locator("[data-test=card-change]").count(), 0);
   // Its Échange: the conversation with its handler, opened from the rail's Conversations fold (the frieze has no line for it), in the panel, and a message told from it appears in the thread.
   assert.equal(await page.locator("[data-test=card-tab-talk]").count(), 0);
+  await unfoldRail();
   await page.click("[data-test=rail-agent-card-handler]");
   await page.locator("[data-test=thread]").waitFor();
   {   // as on every view: the frieze is a column, the panel at its right
@@ -3084,7 +3085,14 @@ test("above 1100 px an icon of the folded rail opens its section alone, on a car
   const icons = gutter.locator("button");
   const names = () => icons.evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")));
   const mainBox = () => page.evaluate(() => JSON.stringify(document.querySelector(".page__main").getBoundingClientRect()));
-  const folded = async () => { await fold.waitFor(); if ((await fold.getAttribute("aria-expanded")) === "true") await fold.click(); await gutter.waitFor(); };
+  // Folded by the Director's own choice (the one the shell remembers), not for the page's focus (a card on an artifact opens in it): unfolded first when it is, then folded.
+  const folded = async () => {
+    await hydrated();
+    await fold.waitFor();
+    if ((await fold.getAttribute("aria-expanded")) === "false") { await fold.click(); await page.locator("[data-test=aside-fold][aria-expanded=true]").waitFor(); }
+    await fold.click();
+    await gutter.waitFor();
+  };
   const stillFolded = async (why) => assert.equal(await fold.getAttribute("aria-expanded"), "false", why);
   const distinct = async (what) => {
     const drawn = await icons.evaluateAll((bs) => bs.map((b) => b.querySelector("[class*='i-lucide']")?.className ?? ""));
@@ -5165,7 +5173,12 @@ test("the page of a Markdown artifact has a Sommaire: an address with a section 
   const placed = async (section) => {   // its heading is at the line under the header, and not hidden by it
     await page.waitForFunction((sel) => {
       const h = document.querySelector(sel);
-      const line = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+      if (!h) return false;
+      // From 700 px tall the page is the window's height and its text scrolls inside it, under the header (459): the line is the scroller's top; else the document's, under its scroll padding.
+      let sc = document.documentElement;
+      for (let n = h.parentElement; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) { sc = n; break; } }
+      const pad = parseFloat(getComputedStyle(sc).scrollPaddingTop) || 0;
+      const line = sc === document.documentElement ? pad : sc.getBoundingClientRect().top + pad;
       if (!h || Math.abs(h.getBoundingClientRect().top - line) > 2) return false;
       const r = h.getBoundingClientRect();
       return h.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
@@ -7421,7 +7434,7 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   assert.equal((await page.locator("[data-test=rail-gutter] .page__tally").allInnerTexts()).includes("2"), true);
   await page.click("[data-test=aside-fold]");
   await page.goto(`${BASE}/boards/plan/cards/${id}/artifacts/plan/1`);   // another page of the same card: the buffer is there
-  await hydrated();
+  await unfoldRail();
   await page.locator("[data-test=card-buffered]", { hasText: "Pensez au rythme." }).waitFor();
   assert.equal(await page.locator("[data-test=card-buffered]").count(), 2);
   await page.click(".page-head [data-test=review-finish]");   // the head's « Terminer la revue (n) » (the rail's section is folded), then « Envoyer la revue » in its popover
@@ -7728,6 +7741,7 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal(posts.length, 0, "nothing is sent by itself");
   await page.click(".page-head [data-test=review-finish]");   // the head's « Terminer la revue (n) » (the rail's section is folded), then « Envoyer la revue » in its popover
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await unfoldRail();
   await page.locator("[data-test=card-buffer-none]").waitFor();
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
@@ -7768,9 +7782,10 @@ test("a passage of a framing is invalidated in the Formatted view: selection, «
   await page.press("[data-test=source-composer] textarea", "Escape");
   await unfoldRail();
   await page.locator("[data-test=card-buffered]").waitFor();
-  assert.match(await page.locator("[data-test=card-buffered] .card-thread__text").innerText(), /invalidée/);
+  assert.match(await page.locator("[data-test=card-buffered] [data-test=note-kind]").innerText(), /invalidée/i);   // a mark alone says no words: its kind is what the note says (card 415)
   await page.click(".page-head [data-test=review-finish]");
   await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await unfoldRail();
   await page.locator("[data-test=card-buffer-none]").waitFor();
   const journal = debussy("journal", "--scope", `card:${id}`);
   assert.equal(journal.status, 0, journal.stderr);
@@ -8503,7 +8518,10 @@ test("the panel of a conversation closes it as done: the panel hides, the row sa
   assert.match(await acts.locator("[data-act=close-done]").innerText(), /Terminer/);
   assert.match(await acts.locator("[data-act=close-dropped]").innerText(), /Abandonner/);
   await acts.locator("[data-act=close-done]").click();
-  await page.locator("[data-test=thread-title]").waitFor({ state: "detached" });   // the panel hides
+  await page.locator("[data-test=thread-title]", { hasText: "Un fil clos depuis le panneau." }).waitFor({ state: "detached" });   // the panel leaves it: the pile's end, which stays open (card 423), then « Retour à l'accueil » hides it
+  await page.locator("[data-test=pile-end]").waitFor();
+  await page.locator("[data-act=pile-home]").click();
+  await page.locator("[data-test=pile-end]").waitFor({ state: "detached" });
   const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil clos depuis le panneau." });
   await closed.waitFor({ timeout: 30000 });
   assert.equal(await closed.getAttribute("data-outcome"), "done");
