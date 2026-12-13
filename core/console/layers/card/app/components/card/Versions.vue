@@ -7,8 +7,8 @@ import type { CardTextView } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 
-const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; review?: CardReview; who?: Voice }>();
-const emit = defineEmits<{ frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
+const props = defineProps<{ shelf: CardShelf; card: number; board?: string; texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>>; links?: Readonly<Record<number, CardLinkState>>; shown?: number; fresh?: readonly number[]; review?: CardReview; who?: Voice; merging?: boolean; now?: number }>();   // `merging`, `now`: the region of the links gives the clock and whether a merge runs
+const emit = defineEmits<{ merge: [artifact: number]; frame: [el: HTMLIFrameElement, mounted: boolean]; show: [n: number]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number] }>();
 const current = computed(() => cardVersionShown(props.shown, props.shelf.versions));
 const latest = computed(() => props.shelf.versions.at(-1)?.n ?? 0);
 /** The items of the review waiting on each version of this type: the chips say it. */
@@ -32,8 +32,8 @@ const state = computed(() => (version.value ? cardVersionState(props.shelf, vers
     <template v-else-if="shelf.form === 'link'">
       <div class="card-version__files" data-test="card-link-list">
         <CardLink
-          v-for="d in cardLinkItems(shelf)" :key="d.id" :link="d" :read="links?.[d.id]" :feedback="review?.items" :version="shelf.versions.find((v) => v.deposits.some((x) => x.id === d.id))?.n" commentable :who="who"
-          @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)"
+          v-for="d in cardLinkItems(shelf)" :key="d.id" :link="d" :read="links?.[d.id]" :feedback="review?.items" :merging="merging" :now="now" :version="shelf.versions.find((v) => v.deposits.some((x) => x.id === d.id))?.n" commentable :who="who"
+          @merge="(n) => emit('merge', n)" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)"
         />
       </div>
     </template>

@@ -131,6 +131,7 @@ watch(() => props.detail.card.id, close);
               <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="card-prototype-failure">{{ prototypeFailure }}</BaseNotice>
             </template>
             <slot v-if="cardIsWalkthrough(shelf)" name="walkthrough" :type="shelf.type" :n="shelf.versions.at(-1)!.n" />
+            <slot v-else-if="shelf.form === 'link' && $slots.links" name="links" :shelf="shelf" />
             <CardVersions v-else v-model:view="view" :shelf="shelf" :card="detail.card.id" :board="detail.card.board" :texts="reading.texts" :sources="reading.sources" :links="links" :shown="shown" :fresh="fresh" :review="review" :who="feedbackWho" @buffer="(item) => emit('buffer', item)" @amend-feedback="(i, text, files) => emit('amendFeedback', i, text, files)" @discard-feedback="(i) => emit('discardFeedback', i)" @show="(n) => emit('version', n)" @frame="(el, mounted) => emit('frame', el, mounted)" />
           </template>
         </template>

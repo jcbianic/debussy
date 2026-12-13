@@ -10,8 +10,8 @@ import { cardPullWord, type CardChange, type CardDiffSource, type CardReviewComm
 
 const { t } = useI18n();
 const label = useLabel();
-const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string; now: number }>();
-const emit = defineEmits<{ reread: []; select: [key: string]; act: [a: CardDiffAct]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]] }>();
+const props = defineProps<{ reading?: { contents: CardDiffContents; by: CardDiffBy; filter: string; focus?: CardDiffFocus | null }; files: readonly CardChange[] | null; sources?: readonly CardDiffSource[]; selected?: CardChange | null; busy?: boolean; failure?: string; queue?: readonly CardReviewComment[]; sending?: boolean; sendFailure?: string; merging?: boolean; now: number }>();
+const emit = defineEmits<{ reread: []; select: [key: string]; act: [a: CardDiffAct]; comment: [c: CardReviewComment]; send: []; discard: [index: number]; amend: [index: number, text: string, files: File[]]; merge: [artifact: number] }>();
 const contents = computed(() => props.reading?.contents ?? cardDiffContents(props.files ?? [], props.sources ?? [], { by: "module", filter: "", toggled: new Set(), queue: props.queue ?? [], seen: () => false }));
 const by = computed(() => props.reading?.by ?? "module");
 const filter = computed(() => props.reading?.filter ?? "");
@@ -50,7 +50,7 @@ const lacking = computed(() => contents.value.sections.some((x) => x.source.miss
         <div class="card-summary__list" :data-shut="shut || undefined">
           <p v-if="nothing" class="card-summary__none" data-test="card-summary-none">{{ t("card.changes.filterNone") }} <button type="button" class="card-repo__reread" data-test="card-summary-clear" @click="emit('act', { filter: '' })">{{ t("card.changes.filterClear") }}</button></p>
           <template v-for="x in contents.sections" :key="x.source.repository">
-            <CardChangeRepo :source="x.source" :now="now" :busy="busy" @reread="emit('reread')" />
+            <CardChangeRepo :source="x.source" :now="now" :busy="busy" :merging="merging" @reread="emit('reread')" @merge="(a) => emit('merge', a)" />
             <CardChangeFiles v-if="x.groups.length" :groups="x.groups" :by="by" :selected="open" @select="(k) => emit('select', k)" @act="(a) => emit('act', a)" />
           </template>
         </div>

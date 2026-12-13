@@ -1,6 +1,7 @@
 """The module Chantier (ADR 0083): where an owner works, apart from every other. Its folders on the disk, what a branch changed across the
 clones it is told, what git says of a tree, a pull request's state, and the folder gone with its owner."""
 
+import fcntl
 import json
 import os
 import time
@@ -243,6 +244,16 @@ def test_a_name_in_capitals_is_read_in_the_folder_of_its_lower_case(tmp_path):
     sites = at_an_atelier(tmp_path, {"acme/app": origin})
     assert read(sites, "at-3", "Acme/App", tmp_path / "z").branch == "origin/work-7"
     assert [p.name for p in (tmp_path / "copies").iterdir() if not p.name.startswith(".")] == ["acme"]
+
+
+def test_a_copy_being_cloned_is_not_read_before_its_clone_ends(tmp_path):
+    sites = at_an_atelier(tmp_path, {})
+    (tmp_path / "copies" / "acme" / "app").mkdir(parents=True)  # the folder `git clone` makes first, a repository with no ref yet
+    git(tmp_path / "copies" / "acme" / "app", "init", "-q")
+    with (tmp_path / "copies" / ".acme.app.lock").open("a") as held:  # the clone holds the lock until it has marked itself fetched
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        found = sites.changes("at-3", [("", "acme/app", tmp_path / "z", Ref("work-7", prefix=True), Ref())])
+    assert found.reads[0].answered is False
 
 
 @pytest.mark.parametrize("name", ["app", "../x/y", "acme/.", "./app", "acme/app/extra", "Acme/App x", "acme/", "/app", "a b/c"])

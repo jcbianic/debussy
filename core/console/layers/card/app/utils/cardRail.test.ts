@@ -13,23 +13,23 @@ const railGroups = [{ label: "", types: [fileType, linkType] }] as unknown as Ca
 
 test("a pull request is a link the domain says is one, with its title from GitHub", () => {
   assert.deepEqual(cardPulls(railGroups, {}), []);
-  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "pull", state: "open", title: "Le rail" } }), [{ id: 7, title: "Le rail", url: "https://x/pull/7", state: "open" }]);
-  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "link", state: "", title: "" } }), []);   // a link that is no pull request
-  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "notion", state: "", title: "" } }), []);   // nor a page of Notion
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "pull", state: "open", title: "Le rail", merge: null } }), [{ id: 7, title: "Le rail", url: "https://x/pull/7", state: "open" }]);
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "link", state: "", title: "", merge: null } }), []);   // a link that is no pull request
+  assert.deepEqual(cardPulls(railGroups, { 7: { id: 7, kind: "notion", state: "", title: "", merge: null } }), []);   // nor a page of Notion
 });
 
 test("a pull request address deposited twice is one pull, read by its last deposit; the open one is the first open, not the latest", () => {
   const dep = (id: number, url: string) => ({ id, type: "pr", name: url, url, at: "" });
   const type = { type: "pr", label: "La PR", form: "link", count: 3, versions: [{ n: 1, deposits: [dep(1, "https://x/pull/1"), dep(2, "https://x/pull/1")] }, { n: 2, deposits: [dep(3, "https://x/pull/3")] }] };
   const groups = [{ label: "", types: [type] }] as unknown as CardGroup[];
-  const read = { 1: { id: 1, kind: "pull", state: "closed", title: "" }, 2: { id: 2, kind: "pull", state: "open", title: "Un" }, 3: { id: 3, kind: "pull", state: "merged", title: "Trois" } };
+  const read = { 1: { id: 1, kind: "pull", state: "closed", title: "", merge: null }, 2: { id: 2, kind: "pull", state: "open", title: "Un", merge: null }, 3: { id: 3, kind: "pull", state: "merged", title: "Trois", merge: null } };
   assert.deepEqual(cardPulls(groups, read).map((p) => [p.id, p.state]), [[2, "open"], [3, "merged"]]);
   const card = { card: { archived_at: null }, activity: { word: "running" }, awaited: [], groups } as Record<string, unknown> as never;
   assert.deepEqual(cardRailAction(card, read, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/1" });
 });
 
 test("the rail offers the gesture that is waited for: answer, decide, else open the pull request; none for an archived card", () => {
-  const open = { 7: { id: 7, kind: "pull", state: "open", title: "" } };
+  const open = { 7: { id: 7, kind: "pull", state: "open", title: "", merge: null } };
   const card = (word: string, archived_at: string | null = null) => ({ card: { archived_at }, activity: { word }, awaited: [], groups: railGroups }) as Record<string, unknown> as never;
   assert.equal(cardRailAction(card("running"), {}, FR_TONGUE), null);
   assert.deepEqual(cardRailAction(card("running"), open, FR_TONGUE), { label: "Ouvrir la PR", href: "https://x/pull/7" });

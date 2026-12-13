@@ -66,6 +66,7 @@ CORE_KINDS = (
     "paused",
     "resumed",
     "relieved",
+    "merge",
     "recap",
     "pruned",
     "artifact",

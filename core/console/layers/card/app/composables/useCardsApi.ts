@@ -2,7 +2,7 @@
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
-import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardDecideBody, CardComment, CardDecided, CardDetail, CardDiff, CardListing, CardReviewComment, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardDecideBody, CardComment, CardDecided, CardDetail, CardDiff, CardMergeRun, CardListing, CardReviewComment, CardView, CardWrite, SessionHome } from "../utils/cards";
 import type { CardTimelineView } from "../utils/cardTimeline";
 
 /** A body whose `files` (what the Director chose) go as the gateway takes them, in base64 (ADR 0080); none, none sent. */
@@ -25,6 +25,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   armPull: (board: string, pull: string) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: { board, pull } }),
   detail: (id: string) => gateway<CardDetail>(at(id)),
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart; `pull`, the artifact of the pull request chosen (0: the default read). */
+  /** Merge the pull request of the deposit `artifact`, by the Director (card 471): the answer comes when the command ended, up to two and a half minutes. */
+  merge: (id: string, artifact: number) => gateway<CardMergeRun>(`${at(id)}/pulls/${artifact}/merge`, { method: "POST" }),
   diff: (id: string, pull = 0) => gateway<CardDiff>(`${at(id)}/diff`, { query: { pull: pull > 0 ? pull : undefined } }),
   /** The card and the board a session belongs to (up through its owners; ledger and agents only). */
   home: (session: string) => gateway<SessionHome>("/api/cards/home", { query: { session } }),

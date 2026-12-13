@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import card_branch
+from conftest import card_branch, card_to_merge
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard, Write
 from debussy.git import Issue, IssueProject, Pull
@@ -330,7 +330,7 @@ def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console
     url = "https://github.com/acme/produit/pull/12"
     a = world.cards.deposit("1", "pr", url=url, title="Le tableau")[0]
     world.on_pulls[url] = Pull("open", "Le tableau")
-    assert client.get("/cards/1/links").json() == {"links": [{"id": a.id, "kind": "pull", "state": "open", "title": "Le tableau"}]}
+    assert [(x["id"], x["state"], x["merge"]) for x in client.get("/cards/1/links").json()["links"]] == [(a.id, "open", None)]
     assert world.fresh_asked == []
     client.get("/cards/1/links", params={"fresh": 1})
     assert world.fresh_asked == [url]
@@ -996,6 +996,15 @@ def test_an_handler_is_relieved_as_the_director_and_refused_while_it_works(clien
     assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
     last = client.get("/cards/1").json()["journal"][-1]
     assert (last["kind"], last["text"], last["actor"]) == ("relieved", "une version plus claire", "director")
+
+
+def test_a_pull_request_is_merged_over_http_as_the_director_and_refused_when_it_is_merged_already(client, world, tmp_path):
+    c, a = card_to_merge(world, tmp_path, "touch MARK; echo done")
+    done = client.post(f"/cards/{c}/pulls/{a}/merge")
+    assert done.status_code == 200
+    assert (done.json()["outcome"], done.json()["number"], done.json()["code"], done.json()["state"]) == ("merged", 18, 0, "merged")
+    assert client.post(f"/cards/{c}/pulls/{a}/merge").status_code == 409  # MERGED
+    assert client.post(f"/cards/{c}/pulls/999/merge").status_code == 409  # PR
 
 
 def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):

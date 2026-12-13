@@ -63,3 +63,19 @@ test("a link offers « Commenter l'ensemble » when it is commentable, and buffe
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(emitted.buffer, [[{ artifact: 7, text: "À fusionner.", type: "pr", version: 2 }]]);
 });
+
+const MERGE = { artifact: 7, number: 12, title: "Le tableau", base: "main", recipe: "fusion", label: "Fusion", command: ["gh", "pr", "merge"], state: "ready" as const, blocked: "" as const, by: "", by_name: "", at: "", code: null, outcome: "" as const, tail: "" };
+
+test("a pull request with a merge shows the same button as the Changes tab, and confirming asks to merge this deposit", async () => {
+  const { find, emitted } = await mount(Link, { link: link(), read: { ...read("pull", { state: "open" }), merge: MERGE } });
+  assert.ok(find("[data-test=card-merge]"), "the button sits beside the link");
+  (find("[data-test=card-merge-go]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.merge, [[7]]);
+});
+
+test("no button without a merge (no recipe, or no longer open), and a failed attempt shows its block under the link", async () => {
+  assert.equal((await mount(Link, { link: link(), read: { ...read("pull", { state: "open" }), merge: null } })).find("[data-test=card-merge]"), null);
+  assert.equal((await mount(Link, { link: link(), read: read("pull", { state: "open" }) })).find("[data-test=card-merge]"), null);
+  const failed = { ...MERGE, state: "failed" as const, outcome: "failed" as const, code: 1, tail: "no" };
+  assert.ok((await mount(Link, { link: link(), read: { ...read("pull", { state: "open" }), merge: failed } })).find("[data-test=card-merge-failure]"));
+});

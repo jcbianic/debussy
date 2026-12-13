@@ -4,6 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { nuxt } from "../../../../../test/nuxt.ts";
 import { SOURCE } from "../../../test/fixtures.ts";
 import ChangeRepo from "./ChangeRepo.vue";
+import type { CardMergeView } from "../../utils/cards.ts";
 
 test("the head draws base ← head in mono, the source's icon and the counts", async () => {
   const { find } = await mount(ChangeRepo, { source: SOURCE });
@@ -223,4 +224,31 @@ test("a menu that was not used does not take the focus when a read ends", async 
   const { find, set } = await mount(ChangeRepo, { source: BEYOND, busy: true });
   await set({ busy: false });
   assert.notEqual(document.activeElement, find("[data-test=card-repo-menu]"));
+});
+
+const MERGE: CardMergeView = { artifact: 5, number: 18, title: "Bouton", base: "main", recipe: "fusion", label: "Fusion", command: ["gh", "pr", "merge"], state: "ready", blocked: "", by: "", by_name: "", at: "", code: null, outcome: "", tail: "" };
+const ONE = { ...SOURCE, pull: 18, pull_url: "https://github.com/acme/app/pull/18", pull_state: "open", artifact: 5, merge: MERGE };
+
+test("the merge button follows the lone link of the pull request, and no repository without a merge has one", async () => {
+  const { find } = await mount(ChangeRepo, { source: ONE });
+  const link = find("[data-test=card-repo-pull]")!;
+  assert.ok(link.compareDocumentPosition(find("[data-test=card-merge]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal((await mount(ChangeRepo, { source: { ...ONE, merge: null } })).find("[data-test=card-merge]"), null);
+});
+
+test("with a selector the merge button follows it", async () => {
+  const pulls = [5, 6].map((artifact) => ({ artifact, number: 10 + artifact, url: "u", state: "open", title: "t", read: artifact === 5 }));
+  const { find } = await mount(ChangeRepo, { source: { ...ONE, pulls } });
+  assert.ok(find("[data-test=card-repo-pulls]")!.compareDocumentPosition(find("[data-test=card-merge]")!) & Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+test("confirming asks to merge the pull request of that deposit, and a failure shows its block with « Réessayer » asking again", async () => {
+  const failed = { ...ONE, merge: { ...MERGE, state: "failed" as const, outcome: "failed" as const, code: 1, tail: "no" } };
+  const { find, emitted } = await mount(ChangeRepo, { source: failed });
+  assert.ok(find("[data-test=card-merge-failure]"));
+  (find("[data-test=card-merge-go]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.merge, [[5]]);
+  (find("[data-test=card-merge-retry]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(find("[data-popover]")!.hasAttribute("data-open"), true);
 });

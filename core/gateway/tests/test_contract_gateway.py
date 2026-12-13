@@ -15,6 +15,7 @@ from debussy_gateway.app import create_app
 FILL = {
     "id": 1,
     "n": 1,
+    "artifact": 1,
     "line": 1,
     "name": "x",
     "key": "assignment:1",
@@ -75,6 +76,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/cards/{id}/servers/{type}", None, 422, {"code": "ARTIFACT"}),
     ("DELETE", "/cards/{id}/servers/{type}", None, 422, {"code": "ARTIFACT"}),
     ("POST", "/cards/{id}/relieve", None, 409, {"code": "WORKING"}),
+    ("POST", "/cards/{id}/pulls/{artifact}/merge", None, 409, {"code": "PR"}),
     ("POST", "/cards/{id}/resume", None, 200, {"id": 1}),
     ("POST", "/cards/{id}/unarchive", None, 200, {"id": 1}),
     ("POST", "/cards/{id}/decisions", {"decision": "validation", "option": "ok", "seen": 1}, 409, {"code": "STALE"}),

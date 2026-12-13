@@ -46,6 +46,11 @@ test("a staged line says its text as the core wrote it, and its icon is the hand
   assert.equal(journalLineIcon({ kind: "staged" }), "i-lucide-handshake");   // a timeline row has no role
 });
 
+test("a merge line says its text as the core wrote it (« PR #18 fusionnée (code 0) »), and its icon is the merge's", () => {
+  assert.equal(journalLineText({ owner: "card:1", kind: "merge", text: "PR #18 fusionnée (code 0)" }, FR_TONGUE), "PR #18 fusionnée (code 0)");
+  assert.equal(journalLineIcon({ kind: "merge" }), "i-lucide-git-merge");
+});
+
 test("a kind a card type declares gives its label, then its text", () => {
   assert.equal(journalLineText({ owner: "card:1", kind: "question", text: "Une page ?", label: "Question au Directeur" }, FR_TONGUE), "Question au Directeur : Une page ?");
   assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }, FR_TONGUE), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »

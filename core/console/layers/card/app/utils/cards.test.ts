@@ -137,7 +137,7 @@ test("a link's source is said by its icon and its label, an unknown source as a 
 });
 
 test("the states of the links are told by their line of the journal, and a link's address is shown short", () => {
-  assert.deepEqual(cardLinkStates([{ id: 3, kind: "pull", state: "open", title: "A" }, { id: 8, kind: "link", state: "", title: "" }]), { 3: { id: 3, kind: "pull", state: "open", title: "A" }, 8: { id: 8, kind: "link", state: "", title: "" } });
+  assert.deepEqual(cardLinkStates([{ id: 3, kind: "pull", state: "open", title: "A", merge: null }, { id: 8, kind: "link", state: "", title: "", merge: null }]), { 3: { id: 3, kind: "pull", state: "open", title: "A", merge: null }, 8: { id: 8, kind: "link", state: "", title: "", merge: null } });
   assert.equal(cardLinkWhere("https://github.com/acme/produit/pull/12/"), "github.com/acme/produit/pull/12");
 });
 
@@ -385,7 +385,7 @@ test("a decision that opens the stage the card is already in says where the way 
   assert.equal(cardConsequences([OK], FR_TONGUE, "", unknown.validation)[0]!.text, "Note facultative.", "nothing invented");
 });
 
-const SOURCE = { repository: "app", repository_name: "acme/app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, copied: false, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0, fetched_at: "", pull: 0, pull_state: "", pull_url: "", chosen: false, pulls: [], stale: false, runner_name: "" };
+const SOURCE = { repository: "app", repository_name: "acme/app", clone: "/c/app", head: "card-7", base: "origin/HEAD", source: "default" as const, copied: false, missing: "" as const, missing_from: "" as const, looked: [], files: 0, added: 0, removed: 0, fetched_at: "", pull: 0, pull_state: "", pull_url: "", chosen: false, pulls: [], stale: false, runner_name: "", artifact: 0, merge: null };
 
 test("the diff's warning counts the repositories without a base or a clone, never one without a head", () => {
   assert.equal(cardDiffWarned([]), 0);
