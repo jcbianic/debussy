@@ -14,7 +14,6 @@ const { t } = useI18n();
 const { shortTime } = useFormat();
 const root = ref<HTMLElement>();
 const panel = ref<HTMLElement>();
-const broken = ref(false);
 const copied = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -62,7 +61,6 @@ function outside(e: MouseEvent) {
   if (shown.value && root.value && !root.value.contains(target) && !target?.closest("[data-opens=in-force]")) open.value = false;
 }
 watch(shown, (s) => { if (s) void nextTick(() => panel.value?.focus()); });
-watch(() => props.voice.face, () => { broken.value = false; });
 onMounted(() => document.addEventListener("click", outside));
 onBeforeUnmount(() => { document.removeEventListener("click", outside); clearTimeout(timer); });
 </script>
@@ -74,8 +72,7 @@ onBeforeUnmount(() => { document.removeEventListener("click", outside); clearTim
         <span class="inforce__bit" data-tone="muted"><UIcon name="i-lucide-ban" class="icon-s" /><span class="inforce__word">{{ t('session.inForce.chip.free') }}</span></span>
       </template>
       <template v-else>
-        <img v-if="voice.face && !broken && state !== 'bare'" class="persona__face persona__face--s" :src="voice.face" alt="" @error="broken = true">
-        <span v-else class="persona__face persona__face--s persona__initial inforce__face" :data-bare="state === 'bare' || undefined" aria-hidden="true">{{ who.charAt(0).toUpperCase() }}</span>
+        <BasePersonaFace :voice="{ name: who, face: state === 'bare' ? null : voice.face }" size="xs" class="inforce__face" :data-bare="state === 'bare' || undefined" />
         <span class="inforce__who">{{ who }}</span>
         <span v-if="state === 'unkept'" class="inforce__bit" data-tone="muted">{{ t('session.inForce.chip.unkept') }}</span>
         <span v-else class="inforce__bit" :data-tone="lines.instructions ? undefined : 'muted'"><UIcon name="i-lucide-file-text" class="icon-s" /><span class="num">{{ lines.instructions }}</span></span>

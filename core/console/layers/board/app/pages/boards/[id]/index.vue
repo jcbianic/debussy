@@ -76,7 +76,6 @@ watch([routinesWanted, () => !!data.value, () => !!data.value?.board.routines.le
 const routineShown = ref("");   // the routine whose panel is open; "": closed
 const routineOne = computed(() => routines.value.find((r) => r.routine.id === routineShown.value));
 const routineOpen = computed({ get: () => !!routineOne.value, set: (v: boolean) => { if (!v) routineShown.value = ""; } });
-const stateLabel = computed(() => data.value?.board.states.find((s) => s.id === veille.current.value?.state)?.label ?? "");
 const listed = useBoardList();   // the sidebar's read (the same key): its name and mark while the board is read
 const shown = computed(() => data.value?.board ?? listed.boards.value.find((x) => x.id === id.value));
 useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name, never its id

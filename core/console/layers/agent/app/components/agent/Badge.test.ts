@@ -16,7 +16,7 @@ test("a badge: its face or its initial, its name leading to its page, no id", as
   assert.equal(find("a")!.getAttribute("href"), "/agents/ravel");
   assert.match(find("[data-test=agent-badge]")!.textContent!, /Maurice Ravel/);
   assert.doesNotMatch(find("[data-test=agent-badge]")!.textContent!, /ravel$/);   // its id is not drawn
-  assert.equal((await mount(Badge, { agent: agent("satie") })).find(".agent-badge-initial")!.textContent, "S");
+  assert.equal((await mount(Badge, { agent: agent("satie") })).find(".persona__initial")!.textContent, "S");
 });
 
 test("a badge has « Converser » beside its name, apart from the link to its page", async () => {

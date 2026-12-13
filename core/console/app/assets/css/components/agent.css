@@ -24,16 +24,12 @@
 .agent-persona-pick__row { display: flex; align-items: center; gap: 8px; }
 .agent-persona-pick__row[data-held] { opacity: 0.55; }
 .agent-persona-pick__row[data-current] b { color: var(--sk-ink); }
-.agent-face { width: 96px; height: 96px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; }
 
 /* An agent's page: its instructions, as long as they are, in a readable measure. */
 .agent-instructions { max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 
 /* An agent's badge (ADR 0042, D10), and the Agents page's roster (ADR 0091): a row per agent under its department, a column per place */
 .agent-badge { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.agent-badge-face { width: 28px; height: 28px; flex: none; border: 1px solid var(--sk-line); border-radius: 50%; object-fit: cover; }
-.agent-face-initial { display: grid; place-items: center; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 32px; font-weight: 600; }
-.agent-badge-initial { display: grid; place-items: center; background: var(--sk-sunk); color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .agent-badge .agent-name, .agent-badge .agent-title, .agent-badge .role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-badge .agent-title { flex: 0 1 auto; }
 .roster { display: flex; flex-direction: column; gap: 14px; }
@@ -91,7 +87,6 @@
 .agent-dnum[data-zero] { color: var(--sk-ink3); font-weight: 400; }
 .agent-dbar:not(:disabled):hover .agent-dfill { filter: brightness(1.12) saturate(1.1); }
 .agent-dbar:not(:disabled):hover .agent-dnum { text-decoration: underline; text-underline-offset: 3px; }
-.agent-dface { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--sk-line); border-radius: 50%; background: var(--sk-sunk); color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-ui); }
 .agent-drow > .agent-dname { grid-area: n; justify-content: center; gap: 6px; border-inline: 1px solid var(--sk-line2); border-radius: 0; color: var(--sk-ink); font-size: 13px; font-weight: 500; }
 .agent-dname > span:not(.agent-dface) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-dname:hover > span:not(.agent-dface, .role) { text-decoration: underline; text-underline-offset: 3px; }
@@ -117,7 +112,7 @@
 /* shorter bars on a narrow tab, then under 360 px the two figures alone */
 @container agent-dsum (max-width: 520px) {
   .agent-drow, .agent-dcols { grid-template-columns: minmax(0, 1fr) 11ch minmax(0, 1fr); }
-  .agent-dname .agent-dface { display: none; }
+  .agent-dname .persona__face { display: none; }
   .agent-dcols__long { display: none; }
   .agent-dcols__short { display: inline; }
 }
@@ -126,7 +121,7 @@
   .agent-drow { min-height: 40px; }
   .agent-dfill { display: none; }
   .agent-drow > .agent-dname { justify-content: flex-start; padding-left: 4px; border: 0; }
-  .agent-dname .agent-dface { display: inline-grid; }
+  .agent-dname .persona__face { display: inline-grid; }
   .agent-drow > .agent-dbar { justify-content: flex-end; padding: 0 6px; }
   .agent-dbar .agent-dnum { font-size: 13.5px; text-align: right; }
   .agent-dcols > :nth-child(1), .agent-dcols > :nth-child(3) { padding: 0 6px; text-align: right; }
@@ -138,7 +133,6 @@
 .agent-dfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; }
 .agent-dfilter__label { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink3); }
 .agent-dchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 3px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: color-mix(in oklab, var(--sk-accent) 9%, var(--sk-raised)); color: var(--sk-ink); font-size: 13px; font-weight: 600; }
-.agent-dchip .agent-dface { width: 22px; height: 22px; }
 .agent-dchip__side { font: 600 12px/1 var(--sk-font-mono); }
 .agent-dchip button { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-ink2); cursor: pointer; }
 .agent-dchip button:hover { background: var(--sk-sunk); color: var(--sk-ink); }
@@ -506,3 +500,9 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 
 /* The login of a server that asks for one, unfolded under its row on the whole width. */
 .connector-row__connect { grid-column: 1 / -1; }
+
+/* The title of an agent's page: its face, then its name (the instance's way); compact, the face is 28 px and the gap 8. */
+.agent-head { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+.agent-head > .persona__face { flex: none; }
+.page[data-compact] .agent-head { gap: 8px; }
+.page[data-compact] .agent-head > .persona__face { width: 28px; height: 28px; font-size: 12px; }

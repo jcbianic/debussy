@@ -23,7 +23,6 @@ const editing = defineModel<boolean>("editing", { default: false });
 const title = ref("");
 const description = ref("");
 watch(editing, (on) => { if (on) { title.value = props.agent.title ?? ""; description.value = props.agent.description ?? ""; } });
-const broken = ref(false);
 const { t } = useI18n();
 const BY: Record<string, MessageKey> = { core: tk("agent.rail.core"), instance: tk("agent.rail.instance") };
 const label = useLabel();
@@ -53,8 +52,7 @@ const held = computed(() => props.posts.map((p) => ({ label: p.post, value: p.sc
 <template>
   <BaseFold name="agent-rail-persona" :title="$t('agent.rail.persona')" icon="i-lucide-user-round">
     <div class="agent-persona" data-test="agent-persona">
-      <img v-if="face && !broken" class="agent-face" :src="face" :alt="$t('agent.rail.faceOf', { name: agent.shown })" data-test="agent-face" @error="broken = true">
-      <span v-else class="agent-face agent-face-initial" aria-hidden="true" data-test="agent-initial">{{ agent.shown.charAt(0).toUpperCase() }}</span>
+      <BasePersonaFace :voice="{ name: agent.shown, face }" size="xl" :data-test="face ? 'agent-face' : 'agent-initial'" />
       <template v-if="agent.name || agent.personality">
         <b v-if="agent.name">{{ agent.shown }}</b>
         <p v-if="agent.personality">{{ agent.personality }}</p>

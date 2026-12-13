@@ -52,7 +52,7 @@ const boundsOf = (among: Among, list: AgentAssignments) => pageBounds(list.total
     <div v-if="partner" class="agent-dfilter" data-test="delegations-filter">
       <span class="agent-dfilter__label"><UIcon name="i-lucide-filter" class="icon-s" /><span class="sr-only">{{ $t('agent.delegations.filter') }}</span></span>
       <span class="agent-dchip">
-        <span class="agent-dface" aria-hidden="true">{{ Array.from(name)[0] }}</span>{{ name }}
+        <BasePersonaFace :persona="{ id: partner ?? '', name, has_face: false }" size="s" />{{ name }}
         <span class="agent-dchip__side"><span v-if="side !== 'received'" class="agent-arr agent-arr--given">↗</span><span v-if="side !== 'given'" class="agent-arr agent-arr--received">↙</span></span>
         <button type="button" :aria-label="$t('agent.delegations.clear', { name })" data-test="delegations-clear" @click="$emit('clear')"><UIcon name="i-lucide-x" class="icon-s" /></button>
       </span>
