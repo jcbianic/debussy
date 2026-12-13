@@ -297,33 +297,33 @@ test("449:C1 the Logins region lists the logins as the terminal does, and the co
   assert.equal(await page.locator("[data-test=logins-away]").count(), 0);
 });
 
-test("449:C2 the Logins region invites bob; his link, opened in another browser, chooses his password once", EACH, async () => {
+test("449:C2 the Logins region invites erin; her link, opened in another browser, chooses her password once", EACH, async () => {
   const [badge, ...value] = cookie.split("=");
   await page.context().addCookies([{ name: badge, value: value.join("="), url: BASE, httpOnly: true }]);   // the badge, for a browser that has none (run alone)
   await page.goto(`${BASE}/instance`);
   await page.locator("[data-test=logins]").waitFor();
   await page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);   // typed before hydration, the form would be drawn again empty
-  await page.fill("[data-test=invite-login]", "bob");
-  await page.fill("[data-test=invite-name]", "Bob");
+  await page.fill("[data-test=invite-login]", "erin");
+  await page.fill("[data-test=invite-name]", "Erin");
   await page.click("[data-test=invite-submit]");
   const link = await page.locator("[data-test=invite-link]").inputValue();
   assert.match(link, new RegExp(`^${BASE}/welcome#[\\w-]{40,}$`));
-  await page.locator("[data-test=logins-row-bob]", { hasText: "Invité" }).waitFor();   // the list is read again
-  const context = await browser.newContext();   // no cookie: this browser is bob's
+  await page.locator("[data-test=logins-row-erin]", { hasText: "Invité" }).waitFor();   // the list is read again
+  const context = await browser.newContext();   // no cookie: this browser is erin's
   const visit = await context.newPage();
   await visit.goto(link);
   await visit.locator("[data-test=director-welcome]").waitFor();
   await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
-  await visit.fill("[data-test=welcome-password]", "le mot de passe de bob");
-  await visit.fill("[data-test=welcome-again]", "le mot de passe de bob");
+  await visit.fill("[data-test=welcome-password]", "le mot de passe d'erin");
+  await visit.fill("[data-test=welcome-again]", "le mot de passe d'erin");
   await visit.click("[data-test=welcome-give]");
-  await visit.locator("[data-test=director-who]", { hasText: "Bob" }).waitFor();
+  await visit.locator("[data-test=director-who]", { hasText: "Erin" }).waitFor();
   const secret = link.split("#")[1];
-  const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe de bob" }) });
+  const again = await fetch(`${BASE}/api/director/welcome`, { method: "POST", headers: json, body: JSON.stringify({ secret, password: "le mot de passe d'erin" }) });
   assert.equal(again.status, 401);   // a second use of the link
   await context.close();
-  // bob goes: with jc alone active, the terminal's `debussy` signs as jc, as the tests after this one expect (cli/common.py)
-  const revoked = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('bob')"], { cwd: core, env, encoding: "utf8" });
+  // erin goes: with jc alone active, the terminal's `debussy` signs as jc, as the tests after this one expect (cli/common.py)
+  const revoked = spawnSync("uv", ["run", "python", "-c", "from debussy.kernel.settings import Settings; Settings.from_env().directors.revoke('erin')"], { cwd: core, env, encoding: "utf8" });
   assert.equal(revoked.status, 0, revoked.stderr);
 });
 
@@ -745,7 +745,7 @@ test("the index is empty at first, with the shell of the V2: sidebar and header"
   // the Accueil and the Planification first, with no header, then two sections, Boards then Opération; a board defined has its own entry too, once the engine's pass has registered it, before « Gérer les boards »
   assert.deepEqual(await page.locator("#rail nav h2").evaluateAll((h) => h.map((e) => e.dataset.test)), ["nav-section-boards", "nav-section-operation"]);
   assert.deepEqual(await page.locator("#rail nav h2").allInnerTexts(), ["BOARDS", "OPÉRATION"]);   // innerText follows the header's uppercase
-  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Planification", "Gérer les boards", "Agents", "Bibliothèque", "Observabilité", "Instance Steward"]);
+  assert.deepEqual(await page.locator("#rail nav a:not([data-test^=nav-board-]) b").allInnerTexts(), ["Accueil", "Sonde", "Planification", "Gérer les boards", "Agents", "Bibliothèque", "Observabilité", "Instance Steward"]);   // « Sonde »: the probe extension's own entry (card 446), after the Accueil
   assert.equal(await page.locator("#rail nav a").first().getAttribute("data-test"), "nav-home");   // above « Boards »
   assert.equal(await page.locator("[data-test=nav-home]").getAttribute("aria-current"), null);   // not the page: no path below the root is the home
   assert.equal(await page.locator("[data-test=tab-count-Sessions]").count(), 0);   // the tab Sessions has a badge only while a run goes
@@ -3802,7 +3802,7 @@ test("the Extensions page lists what the instance declares and how each loaded, 
   await page.locator("[data-test=extension-probe-settings]").click();
   await page.waitForURL(/\/probe$/);
   await hydrated();
-  await page.locator("[data-test=probe-settings]").waitFor();
+  await page.locator("p[data-test=probe-settings]").waitFor();
   assert.equal(await page.locator("[data-test=extension-ghost-settings]").count(), 0);
   await page.goto(`${BASE}/extensions`);
   await hydrated();
