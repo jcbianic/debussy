@@ -51,6 +51,13 @@ export const cardViews = (markdown: boolean, revision: boolean): CardTextView[] 
 /** The view shown: the one asked for when the version offers it, else the first it offers (Formaté when it offers none). */
 export const cardViewShown = (asked: CardTextView, offered: readonly CardTextView[]): CardTextView => (offered.includes(asked) ? asked : offered[0] ?? "formatted");
 
+/** The forms read as a whole, not file by file: they have no views. */
+export const CARD_WHOLE_FORMS: readonly string[] = ["questionnaire", "captures", "dag"];
+
+/** The views the page of a file offers (`cardViewsOf`): none for a form read as a whole (a questionnaire, captures, a dag) or a link, and none without a file. */
+export const cardArtifactViews = (form: string, deposit: { id: number; name: string; pruned?: boolean } | undefined, read: { lines?: readonly string[]; revision?: unknown } | null | undefined): CardTextView[] =>
+  (deposit && !CARD_WHOLE_FORMS.includes(form) && form !== "link" ? cardViewsOf([deposit], read ? form : "", read ? { [deposit.id]: read } : {}) ?? [] : []);
+
 /** The views a version offers, from its deposits and the sources read of them (`sources`, by deposit): those of its texts put together, in the order Formaté, Source, Changements. Null while the source of a text that has a margin is not read, since Changements is known from it alone. */
 export function cardViewsOf(deposits: readonly { id: number; name: string; pruned?: boolean }[], form: string, sources: Readonly<Record<number, { lines?: readonly string[]; revision?: unknown }>>): CardTextView[] | null {
   const found = new Set<CardTextView>();

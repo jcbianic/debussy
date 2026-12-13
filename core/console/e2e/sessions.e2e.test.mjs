@@ -2524,10 +2524,12 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   assert.equal(vue(), "framing");
   assert.equal(await focused(), true);
   // C9: the note keeps a reading measure (about 76 characters) and is centred in the panel.
+  // (card 462 T2: the sheet of a framing is wider than its column by the margin of the threads: the column, a paragraph, is what is measured, and the sheet is centred.)
   const text = page.locator(".card-doc--md, .source[data-view=formatted]").first();
-  const [t, p] = [await text.boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
+  const sheet = await text.boundingBox();
+  const [t, p] = [await text.locator("p").first().boundingBox(), await page.locator("[data-test=card-panel]").boundingBox()];
   assert.ok(t.width > 400 && t.width < 900, `the measure is ${t.width}px`);
-  assert.ok(Math.abs((t.x - p.x) - (p.x + p.width - t.x - t.width)) < 4, "centred");
+  assert.ok(Math.abs((sheet.x - p.x) - (p.x + p.width - sheet.x - sheet.width)) < 4, "centred");
   // C6: « Revue » opens the review in a popover of the folded rail, the page staying in focus.
   await page.click("[data-test=card-bar-review]");
   await page.locator("[data-test=rail-peek]").waitFor({ state: "visible" });
@@ -7326,6 +7328,109 @@ test("the card's feedback buffer: comments on two boxes wait, show in the folded
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+const READING_BOARD = `[board]
+name = "Lecture"
+[[types]]
+id = "work"
+handler = "card-handler"
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+form = "file"
+[[states]]
+id = "framing"
+`;
+const READING_DOC = [
+  "# Un grand titre de cadrage, assez long pour courir sur plusieurs lignes : carte 462, l'UI des artefacts markdown", "",
+  "Un long paragraphe pour mesurer la colonne de lecture : " + "il court sur plusieurs lignes, et aucune ne doit dépasser la mesure du texte, quelle que soit la largeur de la fenêtre. ".repeat(4), "",
+  "## Un titre de deuxième niveau", "",
+  "### Un titre de troisième niveau", "",
+  "Un paragraphe sous le troisième niveau, avec [un lien](https://example.org).", "",
+  "- un point", "  - un sous-point", "- un autre point", "",
+  "> Une citation, en retrait.", "",
+  "```py", "print('un long bloc de code qui dépasse la colonne de lecture, ' + 'et qui défile dans son bloc sans élargir la page' * 3)", "```", "",
+  "| Nom | Valeur | " + Array.from({ length: 14 }, (_, i) => `Colonne ${i}`).join(" | ") + " |",
+  "|---|---|" + "---|".repeat(14),
+  "| un | 1 | " + Array.from({ length: 14 }, (_, i) => `un contenu large ${i}`).join(" | ") + " |", "",
+  "---", "", "Fin.", "",
+].join("\n");
+
+test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a column of 66 signs, a hierarchy of headings, a table that scrolls, the same on both paths, no review frame, a hover that moves nothing", EACH, async () => {
+  writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un document à lire", board: "lecture" }) })).json();
+  const path = join(tmp, "lecture.md");
+  writeFileSync(path, READING_DOC);
+  const put = debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path);
+  assert.equal(put.status, 0, put.stderr);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  // what each block of the page measures: its place against the first block, its size, its look
+  const measure = () => page.evaluate(() => {
+    const doc = document.querySelector("[data-view=formatted], .card-doc--md");
+    const blocks = [...doc.querySelectorAll("h3, h4, h5, p, li, blockquote, pre, .md__table, hr")].filter((b) => !b.closest(".md__table") || b.matches(".md__table"));
+    const [first] = blocks.map((b) => b.getBoundingClientRect());
+    return {
+      offsets: blocks.map((b) => { const r = b.getBoundingClientRect(); return [b.tagName, Math.round((r.x - first.x) * 2) / 2, Math.round((r.y - first.y) * 2) / 2]; }),
+    };
+  });
+  const lines = (selector) => page.evaluate((sel) => {
+    const p = [...document.querySelectorAll(sel)].sort((a, b) => b.textContent.length - a.textContent.length)[0];
+    const range = document.createRange(), rows = new Map(), walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walker.nextNode());) for (let i = 0; i < node.length; i++) {
+      range.setStart(node, i); range.setEnd(node, i + 1);
+      const r = range.getClientRects()[0];
+      if (r) rows.set(Math.round(r.top), (rows.get(Math.round(r.top)) ?? 0) + 1);
+    }
+    return [...rows.values()];
+  }, selector);
+  const seen = {};
+  // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path)
+  for (const type of ["framing", "notes"]) {
+    if (type === "notes") await page.route("**/artifacts/*/source", (route) => route.abort());
+    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+    await hydrated();
+    await page.locator(".md--page h3").first().waitFor();
+    assert.equal(await page.locator(type === "notes" ? ".card-doc--md" : "[data-view=formatted]").count(), 1, `${type}: the path it takes`);
+    // C1: no line of a long paragraph is wider than 75 signs
+    const rows = await lines(".md--page p");
+    assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
+    assert.ok(Math.max(...rows) <= 75, `${type}: a line holds ${Math.max(...rows)} signs`);
+    // C3: the headings go down strictly, and the third stays above the body
+    const size = (selector) => page.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const [h3, h4, h5, body] = [await size(".md--page h3"), await size(".md--page h4"), await size(".md--page h5"), await size(".md--page p")];
+    assert.ok(h3 > h4 && h4 > h5 && h5 > body, `${type}: ${h3} > ${h4} > ${h5} > ${body}`);
+    // C1: a heading and a code block keep the column too, on both paths (a `ch` is the font of its element: they would have a measure of their own)
+    const col = await page.evaluate(() => { const w = (s) => document.querySelector(s).getBoundingClientRect().width; return { p: w(".md--page p"), h3: w(".md--page h3"), pre: w(".md--page pre") }; });
+    assert.ok(col.h3 <= col.p + 1 && col.pre <= col.p + 1, `${type}: column ${JSON.stringify(col)}`);
+    // C4: the head of a table is not a row, and a wide table scrolls in its block without widening the page
+    const table = await page.evaluate(() => {
+      const [th, td] = [document.querySelector(".md--page th"), document.querySelector(".md--page td")].map((e) => getComputedStyle(e));
+      const box = document.querySelector(".md__table");
+      return { distinct: [th.fontSize, th.color, th.borderBottomColor].join() !== [td.fontSize, td.color, td.borderBottomColor].join(), scrolls: box.scrollWidth > box.clientWidth, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
+    });
+    assert.deepEqual(table, { distinct: true, scrolls: true, page: true }, type);
+    seen[type] = await measure();
+  }
+  await page.unroute("**/artifacts/*/source");
+  // C2: the same document, the same place of each block against the first, on the commentable path and on the other
+  assert.deepEqual(seen.framing.offsets, seen.notes.offsets, `commentable ${JSON.stringify(seen.framing.offsets)} / note ${JSON.stringify(seen.notes.offsets)}`);
+  // C5: in the Formatted view, no frame of a code review: no border to the sheet, a name in the interface's face
+  await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const frame = await page.locator("[data-view=formatted]").evaluate((e) => ({ border: getComputedStyle(e).borderTopWidth, name: getComputedStyle(e.querySelector(".source__name")).fontFamily }));
+  assert.equal(frame.border, "0px");
+  assert.doesNotMatch(frame.name, /mono/i);
+  // C6: hovering a point shows 👍 👎 💬 and moves no text
+  const item = page.locator("[data-view=formatted] [data-test=source-row][data-item]").first();
+  const judge = item.locator(".source__judge");
+  const text = () => item.locator("li").first().evaluate((e) => { const r = e.getBoundingClientRect(), o = e.closest("[data-view=formatted]").getBoundingClientRect(); return { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height }; });   // in the document's own coordinates: hovering may scroll
+  const [before, hidden] = [await text(), await judge.evaluate((e) => getComputedStyle(e).opacity)];
+  assert.equal(hidden, "0");
+  await item.hover();
+  await page.waitForFunction((e) => getComputedStyle(e).opacity === "1", await judge.elementHandle());
+  assert.deepEqual(await text(), before);
+});
+
 const NOTES_BOARD = `[board]
 name = "Notes"
 [[types]]
@@ -7337,6 +7442,133 @@ label = "Le cadrage"
 [[states]]
 id = "framing"
 `;
+
+test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colour a state and no tint; the threads sit in the right margin without covering each other, and under their passage on a narrow sheet", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage annoté en marge", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, "# Cadrage\n\nUn para\n\n- un\n- deux\n- trois\n- quatre\n- cinq\n- six\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
+  // two threads on two neighbouring items: sent, so they are the deposit's
+  for (const [from, text] of [[7, "premier fil"], [8, "second fil"]]) {
+    await row(from).hover();
+    await row(from).locator("[data-test=source-talk]").click();
+    await page.fill("[data-test=source-composer] textarea", text);
+    await page.click("[data-test=review-form-add]");
+  }
+  await page.click(".page-head [data-test=review-finish]");
+  await page.click("[data-test=review-finish-pop] [data-test=card-buffer-send]");
+  await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] .source__inset").length === 2 && !document.querySelector("[data-view=formatted] [data-pending]"));
+  await page.reload();
+  await hydrated();
+  // one of each other state, waiting: 👍, 👎, a deletion and a comment. Marking never moves the text: the boxes of the texts, before and after
+  const texts = () => Promise.all([5, 6, 9, 10].map((n) => row(n).locator("li").first().evaluate((e) => { const r = e.getBoundingClientRect(), o = e.closest("[data-view=formatted]").getBoundingClientRect(); return { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height }; })));   // in the document's own coordinates
+  const before = await texts();
+  await row(10).hover();
+  await row(10).locator("[data-test=source-talk]").click();
+  await page.fill("[data-test=source-composer] textarea", "un commentaire en attente");
+  await page.click("[data-test=review-form-add]");
+  await row(5).locator("[data-test=proposal-conform]").click();
+  await row(6).locator("[data-test=proposal-adjust]").click();
+  await page.locator("[data-test=review-form-armed]").waitFor();
+  await page.press("[data-test=source-composer] textarea", "Escape");
+  await row(9).locator("[data-test=source-strike]").click();
+  await page.waitForFunction(() => document.querySelector('[data-view=formatted] [data-from="9"][data-strike]') && document.querySelector('[data-view=formatted] [data-from="6"][data-pending]') && document.querySelector('[data-view=formatted] [data-from="10"][data-pending]'));
+  assert.deepEqual(await texts(), before, "marking a passage moves none of the texts");
+  // C7: no row has a background; the rule of each state has its colour
+  const looks = await page.evaluate(() => [...document.querySelectorAll("[data-view=formatted] [data-test=source-row]")].map((r) => ({ from: r.dataset.from, bg: getComputedStyle(r).backgroundColor, image: getComputedStyle(r).backgroundImage, rule: getComputedStyle(r).boxShadow })));
+  for (const l of looks) { assert.equal(l.bg, "rgba(0, 0, 0, 0)", `row ${l.from} has a fill`); assert.equal(l.image, "none", `row ${l.from} has a fill`); }
+  const rule = (from) => looks.find((l) => l.from === String(from));
+  assert.equal(new Set([7, 5, 6, 9].map((n) => rule(n).rule)).size, 4, JSON.stringify([7, 5, 6, 9].map(rule)));
+  assert.equal(rule(3).rule, "none", "a passage with nothing has no rule");
+  assert.notEqual(rule(7).rule, "none", "a comment sent on one line has its rule");
+  assert.equal(rule(10).rule, rule(7).rule, "a comment waiting has the rule of a comment sent");
+  assert.notEqual(rule(10).rule, "none");
+  // C8: on a wide sheet each thread is right of the column, level with its passage, and the second under the first
+  const place = () => page.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
+    const insets = [...document.querySelectorAll("[data-view=formatted] .source__inset")];
+    const rows = ["7", "8"].map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"]`));
+    return { insets: insets.map(box), rows: rows.map(box), column: box(document.querySelector("[data-view=formatted] p")), position: insets.map((e) => getComputedStyle(e).position) };
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  const wide = await place();
+  // the ✓ ✗ 💬 group, which has its own font, is past the column too (`ch` is the element's own font: the column is measured at the table's)
+  const judge = await row(5).locator(".source__judge").boundingBox();
+  assert.ok(judge.x >= wide.column.right - 1, `the judge group starts at ${judge.x}, the column ends at ${wide.column.right}`);
+  assert.equal(wide.insets.length, 2);
+  assert.deepEqual(wide.position, ["absolute", "absolute"]);
+  assert.ok(wide.insets.every((n) => n.left >= wide.column.right - 1), `the threads are right of the column: ${JSON.stringify(wide)}`);
+  assert.ok(Math.abs(wide.insets[0].top - wide.rows[0].top) <= 8, `the first is level with its line: ${JSON.stringify(wide)}`);
+  assert.ok(wide.insets[0].bottom <= wide.insets[1].top, `the second does not cover the first: ${JSON.stringify(wide)}`);
+  // and on a narrow one each is a card under its line, on the column
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-view=formatted] .source__inset")).position === "static");
+  const narrow = await place();
+  narrow.insets.forEach((n, i) => {
+    assert.ok(n.top >= narrow.rows[i].bottom - 1, `thread ${i} is under its line: ${JSON.stringify(narrow)}`);
+    assert.ok(Math.abs(n.left - narrow.column.left) <= 2, `thread ${i} is aligned on the column: ${JSON.stringify(narrow)}`);
+    assert.ok(n.width <= narrow.column.width + 2, `thread ${i} is no wider than the column: ${JSON.stringify(narrow)}`);
+  });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+test("462 the header of an artifact's page, in focus, is one line: who and when, the tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier » and the review's act; the text begins under it", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un cadrage sous une seule ligne", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, "# Cadrage\n\nUn para\n\n- un\n- deux\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  await page.locator("[data-view=formatted]").waitFor();
+  await page.locator("[data-view=formatted] [data-test=source-row][data-from=\"5\"] [data-test=proposal-conform]").click();   // one passage waiting: « Terminer la revue » is in the header
+  await page.locator(".page-head [data-test=review-finish]").waitFor();
+  const head = await page.locator(".page-head").boundingBox();
+  assert.ok(head.height <= 64, `the header is one line: ${head.height}px`);
+  for (const sel of ["[data-test=artifact-meta]", "[data-test=card-bar-tabs]", "[data-test=card-bar-pos]", "[data-test=artifact-views]:visible", "[data-test=card-bar-review]", "[data-test=card-bar-unfold]", "[data-test=review-finish]"]) {
+    const box = await page.locator(`.page-head ${sel}`).first().boundingBox();
+    assert.ok(box, `${sel} is in the header`);
+    assert.ok(box.y >= head.y - 1 && box.y + box.height <= head.y + head.height + 1, `${sel} is on the header's line: ${JSON.stringify([box, head])}`);
+  }
+  assert.equal(await page.locator("[data-test=artifact-views]:visible").count(), 1, "Formaté / Source is drawn once");
+  const sheet = await page.locator("[data-view=formatted]").boundingBox();
+  assert.ok(sheet.y <= head.y + head.height + 28, `the text begins under the header: ${sheet.y} / ${head.y + head.height}`);
+  assert.equal(await page.locator("[data-test=artifact-tools]:visible").count(), 0, "a markdown at its last version, in focus, has no row of tools (its views are in the header)");
+  assert.ok(sheet.y <= head.y + head.height + 28, `no empty row above the text: ${sheet.y}`);
+  // the views still work from the header: Source, then back
+  await page.locator("[data-test=artifact-views]:visible").getByText("Source").click();
+  await page.locator("[data-view=source] [data-test=source-row]").first().waitFor();
+  await page.locator("[data-test=artifact-views]:visible").getByText("Formaté").click();
+  await page.locator("[data-view=formatted]").waitFor();
+  // in between, nothing runs over the review's act: the end of the bar is left of it, or the line has wrapped under it
+  for (const width of [1000, 1150, 1300]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [end, act, line] = await Promise.all([".page-head [data-test=card-bar-unfold]", ".page-head [data-test=review-finish]", ".page-head"].map((sel) => page.locator(sel).first().boundingBox()));
+    assert.ok(end.x + end.width <= act.x + 1 || end.y >= act.y + act.height - 1 || act.y >= end.y + end.height - 1, `at ${width}px « Déplier » runs over « Terminer la revue »: ${JSON.stringify([end, act])}`);
+    assert.ok(act.x + act.width <= line.x + line.width + 1, `at ${width}px the act leaves the header`);
+  }
+  // the card's own page, in focus on an artifact, keeps its header on one line between 900 and 1100 px (its bar is above its panel, not in its header)
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}?vue=framing`);
+  await hydrated();
+  await page.locator("[data-test=card-artifact-bar]").waitFor();
+  assert.ok((await page.locator(".page-head").boundingBox()).height <= 64, "the card's header is one line at 1000px");
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  // narrow, the line may wrap and nothing is lost
+  await page.setViewportSize({ width: 700, height: 900 });
+  for (const sel of ["[data-test=card-bar-tabs]", "[data-test=artifact-views]:visible", "[data-test=card-bar-unfold]"]) assert.ok(await page.locator(sel).first().isVisible(), `${sel} stays on a narrow screen`);
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
 
 test("a framing is commented in the Formatted view, blocks and a range, in one send; a block and the Source view point at the same line, whatever the line breaks", EACH, async () => {
   writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
@@ -7356,10 +7588,10 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
     await page.fill("[data-test=source-composer] textarea", text);
     await page.click("[data-test=review-form-add]");
   };
-  // no gutter in the Formatted view: no number, no « + », and the text sits against the frame's left edge
+  // no gutter in the Formatted view: no number, no « + », and the text sits at the sheet's left padding
   assert.equal(await page.locator("[data-view=formatted] [data-test=source-n], [data-view=formatted] [data-test=source-add]").count(), 0);
   const [frame, first] = [await page.locator("[data-view=formatted]").boundingBox(), await row(3).locator("p").first().boundingBox()];
-  assert.ok(first.x - frame.x < 16, `the paragraph starts ${first.x - frame.x}px from the frame's left edge`);
+  assert.ok(first.x - frame.x < 40, `the paragraph starts ${first.x - frame.x}px from the sheet's left edge`);   // the sheet's own padding (28px), no frame
   // the title: a triple-click takes its block and not the next one (the selection overflows to offset 0 of the next block)
   await row(1).locator("h1, h2, h3").first().click({ clickCount: 3 });
   await page.locator("[data-test=source-ask]").waitFor();
@@ -7398,7 +7630,7 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.match(journal.stdout, /:1 : Le titre\./);   // the triple-click took the title alone
   assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
   // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
-  await page.click("[data-test=artifact-page] >> text=Source");
+  await page.locator("[data-test=artifact-views]:visible").getByText("Source").click();   // the views are in the header's line in focus, in the page's row of tools out of it: the one in view
   await page.locator("[data-view=source] [data-test=source-row]").first().waitFor();
   assert.equal(await page.locator("[data-test=source-note-sent]", { hasText: "Cette liste." }).count(), 1);
   assert.equal(await page.locator("[data-view=source] [data-test=source-row]").count(), 12);

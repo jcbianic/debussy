@@ -807,6 +807,16 @@ test("459 css: every rule that reads the mode is written .page[data-focus], neve
   assert.match(cardCss, /prefers-reduced-motion[^{]*\{[^}]*\.page\[data-focus\]/, "no motion when the Director asks for none");
 });
 
+test("462 the bar above the card's panel keeps its rule; only the one in a page's header line goes without", () => {
+  assert.match(cardCss, /\.page\[data-focus\] \.card-artifact-bar \{[^}]*padding-bottom: 8px; border-bottom: 1px solid var\(--sk-line\)/);
+  assert.match(cardCss, /\.page-head__main > \.card-artifact-bar \{[^}]*padding-bottom: 0; border-bottom: 0/);
+  // the wrap of the header's line is the page of an artifact's (its header holds the bar), never the card's own header
+  const media = cardCss.slice(cardCss.indexOf("@media (max-width: 1100px)"), cardCss.indexOf("}\n}", cardCss.indexOf("@media (max-width: 1100px)")));
+  const wraps = media.slice(media.indexOf("{") + 1).split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("page-head"));
+  assert.ok(wraps.length >= 3);
+  for (const sel of wraps) assert.match(sel, /\.page-head:has\(> \.page-head__main > \.card-artifact-bar\)/, sel);
+});
+
 // 459 T2: the bar of the artifacts at the head of the panel, « Parcours ▾ » in it, the page's buttons in its `bar-end` slot.
 test("459 the bar of the artifacts is above the panel, holds « Parcours ▾ » and the page's buttons, and a tab of it emits the tab", async () => {
   const { find, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
