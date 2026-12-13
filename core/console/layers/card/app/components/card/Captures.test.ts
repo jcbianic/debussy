@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { CAPTURES, CAPTURES_AT_COMMITS } from "../../../test/fixtures.ts";
+import { CAPTURES, CAPTURES_AT_COMMITS, CAPTURES_CLIPS } from "../../../test/fixtures.ts";
 import type { CardShelf } from "../../utils/cards.ts";
 import Captures from "./Captures.vue";
 
@@ -868,4 +868,47 @@ test("309:C2 an address that names the second version opens that one, on its key
   assert.match(find("[data-test=card-expect]")!.textContent!, /Le bandeau|La page/);
   assert.match(find("[data-test=card-captures]")!.textContent!, /Version 1/);
   unmount();
+});
+
+test("507:C1 clips: two videos side by side and no image", async () => {
+  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  assert.equal(findAll("[data-test=card-shots] video").length, 2);
+  assert.equal(findAll("[data-test=card-shots] img").length, 0);
+  assert.equal(find("[data-test=card-shot-before] video")!.getAttribute("src"), "/api/cards/16/artifacts/21");
+  assert.match(find("[data-test=card-shot-after] video")!.getAttribute("aria-label")!, /Le board/);
+});
+
+test("507:C3 clips: the curtain and the zone are unavailable and say why, with no zone layer over a video", async () => {
+  const { find, findAll } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  const sweep = button(findAll, "Balayage") as HTMLButtonElement;
+  assert.equal(sweep.disabled, true);
+  assert.match(sweep.title, /vidéo/);
+  const zone = find("[data-test=card-zone]") as HTMLButtonElement;
+  assert.equal(zone.disabled, true);
+  assert.match(zone.title, /vidéo/);
+  assert.match(find("[data-test=card-clip-why]")!.textContent!, /Balayage et Zone : indisponibles sur une vidéo/);
+  assert.equal(findAll("[data-test=zone-layer]").length, 0);
+});
+
+test("507:C6 a GIF keeps the image: the curtain and the zone stay offered", async () => {
+  const gif = structuredClone(CAPTURES) as CardShelf;
+  for (const p of gif.versions[0]!.proofs) for (const s of [p.before, p.after]) if (s) s.name = "a.gif";
+  const { find, findAll } = await mount(Captures, { shelf: gif, card: 16 });
+  assert.equal(findAll("[data-test=card-shots] video").length, 0);
+  assert.equal((find("[data-test=card-zone]") as HTMLButtonElement).disabled, false);
+  assert.equal(find("[data-test=card-clip-why]"), null);
+});
+
+test("507:C3 clips: a mark waits and goes on to the next config, and « Tout vu » is reached", async () => {
+  const { find, emitted } = await mount(Captures, { shelf: CAPTURES_CLIPS, card: 16 });
+  click(find("[data-test=card-mark-conform]"));
+  await Promise.resolve();
+  assert.equal(find(".card-config[aria-pressed=true]")!.getAttribute("data-test"), "card-config-1");
+  click(find("[data-test=card-mark-adjust]"));
+  await Promise.resolve();
+  click(find("[data-test=viewer-next]"));
+  await Promise.resolve();
+  assert.ok(find("[data-test=card-seen]"), "« Tout vu » is reached");
+  assert.equal(emitted.buffer?.length, 2);
+  assert.deepEqual(emitted.buffer!.map((a) => (a[0] as { mark: string }).mark), ["conform", "adjust"]);
 });

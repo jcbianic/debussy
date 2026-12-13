@@ -43,11 +43,12 @@ const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
 const open = computed(() => keys.value.find((k) => k.key === key.value) ?? keys.value[0]);
 const proof = computed<CardProof | undefined>(() => open.value?.proofs.find((p) => p.config === config.value) ?? open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
 const before = computed(() => other.value?.proofs.find((p) => p.key === proof.value?.key && p.config === proof.value?.config));
-const swept = computed(() => !!(proof.value?.before && proof.value?.after));
+const offer = computed(() => cardCaptureOffer(proof.value, [before.value?.before, before.value?.after].map((shot) => ({ shot }))));   // what the panes offer: a clip has no curtain and no zone (card 507)
+const swept = computed(() => !offer.value.sweepWhy);
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
 const modes = computed(() => [
   { id: "side", label: t("card.captures.sideBySide") },
-  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : t("card.captures.sweepWhy") },
+  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : t(offer.value.sweepWhy === "clip" ? "card.captures.sweepClip" : "card.captures.sweepWhy") },
   ...(versions.value.length > 1 ? [{ id: "commits", label: t("card.captures.betweenCommits") }] : []),
 ]);
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
@@ -142,7 +143,7 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
 
 // — Zones (ADR 0033, card 184): traced on an image in zone mode, noted beside it, put in the buffer with Enter, listed under the capture —
 const hot = ref<number | null>(null);
-const zoneable = computed(() => shown.value !== "sweep" && panes.value.some((p) => p.shot));
+const zoneable = computed(() => shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
 const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
 const zd = cardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
@@ -198,14 +199,15 @@ watch([zoneOn, shown, version, against, side], settleZone);
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
         <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>{{ t("card.zone.key") }}</kbd></UButton>
-        <span v-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>{{ t("card.zone.key") }}</kbd></UButton>
+        <span v-if="offer.clip" class="card-captures__why" data-test="card-clip-why">{{ t("card.captures.sweepClipShort") }}</span>
+        <span v-else-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
         <span v-else-if="zoneOn" class="card-captures__why" data-test="card-zone-hint">{{ t("card.zone.mode") }}</span>
         <template v-if="shown === 'commits'">
           <BaseSegmented :model-value="String(other?.n)" :options="versions.filter((v) => v !== current).map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.compareTo')" @update:model-value="against = Number($event)" />
           <BaseSegmented v-model="side" :options="sides" :label="t('card.captures.comparedSide')" />
         </template>
-        <span v-if="mode === 'sweep' && !swept" class="card-captures__why" data-test="card-sweep-why">{{ t("card.captures.sweepShort") }}</span>
+        <span v-if="mode === 'sweep' && !swept && !offer.clip" class="card-captures__why" data-test="card-sweep-why">{{ t("card.captures.sweepShort") }}</span>
       </template>
     </template>
 
@@ -254,8 +256,9 @@ watch([zoneOn, shown, version, against, side], settleZone);
           </figcaption>
           <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">
             <div v-if="s.shot" class="card-shot__frame">
-              <img :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
+              <CardShotMedia :src="cardArtifactUrl(card, s.shot.id)" :name="s.shot.name" :alt="alt(s.label)" />
               <CardCaptureZones
+                v-if="!offer.clip"
                 :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit" :flash="flash"
                 @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="zd.write" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
               />
