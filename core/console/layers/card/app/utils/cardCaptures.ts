@@ -132,3 +132,7 @@ export function cardCaptureOffer(proof: Pick<CardProof, "before" | "after"> | un
   const clip = [proof?.before, proof?.after, ...panes.map((p) => p.shot)].some((s) => !!s && cardArtifactIsVideo(s));
   return { clip, sweepWhy: clip ? "clip" : proof?.before && proof?.after ? "" : "missing", zones: !clip && panes.some((p) => !!p.shot) };
 }
+
+/** A clip's note (card 507): while the draft is empty or only the last seed, it follows the instant shown (`next`, « à 0:12 : » or nothing at 0);
+ *  a text the Director wrote is never touched. */
+export const cardClipNote = (text: string, seed: string, next: string) => (!text.trim() || text === seed ? next : text);

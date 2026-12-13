@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardShotPath, cardShotAt, cardCaptureOffer } from "./cardCaptures.ts";
+import { cardCaptureKeys, cardCaptureSteps, cardStepState, cardStepsTally, cardStepSaid, cardCaptureKeyRows, cardCaptureKeyMatches, cardCaptureKeyJump, cardConfigIcons, cardConfigsShown, cardSweepAt, cardConfigText, cardProofsPaired, cardShotPath, cardShotAt, cardCaptureOffer, cardClipNote } from "./cardCaptures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
@@ -124,4 +124,12 @@ test("507:C3 a clip offers neither the curtain nor a zone, a missing side says s
   assert.deepEqual(offer(null, "a.png"), { clip: false, sweepWhy: "missing", zones: true });
   assert.deepEqual(offer("a.gif", "b.png"), { clip: false, sweepWhy: "", zones: true });
   assert.deepEqual(offer(null, null), { clip: false, sweepWhy: "missing", zones: false });
+});
+
+test("a clip's note follows the instant shown while it is empty or only the last seed, and a written text is left alone (card 507)", () => {
+  assert.equal(cardClipNote("", "", "à 0:12 : "), "à 0:12 : ");
+  assert.equal(cardClipNote("à 0:12 : ", "à 0:12 : ", "à 0:30 : "), "à 0:30 : ");
+  assert.equal(cardClipNote("à 0:12 : le fond saute", "à 0:12 : ", "à 0:30 : "), "à 0:12 : le fond saute");
+  assert.equal(cardClipNote("mon texte", "", "à 0:05 : "), "mon texte");
+  assert.equal(cardClipNote("à 0:30 : ", "à 0:30 : ", ""), "");   // back at 0: the seed goes
 });
