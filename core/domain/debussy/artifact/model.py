@@ -1148,6 +1148,26 @@ def diagram(name: str, size: int) -> None:
         raise invalid("DIAGRAM", f"{name} : un SVG fait {SVG_MAX // 1_000_000} Mo au plus")
 
 
+VIDEO_MAX = 50_000_000  # bytes: a video, a capture's clip or a file the console plays
+_VIDEOS = (".mp4", ".webm", ".mov", ".m4v", ".ogv")  # what the console reads as a video by its name (`cardArtifactIsVideo`)
+
+
+def video_named(name: str) -> bool:
+    """Whether the console plays a file of this name as a video."""
+    return name.lower().endswith(_VIDEOS)
+
+
+def video(name: str, size: int) -> None:
+    """A video's file is bounded: a name the console plays (`_VIDEOS`) is `VIDEO_MAX` bytes at most. Other files have no limit."""
+    if video_named(name) and size > VIDEO_MAX:
+        raise invalid("VIDEO", f"{name} : une vidéo fait {VIDEO_MAX // 1_000_000} Mo au plus")
+
+
+def is_video(head: bytes) -> bool:
+    """Whether a file that starts with `head` (twelve bytes) is an MP4 (an ISO `ftyp` box, QuickTime's brand `qt  ` left out) or a WebM (EBML)."""
+    return (head[4:8] == b"ftyp" and head[8:12] != b"qt  ") or head.startswith(b"\x1a\x45\xdf\xa3")
+
+
 def is_image(head: bytes) -> bool:
     """Whether a file that starts with `head` (twelve bytes) is a PNG, a JPEG, a GIF or a WebP."""
     return head.startswith(_IMAGES) or (head[:4] == b"RIFF" and head[8:12] == b"WEBP")

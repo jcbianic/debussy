@@ -121,6 +121,12 @@ export const CAPTURES_AT_COMMITS: CardShelf = {
     { n: 2, decision: null, conform: 0, adjust: 0, commit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432", commit_at: "2026-11-10T16:30:00Z", deposits: [], proofs: [paired(31, "9f8e7d6"), paired(33, "9f8e7d6", "device=desktop,theme=light"), { key: "card", label: "La page d'une carte", expect: "", config: "", reference: true, mark: null, before: null, after: null }] },
   ],
 };
+/** The same screens as clips (card 507): the names end in `.webm`, so the console reads them as videos. */
+const clipped = <T extends { name: string } | null>(shot: T): T => (shot ? { ...shot, name: shot.name.replace(/\.png$/, ".webm") } : shot);
+export const CAPTURES_CLIPS: CardShelf = {
+  ...CAPTURES,
+  versions: CAPTURES.versions.map((v) => ({ ...v, proofs: v.proofs.map((p) => ({ ...p, before: clipped(p.before), after: clipped(p.after) })) })),
+};
 /** What the card's branch changed: an edit with two hunks' worth of context, and a new file. */
 export const CHANGES: CardChange[] = [
   { path: "core/tri.py", nature: "source", kind: "edit", added: 1, removed: 1, truncated: false, comments: [], repository: "app", pull: 0, rows: [

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
-import { cleanEnv, demoShot, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
+import { cleanEnv, demoClip, demoRecording, demoShot, e2ePorts, freePort, isFree, metaKey } from "./env.mjs";
 
 const ENV_MJS = join(dirname(fileURLToPath(import.meta.url)), "env.mjs");
 
@@ -167,5 +167,57 @@ test("a description with a quote and a backslash is escaped, and no entry carrie
     const manifest = readFileSync(join(dir, "manifeste.toml"), "utf8");
     assert.match(manifest, /description = "say \\"hi\\" in C:\\\\dir"/);
     assert.doesNotMatch(manifest, /commit/);
+  });
+});
+
+// A page that films: `close` ends the video, `video().saveAs` copies it, `video().delete` drops the raw file; each says so in `steps`.
+const filmer = (steps = []) => ({
+  close: async () => { steps.push("close"); },
+  video: () => ({ saveAs: async (path) => { steps.push("saveAs"); writeFileSync(path, "webm"); }, delete: async () => { steps.push("delete"); } }),
+});
+
+test("507:T3 demoRecording leaves the context options alone without E2E_SHOTS and adds recordVideo with it", async () => {
+  const options = { viewport: { width: 800, height: 600 }, locale: "fr" };
+  await withShots(undefined, async () => assert.deepEqual(demoRecording(options), options), { side: undefined });
+  await withShots("dir", async () => {
+    const got = demoRecording(options);
+    assert.deepEqual({ ...got, recordVideo: undefined }, { ...options, recordVideo: undefined });
+    assert.deepEqual(got.recordVideo.size, { width: 800, height: 600 });
+    assert.ok(existsSync(got.recordVideo.dir));
+    assert.equal(options.recordVideo, undefined, "the caller's options are not touched");
+    rmSync(got.recordVideo.dir, { recursive: true, force: true });
+  });
+});
+
+test("507:T3 demoClip writes nothing without E2E_SHOTS", async () => {
+  await withShots(undefined, async (dir) => {
+    const steps = [];
+    await demoClip(filmer(steps), { key: "k", description: "d" });
+    assert.deepEqual([readdirSync(dir), steps], [[], []]);
+  }, { side: undefined });
+});
+
+test("507:T3 demoClip refuses an absent or false E2E_SIDE before it closes the page", async () => {
+  for (const side of [undefined, "", "During"]) {
+    await withShots("dir", async (dir) => {
+      const steps = [];
+      await assert.rejects(demoClip(filmer(steps), { key: "k", description: "d" }), /E2E_SIDE/);
+      assert.deepEqual([readdirSync(dir), steps], [[], []]);
+    }, { side });
+  }
+});
+
+test("507:T3 demoClip closes the page, then saves the clip under its name, drops the raw one and writes the entry with E2E_REF", async () => {
+  await withShots("dir", async (dir) => {
+    const steps = [];
+    await demoClip(filmer(steps), { key: "k", description: "d", expect: "e" });
+    assert.deepEqual(steps, ["close", "saveAs", "delete"]);
+    assert.deepEqual(readdirSync(dir).sort(), ["k-before.webm", "manifeste.toml"]);
+    assert.match(readFileSync(join(dir, "manifeste.toml"), "utf8"), /\[\[shots\]\]\nfile = "k-before\.webm"\nkey = "k"\nside = "before"\nref = "abc1234"\ndescription = "d"\nexpect = "e"\n/);
+  }, { side: "before", ref: "abc1234" });
+  await withShots("dir", async (dir) => {
+    await demoClip(filmer(), { key: "k", description: "d", config: "theme=dark" });
+    assert.deepEqual(readdirSync(dir).sort(), ["k-after-theme=dark.webm", "manifeste.toml"]);
+    assert.doesNotMatch(readFileSync(join(dir, "manifeste.toml"), "utf8"), /ref/);
   });
 });

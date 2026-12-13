@@ -48,6 +48,7 @@ from debussy.artifact.model import (
     shelves,
     version_of,
     versions,
+    video_named,
 )
 from debussy.artifact.revision import revised
 from debussy.artifact.service import Artifacts
@@ -99,4 +100,5 @@ __all__ = [
     "shelves",
     "version_of",
     "versions",
+    "video_named",
 ]

@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer } from "node:net";
 import { join } from "node:path";
 
@@ -72,15 +73,58 @@ const toml = (text) => JSON.stringify(String(text));   // a JSON string is a TOM
 export async function demoShot(page, { key, description, expect, config }) {
   const dir = process.env.E2E_SHOTS;
   if (!dir) return;
-  const side = process.env.E2E_SIDE;
-  if (side !== "before" && side !== "after") throw new Error(`E2E_SIDE must be "before" or "after" with E2E_SHOTS, not ${JSON.stringify(side)}`);
+  const side = demoSide();
   const file = `${key}-${side}${config ? `-${config}` : ""}.png`;
   mkdirSync(dir, { recursive: true });
   // Taken once what is drawn has stopped moving (a dialog fades in): every animation ended, then a beat.
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(dir, file) });
+  shotEntry(dir, { file, key, side, description, expect, config });
+}
+
+/** The `[[shots]]` entry of a file of the walk in `manifeste.toml`: the ref of a `before` is `$E2E_REF`. */
+function shotEntry(dir, { file, key, side, description, expect, config }) {
   const fields = { file, key, side, ref: process.env.E2E_REF, description, expect, config };
   const lines = Object.entries(fields).filter(([, v]) => v).map(([k, v]) => `${k} = ${toml(v)}`);
   appendFileSync(join(dir, "manifeste.toml"), `[[shots]]\n${lines.join("\n")}\n\n`);
+}
+
+/** The side the harness asks (`$E2E_SIDE`), `before` or `after`; anything else is refused. */
+function demoSide() {
+  const side = process.env.E2E_SIDE;
+  if (side !== "before" && side !== "after") throw new Error(`E2E_SIDE must be "before" or "after" with E2E_SHOTS, not ${JSON.stringify(side)}`);
+  return side;
+}
+
+const recordings = [];   // the folders `demoRecording` made: the raw videos are gone once `demoClip` saved them, the folders go when the run ends
+process.on("exit", () => { for (const d of recordings) rmSync(d, { recursive: true, force: true }); });
+
+/**
+ * The options of the browser context of a journey that films (card 507): with `E2E_SHOTS`, they gain `recordVideo` (Playwright records only from the
+ * creation of the context, which is why `demoClip` is a second call); without it, they are returned as they are.
+ */
+export function demoRecording(options = {}) {
+  if (!process.env.E2E_SHOTS) return options;
+  const dir = mkdtempSync(join(tmpdir(), "debussy-recording-"));
+  recordings.push(dir);
+  return { ...options, recordVideo: { dir, size: options.viewport ?? { width: 1280, height: 720 } } };
+}
+
+/**
+ * A clip of the journey for the card's demo: `<key>-<side>[-<config>].webm` in `$E2E_SHOTS` and its `[[shots]]` entry, as `demoShot` does for an image.
+ * The page must belong to a context made with `demoRecording`; it is closed here (that finishes the video), so it is the last thing the journey does with it.
+ * It does nothing without `E2E_SHOTS`.
+ */
+export async function demoClip(page, { key, description, expect, config }) {
+  const dir = process.env.E2E_SHOTS;
+  if (!dir) return;
+  const side = demoSide();
+  const file = `${key}-${side}${config ? `-${config}` : ""}.webm`;
+  mkdirSync(dir, { recursive: true });
+  const video = page.video();
+  await page.close();
+  await video.saveAs(join(dir, file));
+  await video.delete();
+  shotEntry(dir, { file, key, side, description, expect, config });
 }

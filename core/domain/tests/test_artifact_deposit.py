@@ -262,3 +262,74 @@ def test_a_folder_is_refused_on_any_other_form(w):
     for t in (LINK, QUESTIONS, PAGE):
         assert kind_of(lambda t=t: w.deposit(t, folder=folder)) == (Kind.INVALID, "ARTIFACT")
     assert kind_of(lambda: w.deposit(NOTES, [w.file("x.md")], folder=folder)) == (Kind.INVALID, "ARTIFACT")
+
+
+# ---- a clip is a capture
+
+WEBM = b"\x1a\x45\xdf\xa3" + b"\0" * 8
+MP4 = b"\0\0\0\x18ftypisom"
+MOV = b"\0\0\0\x14ftypqt  "
+CLIPS = ArtifactType("clips", "Clips", form="captures")
+
+
+def _sparse(w: World, name: str, size: int) -> Path:
+    p = w.files / name
+    with p.open("wb") as f:
+        f.write(WEBM)
+        f.truncate(size)  # a sparse file: no 50 MB is written
+    return p
+
+
+@pytest.mark.proves("507:C1")
+def test_a_manifest_that_names_two_clips_is_accepted(w):
+    m = w.file("m.toml", manifest(("x-before.webm", "before", ""), ("x-after.webm", "after", "")))
+    a, b = w.deposit(CLIPS, [m, w.file("x-before.webm", WEBM), w.file("x-after.webm", WEBM)])
+    assert [(x.name, x.deposit.shot.side, x.deposit.shot.ref) for x in (a, b)] == [
+        ("x-before.webm", "before", "origin/HEAD"),
+        ("x-after.webm", "after", "0123456"),
+    ]
+    mp4 = w.file("m2.toml", manifest(("y.MP4", "after", "")))
+    assert [x.name for x in w.deposit(CLIPS, [mp4, w.file("y.MP4", MP4)])] == ["y.MP4"]
+
+
+@pytest.mark.proves("507:C4")
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("a.mp4", "du texte"),
+        ("a.mov", MOV),
+        ("a.png", WEBM),
+        ("a.webm", PNG),
+        ("a.webm", MOV),
+        ("a.mp4", PNG),
+        ("a.mov", PNG),
+        ("a.m4v", PNG),
+    ],
+)
+def test_a_capture_whose_bytes_do_not_say_its_name_is_refused_and_the_message_cites_the_six_formats(w, name, data):
+    m = w.file("m.toml", manifest((name, "after", "")))
+    with pytest.raises(DomainError) as e:
+        w.deposit(CLIPS, [m, w.file(name, data)])
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "IMAGE")
+    assert all(f in e.value.why for f in ("PNG", "JPEG", "GIF", "WebP", "MP4", "WebM"))
+
+
+@pytest.mark.proves("507:C5")
+def test_a_clip_at_fifty_megabytes_passes_in_captures_and_in_a_file(w):
+    m = w.file("m.toml", manifest(("a.webm", "after", "")))
+    assert [x.name for x in w.deposit(CLIPS, [m, _sparse(w, "a.webm", 50_000_000)])] == ["a.webm"]
+    assert [x.name for x in w.deposit(NOTES, [_sparse(w, "film.mov", 50_000_000)])] == ["film.mov"]  # a file piece: only the ceiling
+
+
+@pytest.mark.proves("507:C5")
+def test_a_clip_over_fifty_megabytes_is_refused_in_captures_and_in_a_file(w):
+    m = w.file("m.toml", manifest(("a.webm", "after", "")))
+    clip, film = _sparse(w, "a.webm", 50_000_001), _sparse(w, "film.mov", 50_000_001)
+    assert kind_of(lambda: w.deposit(CLIPS, [m, clip])) == (Kind.INVALID, "VIDEO")
+    assert kind_of(lambda: w.deposit(NOTES, [film])) == (Kind.INVALID, "VIDEO")
+
+
+@pytest.mark.proves("507:C6")
+def test_a_gif_is_still_a_capture(w):
+    m = w.file("m.toml", manifest(("a.gif", "after", "")))
+    assert [x.name for x in w.deposit(CLIPS, [m, w.file("a.gif", b"GIF89a" + b"\0" * 8)])] == ["a.gif"]

@@ -43,11 +43,12 @@ const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
 const open = computed(() => keys.value.find((k) => k.key === key.value) ?? keys.value[0]);
 const proof = computed<CardProof | undefined>(() => open.value?.proofs.find((p) => p.config === config.value) ?? open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
 const before = computed(() => other.value?.proofs.find((p) => p.key === proof.value?.key && p.config === proof.value?.config));
-const swept = computed(() => !!(proof.value?.before && proof.value?.after));
+const offer = computed(() => cardCaptureOffer(proof.value, [before.value?.before, before.value?.after].map((shot) => ({ shot }))));   // what the panes offer: a clip has no curtain and no zone (card 507)
+const swept = computed(() => !offer.value.sweepWhy);
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
 const modes = computed(() => [
   { id: "side", label: t("card.captures.sideBySide") },
-  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : t("card.captures.sweepWhy") },
+  { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : offer.value.sweepWhy === "clip" ? t("card.captures.sweepClip") : t("card.captures.sweepWhy") },
   ...(versions.value.length > 1 ? [{ id: "commits", label: t("card.captures.betweenCommits") }] : []),
 ]);
 /** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
@@ -55,6 +56,9 @@ const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (sh
 const panes = computed(() => shown.value === "commits"
   ? [{ ...sides.value[0]!, label: versionLabel(other.value), version: other.value?.n ?? 0, shot: kept(before.value?.[side.value]) }, { ...sides.value[1]!, label: versionLabel(current.value), version: current.value?.n ?? 0, shot: kept(proof.value?.[side.value]) }]
   : sides.value.map((s) => ({ ...s, version: current.value?.n ?? 0, shot: kept(proof.value?.[s.id]) })));
+
+const players = ref<Record<string, HTMLVideoElement | null>>({});   // the video of each pane, given by its presenter
+const clips = cardClips(() => (offer.value.clip ? panes.value.flatMap((p) => (players.value[p.id] && p.shot ? [players.value[p.id]!] : [])) : []), () => panes.value.map((p) => p.shot?.id).join());
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";
@@ -87,6 +91,12 @@ function go(at: number) {
   if (next) { key.value = next.key.key; config.value = next.proof.config; }
 }
 const step = (by: 1 | -1) => go(pos.value + by);
+/** Space plays or pauses the clips, anywhere but in a field or on a button (where it keeps its own meaning). */
+function space(e: KeyboardEvent) {
+  if (e.key !== " " || !offer.value.clip || seen.value || (e.target as HTMLElement).closest("input, textarea, button, select, [contenteditable]")) return;
+  e.preventDefault();
+  clips.toggle();
+}
 /** The address names a step (`#shot=…`, from the contract's grid): the version, key and config it says are opened, when they exist. */
 onMounted(() => {
   const at = cardShotAt(globalThis.location?.hash ?? "");
@@ -98,9 +108,13 @@ onMounted(() => {
 const draftId = (p: CardProof) => `${p.key}|${p.config}`;
 const target = (p?: CardProof) => (p?.after ?? p?.before)?.id;
 const draft = computed(() => (proof.value && queue.value[draftId(proof.value)]) || { artifact: 0, text: "" });
-const writable = computed(() => !!draft.value.artifact && !!draft.value.text.trim());   // the text alone; a mark needs only the config
+const seeds = ref<Record<string, string>>({});   // the instant each clip's note started from, until the Director writes over it
+const seed = computed(() => (proof.value && seeds.value[draftId(proof.value)]) || "");
+const said = computed(() => (seed.value && draft.value.text === seed.value ? "" : draft.value.text.trim()));   // the seed alone is no text
+const writable = computed(() => !!draft.value.artifact && !!said.value);   // the text alone; a mark needs only the config
 /** Changes the draft of the proof shown: the queue holds a draft for each key and config touched. */
 function patch(more: Partial<Draft>) {
+  if (more.text !== undefined && more.text !== seed.value && clips.playing.value) clips.toggle();   // writing pauses a clip
   const p = proof.value;
   const artifact = target(p);
   if (!p || !artifact) return;
@@ -112,13 +126,24 @@ function buffer(mark?: CardMark) {
   const artifact = target(p);
   if (!p || !artifact || (!mark && !writable.value)) return;
   const d = draft.value;
-  emit("buffer", { artifact, type: props.shelf.type, version: current.value?.n ?? 0, quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, text: d.text.trim(), ...(mark ? { mark } : {}), ...(d.files?.length ? { files: d.files } : {}) });
+  emit("buffer", { artifact, type: props.shelf.type, version: current.value?.n ?? 0, quote: `${p.label} · ${cardConfigText(p.config, tongue.value)}`, text: said.value, ...(mark ? { mark } : {}), ...(d.files?.length ? { files: d.files } : {}) });
   const { [draftId(p)]: _done, ...rest } = queue.value;
   queue.value = rest;
   const where = stepWhere(posOf(p));
   if (mark) go(posOf(p) + 1);   // only 👍 and 👎 go on: a text alone, like a zone, leaves the Director on the capture
   just.value = { what: mark === "conform" ? t("card.captures.conform") : mark === "adjust" ? t("card.captures.adjust") : t("card.captures.comment"), where, moved: !!mark };
 }
+const clipIndex = (id: string) => panes.value.filter((p) => p.shot && players.value[p.id]).findIndex((p) => p.id === id);
+/** On a clip the draft follows the instant shown (`cardClipNote`), as the note of a delivered video does. */
+watch(() => clips.at.value, (now) => {
+  const p = proof.value;
+  if (!offer.value.clip || !p || !target(p)) return;
+  const next = cardVideoAt(now) ? t("card.whole.at", { at: cardVideoAt(now) }) : "";
+  const text = cardClipNote(draft.value.text, seed.value, next);
+  if (text === draft.value.text) return;
+  seeds.value = { ...seeds.value, [draftId(p)]: next };
+  queue.value = { ...queue.value, [draftId(p)]: { ...draft.value, artifact: target(p)!, text } };
+});
 const ordered = computed(() => (open.value ? cardCaptureSteps([open.value]).map((x) => x.proof) : []));   // the key's configs, the reference first
 const configsShown = computed(() => cardConfigsShown(ordered.value, proof.value, 6));
 const keyN = computed(() => Math.max(0, keys.value.findIndex((k) => k.key === open.value?.key)) + 1);
@@ -142,7 +167,7 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
 
 // — Zones (ADR 0033, card 184): traced on an image in zone mode, noted beside it, put in the buffer with Enter, listed under the capture —
 const hot = ref<number | null>(null);
-const zoneable = computed(() => shown.value !== "sweep" && panes.value.some((p) => p.shot));
+const zoneable = computed(() => shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
 const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
 const zd = cardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
@@ -193,19 +218,20 @@ watch([zoneOn, shown, version, against, side], settleZone);
 </script>
 
 <template>
-  <BaseViewer v-model:full="full" v-model:zoom="zoom" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
+  <BaseViewer v-model:full="full" v-model:zoom="zoom" class="card-captures" data-test="card-captures" :count="steps.length + 1" :index="pos" @step="step" @keydown="space" @jump="(by) => go(cardCaptureKeyJump(rows, pos, by))">
     <template #bar>
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
         <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>{{ t("card.zone.key") }}</kbd></UButton>
-        <span v-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>{{ t("card.zone.key") }}</kbd></UButton>
+        <span v-if="offer.clip" class="card-captures__why" data-test="card-clip-why">{{ t("card.captures.sweepClipShort") }}</span>
+        <span v-else-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
         <span v-else-if="zoneOn" class="card-captures__why" data-test="card-zone-hint">{{ t("card.zone.mode") }}</span>
         <template v-if="shown === 'commits'">
           <BaseSegmented :model-value="String(other?.n)" :options="versions.filter((v) => v !== current).map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.compareTo')" @update:model-value="against = Number($event)" />
           <BaseSegmented v-model="side" :options="sides" :label="t('card.captures.comparedSide')" />
         </template>
-        <span v-if="mode === 'sweep' && !swept" class="card-captures__why" data-test="card-sweep-why">{{ t("card.captures.sweepShort") }}</span>
+        <span v-if="mode === 'sweep' && !swept && !offer.clip" class="card-captures__why" data-test="card-sweep-why">{{ t("card.captures.sweepShort") }}</span>
       </template>
     </template>
 
@@ -254,8 +280,10 @@ watch([zoneOn, shown, version, against, side], settleZone);
           </figcaption>
           <div v-if="shown === 'side' || shown === 'commits'" class="card-shot__stage">
             <div v-if="s.shot" class="card-shot__frame">
-              <img :src="cardArtifactUrl(card, s.shot.id)" :alt="alt(s.label)">
+              <CardShotMedia :src="cardArtifactUrl(card, s.shot.id)" :name="s.shot.name" :alt="alt(s.label)" @player="players[s.id] = $event" @toggle="clips.toggle()" />
+              <span v-if="clips.ended.value[clipIndex(s.id)] != null" class="card-shot__ended" data-test="card-clip-ended">{{ t("card.captures.clipEnded", { at: cardVideoAt(clips.ended.value[clipIndex(s.id)]!) }) }}</span>
               <CardCaptureZones
+                v-if="!offer.clip"
                 :side="s.shot.side === 'before' ? 'before' : 'after'" :active="zoneOn" :zones="zonesOn(s.shot.id)" :draft="draftOf(s.shot.id)" :hot="hot" :empty="emptyHit" :flash="flash"
                 @trace="(zone) => trace(s, zone)" @open="reopen" @hot="hot = $event" @update:text="zd.write" @commit="commitZone" @cancel="dropZone" @drop="dropZone"
               />
@@ -274,6 +302,8 @@ watch([zoneOn, shown, version, against, side], settleZone);
           </div>
         </div>
       </div>
+
+      <CardClipBar v-if="proof && offer.clip && shown !== 'sweep'" :playing="clips.playing.value" :at="clips.at.value" :length="clips.length.value" :linked="panes.filter((p) => p.shot).length > 1" @toggle="clips.toggle()" @seek="clips.seek" />
 
       <section v-if="proof" class="card-feedback" data-test="card-feedback">
         <p v-if="proof.mark" class="card-feedback__done" :data-mark="proof.mark" data-test="card-marked"><UIcon :name="MARKS[proof.mark].icon" /> {{ markHere(proof.mark) }}</p>

@@ -1,5 +1,5 @@
 // `node scripts/demo.mjs <absolute out folder>`, from core/console: the recipe `demo` of a board's card. It plays the demo walks the card adds or changes
-// (`e2e/demo/*.demo.mjs`) twice, and leaves in <out> one `manifeste.toml` and the before and after captures of each walk. The after pass plays on the
+// (`e2e/demo/*.demo.mjs`) twice, and leaves in <out> one `manifeste.toml` and the before and after captures or clips of each walk (`demoShot`, `demoClip`). The after pass plays on the
 // card's tree; the before pass on a tree detached at the card's base (the merge-base with origin/HEAD), made here and removed before it ends.
 // A walk says what to show; this script says where: E2E_SIDE, E2E_REF and E2E_CORE (the core whose code the walk's instance runs). On any failure it
 // exits non-zero: the recipe deposits nothing.
