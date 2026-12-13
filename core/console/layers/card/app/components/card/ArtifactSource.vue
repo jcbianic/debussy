@@ -180,12 +180,12 @@ watch(picked, (p) => props.review?.pick?.(p ? strikePick : null));
 onBeforeUnmount(() => props.review?.pick?.(null));
 /** The strike waiting on a whole unit, if the buffer holds one. */
 const struckAt = (u: CardUnit) => mine.value.find((c) => c.strike && c.line === u.from && endOf({ ...c, line: u.from }) === u.to);
-/** The button of a unit: strikes it whole (its line's words, in a text shown as it is written), or takes the strike out when it is there. */
+/** The button of a unit: strikes it whole (a bullet of the Formatted view), or takes the strike out when it is there. */
 function strike(u: CardUnit) {
   const was = struckAt(u);
   if (was) { emit("discard", was.index); return; }
   const line = props.lines[u.from - 1] ?? "";
-  emit("comment", { artifact: props.deposit.id, line: u.from, ...(u.to > u.from ? { end_line: u.to } : {}), quote: line, text: "", ...(!props.formatted && line.trim() ? { excerpt: line.trim() } : {}), strike: true });
+  emit("comment", { artifact: props.deposit.id, line: u.from, ...(u.to > u.from ? { end_line: u.to } : {}), quote: line, text: "", strike: true });
 }
 function close() { excerpt = ""; range.value = null; start.value = null; composing.value = false; armed.value = false; }
 /** ✓ or ✗ on a bullet or a proposal: ✓ puts the mark in the buffer at once (on a bare ✓ already waiting, takes it out; over a ✗ it only emits its mark, the buffer's rule takes the ✗'s place); ✗ opens the field on the whole item with « invalidée » armed; 💬 opens it with no mark. */
@@ -355,7 +355,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
           <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
           <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
         </div>
-        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :strikes="margin ? (struckAt(x.u) ? 'set' : 'can') : undefined" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @strike="strike(x.u!)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
           <span v-if="picked && askAt === x.u.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
             <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>

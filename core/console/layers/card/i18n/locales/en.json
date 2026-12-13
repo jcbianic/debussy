@@ -691,7 +691,7 @@
       "strikeSel": "Propose deleting the selection",
       "hintSelect": "Select a passage to comment on it",
       "hintItems": "Hover a bullet: ✓ ✗ 💬 · or select a passage",
-      "hint": "Hover and click + · Shift+click or drag for a range",
+      "hint": "Hover and click + · Shift+click or drag for a range · or select a passage",
       "changesHead": "v{from} → v{to}",
       "changesHelp": "Lines added + · removed − · hover a kept or added line to comment on it",
       "changesSame": "No change since v{from}",

@@ -203,7 +203,7 @@ test("the Formatted view has no gutter and its own hint; the Source view keeps i
   assert.equal(doc.findAll("[data-test=source-add]").length, 0);
   assert.equal(doc.find(".source__n"), null);
   assert.deepEqual(blocks(doc.findAll).map((b) => [b.getAttribute("data-from"), b.getAttribute("data-to")]), [["1", "1"], ["3", "4"], ["6", "6"], ["7", "7"]]);
-  assert.match(lines.find("[data-test=source-hint]")!.textContent!, /cliquez sur \+/);
+  assert.equal(lines.find("[data-test=source-hint]")!.textContent, "Survolez et cliquez sur + · Maj+clic ou glisser pour une plage · ou sélectionnez un passage");
   assert.equal(doc.find("[data-test=source-hint]")!.textContent, "Survolez une puce : ✓ ✗ 💬 · ou sélectionnez un passage");
   assert.equal(doc.find("[data-test=source-row] h3")!.textContent, "Cadrage");
   assert.equal(doc.findAll("[data-test=source-row] ul li").length, 2);
@@ -827,23 +827,33 @@ test("415:C11 Supprimer on a selection buffers a strike on the selected words, w
   assert.equal(strikeBtn(find), null, "the bar goes once used");
 });
 
-test("415:C11 a line of the Source view has a Supprimer button that strikes the whole line, and a second click takes the strike out", async () => {
+test("488:C2 no line of the Source view carries a Supprimer; a struck line keeps its tint", async () => {
   const queued = [{ artifact: 5, line: 3, text: "", quote: "- un", excerpt: "- un", strike: true, type: "framing", version: 1 }];
   const fresh = await mount(ArtifactSource, of());
-  await click(rows(fresh.findAll)[2]!.querySelector("[data-test=source-strike]"));
-  assert.deepEqual(fresh.emitted.comment, [[{ artifact: 5, line: 3, quote: "- un", text: "", excerpt: "- un", strike: true }]]);
+  assert.equal(fresh.findAll("[data-test=source-strike]").length, 0);
   const struck = await mount(ArtifactSource, of({ queued }));
-  assert.equal(rows(struck.findAll)[2]!.querySelector("[data-test=source-strike]")!.getAttribute("aria-pressed"), "true");
+  assert.equal(struck.findAll("[data-test=source-strike]").length, 0);
   assert.equal(rows(struck.findAll)[2]!.getAttribute("data-strike"), "true", "the passage is struck");
-  await click(rows(struck.findAll)[2]!.querySelector("[data-test=source-strike]"));
-  assert.deepEqual(struck.emitted.discard, [[0]]);
 });
 
-test("415:C11 a removed row offers no Supprimer, an added or kept row does, on its v2 line", async () => {
-  const { findAll, emitted } = await mount(ArtifactSource, changed());
-  assert.equal(findAll("[data-kind=del]")[0]!.querySelector("[data-test=source-strike]"), null);
-  await click(findAll("[data-kind=add]")[0]!.querySelector("[data-test=source-strike]"));
-  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "- DEUX", text: "", excerpt: "- DEUX", strike: true }]]);
+test("488:C2 no line of the Changes view carries a Supprimer", async () => {
+  const { findAll } = await mount(ArtifactSource, changed());
+  assert.equal(findAll("[data-test=source-strike]").length, 0);
+});
+
+test("488:C2 a [Pn] line of the Source view keeps ✓ ✗ and draws no ⌫", async () => {
+  const { findAll } = await mount(ArtifactSource, proposed());
+  assert.equal(findAll("[data-test=proposal-conform]").length, 3);
+  assert.equal(findAll("[data-test=proposal-adjust]").length, 3);
+  assert.equal(findAll("[data-test=source-strike]").length, 0);
+});
+
+test("488:C3 in the Source view, Supprimer on a selection of lines buffers a strike on those lines", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: ["a", "bb", "cc", "dd", "e"] }));
+  await select(textIn(rows(findAll)[1]!, "bb"), 0, textIn(rows(findAll)[3]!, "dd"), 2);
+  await click(strikeBtn(find));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "", excerpt: "bb\ncc\ndd", strike: true }]]);
+  assert.equal(strikeBtn(find), null, "the bar goes once used");
 });
 
 test("415:C11 a bullet of the Formatted view gains ⌫ with its ✓ ✗ 💬, and a file with no margin offers none", async () => {
