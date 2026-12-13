@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardFlow } from "../../utils/boards.ts";
 import Workflow from "./Workflow.vue";
@@ -129,6 +130,17 @@ test("with every type, each gate that asks a verdict carries the full mark; the 
   assert.equal(find("[data-test=board-flow-verdict-plan] .board-flow__initial")!.textContent, "J");
   const faced = await mount(Workflow, cast$({ director: { name: "Jean", face: "/api/director/avatar" } }));
   assert.equal(faced.find("[data-test=board-flow-verdict-plan] image")!.getAttribute("href"), "/api/director/avatar");
+});
+
+test("510:C5 an image of the drawing that fails to load gives way to the initial, the Director's and an agent's", async () => {
+  const { find, findAll } = await mount(Workflow, cast$({ director: { name: "Jean", face: "/api/director/avatar" } }));
+  const images = findAll("image");
+  assert.ok(images.length > 1);
+  for (const img of images) img.dispatchEvent(new Event("error"));
+  await nextTick();
+  assert.equal(findAll("image").length, 0);
+  assert.equal(find("[data-test=board-flow-verdict-plan] .board-flow__initial")!.textContent, "J");
+  assert.ok(findAll("[data-test^=board-flow-face-] .board-flow__initial").length >= 1);
 });
 
 test("each piece of a gate is a disc by its form, the ones the Director may demand dashed and said so, without a click", async () => {

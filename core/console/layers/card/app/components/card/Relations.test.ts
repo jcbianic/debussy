@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Relations from "./Relations.vue";
@@ -40,6 +41,17 @@ test("a party with two sessions says so; one with a face of the instance draws i
   assert.equal(find("[data-test=relations-node][data-key='assignment:2'] image")!.getAttribute("href"), "/api/agents/architect/face");
   assert.equal(find("[data-test=relations-node][data-key='assignment:3'] image"), null);
   assert.ok(find("[data-test=relations-node][data-key='assignment:3'] [data-test=relations-glyph]"));
+});
+
+test("510:C5 a face that fails to load gives way to the glyph", async () => {
+  const r = card(2);
+  Object.assign(r.parties[2]!, { agent: "architect", has_face: true });
+  const { find } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
+  const node = "[data-test=relations-node][data-key='assignment:2']";
+  find(`${node} image`)!.dispatchEvent(new Event("error"));
+  await nextTick();
+  assert.ok(find(`${node} image`) === null);
+  assert.ok(find(`${node} [data-test=relations-glyph]`));
 });
 
 test("a bubble or a line asks for its exchange; the centre is named too; Escape lets go", async () => {

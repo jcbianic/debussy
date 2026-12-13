@@ -34,6 +34,10 @@ const slots = computed(() => shown.value.length + (more.value.length ? 1 : 0));
 const at = (i: number) => HOLD.w - 16 - (slots.value - 1 - i) * HOLD.face;
 const voice = (agent: string) => flowVoice(props.flow, agent, props.director);
 const name = (agent: string) => voice(agent).name;
+// An image that does not load gives way to the initial: those that failed, by their URL. An error before the page is alive is lost, so each image drawn is probed once mounted.
+const failed = reactive(new Set<string>());
+const drawn = (href: string | null | undefined) => !!href && !failed.has(href);
+onMounted(() => { for (const href of [props.director.face, ...shown.value.map((p) => voice(p.agent).face)]) if (href) probeFace(href, () => failed.add(href)); });
 </script>
 
 <template>
@@ -41,7 +45,7 @@ const name = (agent: string) => voice(agent).name;
     <title>{{ v.tip }}</title>
     <rect v-if="!compact" :width="v.w" height="20" rx="10" />
     <circle cx="10" cy="10" r="10" />
-    <image v-if="director.face" :href="director.face" x="1.75" y="1.75" width="16.5" height="16.5" clip-path="url(#board-flow-face)" />
+    <image v-if="drawn(director.face)" :href="director.face!" x="1.75" y="1.75" width="16.5" height="16.5" clip-path="url(#board-flow-face)" @error="failed.add(director.face!)" />
     <text v-else x="10" y="14" text-anchor="middle" class="board-flow__initial">{{ director.name.charAt(0).toUpperCase() }}</text>
     <text v-if="!compact" x="25" y="14">{{ v.text }}</text>
   </g>
@@ -53,7 +57,7 @@ const name = (agent: string) => voice(agent).name;
   <g v-for="(p, i) in shown" :key="p.agent" class="fx" :data-kind="p.kind" :data-lit="lit === p.agent || undefined" :data-test="`board-flow-face-${state.id}-${p.agent}`" :transform="`translate(${at(i)},${HOLD.h})`">
     <title>{{ p.kind === "post" ? t("board.flow.face.post", { name: name(p.agent) }) : t("board.flow.face.recruit", { name: name(p.agent) }) }}</title>
     <circle r="13" class="fx__ground" />
-    <image v-if="voice(p.agent).face" :href="voice(p.agent).face!" x="-11" y="-11" width="22" height="22" clip-path="url(#board-flow-face)" />
+    <image v-if="drawn(voice(p.agent).face)" :href="voice(p.agent).face!" x="-11" y="-11" width="22" height="22" clip-path="url(#board-flow-face)" @error="failed.add(voice(p.agent).face!)" />
     <text v-else y="4" text-anchor="middle" class="board-flow__initial">{{ name(p.agent).charAt(0).toUpperCase() }}</text>
     <circle r="11" class="fx__ring" />
     <g v-if="p.kind === 'post'" class="fx__badge" transform="translate(-11,-9)"><circle r="7.5" /><path transform="translate(-5,-5) scale(.42)" vector-effect="non-scaling-stroke" :d="iconParts('flag')[0]!.attrs.d" /></g>
