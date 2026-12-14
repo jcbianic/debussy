@@ -27,7 +27,7 @@
       <section class="concept" id="quota" aria-labelledby="quota-h">
         <h2 id="quota-h" data-t="dd_h1">The quota</h2>
         <p class="body" data-t="dd_q1">Runs use your code agent’s account, signed in for this instance alone with <code>debussy account login</code>. With the default code agent, the provider limits use over two windows, five hours and seven days. Debussy reads them from the runs or, past 30 minutes, from a small probe run that spends a little.</p>
-        <p class="body" data-t="dd_q2">You choose a <b>pace</b>. <code>burn</code>, the default, holds nothing back. <code>target</code> keeps room for your own use, which counts in the same windows. It follows one window and compares your use with the share an even spend would have used by now. Two hours into five, that is 40%. Above 45%, new runs on this machine wait.</p>
+        <p class="body" data-t="dd_q2">You choose a <b>pace</b>. <code>burn</code>, the default, holds nothing back. <code>target</code> keeps room for your own use, which counts in the same windows. It follows one window and compares your use with the share an even spend would have used by now, plus a margin of 5 points. Two hours into five, an even spend is 40%: above 45%, new runs on this machine wait.</p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="dd-pace"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy account pace --mode target --kind five_hour</code></pre>
           <button class="cmd__copy" type="button" data-copy="dd-pace"><span data-t="copy">Copy</span></button>

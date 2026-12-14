@@ -89,7 +89,7 @@ options = [
         <p class="body" data-t="rv_d3"><code>--seen</code> is the number on the <code>seen</code> line that <code>card show</code> prints. If someone has since deposited a declared artifact, answered, decided, asked for artifacts or moved the card (each is a line of the journal), the decision is refused with <code>STALE</code>, exit code 3. A progress line or a comment does not count.</p>
         <div class="rule">
           <b data-t="rv_rule_h"><code>card decide</code> is refused to agents</b>
-          <p data-t="rv_rule">A session (a run of your code agent that Debussy launches for an agent) that runs <code>card decide</code> is refused (<code>DIRECTOR_ONLY</code>), and your code agent’s CLI, where it supports one, gets a rule that denies it. That stops an agent that runs it by mistake, and not one set on getting round it: agents run as your user and can write the board’s file (ADR 0018).</p>
+          <p data-t="rv_rule">A session, the conversation Debussy holds with an agent, that runs <code>card decide</code> is refused (<code>DIRECTOR_ONLY</code>), and your code agent’s CLI, where it supports one, gets a rule that denies it. That stops an agent that runs it by mistake, and not one set on getting round it: agents run as your user and can write the board’s file (ADR 0018).</p>
         </div>
       </section>
 
@@ -107,13 +107,13 @@ options = [
         <h2 id="marks-h" data-t="rv_h5">Mark captures</h2>
         <p class="body" data-t="rv_m1">Say the demo comes as captures (screenshots). Mark each <b>Looks right</b> or <b>Needs adjusting</b>, with or without a comment. In the side-by-side view, <b>Zone</b> points at a place: drag for a rectangle or click for a point, then say what is wrong. A video takes no zone.</p>
         <p class="body" data-t="rv_m3">A mark moves no card and opens no step. The decision is still yours to make.</p>
-        <p class="body" data-t="rv_m4">Your marks and comments wait in a buffer until <b>Finish your review</b> sends them in one message. When they touch an artifact that a waiting decision judges you get <b>Send and {option}</b> (<i>Send and revise the framing</i>) and <b>Send only</b>. The first also takes that option, with the review as its note.</p>
+        <p class="body" data-t="rv_m4">Your marks and comments wait in a buffer until <b>Finish your review</b> sends them in one message. When they touch an artifact that a waiting decision judges you get a button <b>Send and</b> followed by the option, here <b>Send and revise the framing</b>, and <b>Send only</b>. The first also takes that option, with the review as its note.</p>
       </section>
 
       <section class="concept" id="diff" aria-labelledby="diff-h">
         <h2 id="diff-h" data-t="rv_h6">Review the diff</h2>
         <p class="body" data-t="rv_r1">The agent pushed its branch and deposited the link to its pull request. The <b>Diff</b> tab compares that branch with its base, reading git when you open it. Click the + of a line (<b>Comment on this line</b>), write, then <b>Add to review</b>.</p>
-        <p class="body" data-t="rv_r2">Your comments wait under <b>Pending ({n})</b>. <b>Send the batch</b> sends them to the handler in one message. Nothing moves.</p>
+        <p class="body" data-t="rv_r2">Your comments wait under <b>Pending</b>, with their count. <b>Send the batch</b> sends them to the handler in one message. Nothing moves.</p>
       </section>
 
       <section class="concept" id="tell" aria-labelledby="tell-h">

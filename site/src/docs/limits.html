@@ -34,7 +34,7 @@
         <p class="body" data-t="lt_c1">A session is a conversation with one of your agents. Each run of it goes under the account your instance is logged in to: on a subscription it spends that quota, billed by use it costs money.</p>
         <p class="body" data-t="lt_c2">Creating a board runs an agent, its steward, which writes the board’s file. A routine, a card a board opens by itself at an interval, spends while you are away unless <code>when.quota = "ok"</code> holds it or <code>debussy board routine off</code> stops it.</p>
         <p class="body" data-t="lt_c3">Your code agent’s quota resets every 5 hours and every 7 days, each period a window. A window the provider refused holds new runs until it resets.</p>
-        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="lt_c4">The pace starts at <code>burn</code> (<b>Burn it all</b>): runs start while the quota is open. With <code>target</code> (<b>Follow the target</b>), a new run also waits while you have used more of the window than has elapsed, say 40 % at 30 % of the week. Runs already going continue.</span></p>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="lt_c4">The pace starts at <code>burn</code> (<b>Burn it all</b>): runs start while the quota is open. With <code>target</code> (<b>Follow the target</b>), a new run also waits while you have used more than the share of the window already gone by, plus 5 points: at 30 % of the week, above 35 %. Runs already going continue.</span></p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="lt-pace"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy account pace --mode target --kind seven_day</code></pre>
           <button class="cmd__copy" type="button" data-copy="lt-pace"><span data-t="copy">Copy</span></button>
@@ -44,7 +44,7 @@
 
       <section class="concept" id="machine" aria-labelledby="machine-h">
         <h2 id="machine-h" data-t="lt_h3">What agents may do on your machine</h2>
-        <p class="body" data-t="lt_m1">Agents run as your system user and reach what you reach. The default code agent starts with <code>--permission-mode bypassPermissions</code> (<code>DEBUSSY_PERMISSION_MODE</code> changes it), the other one Debussy supports in its auto-approve mode. Neither asks before a command, because sessions run while you are away.</p>
+        <p class="body" data-t="lt_m1">Agents run as your system user and reach what you reach. The default code agent starts with <code>--permission-mode bypassPermissions</code> (<code>DEBUSSY_PERMISSION_MODE</code> changes it), so it does not ask before a command: sessions run while you are away.</p>
         <p class="body" data-t="lt_m4">An agent’s file can list its only tools (<code>allowed_tools</code>) and those it never has (<code>disallowed_tools</code>). Bash goes whole: <code>Bash(debussy *)</code> still leaves all of it in the default mode.</p>
         <p class="body" data-t="lt_m3">Agents push and open pull requests themselves, with your git and <code>gh</code> credentials, and can push what those allow.</p>
       </section>
@@ -60,7 +60,7 @@
         <p class="body" data-t="lt_o1">Your prompts and your code go to the model provider through your code agent’s CLI, as when you use it by hand. Also:</p>
         <ul class="facts">
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="lt_o2">GitHub, through git and <code>gh</code>: issues, pull requests, Debussy’s versions and the template library.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="lt_o5">The MCP servers you declare, and the other code agent’s provider once logged in.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="lt_o5">The MCP servers you declare, with what your agents send them.</span></li>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="lt_o3">npm, when the first <code>debussy start</code> builds the console, and at install uv and Python packages.</span></li>
         </ul>
         <p class="body" data-t="lt_o4">Debussy holds no telemetry, and the console’s build turns its framework’s off.</p>
