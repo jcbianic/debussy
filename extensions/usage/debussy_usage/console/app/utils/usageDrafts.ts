@@ -5,8 +5,9 @@ export type UsageDraft = {
   type: "draft"; page: string; surface: string; outcome: "sent" | "abandoned"; reword: "none" | "asked" | "accepted";
   first_ms: number; active_ms: number; files: number;
 };
-/** A field being written in: its element (the key), the surface it is under, its form (none when the Composer speaks for it), the page it is on. */
-export type DraftField = { el: object; surface: string; form: object | null; page: string; empty: () => boolean };
+/** A field being written in: its element (the key), the surface it is under, its form (none when the Composer speaks for it), the page
+ * it is on; `gone` once the page took the field away. */
+export type DraftField = { el: object; surface: string; form: object | null; page: string; empty: () => boolean; gone: () => boolean };
 type Open = { field: DraftField; first: number; last: number; active: number; reword: 0 | 1 | 2; order: number };
 
 export const TYPING_GAP_MS = 5_000;   // a pause longer than this between two keystrokes adds nothing to the typing time
@@ -25,7 +26,7 @@ export function usageDraftField(target: EventTarget | null, page: string): Draft
   const surface = el.closest("[data-surface]")?.getAttribute("data-surface") ?? "";
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(surface)) return null;
   const form = el.closest("form");
-  return { el, surface, page, form: form && !form.hasAttribute("data-surface") ? form : null, empty: () => (el.value as string) === "" };
+  return { el, surface, page, form: form && !form.hasAttribute("data-surface") ? form : null, empty: () => (el.value as string) === "", gone: () => !el.isConnected };
 }
 
 export function usageDrafts(emit: (draft: UsageDraft) => void) {
@@ -59,11 +60,16 @@ export function usageDrafts(emit: (draft: UsageDraft) => void) {
       }
       if (field.empty()) { since.set(field.el, at); close(o, "abandoned", 0); }
     },
-    /** What the Composer says: the draft of that surface was sent (with `files`), or rewording was asked or accepted. */
+    /** What the console says: the draft of that surface was sent (with `files`), or rewording was asked or accepted. A send of
+     * several steps (a questionnaire) took its earlier fields away with their text: the drafts of the surface whose field is gone
+     * left with it. */
     compose(surface: string, outcome: "sent" | "reword-asked" | "reword-accepted", files: number, at: number) {
       const o = latest(surface);
       if (!o) return;
-      if (outcome === "sent") { since.set(o.field.el, at); close(o, "sent", files); }
+      if (outcome === "sent") {
+        since.set(o.field.el, at); close(o, "sent", files);
+        for (const other of [...open.values()]) if (other.field.surface === surface && other.field.gone()) close(other, "sent", 0);
+      }
       else o.reword = Math.max(o.reword, REWORD[outcome]) as 1 | 2;
     },
     /** A form is submitted: the drafts of its fields are sent. */

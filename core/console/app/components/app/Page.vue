@@ -81,7 +81,7 @@ onBeforeUnmount(() => { clearTimeout(mover); watcher?.disconnect(); sizer?.disco
 </script>
 
 <template>
-  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
+  <div ref="root" class="page" :data-rail="aside ? '' : undefined" :data-folded="(aside && asideFolded(aside)) || undefined" :data-squeezed="(aside && aside.squeezed.value) || undefined" :data-focus="(aside && props.focus !== undefined && aside.squeezed.value) || undefined" :data-compact="compact || undefined" :data-head="head" :data-move="moving" :inert="moving ? true : undefined" :style="headBottom ? { '--sk-head-bottom': `${headBottom}px` } : undefined">
     <div class="page__main" :inert="aside?.open.value || undefined">
       <template v-if="$slots.title">
         <div v-if="!line && !card" ref="sentinel" class="page__sentinel" aria-hidden="true" />

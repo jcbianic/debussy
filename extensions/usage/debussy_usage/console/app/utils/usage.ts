@@ -6,10 +6,11 @@ import type { UsageFigures } from "./usageFigures.ts";
 
 export type UsageRole = "button" | "link" | "tab" | "checkbox" | "radio" | "switch" | "menuitem" | "option" | "field" | "other";
 export type UsageEvent =
-  | { type: "click"; page: string; el: string | null; role: UsageRole }
-  | { type: "visit"; page: string; active_ms: number; width: "narrow" | "medium" | "wide"; rail: "none" | "open" | "folded"; lang: string; depth?: number; blocks?: Record<string, number> }
+  | { type: "click"; page: string; el: string | null; up?: string[]; role: UsageRole }
+  | { type: "visit"; page: string; active_ms: number; width: "narrow" | "medium" | "wide"; rail: UsageRail; lang: string; depth?: number; blocks?: Record<string, number> }
   | { type: "command"; page: string; id: string; via: "key" | "palette" }
   | UsageDraft;
+export type UsageRail = "none" | "open" | "folded" | "squeezed";
 export type UsageLimits = { batch_events: number; batch_bytes: number };
 
 const ROLES = new Set(["button", "link", "tab", "checkbox", "radio", "switch", "menuitem", "option"]);
@@ -19,6 +20,7 @@ const BUTTONS = new Set(["button", "submit", "reset", "image"]);
 export const MERGE_MS = 300;       // two clicks on one element closer than this are one
 export const GAP_MS = 60_000;      // the most a pause between two gestures adds to the active time
 export const FLUSH_MS = 30_000;    // a batch that is not empty leaves at the latest after this
+export const MAX_UP = 4;           // the named ancestors a click says above its nearest name
 
 /** A route name or any word the server's vocabulary accepts; else `other`. */
 export const usageWord = (name: unknown): string => (typeof name === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(name) ? name : "other");
@@ -38,12 +40,16 @@ function roleOf(el: Element): UsageRole {
 }
 
 /** The click on `target`: its nearest interactive element's role and the nearest `data-test` (its own or an ancestor's), whatever it
- * says: the server keeps it only if the console's sources hold it. A click on nothing interactive gives none. */
+ * says, then those of up to `MAX_UP` ancestors above it (`up`, absent when there is none): the server keeps the nearest one the
+ * console's sources hold, so a name built from an id gives way to the literal one around it. A click on nothing interactive gives none. */
 export function usageClick(target: EventTarget | null, page: string): Extract<UsageEvent, { type: "click" }> | null {
   const from = target as Element | null;
   const el = typeof from?.closest === "function" ? from.closest(INTERACTIVE) : null;
   if (!el) return null;
-  return { type: "click", page, el: el.closest("[data-test]")?.getAttribute("data-test") ?? null, role: roleOf(el) };
+  const named: string[] = [];
+  for (let at = el.closest("[data-test]"); at && named.length <= MAX_UP; at = at.parentElement?.closest("[data-test]") ?? null) named.push(at.getAttribute("data-test") ?? "");
+  const [nearest, ...up] = named;
+  return { type: "click", page, el: nearest ?? null, ...(up.length ? { up } : {}), role: roleOf(el) };
 }
 
 /** Two clicks on one element within `MERGE_MS` are one: the second says whether to drop it. */
@@ -64,7 +70,8 @@ export function usageCommandId(id: string, resolve: (path: string) => { name?: u
   return route && typeof route.name === "string" && Object.keys(route.params).length > 0 ? `go.${route.name}` : id;
 }
 
-/** The time the Director is active: the sum of the gaps between their gestures, each bounded to `GAP_MS`, the tab visible at both. */
+/** The time the Director is active: the sum of the gaps between their gestures, each bounded to `GAP_MS`, the tab visible at both.
+ * The gesture that ends a visit is the next one's first: the time from arriving on a page to the first gesture there is that page's. */
 export function usageActive() {
   let total = 0;
   let last: number | null = null;
@@ -76,7 +83,7 @@ export function usageActive() {
     },
     hidden() { last = null; },
     /** What was counted, and a fresh count (a visit ends). */
-    take(): number { const ms = total; total = 0; last = null; return ms; },
+    take(): number { const ms = total; total = 0; return ms; },
   };
 }
 
@@ -118,6 +125,8 @@ export function usageBlocks() {
       if (!total.has(name)) return;
       if (yes) { if (!since.has(name)) since.set(name, at); } else stop(name, at);
     },
+    /** A fold that left the page without being seen was never on it (the page that was left carried it over): it is not listed. */
+    forget(name: string) { if (!since.has(name) && total.get(name) === 0) total.delete(name); },
     /** What was seen, the longest first and 50 names at most, and a fresh count (a visit ends). */
     take(at: number): Record<string, number> {
       for (const name of [...since.keys()]) stop(name, at);
@@ -131,10 +140,11 @@ export function usageBlocks() {
 /** The shell's classes of width: the drawer at 900 px, the rail as a panel at 1100 px. */
 export const usageWidth = (px: number): "narrow" | "medium" | "wide" => (px <= 900 ? "narrow" : px <= 1100 ? "medium" : "wide");
 
-/** The page's rail, read on the page's own marks. */
-export function usageRail(root: ParentNode): "none" | "open" | "folded" {
+/** The page's rail, read on the page's own marks: `squeezed` when the page folds it for its room or its focus, whatever the Director
+ * chose; `folded` when the Director's choice alone folds it. */
+export function usageRail(root: ParentNode): UsageRail {
   const page = root.querySelector(".page[data-rail]");
-  return !page ? "none" : page.hasAttribute("data-folded") ? "folded" : "open";
+  return !page ? "none" : page.hasAttribute("data-squeezed") ? "squeezed" : page.hasAttribute("data-folded") ? "folded" : "open";
 }
 
 /** The language of the page, two letters. */

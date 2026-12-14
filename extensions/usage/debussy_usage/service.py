@@ -1,4 +1,4 @@
-"""service: what records a batch (D4 of ADR 0086): a click on a word the console's sources do not hold is kept with `el: null`, so
+"""service: what records a batch (D4 of ADR 0086): a click keeps the nearest of its names the console's sources hold, else `el: null`, so
 that nothing but a word of the code is ever written; the same for the blocks a visit saw. And what reads the trace back: the digest,
 « Effacer », and « Analyser », which hands a card to the configured board with the digest the Director saw (ADR 0080)."""
 
@@ -51,8 +51,9 @@ class Usage:
         words = self.catalogue.elements.keys() | self.catalogue.blocks
         events = [e.model_dump(exclude_unset=True) for e in batch.events]
         for event in events:
-            if event["type"] == "click" and event["el"] not in words:
-                event["el"] = None
+            if event["type"] == "click":
+                named = [event["el"], *(event.pop("up", None) or [])]
+                event["el"] = next((word for word in named if word in words), None)
             if event["type"] == "visit" and "blocks" in event:
                 event["blocks"] = {name: ms for name, ms in event["blocks"].items() if name in self.catalogue.blocks}
         self.store.add(events)
@@ -71,7 +72,7 @@ class Usage:
             return "", f"le board configuré ({self.board}) n'existe pas"
 
     def digest(self, days: int) -> UsageDigest:
-        """The last `days` day files said in Markdown, with the board « Analyser » would write to; files past retention go first."""
+        """The last `days` days said in Markdown, with the board « Analyser » would write to; files past retention go first."""
         self._check(days)
         self.store.purge()
         d = digest(self.store.read(days), self.catalogue, days, self.store.today())

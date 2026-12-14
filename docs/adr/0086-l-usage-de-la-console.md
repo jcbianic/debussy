@@ -96,6 +96,31 @@ pour que la page les dessine (tuiles, barres, jauge de défilement) sans bibliot
 section « Par jour », la page ne dessine rien que le texte ne dise, et la console ne trie, ne groupe ni ne calcule aucune part. Le texte brut
 reste sous la page, replié, et c'est lui, octet pour octet, que l'aperçu montre en texte brut puis que la carte reçoit.
 
+**D11. La mesure dit vrai (amendement du 2026-12-14).** Le premier digest d'une semaine d'usage réel a montré six chiffres que la
+mesure fabriquait. On les corrige sans rien tracer de plus que D2 :
+
+- **Les blocs d'une visite sont ceux de sa page.** Au changement de route, la page quittée est encore dans le DOM : ses plis étaient
+  reportés à 0 ms sur la visite suivante et le digest les disait « jamais vus » sur une page qui ne les a pas. Un pli reporté qui
+  quitte le DOM sans avoir été vu est oublié (`forget`), sauf si la nouvelle page en a un du même nom.
+- **Un pli lu dans le popover du rail est vu.** Rail replié, le corps d'un pli est déplacé dans le popover et sa section reste cachée :
+  aucune intersection ne le disait. `BaseFold` porte `data-peeked` tant qu'il y est montré, et la couche le compte vu, onglet visible.
+- **Le rail dit qui l'a replié.** `rail` gagne `squeezed` : la page l'a replié pour sa place (`needs`) ou son focus, ce que `AppPage`
+  dit par `data-squeezed` ; `folded` ne veut plus dire que le choix du Directeur.
+- **Un clic garde le plus proche de ses noms littéraux.** Le plugin envoie le `data-test` le plus proche et, dans `up`, ceux d'au plus
+  quatre ancêtres ; Python garde le premier que la liste fermée tient (D4), n'écrit jamais `up`, et met `el: null` si aucun. Un nom
+  dynamique (`nav-<id>`) cède ainsi au littéral qui l'entoure ; il n'est toujours ni lu ni écrit (D7).
+- **L'envoi d'un questionnaire est dit.** Ses champs sont des `Composer` en mode formulaire, sans `<form>`, et le bouton « Envoyer »
+  envoie ce qu'ils tiennent : `QuestionSteps` dit `compose`/`sent` sous `answers` (amendement de D5 : le `Composer` n'est plus le seul
+  à le dire). La couche ferme alors comme envoyées les rédactions de cette surface dont la page a retiré le champ (les étapes
+  précédentes), au lieu de les compter abandonnées à la fin de la page.
+- **Le temps actif commence à l'arrivée, la fenêtre compte des jours.** Le geste qui quitte une page ouvre le compte de la suivante :
+  le temps entre l'arrivée et le premier geste est celui de la page atteinte (D2 : « un geste dans les 60 s »). Le digest de `n` jours
+  lit aujourd'hui et les `n - 1` jours d'avant, et non plus les `n` derniers fichiers, qui pouvaient couvrir dix jours pour un titre
+  de sept.
+
+Ce qui reste connu et accepté : un `sent` dit par le `Composer` précède la réponse du serveur ; un clic sans aucun `data-test` littéral
+au-dessus de lui (le bouton d'envoi d'un `BaseFormDialog`, téléporté) reste sans nom.
+
 ## Ce qui ne change pas
 
 `test_the_core_names_no_extension_and_holds_none_of_their_code` reste vert : `usage` est désormais le nom d'une extension (son dossier

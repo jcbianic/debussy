@@ -92,10 +92,11 @@ class Store:
             self.counts.clear()
             self.capped.clear()
 
-    def read(self, files: int) -> list[tuple[date, list[dict[str, Any]]]]:
-        """The lines of the last `files` day files, oldest first; a line that does not read is skipped."""
+    def read(self, days: int) -> list[tuple[date, list[dict[str, Any]]]]:
+        """The lines of the day files of the last `days` days, today among them, oldest first; a line that does not read is skipped."""
+        since = self.today() - timedelta(days=days)
         with self.lock:
-            last = self._days()[-files:] if files > 0 else []
+            last = [(day, f) for day, f in self._days() if day > since]
             out = []
             for day, f in last:
                 lines = []

@@ -11,6 +11,7 @@ MAX_EVENTS = 200
 MAX_MS = 86_400_000
 MAX_BLOCKS = 50
 MAX_FILES = 20
+MAX_UP = 4
 Word = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,63}$")]
 Ms = Annotated[int, Field(ge=0, le=MAX_MS)]
 CommandId = Annotated[str, Field(max_length=64, pattern=r"^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9-]*)*$")]
@@ -24,6 +25,7 @@ class Click(_Event):
     type: Literal["click"]
     page: Word
     el: Annotated[str, Field(max_length=200)] | None  # whatever the layer found; the service keeps it only if the catalogue has it
+    up: Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=MAX_UP)] | None = None  # the names above it; never written
     role: Literal["button", "link", "tab", "checkbox", "radio", "switch", "menuitem", "option", "field", "other"]
 
 
@@ -32,7 +34,7 @@ class Visit(_Event):
     page: Word
     active_ms: Ms
     width: Literal["narrow", "medium", "wide"]
-    rail: Literal["none", "open", "folded"]
+    rail: Literal["none", "open", "folded", "squeezed"]
     lang: Annotated[str, Field(pattern=r"^[a-z]{2}$")]
     depth: Annotated[int, Field(ge=0, le=10)] | None = None  # the deepest decile; absent from the visits of T2
     blocks: Annotated[dict[Word, Ms], Field(max_length=MAX_BLOCKS)] | None = None  # the folds present, by the ms each was seen

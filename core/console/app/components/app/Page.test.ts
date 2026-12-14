@@ -381,6 +381,6 @@ test("459 a page that passes no focus never carries data-focus, even folded for 
   nuxt.states.clear();
   const { find } = await mount(Page, { needs: 922 }, railSlots);
   assert.equal(railFolded(), true);
-  assert.ok(find(".page[data-folded]"));
+  assert.ok(find(".page[data-folded][data-squeezed]"), "folded by the page, and it says so");
   assert.equal(find(".page")!.hasAttribute("data-focus"), false);
 });

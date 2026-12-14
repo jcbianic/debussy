@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import { BRANCHING, QUESTIONS, QUESTIONS_DONE, QUESTIONS_WIDE } from "../../../test/fixtures.ts";
+import { onConsoleEvent, type ConsoleEvent } from "../../../../../app/composables/useConsoleEvents.ts";
 import QuestionSteps from "./QuestionSteps.vue";
 
 const questionsOf = (shelf: typeof QUESTIONS) => shelf.versions[0]!.deposits[0]!.questions;
@@ -333,4 +334,18 @@ test("`inline`: a choice still moves on at once, the bubble has no « Suivant »
   const { find } = await mount(QuestionSteps, { ...base, inline: true, questions: open });
   await click(find("[data-test=card-answer-mobile-keep]"));
   assert.equal(progress(find), "Question 2 / 2");
+});
+
+test("the send says it to the console's listeners, under the surface of the answers: no Composer sends them", async () => {
+  const heard: ConsoleEvent[] = [];
+  const stop = onConsoleEvent((e) => heard.push(e));
+  const { find, emitted } = await mount(QuestionSteps, base);
+  await click(find("[data-test=card-answer-mobile-keep]"));
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-answer-tri-a]"));
+  await click(find("[data-test=card-next]"));
+  await click(find("[data-test=card-send]"));
+  stop();
+  assert.equal(emitted.send!.length, 1);
+  assert.deepEqual(heard, [{ type: "compose", surface: "answers", outcome: "sent", files: 0 }]);
 });

@@ -18,7 +18,7 @@ watch(peeked, (now) => {
 </script>
 
 <template>
-  <section ref="el" class="fold" :data-test="name" :data-open="open || undefined">
+  <section ref="el" class="fold" :data-test="name" :data-open="open || undefined" :data-peeked="peeked || undefined">
     <div class="fold__bar">
       <button type="button" class="fold__head" :aria-expanded="open" @click="open = !open">
         <UIcon :name="icon" class="icon-s fold__icon" />
