@@ -95,10 +95,41 @@ test("523:C6 one tab is in the tab order: the open one, the first piece when non
   assert.deepEqual(stops(), ["card-tab-questions"]);
 });
 
-test("the Diff tab holds the tally slot, and no other tab does; each tab names its id for the panel", async () => {
+test("each tab names its id for the panel, and the Diff has no slot of its own in the bar (it is a tool of the page)", async () => {
   const { find } = await mount(ArtifactBar, props("diff"), { "diff-tally": () => h("span", { "data-test": "slotted" }, "3/12") });
-  assert.equal(find("#card-tab-diff [data-test=slotted]")!.textContent, "3/12");
-  assert.equal(find("[data-test=card-bar-tabs]")!.querySelectorAll("[data-test=slotted]").length, 1);
+  assert.equal(find("#card-tab-diff")!.getAttribute("data-test"), "card-tab-diff");
+  assert.ok(!find("[data-test=slotted]"), "no slot");
+});
+
+const staged = (stage: string, tab = "demo") => {
+  const plan = { type: "plan", label: "Le plan", form: "file", description: "", count: 0, awaited: false, open: 0, questions: 0, answered: 0, versions: [] };
+  const course = COURSE.map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "plan", role: "free" }] } : g));
+  return { detail: { course, groups: [{ label: "", types: [...SHELVES, plan] }] } as never, tab, stage };
+};
+
+test("523:C1 for a stage the bar names no stage: only that stage's pieces, no Diff", async () => {
+  const { findAll } = await mount(ArtifactBar, staged("validation"));
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-demo", "card-tab-pr"]);
+  assert.equal(findAll("[data-test=card-bar-stage]").length, 0);
+});
+
+test("523:C4 « +N attendues » shows the expected pieces, dotted; « Rien de déposé à X » when the stage has none", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactBar, staged("validation"));
+  const more = find("[data-test=card-bar-expected]") as HTMLButtonElement;
+  assert.match(more.textContent!, /\+1 attendue/);
+  assert.equal(more.getAttribute("aria-pressed"), "false");
+  assert.ok(!find("[data-test=card-tab-plan]"), "folded");
+  more.click();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(more.getAttribute("aria-pressed"), "true");
+  const plan = find("[data-test=card-tab-plan]") as HTMLElement;
+  assert.equal(plan.getAttribute("data-expected"), "true");
+  plan.click();
+  assert.deepEqual(emitted.tab!.at(-1), ["plan"]);
+  const none = await mount(ArtifactBar, staged("build"));
+  assert.match(none.find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
+  assert.equal(none.findAll("[role=tab]").length, 0);
+  assert.equal(findAll("[data-test=card-bar-none]").length, 0, "a stage with pieces does not say it");
 });
 
 test("a demand on a piece stays marked on its tab", async () => {

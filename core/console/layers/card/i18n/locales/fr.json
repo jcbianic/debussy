@@ -907,6 +907,10 @@
       "reviewCount": "Revue {n}",
       "reviewTitle": "Ouvrir la revue",
       "unfold": "Déplier",
+      "none": "Rien de déposé à {stage}",
+      "expected": "+{n} attendue | +{n} attendues",
+      "hideExpected": "Replier les pièces attendues",
+      "stageTabs": "Pièces de l'étape {stage}, puis les outils",
       "unfoldTitle": "Déplier le rail (f)"
     },
     "dash": {
