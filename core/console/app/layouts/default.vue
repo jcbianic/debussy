@@ -43,6 +43,7 @@ const { mode, modes } = useMode();
 const reducedMotion = useReducedMotion();
 const { language, languages } = useLanguage();
 const drawer = useNavDrawer();
+useWindowWidth();   // the room a page has, told to the next draw (card 532)
 const aside = useAsideDrawer();
 const { folded: collapsed, toggle } = useSidebar(() => route.meta.wide === true);   // folded by the Director's choice or for the page's room (`definePageMeta({ wide })`, read from the route: the page's setup comes after this render)
 // What the shell reads for one page alone is polled while that page is shown (read once, then again when it comes back): the Home's, the Observabilité tabs' badges.

@@ -108,7 +108,6 @@ export function asideShow(aside: Pick<ReturnType<typeof useAside>, "show">, name
 /** For the layout: under 1100 px a page's rail is a panel, opened by the header's button, that closes on every navigation and with Escape
  *  and gives the focus back to that button; above, a column that its own button folds into a gutter and unfolds (the shell remembers it); an icon of the gutter opens a section in a popover, which does not touch this state (AppPageRail). */
 export function useAsideDrawer() {
-  useWindowWidth();
   const aside = useAside();
   const route = useRoute();
   const pref = usePref<boolean>("debussy-aside-folded", false);
