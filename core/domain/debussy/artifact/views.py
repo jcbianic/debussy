@@ -108,7 +108,8 @@ class CommentView(View):
     """A comment on an artifact: its place in the journal (`id`, which orders them), its text (empty on a bare mark), its mark (None:
     none; a line written before marks as `validated` reads `conform`), the line of the
     file it is made on (`end_line`: the last of a range, `line` for one line, 0 with none) and the text of the first line when it was
-    (`line` 0: the artifact as a whole), the zone of a capture it is made on (None: none), when and by whom."""
+    (`line` 0: the artifact as a whole), the words of that text it is on (`excerpt`, empty: the whole line) and their rank among their
+    occurrences (`nth`, from 1; card 524), the zone of a capture it is made on (None: none), when and by whom."""
 
     id: int
     text: str
@@ -117,6 +118,8 @@ class CommentView(View):
     line: int = 0
     end_line: int = 0
     anchor: str = ""
+    excerpt: str = ""
+    nth: int = 1
     at: str
     actor: str
     actor_name: str
