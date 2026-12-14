@@ -26,19 +26,15 @@
         <h2 id="status-h" data-t="lt_h1">Where the project stands</h2>
         <p class="body" data-t="lt_s1">Debussy is before version 1.0. Besides stable versions it publishes nightly builds, pre-releases. The installer takes the highest stable version, or the one in <code>DEBUSSY_VERSION</code>.</p>
         <p class="body" data-t="lt_s2">Your instance is the git repository that holds your boards and agents as files. An update may change their form: the new version then refuses the old one, says where, and converts none of your files. Only its database is migrated, and an older version may refuse it afterwards.</p>
-        <p class="body" data-t="lt_s4"><code>debussy update check</code> lists newer versions, <code>debussy update notes</code> what each asks, in French.</p>
+        <p class="body" data-t="lt_s4">The <b>Instance</b> page says when a newer version is out. What each asks of your instance is read from a terminal with <code>debussy update notes</code>, in French.</p>
       </section>
 
       <section class="concept" id="cost" aria-labelledby="cost-h">
         <h2 id="cost-h" data-t="lt_h2">What it costs</h2>
         <p class="body" data-t="lt_c1">A session is a conversation with one of your agents. Each run of it goes under the account your instance is logged in to: on a subscription it spends that quota, billed by use it costs money.</p>
-        <p class="body" data-t="lt_c2">Creating a board runs an agent, its steward, which writes the board’s file. A routine, a card a board opens by itself at an interval, spends while you are away unless <code>when.quota = "ok"</code> holds it or <code>debussy board routine off</code> stops it.</p>
+        <p class="body" data-t="lt_c2">Creating a board runs an agent, its steward, which writes the board’s file. A routine, a card a board opens by itself at an interval, spends while you are away unless <code>when.quota = "ok"</code> holds it or <b>Switch off</b>, on the board’s page, stops it.</p>
         <p class="body" data-t="lt_c3">Your code agent’s quota resets every 5 hours and every 7 days, each period a window. A window the provider refused holds new runs until it resets.</p>
-        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="lt_c4">The pace starts at <code>burn</code> (<b>Burn it all</b>): runs start while the quota is open. With <code>target</code> (<b>Follow the target</b>), a new run also waits while you have used more than the share of the window already gone by, plus 5 points: at 30 % of the week, above 35 %. Runs already going continue.</span></p>
-        <div class="cmd">
-          <pre translate="no" tabindex="0" id="lt-pace"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy account pace --mode target --kind seven_day</code></pre>
-          <button class="cmd__copy" type="button" data-copy="lt-pace"><span data-t="copy">Copy</span></button>
-        </div>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="lt_c4">The pace starts at <b>Burn it all</b>: runs start while the quota is open. With <b>Follow the target</b>, a new run also waits while you have used more than the share of the window already gone by, plus 5 points: at 30 % of the week, above 35 %. Runs already going continue. The quota card, at the top of every page, sets it under <b>Consumption mode</b>.</span></p>
         <p class="body" data-t="lt_c5">Reading the quota again runs your code agent’s smallest run, which spends a little. Debussy does it by itself at most every 30 minutes, when a run waits on the pace or a closed window has no known end.</p>
       </section>
 
@@ -51,7 +47,7 @@
 
       <section class="concept" id="rules" aria-labelledby="rules-h">
         <h2 id="rules-h" data-t="lt_h4">What Debussy’s rules are worth</h2>
-        <p class="body" data-t="lt_r1">You are the Director, the person who decides. Debussy refuses <code>debussy card decide</code>, which records your verdict on a <a href="../concepts/index.html#card">card</a>, to anyone else, and the default code agent is launched with a rule that denies it. That stops an agent’s mistake, not an agent that means to: agents on your machine can read the Directors’ key in the runtime folder and sign in as you. So a card’s journal says who declares having acted, not who did.</p>
+        <p class="body" data-t="lt_r1">You are the Director, the person who decides, and the verdict buttons of the console are yours. Debussy refuses a session that records a verdict on a <a href="../concepts/index.html#card">card</a> from the command line (<code>card decide</code>), and the default code agent is launched with a rule that denies it. That stops an agent’s mistake, not an agent that means to: agents on your machine can read the Directors’ key in the runtime folder and sign in as you. So a card’s journal says who declares having acted, not who did.</p>
         <p class="body" data-t="lt_r3">An agent can also edit a board’s file. The next pass, the round Debussy repeats on its own, adopts it if it is valid, committed or not. <code>git diff</code> shows it.</p>
       </section>
 
@@ -80,7 +76,7 @@
       <section class="concept" id="sharing" aria-labelledby="sharing-h">
         <h2 id="sharing-h" data-t="lt_h7">Sharing with a colleague</h2>
         <p class="body" data-t="lt_sh1">One machine is the hub. It holds the cards, their journals and artifacts, and the logins, by default in <code>~/.local/state/debussy/&lt;id&gt;/</code> (<code>DEBUSSY_RUNTIME</code> moves it). A colleague who clones your instance gets boards and agents, no cards. Back that folder up yourself.</p>
-        <p class="body" data-t="lt_sh2">You invite another Director from the hub’s terminal. The link it prints is good once, for 24 hours.</p>
+        <p class="body" data-t="lt_sh2">You invite another Director from the hub’s machine: <b>Invite a Director</b> on the <b>Instance</b> page, or <code>debussy director invite</code> in its terminal. The link it gives is good once, for 24 hours.</p>
         <p class="body" data-t="lt_sh3">Their machine can be a runner: it runs their cards’ sessions under their own code agent’s account. The hub opens a door for runners when its <code>debussy.toml</code> sets <code>[runners] listen</code> (it needs <code>openssl</code>), and <code>debussy start</code> prints its fingerprint.</p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="lt-runner"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy runner join https://192.168.1.20:3152 --fingerprint &lt;sha256&gt;</code>

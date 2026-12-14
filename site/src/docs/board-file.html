@@ -21,11 +21,8 @@
       <section class="concept" id="where" aria-labelledby="where-h">
         <h2 id="where-h" data-t="bf_t1">Where it lives</h2>
         <p class="body" data-t="bf_w1">Your <a href="../concepts/index.html#board">board</a> is where your cards move. Its file lists the states a card goes through and what it needs to enter each. It lives in your <b>instance</b>, the folder <code>debussy init</code> made apart from your project’s code, at <code>boards/&lt;id&gt;.toml</code>.</p>
-        <p class="body" data-t="bf_w2">Debussy picks the id, such as <code>k7m2qx</code>, when you create the board. <code>debussy board list</code> shows it.</p>
-        <div class="cmd">
-          <pre translate="no" tabindex="0" id="bf-create"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board create --name "API" --brief "Changes to our API."</code></pre>
-          <button class="cmd__copy" type="button" data-copy="bf-create"><span data-t="copy">Copy</span></button>
-        </div>
+        <p class="body" data-t="bf_w2">Debussy picks the id, such as <code>k7m2qx</code>, when you create the board. The instance’s <b>Boards</b> page lists it.</p>
+        <p class="body" data-t="bf_w2b">To create one, choose <b>New board</b> on that page, give a <b>Name</b> and <b>What it must do</b>, then <b>Ask</b>.</p>
         <p class="body" data-t="bf_w3">Its <b>steward</b>, the agent that watches over the board, writes the first version from your brief, on your code agent’s quota. Then edit it yourself or ask the steward.</p>
       </section>
 
@@ -138,17 +135,13 @@ places = 1</pre>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o5"><code>places = 1</code> asks for a free place among the cards the board lets work at once. A board with no limit always has one.</span></li>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o4">A routine waits until its last card ends, and never catches up. Set to <code>30m</code> and switched off overnight, it opens one card, not sixteen.</span></li>
         </ul>
-        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="bf_o6">Its card runs the handler while you are away, on your quota, and waits for you at <code>verdict</code>. To switch it off on this machine:</span></p>
-        <div class="cmd">
-          <pre translate="no" tabindex="0" id="bf-off"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board routine off --id k7m2qx --routine deps</code></pre>
-          <button class="cmd__copy" type="button" data-copy="bf-off"><span data-t="copy">Copy</span></button>
-        </div>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="bf_o6">Its card runs the handler while you are away, on your quota, and waits for you at <code>verdict</code>. To switch it off on this machine, use <b>Switch off</b> under <b>Routines</b> on the board’s page.</span></p>
       </section>
 
       <section class="concept" id="change" aria-labelledby="change-h">
         <h2 id="change-h" data-t="bf_t6">How a change takes effect</h2>
-        <p class="body" data-t="bf_x1">While <code>debussy start</code> runs, Debussy reads <code>boards/</code> about every two seconds and adopts your edits. A file with a mistake is refused whole, and the board keeps its last valid definition. <code>debussy board file</code> says <code>invalid</code> and why, the settings page <b>The file does not read</b>.</p>
-        <p class="body" data-t="bf_x2">Safer: copy the definition outside <code>boards/</code>, check it, then apply it.</p>
+        <p class="body" data-t="bf_x1">While <code>debussy start</code> runs, Debussy reads <code>boards/</code> about every two seconds and adopts your edits. A file with a mistake is refused whole, and the board keeps its last valid definition. The board’s page says <b>The file does not read</b>, and why.</p>
+        <p class="body" data-t="bf_x2">Safer: edit it in the console. From the instance’s <b>Boards</b> page, a board’s page has two modes, <b>View</b> and <b>File</b>. In <b>File</b>, <b>Save</b> checks the whole definition: a mistake is refused with its place, and nothing changes. By hand, from a terminal, copy the definition outside <code>boards/</code>, check it, then apply it.</p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="bf-check"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board show --id k7m2qx --definition &gt; api.toml</code>
 <span class="cmd__p" aria-hidden="true">$ </span><code>debussy board check --file api.toml</code>
@@ -156,15 +149,11 @@ places = 1</pre>
           <button class="cmd__copy" type="button" data-copy="bf-check"><span data-t="copy">Copy</span></button>
         </div>
         <p class="note" data-t="bf_x3">The check says where the mistake is, in French.</p>
-        <p class="body" data-t="bf_x4">Or ask the steward, which spends quota: <b>Ask it for a change</b> on the board’s page, or:</p>
-        <div class="cmd">
-          <pre translate="no" tabindex="0" id="bf-tell"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board tell --id k7m2qx "Add a review before landing."</code></pre>
-          <button class="cmd__copy" type="button" data-copy="bf-tell"><span data-t="copy">Copy</span></button>
-        </div>
+        <p class="body" data-t="bf_x4">Or ask the steward, which spends quota: <b>Ask it for a change</b> on the board’s page.</p>
         <p class="body" data-t="bf_x5">Its template tells it to check the file, then commit that file and no other, in your instance’s folder.</p>
         <div class="rule">
           <b data-t="bf_x6h">If your instance’s repository has a remote</b>
-          <p data-t="bf_x6">A remote is a copy elsewhere, on GitHub for example. Then <code>debussy board edit</code> and the console write in a <b>draft</b> until you publish, with <code>debussy instance publish</code> or <b>Publish</b> in the console. Do not edit <code>boards/</code> by hand there. A publish refuses a folder with changes of its own, or with a commit the remote lacks, like the steward’s.</p>
+          <p data-t="bf_x6">A remote is a copy elsewhere, on GitHub for example. Then the console writes in a <b>draft</b> until you press <b>Publish</b>. Do not edit <code>boards/</code> by hand there. A publish refuses a folder with changes of its own, or with a commit the remote lacks, like the steward’s.</p>
         </div>
         <span class="sr-only" role="status" id="copy-status"></span>
       </section>

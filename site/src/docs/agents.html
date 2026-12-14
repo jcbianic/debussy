@@ -72,20 +72,20 @@ id = <span class="s">"change"</span>
 
       <section class="concept" id="templates" aria-labelledby="templates-h">
         <h2 id="templates-h" data-t="ag_h3">Where agents come from</h2>
-        <p class="body" data-t="ag_s1">Pull a template. Debussy copies it into <code>agents/</code> under a new id, with <code>template = "card-handler"</code>, and leaves it uncommitted. The file is then yours, and later template changes do not touch it, and <code>diff</code> shows the gap. A second pull of <code>card-handler</code> is refused, and <code>debussy agent create --name</code> makes an empty agent.</p>
+        <p class="body" data-t="ag_s1">Debussy carries templates, such as <code>card-handler</code>. From a terminal, you pull one: Debussy copies it into <code>agents/</code> under a new id, with <code>template = "card-handler"</code>, and leaves it uncommitted. The file is then yours, and later template changes do not touch it, and <code>diff</code> shows the gap. A second pull of <code>card-handler</code> is refused, and <code>debussy agent create --name</code> makes an empty agent.</p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="ag-pull"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance agents pull --template card-handler</code>
 <span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance agents diff --template card-handler</code></pre>
           <button class="cmd__copy" type="button" data-copy="ag-pull"><span data-t="copy">Copy</span></button>
         </div>
-        <p class="body" data-t="ag_s2"><code>debussy init</code> plugs Debussy’s default library, a git repository of templates, skills and personas, and pulls your instance’s steward from it (<code>--no-library</code> skips it). <code>debussy library source add</code> plugs another. A pull from it (<code>--source</code>) shows the whole file, asks you to confirm, and writes no <code>template</code> line, which <code>diff</code> needs.</p>
+        <p class="body" data-t="ag_s2"><code>debussy init</code> plugs Debussy’s default library, a git repository of templates, skills and personas, and pulls your instance’s steward from it (<code>--no-library</code> skips it). In the console, <b>Library</b> lists the agents a source offers under <b>Agents</b>, and <b>Plug in a source</b> adds another source. A screen shows the whole file, then <b>Pull the agent</b>. That pull writes no <code>template</code> line, which <code>diff</code> needs.</p>
         <p class="note" data-t="ag_s3">Debussy’s templates and its own messages to sessions are in French. Your agents’ files can be in your language.</p>
-        <p class="body" data-t="ag_s4">An agent’s name, face and personality come from a <b>persona</b> in <code>personas/</code>, which <code>cast.toml</code> assigns (<code>debussy agent edit --persona</code>). The persona is read at each launch, so a change reaches a card under way.</p>
+        <p class="body" data-t="ag_s4">An agent’s name, face and personality come from a <b>persona</b> in <code>personas/</code>, which <code>cast.toml</code> assigns: on the agent’s page, <b>Cast a persona on it</b> or <b>Change persona</b>. The persona is read at each launch, so a change reaches a card under way.</p>
       </section>
 
       <section class="concept" id="change" aria-labelledby="change-h">
         <h2 id="change-h" data-t="ag_h4">Change an agent</h2>
-        <p class="body" data-t="ag_c1">Edit the file, or choose <b>Edit the instructions</b> on the agent’s page. The next assignment reads the file on disk. To check each agent file now:</p>
+        <p class="body" data-t="ag_c1">Edit the file, or choose <b>Edit the instructions</b> on the agent’s page. The next assignment reads the file on disk. To check each agent file now, from a terminal:</p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="ag-reload"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance reload</code></pre>
           <button class="cmd__copy" type="button" data-copy="ag-reload"><span data-t="copy">Copy</span></button>
@@ -102,11 +102,7 @@ id = <span class="s">"change"</span>
 
       <section class="concept" id="learn" aria-labelledby="learn-h">
         <h2 id="learn-h" data-t="ag_h6">Ask it to learn</h2>
-        <p class="body" data-t="ag_l1">An agent learns only when you ask. Once <i>Paginate /events</i> is done, choose <b>Learn from its missions</b> on its page, or:</p>
-        <div class="cmd">
-          <pre translate="no" tabindex="0" id="ag-learn"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent learn --id k7m2qx --among last --last 5</code></pre>
-          <button class="cmd__copy" type="button" data-copy="ag-learn"><span data-t="copy">Copy</span></button>
-        </div>
+        <p class="body" data-t="ag_l1">An agent learns only when you ask. Once <i>Paginate /events</i> is done, choose <b>Learn from its missions</b> on its page, pick <b>The missions to read again</b> and <b>How many</b> (1 to 100), then <b>Open</b>.</p>
         <p class="body" data-t="ag_l2">The request opens a card on the self board, the board of the instance itself, whose file says <code>self = true</code>. Without one it is refused, and <code>debussy init</code> makes none. Its brief lists your chosen missions and their costs. One learning card per agent at a time.</p>
         <p class="body" data-t="ag_l3">On Debussy’s example self board, its handler proposes a diff of <code>agents/&lt;id&gt;.toml</code> at a decision you answer, then a pull request you merge or not. Debussy opens none itself.</p>
         <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="ag_l4">A learning card runs agents: it spends your quota.</span></p>
@@ -115,13 +111,8 @@ id = <span class="s">"change"</span>
       <section class="concept" id="costs" aria-labelledby="costs-h">
         <h2 id="costs-h" data-t="ag_h7">Missions and costs</h2>
         <p class="body" data-t="ag_k1">The agent’s page, under <b>Agents</b>, shows its <b>Missions</b>, <b>Versions</b>, <b>Documents</b> and <b>Costs</b>. Missions are costed by version, so <i>Paginate /events</i> counts for the version it was born of.</p>
-        <div class="cmd">
-          <pre translate="no" tabindex="0" id="ag-costs"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent show --id k7m2qx</code>
-<span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent costs --id k7m2qx --version 2</code></pre>
-          <button class="cmd__copy" type="button" data-copy="ag-costs"><span data-t="copy">Copy</span></button>
-        </div>
         <span class="sr-only" role="status" id="copy-status"></span>
-        <p class="note" data-t="ag_k2">Every session runs on the account the instance’s code agent is logged into (<code>debussy account show</code>) and spends its quota.</p>
+        <p class="note" data-t="ag_k2">Every session runs on the account the instance’s code agent is logged into (the <b>Account</b> page shows it) and spends its quota.</p>
       </section>
 
       {{PAGER}}
