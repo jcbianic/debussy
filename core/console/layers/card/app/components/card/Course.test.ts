@@ -34,7 +34,8 @@ test("523:C2 a stage says its name and duration on its first line, its sub-state
   const { find } = await mount(Course, PROPS({ course }));
   const build = find("[data-test=card-stage-build]")!;
   assert.equal(text(build.querySelector(".card-stage__first")), "Construction 7 h 05");
-  assert.equal(text(build.querySelector(".card-stage__second")), "passée · impl. ×2");
+  assert.match(text(build.querySelector(".card-stage__second")), /^passée · impl\. ×2/);
+  assert.equal(text(build.querySelector(".card-stage__again")), "impl. ×2");
   assert.equal(text(build.querySelector(".sr-only")), "impl. visitée 2 fois", "said in words for a reader");
   assert.equal(build.querySelector(".card-stage__again")!.getAttribute("aria-hidden"), "true");
   assert.equal(text(find("[data-test=card-stage-validation] .card-stage__second")), "en cours · Atterrissage");
