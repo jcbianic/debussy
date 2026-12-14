@@ -159,7 +159,7 @@ champ nouveau ni vue qui change de forme.
   est vrai, la règle même qui ouvre `{ decision = … }` ; (3) aucune demande (`Facts.demands`, requise ou souhaitée, pour n'importe quel
   état) ne la nomme. Après « Go » elle disparaît ; après « Réviser » elle reste ; après « Corriger » à la validation elle reste épargnée ;
   si ce qu'elle juge est redéposé après le Go, `green` tombe et elle revient.
-- **L'ordre de la frise est à la console**, pas au domaine : les pièces `answer` sous un titre « Interactif » juste avant leur décision,
+- *(Remplacée par D4 quater, carte 523.)* **L'ordre de la frise est à la console**, pas au domaine : les pièces `answer` sous un titre « Interactif » juste avant leur décision,
   donc en tête de l'étape qui précède ; les pièces libres de cette étape (le plan, l'architecture) se dessinent sous la décision, après
   la pièce qu'elle juge ; l'étape de résultat et sa décision unique ne font qu'un seul bloc (la ligne d'étape porte l'état de la
   décision, puis la pièce jugée, Diff, Métriques, les pièces de l'étape, le groupe à répondre ; avec plusieurs décisions, les losanges
@@ -168,6 +168,22 @@ champ nouveau ni vue qui change de forme.
 Écartés : un champ `group` (le mot désigne déjà la catégorie du board, et il redirait `role` + `result`) ; un drapeau « masqué » (la pièce
 épargnée sort de la forme, aucun lecteur n'a de filtre à ajouter) ; la règle dans Card (une seconde définition du vert, sans fraîcheur) ;
 détourner `interactive`.
+
+**D4 quater (amendement, carte 523). La console dessine le parcours en rail, et ses pièces dans une barre.** Remplace la puce
+« L'ordre de la frise est à la console » de D4 ter. L'ordre reste à la console, et le domaine ne change pas (D4 bis et D4 ter tiennent),
+mais il n'y a plus de frise.
+
+- **Le rail** ne porte que les étapes et les décisions, le même en focus et hors focus (ADR 0104, amendement de la carte 523). Le losange
+  d'une décision se dessine avant l'étape qu'elle ouvre, ou après la ligne de son étape quand il en fait partie (l'étape de résultat).
+  Plus de titre « Interactif », de bloc de résultat ni de pied « Observabilité ».
+- **Les pièces d'une décision appartiennent à l'étape dessinée au-dessus de son losange** (la première étape s'il n'y en a aucune
+  au-dessus) ; les pièces d'une étape y restent. Cette règle remplace les quatre cas de placement de la frise. Le cadrage et son
+  questionnaire passent ainsi sous « Cadrage », et non plus sous l'étape que la décision ouvre.
+- **La barre des artefacts**, en tête du contenu, montre les pièces déposées de l'étape choisie dans le rail, puis, hors de toute
+  étape, les vues de la carte : Diff, Métriques, Contrat, Échange, Journal, Chronologie. La page d'un artefact garde sa barre groupée
+  par étape, selon la même règle.
+
+`cardCourseRail` (`layers/card/app/utils/cardCourse.ts`) porte ces deux règles, et ses tests de `cardCourse.test.ts` les tiennent.
 
 ## Options écartées
 

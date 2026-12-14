@@ -4,7 +4,7 @@
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
 couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
 deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée ; D1 amendé par la carte 459 (2026-12-11) : `AppPage` gagne `focus`, le mode
-d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture ; D1 amendé par la carte 523 (2026-12-14), qui remplace l'amendement de la carte 522 : en focus, la carte garde son parcours, le même qu'hors focus. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
 (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
@@ -106,7 +106,7 @@ changer.
 
 - **`focus` met la page en focus dès le premier rendu**, celui du serveur compris : son rail passe en gouttière pour elle seule, sans
   que la coque le retienne, et sa racine porte `data-focus`. La page tire de ce seul attribut, en CSS, ce que son contenu fait en focus
-  (la carte y masque son parcours). Faux, la page garde son rail. Sans rail, `focus` est ignoré : il n'y a rien à replier.
+  (la carte y masquait son parcours, jusqu'à la carte 523). Faux, la page garde son rail. Sans rail, `focus` est ignoré : il n'y a rien à replier.
 - **Le geste du Directeur l'emporte jusqu'à ce que le besoin change.** La gouttière déplie le rail ; `f`, là où une page le donne,
   bascule le focus. Ce dépliage tient tant que `focus` garde sa valeur, et tombe quand elle change ou que la page change. C'est la
   règle de `needs` : quand le besoin change, le pli suit la mesure ; pour `focus`, la mesure est sa valeur.
@@ -130,7 +130,9 @@ Trois voies sont écartées :
 « Réservée au cœur » ne vaut pas pour la prop : une prop d'un composant épinglé fait partie de sa signature, donc les extensions la
 reçoivent.
 
-*Amendement de la carte 522 (2026-12-14) : en focus, la carte garde son parcours en colonne quand la place le permet.* La coque et sa part épinglée ne changent pas ; `data-focus` reste la seule prise. La carte en tire deux états, en CSS et nulle part ailleurs : à côté d'une vue tenue à une mesure de lecture (Formaté, note, questionnaire), le parcours reste en colonne tant que la carte (le conteneur `card-dash`) a la place de sa colonne, de l'écart et de la plus large de ces mesures ; sinon il passe dans « Parcours ▾ ». Le popover ne survit pas à son bouton : il se ferme quand le bouton cesse d'être dessiné (le focus qui tombe ou la place qui revient), ce qui retire du script de la carte sa dernière lecture de `data-focus`.
+*Amendement de la carte 522 (2026-12-14), remplacé par celui de la carte 523 : en focus, la carte garde son parcours en colonne quand la place le permet.* La coque et sa part épinglée ne changent pas ; `data-focus` reste la seule prise. La carte en tire deux états, en CSS et nulle part ailleurs : à côté d'une vue tenue à une mesure de lecture (Formaté, note, questionnaire), le parcours reste en colonne tant que la carte (le conteneur `card-dash`) a la place de sa colonne, de l'écart et de la plus large de ces mesures ; sinon il passe dans « Parcours ▾ ». Le popover ne survit pas à son bouton : il se ferme quand le bouton cesse d'être dessiné (le focus qui tombe ou la place qui revient), ce qui retire du script de la carte sa dernière lecture de `data-focus`.
+
+*Amendement de la carte 523 (2026-12-14) : en focus, la carte garde son parcours, le même qu'hors focus.* La coque et sa part épinglée ne changent pas ; `data-focus` reste la seule prise. Le parcours de la carte n'en dépend plus : c'est un rail de 220 px à gauche, qui ne porte que « À toi », les étapes et les décisions, dessiné de la même façon dans les deux modes. Les pièces et les outils passent dans la barre des artefacts, au-dessus du panneau dans les deux modes. Il n'y a donc plus ni « Parcours ▾ », ni popover, ni conteneur `card-dash` : l'amendement de la carte 522 tombe, et avec lui la parenthèse de 459. Ce que la carte tire encore de `data-focus` ne touche plus au parcours : le bout de la barre (« Revue », « Déplier ») et la mesure de lecture des vues tenues. Pourquoi : un seul dessin du parcours au lieu de deux, si bien que l'ouverture d'une pièce, qui met la carte en focus, ne change plus la page de modèle. Le prix, accepté par le Directeur (direction E), est de 220 px de contenu en moins en focus. Le test `523:C1 css: the rail's column is at most 240 px, and no rule in focus changes the split's columns` (`Dashboard.test.ts`) le tient.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
@@ -191,8 +193,8 @@ Cette couture a quatre adaptateurs, ce qui la justifie (*Frugal*).
 
 *Second exemple, la carte.* Ses onglets et ses bandeaux deviennent des régions :
 - `CardTalkRegion`, posée sur la conversation ;
-- `CardDiffRegion`, et `CardDiffTallyRegion`, sa ligne dans la frise. Toutes deux lisent `card-diff-<n>` et le vu `card-diff-seen`
-  (carte 332) ;
+- `CardDiffRegion`, et `CardDiffTallyRegion`, son décompte dans l'onglet Diff de la barre des artefacts (carte 523). Toutes deux lisent
+  `card-diff-<n>` et le vu `card-diff-seen` (carte 332) ;
 - `CardVerdictRegion` ;
 - `CardFeedbackRegion`, que dessinent la page de la carte et celles des artefacts (deux usagers) ;
 - `CardTimelineRegion`, la chronologie et le coût ;
