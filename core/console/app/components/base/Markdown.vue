@@ -10,6 +10,7 @@
 // modes, unit by unit too: the compact uses (a bubble, a run's result, a question) leave it off and keep their size.
 const props = withDefaults(defineProps<{ text: string; under?: number; outlined?: boolean; page?: boolean }>(), { under: 2, outlined: false, page: false });
 const route = useRoute();
+const root = useTemplateRef<HTMLElement>("root");
 const slots = useSlots();
 const blocks = computed(() => parseMarkdown(props.text));
 const units = computed(() => (slots.unit ? markdownUnits(blocks.value) : []));
@@ -27,6 +28,7 @@ function reach() {
   if (!heading || typeof ResizeObserver === "undefined") return;
   settling = new ResizeObserver(() => heading.scrollIntoView({ block: "start", behavior: "instant" }));
   settling.observe(document.documentElement);
+  if (root.value) settling.observe(root.value);   // a page whose text scrolls inside it (the document never does) moves the heading with no change of the document's size
   setTimeout(() => settling?.disconnect(), 500);
 }
 onBeforeUnmount(() => settling?.disconnect());
@@ -35,7 +37,7 @@ watch([() => route.hash, blocks], reach, { flush: "post" });
 </script>
 
 <template>
-  <div :class="[slots.unit ? 'md-units' : 'md', { 'md--page': page }]">
+  <div ref="root" :class="[slots.unit ? 'md-units' : 'md', { 'md--page': page }]">
     <template v-if="slots.unit">
       <template v-for="u in units" :key="u.from"><slot name="unit" :from="u.from" :to="u.to" :unit="u" :under="under" /></template>
     </template>

@@ -60,11 +60,11 @@ const routineChosen = ref("");
 const routinesWanted = ref(false);
 const browser = ref(false);
 onMounted(() => { browser.value = true; });
-watch([() => boardRoutineAsked(route.query), browser], ([asked]) => {
+watch([() => boardRoutineAsked(route.query), browser], async ([asked]) => {
   if (asked === null || !browser.value) return;
   routineChosen.value = asked;
+  await router.replace({ query: { ...route.query, rail: undefined, routine: undefined } });   // the address first: a navigation closes the rail's popover, which the section must not meet
   routinesWanted.value = true;
-  router.replace({ query: { ...route.query, rail: undefined, routine: undefined } });
 }, { immediate: true });
 watch([routinesWanted, () => !!data.value, () => !!data.value?.board.routines.length], async ([wanted, read, drawn]) => {
   if (!wanted || !read) return;
