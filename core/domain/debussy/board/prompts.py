@@ -24,6 +24,7 @@ from debussy.board.model import (
     criteria,
 )
 from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType, Demanded, State
+from debussy.kernel.caller import is_director
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text` (le titre, une ligne),"
@@ -211,7 +212,7 @@ def _entered(d: Definition, s: State) -> str:
         if isinstance(c, Demanded) and n.demandable:
             demand = " ; à la demande : " + ", ".join(f"« {x} »" for x in n.demandable)
             continue
-        asked.append(d.cards.describe(c) + (" (verdict du Directeur)" if n.hand == "director" else ""))
+        asked.append(d.cards.describe(c) + (" (verdict du Directeur)" if is_director(n.hand) else ""))
     return (f" ; il faut {' et '.join(asked)}" if asked else "") + demand
 
 
