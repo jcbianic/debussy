@@ -1275,7 +1275,7 @@ def artifact(
             raise invalid("ARTIFACT", "--show lit ce qui est déposé : sans --file, --url, --title, --commit ni --path")
         if not type:
             raise invalid("ARTIFACT", "--show : donnez --type")
-        output(wiring.debussy().cards.deposited(_needed(id), type, version), as_json, deposited_text)
+        output(wiring.debussy().cards.deposits.deposited(_needed(id), type, version), as_json, deposited_text)
         return
     if version:
         raise invalid("ARTIFACT", "--version choisit la version que --show lit : donnez --show")

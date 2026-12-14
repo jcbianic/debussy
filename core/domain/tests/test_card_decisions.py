@@ -272,10 +272,10 @@ def test_an_artifact_is_kept_in_the_media_and_written_in_the_journal(auto, tmp_p
     c = new(auto)
     a = deposit(auto, c, "demo", tmp_path, "capture écran.png", body="png")
     assert (a.type, a.label, a.name, a.actor) == ("demo", "La démo", "capture écran.png", "id-0001")
-    kept = auto.cards.artifact(c, str(a.id))
+    kept = auto.cards.deposits.artifact(c, str(a.id))
     assert kept.name == "capture écran.png" and kept.path.startswith(str(auto.media / "1")) and Path(kept.path).read_text() == "png"
     (tmp_path / "capture écran.png").unlink()  # the file deposited is a copy: the session's folder may go
-    assert Path(auto.cards.artifact(c, str(a.id)).path).read_text() == "png"
+    assert Path(auto.cards.deposits.artifact(c, str(a.id)).path).read_text() == "png"
     d = auto.cards.get(c)
     assert [(x.type, x.name) for x in d.artifacts] == [("demo", "capture écran.png")]
     assert [(e.kind, e.text, e.actor) for e in d.journal][-1] == ("artifact", "capture écran.png", "id-0001")
@@ -322,13 +322,13 @@ def test_a_file_that_cannot_be_kept_is_refused(auto, tmp_path):
 def test_an_artifacts_file_is_found_by_its_line(auto, tmp_path):
     c = new(auto)
     a = deposit(auto, c, "demo", tmp_path)
-    assert kind_of(lambda: auto.cards.artifact(c, "1")) == (Kind.NOT_FOUND, "ARTIFACT")  # the line that created it
-    assert kind_of(lambda: auto.cards.artifact(c, "x")) == (Kind.NOT_FOUND, "ARTIFACT")
-    assert kind_of(lambda: auto.cards.artifact(c, "99")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: auto.cards.deposits.artifact(c, "1")) == (Kind.NOT_FOUND, "ARTIFACT")  # the line that created it
+    assert kind_of(lambda: auto.cards.deposits.artifact(c, "x")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: auto.cards.deposits.artifact(c, "99")) == (Kind.NOT_FOUND, "ARTIFACT")
     for f in (auto.media / "1").rglob("*"):
         if f.is_file():
             f.unlink()
-    assert kind_of(lambda: auto.cards.artifact(c, str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: auto.cards.deposits.artifact(c, str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
 def test_an_artifacts_label_is_its_type_once_the_board_no_longer_declares_it(auto, tmp_path):

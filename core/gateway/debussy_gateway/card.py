@@ -421,7 +421,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:
-        f = bricks().cards.artifact(id, n)
+        f = bricks().cards.deposits.artifact(id, n)
         return FileResponse(
             f.path, filename=f.name, content_disposition_type="inline", headers=PROTOTYPE if FORMS[f.form].frame else ISOLATED
         )
@@ -432,7 +432,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.get("/{id}/artifacts/{n}/source", response_model=ArtifactSource)
     def card_artifact_source(id: str, n: str) -> ArtifactSource:
-        return bricks().cards.source(id, n)
+        return bricks().cards.deposits.source(id, n)
 
     @r.get("/{id}/links", response_model=CardLinks)
     def card_links(id: str, fresh: bool = Query(False)) -> CardLinks:

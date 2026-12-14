@@ -108,8 +108,8 @@ def test_the_journal_says_what_left_and_who_did_it_and_the_views_say_pruned_not_
     assert line.actor == "director" and "2" in line.text
     shelf = next(t for g in world.cards.get(done).groups for t in g.types if t.type == "framing")
     assert [[d.pruned for d in v.deposits] for v in shelf.versions] == [[True], [True], [False]]
-    assert kind_of(lambda: world.cards.artifact(done, str(world.ids["a.md"]))) == (Kind.NOT_FOUND, "ARTIFACT")
-    assert world.cards.artifact(done, str(world.ids["c.md"])).name == "c.md"
+    assert kind_of(lambda: world.cards.deposits.artifact(done, str(world.ids["a.md"]))) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert world.cards.deposits.artifact(done, str(world.ids["c.md"])).name == "c.md"
 
 
 def test_a_link_is_never_touched(world, done):

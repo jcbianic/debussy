@@ -86,7 +86,7 @@ def test_a_walkthrough_whose_anchors_fall_in_the_diff_is_deposited_at_the_commit
     assert [len(s.anchors) for s in a.steps] == [1, 1, 1]
     [held] = [x for x in w.cards.get(c).artifacts if x.type == "walkthrough"]
     assert w.head().startswith(held.commit) and len(held.commit) >= 7
-    assert [f.text for f in w.cards.deposited(c, "walkthrough").files] == [text]
+    assert [f.text for f in w.cards.deposits.deposited(c, "walkthrough").files] == [text]
 
 
 @pytest.mark.proves("457:C2")
@@ -187,4 +187,4 @@ def test_the_text_shown_is_the_file_deposited_preamble_included(walked):
     w, c = walked
     text = "Ce que dit la visite.\n\n" + tour("a.py:2")
     w.put(text)
-    assert [f.text for f in w.cards.deposited(c, "walkthrough").files] == [text]
+    assert [f.text for f in w.cards.deposits.deposited(c, "walkthrough").files] == [text]

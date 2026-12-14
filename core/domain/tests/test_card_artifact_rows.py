@@ -165,7 +165,7 @@ def test_a_deposits_line_keeps_its_type_alone_and_the_card_reads_the_rest_from_i
     [shown] = auto.cards.get("1").artifacts[:1]
     assert ([x.id for x in shown.questions], shown.name) == (["mobile"], "q.toml")
     assert [x.id for x in auto.cards.links("1").links] == [pr.id]
-    assert auto.cards.artifact("1", str(q.id)).name == "q.toml"
+    assert auto.cards.deposits.artifact("1", str(q.id)).name == "q.toml"
 
 
 def test_pruning_marks_the_rows_whose_files_go_with_the_place_of_its_line(world, tmp_path):

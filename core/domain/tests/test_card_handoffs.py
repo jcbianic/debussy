@@ -1,5 +1,5 @@
-"""The handoff of a card (`Cards.handoffs`): the number of the last version of its handoff type that a green decision closed, and a
-version read back by its number (`Cards.deposited(..., version=N)`), so a brief can cite what was handed over and not what came after."""
+"""The handoff of a card (`Cards.deposits.handoffs`): the number of the last version of its handoff type that a green decision closed, and a
+version read back by its number (`Cards.deposits.deposited(..., version=N)`), so a brief can cite what was handed over and not what came after."""
 
 from pathlib import Path
 
@@ -38,35 +38,35 @@ def test_the_handoff_is_the_last_version_a_green_decision_closed(design, tmp_pat
     put(design, tmp_path, "v2")
     decide(design, "ok")
     put(design, tmp_path, "v3, still waiting")
-    [h] = design.cards.handoffs([1])
+    [h] = design.cards.deposits.handoffs([1])
     assert (h.card, h.type, h.label, h.version) == (1, "remise", "La remise", 2)
 
 
 def test_a_handoff_not_yet_decided_green_is_version_zero(design, tmp_path):
     put(design, tmp_path, "v1")
     decide(design, "redo")
-    assert design.cards.handoffs([1])[0].version == 0
+    assert design.cards.deposits.handoffs([1])[0].version == 0
 
 
 def test_a_card_whose_type_declares_no_handoff_is_absent(world):
     world.define("plain", '[board]\nname = "P"\n\n[[types]]\nid = "work"\nhandler = "h"\n\n[[states]]\nid = "framing"\n')
     world.cards.create(NewCard(title="x", board="plain"))
-    assert world.cards.handoffs([1, 99]) == []
+    assert world.cards.deposits.handoffs([1, 99]) == []
 
 
 def test_an_earlier_version_is_read_after_a_later_one_is_deposited(design, tmp_path):
     put(design, tmp_path, "v1")
     decide(design, "ok")
     put(design, tmp_path, "v2")
-    assert design.cards.deposited("1", "remise", version=1).files[0].text == "v1"
-    assert design.cards.deposited("1", "remise").files[0].text == "v2"
+    assert design.cards.deposits.deposited("1", "remise", version=1).files[0].text == "v1"
+    assert design.cards.deposits.deposited("1", "remise").files[0].text == "v2"
     with pytest.raises(DomainError) as e:
-        design.cards.deposited("1", "remise", version=9)
+        design.cards.deposits.deposited("1", "remise", version=9)
     assert e.value.kind == Kind.NOT_FOUND
 
 
 def test_a_negative_version_is_invalid_not_counted_from_the_end(design, tmp_path):
     put(design, tmp_path, "v1")
     with pytest.raises(DomainError) as e:
-        design.cards.deposited("1", "remise", version=-1)
+        design.cards.deposits.deposited("1", "remise", version=-1)
     assert e.value.kind == Kind.INVALID

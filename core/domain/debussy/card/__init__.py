@@ -49,10 +49,10 @@ another brick, an extension):
     cards.write("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.write("12", Review(comments=[ReviewComment(path="a.py", line=3, text="Pourquoi ?")]), caller)   # comments on lines of the diff, told in one message
     cards.write("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
-    cards.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
-    cards.deposited("12", "plan", 3)               # … or the version 3 of it, which a brief cites
-    cards.handoffs([12, 14])                       # of each card whose type declares a handoff: the last version a green decision closed (0: none)
-    cards.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
+    cards.deposits.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
+    cards.deposits.deposited("12", "plan", 3)               # … or the version 3 of it, which a brief cites
+    cards.deposits.handoffs([12, 14])                       # of each card whose type declares a handoff: the last version a green decision closed (0: none)
+    cards.deposits.artifact("12", "7"); cards.tell("12", "Où en es-tu ?", caller)    # an artifact's file; a message to its handler
     cards.write("12", Write(kind="question", text="…"), caller)    # a line of a kind its type declares, told to its handler
     cards.diff("12")                               # the files its branch changed, each with its numbered rows (none without a branch)
     cards.clone("self")                            # the shape of the clone of a board's repository (`repository=` its id; the default one else): its trunk and its branches, at work (a worktree) or at rest, read from its refs, never fetched (card 254)
@@ -99,6 +99,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
     routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is
     addressed (`handler`, `address`, `repositories_brief`).
 `merges.py`: the merge of a card's pull requests (`Merges`, what `Cards.merges` is; card 471): which pull request, which recipe, who, what blocks it, the two lines `merge` of the journal.
+`deposits.py`: what a card's deposits are read back as (`Deposits`, what `Cards.deposits` is; card 515): an artifact's file, its text and its revision, a version of a type as it was deposited, the handoff a green decision closed.
 `servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
     declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
     each one serves), the process being the module Chantier's.

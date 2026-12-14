@@ -1,4 +1,4 @@
-"""A text of a card compared with the version before it (card 415): `Cards.source(...).revision`, what the console's « Changements » view
+"""A text of a card compared with the version before it (card 415): `Cards.deposits.source(...).revision`, what the console's « Changements » view
 reads. Through `Cards`, on an in-memory ledger."""
 
 import pytest
@@ -48,7 +48,7 @@ def put(card, text, name="notes.md"):
 
 
 def revision(card, n):
-    return card.cards.source("1", str(n)).revision
+    return card.cards.deposits.source("1", str(n)).revision
 
 
 @pytest.mark.proves("415:C2")
@@ -58,7 +58,7 @@ def test_the_second_version_is_compared_with_the_first(card):
     r = revision(card, n2)
     assert (r.against, r.added, r.removed) == (1, 2, 1)
     assert [(x.kind, x.new, x.text) for x in r.rows if x.kind != "ctx"] == [("del", None, "deux"), ("add", 2, "DEUX"), ("add", 4, "quatre")]
-    assert card.cards.source("1", str(n2)).lines == ["un", "DEUX", "trois", "quatre"]
+    assert card.cards.deposits.source("1", str(n2)).lines == ["un", "DEUX", "trois", "quatre"]
 
 
 @pytest.mark.proves("415:C1")
@@ -103,5 +103,5 @@ def test_a_first_version_that_is_not_utf8_gives_nothing(card):
 def test_a_text_too_long_to_compare_is_served_with_its_lines_alone(card):
     put(card, "a\n" * 6000)
     n2 = put(card, "b\n" * 6000)
-    assert len(card.cards.source("1", str(n2)).lines) == 6000
+    assert len(card.cards.deposits.source("1", str(n2)).lines) == 6000
     assert revision(card, n2) is None

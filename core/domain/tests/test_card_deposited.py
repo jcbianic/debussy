@@ -1,4 +1,4 @@
-"""What a card's deposit of any form holds, read back as it was deposited (`Cards.deposited`, behind `card artifact --show`): the text of
+"""What a card's deposit of any form holds, read back as it was deposited (`Cards.deposits.deposited`, behind `card artifact --show`): the text of
 each file, a link's address, where a capture is kept; the last version of a type; nothing deposited, or a file gone, is not found."""
 
 import threading
@@ -58,7 +58,7 @@ def put(w, type, tmp_path, name, body="x"):
 def test_the_last_version_of_a_type_is_read_back_as_it_was_deposited(auto, tmp_path):
     put(auto, "plan", tmp_path, "plan.md", "un plan\n")
     put(auto, "plan", tmp_path, "plan.md", "un plan, revu\n")
-    got = auto.cards.deposited("1", "plan")
+    got = auto.cards.deposits.deposited("1", "plan")
     assert (got.card, got.type, got.label, got.form, got.version) == (1, "plan", "Le plan", "file", 2)
     assert [(f.name, f.text, f.path, f.url) for f in got.files] == [("plan.md", "un plan, revu\n", "", "")]
 
@@ -67,28 +67,28 @@ def test_a_version_of_several_files_is_read_file_by_file(auto, tmp_path):
     for n in ("a.md", "b.md"):
         (tmp_path / n).write_text(f"dans {n}")
     auto.cards.deposit("1", "notes", [tmp_path / "a.md", tmp_path / "b.md"], HANDLER)
-    assert [(f.name, f.text) for f in auto.cards.deposited("1", "notes").files] == [("a.md", "dans a.md"), ("b.md", "dans b.md")]
+    assert [(f.name, f.text) for f in auto.cards.deposits.deposited("1", "notes").files] == [("a.md", "dans a.md"), ("b.md", "dans b.md")]
 
 
 def test_a_link_is_its_address_and_a_capture_is_the_path_of_its_file(auto, tmp_path):
     auto.cards.deposit("1", "pr", url="https://github.com/acme/p/pull/3", title="La PR 3")
-    [link] = auto.cards.deposited("1", "pr").files
+    [link] = auto.cards.deposits.deposited("1", "pr").files
     assert (link.name, link.url, link.text, link.path) == ("La PR 3", "https://github.com/acme/p/pull/3", "", "")
     (tmp_path / "plan.toml").write_text(
         "commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n"
     )
     (tmp_path / "a.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     auto.cards.deposit("1", "screens", [tmp_path / "plan.toml", tmp_path / "a.png"], HANDLER)
-    [shot] = auto.cards.deposited("1", "screens").files
+    [shot] = auto.cards.deposits.deposited("1", "screens").files
     assert (shot.name, shot.text, Path(shot.path).read_bytes()) == ("a.png", "", b"\x89PNG\r\n\x1a\n")
 
 
 def test_nothing_deposited_or_a_file_gone_is_not_found(auto, tmp_path):
-    assert kind_of(lambda: auto.cards.deposited("1", "notes")) == (Kind.NOT_FOUND, "ARTIFACT")
-    assert kind_of(lambda: auto.cards.deposited("1", "nope")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: auto.cards.deposits.deposited("1", "notes")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: auto.cards.deposits.deposited("1", "nope")) == (Kind.NOT_FOUND, "ARTIFACT")
     a = put(auto, "notes", tmp_path, "n.md")
-    Path(auto.cards.artifact("1", str(a.id)).path).unlink()
-    assert kind_of(lambda: auto.cards.deposited("1", "notes")) == (Kind.NOT_FOUND, "ARTIFACT")
+    Path(auto.cards.deposits.artifact("1", str(a.id)).path).unlink()
+    assert kind_of(lambda: auto.cards.deposits.deposited("1", "notes")) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
 def test_the_files_are_read_with_the_lock_released(auto, tmp_path, monkeypatch):
@@ -108,5 +108,5 @@ def test_the_files_are_read_with_the_lock_released(auto, tmp_path, monkeypatch):
         return real(self, *args, **kw)
 
     monkeypatch.setattr(Path, "read_text", reading)
-    auto.cards.deposited("1", "notes")
+    auto.cards.deposits.deposited("1", "notes")
     assert free == [True]

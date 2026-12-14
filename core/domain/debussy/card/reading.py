@@ -894,6 +894,16 @@ class Reading:
         ]
         return d.served(links)
 
+    def form(self, c: CardEntry, artifact: str) -> str:
+        """The form of an artifact's type on the card's board; for a type it does not declare (a free deposit, or a type removed), the form
+        its deposits say (`journal.undeclared_form`)."""
+        try:
+            return self._cycle_for(c.board).cards.artifact(Facts(type=c.type), artifact).form if c.board else "file"
+        except DomainError:
+            with self._lock:
+                held = self.held(c.id)
+            return j.undeclared_form(a for a in held.values() if a.deposit.type == artifact)
+
     def held(self, card: int) -> dict[int, Artifact]:
         """What a card's deposits hold: their rows in the module Artefact's table, by place (ADR 0060). The lock held."""
         return self._artifacts.of(f"card:{card}")
