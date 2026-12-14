@@ -8,9 +8,10 @@ const artifact = (id: string, index: number, more = {}) => ({ id, label: id.toUp
 const type = (id: string, more = {}) => ({ id, label: id.toUpperCase(), birth: "", handler: null, states: ["idea", "build"], artifacts: [], decisions: [], journal: [], ...more });
 const LONG = "Un artefact qui dit ce qu'il contient. ".repeat(4);
 // The served order is not the file's: `shots` is declared first (index 0) and served last, so a place read by position would be wrong.
+const g = (by: string, state: string, label: string, more = {}) => ({ by, state, label, decision: "", decision_label: "", ...more });
 const FEATURE = type("feature", {
   label: "Fonctionnalité",
-  artifacts: [artifact("spec", 1, { label: "Spécification", group: "Cadrage", description: LONG }), artifact("plan", 2, { group: "Cadrage", description: "Court." }), artifact("demo", 3, { form: "server", recipe: "console", optional: true, interactive: "optional" }), artifact("shots", 0, { form: "captures", axes: { device: ["desktop", "phone"] }, interactive: "always" })],
+  artifacts: [artifact("spec", 1, { label: "Spécification", group: "Cadrage", description: LONG, gates: [g("deposit", "idea", "Idée"), g("verdict", "build", "Réalisation", { decision: "cadrage", decision_label: "Verdict de cadrage" })] }), artifact("plan", 2, { group: "Cadrage", description: "Court." }), artifact("demo", 3, { gates: [g("demand", "build", "Réalisation")], form: "server", recipe: "console", optional: true, interactive: "optional" }), artifact("shots", 0, { form: "captures", axes: { device: ["desktop", "phone"] }, interactive: "always" })],
 });
 const BUG = type("bug", { states: ["idea"] });
 const board = { states: [{ id: "idea", label: "Idée" }, { id: "build", label: "Réalisation" }], types: [FEATURE, BUG] };
@@ -79,4 +80,20 @@ test("533:C9 the marks of the form: interactive only when it is not `never`", as
   assert.match(text(marks("shots", "axes")!), /1 axe/);
   assert.match(text(marks("demo", "optional")!), /facultatif/);
   assert.match(text(marks("demo", "recipe")!), /console/);
+});
+
+test("533:C3 the requirement column: the marks in the path's order, a tone for Requis and the decision only, Sans exigence when nothing asks", async () => {
+  const { find, findAll } = await mounted();
+  const marks = (id: string) => findAll(`[data-test=board-artifact-feature-${id}] .board-marks .board-tag`);
+  assert.deepEqual(marks("spec").map(text), ["Requis · Idée", "Verdict de cadrage · Réalisation"]);
+  assert.deepEqual(marks("spec").map((m) => m.getAttribute("data-tone")), ["ok", "warn"]);
+  assert.deepEqual(marks("demo").map(text), ["Facultatif", "Demandable · Réalisation"]);
+  assert.deepEqual(marks("demo").map((m) => m.getAttribute("data-tone")), [null, null]);
+  assert.deepEqual(marks("plan").map(text), ["Sans exigence"]);
+  assert.equal(find("[data-test=board-artifact-feature-plan] .board-tag[data-mark=none]")!.getAttribute("data-tone"), null);
+});
+
+test("533:C4 the legend is on the page, not behind a hover, and defines Facultatif and Sans exigence", async () => {
+  const { find } = await mounted();
+  assert.match(text(find("[data-test=board-artifacts-legend]")!), /Facultatif : peut ne pas être déposé.*Sans exigence : rien ne l'exige ni ne le demande/);
 });

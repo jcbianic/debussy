@@ -422,6 +422,8 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-t small { display: block; color: var(--sk-ink3); font-size: 11.5px; }
 .board-t td > div > small:not(:first-child) { margin-top: 1px; }
 .board-t td > div > code, .board-t td > div > span[data-key="states.demandable"] { display: block; }   /* a condition and what may be asked for are two lines, not run together */
+.board-marks { display: flex; flex-wrap: wrap; gap: 4px; }   /* the marks of a requirement wrap, one under another when the cell is narrow */
+.board-marks > .board-tag { margin-left: 0; }
 .board-t td > div > code + span { margin-top: 2px; }
 .board-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .board-mute { color: var(--sk-ink3); }

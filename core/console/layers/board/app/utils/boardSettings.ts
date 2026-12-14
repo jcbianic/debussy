@@ -90,6 +90,8 @@ const F = {
   stewards: tk("board.settings.facts.stewards"),
   drain: tk("board.settings.facts.drain"),
   artifacts: tk("board.settings.facts.artifacts"),
+  required: tk("board.settings.facts.required"),
+  demandable: tk("board.settings.facts.demandable"),
   decisions: tk("board.settings.facts.decisions"),
   journal: tk("board.settings.facts.journal"),
   first: tk("board.settings.facts.first"),
@@ -169,6 +171,8 @@ const when = (n: number, key: MessageKey) => n > 0 && said(key, n);
 function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts" | "faces"> {
   const { board } = detail;
   const counted = (n: number, key: MessageKey) => ({ value: n, unit: unit(key, n) });
+  // The distinct artifact ids that some gate asks by `by` (the core serves the gates), all types together.
+  const asked = (by: string) => new Set(board.types.flatMap((t) => t.artifacts.filter((a) => a.gates.some((g) => g.by === by)).map((a) => a.id))).size;
   switch (id) {
     case "board": return { figure: board.is_self ? { value: "self", unit: unit(U.self) } : { value: NOTHING }, facts: some(said(F.identity), when(recruits.length, F.recruits)) };
     case "repositories": return { figure: counted(board.repositories.length, U.repositories), facts: some(when(board.repositories.filter((r) => r.default).length, F.defaultRepository), when(detail.clones.filter((c) => !c.present).length, F.clonesAbsent)) };
@@ -177,7 +181,7 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "columns": return { figure: counted(board.columns.length, U.columns), facts: some(when(board.columns.filter((c) => c.drain).length, F.drain)) };
     case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
     // The tile counts the artifacts by id (an id shared by two types is one artifact), while `count` counts the tables of the file, as every family does.
-    case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: [] };
+    case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: some(when(asked("deposit"), F.required), when(asked("demand"), F.demandable)) };
     case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: NOTHING }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
     case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: NOTHING }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
     case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: NOTHING }, facts: [] };

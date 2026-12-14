@@ -188,7 +188,7 @@ test("the types' facts count their decisions and their journal kinds, and no lon
 });
 
 // The artifacts' tile: its status counts the tables of the file (every family's meaning), its figure the distinct ids.
-const two = [{ artifacts: [{ id: "spec" }, { id: "pr" }], decisions: [], journal: [] }, { artifacts: [{ id: "pr" }], decisions: [], journal: [] }];
+const two = [{ artifacts: [{ id: "spec", gates: [] }, { id: "pr", gates: [] }], decisions: [], journal: [] }, { artifacts: [{ id: "pr", gates: [] }], decisions: [], journal: [] }];
 const PLACED = { "types[0]": 3, "types[0].artifacts[0]": 5, "types[0].artifacts[1]": 9, "types[1]": 14, "types[1].artifacts[0]": 16 };
 
 test("533:C9 an artifact's place belongs to the family Artefacts, its entries are the tables of every type, and the figure counts the distinct ids", () => {
@@ -285,4 +285,10 @@ test("534:C1 the posts' tile: the figure of holders, their faces in the recruits
   assert.deepEqual(posts.facts.map((f) => [f.icon, f.n]), [["i-lucide-crown", 1], ["i-lucide-flag", 2], ["i-lucide-eye", 1], ["i-lucide-wrench", 2]]);
   const noWatch = fam(boardSettings({ ...d, board: { ...d.board, watch: null } }, {}, who as never, []), "posts");
   assert.ok(!noWatch.facts.some((f) => f.icon === "i-lucide-eye"));
+});
+
+test("533:C1 the tile's facts count the distinct artifacts a deposit asks (required) and those a demand does (demandable), all types together", () => {
+  const a = (id: string, ...by: string[]) => ({ id, gates: by.map((b) => ({ by: b })) });
+  const types = [{ artifacts: [a("spec", "deposit"), a("proto", "demand"), a("pr", "deposit", "verdict")], decisions: [], journal: [] }, { artifacts: [a("pr", "deposit"), a("demo", "demand", "verdict"), a("q")], decisions: [], journal: [] }];
+  assert.deepEqual(says(fam(boardSettings(detail({}, { types }), PLACED, [], []), "artifacts")), [["required", 2], ["demandable", 2]]);
 });
