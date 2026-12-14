@@ -232,6 +232,13 @@ def test_shelves_follow_the_declared_types_by_category_an_optional_one_from_its_
     assert [t for t, _ in shelves([held(5, "extra")], {}, declared)["framing"]] == ["plan", "extra"]
 
 
+def test_536_shelves_an_optional_type_is_shelved_with_no_version_once_a_demand_names_it():
+    declared = [ArtifactType("plan", "Plan", group="framing"), ArtifactType("extra", "Extra", group="framing", optional=True)]
+    assert [t for t, _ in shelves([], {}, declared)["framing"]] == ["plan"]
+    assert shelves([], {}, declared, named=["extra"])["framing"] == [("plan", []), ("extra", [])]
+    assert [t for t, _ in shelves([], {}, declared, named=["gone"])["framing"]] == ["plan"]  # a name no type declares shelves nothing
+
+
 @pytest.mark.parametrize(
     ("name", "limit", "said"), [("a.mmd", MERMAID_MAX, "Mermaid"), ("a.svg", SVG_MAX, "SVG"), ("A.SVG", SVG_MAX, "SVG")]
 )

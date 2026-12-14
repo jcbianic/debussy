@@ -1140,7 +1140,8 @@ def groups(
     declared = {t.id: t for t in words.types}
     placed = {e.id: e for e in found if e.id is not None}
     out: list[ArtifactGroup] = []
-    for g, shelved in shelves(held.values(), seals(found, words), words.types).items():
+    named = {t for e in found if e.kind == "demand" for t in (*e.data.get("required", "").split(), *e.data.get("optional", "").split())}
+    for g, shelved in shelves(held.values(), seals(found, words), words.types, named).items():
         types: list[ArtifactsOfType] = []
         for t, held_versions in shelved:
             a = declared.get(t)

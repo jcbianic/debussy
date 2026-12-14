@@ -224,6 +224,12 @@ def test_a_revision_keeps_the_piece_and_a_new_framing_after_the_go_brings_it_bac
     assert answers(cycle, Facts(type="work", deposits={"framing": 3}, decisions={"framing": ("go", 2)})) == ["prototype", "questions"]
 
 
+def test_536_spare_keeps_a_piece_to_answer_that_a_wish_names():
+    cycle = debussy_like()
+    taken = {"framing": ("go", 2)}
+    assert answers(cycle, Facts(type="work", deposits={"framing": 1}, decisions=taken, wishes={"prototype": 3})) == ["prototype"]
+
+
 def test_a_deposited_piece_is_not_spared():
     cycle = debussy_like()
     taken = {"framing": ("go", 2)}
