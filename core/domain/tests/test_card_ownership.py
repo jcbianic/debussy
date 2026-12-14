@@ -27,6 +27,7 @@ from debussy.card import (
     RoutineRun,
     Split,
     SubCard,
+    Walk,
     Write,
 )
 from debussy.card.model import own_card
@@ -165,10 +166,11 @@ LINES = {
     "comment batch": Comments(comments=[Comment(artifact=1, text="Vu"), Comment(artifact=1, mark="conform")]),
     "review": ReviewComment(path="a.py", line=1, text="Vu"),
     "review batch": Review(comments=[ReviewComment(path="a.py", line=1, text="Vu")]),
+    "walk": Walk(artifact=1, step=1),
 }
 
 # The Director's alone: refused to every session before its card is asked, its own's included
-DIRECTORS = {"set aside", "set back at work", "decide", "demand"}
+DIRECTORS = {"set aside", "set back at work", "decide", "demand", "walk"}
 
 
 def changing(change):

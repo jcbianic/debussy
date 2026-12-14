@@ -175,6 +175,7 @@ class StepView(View):
     attention: str = ""
     anchors: list[AnchorView] = []
     contexts: list[StepContextView] = []
+    print: str = ""  # what identifies it from one deposit to the next (`Step.print`): the key of its validation
 
 
 class ProposalView(View):
@@ -281,6 +282,7 @@ class ArtifactView(View):
                 StepView(
                     title=t.title,
                     line=t.line,
+                    print=t.print,
                     why=t.why,
                     attention=t.attention,
                     anchors=[AnchorView(path=x.path, side=x.side, line=x.line, end=x.end) for x in t.anchors],

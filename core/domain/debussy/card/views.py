@@ -468,6 +468,15 @@ class Progress(BaseModel, Writes["JournalLine"]):
     text: str
 
 
+class Walk(BaseModel, Writes["Written"]):
+    """The Director validates (`on`) or reopens a step of a walkthrough the card holds: its deposit (`artifact`) and the place of the
+    step in it (`step`, from 1). A line of the core's kind `walk`, told to no one."""
+
+    artifact: int
+    step: int
+    on: bool = True
+
+
 class Frame(BaseModel):
     """The size of a prototype's frame when a zone was drawn on it (card 460): whole CSS pixels, 1 to 10 000, the box the proportions of
     the zone are those of. Written beside the zone as `frame: "960x480"` (`text`)."""
@@ -1262,6 +1271,7 @@ class CardDetail(View):
     )
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
+    walked: list[str] = []  # the prints of the walkthrough steps the Director validated (`Step.print`): the last line `walk` of each says so
 
 
 class DiffRow(View):

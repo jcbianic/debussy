@@ -195,7 +195,9 @@ class Context:
 @dataclass(frozen=True)
 class Step:
     """A step of a walkthrough: its `title`, the line (from 1) of its heading, its `why` (markdown), the `attention` it draws (empty:
-    none), the `anchors` that designate its diff (one at least when written) and the `contexts` it quotes."""
+    none), the `anchors` that designate its diff (one at least when written) and the `contexts` it quotes. Its `print` is what
+    identifies it from one deposit to the next: the step as `content` keeps it, without its place (`line`). A field of a step or of
+    an anchor added later is omitted from `_step` when empty, so that the print of a step that does not use it never moves."""
 
     title: str
     line: int
@@ -203,6 +205,10 @@ class Step:
     attention: str = ""
     anchors: tuple[Anchor, ...] = ()
     contexts: tuple[Context, ...] = ()
+
+    @property
+    def print(self) -> str:
+        return _digest({k: v for k, v in _step(self).items() if k != "line"})
 
 
 @dataclass(frozen=True)
@@ -435,17 +441,7 @@ def content(d: Deposit) -> str:
     if d.preamble:
         found["preamble"] = d.preamble
     if d.steps:
-        found["steps"] = [
-            {
-                "title": t.title,
-                "line": t.line,
-                "why": t.why,
-                "attention": t.attention,
-                "anchors": [{"path": a.path, "side": a.side, "line": a.line, "end": a.end, "text": a.text} for a in t.anchors],
-                "contexts": [{"lang": c.lang, "path": c.path, "line": c.line, "end": c.end, "body": c.body} for c in t.contexts],
-            }
-            for t in d.steps
-        ]
+        found["steps"] = [_step(t) for t in d.steps]
     if d.tickets:
         found["tickets"] = [
             {"id": t.id, "criteria": list(t.criteria), "bricks": list(t.bricks), "edges": list(t.edges), "interfaces": list(t.interfaces)}
@@ -460,6 +456,18 @@ def content(d: Deposit) -> str:
         s = d.shot
         found["shot"] = {"key": s.key, "description": s.description, "side": s.side, "config": s.config, "expect": s.expect, "ref": s.ref}
     return json.dumps(found, ensure_ascii=False)
+
+
+def _step(t: Step) -> dict[str, Any]:
+    """A step as the table keeps it, and as its print is taken."""
+    return {
+        "title": t.title,
+        "line": t.line,
+        "why": t.why,
+        "attention": t.attention,
+        "anchors": [{"path": a.path, "side": a.side, "line": a.line, "end": a.end, "text": a.text} for a in t.anchors],
+        "contexts": [{"lang": c.lang, "path": c.path, "line": c.line, "end": c.end, "body": c.body} for c in t.contexts],
+    }
 
 
 def held(type: str, file: str, url: str, token: str, interactive: bool, text: str, commit: str, commit_at: str) -> Deposit:

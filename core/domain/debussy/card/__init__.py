@@ -47,6 +47,7 @@ another brick, an extension):
     cards.write("12", Decide(decision="validation", option="fix", seen=41), caller)   # in the journal, told to its handler; STALE if a line changed its gate after 41
     cards.deposits.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.write("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
+    cards.write("12", Walk(artifact=8, step=2), director)   # the Director validates the step 2 of a walkthrough the card holds (`on=False`: reopens), a line `walk`, told to no one
     cards.write("12", Review(comments=[ReviewComment(path="a.py", line=3, text="Pourquoi ?")]), caller)   # comments on lines of the diff, told in one message
     cards.write("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
     cards.deposits.deposited("12", "plan")                  # the last version of a type as it was deposited: its files' text, a link's address
@@ -213,6 +214,7 @@ from debussy.card.views import (
     Review,
     ReviewComment,
     Reviewed,
+    Walk,
     ServersView,
     ServerView,
     SessionHome,
@@ -374,6 +376,7 @@ __all__ = [
     "Released",
     "Requested",
     "Review",
+    "Walk",
     "ReviewComment",
     "Reviewed",
     "RoutineRun",

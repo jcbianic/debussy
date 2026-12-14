@@ -46,6 +46,10 @@ test("a staged line says its text as the core wrote it, and its icon is the hand
   assert.equal(journalLineIcon({ kind: "staged" }), "i-lucide-handshake");   // a timeline row has no role
 });
 
+test("527:C4 a walk line says its text as the core wrote it", () => {
+  assert.equal(journalLineText({ owner: "card:1", kind: "walk", text: "étape 2 « Passer gh en async » validée" }, FR_TONGUE), "étape 2 « Passer gh en async » validée");
+});
+
 test("a merge line says its text as the core wrote it (« PR #18 fusionnée (code 0) »), and its icon is the merge's", () => {
   assert.equal(journalLineText({ owner: "card:1", kind: "merge", text: "PR #18 fusionnée (code 0)" }, FR_TONGUE), "PR #18 fusionnée (code 0)");
   assert.equal(journalLineIcon({ kind: "merge" }), "i-lucide-git-merge");

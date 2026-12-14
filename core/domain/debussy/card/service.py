@@ -183,6 +183,7 @@ from debussy.card.views import (
     Released,
     Requested,
     Review,
+    Walk,
     Reviewed,
     SessionHome,
     Split,
@@ -372,6 +373,7 @@ class Cards:
             Decide: (self._sources_of, self._decided),  # read first, as a send of comments: the sources of the files commented at a line
             Ask: (None, self._demanded),
             Progress: (None, self._progressed),
+            Walk: (None, self._walked),
             Branch: (None, self._branched),
             Comments: (self._sources_of, self._commented),
             Review: (self._diff_of, self._reviewed),  # read first: the diff of the card's branch, and each comment's place in it
@@ -1280,6 +1282,19 @@ class Cards:
         e = pen.put(Entry(d.owner(c.id), self._clock(), caller, "progress", line.text, state=c.state))
         return _Penned(lambda told, why: self._line(c, e, caller))
 
+    def _walked(self, c: CardEntry, line: Walk, caller: Caller, pen: _Pen, _: None) -> _Penned:
+        """The Director validates or reopens a step of a walkthrough the card holds: a line `walk` under the step's print, told to no
+        one. Refused, `WALK`, when the deposit is not a walkthrough of the card or the step is not in it."""
+        _, held = self._reading.journal(c.id)
+        steps = held[line.artifact].deposit.steps if line.artifact in held else ()
+        if not 1 <= line.step <= len(steps):
+            raise invalid("WALK", f"la carte {c.id} ne porte pas l'étape {line.step} du dépôt {line.artifact}")
+        step = steps[line.step - 1]
+        text = f"étape {line.step} « {step.title} » {'validée' if line.on else 'rouverte'}"
+        data = {"artifact": str(line.artifact), "step": str(line.step), "print": step.print, "on": "1" if line.on else "0"}
+        e = pen.put(Entry(d.owner(c.id), self._clock(), caller, "walk", text, data=data, state=c.state))
+        return _Penned(lambda told, why: Written(entry=self._line(c, e, caller)))
+
     def _measured(self, c: CardEntry, line: ln.Measure, caller: Caller, pen: _Pen, _: None) -> _Penned:
         """The card's tree measured: one line `measured` of its journal (ADR 0072), compared with the final measures of its board's
         cards that ended in success, read in the transaction that writes it. Told to no one."""
@@ -1704,6 +1719,7 @@ class Cards:
             targets=[GapView.of(g, labels.get(g.state, g.state) if g.state else "") for g in figures],
             seen=max((e.id for e in journal if e.id is not None), default=0),
             gate=j.gate(journal),
+            walked=j.walked(journal),
         )
 
     def _split_members(self, c: CardEntry) -> tuple[CardEntry, builtins.list[CardEntry]] | None:

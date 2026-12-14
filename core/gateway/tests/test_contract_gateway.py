@@ -84,6 +84,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("POST", "/cards/{id}/answers", {"artifact": 1, "question": "tri"}, 404, {"code": "QUESTIONNAIRE"}),
     ("POST", "/cards/{id}/comments", {"artifact": 1, "text": "Alors ?"}, 404, {"code": "CAPTURE"}),
     ("POST", "/cards/{id}/review", {"path": "a.py", "line": 1, "text": "Alors ?"}, 422, {"code": "DIFF_FILE"}),
+    ("POST", "/cards/{id}/walk", {"artifact": 1, "step": 1}, 422, {"code": "WALK"}),
     ("GET", "/cards/{id}/artifacts/{n}", None, 404, {"code": "ARTIFACT"}),
     ("GET", "/cards/{id}/files/{name}", None, 404, {"code": "FILE"}),
     ("GET", "/cards/{id}/artifacts/{n}/source", None, 404, {"code": "ARTIFACT"}),

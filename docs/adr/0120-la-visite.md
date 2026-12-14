@@ -52,3 +52,9 @@ reste lisible).
 **D6. La « PR avare » relève de l'instance.** Le pourquoi dans la visite, un commentaire de code ne dit que ce que le code ne dit pas, la
 description de PR renvoie à la visite : c'est dans la recette du type et le gabarit du développeur de l'instance, pas dans le cœur. C'est un
 contrat avec les agents de chaque instance, donc difficile à défaire.
+
+**D7. La validation d'une étape s'écrit au journal de la carte.** Une ligne `walk` de la vie de la carte (ni gate, ni trace, ni intervention,
+elle ne réveille personne), sous l'empreinte qu'Artefact calcule pour l'étape (`Step.print` : l'étape gardée, sans sa place, ses champs
+vides omis). La dernière ligne d'une empreinte dit si elle est validée ; une étape validée dont une ancre est périmée ne l'est plus à
+l'écran. Seul le Directeur valide, depuis la console ; pas de CLI. Un redépôt identique garde la validation, un texte changé la fait
+tomber. L'agent lit la ligne, pas la péremption : celle-ci demande la diff.

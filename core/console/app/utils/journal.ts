@@ -91,6 +91,7 @@ export function journalLineText(l: Said, tongue: Tongue): string {
   if (l.kind === "state") return t("shell.journal.line.state", { state: l.state_label || text });
   if (l.kind === "type") return t("shell.journal.line.type", { text });
   if (l.kind === "staged") return l.text;   // the core's own line (« annoncée à Lander, relève 3 »)
+  if (l.kind === "walk") return l.text;   // the core's own line (« étape 2 « … » validée »)
   if (l.kind === "merge") return l.text;   // the core's own line (« PR #18 fusionnée (code 0) »)
   if (l.kind === "watch") return l.text;   // the core's own line (« signalée à task-x-1, essai 2/2 »), as the CLI says it
   if (l.kind === "closing") return t("shell.journal.line.closing", { text });

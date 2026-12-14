@@ -18,7 +18,7 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
     STEPS_MAX, WALKTHROUGH_MAX     # a walkthrough's bounds, which its grammar tells whoever writes one
     dag_states(history, replies)   # a dag's boxes, each in its state (dashed, blocked, ready, done, reopened): one rule for the page, the file and the recap
     Step                           # a step of a walkthrough (a type its declarant marks `walkthrough`): a why, anchors that designate the diff, contexts; the deposit
-                                   # reads its text with the grammar of `model.walkthrough` (its preamble too, kept and shown by `ArtifactView.preamble`) (refused `WALKTHROUGH` with its line) and `ArtifactView.steps` shows them
+                                   # (`Step.print` identifies a step from a deposit to the next: its content without its place) reads its text with the grammar of `model.walkthrough` (its preamble too, kept and shown by `ArtifactView.preamble`) (refused `WALKTHROUGH` with its line) and `ArtifactView.steps` shows them
     undeclared(address)            # the form of a type no declarant gives: a link when deposited by an address, else a file
     FORMS                          # each form and what it allows (`Form`: its recipe use, how it is deposited, text, shots, frame, boxes...): rules ask it, never a form's name
     revised(before, after, against)  # a text compared line by line with the version before it

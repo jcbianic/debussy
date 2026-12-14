@@ -178,6 +178,7 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "comment": "says",
     "staged": "hands",
     "branch": "edits",
+    "walk": "keeps",  # never `judges`: that sets a verdict's pill and the episode's type
 }
 TRACES = ("artifact", "progress")  # the kinds of line that are traces: a deposit, a word on where the card is
 
@@ -190,6 +191,12 @@ GATE = ("decision", "state", "artifact", "demand", "reply")  # the core's kinds 
 
 
 FREE = "free:"  # the prefix of a free deposit's type (card 340, ADR 0021): a word no declared type can carry, `WORD` forbids the colon
+
+
+def walked(lines: Iterable[Entry]) -> list[str]:
+    """The prints of the steps validated: for each print, its last line `walk` says whether it is (`on` is "1"), in the order they were first walked."""
+    last = {e.data["print"]: e.data.get("on") == "1" for e in lines if e.kind == "walk" and "print" in e.data}
+    return [p for p, on in last.items() if on]
 
 
 def is_free(type: str) -> bool:

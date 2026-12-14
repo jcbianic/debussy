@@ -223,3 +223,17 @@ def test_the_view_shows_the_preamble(artifacts):
 
     a = deposit(artifacts, TOUR, "visite.md", FULL)[0]
     assert ArtifactView.of(a, "La visite", {}, {}, []).preamble == "Un préambule, gardé."
+
+
+def test_a_step_print_is_its_content_without_its_place_and_changes_with_its_text():
+    a, b = walkthrough(FULL)[1]
+    moved = replace(a, line=a.line + 40)
+    assert a.print == moved.print and a.print != b.print
+    assert a.print != replace(a, why=a.why + " !").print
+    assert a.print != replace(a, anchors=a.anchors[:1]).print
+    assert len(a.print) == 16
+
+
+def test_a_step_print_is_pinned():
+    """The print of a validated step is kept in a card's journal: if this changes, every validation falls."""
+    assert walkthrough(FULL)[1][0].print == "25eb42c8924c2319"
