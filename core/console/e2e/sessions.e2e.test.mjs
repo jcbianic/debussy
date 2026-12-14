@@ -6899,9 +6899,15 @@ test("476:C1 C2 C6 C8 a board's clone is the fourth tab of its page: a click ope
   for (const width of [1024, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const compact = page.locator("[data-test=board-tab-compact]");
-    await page.evaluate(() => document.querySelector(".page").setAttribute("data-compact", ""));   // the header turns compact once the page has scrolled past its start (AppPage; the clone's page is too short to scroll): the state is set, what it carries is read
-    await compact.waitFor();
-    assert.ok(await compact.getByText("Clone", { exact: true }).isVisible(), `${width} px`);
+    // The header turns compact once the page has scrolled past its start (AppPage; the clone's page is too short to scroll): the state is set, what it carries is read.
+    // The page may draw again after the resize (the clone read lands, the route settles) and take the state with it: it is set again until the tab shows, not once.
+    let shown = false;
+    for (let i = 0; i < 50 && !shown; i++) {
+      await page.evaluate(() => document.querySelector(".page")?.setAttribute("data-compact", ""));
+      shown = await compact.getByText("Clone", { exact: true }).isVisible();
+      if (!shown) await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(shown, `${width} px: the compact header reads « ${await compact.innerText().catch(() => "(absent)")} »`);
   }
   await page.setViewportSize({ width: 1200, height: 800 });
   page.off("console", listen);
