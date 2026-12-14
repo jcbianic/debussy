@@ -396,6 +396,23 @@ test("the console's assets travel compressed as the browser accepts, and are kep
   }
 });
 
+test("the catalogue a browser reads is kept for a year: its address changes with its content", EACH, async () => {
+  const context = await browser.newContext();
+  const visit = await context.newPage();
+  const [catalogue] = await Promise.all([
+    visit.waitForResponse((r) => /^\/_i18n\/\w+\/\w+\/messages\.json$/.test(new URL(r.url()).pathname)),
+    visit.goto(`${BASE}/`),   // drawn in the browser: it asks for its catalogue
+  ]);
+  assert.match(catalogue.headers()["cache-control"], /\bmax-age=31536000\b/);
+  await context.close();
+  // At the address of another build, the catalogue is not kept there: the browser is sent to this build's.
+  const own = new URL(catalogue.url()).pathname;
+  const other = await fetch(`${BASE}${own.replace(/^\/_i18n\/\w+\//, "/_i18n/deadbeef/")}`, { headers: { cookie }, redirect: "manual" });
+  assert.equal(other.status, 307);
+  assert.equal(other.headers.get("location"), own);
+  assert.match(other.headers.get("cache-control"), /\bno-store\b/);
+});
+
 test("a page fetches no page it only links to, until the pointer comes to the link", EACH, async () => {
   assert.doesNotMatch(await (await fetch(`${BASE}/agents`, { headers: { cookie } })).text(), /rel="prefetch"/, "the first bytes prefetch nothing");
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

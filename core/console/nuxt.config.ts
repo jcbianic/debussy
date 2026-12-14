@@ -40,7 +40,8 @@ export default defineNuxtConfig({
     detectBrowserLanguage: false,
     defaultLocale: "fr",
     locales: [{ code: "fr", language: "fr", name: "Français", file: "fr.json" }, { code: "en", language: "en", name: "English", file: "en.json" }],
-    experimental: { typedOptionsAndMessages: "default" },
+    // A catalogue's address carries the hash of every layer's catalogues: a browser keeps it a year instead of asking it again every 10 s.
+    experimental: { typedOptionsAndMessages: "default", httpCacheDuration: 31536000 },
   },
   css: ["~/assets/css/main.css"],
   // Dark for whoever has chosen nothing (color-mode remembers a choice, « Auto » included, in localStorage, and keeps it).
