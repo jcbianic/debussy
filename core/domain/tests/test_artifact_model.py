@@ -11,9 +11,11 @@ from debussy.artifact import (
     Artifact,
     ArtifactType,
     ArtifactView,
+    FORMS,
     applicable,
     link_kind,
     shelves,
+    undeclared,
     version_of,
     versions,
 )
@@ -366,3 +368,24 @@ def test_a_video_is_bounded_to_the_byte(name):
 def test_a_file_that_is_no_video_has_no_video_limit():
     video("a.png", 60_000_000)
     video("webm", 60_000_000)  # a name with no extension
+
+
+@pytest.mark.proves("518:C4")
+def test_a_form_says_what_it_allows_and_a_recipe_use_is_written_once():
+    uses = {name: f.recipe for name, f in FORMS.items()}
+    assert uses == {
+        "file": "produces",
+        "questionnaire": "",
+        "link": "merges",
+        "captures": "produces",
+        "prototype": "",
+        "dag": "",
+        "server": "serves",
+    }
+    assert [n for n, f in FORMS.items() if f.deposit == "address"] == ["link"]
+    assert [n for n, f in FORMS.items() if f.deposit == "commit"] == ["server"]
+    assert [n for n, f in FORMS.items() if f.shots] == ["captures"]
+    assert [n for n, f in FORMS.items() if f.text] == ["file"]
+    assert [n for n, f in FORMS.items() if not f.commented] == ["questionnaire"]
+    assert undeclared(True) == "link"
+    assert undeclared(False) == "file"

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from debussy.artifact import FORMS
 from debussy.card.views import ArtifactsOfType
 from debussy.kernel.caller import is_director
 
@@ -25,7 +26,7 @@ def droppable(shelves: Sequence[ArtifactsOfType]) -> Plan:
     dropped: list[int] = []
     kept: list[int] = []
     for shelf in shelves:
-        if shelf.form == "link":
+        if FORMS[shelf.form].deposit == "address":
             continue
         for version in shelf.versions[:-1]:
             for d in version.deposits:

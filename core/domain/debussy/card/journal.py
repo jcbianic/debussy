@@ -64,6 +64,7 @@ from debussy.artifact import (
     applicable,
     proofs,
     shelves,
+    undeclared,
     video_named,
 )
 from debussy.card import boxes
@@ -203,14 +204,14 @@ def free_type(type: str, link: bool) -> ArtifactTypeView | None:
         return None
     if not WORD.fullmatch(type[len(FREE) :]):
         raise invalid("ARTIFACT", f"{type!r} : après « {FREE} », un mot (minuscules, chiffres, - et _, 40 caractères au plus)")
-    return ArtifactTypeView(id=type, label=type, form="link" if link else "file", optional=True)
+    return ArtifactTypeView(id=type, label=type, form=undeclared(link), optional=True)
 
 
 def undeclared_form(held: Iterable[Artifact]) -> str:
     """The form of a type the board does not declare, read on what was deposited under it: a link when its last deposit has an address
     and no file, else a file."""
     last = max(held, key=lambda a: a.place, default=None)
-    return "link" if last and last.deposit.url and not last.deposit.file else "file"
+    return undeclared(bool(last and last.deposit.url and not last.deposit.file))
 
 
 def changes_gate(line: Entry) -> bool:

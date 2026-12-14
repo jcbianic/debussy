@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from typing import Any
 
-from debussy.artifact import Artifact
+from debussy.artifact import FORMS, Artifact
 from debussy.card import branches as bs
 from debussy.card import model as d
 from debussy.card.model import CardEntry
@@ -104,7 +104,7 @@ class Merges:
     def _type(self, c: CardEntry, type: str) -> ArtifactTypeView:
         """The artifact type of a deposit, which must be a link that cites a recipe (`RECIPE`)."""
         a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
-        if a is None or a.form != "link" or not a.run:
+        if a is None or FORMS[a.form].recipe != "merges" or not a.run:
             label = a.label if a else type
             raise refused("RECIPE", f'« {label} » ne cite aucune recette de fusion : le board déclare un lien avec recipe = "<id>"')
         return a

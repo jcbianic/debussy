@@ -26,7 +26,6 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.text import TITLE_MAX, checked_title
 
-FORMS = ("file", "questionnaire", "link", "captures", "prototype", "dag", "server")  # an artifact type's `form`
 INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
 AXES_MAX = 4  # the most axes a captures artifact declares
 AXIS_VALUES_MAX = 12  # the most values an axis has
@@ -36,6 +35,39 @@ PROOFS = (
     "capture",
     "structure",
 )  # what a criterion of a contract may promise, in canonical order; review is not promised, it contests
+
+
+@dataclass(frozen=True)
+class Form:
+    """What a form allows (518): what a rule outside this module asks of it, never its name (`test_no_form_is_named_outside_artifact`)."""
+
+    recipe: str = ""  # the use of the recipe it may cite: "produces" (it takes what the recipe writes), "serves" (the Director launches it), "merges" (the Director runs it on the address deposited); "": none
+    deposit: str = "files"  # how it is deposited: "files", "address" (an https address, no file), "commit" (ready at a commit, no file)
+    text: bool = (
+        False  # a text read line by line: commented line by line, the one form a contract, a plan, a review or a walkthrough is declared on
+    )
+    shots: bool = False  # screenshots along axes, at the commit they were taken at: the one form with axes; its files are given by path
+    frame: bool = False  # one page played in an isolated frame: commented on a zone of the frame
+    boxes: bool = False  # boxes answered one by one: deposited again, it is checked against the version before (reopen, dropped)
+    commented: bool = True  # its whole takes a comment (a questionnaire is answered, never commented)
+    handed: bool = False  # a version of it may be what its owner hands on (handoff)
+    interactives: tuple[str, ...] = INTERACTIVES  # the interactives a type of it may declare, its default first
+
+
+FORMS: Mapping[str, Form] = {  # an artifact type's `form`, by name, and what each allows: the one place a form's rule is written
+    "file": Form(recipe="produces", text=True, handed=True),
+    "questionnaire": Form(commented=False, interactives=("always", "never", "optional")),
+    "link": Form(recipe="merges", deposit="address", handed=True),
+    "captures": Form(recipe="produces", shots=True, handed=True),
+    "prototype": Form(frame=True),
+    "dag": Form(boxes=True, interactives=("always",)),
+    "server": Form(recipe="serves", deposit="commit"),
+}
+
+
+def undeclared(address: bool) -> str:
+    """The form of a type no declarant gives: a link when it is deposited by an address, else a file."""
+    return "link" if address else "file"
 
 
 @dataclass(frozen=True)
