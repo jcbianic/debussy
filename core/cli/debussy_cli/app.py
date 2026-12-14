@@ -29,7 +29,9 @@ For an instance, the command first goes to the Debussy it runs on this machine: 
 
 from __future__ import annotations
 
+import atexit
 import copy
+import gc
 import importlib
 import sys
 from typing import Any, NamedTuple
@@ -204,6 +206,12 @@ def whoami() -> None:
 
 
 def main() -> None:
+    """The `debussy` executable. At its exit the heap is frozen rather than collected: the interpreter's finalization would otherwise run
+    full collections over every object the imports built (the domain's classes, their validators, the click trees), a fifth of a short
+    command's time, for memory the process gives back to the system anyway. The atexit handlers still run and the ledger's connections are
+    closed by their finalizers; only an object leaked in a cycle loses its `__del__`. Registered once however often a process calls main()."""
+    atexit.unregister(gc.freeze)
+    atexit.register(gc.freeze)
     relay.handover(sys.argv[1:])
     from debussy_cli import timing  # local: the root stays lazy
 

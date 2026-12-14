@@ -744,7 +744,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_split_cli.py": 88,
     "cli/tests/test_checkout.py": 679,
     "cli/tests/test_cli.py": 1461,
-    "cli/tests/test_cli_root.py": 129,
+    "cli/tests/test_cli_root.py": 141,  # the exit freezes the heap instead of collecting it, once per process
     "cli/tests/test_contract_cli.py": 265,
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 387,
