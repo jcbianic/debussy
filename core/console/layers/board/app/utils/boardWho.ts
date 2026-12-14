@@ -17,6 +17,18 @@ export type FlowBand = { board: { agent: string; posts: ("steward" | "watch")[] 
 
 const asks = (s: WorkflowState) => s.entry.filter((n) => n.kind === "decision");
 
+/** The state whose box carries the gate of `state` (its exit): the nearest forward source of `state` before it on the path of `type` (`""`: the board); itself when none leads to it (the birth state);
+ *  `""` off the path of the type. */
+export function flowHost(flow: BoardFlow, state: string, type: string): string {
+  if (type && !flow.types.find((t) => t.id === type)?.states.includes(state)) return "";
+  const order = flow.states.map((s) => s.id);
+  const from = flow.edges.filter((e) => e.target === state && !e.back && (!type || e.types.includes(type))).map((e) => order.indexOf(e.source));
+  return from.length ? order[Math.max(...from)]! : state;
+}
+
+/** The states whose gate a box carries, in the board's order. */
+export const flowExits = (flow: BoardFlow, host: string, type: string) => flow.states.filter((s) => s.entry.length && flowHost(flow, s.id, type) === host);
+
 /** The verdicts a gate asks, for the card type chosen (`""`: every type, no way chosen, each gate that asks one carries it in full). With a type, a gate that asks
  *  again the verdict of an earlier one on its path says which (`same`, that state's label); one off the path asks none. */
 export function flowVerdicts(flow: BoardFlow, state: string, type: string): FlowVerdict[] {
@@ -24,7 +36,7 @@ export function flowVerdicts(flow: BoardFlow, state: string, type: string): Flow
   const options = (label: string) => asks(at ?? ({ entry: [] } as unknown as WorkflowState)).find((n) => n.label === label)?.options ?? [];
   if (!type) return asks(at ?? ({ entry: [] } as unknown as WorkflowState)).map((n) => ({ label: n.label, same: "", options: n.options }));
   const label = (id: string) => flow.states.find((s) => s.id === id)?.label ?? id;
-  return (flow.types.find((t) => t.id === type)?.verdicts ?? []).filter((v) => v.state === state).map((v) => ({ label: v.label, same: v.same_as ? label(v.same_as) : "", options: options(v.label) }));
+  return (flow.types.find((t) => t.id === type)?.verdicts ?? []).filter((v) => v.state === state).map((v) => ({ label: v.label, same: v.same_as ? label(flowHost(flow, v.same_as, type)) : "", options: options(v.label) }));
 }
 
 /** What a gate takes besides the Director's verdict: a piece per artifact (its form says its icon), one per type the Director may demand, the sub-cards, the tests. */
@@ -51,7 +63,7 @@ export function flowBand(flow: BoardFlow): FlowBand {
     else board.push({ agent, posts: [post] });
   }
   const states: FlowFace[] = [];
-  const gates = flow.states.filter((s) => asks(s).length).length;
+  const gates = flowLit(flow, DIRECTOR)!.size;
   if (gates) states.push({ agent: DIRECTOR, kind: "director", n: gates });
   for (const s of flow.states) {
     for (const p of flowWho(s)) {
@@ -63,11 +75,11 @@ export function flowBand(flow: BoardFlow): FlowBand {
   return { board, states, unplaced: flow.unplaced };
 }
 
-/** The states lit when `who` is: the ones it stands on, the Director's the gates that ask a verdict; null (nobody lit) lights all. */
-export function flowLit(flow: BoardFlow, who: string): Set<string> | null {
+/** The states lit when `who` is: the ones it stands on, the Director's the boxes where he gives a verdict (those that carry a gate asking one); null (nobody lit) lights all. */
+export function flowLit(flow: BoardFlow, who: string, type = ""): Set<string> | null {
   if (!who) return null;
-  const on = (s: WorkflowState) => (who === DIRECTOR ? asks(s).length > 0 : flowWho(s).some((p) => p.agent === who));
-  return new Set(flow.states.filter(on).map((s) => s.id));
+  if (who === DIRECTOR) return new Set(flow.states.filter((s) => flowVerdicts(flow, s.id, type).length).map((s) => flowHost(flow, s.id, type)).filter(Boolean));
+  return new Set(flow.states.filter((s) => flowWho(s).some((p) => p.agent === who)).map((s) => s.id));
 }
 
 /** Who an agent is on the drawing: its name and its image, from the workflow's one table of them; the Director's is the console's. */
