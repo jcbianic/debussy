@@ -1252,6 +1252,8 @@ class CardDetail(View):
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
     split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
+    follows: list[int]  # the cards it follows (card 531), by number
+    followed_by: list[int]  # the cards that follow it, by number
     contract: ContractView | None = None  # what its framing promises (card 308); None: its type declares no contract, or no framing yet
     targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
     signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab

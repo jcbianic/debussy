@@ -2156,3 +2156,19 @@ def test_524_a_batch_takes_an_excerpt_and_its_help_and_error_name_it(world, tmp_
     assert "excerpt, nth" in cli("card", "comment", "--help").output
     batch.write_text("{}")
     assert "excerpt, nth" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
+
+
+def test_follow_off_and_show_say_both_ends(world, cli):
+    world.add_board("self", "draft")
+    for title in ("Sept", "Douze"):
+        cli("card", "create", "--title", title, "--board", "self", "--state", "draft")
+    r = cli("card", "follow", "--id", "2", "--on", "1")
+    assert r.exit_code == 0 and r.output.strip() == "2 follows 1"
+    assert "follows 1" in cli("card", "show", "--id", "2").output
+    assert "followed by 2" in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["followed_by"] == [2]
+    assert json.loads(cli("card", "follow", "--id", "2", "--on", "1", "--json").output)["id"] == 2  # twice: no second line
+    assert cli("card", "follow", "--id", "2", "--on", "2").exit_code == 2  # itself
+    r = cli("card", "follow", "--id", "2", "--on", "1", "--off")
+    assert r.exit_code == 0 and r.output.strip() == "2 no longer follows 1"
+    assert "follows" not in cli("card", "show", "--id", "2").output

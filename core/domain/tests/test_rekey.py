@@ -298,6 +298,7 @@ WITHOUT_ID = {
     "board_routine_off": "board routine since",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate
     "boards": "created_at updated_at requester_kind",
     "card_pause": "since reason held",
+    "card_follow": "told",  # born after the rekey (card 531): a position of the followed card (its state, its stamps), never a board or an agent id
     "card_told": "kind key",
     "board_watch": "board watcher",  # born after the rekey (card 410): it took over `card_watch`, which the rekey emptied; the board is an id already emitted
     "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning pull",  # pull: a pull request's reference `owner/name#42`, born after the rekey, citing no board nor agent (card 442); theme: a short name of the product, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id

@@ -14,7 +14,7 @@ from debussy.card import journal as j
 from debussy.card import model as d
 from debussy.card.board import Board as Boards
 from debussy.card.board import Posting, Rules
-from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, owing, reunited, woken
+from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, followed, owing, reunited, woken
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
@@ -243,7 +243,7 @@ class Pass:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `wakes`,
-        `reunions`, `owings`); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
+        `reunions`, `owings`, and the subscriptions); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
         with self._lock:
@@ -260,6 +260,7 @@ class Pass:
             self.reunions(board, engine("sweep"))
             busy = {*turns.active, *turns.waiting}
             self.owings(board, cycles, [c for id, c in cards.items() if id not in busy], engine("sweep"))
+        self.follows(None, engine("sweep"))  # once, off any board: the followed card may have none (card 531)
         return Released(started=started)
 
     def announce(self, board: str, caller: Caller) -> None:
@@ -312,6 +313,15 @@ class Pass:
             told = self._store.told("children", (c.id for c, _ in found))
             aside = self._store.paused(c.id for c, _ in found)
         self.deliver(reunited(found, told, aside), caller)
+
+    def follows(self, card: int | None, caller: Caller) -> None:
+        """What each follower of `card` (every follower when None) is told of it, once, to its handler: its passage, from where it was last
+        told to where it is (card 531). A message, never a barrier; a follower put aside is told by a later pass, once it resumes; one
+        refused is told by the next passage, from the first state. Idempotent."""
+        with self._lock:
+            pairs = self._store.followers(None if card is None else [card])
+            aside = self._store.paused(f.id for f, _, _ in pairs)
+        self.deliver(followed(pairs, aside), caller)
 
     def owings(self, board: str, cycles: Cycles, resting: Sequence[CardEntry], caller: Caller) -> None:
         """Each card at rest (`resting`: its handler neither works nor waits a place) that owes a piece is told to its handler once per key

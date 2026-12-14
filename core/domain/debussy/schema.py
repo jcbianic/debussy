@@ -222,6 +222,7 @@ MIGRATIONS: tuple[str, ...] = (
     board.SCHEMA_V21,  # 132. board_issue_groups.kind, labels: a group reads pull requests by their labels as well as issues (card 442, T4)
     session.SCHEMA_V27,  # 133. runs.sleep_cut: 1 when the machine's sleep cut the run, kept with its end, 0 for the runs before it (card 466, T1)
     account.SCHEMA_V6,  # 134. account_providers, account_seed: the providers an instance has added, and the mark of a ledger that had served before them (card 463, T3a)
+    card.SCHEMA_V31,  # 135. card_follow: who follows whom, and the position of the followed card at the last message told (card 531)
 )
 
 

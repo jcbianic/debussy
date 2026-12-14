@@ -65,6 +65,7 @@ type EntryKind = Literal[
     "watch",
     "staged",
     "branch",
+    "follow",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -78,6 +79,7 @@ LIFE: tuple[EntryKind, ...] = (
     "resumed",
     "recap",
     "pruned",
+    "follow",
 )  # lines of its life, not of its work: no intervention
 
 
@@ -1003,7 +1005,7 @@ class Proof:
     more told it waits) under its `kind`: `line`, `wake`, `children` (the mother's `state_at` and the states of the gates open that read her
     sub-cards). The task stewards' proofs (`watch`, `target-*`) are Board's (card 410, T3)."""
 
-    kind: Literal["line", "wake", "children", "owed"]
+    kind: Literal["line", "wake", "children", "owed", "follow"]
     key: tuple[str, ...] | None
 
 
@@ -1129,6 +1131,36 @@ def woken(
         if (tell := tellers[c.state]) is not None:
             text = f"La requête {c.id} « {c.title} » t'attend sur le board {board}. Relis-la : `debussy card show --id {c.id}`."
             out.append(Summons(c, text, Proof("wake", (c.state, c.state_at)), wake=tell))
+    return out
+
+
+def position(c: CardEntry) -> tuple[str, str, str]:
+    """Where a followed card stands, as a follower is told of it: its state, when it entered it, when it was archived (empty: it is not)."""
+    return (c.state, c.state_at, c.archived_at or "")
+
+
+def followed(pairs: Iterable[tuple[CardEntry, CardEntry, tuple[str, str, str]]], aside: Iterable[int]) -> list[Summons]:
+    """What each follower is told, once, of the card it follows (card 531): to its handler, the passage from where it was last told (`told`,
+    a position) to where the card is, a fact and a pointer. `pairs`: (follower, followed, told), in the order of (follower, followed); none
+    for a follower archived or put aside (`aside`: told by the pass after its resumption, from the first position to the last) nor for a
+    position told already."""
+    away = set(aside)
+    out: list[Summons] = []
+    for follower, card, told in pairs:
+        now = position(card)
+        if follower.archived_at is not None or follower.id in away or now == told:
+            continue
+        state = card.state or "-"
+        was = told[0] or "-"
+        head = f"La carte {card.id} « {card.title} » "
+        if now[2] != told[2]:
+            what = f"a été archivée, à l'état {state}" if now[2] else f"est sortie des archives, à l'état {state}"
+        elif was == state:
+            what = f"a changé d'état et est revenue à {state}"
+        else:
+            what = f"est passée de {was} à {state}"
+        text = f"{head}{what} : `debussy card show --id {card.id}`."
+        out.append(Summons(follower, text, Proof("follow", (str(card.id), *now))))
     return out
 
 

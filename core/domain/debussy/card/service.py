@@ -574,7 +574,7 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_archived`, `_aside`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_archived`, `_aside`, `_following`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
@@ -587,6 +587,7 @@ class Cards:
             "theme": self._themed,
             "archived": self._archived,
             "aside": self._aside,
+            "following": self._following,
         }
         with self._lock, self._store.transaction():
             made = rule[change.field](self._need(key), change, caller)
@@ -610,14 +611,18 @@ class Cards:
         self._store.set_state(c.id, change.to, at)
 
         def moved(now: CardEntry) -> None:
-            self._pass.announce(now.board, caller)
-            self._pass.wakes(now.board, caller)
-            if now.parent:
-                # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
-                self._pass.reunions(now.board, caller)
-            self._boards.entered_state(now.board, caller)  # then Board's: the stage steward of the state, or the archivist (card 410, T2)
+            if now.board:
+                self._pass.announce(now.board, caller)
+                self._pass.wakes(now.board, caller)
+                if now.parent:
+                    # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
+                    self._pass.reunions(now.board, caller)
+                self._boards.entered_state(
+                    now.board, caller
+                )  # then Board's: the stage steward of the state, or the archivist (card 410, T2)
+            self._pass.follows(now.id, caller)  # then whoever follows the card, on a board or not (card 531)
 
-        return _Made(at, "state", change.to, then=moved if c.board else None)
+        return _Made(at, "state", change.to, then=moved)
 
     def _to_type(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """The card's type becomes one its board declares whose path holds the card's state, any for a card off its type (its board's
@@ -666,15 +671,20 @@ class Cards:
     def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving
         stays, with its reason. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are stopped once
-        the archiving is made, the lock released. Back: in the lists and on its board, at the state it was archived at (a stray if
+        the archiving is made, the lock released; its followers are told of the archiving and of the return (card 531). Back: in the lists and on its board, at the state it was archived at (a stray if
         its board no longer declares it), its state free to change again; a card not archived is left as it is."""
         if change.on == (c.archived_at is not None):
             return None
         at = self._clock()
         self._store.archive(c.id, at if change.on else None, at)
         if not change.on:
-            return _Made(at, "unarchived", change.reason)
-        return _Made(at, "archived", change.reason, then=lambda now: self._worksite.stop(str(now.id), why="archive"))
+            return _Made(at, "unarchived", change.reason, then=lambda now: self._pass.follows(now.id, caller))
+
+        def then(now: CardEntry) -> None:
+            self._worksite.stop(str(now.id), why="archive")
+            self._pass.follows(now.id, caller)  # its followers are told last, once the servers are stopped
+
+        return _Made(at, "archived", change.reason, then=then)
 
     def _aside(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Put aside by the Director (ADR 0059): no run starts for the card and Card tells its handler nothing until it is back (what
@@ -691,6 +701,26 @@ class Cards:
             return _Made(at, "paused", change.reason)
         held = self._store.clear_pause(c.id)
         return _Made(self._clock(), "resumed", then=lambda now: self._tells(now, d.resumed(now, held), caller))
+
+    def _following(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card follows another, or no more (card 531): its handler is told each passage of the one it follows, a message and never a
+        barrier. Its own handler may ask it for its own card, the Director for any (`set`'s guard); a card does not follow itself
+        (INVALID), the followed card exists (NOT_FOUND) and the follower is not archived. Idempotent: a subscription made, or absent, writes
+        no line. The position of the followed card is kept at the subscription: only the passages after it are told."""
+        self._unarchived(c)
+        other = int(change.to)
+        if other == c.id:
+            raise invalid("SELF_FOLLOW", f"carte {c.id} : une carte ne se suit pas elle-même")
+        target = self._store.card(other)
+        if target is None:
+            raise not_found("UNKNOWN", f"pas de carte {other!r}")
+        if change.on:
+            if not self._store.follow(c.id, other, d.position(target)):
+                return None
+        elif not self._store.unfollow(c.id, other):
+            return None
+        text = f"suit la carte {other}" if change.on else f"ne suit plus la carte {other}"
+        return _Made(self._clock(), "follow", text, {"card": str(other), "on": "yes" if change.on else "no"})
 
     def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
         """What follows a change, told to the card's handler; nothing to say, nothing told."""
@@ -1843,6 +1873,8 @@ class Cards:
         below = [s for depth, _, mine in reach.assigned if depth for s in mine]  # in no session's tree
         handler = reach.own.current()  # the agent it owns, of the role its type named at its birth
         cycles = self._cycle_for(c.board) if c.board else None  # read once
+        with self._lock:
+            follows, followed_by = self._store.follows(c.id)
         split = self._split_members(c)
         read = self._reading.activity(c.board, cycles, [c, *(split[1] if split else [])])  # the one reading of activity, the line whole
         doing = read.activity[c.id]
@@ -1863,6 +1895,8 @@ class Cards:
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         groups = j.groups(journal, held, w, names, awaited, working)
         return CardDetail(
+            follows=follows,
+            followed_by=followed_by,
             contract=ct.grid(
                 c.id,
                 held,
