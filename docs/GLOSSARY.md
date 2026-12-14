@@ -986,8 +986,8 @@ What the console shows while it cannot reach its server, and what the Director's
 _Avoid_: Loading screen, splash, loader
 
 **Hub** (of the waiting screen):
-The waiting screen opened from the console (`g l`), each place to go hung on a thing of the lake, the rest on its shore with a way back
-to the page left. On an instance's own scene, or a small window, the places stand in a column. French: *le lac*.
+The waiting screen populated with the console's links: one gesture (`g l`, Appearance) hangs each place to go on a thing of the lake, the same
+empties it; the rest waits on its shore with a way back to the page left. On an instance's own scene, or a small window, the places stand in a column. French: *le lac*.
 _Avoid_: Home, menu, launcher
 
 **Scene** (of the waiting screen):

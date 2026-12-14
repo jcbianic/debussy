@@ -1,8 +1,7 @@
 <script setup lang="ts">
-// The hub (docs/GLOSSARY.md), opened from the palette (« Le lac : où aller », g l) or from Appearance: the waiting screen over the page, its scene
-// running, and each place to go hung on a thing of the lake (utils/hub.ts), its count or its word on its tag; the legend under it names the
-// instance, offers to resume (the page left as it was, `here` its last crumb) and holds the shore. Escape, Resume or a click on the scene put
-// it away; a sign is a link (the layout closes the hub when the page changes); the arrows walk the signs, the legend's links after them.
+// The hub (docs/GLOSSARY.md), the lake populated with its links: opened and closed by one gesture (the command `hub`, g l, the palette, Appearance's button), the waiting screen over the page, its scene
+// running, and each place to go hung on a thing of the lake (utils/hub.ts), its count or its word on its tag; under it the legend offers to resume (the page left as it was, `here` its last crumb) and
+// holds the shore. Escape, Resume or a click on the scene put it away; a sign is a link (the layout closes the hub when the page changes); the arrows walk the signs, the legend's links after them.
 // Where the scene is the instance's own, or the window does not show every landmark (SIGNS), the signs stand in a column (no data-hung). Nothing asked of
 // the server: a presenter.
 import type { Kept } from "../../composables/useCurtain";
@@ -10,7 +9,6 @@ import type { Kept } from "../../composables/useCurtain";
 const open = defineModel<boolean>("open", { required: true });
 const props = defineProps<{ hub: Hub; kept?: Kept | null; here?: string | null }>();
 const { t } = useI18n();
-const name = computed(() => props.kept?.name || null);
 // The signs hang on the lake where the window shows every landmark (SIGNS: read at the mount, kept as it changes), never on the instance's own scene.
 const room = ref(false);
 let query: MediaQueryList | undefined;
@@ -57,7 +55,6 @@ const away = (e: MouseEvent) => { if (!(e.target as Element).closest(".hub__tag,
         </div>
       </nav>
       <div class="hub__legend">
-        <AppCurtainName :name="name" />
         <button type="button" class="hub__link hub__resume" data-test="hub-resume" @click="close">
           <UIcon name="i-lucide-undo-2" class="hub__icon" /><span class="hub__label">{{ t("shell.curtain.hub.resume") }}</span>
           <small v-if="here" class="hub__note">{{ here }}</small><span class="hub__keys"><UKbd :value="t('shell.curtain.hub.escape')" /></span>
@@ -65,7 +62,6 @@ const away = (e: MouseEvent) => { if (!(e.target as Element).closest(".hub__tag,
         <NuxtLink v-for="item in hub.shore" :key="item.id" :to="item.to" class="hub__link" :data-test="`hub-link-${item.id}`">
           <UIcon :name="item.icon" class="hub__icon" /><span class="hub__label">{{ item.label }}</span>
         </NuxtLink>
-        <span class="hub__hint">{{ t("shell.curtain.hub.hint") }}</span>
       </div>
     </AppCurtain>
   </div>

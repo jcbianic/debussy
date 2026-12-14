@@ -44,10 +44,10 @@ test("each sign hangs on its landmark, in pixels of the lake, its entries as lin
   assert.equal(find("[data-test=hub-link-board-b]")!.hasAttribute("data-paused"), true);
 });
 
-test("the legend names the instance, offers to resume where the Director was, and holds the shore", async () => {
+test("the legend offers to resume where the Director was, and holds the shore, nothing else", async () => {
   const { find } = await mount(CurtainHub, { open: true, hub: HUB, kept: { scene: null, name: "atelier", version: "1.0.0" }, here: "Carte 128" });
   const legend = find(".hub__legend")!;
-  assert.ok(legend.querySelector(".curtain__word, .curtain__name"), "the instance's name, in pixels or in letters");
+  assert.equal(legend.querySelector(".curtain__word, .curtain__name, .hub__hint"), null);
   assert.equal(find("[data-test=hub-resume] .hub__note")!.textContent, "Carte 128");
   assert.equal(find("[data-test=hub-link-instance]")!.closest(".hub__legend"), legend);
 });

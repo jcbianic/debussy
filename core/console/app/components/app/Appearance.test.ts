@@ -7,7 +7,7 @@ import Appearance from "./Appearance.vue";
 const props = {
   palette: "strip", style: "strip", mode: "dark", language: "fr", collapsed: false,
   palettes: [{ id: "strip", label: "Strip" }], styles: [{ id: "strip", label: "Strip" }], modes: [{ id: "dark", label: "Sombre" }],
-  curtain: "animated", curtains: [{ id: "animated", label: "Animé" }, { id: "still", label: "Fixe" }, { id: "bare", label: "Sans décor" }],
+  curtain: "animated", populated: false, curtains: [{ id: "animated", label: "Animé" }, { id: "still", label: "Fixe" }, { id: "bare", label: "Sans décor" }],
   languages: [{ id: "fr", label: "Français" }, { id: "en", label: "English" }],
 };
 
@@ -43,10 +43,14 @@ test("the sentence on reduced motion appears only when the system asks for less 
   assert.match(reduced.find("[data-test=appearance-reduced]")!.textContent!, /moins de mouvement/);
 });
 
-test("under the waiting-screen choice, a button opens the hub: it emits « preview »", async () => {
-  const { find, emitted } = await mount(Appearance, props);
-  const button = find("[data-test=appearance-hub]")!;
-  assert.equal(button.textContent!.trim(), "Le lac : où aller");
+test("under the waiting-screen choice, one toggle populates the lake or empties it, says which in its word and aria-pressed, and emits « toggle »", async () => {
+  const empty = await mount(Appearance, { ...props, populated: false });
+  const button = empty.find("[data-test=appearance-lake]")!;
+  assert.equal(button.textContent!.trim(), "Peupler le lac");
+  assert.equal(button.getAttribute("aria-pressed"), "false");
   (button as HTMLElement).click();
-  assert.equal(emitted.preview?.length, 1);
+  assert.equal(empty.emitted.toggle?.length, 1);
+  const full = await mount(Appearance, { ...props, populated: true });
+  assert.equal(full.find("[data-test=appearance-lake]")!.textContent!.trim(), "Vider le lac");
+  assert.equal(full.find("[data-test=appearance-lake]")!.getAttribute("aria-pressed"), "true");
 });

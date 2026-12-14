@@ -61,6 +61,10 @@
         "title": "Écran d'attente",
         "reduced": "Animé reste fixe quand le système demande moins de mouvement."
       },
+      "lake": {
+        "fill": "Peupler le lac",
+        "empty": "Vider le lac"
+      },
       "curtains": {
         "animated": "Animé",
         "still": "Fixe",
@@ -567,7 +571,7 @@
       "newCard": "Nouvelle carte, sur n'importe quel board",
       "publishDraft": "Publier le brouillon",
       "askEvolution": "Demander une évolution",
-      "hub": "Le lac : où aller",
+      "hub": "Le lac : peupler, vider",
       "up": "Remonter d'un niveau",
       "sidebar": "Barre latérale : replier, déplier",
       "rail": "Panneau de la page : replier, déplier",
@@ -828,8 +832,7 @@
         "signs": "Où aller",
         "resume": "Reprendre",
         "escape": "Échap",
-        "paused": "en pause",
-        "hint": "← → parcourir · ↵ aller"
+        "paused": "en pause"
       }
     },
     "owner": {

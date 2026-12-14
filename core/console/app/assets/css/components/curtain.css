@@ -248,8 +248,6 @@ html[data-curtain="bare"] .curtain__world { display: none; }
 }
 .hub__legend .curtain__word { margin: 0; }
 .hub__legend .curtain__name { margin: 0; font-size: 15px; }
-.hub__hint { font-size: 11px; }
-@media (max-width: 700px) { .hub__hint { display: none; } }
 @media (max-height: 520px) { .hub__legend .curtain__word, .hub__legend .curtain__name { display: none; } }
 .hub[data-hung] .hub__signs { position: static; max-height: none; overflow: visible; padding: 0; }   /* no box: the signs are placed on the window */
 .hub[data-hung] .hub__sign { position: fixed; z-index: 1001; width: 0; height: 0; left: calc(var(--sk-left) + var(--sk-hub-x) * var(--sk-px)); top: calc(var(--sk-top) + var(--sk-hub-y) * var(--sk-px)); }

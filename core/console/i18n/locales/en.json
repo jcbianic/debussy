@@ -61,6 +61,10 @@
         "title": "Waiting screen",
         "reduced": "Animated stays still when the system asks for less motion."
       },
+      "lake": {
+        "fill": "Populate the lake",
+        "empty": "Empty the lake"
+      },
       "curtains": {
         "animated": "Animated",
         "still": "Still",
@@ -567,7 +571,7 @@
       "newCard": "New card, on any board",
       "publishDraft": "Publish the draft",
       "askEvolution": "Ask for an evolution",
-      "hub": "The lake: where to go",
+      "hub": "The lake: populate, empty",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
       "rail": "Page panel: fold, unfold",
@@ -828,8 +832,7 @@
         "signs": "Where to go",
         "resume": "Resume",
         "escape": "Esc",
-        "paused": "paused",
-        "hint": "← → browse · ↵ go"
+        "paused": "paused"
       }
     },
     "owner": {
