@@ -7,7 +7,7 @@ import { tongueOf } from "../../../../test/i18n.ts";
 
 type S = BoardFlow["states"][number];
 const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], id: "", ids: [] as string[], judges: [] as string[], options: [] as { label: string; green: boolean }[], ...more });
-const st = (id: string, more: Partial<S> = {}): S => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "", rank: 0, line: 1, anywhere: false, entry: [], types: ["work", "quick"], steward: "", recruits: [], ...more });
+const st = (id: string, more: Partial<S> = {}): S => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "", rank: 0, line: 1, anywhere: false, entry: [], types: ["work", "quick"], steward: "", recruits: [], produces: [], ...more });
 const GO = [{ label: "Go", green: true }, { label: "Réviser", green: false }];
 const flow: BoardFlow = {
   states: [

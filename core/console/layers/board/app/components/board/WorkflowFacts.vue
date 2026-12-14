@@ -18,6 +18,7 @@ const voice = (agent: string) => flowVoice(props.flow!, agent, props.director);
 const gate = computed(() => (props.flow && state.value ? flowGate(props.flow, state.value, props.type) : []));
 const exits = computed(() => (props.flow && state.value ? flowExits(props.flow, state.value.id, props.type).filter((x) => x.id !== state.value!.id).map((x) => ({ state: x, gate: flowGate(props.flow!, x, props.type) })) : []));
 const blocks = computed(() => (state.value ? [{ state: state.value, gate: gate.value, exit: false }, ...exits.value.map((e) => ({ ...e, exit: true }))] : []));
+const made = computed(() => (props.flow?.states.some((x) => x.produces.length) ? (state.value?.produces ?? null) : null));
 const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-route" }, children: { icon: "i-lucide-layers" } } as const;
 </script>
 
@@ -54,6 +55,19 @@ const HAND = { director: { icon: "i-lucide-gavel" }, handler: { icon: "i-lucide-
         </ul>
         <p v-else-if="!b.exit" class="gate-list__none" data-test="board-gate-none">{{ b.state.start ? t('board.flowFacts.gate.born') : t('board.flowFacts.gate.nothing') }}</p>
         </template>
+        <div v-if="made" data-test="board-flow-made">
+          <p class="who-h"><UIcon name="i-lucide-package" class="icon-s" />{{ t('board.flowFacts.made.title') }}</p>
+          <template v-if="made.length">
+            <ul class="gate-list">
+              <li v-for="p in made" :key="p.id" data-test="board-made-row">
+                <span class="gdisc"><UIcon :name="FLOW_FORM_ICONS[p.form] ?? FLOW_FORM_ICONS.file" /></span>
+                <span><b>{{ p.label }}</b><code>{{ p.id }}</code></span>
+              </li>
+            </ul>
+            <p class="made-note">{{ t('board.flowFacts.made.note') }}</p>
+          </template>
+          <p v-else class="gate-list__none" data-test="board-made-none">{{ t('board.flowFacts.made.none') }}</p>
+        </div>
         <p class="who-h"><UIcon name="i-lucide-users" class="icon-s" />{{ t('board.flowFacts.who.title') }}</p>
         <ul class="who-list" data-test="board-flow-who">
           <template v-for="p in at('state')" :key="p.agent">

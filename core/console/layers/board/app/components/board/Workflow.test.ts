@@ -8,7 +8,7 @@ import Workflow from "./Workflow.vue";
 import { DEBUSSY_FLOW } from "../../../test/fixtures.ts";
 import WorkflowFacts from "./WorkflowFacts.vue";
 
-const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], ...more });
+const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], produces: [], ...more });
 const need = (kind: "artifact" | "decision" | "demanded" | "children", label: string, more = {}) => ({ kind, label, hand: kind === "decision" ? "director" as const : kind === "children" ? "children" as const : "handler" as const, demandable: [], form: "", forms: [], id: "", ids: [] as string[], judges: [] as string[], options: [] as { label: string; green: boolean }[], ...more });
 const flow: BoardFlow = {
   states: [st("a", 0, { start: true }), st("b", 1, { entry: [need("artifact", "X")] }), st("c", 2, { types: [] })],
@@ -340,4 +340,25 @@ test("529:C9 the exit never runs over the faces of who stands on the state, what
       assert.ok(Math.max(...marks) <= Math.min(...faces), `${id}/${type}: exit ends at ${Math.max(...marks)}, faces start at ${Math.min(...faces)}`);
     }
   }
+});
+
+const piece = (id: string, label: string, form = "file") => ({ id, label, form });
+const made = { ...flow, states: flow.states.map((s) => (s.id === "b" ? { ...s, produces: [piece("plan", "Le plan"), piece("pr", "La PR", "link")] } : s)) };
+
+test("530:C3 a state that produces says its pieces, by the label of the file, with their ids and the note that it is an expectation", async () => {
+  const { find, findAll } = await mount(WorkflowFacts, { flow: made, selected: "b", type: "", director });
+  assert.ok(find("[data-test=board-flow-made]"));
+  const rows = findAll("[data-test=board-made-row]");
+  assert.deepEqual(rows.map((r) => [r.querySelector("b")!.textContent, r.querySelector("code")!.textContent]), [["Le plan", "plan"], ["La PR", "pr"]]);
+  assert.match(find("[data-test=board-flow-made]")!.textContent!, /Déclaré par le board/);
+});
+
+test("530:C3 a state without a piece, on a board that declares some, says so", async () => {
+  const { find } = await mount(WorkflowFacts, { flow: made, selected: "a", type: "", director });
+  assert.match(find("[data-test=board-made-none]")!.textContent!, /Aucune pièce n'est déclarée pour cet état/);
+});
+
+test("530:C5 a board without the key draws no such section", async () => {
+  const { find } = await mount(WorkflowFacts, { flow, selected: "b", type: "", director });
+  assert.equal(find("[data-test=board-flow-made]"), null);
 });
