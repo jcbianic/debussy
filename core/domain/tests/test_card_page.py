@@ -286,6 +286,16 @@ def test_an_optional_type_is_shown_from_its_first_deposit_and_a_group_of_hidden_
     assert [g.label for g in world.cards.get("1").groups] == ["Cadrage", "Revue"]
 
 
+def test_536_a_wished_optional_type_takes_its_shelf_on_the_cards_page_and_its_demand_has_no_step_label(world):
+    optional = '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\noptional = true\n\n'
+    world.define("self", SELF.replace('[[types.decisions]]\nid = "framing"', optional + '[[types.decisions]]\nid = "framing"', 1))
+    world.cards.create(NewCard(title="Le tri", board="self"))
+    world.cards.write("1", Ask(anytime=True, optional=["screens"]))
+    page = world.cards.get("1")
+    assert [(g.label, [(t.type, t.count) for t in g.types]) for g in page.groups][1] == ("Revue", [("demo", 0), ("screens", 0)])
+    assert [(x.type, x.state, x.state_label, x.required) for x in page.demands] == [("screens", "", "", False)]
+
+
 def staged(world, board):
     world.define("self", board)
     world.cards.create(NewCard(title="Le tri", board="self"))
