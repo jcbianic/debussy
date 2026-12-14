@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import { AWAITED, CHANGES, GROUPS, SOURCE, WAITING } from "../../../test/fixtures.ts";
+import { AWAITED, CHANGES, GROUPS, SOURCE, WAITING, detail } from "../../../test/fixtures.ts";
 import { cardDiffContents } from "../../utils/cardDiffContents.ts";
 import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import ChangeFiles from "./ChangeFiles.vue";
@@ -45,15 +45,30 @@ test("the rail names its stages' status, its end and its decisions' in English",
   const decision = (status: string) => ({ decision: "go", label: "Go", status, option: "", option_label: "Yes", green: true, before: "b", opens: "b", pieces: [{ type: "demo", role: "judged" }] });
   const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
   await inLanguage("en", async () => {
-    const { find } = await mount(Course, { detail: { course, outcome: "" } });
+    const { find } = await mount(Course, { detail: detail({ course, outcome: "" }) });
     assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
     assert.equal(text(find, "[data-test=card-stage-Frame] .card-stage__second"), "gone through");
     assert.equal(text(find, "[data-test=card-stage-Build] .card-stage__second"), "in progress");
     assert.equal(text(find, "[data-test=card-stage-Ship] .card-stage__second"), "never reached");
     assert.match(text(find, "[data-test=card-frieze-go]"), /Go\s*awaits your decision/);
     assert.equal(text(find, "[data-test=card-frieze-ship]"), "Ship itto come");
-    const done = await mount(Course, { detail: { course: course.map((g) => (g.status === "current" ? g : g)), outcome: "success" } });
+    const done = await mount(Course, { detail: detail({ course: course.map((g) => (g.status === "current" ? g : g)), outcome: "success" }) });
     assert.equal(text(done.find, "[data-test=card-stage-Build] .card-stage__second"), "finished, succeeded");
+  });
+});
+
+test("536 the rail's lines say their tags and their gestures in English", async () => {
+  const shelf = (type: string, label: string) => ({ ...GROUPS[0]!.types[0]!, type, label, count: 0, versions: [], awaited: false, open: 0 });
+  const course = [{ stage: "a", label: "Frame", status: "current", seconds: 0, result: false, decisions: [], pieces: [{ type: "plan", role: "free" }, { type: "note", role: "free" }, { type: "report", role: "free" }], steps: [{ state: "a", label: "Frame", status: "current", visits: [], seconds: 0 }] }] as never;
+  const d = detail({ course, outcome: "", groups: [{ label: "", types: [shelf("plan", "The plan"), shelf("note", "The note")] }], demands: [{ type: "note", type_label: "The note", state: "", state_label: "", required: false, deposited: false, missing: true, always: false, description: "" }], ask_steps: [{ state: "b", label: "Build", demandable: ["note"] }], type: { artifacts: [{ id: "report", label: "The report", form: "link" }] } as never });
+  await inLanguage("en", async () => {
+    const { find } = await mount(Course, { detail: d });
+    assert.equal(text(find, "[data-test=card-line-plan] .card-line__tag"), "optional");
+    assert.equal(text(find, "[data-test=card-line-note] .card-line__tag"), "asked for");
+    assert.equal(find("[data-test=card-ask-plan]")!.getAttribute("aria-label"), "Ask for “The plan”");
+    assert.equal(find("[data-test=card-require-note]")!.getAttribute("aria-label"), "Require “The note” before “Build”");
+    assert.equal(find("[data-test=card-tray]")!.getAttribute("aria-label"), "Ask for one more artifact: Frame");
+    assert.equal(text(find, "[data-test=card-tray-say]"), "one more artifact");
   });
 });
 
