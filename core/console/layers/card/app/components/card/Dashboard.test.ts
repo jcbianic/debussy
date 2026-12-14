@@ -961,3 +961,26 @@ test("532 a click on a tab notes its place; once the tab changed the window is s
     assert.deepEqual(scrolled, [40]);
   } finally { window.scrollBy = old; }
 });
+
+// 532 review 1: « À toi » precedes the bar and its entries carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
+test("532 a click on a bar tab that « À toi » also lists measures the tab clicked, not the entry", async () => {
+  const scrolled: number[] = [];
+  const old = window.scrollBy;
+  window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
+  try {
+    const forYou = [{ key: "handler", kind: "handler", tab: "questions", label: "Message", sub: "x", done: false }];
+    const { find, set } = await mount(Dashboard, props({ tab: "demo", forYou }));
+    const drawn = () => [{}] as unknown as DOMRectList;
+    const entry = find("[data-test=card-foryou-item]") as HTMLElement;
+    entry.getBoundingClientRect = () => ({ top: 50 }) as DOMRect;
+    entry.getClientRects = drawn;
+    const tab = find("[data-test=card-artifact-bar] [data-tab=questions]") as HTMLElement;
+    tab.getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
+    tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    tab.getBoundingClientRect = () => ({ top: 340 }) as DOMRect;
+    tab.getClientRects = drawn;
+    await set({ tab: "questions" });
+    await settle();
+    assert.deepEqual(scrolled, [40], "the tab clicked, not the entry of « À toi »");
+  } finally { window.scrollBy = old; }
+});
