@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_TALK_TAB, CARD_JOURNAL_TAB } from "./cards.ts";
-import { cardForYou, cardOpening, cardForYouTidy, cardForYouDone, cardForYouNext } from "./cardForYou.ts";
+import { cardForYou, cardOpening, cardOpeningNews, cardForYouTidy, cardForYouDone, cardForYouNext } from "./cardForYou.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, AWAITED, WAITING, COURSE, SHELVES } from "../../test/fixtures.ts";
 import type { CardDetail } from "./cards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -130,4 +130,14 @@ test("a validation with no piece deposited is the first entry of « À toi », o
   assert.deepEqual(list.map((i) => [i.kind, i.tab]), [["decision", "journal"], ["decision", "journal"]]);
   assert.match(list[0]!.label, /Validation/);
   assert.equal(list[0]!.sub, "au journal · ta décision");
+});
+
+// 532 H6: a card loaded directly keeps the tab the server drew (no news: what only the browser knows goes into « À toi »); one reached from the console takes its news before it is drawn.
+test("532:H6 a card loaded directly opens on the tab the server drew, an unread message or a new piece does not move it; reached from the console it takes them", () => {
+  const d = detailOf({ groups: [{ label: "", types: [FRAMING, PR] }] as never, handler: { name: "card-42", awaits: false } as never });
+  const seen = { opened: true, arrived: ["framing"] };
+  assert.deepEqual(cardOpeningNews(true, seen), { talk: false, pieces: [] });
+  assert.equal(cardOpening(d, cardOpeningNews(true, seen)), "pr", "direct: the type deposited last, as the server drew it");
+  assert.deepEqual(cardOpeningNews(false, seen), { talk: true, pieces: ["framing"] });
+  assert.equal(cardOpening(d, cardOpeningNews(false, seen)), CARD_TALK_TAB, "from the console: the message not read");
 });
