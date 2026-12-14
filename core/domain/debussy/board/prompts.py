@@ -8,7 +8,7 @@ steward (`task_steward`). In French, as the Director reads them. The board is de
 
 from __future__ import annotations
 
-from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, NODE_QUESTIONS_MAX, NODES_MAX
+from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, FORMS, NODE_QUESTIONS_MAX, NODES_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
@@ -224,7 +224,16 @@ def _grouped(groups: tuple[IssueGroup, ...]) -> list[str]:
     return lines
 
 
-_FORM_NOTE = {"questionnaire": " (un questionnaire)", "captures": " (des captures)", "dag": " (un DAG)"}
+# What Board tells an agent of each form, in the order of its paragraphs: its mention after the artifact, and the paragraph said once
+# when a type has one. It is about the card around the form, which Artefact may not say (`APART`), so it stays here.
+_TOLD = {
+    "questionnaire": (" (un questionnaire)", QUESTIONNAIRE),
+    "dag": (" (un DAG)", DAG),
+    "captures": (" (des captures)", CAPTURES),
+    "prototype": (" (un prototype)", PROTOTYPE),
+    "server": (" (un serveur)", SERVER),
+}
+_LINK = " (un lien)"
 
 
 def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
@@ -233,14 +242,7 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
         lines += ["", "Ses artefacts (des fichiers, ou des liens, déposés sur une carte) :"]
-        shown = {
-            "questionnaire": " (un questionnaire)",
-            "link": " (un lien)",
-            "captures": " (des captures)",
-            "prototype": " (un prototype)",
-            "dag": " (un DAG)",
-            "server": " (un serveur)",
-        }
+        shown = {f: mention for f, (mention, _) in _TOLD.items()} | {"link": _LINK}
         suspends = {
             "optional": " (interactif si tu le déposes avec l'indicateur « interactive » du dépôt : le verdict attend le retour du Directeur)",
             "always": " (interactif : son dépôt suspend le verdict jusqu'à la réponse du Directeur)",
@@ -252,25 +254,17 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
             if r := next((r for r in recipes if r.id == a.recipe), None):
                 where = f", dans `{r.cwd}`" if r.cwd else ""
                 lines.append(f"  Recette `{r.id}` « {r.label} » : `{' '.join(r.argv)}`{where}")
-            if r and a.form in ("captures", "file"):
+            if r and FORMS[a.form].recipe == "produces":
                 lines.append(
                     "  Produit par sa recette : Debussy la lance quand tu la demandes et dépose ce qu'elle écrit dans `{out}`, au commit qu'il lit ;"
                     " il ne se dépose pas à la main, et ton manifeste ne dit pas de commit."
                 )
-            if r and a.form == "link":
+            if r and FORMS[a.form].recipe == "merges":
                 lines.append("  Lancée par le Directeur depuis la carte, PR par PR ; le résultat t'est dit par un message.")
             if a.skill:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
-        if any(a.form == "questionnaire" for a in t.artifacts):
-            lines += [QUESTIONNAIRE]
-        if any(a.form == "dag" for a in t.artifacts):
-            lines += [DAG]
-        if any(a.form == "captures" for a in t.artifacts):
-            lines += [CAPTURES]
-        if any(a.form == "prototype" for a in t.artifacts):
-            lines += [PROTOTYPE]
-        if any(a.form == "server" for a in t.artifacts):
-            lines += [SERVER]
+        forms = {a.form for a in t.artifacts}
+        lines += [paragraph for form, (_, paragraph) in _TOLD.items() if form in forms]
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

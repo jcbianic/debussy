@@ -96,7 +96,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from debussy.agent import Learning, Tuned
-from debussy.artifact import ArtifactSource
+from debussy.artifact import FORMS, ArtifactSource
 from debussy.build import Debussy
 from debussy.card import (
     Answer,
@@ -423,7 +423,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def card_artifact(id: str, n: str) -> FileResponse:
         f = bricks().cards.artifact(id, n)
         return FileResponse(
-            f.path, filename=f.name, content_disposition_type="inline", headers=PROTOTYPE if f.form == "prototype" else ISOLATED
+            f.path, filename=f.name, content_disposition_type="inline", headers=PROTOTYPE if FORMS[f.form].frame else ISOLATED
         )
 
     @r.get("/{id}/files/{name}", response_class=FileResponse)

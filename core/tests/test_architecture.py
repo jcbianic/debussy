@@ -2060,9 +2060,7 @@ def test_the_harness_guard_bites():
 # The guard reads three ways of naming a form as a text of its own: an operand of a comparison, the value given to `form=`, and the keys
 # of a literal dict that holds two forms or more. A docstring, and a lone constant, are left.
 FORM_NAMED = {
-    "domain/debussy/board/grammar.py": "a debt: the grammar of a board still compares a form's name, card 518 T2 asks its traits instead",
     "domain/debussy/board/prompts.py": "what Board tells its agent of each form is about the card around it, which Artefact may not say (`APART`)",
-    "gateway/debussy_gateway/card.py": "a debt: a prototype's headers are chosen by its form's name, card 518 T2 asks its traits instead",
 }
 
 
