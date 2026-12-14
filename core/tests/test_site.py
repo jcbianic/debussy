@@ -685,6 +685,7 @@ def test_check_film_refuses_a_file_over_its_weight(tmp_path, monkeypatch):
 TRACED = {
     "docs/review/index.html": "Docs · Relire et décider",
     "docs/board-file/index.html": "Docs · Le fichier du board",
+    "docs/artifacts/index.html": "Docs · Artefacts",
     "docs/agents/index.html": "Docs · Vos agents",
     "docs/day-to-day/index.html": "Docs · Au quotidien",
     "docs/limits/index.html": "Docs · Limites et confiance",
@@ -828,3 +829,55 @@ def test_each_console_button_a_doc_page_names_is_a_label_of_the_console_in_both_
 def test_the_review_page_tells_what_the_console_shows_of_a_stale_verdict_not_a_cli_exit_code(tmp_path):
     html = built(tmp_path)["docs/review/index.html"]
     assert "STALE" in html and "exit code" not in html and "--seen" not in html and "card show" not in html
+
+
+# Card 528 (T1): the Artifacts page. It pins the seven forms by name on purpose: reading FORMS would be the drift guard the card left out.
+ARTIFACTS = "docs/artifacts/index.html"
+SEVEN_FORMS = ["file", "link", "questionnaire", "captures", "prototype", "dag", "server"]
+
+
+@pytest.mark.proves("528:C1")
+def test_the_artifacts_page_follows_your_boards_file_in_the_bar_the_pager_and_the_foot(tmp_path):
+    pages = built(tmp_path)
+    slugs = [d.slug for d in build.DOCS]
+    assert slugs.index("artifacts") == slugs.index("board-file") + 1
+    assert 'class="next" href="../artifacts/index.html"' in pages["docs/board-file/index.html"]
+    assert re.search(r'href="[^"]*artifacts/index.html[^"]*"[^>]*aria-current="page"|aria-current="page"[^>]*href="[^"]*artifacts/index.html', pages[ARTIFACTS])
+    assert "artifacts/index.html" in pages["index.html"] or "artifacts/index.html" in pages[CONCEPTS]
+
+
+@pytest.mark.proves("528:C2")
+def test_the_artifacts_page_names_the_seven_forms_each_with_its_deposit_and_your_part(tmp_path):
+    html = built(tmp_path)[ARTIFACTS]
+    assert re.findall(r'<li id="form-(\w+)"', html) == SEVEN_FORMS
+    for form in SEVEN_FORMS:
+        item = re.search(rf'<li id="form-{form}".*?</li>', html, re.S)
+        assert item and f'data-t="ar_{form}_in"' in item.group(0) and f'data-t="ar_{form}_do"' in item.group(0)
+
+
+@pytest.mark.proves("528:C3")
+def test_the_artifacts_page_gives_debussy_no_type_of_its_own(tmp_path):
+    html = built(tmp_path)[ARTIFACTS]
+    example = re.search(r'<section class="concept" id="example".*?</section>', html, re.S)
+    assert example and "debussy-product" in example.group(0)
+    rest = html.replace(example.group(0), "")
+    words = r"(framing|architecture|questions|demo|pr)"
+    assert not re.search(rf"<code>{words}</code>|[\"“]{words}[\"”]", rest)
+
+
+@pytest.mark.proves("528:C4")
+def test_the_artifacts_page_is_held_to_the_doc_pages_policy():
+    assert build.POLICY[ARTIFACTS] == build.Policy(translated=True, max_words=1000)
+
+
+@pytest.mark.proves("528:C6")
+def test_each_sentence_of_the_artifacts_page_is_traced_to_its_source(tmp_path):
+    html = built(tmp_path)[ARTIFACTS]
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(r"^## Docs · Artefacts\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section
+    rows = {m.group(1): m.group(0) for m in re.finditer(r"^\| `(\w+)` .*$", section.group(1), re.M)}
+    for key in sorted(k for k in build.page_keys(html) if k.startswith("ar_")):
+        assert key in rows, key
+        if rows[key].rstrip().endswith("| tenue |"):
+            assert re.search(r"\.py:|ADR|Gloss\.|debussy-product", rows[key]), key
