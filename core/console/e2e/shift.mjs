@@ -15,7 +15,7 @@ const OBSERVER = `(() => {
       if (e.hadRecentInput) continue;
       window.__shifts.push({
         value: e.value, time: e.startTime,
-        sources: (e.sources || []).map((s) => ({ node: name(s.node), dx: s.currentRect.x - s.previousRect.x, dy: s.currentRect.y - s.previousRect.y })),
+        sources: (e.sources || []).map((s) => ({ shell: !!s.node?.parentElement?.closest?.('.rail') || (s.node?.nodeType === 1 && s.node.classList.contains('shell__col')), left: !!(s.node?.nodeType === 1 ? s.node : s.node?.parentElement)?.closest?.('[data-shift-left]'), node: name(s.node), dx: s.currentRect.x - s.previousRect.x, dy: s.currentRect.y - s.previousRect.y })),
       });
     }
   }).observe({ type: "layout-shift", buffered: true });
@@ -23,6 +23,9 @@ const OBSERVER = `(() => {
 
 /** Installs the observer in every page of `context`, before the page's own scripts. */
 export const watch = (context) => context.addInitScript(OBSERVER);
+
+/** Marks the page about to be left (`data-shift-left`), so that the shifts of its own elements are told from the arriving page's. */
+export const markLeaving = (page) => page.evaluate(() => document.querySelector(".page")?.setAttribute("data-shift-left", ""));
 
 /** The shifts a page has seen so far: `[{ value, time, sources: [{ node, dx, dy }] }]`, `time` in ms from the page's origin. */
 export const read = (page) => page.evaluate(() => window.__shifts ?? []);
@@ -53,4 +56,12 @@ export function shiftTable(rows) {
     const what = r.sources.length ? r.sources.map((s) => `${s.node} ${s.moved}px`).join(", ") : "-";
     return `${r.screen.padEnd(width)}  ${r.score.toFixed(3)}  ${what}`;
   }).join("\n");
+}
+
+/** The sidebar folds for a wide page as it arrives (459, 522): that follows the click, it is not a defect. Dropped, and only it: the first shift after `from` (the click) when the shell's column is
+ *  among its sources and every source is the shell's (the column, the sidebar) or the page being left (`markLeaving`), none of the page that arrives. */
+export function withoutArrivalFold(entries, from) {
+  const first = entries.filter((e) => e.time >= from).sort((a, b) => a.time - b.time)[0];
+  const fold = first && first.sources.some((s) => s.node === "div.shell__col") && first.sources.every((s) => s.shell || s.left);
+  return fold ? entries.filter((e) => e !== first) : entries;
 }

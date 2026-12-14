@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { onKilled } from "./env.mjs";
 import { throwaway } from "./instance.mjs";
-import { watch, read, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
+import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
 
 const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
@@ -103,12 +103,13 @@ async function measure(screen, width, mode) {
       await page.locator(SCREENS[s.from.screen].ready).first().waitFor();
       await settle(1500);   // what the page before shifts is its own measure
       // An untrusted click (`el.click()`): a real one opens the 500 ms of `hadRecentInput` and hides what the page does by itself.
+      await markLeaving(page);
       from = await page.locator(s.from.click()).first().evaluate((el) => { const t = performance.now(); el.click(); return t; });
     }
     await page.locator(s.ready).first().waitFor();
     if (mode === "nav") reached = Math.round(await page.evaluate((t) => performance.now() - t, from));
     await settle(Math.max(0, from + WINDOW - await page.evaluate(() => performance.now())) + 100);
-    const entries = await read(page);
+    const entries = mode === "nav" ? withoutArrivalFold(await read(page), from) : await read(page);   // the sidebar folding for a wide page follows the click
     return { score: shiftScore(entries, from, from + WINDOW), sources: shiftSources(entries, from, from + WINDOW, 3), reached, timeline: entries.filter((e) => e.time >= from && e.time < from + WINDOW).map((e) => `+${Math.round(e.time - from)}ms ${e.value.toFixed(3)} ${e.sources.map((x) => `${x.node}(${Math.round(x.dx)},${Math.round(x.dy)})`).join(" ")}`) };
   } finally {
     await context.close();
