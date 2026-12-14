@@ -1,6 +1,6 @@
 // End to end, the guard of card 532: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an
 // artifact; the Home is read, never guarded) at 1200 and at 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input
-// (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails, unless PENDING owes it to the ticket that fixes it: the list only shrinks, and the last ticket removes it.
+// (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
 // Every measure is reported (`t.diagnostic`): its score, its main movers, and the time a click takes to reach the board. Run alone: `node --test e2e/layout-shift.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -13,8 +13,6 @@ import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources,
 
 const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
-/** What is measured and not guarded yet: `screen@width/mode` → the ticket of card 532 that fixes it. It only shrinks; empty, it is deleted. */
-const PENDING = {};   // empty since T3a: the last ticket merged deletes it, with the test below
 
 const BOARD = "shiftb";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
 const TOML = `[board]
@@ -124,37 +122,26 @@ async function measure(screen, width, mode) {
   }
 }
 
-const rows = [];
 const GUARDED = ["board", "card-echange", "card-artifact"];
 for (const width of [1200, 1440]) {
   for (const mode of ["direct", "nav"]) {
     for (const screen of ["home", ...GUARDED]) {
       if (screen === "home" && mode === "nav") continue;   // the Home is measured when it is the first page, never reached
       const key = `${screen}@${width}/${mode}`;
-      test(`532 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
+      test(`532:C1 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
         const m = await measure(screen, width, mode);
-        rows.push({ screen: key, score: m.score, sources: m.sources });
         if (m.score > THRESHOLD) t.diagnostic(`${key} timeline\n${m.timeline.join("\n")}`);
         t.diagnostic(`${key} score ${m.score.toFixed(3)}${m.reached === null ? "" : `, reached in ${m.reached} ms`}; ${m.sources.map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
-        if (screen === "home" || key in PENDING) return;   // measured, not guarded (the Home: « mesure seulement »; PENDING: a ticket owes it)
+        if (screen === "home") return;   // measured, not guarded (the Home: « mesure seulement »)
         assert.ok(m.score <= THRESHOLD, `${key}: ${m.score.toFixed(3)} > ${THRESHOLD}\n${shiftTable([{ screen: key, score: m.score, sources: m.sources }])}`);
       });
     }
   }
 }
 
-test("532 every PENDING measure is above the threshold: the list only shrinks", { timeout: 30_000 }, (t) => {
-  t.diagnostic(`report\n${shiftTable(rows)}`);
-  for (const key of Object.keys(PENDING)) {
-    const row = rows.find((r) => r.screen === key);
-    assert.ok(row, `${key} is pending but not measured`);
-    assert.ok(row.score > THRESHOLD, `${key} is under ${THRESHOLD} (${row.score.toFixed(3)}): ${PENDING[key]} has done its work, remove it from PENDING`);
-  }
-});
-
 // Criterion 2: the board's rail has the width it keeps from the first draw: the same just after the page is there and 2 s later, loaded directly and reached by a click.
 for (const mode of ["direct", "nav"]) {
-  test(`532 criterion 2: the board's rail does not change its width after the first draw (1200, ${mode})`, { timeout: 120_000 }, async () => {
+  test(`532:C2 the board's rail does not change its width after the first draw (1200, ${mode})`, { timeout: 120_000 }, async () => {
     const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     try {
       await instance.signIn(context);
@@ -180,7 +167,7 @@ for (const mode of ["direct", "nav"]) {
 }
 
 // Criterion 5: on a board left open, a card that becomes « à vous » moves no tile already drawn: the pills announce it, the columns keep their order; a reload pins it.
-test("532 criterion 5: a card that becomes due while the board is open moves no tile; a reload pins it", { timeout: 120_000 }, async (t) => {
+test("532:C5 a card that becomes due while the board is open moves no tile; a reload pins it", { timeout: 120_000 }, async (t) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
     await instance.signIn(context);
@@ -224,7 +211,7 @@ test("532 criterion 5: a card that becomes due while the board is open moves no 
 // Criterion 3 (Q1): the tab clicked stays under the pointer. The tabs are in the bar, which is always drawn (523): the one clicked is within 2 px of where it was, going and coming back (the Échange button and a piece).
 // The clicks are the Director's own (trusted).
 for (const width of [1440, 1200]) {
-  test(`532 criterion 3: the tab clicked stays under the pointer (${width})`, { timeout: 120_000 }, async (t) => {
+  test(`532:C3 the tab clicked stays under the pointer (${width})`, { timeout: 120_000 }, async (t) => {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     try {
       await instance.signIn(context);
@@ -254,7 +241,7 @@ for (const width of [1440, 1200]) {
 // H6: a card opened on no tab of the address opens on the one the server drew; if the browser then picks another (a message not read, the « vu » of the browser), the content changes with no gesture.
 // The tab shown is logged from the first mutation of the page on (`window.__opened`): the sequence must be one tab, from the first draw to 2 s later.
 for (const mode of ["direct", "nav"]) {
-  test(`532 H6: a card whose handler spoke keeps the tab it opens on (${mode})`, { timeout: 120_000 }, async (t) => {
+  test(`532:H6 a card whose handler spoke keeps the tab it opens on (${mode})`, { timeout: 120_000 }, async (t) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     try {
       await instance.signIn(context);
@@ -288,7 +275,7 @@ for (const mode of ["direct", "nav"]) {
 
 // Criterion 4 (Q2, Q4): along a column walked by ›, the arrows keep their x (±1 px) once each page has arrived, whatever the tab each card opens on (an artifact in focus, or the Échange): the page that arrives by `move` keeps the rail's fold.
 for (const width of [1200, 1440]) {
-  test(`532 criterion 4: the arrows of a card stay where they are along a walk (${width})`, { timeout: 120_000 }, async (t) => {
+  test(`532:C4 the arrows of a card stay where they are along a walk (${width})`, { timeout: 120_000 }, async (t) => {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     try {
       await instance.signIn(context);
