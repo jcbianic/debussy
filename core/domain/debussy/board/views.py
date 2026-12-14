@@ -753,6 +753,14 @@ class WorkflowWatch(View):
     stalled: int
 
 
+class WorkflowPiece(View):
+    """What a state is expected to produce (`[[states]] produces`, card 530): an artifact type, its label as the file says it, and its form."""
+
+    id: str
+    label: str
+    form: str
+
+
 class WorkflowState(View):
     """A state placed in the workflow: its `stage` (the column it is in), its `rank` (its place along the graph), the `line` of its `[[states]]` header in the text (0: not found), what
     it takes to enter (`entry`, one `WorkflowNeed` per condition), whether a card may come to it from anywhere, and the card types whose path goes through it."""
@@ -769,6 +777,7 @@ class WorkflowState(View):
     types: list[str]
     steward: str = ""  # the agent id of its Stage Steward; empty: none
     recruits: list[str] = []  # the agent ids the file names there (`[[states]] recruits`): an intention that gives no right
+    produces: list[WorkflowPiece] = []  # what the file says is produced there (`[[states]] produces`): an expectation, nothing is refused
 
 
 class WorkflowEdge(View):
@@ -886,6 +895,7 @@ class Workflow(View):
                     types=[t.id for t in x.types if x.on_path(t, s.id)],
                     steward=s.steward.agent if s.steward else "",
                     recruits=list(board.placed.get(s.id, ())),
+                    produces=[WorkflowPiece(id=a.id, label=a.label, form=a.form) for a in board.produced.get(s.id, ())],
                 )
                 for i, s in enumerate(x.states)
             ],
