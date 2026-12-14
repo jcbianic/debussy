@@ -16,7 +16,8 @@ await triage.ready;
 const tab = computed(() => planTab(route.query));
 const road = usePlanRoadmap(cut);
 await road.ready;   // read on the server too: the road is drawn as the browser will
-await usePlanTeam().ready;   // the team is read on the server too: the rail is drawn as the browser will
+const team = usePlanTeam();
+await team.ready;   // the team is read on the server too: the rail is drawn as the browser will
 // The rail: the plan's team and, once a recruit is chosen, the conversation with it. The address says which (`?recrue=`); the regions take it as a model, for a region does not navigate.
 const router = useRouter();
 const recruit = computed({
@@ -31,6 +32,8 @@ const scope = computed({
 });
 const scopeName = computed(() => { const o = planScopeOf(cut.value, scopes.value); return !o ? t("plan.scope.some", { n: cut.value.boards.length }, cut.value.boards.length) : o.kind === "group" ? t("plan.scope.group", { name: o.name }) : o.name; });
 const whole = computed(() => ({ query: Object.fromEntries(Object.entries(route.query).filter(([k]) => k !== "board")) }));
+// A conversation open with a recruit of the team: the rail is for reading long (AppPage `railWide`). A recruit out of the team has no conversation, and keeps the rail as it is.
+const talking = computed(() => !!recruit.value && team.recruits.value.some((r) => r.agent === recruit.value));
 const tabs = computed(() => planTabs(tongue.value, cut.value, recruit.value));
 const counts = computed(() => ({ [tabs.value[0]!.label]: triage.intakes.value.length }));
 const capturing = ref(false);
@@ -51,7 +54,7 @@ useCommands(() => ({
 </script>
 
 <template>
-  <AppPage :needs="planNeeds(tab, road.columns.value.length)">
+  <AppPage :needs="planNeeds(tab, road.columns.value.length)" :rail-wide="talking">
     <template #title>{{ t("plan.title") }}<PlanScope v-model="scope" :options="scopes" /></template>
     <template #meta>
       <BaseMeta class="meta--fixed"><span>{{ t("plan.meta") }}</span></BaseMeta>
