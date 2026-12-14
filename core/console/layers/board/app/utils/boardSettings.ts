@@ -40,13 +40,15 @@ export type BoardFamilyId =
 export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
 export type BoardAlert = { kind: "clone" | "routine"; place: string };
 /** A short phrase of the tile, as a key and its figures: the view writes it in the tongue (`n` picks the plural). */
-export type BoardSay = { key: MessageKey; n?: number; params?: Record<string, string | number> };
+export type BoardSay = { key: MessageKey; n?: number; params?: Record<string, string | number>; icon?: string };
 export type BoardFamily = {
   id: BoardFamilyId;
   /** What the tile reads at a glance: a value (a count, a delay, a dash when the family says nothing) and what it counts. */
   figure: { value: string | number; unit?: BoardSay };
   /** Its short facts, in the order they are said; none when the family says nothing. */
   facts: BoardSay[];
+  /** The faces its tile stacks after the figure (the posts' holders), in order; none for a family that has none. */
+  faces?: { id: string; name: string; has_face: boolean }[];
   /** The tables of the grammar it shows (what the section says in `data-grammar`). */
   tables: string[];
   status: BoardFamilyStatus;
@@ -161,7 +163,7 @@ const some = (...xs: (BoardSay | false)[]): BoardSay[] => xs.filter((x): x is Bo
 const when = (n: number, key: MessageKey) => n > 0 && said(key, n);
 
 /** What a family's tile reads at a glance, from the active definition: a figure and its unit, then the facts that are true of it (a fact that is nil is not said). */
-function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts"> {
+function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts" | "faces"> {
   const { board } = detail;
   const counted = (n: number, key: MessageKey) => ({ value: n, unit: unit(key, n) });
   switch (id) {
@@ -178,9 +180,48 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "routines": return { figure: counted(board.routines.length, U.routines), facts: some(when(routines.filter((r) => r.held && r.held !== "waiting" && r.held !== "running").length, F.held)) };
     case "presets": return { figure: counted(board.presets.length, U.presets), facts: board.preset ? [said(F.preset, undefined, { name: board.presets.find((p) => p.id === board.preset)?.label ?? board.preset })] : [] };
     case "test": return { figure: counted(board.tests.length, U.test), facts: some(when(board.tests.filter((s) => s.heavy).length, F.heavy)) };
-    case "posts": return { figure: counted(recruits.filter((r) => r.posts.length).length, U.agents), facts: [] };
+    case "posts": {
+      const holders = recruits.filter((r) => r.posts.length);
+      return { figure: counted(holders.length, U.agents), facts: boardPostTally(board), faces: holders.map((r) => ({ id: r.agent, name: r.agent_name, has_face: r.has_face })) };
+    }
     case "groups": return { figure: counted(board.issues.length, U.groups), facts: [] };
   }
+}
+
+export type BoardPostKind = "board" | "stage" | "task" | "handler";
+/** A post the view names, as a pastille says it: its kind and icon, its short text (a name of the file said as is, or a word of the console), its full label (tip, screen reader). */
+export type BoardPost = { kind: BoardPostKind; icon: string; short: string | BoardSay; full: BoardSay };
+// The kinds of post, in the order they are said: their icon (the first three are the band « Qui intervient »'s) and the key of their count.
+const POST_KINDS = {
+  board: { icon: "i-lucide-crown", count: tk("board.settings.posts.count.board") },
+  stage: { icon: "i-lucide-flag", count: tk("board.settings.posts.count.stage") },
+  task: { icon: "i-lucide-eye", count: tk("board.settings.posts.count.task") },
+  handler: { icon: "i-lucide-wrench", count: tk("board.settings.posts.count.handler") },
+} as const satisfies Record<BoardPostKind, { icon: string; count: MessageKey }>;
+const FULL = { board: tk("board.settings.posts.board"), stage: tk("board.settings.posts.stage"), task: tk("board.settings.posts.task"), handler: tk("board.settings.posts.handler") } as const;
+
+/** Every post the view names, with who holds it, in the order the kinds are said: board, stages, task, handlers. */
+function boardPostsOf(board: BoardView): { agent: string; post: BoardPost }[] {
+  const post = (kind: BoardPostKind, short: BoardPost["short"], full: BoardSay): BoardPost => ({ kind, icon: POST_KINDS[kind].icon, short, full });
+  return [
+    ...(board.steward ? [{ agent: board.steward.agent, post: post("board", { key: tk("board.settings.posts.short.board") }, { key: FULL.board }) }] : []),
+    ...board.states.filter((s) => s.steward).map((s) => ({ agent: s.steward!.agent, post: post("stage", s.label || s.id, { key: FULL.stage, params: { name: s.label || s.id } }) })),
+    ...(board.watch ? [{ agent: board.watch.steward.agent, post: post("task", { key: tk("board.settings.posts.short.task"), n: board.watch.stalled }, { key: FULL.task }) }] : []),
+    ...board.types.filter((x) => x.handler).map((x) => ({ agent: x.handler!.agent, post: post("handler", x.label || x.id, { key: FULL.handler, params: { name: x.label || x.id } }) })),
+  ];
+}
+
+/** The recruits that hold a post, in the brick's order (the head first), each with its posts in the order the kinds are said: board, stages, task, handlers. */
+export function boardPostHolders<R extends Pick<BoardRecruit, "agent">>(board: BoardView, recruits: readonly R[]): { recruit: R; posts: BoardPost[] }[] {
+  const all = boardPostsOf(board);
+  return recruits.map((recruit) => ({ recruit, posts: all.filter((p) => p.agent === recruit.agent).map((p) => p.post) })).filter((h) => h.posts.length);
+}
+
+/** How many posts of each kind the view names, a kind at 0 left out: facts with an icon. */
+export function boardPostTally(board: BoardView): BoardSay[] {
+  const all = boardPostsOf(board);
+  return (Object.keys(POST_KINDS) as BoardPostKind[]).map((k) => ({ k, n: all.filter((p) => p.post.kind === k).length })).filter((x) => x.n > 0)
+    .map(({ k, n }) => ({ key: POST_KINDS[k].count, n, icon: POST_KINDS[k].icon }));
 }
 
 /** The dock's state at a scroll: `detailTop` is where the heading of the detail stands, `tops` where each section's top stands, `line` the line under the page's header
@@ -203,7 +244,7 @@ export function boardTally(families: readonly Pick<BoardFamily, "id" | "status">
 }
 
 /** The families of the page, each with its status (locked, bad, warn, set, default), its count, its lines and its alerts; the values are read in the view, not here. */
-export function boardSettings(detail: BoardDetail, places: Record<string, number> | null, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): BoardFamily[] {
+export function boardSettings(detail: BoardDetail, places: Record<string, number> | null, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): BoardFamily[] {
   const { board } = detail;
   const faulty = board.problem ? boardProblemFamily(board.problem) : null;
   // A post's board shows its identity alone (its file says its look, the core's model says the rest).

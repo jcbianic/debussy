@@ -9,38 +9,49 @@ const board = (more = {}) => ({
   states: [{ id: "todo", label: "À faire", steward: null }, { id: "build", label: "Chantier", steward: post("stage-steward", "builder") }],
   types: [{ id: "m", label: "Mission", handler: post("handler", "maker") }, { id: "n", label: "Note", handler: null }], ...more,
 });
-const holder = (agent: string, posts: string[]) => ({ agent, agent_name: agent.toUpperCase(), posts });
+const holder = (agent: string, posts: string[] = []) => ({ agent, agent_name: agent.toUpperCase(), posts, has_face: false });
 const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
 
-test("who holds each post: the Board Steward, a Stage Steward per state, the Task Steward and a Handler per type, each by its holder's name and a link to it", async () => {
-  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [] });
-  const rows = findAll("[data-test=board-post]");
-  assert.deepEqual(rows.map((r) => text(r)), ["Board StewardLEAD", "Stage Steward ChantierBUILDER", "Task StewardWATCHER", "Handler MissionMAKER"]);
-  assert.deepEqual(rows.map((r) => r.querySelector("a")!.getAttribute("href")), ["/agents/lead", "/agents/builder", "/agents/watcher", "/agents/maker"]);
+const team = [holder("lead", ["x"]), holder("guest"), holder("builder", ["x"]), holder("watcher", ["x"]), holder("maker", ["x"])];
+
+test("534:C3 one card per agent that holds a post, in the order of the recruits, each name leading to its page", async () => {
+  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: team });
+  const cards = findAll("[data-test=board-post-holder]");
+  assert.deepEqual(cards.map((c) => c.querySelector("a")!.getAttribute("href")), ["/agents/lead", "/agents/builder", "/agents/watcher", "/agents/maker"]);
 });
 
-test("the holder's name is the view's: it follows it", async () => {
-  const { findAll, set } = await mount(SettingsPosts, { board: board(), recruits: [] });
-  await set({ board: board({ steward: post("board-steward", "lead", "Chef") }) });
-  assert.match(text(findAll("[data-test=board-post]")[0]!), /Chef/);
+test("534:C4 the agent that holds the Board Steward and the watch bears two pastilles, `board` and `30m`, the second titled Task Steward", async () => {
+  const { findAll } = await mount(SettingsPosts, { board: board({ watch: { steward: post("task-steward", "lead"), pool: 5, stalled: 30, tries: 2 } }), recruits: team });
+  const chips = findAll("[data-test=board-post-holder]")[0]!.querySelectorAll("[data-test=board-post-chip]");
+  assert.deepEqual([...chips].map((c) => c.getAttribute("data-kind")), ["board", "task"]);
+  assert.match(text(chips[0]!), /board/);
+  assert.match(text(chips[1]!), /30m/);
+  assert.equal(chips[1]!.getAttribute("title"), "Task Steward");
+  assert.equal(chips[1]!.querySelector(".sr-only")!.textContent, "Task Steward");
 });
 
-test("the team: each recruit that holds a post, with the posts it holds as the brick labels them", async () => {
-  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [holder("lead", ["Board Steward", "Task Steward"]), holder("guest", []), holder("builder", ["Stage Steward build"])] });
-  const team = findAll("[data-test=board-team] li");
-  assert.deepEqual(team.map((r) => text(r)), ["LEADBoard Steward, Task Steward", "BUILDERStage Steward build"]);
-  assert.deepEqual(team.map((r) => r.querySelector("a")!.getAttribute("href")), ["/agents/lead", "/agents/builder"]);
-});
-
-test("393:C4 the team says each recruit's title after its name, and nothing for one without", async () => {
-  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [{ ...holder("lead", ["Board Steward"]), title: "Board Steward lead" }, holder("builder", ["Stage Steward build"])] });
-  const team = findAll("[data-test=board-team] li");
-  assert.equal(team[0]!.querySelector(".role")!.textContent!.trim(), "Board Steward lead");
-  assert.equal(team[1]!.querySelector(".role"), null);
-});
-
-test("a board with no post at all says so, and without a steward the list does not name one", async () => {
-  const { find, findAll } = await mount(SettingsPosts, { board: board({ steward: null, watch: null, states: [], types: [] }), recruits: [] });
+test("534:C5 the list by post is gone", async () => {
+  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: team });
   assert.equal(findAll("[data-test=board-post]").length, 0);
+});
+
+test("534:C2 the legend counts each kind, and says no Task Steward without a watch", async () => {
+  const { find } = await mount(SettingsPosts, { board: board(), recruits: team });
+  assert.match(text(find("[data-test=board-posts-legend]")!), /1 Task Steward/);
+  const without = await mount(SettingsPosts, { board: board({ watch: null }), recruits: team });
+  assert.equal(without.findAll("[data-test=board-posts-legend] li").length, 3);
+  assert.doesNotMatch(text(without.find("[data-test=board-posts-legend]")!), /Task Steward/);
+});
+
+test("393:C4 the card says each recruit's title after its name, and nothing for one without", async () => {
+  const { findAll } = await mount(SettingsPosts, { board: board(), recruits: [{ ...holder("lead", ["x"]), title: "Board Steward lead" }, holder("builder", ["x"])] });
+  const cards = findAll("[data-test=board-post-holder]");
+  assert.equal(cards[0]!.querySelector(".role")!.textContent!.trim(), "Board Steward lead");
+  assert.equal(cards[1]!.querySelector(".role"), null);
+});
+
+test("534:C6 a board with no post at all says so", async () => {
+  const { find, findAll } = await mount(SettingsPosts, { board: board({ steward: null, watch: null, states: [], types: [] }), recruits: [] });
+  assert.equal(findAll("[data-test=board-post-holder]").length, 0);
   assert.match(text(find("[data-test=board-settings-none]")!), /non déclaré.*Aucun poste/);
 });

@@ -1191,7 +1191,13 @@
         "stage": "Stage Steward {name}",
         "task": "Task Steward",
         "handler": "Handler {name}",
-        "team": "The team"
+        "count": {
+          "board": "{n} Board Steward | {n} Board Stewards",
+          "stage": "{n} Stage Steward | {n} Stage Stewards",
+          "task": "{n} Task Steward | {n} Task Stewards",
+          "handler": "{n} Handler | {n} Handlers"
+        },
+        "short": { "board": "board", "task": "{n}m" }
       },
       "states": {
         "label": "The board's states",

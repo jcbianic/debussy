@@ -46,3 +46,13 @@ test("the figure is said in the tile's label, so that the tile is read whole by 
   const { find } = await mount(SettingsTile, { family: family({ figure: { value: 60, unit: { key: "board.settings.figure.late" } } }) });
   assert.equal(find("[data-test=board-tile-watch]")!.getAttribute("aria-label"), "Veille : 60 min avant retard, réglé");
 });
+
+test("534:C1 an iconed fact is drawn as its icon and number with its phrase as title, and the faces stack after the figure", async () => {
+  const facts = [{ key: "board.settings.posts.count.board", n: 1, icon: "i-lucide-crown" }, { key: "board.settings.posts.count.stage", n: 2, icon: "i-lucide-flag" }] as BoardFamily["facts"];
+  const faces = [{ id: "a", name: "A", has_face: false }, { id: "b", name: "B", has_face: false }];
+  const { find, findAll } = await mount(SettingsTile, { family: family({ id: "posts", facts, faces, figure: { value: 2, unit: { key: "board.settings.figure.agents", n: 2 } } }) });
+  const marks = findAll("[data-test=board-tile-mark]");
+  assert.deepEqual(marks.map((m) => m.textContent!.trim()), ["1", "2"]);
+  assert.deepEqual(marks.map((m) => m.getAttribute("title")), ["1 Board Steward", "2 Stage Stewards"]);
+  assert.equal(find("[data-test=board-tile-faces]")!.children.length, 2);
+});
