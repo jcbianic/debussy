@@ -236,7 +236,7 @@ def test_a_walk_is_the_directors_alone_and_a_session_is_refused(walked):
     assert walked_prints(w, c) == []
 
 
-@pytest.mark.parametrize("artifact,step", [(0, 1), (-1, 1), (9999, 1)])
+@pytest.mark.parametrize(("artifact", "step"), [(0, 1), (-1, 1), (9999, 1)])
 def test_a_walk_of_a_deposit_not_on_the_card_is_refused(walked, artifact, step):
     w, c = walked
     w.put(tour("a.py:2"))

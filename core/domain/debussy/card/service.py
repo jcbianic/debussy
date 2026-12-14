@@ -183,11 +183,11 @@ from debussy.card.views import (
     Released,
     Requested,
     Review,
-    Walk,
     Reviewed,
     SessionHome,
     Split,
     Timeline,
+    Walk,
     WorkCard,
     WorkSession,
     Write,
@@ -1285,7 +1285,7 @@ class Cards:
     def _walked(self, c: CardEntry, line: Walk, caller: Caller, pen: _Pen, _: None) -> _Penned:
         """The Director validates or reopens a step of a walkthrough the card holds: a line `walk` under the step's print, told to no
         one. Refused, `WALK`, when the deposit is not a walkthrough of the card or the step is not in it."""
-        _, held = self._reading.journal(c.id)
+        held = self._reading.held(c.id)
         steps = held[line.artifact].deposit.steps if line.artifact in held else ()
         if not 1 <= line.step <= len(steps):
             raise invalid("WALK", f"la carte {c.id} ne porte pas l'étape {line.step} du dépôt {line.artifact}")

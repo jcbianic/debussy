@@ -1271,7 +1271,9 @@ class CardDetail(View):
     )
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
-    walked: list[str] = []  # the prints of the walkthrough steps the Director validated (`Step.print`): the last line `walk` of each says so
+    walked: list[
+        str
+    ] = []  # the prints of the walkthrough steps the Director validated (`Step.print`): the last line `walk` of each says so
 
 
 class DiffRow(View):
