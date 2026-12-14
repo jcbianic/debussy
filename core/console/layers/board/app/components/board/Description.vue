@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// A board's description, folded to a few lines (to one, with `line`: the header's) until the reader asks for the rest; the fold is the CSS's. A short one has no button.
-const props = defineProps<{ text: string; line?: boolean }>();
+// A board's description, folded to a few lines (to one, with `line`: the header's; `limit` is the length from which it folds, for a narrow place) until the reader asks for the rest; the fold is the CSS's. A short one has no button.
+const props = defineProps<{ text: string; line?: boolean; limit?: number }>();
 const { t } = useI18n();
 const open = ref(false);
-const limit = computed(() => (props.line ? 100 : 160));   // below it the text fits the folded lines
+const limit = computed(() => props.limit ?? (props.line ? 100 : 160));   // below it the text fits the folded lines; a narrow cell says its own
 const long = computed(() => props.text.length > limit.value || props.text.includes("\n"));
 </script>
 

@@ -60,7 +60,8 @@ test("the family of a place is read in one function, whatever the form of the pl
   assert.equal(of("board.name"), "board");
   assert.equal(of("states[2]"), "states");
   assert.equal(of("states[2].sort.by"), "states");
-  assert.equal(of("types[0].artifacts[1]"), "types");
+  assert.equal(of("types[0].artifacts[1]"), "artifacts");
+  assert.equal(of("artifacts"), "artifacts");
   assert.equal(of("types[0].legacy"), "types");
   assert.equal(of("routines[0].when"), "routines");
   assert.equal(of("presets[1].states.build"), "presets");
@@ -78,7 +79,7 @@ test("the line of a setting is the one of its place, 0 when the file does not de
 });
 
 test("the families come in the order of the file, then the two read across", () => {
-  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "activity", "watch", "split", "targets", "routines", "presets", "test", "posts", "groups"]);
+  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "split", "targets", "routines", "presets", "test", "posts", "groups"]);
 });
 
 test("a table with a place is set, with its entries counted from the places; the others are by default", () => {
@@ -179,16 +180,38 @@ test("a family that is not checked has a dash for a figure too", () => {
   assert.deepEqual(figure(fam(list, "states")), ["—", undefined, undefined]);
 });
 
-test("the types' facts count their artifacts, their decisions and their journal kinds", () => {
+test("the types' facts count their decisions and their journal kinds, and no longer their artifacts", () => {
   const types = [{ artifacts: [{}, {}], decisions: [{}], journal: [] }, { artifacts: [{}], decisions: [], journal: [{}] }];
   const list = boardSettings(detail({}, { types }), { "types[0]": 3, "types[1]": 9 }, [], []);
   assert.deepEqual(figure(fam(list, "types")), [2, "types", 2]);
-  assert.deepEqual(says(fam(list, "types")), [["artifacts", 3], ["decisions", 1], ["journal", 1]]);
+  assert.deepEqual(says(fam(list, "types")), [["decisions", 1], ["journal", 1]]);
+});
+
+// The artifacts' tile: its status counts the tables of the file (every family's meaning), its figure the distinct ids.
+const two = [{ artifacts: [{ id: "spec", gates: [] }, { id: "pr", gates: [] }], decisions: [], journal: [] }, { artifacts: [{ id: "pr", gates: [] }], decisions: [], journal: [] }];
+const PLACED = { "types[0]": 3, "types[0].artifacts[0]": 5, "types[0].artifacts[1]": 9, "types[1]": 14, "types[1].artifacts[0]": 16 };
+
+test("533:C9 an artifact's place belongs to the family Artefacts, its entries are the tables of every type, and the figure counts the distinct ids", () => {
+  const list = boardSettings(detail({}, { types: two }), PLACED, [], []);
+  assert.deepEqual([fam(list, "artifacts").status, fam(list, "artifacts").count, fam(list, "artifacts").entries, fam(list, "artifacts").line], ["set", 3, [5, 9, 16], 5]);
+  assert.deepEqual(fam(list, "types").entries, [3, 14]);
+  assert.deepEqual(figure(fam(list, "artifacts")), [2, "board.settings.facts.artifacts", 2]);   // the unit is the key of the fact it replaces
+});
+
+test("without the places, the artifacts' count comes from the view; without any, the family is by default", () => {
+  assert.equal(fam(boardSettings(detail({}, { types: two }), null, [], []), "artifacts").count, 3);
+  assert.equal(fam(boardSettings(detail({}, { types: two }), { "types[0]": 3 }, [], []), "artifacts").status, "default");
+});
+
+test("a problem on an artifact makes the family Artefacts bad and leaves Types unchecked", () => {
+  const list = boardSettings(detail({}, { problem: "types[1].artifacts[0].form : inconnue", types: two }), null, [], []);
+  assert.deepEqual([fam(list, "artifacts").status, fam(list, "types").status], ["bad", "unchecked"]);
+  assert.equal(boardProblemFamily("artifacts : x"), "artifacts");
 });
 
 test("the tally counts the families of the file alone: those set, those by default, those to look at", () => {
   const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: ["handler"] }] as never, []);
-  assert.deepEqual(boardTally(list), { families: 13, set: 4, default: 9 });   // board, repositories (warn: it is set), states, targets; the groups and the posts are not the file's
+  assert.deepEqual(boardTally(list), { families: 14, set: 4, default: 10 });   // board, repositories (warn: it is set), states, targets; the groups and the posts are not the file's
 });
 
 test("the alerts of every family are listed in the order of the families, each with its family and its status", () => {
@@ -262,4 +285,10 @@ test("534:C1 the posts' tile: the figure of holders, their faces in the recruits
   assert.deepEqual(posts.facts.map((f) => [f.icon, f.n]), [["i-lucide-crown", 1], ["i-lucide-flag", 2], ["i-lucide-eye", 1], ["i-lucide-wrench", 2]]);
   const noWatch = fam(boardSettings({ ...d, board: { ...d.board, watch: null } }, {}, who as never, []), "posts");
   assert.ok(!noWatch.facts.some((f) => f.icon === "i-lucide-eye"));
+});
+
+test("533:C1 the tile's facts count the distinct artifacts a deposit asks (required) and those a demand does (demandable), all types together", () => {
+  const a = (id: string, ...by: string[]) => ({ id, gates: by.map((b) => ({ by: b })) });
+  const types = [{ artifacts: [a("spec", "deposit"), a("proto", "demand"), a("pr", "deposit", "verdict")], decisions: [], journal: [] }, { artifacts: [a("pr", "deposit"), a("demo", "demand", "verdict"), a("q")], decisions: [], journal: [] }];
+  assert.deepEqual(says(fam(boardSettings(detail({}, { types }), PLACED, [], []), "artifacts")), [["required", 2], ["demandable", 2]]);
 });

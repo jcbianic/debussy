@@ -361,3 +361,154 @@ def test_a_card_born_past_a_verdict_still_owes_it_for_the_state_it_would_come_ba
 @pytest.mark.proves("473:C9")
 def test_a_card_born_where_its_type_is_born_or_before_any_verdict_owes_nothing_and_an_end_is_not_a_birth():
     assert births() == {"framing": [], "build": [], "review": [("framing", "Verdict de cadrage", "build", "Implémentation")]}
+
+
+# The gates that ask an artifact (`ArtifactTypeView.gates`, card 533) and its rank in the file (`index`), on a board whose artifacts have no `group`
+# (so `staged` reorders them): a deposit asks it, a decision taken on it asks it, a demandable asks it; none: nothing does.
+ASKED = """
+[board]
+name = "Work"
+
+[[types]]
+id = "work"
+label = "Travail"
+
+[[types.artifacts]]
+id = "questions"
+label = "Questions"
+
+[[types.artifacts]]
+id = "demo"
+label = "Avant / Après"
+optional = true
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+
+[[types.artifacts]]
+id = "prototype"
+label = "Le prototype"
+
+[[types.artifacts]]
+id = "build-plan"
+label = "Le plan"
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types.decisions]]
+id = "validation"
+label = "Validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
+
+[[types]]
+id = "quick"
+label = "Rapide"
+states = ["framing", "go", "implement", "landing", "delivered"]
+
+[[types.artifacts]]
+id = "pr"
+label = "La PR"
+
+[[types]]
+id = "large"
+label = "Grand"
+states = ["framing", "go", "delivered"]
+
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+
+[[types.decisions]]
+id = "framing"
+label = "Verdict de cadrage"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+label = "Cadrage"
+
+[[states]]
+id = "go"
+label = "En attente du Go"
+when = { artifact = "framing" }
+
+[[states]]
+id = "plan"
+label = "Plan"
+when = { decision = "framing" }
+demandable = ["prototype"]
+
+[[states]]
+id = "implement"
+label = "Implémentation"
+when = [{ decision = "framing" }, { artifact = "build-plan" }]
+
+[[states]]
+id = "review"
+label = "Revue"
+when = { artifact = "pr" }
+
+[[states]]
+id = "validation"
+label = "À valider"
+demandable = ["demo"]
+
+[[states]]
+id = "landing"
+label = "Atterrissage"
+when = [{ decision = "validation" }, { artifact = "pr" }]
+
+[[states]]
+id = "delivered"
+label = "Livré"
+end = "success"
+"""
+
+
+def gates_of(type_id, artifact):
+    a = {a.id: a for a in rules(ASKED).type(type_id).artifacts}[artifact]
+    return [(g.state, g.by, g.decision) for g in a.gates]
+
+
+@pytest.mark.proves("533:C9")
+def test_an_artifact_is_asked_by_each_gate_of_the_path_that_reads_it_a_deposit_a_decision_taken_on_it_or_a_demand():
+    assert gates_of("work", "framing") == [("go", "deposit", ""), ("plan", "verdict", "framing"), ("implement", "verdict", "framing")]
+    assert gates_of("work", "prototype") == [("plan", "demand", "")]
+    assert gates_of("work", "demo") == [("validation", "demand", ""), ("landing", "verdict", "validation")]
+    assert gates_of("work", "pr") == [("review", "deposit", ""), ("landing", "deposit", "")]
+    assert gates_of("work", "questions") == []
+
+
+@pytest.mark.proves("533:C9")
+def test_a_gate_is_labelled_with_its_state_and_its_decision():
+    g = {a.id: a for a in rules(ASKED).type("work").artifacts}["demo"].gates[1]
+    assert (g.state, g.label, g.decision, g.decision_label) == ("landing", "Atterrissage", "validation", "Validation")
+
+
+@pytest.mark.proves("533:C9")
+def test_only_the_gates_on_the_path_of_the_type_ask_the_artifact():
+    assert gates_of("quick", "pr") == [("landing", "deposit", "")]
+    assert gates_of("large", "framing") == [("go", "deposit", "")]
+
+
+@pytest.mark.proves("533:C9")
+def test_an_artifact_carries_its_rank_in_the_file_whatever_the_order_it_is_served_in():
+    served = rules(ASKED).type("work").artifacts
+    assert [a.id for a in served] != ["questions", "demo", "pr", "prototype", "build-plan", "framing"]
+    assert {a.id: a.index for a in served} == {"questions": 0, "demo": 1, "pr": 2, "prototype": 3, "build-plan": 4, "framing": 5}
+
+
+@pytest.mark.proves("533:C9")
+def test_the_artifact_of_a_card_says_the_same_gates():
+    assert rules(ASKED).artifact(Facts("framing", type="work"), "framing").gates != []

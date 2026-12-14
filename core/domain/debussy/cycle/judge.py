@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from debussy.artifact import ArtifactType
 from debussy.cycle.model import (
@@ -38,6 +38,18 @@ from debussy.cycle.model import (
     pieces,
 )
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
+
+
+class ArtifactGate(NamedTuple):
+    """A gate of a type's path that asks one of its artifacts (`Cycle._gated`): the state and its label, and by what."""
+
+    state: str
+    label: str
+    by: Literal[
+        "deposit", "verdict", "demand"
+    ]  # deposit: `when = { artifact }`; verdict: `when = { decision }` taken on it; demand: `demandable`
+    decision: str = ""
+    decision_label: str = ""
 
 
 class Owed(NamedTuple):
@@ -190,15 +202,11 @@ class Cycle:
         on it), under that state's label, in the order of the path, before the types the board files. A type no entry asks for goes
         last, under « Autres artefacts »; when no entry asks for any, nothing is staged and the board's order stays."""
         path = [s for s in self.states if self.on_path(t, s.id)]
-
-        def asked(c: Condition, a: ArtifactType) -> bool:
-            if isinstance(c, Deposited):
-                return c.type == a.id
-            x = t.decision(c.decision) if isinstance(c, Decided) else None
-            return x is not None and a.id in x.on
+        ids = [s.id for s in path]
+        gated = self._gated(t)
 
         def stage(a: ArtifactType) -> int | None:
-            i = next((i for i, s in enumerate(path) if any(asked(c, a) for c in s.when)), None)
+            i = next((ids.index(g.state) for g in gated[a.id] if g.by != "demand"), None)
             return None if i is None else max(i - 1, 0)
 
         at = {a.id: stage(a) for a in t.artifacts if not a.group}
@@ -207,6 +215,22 @@ class Cycle:
         filed = [a if a.group else replace(a, group=OTHERS if at[a.id] is None else path[at[a.id] or 0].label) for a in t.artifacts]
         rank = {a.id: (0, at[a.id] or 0) if at.get(a.id) is not None else (2 if a.id in at else 1, 0) for a in t.artifacts}
         return tuple(sorted(filed, key=lambda a: rank[a.id]))
+
+    def _gated(self, t: CardType) -> dict[str, tuple[ArtifactGate, ...]]:
+        """Every artifact of `t`, by id, with the gates of `t`'s path that ask it, in the board's order (per state: its `when` in order,
+        then its `demandable`); empty: nothing asks it. A decision asks the artifacts it is taken on (`Decision.on`)."""
+        found: dict[str, list[ArtifactGate]] = {a.id: [] for a in t.artifacts}
+        for s in (s for s in self.states if self.on_path(t, s.id)):
+            for c in s.when:
+                if isinstance(c, Deposited) and c.type in found:
+                    found[c.type].append(ArtifactGate(s.id, s.label, "deposit"))
+                elif isinstance(c, Decided) and (x := t.decision(c.decision)) is not None:
+                    for a in (a for a in x.on if a in found):
+                        found[a].append(ArtifactGate(s.id, s.label, "verdict", x.id, x.label))
+            for a in s.demandable:
+                if a in found:
+                    found[a].append(ArtifactGate(s.id, s.label, "demand"))
+        return {a: tuple(g) for a, g in found.items()}
 
     def describe(self, c: Condition) -> str:
         """A condition in words, for a person (and for the handler): `un artefact « Le cadrage »`."""

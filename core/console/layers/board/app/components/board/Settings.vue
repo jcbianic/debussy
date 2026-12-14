@@ -11,6 +11,8 @@ import type { BoardFamily, BoardFamilyId } from "../../utils/boardSettings";
 const props = defineProps<{ detail: BoardDetail; families: BoardFamily[]; places: Record<string, number> | null; linked: boolean; recruits: readonly BoardRecruit[]; routines: readonly BoardRoutine[] }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();
+// The type whose artifacts the section Artefacts shows: the Types table sets it, its tabs choose it.
+const tab = ref("");
 // Every section is folded by default; a tile, an entry of the dock or an alert opens its section if it was folded, then brings it to the screen.
 const opened = reactive<Record<string, boolean>>({});
 // What lands above the section after the scroll (the drawing of the states, drawn once its section is open) moves it off its place: for a few seconds after the jump (the drawing waits for its check), a change of height brings it back.
@@ -100,8 +102,12 @@ defineExpose({ goto });
         <BoardSettingsSection v-else :family="of('columns')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('types')">
-        <BoardSettingsTypes v-if="of('types').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsTypes v-if="of('types').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" @artifacts="(id) => { tab = id; goto('artifacts'); }" />
         <BoardSettingsSection v-else :family="of('types')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+      </BoardSettingsFold>
+      <BoardSettingsFold v-bind="fold('artifacts')">
+        <BoardSettingsArtifacts v-if="of('artifacts').count" v-model:tab="tab" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
+        <BoardSettingsSection v-else :family="of('artifacts')" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
       </BoardSettingsFold>
       <BoardSettingsFold v-bind="fold('activity')">
         <BoardSettingsActivity v-if="of('activity').count" :board="detail.board" :places="places" :linked="linked" @reveal="(line) => $emit('reveal', line)" />
