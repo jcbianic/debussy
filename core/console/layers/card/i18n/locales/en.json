@@ -424,11 +424,7 @@
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
-      "interactive": "Interactive",
-      "undeclared": "Undeclared",
-      "observability": "Observability",
       "again": "{label} visited {n} times",
-      "noSession": "No handler",
       "label": "The card's course",
       "diffWarn": "{n} repository without a base | {n} repositories without a base",
       "diffSeen": "All seen",
@@ -436,11 +432,6 @@
       "diffProgress": "{seen} file seen of {n} | {seen} files seen of {n}"
     },
     "frieze": {
-      "awaits": "awaits your view",
-      "decided": "decided",
-      "expected": "expected",
-      "optional": "optional",
-      "deposited": "deposited",
       "awaitsDecision": "awaits your decision",
       "upcoming": "to come"
     },
@@ -916,10 +907,9 @@
       "reviewCount": "Review {n}",
       "reviewTitle": "Open the review",
       "unfold": "Unfold",
-      "unfoldTitle": "Unfold the course and the rail (f)"
+      "unfoldTitle": "Unfold the rail (f)"
     },
     "dash": {
-      "course": "Course",
       "description": "Description",
       "versions": "{n} version | {n} versions",
       "pulls": "{n} PR",
