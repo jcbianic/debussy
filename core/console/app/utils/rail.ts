@@ -65,12 +65,12 @@ export function railPlace(icon: { left: number; top: number }, popover: { width:
   return { left: Math.max(margin, Math.min(icon.left - gap - popover.width, win.width - margin - popover.width)), top: Math.max(margin, Math.min(icon.top, win.height - margin - height)), maxHeight };
 }
 
-/** The rail's column, 320, plus the right margin of the main column beside it (page.css): what a page with a rail gives it of its width. */
-const RAIL_WIDTH = 320 + 24;
+/** The rail's column, 320 (480 for a page that reads long in it, AppPage's `railWide`: page.css holds the same two numbers), plus the right margin of the main column beside it (page.css): what a page with a rail gives it of its width. */
+const RAIL = 320, RAIL_WIDE = 480, RAIL_MARGIN = 24;
 
 /** Whether a page's content would have less room than it `needs` beside its rail's column, in a page `width` wide less its side `padding`:
- * then the rail folds for room (AppPage's `needs`, a board's columns). Nothing needed, never. */
-export const railSqueezed = (width: number, padding: number, needs: number): boolean => needs > 0 && width - padding - RAIL_WIDTH < needs;
+ * then the rail folds for room (AppPage's `needs`, a board's columns). Nothing needed, never. `wide`: the column is the wide one. */
+export const railSqueezed = (width: number, padding: number, needs: number, wide = false): boolean => needs > 0 && width - padding - (wide ? RAIL_WIDE : RAIL) - RAIL_MARGIN < needs;
 
 /** What a gutter icon is called, in full: the section's title, then what it says of its state (its flag, else its alert), or the title alone. */
 export const railName = (s: Pick<RailSection, "title" | "flag" | "alert">): string => [s.title, s.flag?.label ?? s.alert?.label].filter(Boolean).join(" · ");
