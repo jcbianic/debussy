@@ -985,10 +985,9 @@ What the console shows while it cannot reach its server, and what the Director's
 (Appearance). French: *écran d'attente*; in the code, the *curtain* (*rideau*).
 _Avoid_: Loading screen, splash, loader
 
-**Hub** (of the waiting screen):
-The waiting screen opened from the console (`g l`), each place to go hung on a thing of the lake, the rest on its shore with a way back
-to the page left. On an instance's own scene, or a small window, the places stand in a column. French: *le lac*.
-_Avoid_: Home, menu, launcher
+**Lake** (populated or empty):
+The lake's life, the heron, the boat and its lantern, the fireflies, the shooting star and the flashes of the stars, shown (populated, the default) or
+hidden (empty), by one toggle (`g l`, the command palette, Appearance), remembered like the other choices of appearance. French: *lac peuplé*, *lac vide*.
 
 **Scene** (of the waiting screen):
 The drawing of the waiting screen: data in the curtain's vocabulary, layers of colour roles and motions (ADR 0114), which an instance

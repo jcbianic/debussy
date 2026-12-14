@@ -19,7 +19,7 @@ test("the delivered file is the generator's output", () => {
 });
 
 test("every layer sits on whole pixels of the world", () => {
-  assert.equal(layers.length, 25);
+  assert.equal(layers.length, 26);
   for (const { viewBox, style } of layers) {
     for (const n of viewBox.split(" ")) assert.match(n, /^\d+$/, viewBox);
     for (const k of ["--sk-x", "--sk-y", "--sk-w", "--sk-h"]) assert.match(props(style)[k], /^\d+$/, style);
@@ -45,10 +45,10 @@ test("the seam with the stylesheet: the layers, their modifiers and their proper
 test("every line is one of the forms of ADR 0114", () => {
   const ROLE = "(?:night|haze|ink|shine|moon|accent|star|sea)", D = "[Mmhvz0-9 .-]+";
   const path = `<path class="curtain__${ROLE}" d="${D}"/>|<path style="fill:url\\(#curtain-d${ROLE}-(?:[1-9]|1[0-5])\\)" d="${D}"/>`;
-  const MOD = "(?: curtain__layer--(?:rise|fade|frame|rest|twinkle|drift|shoot|bob))*";
+  const MOD = "(?: curtain__layer--(?:rise|fade|frame|rest|twinkle|drift|shoot|bob|life))*";
   const line = new RegExp(`^<svg class="curtain__layer${MOD}" viewBox="\\d+ \\d+ \\d+ \\d+" style="--sk-x:\\d+;--sk-y:\\d+;--sk-w:\\d+;--sk-h:\\d+(?:;--sk-period:[\\d.]+s)?(?:;--sk-at:[\\d.]+s)?" aria-hidden="true">(?:${path})*</svg>$`);
   const lines = scene.split("\n").filter(Boolean);
-  assert.equal(lines.length, 25);
+  assert.equal(lines.length, 26);
   for (const l of lines) assert.match(l, line, l.slice(0, 120));
 });
 
@@ -71,12 +71,20 @@ test("the drawing stays within its weight", () => {
 // The drawing is pinned: these are the paths of the lake redrawn by card 383 (moon, reflection, foreground, clouds, sky), then brought
 // into the band a window shows (the lake v2: the milky way, the stars, the far peaks, the boat, the heron, the fireflies). Card 317 renamed
 // the vocabulary without moving a pixel; card 383 and the lake v2 moved them on purpose, so the hash is renewed with every deliberate touch-up.
-const PATHS_SHA256 = "9137830c5ee9d4e440ea2e287b0eefe10cb199560fe0844537be1f76d9ee30ef";
+const PATHS_SHA256 = "f6b077c80c4e50381fd67a532cba6b50c6c991015fc6061534bdaab4c09b53ed";
 
 test("the drawing is pinned: the paths, in order, are those of the lake v2", () => {
   const paths = scene.match(/<path [^>]*\/>/g);
   assert.equal(paths.length, 96);
   assert.equal(createHash("sha256").update(paths.join("\n")).digest("hex"), PATHS_SHA256);
+});
+
+test("the lake's life, the one an empty lake hides, is the heron, the boat with its rings, the shooting star and every flash: 17 layers, no more", () => {
+  assert.equal(count("life").length, 17);
+  for (const mod of ["bob", "shoot"]) assert.ok(count(mod).every((l) => l.mods.includes("curtain__layer--life")), mod);
+  assert.ok(count("twinkle").every((l) => l.mods.includes("curtain__layer--life")), "twinkle");
+  assert.equal(count("life").filter((l) => l.mods.includes("curtain__layer--frame")).length, 2, "the boat's rings");
+  assert.equal(count("life").filter((l) => !/--(bob|shoot|twinkle|frame)/.test(l.mods)).length, 1, "the heron");
 });
 
 test("the layers of each motion are counted", () => {

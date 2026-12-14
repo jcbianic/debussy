@@ -29,6 +29,7 @@ WORLD = (480, 432)  # the scene's world; a `drift` layer is wider (it slides): 9
 ROLES = ("night", "haze", "ink", "shine", "moon", "accent", "star", "sea")
 ENTRIES = ("rise", "fade")
 LOOPS = ("frame", "rest", "twinkle", "drift", "shoot", "bob")
+FLAGS = ("life",)  # not a motion: the layer is part of the scene's life, hidden when the console shows the lake empty
 
 _ROLE = "|".join(ROLES)
 _PATH = rf'<path (?:class="curtain__(?P<role>{_ROLE})"|style="fill:url\(#curtain-d(?P<drole>{_ROLE})-(?P<level>[1-9]|1[0-5])\)") d="(?P<d>[Mmhvz0-9 .-]+)"/>'
@@ -127,7 +128,7 @@ def _modifiers(classes: str, no: _No) -> list[str]:
     mods: list[str] = []
     for t in tokens[1:]:
         m = t.removeprefix("curtain__layer--") if t.startswith("curtain__layer--") else None
-        if m is None or m not in ENTRIES + LOOPS:
+        if m is None or m not in ENTRIES + LOOPS + FLAGS:
             raise no(f"mouvement inconnu : {t}")
         if m in mods:
             raise no(f"{m} deux fois")

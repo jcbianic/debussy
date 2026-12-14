@@ -22,7 +22,7 @@ est un calque ; une ligne vide est ignorée.
 <svg class="curtain__layer[ curtain__layer--MOD]*" viewBox="X Y W H" style="--sk-x:X;--sk-y:Y;--sk-w:W;--sk-h:H[;--sk-period:S][;--sk-at:S]" aria-hidden="true">PATH*</svg>
 PATH := <path class="curtain__ROLE" d="D"/>  |  <path style="fill:url(#curtain-dROLE-L)" d="D"/>
 ROLE := night|haze|ink|shine|moon|accent|star|sea      L := 1..15      D := [Mmhvz0-9 .-]+
-MOD  := rise|fade  (entrée)   frame|rest|twinkle|drift|shoot|bob  (boucle ; une au plus ; `rest` seulement avec `frame`)
+MOD  := rise|fade  (entrée)   frame|rest|twinkle|drift|shoot|bob  (boucle ; une au plus ; `rest` seulement avec `frame`)   life  (drapeau, avec tout mouvement ou seul : la vie de la scène, cachée quand le lac est vide)
 X Y W H : entiers dans le monde 480×432 (W ≤ 960 pour `drift`)   S : secondes, 0.2 à 60 pour period, 0 à 60 pour at ; `frame` exige period et at, `twinkle` period
 ```
 

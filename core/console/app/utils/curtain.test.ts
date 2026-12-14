@@ -160,16 +160,15 @@ test("the slow line grows the cartouche by a line, 8 s after the delay, and the 
   assert.match(css, /@keyframes curtain-grow\s*{[^}]*max-height:\s*0/);
   assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
   assert.match(css, /\.curtain-host\[data-state="failed"\] \.curtain__world\s*{[^}]*opacity:\s*0\.45/);
-  assert.match(css, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door,\s*\.curtain-music,\s*\.hub\s*{[^}]*--sk-px/);
+  assert.match(css, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door,\s*\.curtain-music\s*{[^}]*--sk-px/);
 });
 
-test("up and the hub: the entry fade and its delay are cancelled, the waiting cartouche gives way to the slot, the scene neither pauses nor dims", () => {
+test("up: the entry fade and its delay are cancelled, the waiting cartouche gives way to the door, the scene neither pauses nor dims", () => {
   const flat = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const both = String.raw`\.curtain-host:is\(\[data-state="up"\], \[data-state="hub"\]\)`;
-  assert.match(flat, new RegExp(String.raw`${both} \.curtain\s*{[^}]*animation:\s*none`));
-  assert.match(flat, new RegExp(String.raw`${both} \.curtain\s*{[^}]*--sk-curtain-lag:\s*0s`));
-  assert.match(flat, new RegExp(String.raw`${both} \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none`));
-  assert.match(flat, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door,\s*\.curtain-music,\s*\.hub\s*{[^}]*--sk-px/);
+  assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain\s*{[^}]*animation:\s*none/);
+  assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain\s*{[^}]*--sk-curtain-lag:\s*0s/);
+  assert.match(flat, /\.curtain-host\[data-state="up"\] \.curtain \.curtain__cartouche\s*{[^}]*display:\s*none/);
+  assert.match(flat, /\.curtain,\s*\.curtain-failed,\s*\.curtain-door,\s*\.curtain-music\s*{[^}]*--sk-px/);
   assert.match(flat, /\.curtain-door\s*{[^}]*width:\s*var\(--sk-door\)/);
   for (const r of rules(css)) {
     if (/data-state="up"/.test(r.selector)) {
@@ -199,6 +198,11 @@ const ok = layer('<path class="curtain__moon" d="M1 1h4"/>');
 
 test("sceneOr: the lake is a scene, as it is", () => {
   assert.equal(sceneOr(scene), scene);
+});
+
+test("sceneOr: a layer may be marked `life`, once", () => {
+  const life = layer('<path class="curtain__moon" d="M1 1h4"/>', 'class="curtain__layer curtain__layer--bob curtain__layer--life"');
+  assert.equal(sceneOr(life), `${life}\n`);
 });
 
 test("sceneOr: five hostile cases give nothing (the lake)", () => {
