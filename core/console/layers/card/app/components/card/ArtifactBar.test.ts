@@ -77,7 +77,7 @@ test("523:C6 the tools follow the pieces in the same tablist; ← → move the f
   assert.equal(document.activeElement?.id, "card-tab-metrics", "from the last piece into the tools");
   key("ArrowLeft");
   assert.equal(document.activeElement?.id, "card-tab-pr");
-  assert.equal(emitted.tab, undefined, "the focus alone: nothing opens until Enter, which presses the button");
+  assert.equal(emitted.tab?.length ?? 0, 0, "the focus alone: nothing opens until Enter, which presses the button");
   (document.activeElement as HTMLElement).click();
   assert.deepEqual(emitted.tab?.at(-1), ["pr"]);
   (find("#card-tab-questions") as HTMLElement).focus();
@@ -102,7 +102,7 @@ test("the Diff tab holds the tally slot, and no other tab does; each tab names i
 });
 
 test("a demand on a piece stays marked on its tab", async () => {
-  const { find } = await mount(ArtifactBar, { detail: { ...detail, demands: [{ type: "pr", missing: true, required: false }] }, tab: "demo" });
+  const { find } = await mount(ArtifactBar, { detail: { ...(detail as object), demands: [{ type: "pr", missing: true, required: false }] }, tab: "demo" });
   assert.ok(find("#card-tab-pr .card-tab__ask"));
   assert.equal(find("#card-tab-demo .card-tab__ask"), null);
 });
