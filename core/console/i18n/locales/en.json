@@ -61,10 +61,6 @@
         "title": "Waiting screen",
         "reduced": "Animated stays still when the system asks for less motion."
       },
-      "lake": {
-        "populated": "Lake populated",
-        "empty": "Lake empty"
-      },
       "curtains": {
         "animated": "Animated",
         "still": "Still",
@@ -571,7 +567,7 @@
       "newCard": "New card, on any board",
       "publishDraft": "Publish the draft",
       "askEvolution": "Ask for an evolution",
-      "lake": "Lake: populated, empty",
+      "hub": "The lake: where to go",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
       "rail": "Page panel: fold, unfold",
@@ -826,7 +822,15 @@
       "poweredBy": "powered by Debussy v{version}",
       "listen": "Clair de lune — Debussy",
       "listenWhere": "(Spotify, new tab)",
-      "player": "Clair de lune — Debussy, on Spotify"
+      "player": "Clair de lune — Debussy, on Spotify",
+      "hub": {
+        "title": "The lake: where to go",
+        "signs": "Where to go",
+        "resume": "Resume",
+        "escape": "Esc",
+        "paused": "paused",
+        "hint": "← → browse · ↵ go"
+      }
     },
     "owner": {
       "director": "Director"

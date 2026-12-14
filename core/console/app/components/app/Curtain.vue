@@ -3,12 +3,13 @@
 // session), and what the Director's door (/login) is drawn on: a moonlit lake. `down`: the drawing waits, the page comes back by itself (composables/useReachable.ts);
 // `failed`: nothing answered for 3 minutes, the scene stops and dims, a cartouche drawn here takes the place of the waiting one (its name
 // is the kept one, or the word) and the Director may try again, the button having the focus, the listening line (Clair de lune, a link to Spotify) under it as under the waiting one; `up`: the server answers, the scene runs with no entry
-// fade and no delay, the waiting cartouche gives way to the slot, drawn in a cartouche of the door (card 178), and, where ROOM says there is room, a second one holding Spotify's player (card 320; AppCurtainMusic), beside the door or above the moon; elsewhere the door holds the listening line instead. Everything the string draws, and moves, is
+// fade and no delay, the waiting cartouche gives way to the slot, drawn in a cartouche of the door (card 178), and, where ROOM says there is room, a second one holding Spotify's player (card 320; AppCurtainMusic), beside the door or above the moon; elsewhere the door holds the listening line instead;
+// `hub`: as `up`, but the slot is drawn as it is, over the scene (AppCurtainHub: its signs and its legend). Everything the string draws, and moves, is
 // utils/curtain.ts and assets/css/components/curtain.css (the layout's cold-start template draws the same, without Vue).
 import lake from "../../assets/brand/clair-de-lune.svg.txt?raw";
 import type { Kept } from "../../composables/useCurtain";
 
-const props = defineProps<{ state: "up" | "down" | "failed"; starting?: boolean; kept?: Kept | null }>();   // `kept`: what the browser kept (scene, name, Debussy), or null (the lake); `starting`: a start, not a restart
+const props = defineProps<{ state: "up" | "down" | "failed" | "hub"; starting?: boolean; kept?: Kept | null }>();   // `kept`: what the browser kept (scene, name, Debussy), or null (the lake); `starting`: a start, not a restart
 defineEmits<{ retry: [] }>();
 const { t } = useI18n();
 // Checked again whatever the caller says: what reaches v-html is the lake or a scene wholly of the language.
@@ -45,6 +46,7 @@ watch(() => props.state, async (state) => {
     <div ref="drawing" class="curtain-host__drawing" v-html="html" />
     <div v-if="state === 'up'" class="curtain__cartouche curtain-door"><slot /><AppCurtainListen v-if="!room" class="curtain__listen--door" /></div>
     <AppCurtainMusic v-if="state === 'up' && room" />
+    <slot v-if="state === 'hub'" />
     <div v-if="state === 'failed'" ref="failed" class="curtain__cartouche curtain-failed" data-test="curtain-failed">
       <AppCurtainName :name="name" />
       <p role="alert">{{ t('shell.curtain.failed', { name: who }) }}</p>

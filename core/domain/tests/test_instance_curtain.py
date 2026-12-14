@@ -50,7 +50,7 @@ def refused(scene):
 def test_the_lake_reads_as_a_scene_and_is_rewritten_as_it_is(scene):
     view = scene(LAKE.read_text())
     assert view.scene == LAKE.read_text()  # the same format in JS and in Python
-    assert view.layers == 26 and view.bytes == len(LAKE.read_bytes())
+    assert view.layers == 25 and view.bytes == len(LAKE.read_bytes())
 
 
 def test_a_blank_line_is_ignored_and_a_scene_is_rewritten_from_what_was_read(scene):
@@ -85,14 +85,6 @@ def test_motions_combine_as_the_lake_does(scene, refused):
     frame = frame.replace("--sk-h:4", "--sk-h:4;--sk-period:2.8s;--sk-at:0.7s")
     assert scene(frame).scene == frame
     refused(frame.replace("--fade", "--rise"))  # frame takes no other entry than fade
-
-
-def test_a_layer_may_be_marked_life_with_any_motion_once(scene, refused):
-    still = LAYER.replace('curtain__layer"', 'curtain__layer curtain__layer--life"')
-    assert scene(still).scene == still
-    bob = LAYER.replace('curtain__layer"', 'curtain__layer curtain__layer--bob curtain__layer--life"')
-    assert scene(bob).scene == bob
-    refused(still.replace('--life"', '--life curtain__layer--life"'))  # life twice
 
 
 def test_the_declared_line_is_read_from_the_instance_table(scene):

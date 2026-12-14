@@ -56,7 +56,7 @@ export function curtainScene() {
     return [a, p];
   });
   put("", [sky, stars]);
-  flashes.forEach(([a, p]) => put("twinkle life", a, `;--sk-period:${sec(p)}`));
+  flashes.forEach(([a, p]) => put("twinkle", a, `;--sk-period:${sec(p)}`));
 
   /* ── the moon: the ashen disc, the crescent, a one-pixel terminator ── */
   const mA = new Layer(), mB = new Layer();
@@ -97,7 +97,7 @@ export function curtainScene() {
   /* ── a shooting star, rare, right of the moon ── */
   const sh = new Layer();
   for (let i = 0; i < 30; i++) { const x = 330 + 2 * i, y = 152 - i; if (i < 3) sh.set(x, y, 6); else if (i < 9) sh.set(x, y, i % 2 ? 6 : 4); else if (i < 18) sh.set(x, y, 4); else if (i % 2 === 0) sh.set(x, y, 2); if (i > 0 && i < 12) sh.set(x + 1, y, i < 5 ? 6 : 4); }
-  put("shoot life", sh);
+  put("shoot", sh);
 
   /* ── land: far mountains in mist (a third plane, seen through the gap),  the hill with its woods and cypresses, a house with a lit window, poplars ── */
   const mtn = new Layer(), mist = new Layer(), land = new Layer();
@@ -182,10 +182,10 @@ export function curtainScene() {
   boat.hline(BX + 12, BX + 17, B0 + 12, 3);
   for (let x = BX - 8; x < BX + 38; x++) if ((x * 7) % 5 < 2) boat.set(x, B0 + 4, 2);
   boat.set(BX + 2, B0 - 4, 6); boat.set(BX + 2, B0 - 3, 6); boat.set(BX + 2, B0 + 6, 6); boat.set(BX + 2, B0 + 8, 6);
-  put("bob life", boat);
+  put("bob", boat);
   // rings where the line meets the water
   const rings = [3, 6].map((r) => { const l = new Layer(); for (let a = 0; a < 6.3; a += 0.25) l.set(BX + 43 + Math.cos(a) * r, B0 + 2 + Math.sin(a) * r * 0.35, r > 4 ? 2 : 4); return l; });
-  frames(rings, 0.6, -1, 4, " life");
+  frames(rings, 0.6, -1, 4);
 
   /* ── the front: a bank with reeds and cattails, a heron in the shallows, grasses on the right ── */
   const front = new Layer();
@@ -211,8 +211,7 @@ export function curtainScene() {
   const edge = new Layer();
   front.each((x, y, c) => { if (c !== 3 || y > H - 8) return; const sx = x < MX ? 1 : -1; if (!front.get(x + sx, y) && !heron.get(x + sx, y)) edge.set(x + sx, y, front.get(x, y - 1) && front.get(x - sx, y) ? 4 : 2); });
   // fireflies along the reeds and the right bank: a pixel of the window's colour, flashing, behind the front, which stays the last line
-  [[40, 318, 2.3], [62, 296, 3.7], [18, 344, 2.9], [416, 306, 3.3], [448, 318, 4.1]].forEach(([x, y, p]) => { const f = new Layer(); f.set(x, y, 6); put("twinkle life", f, `;--sk-period:${sec(p)}`); });
-  put("life", heron);   // before the front, which stays the last line
-  put("", [front, edge]);
+  [[40, 318, 2.3], [62, 296, 3.7], [18, 344, 2.9], [416, 306, 3.3], [448, 318, 4.1]].forEach(([x, y, p]) => { const f = new Layer(); f.set(x, y, 6); put("twinkle", f, `;--sk-period:${sec(p)}`); });
+  put("", [front, edge, heron]);
   return `${layers.join("\n")}\n`;
 }

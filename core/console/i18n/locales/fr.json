@@ -61,10 +61,6 @@
         "title": "Écran d'attente",
         "reduced": "Animé reste fixe quand le système demande moins de mouvement."
       },
-      "lake": {
-        "populated": "Lac peuplé",
-        "empty": "Lac vide"
-      },
       "curtains": {
         "animated": "Animé",
         "still": "Fixe",
@@ -571,7 +567,7 @@
       "newCard": "Nouvelle carte, sur n'importe quel board",
       "publishDraft": "Publier le brouillon",
       "askEvolution": "Demander une évolution",
-      "lake": "Lac : peuplé, vide",
+      "hub": "Le lac : où aller",
       "up": "Remonter d'un niveau",
       "sidebar": "Barre latérale : replier, déplier",
       "rail": "Panneau de la page : replier, déplier",
@@ -826,7 +822,15 @@
       "poweredBy": "propulsé par Debussy v{version}",
       "listen": "Clair de lune — Debussy",
       "listenWhere": "(Spotify, nouvel onglet)",
-      "player": "Clair de lune — Debussy, sur Spotify"
+      "player": "Clair de lune — Debussy, sur Spotify",
+      "hub": {
+        "title": "Le lac : où aller",
+        "signs": "Où aller",
+        "resume": "Reprendre",
+        "escape": "Échap",
+        "paused": "en pause",
+        "hint": "← → parcourir · ↵ aller"
+      }
     },
     "owner": {
       "director": "Directeur"

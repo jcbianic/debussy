@@ -2,29 +2,30 @@
    window: the scene (utils/curtain.ts, assets/brand/clair-de-lune.svg.txt, written by scripts/curtain/) is 480 x 432 pixels of its own, drawn
    at a whole scale and cropped around the moon, never stretched. This file holds what the scene does not: the scale, the cartouche, the states. The cold-start template (no JS) draws the same.
    Appears after 300 ms (a blink shows nothing: CURTAIN_DELAY_MS in utils/reachable.ts), leaves in a 200 ms fade. Colours: theme/curtain.css. */
-.curtain, .curtain-failed, .curtain-door, .curtain-music {
+.curtain, .curtain-failed, .curtain-door, .curtain-music, .hub {
   --sk-curtain-lag: 300ms;
   /* The scale: the smallest whole number of pixels per pixel of the scene that covers the window, 2 at least. */
   /* stylelint-disable-next-line declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
   --sk-sw: max(round(up, 100vw, 480px), round(up, calc(100vh * 480 / 432), 480px), 960px);
   --sk-px: calc(var(--sk-sw) / 480);
   --sk-door: min(calc(100vw - 32px), calc(19rem + 18 * var(--sk-px)));   /* the door's width, and the player's */
+  /* The world's corner: placed on whole pixels, the focal point (240, 255) at 50 % of the width and 45 % of the height, never leaving a gap. */
+  /* stylelint-disable declaration-property-value-no-unknown -- round() is CSS, newer than stylelint's data */
+  --sk-left: round(clamp(calc(100vw - var(--sk-sw)), calc(50vw - 240 * var(--sk-px)), 0px), 1px);
+  --sk-top: round(clamp(calc(100vh - var(--sk-sw) * 432 / 480), calc(45vh - 255 * var(--sk-px)), 0px), 1px);
+  /* stylelint-enable declaration-property-value-no-unknown */
 }
 .curtain {
   position: fixed; inset: 0; z-index: 1000; overflow: hidden; overflow: clip;
   background: var(--sk-curtain-night); color: var(--sk-curtain-status); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   animation: curtain-in 200ms linear var(--sk-curtain-lag) backwards;
 }
-@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door, .curtain-music { --sk-px: 3px; } }
+@supports not (width: round(up, 1px, 1px)) { .curtain, .curtain-failed, .curtain-door, .curtain-music, .hub { --sk-px: 3px; } }
 .curtain-leave-active { transition: opacity 200ms ease; }
 .curtain-leave-to { opacity: 0; }
 
-/* The world: placed on whole pixels, the focal point (240, 255) at 50 % of the width and 45 % of the height, never leaving a gap. */
-.curtain__world {
-  position: absolute; width: var(--sk-sw); height: calc(var(--sk-sw) * 432 / 480);
-  left: round(clamp(calc(100vw - var(--sk-sw)), calc(50vw - 240 * var(--sk-px)), 0px), 1px);
-  top: round(clamp(calc(100vh - var(--sk-sw) * 432 / 480), calc(45vh - 255 * var(--sk-px)), 0px), 1px);
-}
+/* The world: at its corner (--sk-left, --sk-top), the hub's signs placed from the same. */
+.curtain__world { position: absolute; width: var(--sk-sw); height: calc(var(--sk-sw) * 432 / 480); left: var(--sk-left); top: var(--sk-top); }
 /* The name's wrapper (components/app/CurtainName.vue) takes no box: the word or the text is the grid item. */
 .curtain__head { display: contents; }
 .curtain__defs { position: absolute; width: 0; height: 0; }
@@ -50,7 +51,7 @@
    of the scene (steps(), step-end, translations in whole --sk-px): a pixel never sits between two. Only the small layers that move are promoted. */
 @media (prefers-reduced-motion: no-preference) {
   /* The scene loops: it is shown only while the server is out of reach and behind the Director's door (/login), and it is the one place the console loops (AGENTS.md). */
-  /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach and behind the Director's door */
+  /* stylelint-disable declaration-property-value-disallowed-list -- the curtain scene: stars, flip-books, boat, clouds and shooting star loop while the server is out of reach, behind the Director's door and under the hub */
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--rise { will-change: transform; animation: curtain-rise 2.5s step-end var(--sk-curtain-lag) backwards; }
   html:not([data-curtain="still"], [data-curtain="bare"]) .curtain__layer--frame { animation: curtain-frame var(--sk-period) step-end var(--sk-at) infinite; }
   /* The reflection's images fade in together: `fade` joins `frame`, which then lists two animations. */
@@ -87,8 +88,6 @@
 
 /* Bare: no scene, a plain ground; the cartouche stays (status, name, mention, Retry). The ground is the curtain's own night. */
 html[data-curtain="bare"] .curtain__world { display: none; }
-/* An empty lake (Appearance, g l): the scene without its life, the layers the drawing marks `life`. */
-html[data-lake="empty"] .curtain__layer--life { display: none; }
 
 /* The cartouche: the word on the scene's own grid, the status in real text. Opaque, so that it reads over any crop. */
 .curtain__cartouche {
@@ -119,9 +118,9 @@ html[data-lake="empty"] .curtain__layer--life { display: none; }
 .curtain-host[data-state="failed"] .curtain * { animation-play-state: paused; }
 .curtain-host[data-state="failed"] .curtain__world { opacity: 0.45; }
 .curtain-host[data-state="failed"] .curtain .curtain__cartouche { display: none; }
-/* Up (the door, card 178): the server answers, so the scene arrives whole: no entry fade, no delay; the slot's cartouche takes the waiting one's place. */
-.curtain-host[data-state="up"] .curtain { animation: none; --sk-curtain-lag: 0s; }
-.curtain-host[data-state="up"] .curtain .curtain__cartouche { display: none; }
+/* Up (the door, card 178) and the hub: the server answers, so the scene arrives whole: no entry fade, no delay; the slot takes the waiting cartouche's place. */
+.curtain-host:is([data-state="up"], [data-state="hub"]) .curtain { animation: none; --sk-curtain-lag: 0s; }
+.curtain-host:is([data-state="up"], [data-state="hub"]) .curtain .curtain__cartouche { display: none; }
 .curtain__cartouche.curtain-door { position: fixed; z-index: 1001; justify-items: stretch; text-align: start; width: var(--sk-door); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--sk-curtain-status); }
 .curtain-door .curtain__word, .curtain-door .curtain__name, .door .curtain__word, .door .curtain__name { justify-self: center; text-align: center; }
 @media (max-height: 520px) { .curtain-door .curtain__word, .door .curtain__word, .door .curtain__name { display: none; } .door .curtain__by-name { display: inline; } }
@@ -217,3 +216,53 @@ html[data-lake="empty"] .curtain__layer--life { display: none; }
   position: absolute; top: calc(100% + 3 * var(--sk-px)); left: 0; right: 0; width: max-content; margin: 0 auto;
 }
 @media (max-height: 520px) { .curtain-door .curtain__listen--door { top: calc(100% + 2 * var(--sk-px)); line-height: 1; } }
+
+/* The hub (components/app/CurtainHub.vue): the places to go over the scene, framed like the cartouches. By default (an instance's own scene, a window
+   that does not show every landmark) the signs stand in a column in the middle; hung (data-hung: the window matches SIGNS, utils/hub.ts) each hangs
+   on its landmark, at its pixel of the world, from a post of the scene's pixels. The legend lies under them: the name, Resume, the shore. */
+.hub { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; line-height: 1.35; color: var(--sk-curtain-status); }
+.hub__tag, .hub__legend {
+  display: grid; padding: var(--sk-px) calc(2 * var(--sk-px));
+  background: var(--sk-curtain-night); border: var(--sk-px) solid var(--sk-curtain-haze); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night), 0 0 0 calc(2 * var(--sk-px)) var(--sk-curtain-haze);
+}
+.hub__signs {
+  position: fixed; z-index: 1001; left: 0; right: 0; top: max(5vh, calc(6 * var(--sk-px))); margin: auto; width: max-content; max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 2 * max(5vh, calc(6 * var(--sk-px))) - 8rem); overflow-y: auto; display: grid; gap: calc(4 * var(--sk-px)); padding: calc(2 * var(--sk-px));
+}
+.hub__link {
+  display: flex; align-items: center; gap: calc(2 * var(--sk-px)); min-width: 0; padding: var(--sk-px) calc(2 * var(--sk-px));
+  border: 0; background: none; font: inherit; color: var(--sk-curtain-word); text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.hub__link:hover, .hub__link:focus-visible { outline: none; background: var(--sk-curtain-word); color: var(--sk-curtain-night); }
+.hub__link:hover :is(.hub__note, kbd), .hub__link:focus-visible :is(.hub__note, kbd) { color: var(--sk-curtain-night); border-color: var(--sk-curtain-night); }
+.hub__link[data-paused] { opacity: 0.62; }
+.hub__icon { flex: none; width: 15px; height: 15px; }
+.hub__label { overflow: hidden; text-overflow: ellipsis; }
+.hub__note { margin-left: auto; padding-left: calc(2 * var(--sk-px)); font-size: 12px; color: var(--sk-curtain-status); }
+.hub__note[data-tone="warn"] { color: var(--sk-curtain-accent); }
+.hub__keys { display: inline-flex; gap: 2px; }
+.hub kbd { padding: 0 4px; border: 1px solid var(--sk-curtain-shine); border-radius: 0; background: none; font: inherit; font-size: 11px; color: var(--sk-curtain-status); }
+.hub__legend {
+  position: fixed; z-index: 1001; left: 0; right: 0; bottom: max(4vh, calc(6 * var(--sk-px))); margin: auto; width: max-content; max-width: calc(100vw - 32px);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sk-px) calc(4 * var(--sk-px)); padding: calc(2 * var(--sk-px)) calc(4 * var(--sk-px));
+}
+.hub__legend .curtain__word { margin: 0; }
+.hub__legend .curtain__name { margin: 0; font-size: 15px; }
+.hub__hint { font-size: 11px; }
+@media (max-width: 700px) { .hub__hint { display: none; } }
+@media (max-height: 520px) { .hub__legend .curtain__word, .hub__legend .curtain__name { display: none; } }
+.hub[data-hung] .hub__signs { position: static; max-height: none; overflow: visible; padding: 0; }   /* no box: the signs are placed on the window */
+.hub[data-hung] .hub__sign { position: fixed; z-index: 1001; width: 0; height: 0; left: calc(var(--sk-left) + var(--sk-hub-x) * var(--sk-px)); top: calc(var(--sk-top) + var(--sk-hub-y) * var(--sk-px)); }
+/* the post: a point of three pixels, ringed in night, and a stem toward the tag, ten pixels unless the landmark says (--sk-hub-reach) */
+.hub[data-hung] .hub__sign::before {
+  content: ""; position: absolute; left: calc(-1 * var(--sk-px)); top: calc(-1 * var(--sk-px)); width: calc(3 * var(--sk-px)); height: calc(3 * var(--sk-px));
+  background: var(--sk-curtain-word); box-shadow: 0 0 0 var(--sk-px) var(--sk-curtain-night);
+}
+.hub[data-hung] .hub__sign::after { content: ""; position: absolute; left: 0; width: var(--sk-px); height: calc(var(--sk-hub-reach, 10) * var(--sk-px)); background: var(--sk-curtain-word); }
+.hub[data-hung] .hub__sign[data-side="up"]::after { bottom: var(--sk-px); }
+.hub[data-hung] .hub__sign[data-side="down"]::after { top: var(--sk-px); }
+.hub[data-hung] .hub__tag { position: absolute; left: 0; width: max-content; max-width: 17rem; transform: translateX(-20%); }
+.hub[data-hung] .hub__sign[data-end] .hub__tag { transform: translateX(-88%); }
+.hub[data-hung] .hub__sign[data-side="up"] .hub__tag { bottom: calc((var(--sk-hub-reach, 10) + 1) * var(--sk-px)); }
+.hub[data-hung] .hub__sign[data-side="down"] .hub__tag { top: calc((var(--sk-hub-reach, 10) + 1) * var(--sk-px)); }
+@media (forced-colors: active) { .hub__link:hover, .hub__link:focus-visible { outline: 2px solid Highlight; } }

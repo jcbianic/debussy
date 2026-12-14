@@ -132,7 +132,7 @@ export function useAsideClaim() {
 
 const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
 
-/** The palette, the style, the waiting screen's mode and its lake, populated or empty (cookies), set on <html data-palette data-style data-curtain data-lake>, the server's render too. A remembered value that became
+/** The palette, the style and the waiting screen's mode (cookies), set on <html data-palette data-style data-curtain>, the server's render too. A remembered value that became
  *  unknown falls back to the default of its setting.
  *  A palette or a style the instance pulled from a library is `library:<word>`: it is read from the gateway (`/palettes`, `/styles`), at the
  *  server's render too and only when it is the one chosen (reading the libraries touches git: the list of the others waits for `loadPulled`,
@@ -142,7 +142,6 @@ export function useAppearance() {
   const paletteCookie = useCookie<string | null>("debussy-palette", { default: () => null, maxAge: A_YEAR });
   const styleCookie = useCookie<string | null>("debussy-style", { default: () => null, maxAge: A_YEAR });
   const curtainCookie = useCookie<string | null>("debussy-curtain", { default: () => null, maxAge: A_YEAR });
-  const lakeCookie = useCookie<string | null>("debussy-lake", { default: () => null, maxAge: A_YEAR });
   const gateway = useGateway();
   const read = <T>(what: "palettes" | "styles", chosen: string | null) => useRead<T[], T[]>(what, () => gateway<T[]>(`/api/${what}`).catch(() => []), {
     default: () => [], lazy: true, immediate: isLibrary(chosen),
@@ -152,10 +151,9 @@ export function useAppearance() {
   const palette = computed<PaletteId>({ get: () => paletteOr(paletteCookie.value, known.value), set: (v) => (paletteCookie.value = paletteOr(v, known.value)) });
   const style = computed<StyleId>({ get: () => styleOr(styleCookie.value, knownStyles.value), set: (v) => (styleCookie.value = styleOr(v, knownStyles.value)) });
   const curtain = computed<CurtainId>({ get: () => curtainOr(curtainCookie.value), set: (v) => (curtainCookie.value = curtainOr(v)) });
-  const lake = computed<LakeId>({ get: () => lakeOr(lakeCookie.value), set: (v) => (lakeCookie.value = lakeOr(v)) });
   const head = computed(() => paletteHead(palette.value, known.value));
   const shape = computed(() => styleHead(style.value, knownStyles.value));
-  useHead({ htmlAttrs: { "data-palette": () => head.value.palette, "data-style": () => shape.value.style, "data-curtain": () => curtain.value, "data-lake": () => lake.value, style: () => head.value.style + shape.value.vars } });
+  useHead({ htmlAttrs: { "data-palette": () => head.value.palette, "data-style": () => shape.value.style, "data-curtain": () => curtain.value, style: () => head.value.style + shape.value.vars } });
   const label = useLabel();   // the names of the palettes and styles are theirs; what they say of themselves is the reader's language
   const usable = <P extends { word: string; name: string; state: string; problem: string }>(pulled: readonly P[], ok: (id: string) => boolean = () => true) =>
     pulled.filter((p) => p.state === "pulled" && !p.problem && ok(libraryId(p.word))).map((p) => ({ id: libraryId(p.word), label: p.name || p.word, hint: undefined }));
@@ -166,7 +164,7 @@ export function useAppearance() {
   ]);
   /** Reads the palettes and the styles the instance pulled again: when the Director opens the appearance, never polled. */
   const loadPulled = () => Promise.all([pulledPalettes.refresh(), pulledStyles.refresh()]);
-  return { palette, palettes, style, styles: styleList, curtain, lake, curtains: CURTAINS.map((c) => ({ id: c.id, label: label(c.label) })), loadPulled };
+  return { palette, palettes, style, styles: styleList, curtain, curtains: CURTAINS.map((c) => ({ id: c.id, label: label(c.label) })), loadPulled };
 }
 
 /** The light or dark mode, or the system's: @nuxtjs/color-mode remembers it and sets it on <html>. */

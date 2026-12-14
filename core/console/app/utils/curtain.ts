@@ -142,7 +142,7 @@ export function sceneOr(text: unknown): string | null {
   if (typeof text !== "string" || !text || text.length > 512 * 1024 || /[^\n -~]/.test(text)) return null;
   const role = "(?:night|haze|ink|shine|moon|accent|star|sea)";
   const path = `<path (?:class="curtain__${role}"|style="fill:url\\(#curtain-d${role}-(?:[1-9]|1[0-5])\\)") d="[Mmhvz0-9 .-]+"/>`;
-  const mods = "(?:rise|fade|frame|rest|twinkle|drift|shoot|bob|life)";
+  const mods = "(?:rise|fade|frame|rest|twinkle|drift|shoot|bob)";
   const layer = new RegExp(`<svg class="curtain__layer(?: curtain__layer--${mods}){0,3}" viewBox="\\d{1,4} \\d{1,4} \\d{1,4} \\d{1,4}" style="--sk-x:\\d{1,4};--sk-y:\\d{1,4};--sk-w:\\d{1,4};--sk-h:\\d{1,4}(?:;--sk-period:\\d{1,2}(?:\\.\\d{1,3})?s)?(?:;--sk-at:\\d{1,2}(?:\\.\\d{1,3})?s)?" aria-hidden="true">(?:${path})*</svg>`);
   const lines = text.split("\n").filter(Boolean);
   if (!lines.length || lines.length > 32) return null;

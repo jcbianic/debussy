@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { CURTAINS, curtainOr, lakeOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 /** The face of the prose a page reads in (`--sk-font-read`): global, a style does not choose it. */
 const READ_FONT = "Source Serif 4";
@@ -635,30 +635,6 @@ test("the cold-start script puts the cookie's mode on <html data-curtain>, Anima
   assert.equal(run(""), "animated");
   assert.equal(run("debussy-palette=contraste"), "animated");
   assert.equal(document.documentElement.dataset.palette, "contraste");
-});
-
-test("the lake is populated or empty, populated by default; a value that is none is populated", () => {
-  assert.equal(lakeOr("empty"), "empty");
-  assert.equal(lakeOr("populated"), "populated");
-  for (const v of ["", "dead", null, undefined, 3]) assert.equal(lakeOr(v), "populated");
-});
-
-test("an empty lake hides the life of the scene, every layer marked `life`, and nothing else", () => {
-  const written = css("components/curtain.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(written, /html\[data-lake="empty"\] \.curtain__layer--life\s*\{[^}]*display:\s*none/);
-});
-
-test("the cold-start script puts the cookie's lake on <html data-lake>, populated for anything else", () => {
-  const run = (cookie: string) => {
-    document.cookie.split(";").forEach((c) => { document.cookie = `${c.split("=")[0]!.trim()}=; max-age=0`; });
-    if (cookie) document.cookie = cookie;
-    delete document.documentElement.dataset.lake;
-    new Function(headScript())();
-    return document.documentElement.dataset.lake;
-  };
-  assert.equal(run("debussy-lake=empty"), "empty");
-  assert.equal(run("debussy-lake=evil"), "populated");
-  assert.equal(run(""), "populated");
 });
 
 test("a pull request's state carries one accent: open is green, draft, merged and closed are muted, and none of it leaks onto Reka's triggers", () => {

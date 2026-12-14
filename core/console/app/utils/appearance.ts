@@ -145,18 +145,10 @@ const DEFAULT_CURTAIN: CurtainId = "animated";
 /** The waiting screen's mode asked for, or Animated when the value is none. */
 export const curtainOr = (v: unknown): CurtainId => (CURTAINS.find((c) => c.id === v)?.id ?? DEFAULT_CURTAIN);
 
-// The lake of the waiting screen: populated (its life: the heron, the boat and its lantern, the fireflies, the shooting star, the flashes of the stars) or empty
-// (the scene without it), a fifth choice, CSS alone like the curtain's: the cookie `debussy-lake` and `<html data-lake>` (components/curtain.css).
-const LAKES = [{ id: "populated" }, { id: "empty" }] as const;
-export type LakeId = (typeof LAKES)[number]["id"];
-const DEFAULT_LAKE: LakeId = "populated";
-/** The lake asked for, or the populated one when the value is none. */
-export const lakeOr = (v: unknown): LakeId => (LAKES.find((l) => l.id === v)?.id ?? DEFAULT_LAKE);
-
-/** The cold-start script, which has no Vue: it sets <html data-palette data-style data-curtain data-lake> from the cookies, each with its default. Serialised
+/** The cold-start script, which has no Vue: it sets <html data-palette data-style data-curtain> from the cookies, each with its default. Serialised
  *  into the template (nuxt.config.ts), and run by the tests as the browser runs it. */
 const cookieChoice = (name: string, ids: readonly { id: string }[], fallback: string) =>
   `var ${name}=(document.cookie.match(/(?:^|; )debussy-${name}=([^;]*)/)||[])[1];` +
   `d.dataset.${name}=${JSON.stringify(ids.map((i) => i.id))}.indexOf(${name})<0?${JSON.stringify(fallback)}:${name};`;
 export const headScript = () =>
-  `(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}${cookieChoice("curtain", CURTAINS, DEFAULT_CURTAIN)}${cookieChoice("lake", LAKES, DEFAULT_LAKE)}})()`;
+  `(function(){var d=document.documentElement;${cookieChoice("palette", PALETTES, DEFAULT_PALETTE)}${cookieChoice("style", STYLES, DEFAULT_STYLE)}${cookieChoice("curtain", CURTAINS, DEFAULT_CURTAIN)}})()`;
