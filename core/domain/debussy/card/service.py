@@ -617,7 +617,9 @@ class Cards:
                 if now.parent:
                     # any open gate that reads the sub-cards (`children`, ADR 0069 D7 bis) is told, not only the last to end
                     self._pass.reunions(now.board, caller)
-                self._boards.entered_state(now.board, caller)  # then Board's: the stage steward of the state, or the archivist (card 410, T2)
+                self._boards.entered_state(
+                    now.board, caller
+                )  # then Board's: the stage steward of the state, or the archivist (card 410, T2)
             self._pass.follows(now.id, caller)  # then whoever follows the card, on a board or not (card 531)
 
         return _Made(at, "state", change.to, then=moved)

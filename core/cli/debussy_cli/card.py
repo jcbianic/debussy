@@ -557,7 +557,16 @@ def show(id: Id = "", as_json: Json = False) -> None:
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
         if d.follows or d.followed_by:
-            lines.append("  ".join(x for x in (f"follows {' '.join(map(str, d.follows))}" if d.follows else "", f"followed by {' '.join(map(str, d.followed_by))}" if d.followed_by else "") if x))
+            lines.append(
+                "  ".join(
+                    x
+                    for x in (
+                        f"follows {' '.join(map(str, d.follows))}" if d.follows else "",
+                        f"followed by {' '.join(map(str, d.followed_by))}" if d.followed_by else "",
+                    )
+                    if x
+                )
+            )
         if d.targets:
             lines.append(target_line(d))
         if d.split:
@@ -1082,9 +1091,9 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
     )
 
 
-@app.command()
+@app.command("follow")
 @guarded
-def follow(
+def follow_card(
     id: Id = "",
     on: Annotated[int, typer.Option("--on", help="The card to follow, by its number.")] = 0,
     off: Annotated[bool, typer.Option("--off", help="Stop following it.")] = False,

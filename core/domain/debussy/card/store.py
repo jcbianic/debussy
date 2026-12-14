@@ -579,7 +579,9 @@ class CardStore:
         proof is the subscription's own: its key is the followed card and its position, and a subscription gone is not brought back."""
         if kind == "follow":
             assert key is not None
-            self._db.execute("UPDATE card_follow SET told=? WHERE follower=? AND followed=?", (json.dumps(list(key[1:])), card, int(key[0])))
+            self._db.execute(
+                "UPDATE card_follow SET told=? WHERE follower=? AND followed=?", (json.dumps(list(key[1:])), card, int(key[0]))
+            )
         elif key is None:
             self._db.execute("DELETE FROM card_told WHERE card_id=? AND kind=?", (card, kind))
         else:
@@ -644,7 +646,8 @@ class CardStore:
         for table in ("card_told", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
         self._db.execute(
-            "DELETE FROM card_follow WHERE follower IN (SELECT value FROM json_each(?)) OR followed IN (SELECT value FROM json_each(?))", (ids, ids)
+            "DELETE FROM card_follow WHERE follower IN (SELECT value FROM json_each(?)) OR followed IN (SELECT value FROM json_each(?))",
+            (ids, ids),
         )
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
         return gone

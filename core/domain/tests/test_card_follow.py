@@ -68,7 +68,9 @@ def test_a_round_trip_says_the_card_came_back_and_an_archiving_and_a_return_say_
     (arch,) = d.followed([(follower, gone, ("build", "2026-11-10T09:00:00Z", ""))], aside=[])
     assert arch.text == "La carte 7 « Sept » a été archivée, à l'état build : `debussy card show --id 7`."
     assert arch.proof == d.Proof("follow", ("7", "build", "2026-11-10T09:00:00Z", "2026-11-10T13:00:00Z"))
-    (out,) = d.followed([(follower, entry(7, "build", "2026-11-10T09:00:00Z"), ("build", "2026-11-10T09:00:00Z", "2026-11-10T13:00:00Z"))], aside=[])
+    (out,) = d.followed(
+        [(follower, entry(7, "build", "2026-11-10T09:00:00Z"), ("build", "2026-11-10T09:00:00Z", "2026-11-10T13:00:00Z"))], aside=[]
+    )
     assert out.text == "La carte 7 « Sept » est sortie des archives, à l'état build : `debussy card show --id 7`."
     (bare,) = d.followed([(follower, entry(7, "", "2026-11-10T11:00:00Z"), ("build", "2026-11-10T09:00:00Z", ""))], aside=[])
     assert "de build à - :" in bare.text
