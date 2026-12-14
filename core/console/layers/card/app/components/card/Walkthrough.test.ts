@@ -4,7 +4,6 @@ import { mount } from "../../../../../test/mount.ts";
 import { cardWalkthrough } from "../../utils/cardWalkthrough.ts";
 import { CHANGES, WALKTHROUGH, WALKTHROUGH_OUTDATED } from "../../../test/fixtures.ts";
 import type { CardDiff } from "../../utils/cards.ts";
-import { cardWalkSeenWith } from "../../utils/cardWalkthroughSeen.ts";
 import Walkthrough from "./Walkthrough.vue";
 
 const deposit = WALKTHROUGH.versions[0]!.deposits[0]!;
@@ -60,15 +59,19 @@ test("458:C11 no bar without a step", async () => {
   assert.equal(find("[data-test=walk-bar]"), null);
 });
 
-test("458:C4 the figures count the steps read, and a step's box is checked when it is read", async () => {
-  const { find, findAll, emitted } = await mount(Walkthrough, { walk, unfolded: new Set<string>(), seen: cardWalkSeenWith([], walk.steps, 1, true) });
-  assert.match(find("[data-test=walk-figures]")!.textContent!, /1 \/ 2 relues/);
+test("527:C4 the figures count the steps validated, and a step's box is checked when it is", async () => {
+  const done = cardWalkthrough(deposit, { ...diff, outdated: [] }, ["p2"]);
+  const { find, findAll, emitted } = await mount(Walkthrough, { walk: done, unfolded: new Set<string>() });
+  assert.match(find("[data-test=walk-figures]")!.textContent!, /1 \/ 2 validées/);
   assert.deepEqual(findAll("[data-test=walk-seen]").map((b) => b.getAttribute("aria-checked")), ["false", "true"]);
   (findAll("[data-test=walk-seen]")[0] as HTMLElement).click();
   assert.deepEqual(emitted.mark, [[0, true]]);
+  (findAll("[data-test=walk-seen]")[1] as HTMLElement).click();
+  assert.deepEqual(emitted.mark, [[0, true], [1, false]], "a validated step is reopened by the same box");
 });
 
-test("458:C4 without a read, the server draws « 0 / N relues »", async () => {
-  const { find } = await mount(Walkthrough, { walk, unfolded: new Set<string>() });
-  assert.match(find("[data-test=walk-figures]")!.textContent!, /0 \/ 2 relues/);
+test("527:C4 without a validation, the server draws « 0 / N validées », and a refusal is said", async () => {
+  const { find } = await mount(Walkthrough, { walk, unfolded: new Set<string>(), failure: "Refusé" });
+  assert.match(find("[data-test=walk-figures]")!.textContent!, /0 \/ 2 validées/);
+  assert.match(find("[data-test=walk-failure]")!.textContent!, /Refusé/);
 });

@@ -3,13 +3,12 @@
 // `useReading`) and the contexts and the bands unfolded. It gives the page's `←` and `→` while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone).
 // Nothing here is polled but what the page already polls.
 import { cardWalkStepId, cardWalkthrough, cardWalkthroughActs } from "../utils/cardWalkthrough";
-import { cardWalkIsSeen, cardWalkSeenRead, cardWalkSeenWith, cardWalkthroughSeenStore, type CardWalkSeen } from "../utils/cardWalkthroughSeen";
 import { useCardDiffRead } from "./useCardDiffRead";
 
 export function useCardWalkthrough(card: () => string, type: () => string, n: () => number) {
   const read = useCardDiffRead(card);
   const deposit = computed(() => read.detail.value?.groups.flatMap((g) => g.types).find((s) => s.type === type())?.versions.find((v) => v.n === n())?.deposits.find((d) => d.steps?.length));
-  const walk = computed(() => cardWalkthrough(deposit.value ?? { id: 0, steps: [] }, read.diff.value));
+  const walk = computed(() => cardWalkthrough(deposit.value ?? { id: 0, steps: [] }, read.diff.value, read.detail.value?.walked ?? []));
   const count = computed(() => walk.value.steps.length);
   const reading = useReading(
     () => walk.value.steps.flatMap((_, i) => document.getElementById(cardWalkStepId(i)) ?? []),
@@ -31,19 +30,10 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   };
   const opened = ref(new Set<string>());   // `<step>:<anchor>:<band>` of the bands unfolded (the band by its place among the anchor's parts)
   const unfold = (step: number, anchor: number, band: number) => { opened.value = new Set(opened.value).add(`${step}:${anchor}:${band}`); };
-  // The steps read: the browser's (`localStorage`, per card), read at mounting and never while setting up, so that the server and the first draw agree; written at each change.
-  const seen = ref<CardWalkSeen>([]);
-  const load = () => { try { seen.value = cardWalkSeenRead(globalThis.localStorage?.getItem(cardWalkthroughSeenStore(card())) ?? null); } catch { seen.value = []; } };
-  const mark = (step: number, on: boolean) => {
-    seen.value = cardWalkSeenWith(seen.value, walk.value.steps, step, on);
-    try {
-      if (seen.value.length) globalThis.localStorage?.setItem(cardWalkthroughSeenStore(card()), JSON.stringify(seen.value));
-      else globalThis.localStorage?.removeItem(cardWalkthroughSeenStore(card()));
-    } catch { /* a browser that keeps nothing: what is read lasts the page */ }
-  };
-  onMounted(load);
-  watch(card, load);
+  // The steps validated are the card's (ADR 0120 D7): a line of its journal, read back with the card. One act at a time: the button waits while one goes.
+  const walking = useAct();
+  const mark = (step: number, on: boolean) => walking.busy.value ? Promise.resolve(false) : walking.run(() => useCardsApi().walk(card(), { artifact: deposit.value!.id, step: step + 1, on }).then(() => read.reread()));
   watch([card, type, n], () => { unfolded.value = new Set(); opened.value = new Set(); });
-  useCommands(() => cardWalkthroughActs(at.value, count.value, go, () => { const s = walk.value.steps[at.value]; if (s) mark(at.value, !cardWalkIsSeen(seen.value, s)); }));
-  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, go, unfolded, toggle, opened, unfold, seen, mark, busy: read.busy };
+  useCommands(() => cardWalkthroughActs(at.value, count.value, go, () => { const s = walk.value.steps[at.value]; if (s) mark(at.value, !s.validated); }));
+  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, go, unfolded, toggle, opened, unfold, mark, marking: walking.busy, failure: walking.failure, busy: read.busy };
 }

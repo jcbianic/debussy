@@ -3,7 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountComposable, gateway, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE, WALKTHROUGH, WALKTHROUGH_OUTDATED, detail } from "../../test/fixtures.ts";
-import { cardWalkSeenCount } from "../utils/cardWalkthroughSeen.ts";
 import { useCardWalkthrough } from "./useCardWalkthrough.ts";
 
 startEach(import.meta.url);
@@ -87,41 +86,75 @@ test("458:C6 a band unfolds by its step, anchor and place, and starts folded aga
   await unmount();
 });
 
-const KEY = "debussy:card:42:walk-seen";
+const WALK = "POST /api/cards/42/walk";
+const line = (kind: string, id: number) => ({ id, kind, owner: "card:42", at: "2026-11-09T09:06:00Z", actor: "director", actor_name: "Director", text: "", role: "keeps", tone: "calm", weight: "none", state: "", state_label: "", label: "", files: [], data: {} }) as never;
 
-test("458:C4 checking a step, by `mark` or by the act of v on the current step, raises the count and writes it under its key", async () => {
-  serve();
-  globalThis.localStorage.removeItem(KEY);
+/** The card as the ledger says it: the steps walked grow with each walk, and its journal with a line. */
+const serveWalks = () => {
+  const walked: string[] = [];
+  const journal: unknown[] = [];
+  gateway.on("GET /api/cards/42", () => detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }], walked: [...walked], journal: [...journal] as never }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
+  gateway.on(WALK, (c: { body?: unknown }) => {
+    const b = c.body as { step: number; on: boolean };
+    const p = ["p1", "p2"][b.step - 1]!;
+    const at = walked.indexOf(p);
+    if (b.on && at < 0) walked.push(p);
+    if (!b.on && at >= 0) walked.splice(at, 1);
+    journal.push(line("walk", journal.length + 1));
+    return { entry: {} };
+  });
+};
+
+test("527:C4 `mark` writes the validation on the card, and the walk reads it back validated", async () => {
+  serveWalks();
   const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
   await settle();
-  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 0);
-  result.mark(1, true);
-  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 1);
-  acts()["card.walkthrough.seen"]!();   // the current step is the first
-  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 2);
-  assert.equal(JSON.parse(globalThis.localStorage.getItem(KEY)!).length, 2);
-  acts()["card.walkthrough.seen"]!();
-  assert.equal(cardWalkSeenCount(result.walk.value.steps, result.seen.value), 1, "v again unchecks it");
+  assert.equal(result.walk.value.validated, 0);
+  await result.mark(1, true);
+  await settle();
+  assert.deepEqual(gateway.to(WALK).map((c) => c.body), [{ artifact: 21, step: 2, on: true }]);
+  assert.deepEqual(result.walk.value.steps.map((s) => s.validated), [false, true]);
+  assert.equal(result.walk.value.validated, 1);
+  await result.mark(1, false);
+  await settle();
+  assert.equal(result.walk.value.validated, 0);
   await unmount();
-  globalThis.localStorage.removeItem(KEY);
 });
 
-test("458:C4 nothing is read from the browser while setting up, and a remount reads what was checked", async () => {
-  serve();
-  globalThis.localStorage.removeItem(KEY);
-  const first = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+test("527:C4 the act of v validates the current step, and v again reopens it", async () => {
+  serveWalks();
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
   await settle();
-  first.result.mark(0, true);
-  await first.unmount();
-  const reads: string[] = [];
-  const real = globalThis.localStorage.getItem.bind(globalThis.localStorage);
-  globalThis.localStorage.getItem = (k: string) => { reads.push(k); return real(k); };
-  let during: string[] = [];
-  const again = await mountComposable(() => { const r = useCardWalkthrough(() => "42", () => "walkthrough", () => 1); during = reads.filter((k) => k === KEY); return r; });
+  acts()["card.walkthrough.seen"]!();   // the current step is the first
   await settle();
-  globalThis.localStorage.getItem = real;
-  assert.deepEqual(during, []);
-  assert.equal(cardWalkSeenCount(again.result.walk.value.steps, again.result.seen.value), 1);
-  await again.unmount();
-  globalThis.localStorage.removeItem(KEY);
+  assert.deepEqual(gateway.to(WALK).map((c) => c.body), [{ artifact: 21, step: 1, on: true }]);
+  assert.equal(result.walk.value.steps[0]!.validated, true);
+  acts()["card.walkthrough.seen"]!();
+  await settle();
+  assert.deepEqual(gateway.to(WALK).map((c) => c.body), [{ artifact: 21, step: 1, on: true }, { artifact: 21, step: 1, on: false }]);
+  await unmount();
+});
+
+test("527:C4 a validation the card refuses is said, and nothing is kept in the browser", async () => {
+  serveWalks();
+  gateway.on(WALK, () => { throw gateway.failure(422, "pas d'étape 9", "WALK"); });
+  globalThis.localStorage.removeItem("debussy:card:42:walk-seen");
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  await result.mark(0, true);
+  assert.notEqual(result.failure.value, "");
+  assert.equal(result.walk.value.validated, 0);
+  assert.equal(globalThis.localStorage.getItem("debussy:card:42:walk-seen"), null);
+  await unmount();
+});
+
+test("527:C4 a validation moves the card's journal and not the diff: the diff is not read again", async () => {
+  serveWalks();
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  await result.mark(0, true);
+  await settle();
+  assert.equal(gateway.to("GET /api/cards/42/diff").length, 1);
+  await unmount();
 });

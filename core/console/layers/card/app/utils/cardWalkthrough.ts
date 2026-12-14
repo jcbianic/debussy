@@ -10,9 +10,9 @@ type Anchor = CardArtifact["steps"][number]["anchors"][number];
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[] };
 /** What an anchor draws of its hunk, in order (by index in `hunk`): a row (`edge`: its place in the anchored block, `null` outside), a band of rows folded (`fold`, both included; `unchanged`: only context rows), or a jump of `gap` lines to the hunk before or after. */
 export type CardWalkPart = { row: number; edge: CardRangeEdge | null } | { fold: [from: number, to: number]; unchanged: boolean } | { gap: number };
-export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean };
+export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean; validated: boolean };
 /** A walkthrough as the page draws it: its header (the preamble, the short commit, the files and the lines its anchors designate, not the whole diff's) and its steps. */
-export type CardWalk = { preamble: string; commit: string; files: number; added: number; removed: number; steps: CardWalkStep[] };
+export type CardWalk = { preamble: string; commit: string; files: number; added: number; removed: number; validated: number; steps: CardWalkStep[] };
 
 /** The id of the step at `i` (from 0) in the page, and of its anchor `j`: the targets of the links of the story and of the menu. */
 export const cardWalkStepId = (i: number) => `etape-${i + 1}`;
@@ -63,8 +63,8 @@ function hunkOf(files: readonly CardChange[], a: Anchor, rows: CardDiffRow[]): {
   };
 }
 
-/** A deposit read against the diff (`null`: not read yet): each anchor resolved and counted, and the header's figures summed over them. */
-export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff | null): CardWalk {
+/** A deposit read against the diff (`null`: not read yet) and the prints the card says the Director validated (`CardDetail.walked`): each anchor resolved and counted, a step validated while no anchor of it moved, and the header's figures summed over them. */
+export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff | null, walked: readonly string[] = []): CardWalk {
   const moved = new Set((diff?.outdated ?? []).filter((o) => o.artifact === deposit.id).map((o) => `${o.step}:${o.anchor}`));
   const count = (rows: CardDiffRow[], kind: CardDiffRow["kind"]) => rows.filter((r) => r.kind === kind).length;
   const steps = deposit.steps.map((s, i) => {
@@ -73,12 +73,13 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
       const state = moved.has(`${i + 1}:${j + 1}`) ? "outdated" : rows ? "rows" : "missing";
       return { ...a, state, rows: rows ?? [], added: count(rows ?? [], "add"), removed: count(rows ?? [], "del"), ...(rows?.length && diff ? hunkOf(diff.files, a, rows) : { hunk: [], parts: [] }) };
     });
-    return { ...s, anchors, outdated: anchors.some((a) => a.state === "outdated") };
+    const outdated = anchors.some((a) => a.state === "outdated");
+    return { ...s, anchors, outdated, validated: !outdated && walked.includes(s.print) };
   });
   const anchors = steps.flatMap((s) => s.anchors);
   return {
     preamble: deposit.preamble ?? "", commit: (deposit.commit ?? "").slice(0, 7), steps,
-    files: new Set(anchors.map((a) => a.path)).size, added: anchors.reduce((n, a) => n + a.added, 0), removed: anchors.reduce((n, a) => n + a.removed, 0),
+    files: new Set(anchors.map((a) => a.path)).size, added: anchors.reduce((n, a) => n + a.added, 0), removed: anchors.reduce((n, a) => n + a.removed, 0), validated: steps.filter((s) => s.validated).length,
   };
 }
 

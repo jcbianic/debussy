@@ -89,7 +89,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   board_name: "Self",
   board_icon: "rocket",
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, tuned: null, seen: 0, gate: 0, journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
+  title_provisional: false, tuned: null, seen: 0, gate: 0, walked: [], journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], ahead: [], waiting: [],
   course: [
     { stage: "framing", label: "Cadrage", status: "visited", seconds: 60, result: false, decisions: [], pieces: [], steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "validation", label: "À valider", status: "current", seconds: 60, result: true, decisions: [{ decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "delivered", opens: "validation", pieces: [{ type: "demo", role: "judged" }] }], pieces: [], steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
@@ -189,8 +189,8 @@ export const SHELVES = [FRAMING, QUESTIONS, DEMO, PR];
 export const WALKTHROUGH: CardShelf = {
   type: "walkthrough", label: "La visite", form: "file", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(21, "walkthrough", "visite.md", { preamble: "Le **tri** devient stable, et les notes le disent.", commit: "abc1234def", steps: [
-    { title: "Le tri devient stable", line: 3, why: "Le tri **garde** l'ordre.", attention: "Un `sorted` copie la liste.", anchors: [{ path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [{ lang: "python", path: "core/tri.py", line: 1, end: 2, body: "def f():\n    pass" }] },
-    { title: "Les notes", line: 12, why: "On le dit.", attention: "", anchors: [{ path: "notes.md", side: "new", line: 1, end: 2 }, { path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [] },
+    { title: "Le tri devient stable", print: "p1", line: 3, why: "Le tri **garde** l'ordre.", attention: "Un `sorted` copie la liste.", anchors: [{ path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [{ lang: "python", path: "core/tri.py", line: 1, end: 2, body: "def f():\n    pass" }] },
+    { title: "Les notes", print: "p2", line: 12, why: "On le dit.", attention: "", anchors: [{ path: "notes.md", side: "new", line: 1, end: 2 }, { path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [] },
   ] })] }],
 };
 /** The diff of the card with the second anchor of the second step moved since the deposit. */

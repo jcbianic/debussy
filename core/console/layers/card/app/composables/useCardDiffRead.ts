@@ -6,9 +6,9 @@ import type { CardDiff } from "../utils/cards";
 
 export function useCardDiffRead(card: () => string, pull: () => number = () => 0) {
   const api = useCardsApi();
-  const { data: detail, ready } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
-  /** What the card is now, as far as the Diff is concerned: a run that ended, a cost that came in, a journal that grew move it. Empty until the card is read. */
-  const moved = computed(() => (detail.value ? JSON.stringify([detail.value.activity.word, detail.value.activity.active, detail.value.activity.cost_usd, detail.value.journal.length]) : ""));
+  const { data: detail, ready, refresh: reread } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
+  /** What the card is now, as far as the Diff is concerned: a run that ended, a cost that came in, a journal that grew move it (a validation of a walkthrough's step, a line `walk`, does not: it changes nothing of the branch). Empty until the card is read. */
+  const moved = computed(() => (detail.value ? JSON.stringify([detail.value.activity.word, detail.value.activity.active, detail.value.activity.cost_usd, detail.value.journal.filter((l) => l.kind !== "walk").length]) : ""));
   const { data, error, status, refresh } = useRead(() => `card-diff-${card()}${pull() > 0 ? `-${pull()}` : ""}`, async () => { await ready; const at = moved.value; return { diff: await api.diff(card(), pull()), at }; }, { server: false });
   const diff = computed<CardDiff | null>(() => data.value?.diff ?? null);
   /** The card moved since the diff was read: both are known, and they differ. */
@@ -17,5 +17,5 @@ export function useCardDiffRead(card: () => string, pull: () => number = () => 0
   // until it has mounted, or it hydrates onto « Reading the diff… » (#1251).
   const mounted = ref(false);
   onMounted(() => { mounted.value = true; });
-  return { diff, error, busy: computed(() => mounted.value && status.value === "pending"), refresh, detail, moved, stale };
+  return { diff, error, busy: computed(() => mounted.value && status.value === "pending"), refresh, reread, detail, moved, stale };
 }

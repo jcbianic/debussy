@@ -21,3 +21,17 @@ test("457:C4 the steps come from card-<n> and the anchors from card-diff-<n>, in
   assert.equal(findAll("[data-test=walk-outdated]").length, 1);
   unmount();
 });
+
+test("527:C4 a click on a step's box writes the validation on the card and the count reads it back", async () => {
+  const walked: string[] = [];
+  gateway.on("GET /api/cards/42", () => detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }], walked: [...walked] }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
+  gateway.on("POST /api/cards/42/walk", () => { walked.push("p1"); return { entry: {} }; });
+  const { find, findAll, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
+  await settle();
+  (findAll("[data-test=walk-seen]")[0] as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/42/walk").map((x) => x.body), [{ artifact: 21, step: 1, on: true }]);
+  assert.match(find("[data-test=walk-figures]")!.textContent!, /1 \/ 2 validées/);
+  unmount();
+});

@@ -17,6 +17,16 @@ test("457:C4 a range anchored rows exactly its lines, the ones of the other side
   assert.deepEqual(read(anchor("core/tri.py", 5, 5, "old")).rows.map((r) => r.text), ["    return xs"]);
 });
 
+test("527:C4 a step is validated when the card's `walked` holds its print and none of its anchors moved, and the walk counts them", () => {
+  const two = deposit([step({ print: "p1", anchors: [anchor("notes.md", 1, 2)] }), step({ print: "p2", anchors: [anchor("notes.md", 1, 2)] })]);
+  const walk = cardWalkthrough(two, diff(), ["p2", "autre"]);
+  assert.deepEqual(walk.steps.map((s) => s.validated), [false, true]);
+  assert.equal(walk.validated, 1);
+  const moved = cardWalkthrough(two, diff([{ artifact: 7, step: 2, anchor: 1 }]), ["p2"]);
+  assert.deepEqual(moved.steps.map((s) => s.validated), [false, false], "an outdated anchor is no longer validated");
+  assert.equal(cardWalkthrough(two, diff()).validated, 0);
+});
+
 test("a file or lines the diff no longer holds are no rows", () => {
   assert.equal(read(anchor("absent.py", 1)).state, "missing");
   assert.equal(read(anchor("core/tri.py", 40, 41)).state, "missing");
