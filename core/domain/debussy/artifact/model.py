@@ -390,7 +390,7 @@ def shelves(
 ) -> dict[str, list[tuple[str, list[Version]]]]:
     """What an owner holds, by category (its type's `group`, in the order it first comes; empty: none) and type (the order `declared`
     gives; a type no longer declared after, in the order it came), each type with its `versions`: every type declared, even with
-    nothing deposited, but an optional one, which comes with its first deposit or once a demand names it (`named`); a category left with
+    nothing deposited, but an optional one, which comes with its first deposit or once its owner names it (`named`); a category left with
     no type is omitted."""
     found = sorted(held, key=lambda a: a.place)
     shelved = versions(found, seals)
