@@ -115,4 +115,4 @@ def test_a_deposit_ignores_what_a_state_produces(world):
     world.define("livraison", BOARD)
     world.cards.create(NewCard(title="Une carte", board="livraison"))  # in framing, which produces nothing
     handler = Caller("session", "id-0001")
-    assert world.cards.deposit("1", "pr", caller=handler, url="https://github.com/acme/x/pull/1")[0].type == "pr"
+    assert world.cards.deposits.deposit("1", "pr", caller=handler, url="https://github.com/acme/x/pull/1")[0].type == "pr"
