@@ -147,7 +147,7 @@ export const curtainOr = (v: unknown): CurtainId => (CURTAINS.find((c) => c.id =
 
 // The lake of the waiting screen: populated (its life: the heron, the boat and its lantern, the fireflies, the shooting star, the flashes of the stars) or empty
 // (the scene without it), a fifth choice, CSS alone like the curtain's: the cookie `debussy-lake` and `<html data-lake>` (components/curtain.css).
-export const LAKES = [{ id: "populated" }, { id: "empty" }] as const;
+const LAKES = [{ id: "populated" }, { id: "empty" }] as const;
 export type LakeId = (typeof LAKES)[number]["id"];
 const DEFAULT_LAKE: LakeId = "populated";
 /** The lake asked for, or the populated one when the value is none. */

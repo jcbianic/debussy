@@ -986,8 +986,9 @@ What the console shows while it cannot reach its server, and what the Director's
 _Avoid_: Loading screen, splash, loader
 
 **Lake** (populated or empty):
-The lake's life, the heron, the boat and its lantern, the fireflies, the shooting star and the flashes of the stars, shown (populated, the default) or
-hidden (empty), by one toggle (`g l`, the command palette, Appearance), remembered like the other choices of appearance. French: *lac peuplé*, *lac vide*.
+The lake's life (the heron, the boat, the fireflies, the shooting star, the flashes), shown (populated, the default) or hidden (empty) by one toggle
+(`g l`, Appearance). French: *lac peuplé*, *lac vide*.
+_Avoid_: Mode, theme, animation
 
 **Scene** (of the waiting screen):
 The drawing of the waiting screen: data in the curtain's vocabulary, layers of colour roles and motions (ADR 0114), which an instance

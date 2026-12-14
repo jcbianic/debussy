@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { CURTAINS, LAKES, curtainOr, lakeOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
+import { CURTAINS, curtainOr, lakeOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 /** The face of the prose a page reads in (`--sk-font-read`): global, a style does not choose it. */
 const READ_FONT = "Source Serif 4";
@@ -638,7 +638,6 @@ test("the cold-start script puts the cookie's mode on <html data-curtain>, Anima
 });
 
 test("the lake is populated or empty, populated by default; a value that is none is populated", () => {
-  assert.deepEqual(LAKES.map((l) => l.id), ["populated", "empty"]);
   assert.equal(lakeOr("empty"), "empty");
   assert.equal(lakeOr("populated"), "populated");
   for (const v of ["", "dead", null, undefined, 3]) assert.equal(lakeOr(v), "populated");
