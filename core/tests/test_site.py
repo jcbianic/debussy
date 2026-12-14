@@ -705,19 +705,6 @@ def test_every_doc_page_is_traced():
     assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS[2:]}
 
 
-def test_the_blog_is_a_draft_neither_built_nor_linked(tmp_path):
-    """The Director held the blog back: no page of it, no « Blog » link (English or French), no key of it in the dictionary; its source waits in drafts/."""
-    pages = built(tmp_path)
-    assert not any(path.startswith("blog/") for path in pages)
-    assert not (tmp_path / "blog").exists()
-    for path, html in pages.items():
-        assert "blog/" not in html and 'data-t="nav_blog"' not in html, path
-    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
-    assert not [k for k in fr if k.startswith(("blog_", "b1_")) or k == "nav_blog"]
-    assert (REPO_ROOT / "site" / "drafts" / "blog" / "core-no-git.html").exists()
-    assert not hasattr(build, "POSTS")
-
-
 # The buttons, verdicts and pages of the console that the doc pages tell the Director to use, in both languages: each must be a label of the console.
 CONSOLE_LABELS = {
     "docs/review/index.html": [

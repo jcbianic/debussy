@@ -17,7 +17,6 @@ push to `main` or by hand). English and French on one page.
   policy (`translated`, `max_words`) makes the build refuse a text with no `data-t` or `translate="no"` ancestor, a label with no
   `data-ta`, a word the glossary retires (ticket, task, workflow, pipeline, kanban, role, orchestrator, worker, in both languages,
   on the text and the French values, not on attributes) and more than 1 000 English words in `<main>`.
-- **Blog**: held back by the Director (PR 1358). It is neither built nor linked: its index, its post `core-no-git`, their French keys and CSS wait in `drafts/blog/`, which `build.py` never reads (see `drafts/README.md` to publish).
 - **One language for the whole site**: the French of the pages is in `src/fr.json` (`~` is the narrow no-break space), except the few passing strings the scripts say through `Lang.say({en, fr})`
   (the copy labels of `copy.js`, play and pause in `script.js`): the build does not check those, nor the retired words in them. The build injects into
   each page only the keys it uses, and fails on a key with no French text or a French text no page uses. `src/lang.js` is the one

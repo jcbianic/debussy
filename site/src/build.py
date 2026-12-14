@@ -5,7 +5,7 @@ index.html  = head.html, a <style> of base.css + hero.css + seq.css + sections.c
               dictionary (fr.json, only the keys the page uses), lang.js, copy.js and script.js, in one closure (see page_script).
 A page is a Page (path, html, policy): POLICY says once what each page may and must contain, check(page) reads it, and
 check_site(pages, fr) reads the pages together (links, anchors, the dictionary). A new page is a new line of POLICY.
-docs/       = a fragment each (docs/<slug>.html) inside docs/frame.html: DOCS lists them (see framed). The blog is a draft: site/drafts/.
+docs/       = a fragment each (docs/<slug>.html) inside docs/frame.html: DOCS lists them (see framed).
 404.html    = 404.html, with base.css and hero.css; GitHub Pages serves it for any missing address under the site.
 og.png      = the share image (1200 x 630), drawn from og.html and committed; copied as is (see site/README.md).
 media/      = the film of the console the home page plays, in MEDIA, made by site/tools/video/ and committed; copied as is (see check_film).
