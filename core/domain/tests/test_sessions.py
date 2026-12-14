@@ -1331,3 +1331,22 @@ def test_the_environment_s_cap_is_the_hub_s_alone(tmp_path):
     runner = registry.join("jc", "laptop").id
     assert (sessions.ceilings().cap, sessions.ceilings().cap_source) == (7, "env")
     assert (sessions.ceilings(runner).cap, sessions.ceilings(runner).cap_source) == (4, "default")
+
+
+@pytest.mark.parametrize("n", [1, 10])
+def test_at_rest_session_s_pass_reads_a_few_rows_and_takes_no_write_lock(world, n, tmp_path):
+    for i in range(n):
+        told = world.sessions.tell(Tell(name=f"s{i}", text="x", start=Start(cwd=str(tmp_path))))
+        world.agent.finish(told.run)
+        world.sessions.sweep()
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        with world.ledger.metered() as took:
+            swept = world.sessions.sweep()
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    # no run live, none cut, nothing waiting: three reads whatever the number of sessions, and no `BEGIN IMMEDIATE`, which held SQLite's
+    # write lock against the CLI's processes on every pass (before: 5 statements, one transaction)
+    assert (swept.settled, swept.delivered) == (0, 0)
+    assert took.statements <= 3 and not [x for x in sent if x.startswith("BEGIN")]

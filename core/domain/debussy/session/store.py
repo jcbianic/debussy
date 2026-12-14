@@ -1042,19 +1042,18 @@ class SessionStore:
     def cut(self) -> list[SessionEntry]:
         """The sessions not archived whose latest run was cut (`model.cut`: the quota's, failed with a refused window among its last
         reading of the rate limits; or the machine's sleep), whatever their status says, oldest first: those recorded before the status existed included."""
-        sql = (
-            "SELECT s.* FROM sessions s WHERE s.archived_at IS NULL AND EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id"
-            " AND r.n=(SELECT MAX(n) FROM runs WHERE session_id=s.id) AND r.status='failed' AND r.missing=''"
-            " AND (r.rate_limits LIKE '%\"rejected\"%' OR r.sleep_cut = 1)) ORDER BY s.started_at, s.id"
+        sql = (  # from the failed runs: one scan of the runs, rather than a subquery per session
+            "SELECT s.* FROM sessions s WHERE s.archived_at IS NULL AND s.id IN (SELECT r.session_id FROM runs r WHERE r.status='failed'"
+            " AND r.missing='' AND (r.rate_limits LIKE '%\"rejected\"%' OR r.sleep_cut = 1)"
+            " AND r.n=(SELECT MAX(n) FROM runs WHERE session_id=r.session_id)) ORDER BY s.started_at, s.id"
         )
         return [_load(SessionEntry, r) for r in self._db.execute(sql)]
 
     def waiting(self) -> list[SessionEntry]:
         """The sessions to wake, archived or not: a pending message and no live run (a held start has no run at all), oldest first."""
-        sql = (
-            "SELECT s.* FROM sessions s"
-            f" WHERE NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN {_LIVE})"
-            " AND EXISTS (SELECT 1 FROM messages m WHERE m.session_id=s.id AND m.state='pending') ORDER BY s.started_at, s.id"
+        sql = (  # from the pending messages (`messages_pending`), rather than from every session
+            "SELECT s.* FROM sessions s WHERE s.id IN (SELECT session_id FROM messages WHERE state='pending')"
+            f" AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.session_id=s.id AND r.status IN {_LIVE}) ORDER BY s.started_at, s.id"
         )
         return [_load(SessionEntry, r) for r in self._db.execute(sql)]
 
