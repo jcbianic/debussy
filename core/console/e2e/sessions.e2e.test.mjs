@@ -6243,6 +6243,7 @@ test("510:C1 the header of an agent's page opens on its face, before its name; c
 
 test("510:C5 a face that does not load is never a broken image: cold, the agent's page and the board draw initials", EACH, async () => {
   faced("ondine", "Ondine");
+  const before = errors.length;
   await page.route("**/api/agents/*/face", (r) => r.fulfill({ status: 404 }));
   try {
     await page.goto(`${BASE}/agents/ondine`);
@@ -6256,6 +6257,7 @@ test("510:C5 a face that does not load is never a broken image: cold, the agent'
     await page.locator(".persona__initial").first().waitFor();
     assert.equal(await page.locator("img[src*='/face']").count(), 0, "no image tag left on the board");
   } finally { await page.unroute("**/api/agents/*/face"); }
+  errors.splice(before).forEach((e) => assert.match(e, /status of 404 .*\/face\)/));   // the faces refused, which the browser said
 });
 
 test("510:C5 the two maps drawn in SVG, the workflow and the card's relations, fall back to the initial and the glyph when a face does not load, cold", EACH, async () => {
@@ -6287,6 +6289,7 @@ test("510:C5 the two maps drawn in SVG, the workflow and the card's relations, f
   await workflow().locator("image[href*='/face']").first().waitFor({ state: "attached" });
   await relations();
   await page.locator("[data-test=relations] image[href*='/face']").first().waitFor({ state: "attached" });
+  const before = errors.length;
   await page.route("**/api/agents/*/face", (r) => r.fulfill({ status: 404 }));
   try {
     await open();
@@ -6297,6 +6300,7 @@ test("510:C5 the two maps drawn in SVG, the workflow and the card's relations, f
     await page.locator("[data-test=relations] [data-test=relations-glyph]").first().waitFor();
     assert.equal(await page.locator("[data-test=relations] image[href*='/face']").count(), 0, "the relations draw no image that failed");
   } finally { await page.unroute("**/api/agents/*/face"); }
+  errors.splice(before).forEach((e) => assert.match(e, /status of 404 .*\/face\)/));   // the faces refused, which the browser said
 });
 
 test("the discussions with the steward are listed on the agent's page, and one is reopened from its row", EACH, async () => {
@@ -6918,10 +6922,11 @@ test("476:C4 C6 a worktree whose folder is gone puts the alert dot on the Clone 
   await page.context().addCookies([{ name, value, url: BASE }]);
   const dot = (where) => page.locator(`[data-test=${where}] .segmented__dot`);
   // A clone with nothing to look at: no dot on the tab.
+  const read = page.waitForResponse((r) => r.url().includes("/board/dot476/clone"));   // the one read the page makes, after its mount: listened before the visit, it may be answered before the tab shows
   await page.goto(`${BASE}/boards/dot476`);
   await hydrated();
   await page.locator("[data-test=board-tab]").getByText("Clone", { exact: true }).waitFor();
-  await page.waitForResponse((r) => r.url().includes("/board/dot476/clone"));   // the one read the page makes, after its mount
+  await read;
   assert.equal(await dot("board-tab").count(), 0, "a quiet clone has no dot");
   // A worktree whose folder is deleted: the next visit, on the cards, shows the dot.
   gitIn(clone, "branch", "gone-wt");
@@ -7514,6 +7519,7 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
     return [...rows.values()];
   }, selector);
   const seen = {};
+  const aborted = errors.length;
   // a note is not read by lines: its page never gets the source of its lines, and draws the markdown as it is (the other path)
   for (const type of ["framing", "notes"]) {
     if (type === "notes") await page.route("**/artifacts/*/source", (route) => route.abort());
@@ -7542,6 +7548,7 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
     seen[type] = await measure();
   }
   await page.unroute("**/artifacts/*/source");
+  errors.splice(aborted).forEach((e) => assert.match(e, /ERR_FAILED .*\/artifacts\/\d+\/source\)/));   // the source aborted, which the browser said
   // C2: the same document, the same place of each block against the first, on the commentable path and on the other
   assert.deepEqual(seen.framing.offsets, seen.notes.offsets, `commentable ${JSON.stringify(seen.framing.offsets)} / note ${JSON.stringify(seen.notes.offsets)}`);
   // C5: in the Formatted view, no frame of a code review: no border to the sheet, a name in the interface's face
@@ -8529,9 +8536,15 @@ test("the panel of a conversation closes it as done: the panel hides, the row sa
   assert.match(await acts.locator("[data-act=close-dropped]").innerText(), /Abandonner/);
   await acts.locator("[data-act=close-done]").click();
   await page.locator("[data-test=thread-title]", { hasText: "Un fil clos depuis le panneau." }).waitFor({ state: "detached" });   // the panel leaves it: the pile's end, which stays open (card 423), then « Retour à l'accueil » hides it
-  await page.locator("[data-test=pile-end]").waitFor();
-  await page.locator("[data-act=pile-home]").click();
-  await page.locator("[data-test=pile-end]").waitFor({ state: "detached" });
+  // The instance is shared: threads other tests left may come after this one, and the pile then shows the next of them, not its end (its end is the pile's own test, ThreadPileEnd). Either way the panel is then put away.
+  await page.locator("[data-test=pile-end], [data-test=thread-title]").first().waitFor();
+  if (await page.locator("[data-test=pile-end]").count()) {
+    await page.locator("[data-act=pile-home]").click();
+    await page.locator("[data-test=pile-end]").waitFor({ state: "detached" });
+  } else {
+    await page.locator("[data-test=thread-hide]").click();
+    await page.locator("[data-test=thread-hide]").waitFor({ state: "detached" });
+  }
   const closed = page.locator("[data-test=thread][data-state=closed]", { hasText: "Un fil clos depuis le panneau." });
   await closed.waitFor({ timeout: 30000 });
   assert.equal(await closed.getAttribute("data-outcome"), "done");
