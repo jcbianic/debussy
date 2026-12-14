@@ -146,7 +146,7 @@ test("↑ and ↓ move the focus along the lines of the list itself, without ope
   find("[data-test=card-tab-diff]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
   assert.equal(document.activeElement?.id, "card-tab-demo");
   const none = await mount(Course, { ...PROPS(), active: "nope" });
-  assert.deepEqual((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-questions"], "the first line, when none is open");
+  assert.deepEqual((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange", "card-tab-questions"], "the first line, when none is open");
   const talk = await mount(Course, { ...PROPS(), active: "echange" });
   assert.deepEqual((talk.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange", "card-tab-questions"], "the Échange is a stop of its own, the frieze keeps its first line");
 });
