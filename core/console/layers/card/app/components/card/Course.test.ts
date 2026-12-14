@@ -23,7 +23,8 @@ test("523:C1 the rail draws « À toi », then the stages and the decisions, and
   const nav = find("[data-test=card-course]")!;
   assert.equal(nav.firstElementChild!.textContent, "HEAD", "« À toi » is first");
   assert.equal(nav.lastElementChild!.tagName, "UL");
-  assert.equal(nav.querySelectorAll("button, a, [role=tab], [data-test=card-course-interactive], [data-test=card-course-observability]").length, 0, "no piece, no tool, no title, no link");
+  assert.equal(nav.querySelectorAll("button, a, [data-test=card-course-interactive], [data-test=card-course-observability]").length, 0, "no piece, no tool, no title, no link");
+  assert.deepEqual([...nav.querySelectorAll("[role=tab]")].map((t) => t.getAttribute("data-row")), ["stage:framing", "stage:build", "stage:validation"], "the stages are the tabs, the decisions are not");
   const none = await mount(Course, PROPS({ course: [] }));
   assert.equal(none.findAll("[data-row]").length, 0, "a card on no board has an empty rail");
 });
@@ -70,4 +71,42 @@ test("523:C7 a finished card says its end on its last stage, never « en cours �
   assert.match(text(failed.find("[data-test=card-stage-validation] .card-stage__second")), /^finie, échouée/);
   const going = await mount(Course, PROPS({ course }));
   assert.match(text(going.find("[data-test=card-stage-validation] .card-stage__second")), /^en cours/);
+});
+
+const key = (k: string) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }); document.activeElement!.dispatchEvent(e); return e; };
+const tab = (find: (s: string) => Element | null, stage: string) => find(`[data-test=card-stage-${stage}]`) as HTMLElement;
+
+test("523:C4 the stages are a vertical tablist: ↑ ↓ move between stages, not decisions; Enter or a click chooses", async () => {
+  const { find, emitted } = await mount(Course, { ...PROPS(), stage: "build" });
+  const list = find("[role=tablist]")!;
+  assert.equal(list.getAttribute("aria-orientation"), "vertical");
+  assert.equal(tab(find, "build").getAttribute("aria-selected"), "true");
+  assert.equal(tab(find, "framing").getAttribute("aria-selected"), "false");
+  assert.deepEqual([...list.querySelectorAll("[role=tab]")].map((t) => (t as HTMLElement).tabIndex), [-1, 0, -1], "the chosen stage alone is in the tab order");
+  assert.ok([...list.children].filter((li) => li.getAttribute("role") !== "tab").every((li) => li.getAttribute("role") === "presentation"), "a decision is not a tab");
+  tab(find, "build").focus();
+  assert.equal(key("ArrowDown").defaultPrevented, true);
+  assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-validation", "from Construction to À valider, over nothing (the diamond is between)");
+  key("ArrowDown");
+  assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-validation", "none after the last");
+  key("ArrowUp"); key("ArrowUp"); key("ArrowUp");
+  assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-framing");
+  assert.equal(emitted.stage?.length ?? 0, 0, "the focus alone: nothing is chosen until Enter or a click");
+  key("Enter");
+  tab(find, "validation").click();
+  assert.deepEqual(emitted.stage!.map((a) => a[0]), ["framing", "validation"]);
+});
+
+test("523:C4 a stage's accessible name says its status, its time and its states visited more than once", async () => {
+  const again = { visits: [{ entered: "a", left: "b" }, { entered: "c", left: "d" }] };
+  const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), step("implement", "visited", "impl.", again)] } : g)) as unknown as CardDetail["course"];
+  const { find } = await mount(Course, { ...PROPS({ course }), stage: "build" });
+  assert.equal(tab(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
+  assert.equal(tab(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
+});
+
+test("523:C4 with no stage chosen, the first stage is in the tab order", async () => {
+  const { find } = await mount(Course, PROPS());
+  assert.equal(tab(find, "framing").tabIndex, 0);
+  assert.equal(tab(find, "build").tabIndex, -1);
 });
