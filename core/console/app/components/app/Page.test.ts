@@ -1,7 +1,7 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { h } from "vue";
+import { h, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { nuxt } from "../../../test/nuxt.ts";
 import { settle } from "../../../test/composable.ts";
@@ -478,4 +478,37 @@ test("539:C4 css: the rail's width is one variable, 320 px, 480 px with data-rai
   assert.match(css, /\.page\[data-rail-wide\] \.page__rail \{[^}]*width:\s*min\(var\(--sk-rail\), 90vw\)/, "the panel under 1100 px");
   assert.match(css, /\.page__rail \{[^}]*width:\s*min\(360px, 90vw\)/, "without the attribute the panel stays as it was");
   assert.equal((css.match(/480px/g) ?? []).length, 1, "the target lives in one place of the CSS");
+});
+
+// 532: the window's width, told by the shell in a cookie, decides the fold for room from the page's creation (the server's draw too), before any measure.
+const windowWas = (width: number | null, collapsed = false) => {
+  nuxt.states.clear();
+  if (width) nuxt.states.set("cookie:debussy-width", ref(width));
+  nuxt.states.set("cookie:debussy-sidebar-collapsed", ref(collapsed));
+};
+
+test("532 with the window's width known, the rail is a gutter at the first draw, before any measure", async () => {
+  windowWas(1200);
+  const { find } = await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), true);
+  assert.ok(find(".page[data-folded]"));
+});
+
+test("532 with the window's width unknown, the first draw is what it was: unfolded", async () => {
+  windowWas(null);
+  await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), false);
+});
+
+test("532 the measure corrects a wrong guess", async () => {
+  windowWas(1200);
+  roomy(2000);
+  await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), false);
+});
+
+test("532 focus wins over the guess", async () => {
+  windowWas(1200);
+  await mount(Page, { needs: 1156, focus: false }, railSlots);
+  assert.equal(railFolded(), false);
 });

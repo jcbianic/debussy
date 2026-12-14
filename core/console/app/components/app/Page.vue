@@ -26,7 +26,7 @@ const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
-const aside = slots.rail ? useAsideClaim() : null;
+const aside = slots.rail ? useAsideClaim(props.focus === undefined ? props.needs : 0) : null;   // `focus` wins over `needs`: then the room is not guessed
 const mounted = ref(false);   // the layout is drawn before the page's setup runs: `railWide` folds the sidebar once mounted, so the payload never contradicts what the server drew
 // `wide`: the page's room is taken from the sidebar, folded while it is shown, never remembered. `railWide`: the same, while the rail is a column (under 1100 px it is a panel).
 useSidebarClaim(() => !!props.wide || (!!aside && !!props.railWide && mounted.value && !aside.narrow.value));
