@@ -815,7 +815,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_split_cli.py": 88,
     "cli/tests/test_checkout.py": 696,
     "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
-    "cli/tests/test_cli_root.py": 141,  # the exit freezes the heap instead of collecting it, once per process
+    "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
     "cli/tests/test_contract_cli.py": 259,
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_host_cli.py": 67,
@@ -838,7 +838,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_site_commands.py": 58,
     "cli/tests/test_skill_cli.py": 196,
     "cli/tests/test_stack.py": 1210,
-    "cli/tests/test_timing_cli.py": 220,
+    "cli/tests/test_timing_cli.py": 217,
     "cli/tests/test_update_installed.py": 243,
     "cli/tests/test_update_notes_cli.py": 25,  # card 455: `debussy update notes`, and the end of `update apply` (the hint only when something moved)
     "gateway/tests/gateway_harness.py": 118,
