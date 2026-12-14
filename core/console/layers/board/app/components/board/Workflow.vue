@@ -13,7 +13,7 @@ const emit = defineEmits<{ select: [key: string]; fold: [stage: string]; light: 
 const { t } = useI18n();
 const layout = computed(() => (props.flow ? flowLayout(props.flow, type.value, props.folded) : null));
 const tongue = useTongue();
-const only = computed(() => (props.flow ? flowLit(props.flow, props.lit) : null));
+const only = computed(() => (props.flow ? flowLit(props.flow, props.lit, type.value) : null));
 const handling = computed(() => props.flow?.types.find((x) => x.id === type.value) ?? null);
 const named = (agent: string) => flowVoice(props.flow!, agent, props.director);
 const burning = (id: string) => !only.value || only.value.has(id);
@@ -31,8 +31,8 @@ const pick = (key: string) => emit("select", props.selected === key ? "" : key);
       <span v-if="handling && handling.handler" class="flow-handler" :title="t('board.flow.handler.title', { name: named(handling.handler).name, type: handling.id, n: handling.states.length })" data-test="board-flow-handler">
         <UIcon name="i-lucide-route" class="icon-s" /><BasePersonaFace :voice="named(handling.handler)" size="s" />{{ named(handling.handler).name }}<b class="num">{{ handling.states.length }}</b>
       </span>
-      <button v-if="lit" type="button" class="lit-tag" :title="t('board.flow.lit.give')" :aria-label="t('board.flow.lit.label', { name: named(lit).name, n: flowLit(flow, lit)!.size }, flowLit(flow, lit)!.size)" data-test="board-flow-lit" @click="emit('light', '')">
-        <BasePersonaFace :voice="named(lit)" size="s" />{{ named(lit).name }}<b class="num">{{ flowLit(flow, lit)!.size }}</b><UIcon name="i-lucide-x" class="icon-s" />
+      <button v-if="lit" type="button" class="lit-tag" :title="t('board.flow.lit.give')" :aria-label="t('board.flow.lit.label', { name: named(lit).name, n: flowLit(flow, lit, type)!.size }, flowLit(flow, lit, type)!.size)" data-test="board-flow-lit" @click="emit('light', '')">
+        <BasePersonaFace :voice="named(lit)" size="s" />{{ named(lit).name }}<b class="num">{{ flowLit(flow, lit, type)!.size }}</b><UIcon name="i-lucide-x" class="icon-s" />
       </button>
     </div>
     <p v-if="!layout" class="board-none" data-test="board-flow-none">{{ t('board.flow.none') }}</p>

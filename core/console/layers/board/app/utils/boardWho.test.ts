@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowPersona, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
+import { flowExits, flowPersona, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
 import type { BoardFlow } from "./boards.ts";
+import { DEBUSSY_FLOW } from "../../test/fixtures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 
 type S = BoardFlow["states"][number];
@@ -99,4 +100,53 @@ test("393:C3 an agent of the drawing is named with its title, and by its name al
   assert.equal(flowNamed(titled, "bach", { name: "Jean", face: null }, tongueOf("fr")), "BACH, Dev");
   assert.equal(flowNamed(titled, "chopin", { name: "Jean", face: null }, tongueOf("fr")), "CHOPIN");
   assert.equal(flowNamed(titled, "dir", { name: "Jean", face: null }, tongueOf("fr")), "Jean");
+});
+
+// The box that carries the gate of a state, read through the boxes: "" when none does.
+const flowHost = (f: BoardFlow, state: string, type: string) => f.states.find((h) => flowExits(f, h.id, type).some((s) => s.id === state))?.id ?? "";
+
+test("529:H1 a gate is carried by the state before it on the path: linear, several sources, a back edge ignored", () => {
+  assert.equal(flowHost(DEBUSSY_FLOW, "review", "work"), "implement");
+  assert.equal(flowHost(DEBUSSY_FLOW, "plan", "work"), "go");
+  assert.equal(flowHost(DEBUSSY_FLOW, "plan", ""), "go");
+  assert.equal(flowHost(DEBUSSY_FLOW, "implement", "work"), "plan");
+});
+
+test("529:H2 a type chosen changes the host; off its path there is none; the birth state keeps its own gate", () => {
+  assert.equal(flowHost(DEBUSSY_FLOW, "implement", "quick"), "go");
+  assert.equal(flowHost(DEBUSSY_FLOW, "implement", ""), "plan");
+  assert.equal(flowHost(DEBUSSY_FLOW, "delivered", "large"), "go");
+  assert.equal(flowHost(DEBUSSY_FLOW, "plan", "quick"), "");
+  assert.equal(flowHost(flow, "implement", ""), "implement");
+});
+
+test("529:H3 a box carries the gates of the states it opens, in the board's order; Fermée carries none", () => {
+  assert.deepEqual(flowExits(DEBUSSY_FLOW, "go", "work").map((s) => s.id), ["plan"]);
+  assert.deepEqual(flowExits(DEBUSSY_FLOW, "go", "quick").map((s) => s.id), ["implement"]);
+  assert.deepEqual(flowExits(DEBUSSY_FLOW, "closed", "").map((s) => s.id), []);
+  const all = DEBUSSY_FLOW.states.flatMap((h) => flowExits(DEBUSSY_FLOW, h.id, "").map((s) => s.id));
+  assert.deepEqual([...all].sort(), DEBUSSY_FLOW.states.filter((s) => s.entry.length).map((s) => s.id).sort());
+});
+
+test("529:H4 a verdict asked again names the state that carries the first one; the Director is lit where he gives his verdict", () => {
+  assert.equal(flowVerdicts(DEBUSSY_FLOW, "implement", "work")[0]!.same, "En attente du Go");
+  assert.deepEqual([...flowLit(DEBUSSY_FLOW, "dir", "work")!].sort(), ["go", "plan", "validation"]);
+  assert.deepEqual([...flowLit(DEBUSSY_FLOW, "dir", "quick")!].sort(), ["go", "validation"]);
+});
+
+test("529:C6 the Director stands on the state where he gives his verdict, not on the one it opens", () => {
+  const dir = (id: string, type: string) => flowPresence(DEBUSSY_FLOW, DEBUSSY_FLOW.states.find((s) => s.id === id)!, type).find((p) => p.agent === "dir");
+  assert.deepEqual(dir("go", "work")!.verdicts.map((v) => [v.label, v.same]), [["Verdict de cadrage", ""]]);
+  assert.deepEqual(dir("plan", "work")!.verdicts.map((v) => v.same), ["En attente du Go"]);
+  assert.equal(dir("implement", "work"), undefined);
+});
+
+test("529:H5 the host is before the state: a forward edge from a later state is no host; with a type, the order is its path", () => {
+  const e = (source: string, target: string, types: string[] = []) => ({ source, target, types, back: false });
+  const f: BoardFlow = { ...flow, states: ["a", "b", "c"].map((id) => st(id, { entry: [need("artifact", "X")], types: ["work"] })), edges: [e("c", "a"), e("a", "b", ["work"]), e("c", "b", ["work"])], types: [{ id: "work", label: "work", states: ["a", "b", "c"], handler: "", verdicts: [] }] };
+  assert.equal(flowHost(f, "b", ""), "a");
+  assert.equal(flowHost(f, "b", "work"), "a");
+  const path: BoardFlow = { ...f, states: f.states, edges: [e("a", "b", ["work"]), e("a", "c", ["work"]), e("b", "c", ["x"])], types: [{ ...f.types[0]!, states: ["a", "c", "b"] }] };
+  assert.equal(flowHost(path, "b", "work"), "a");
+  assert.equal(flowHost(path, "c", "work"), "a");
 });

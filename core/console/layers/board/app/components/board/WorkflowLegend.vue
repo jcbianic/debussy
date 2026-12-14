@@ -14,7 +14,7 @@ const { t } = useI18n();
     <span><span class="ring" /><UIcon name="i-lucide-flag" class="icon-s" />{{ t("board.flow.legend.post") }}</span>
     <span><span class="ring" data-kind="recruit" />{{ t("board.flow.legend.recruit") }}</span>
     <span class="board-flow-key__sep" />
-    <span>{{ t("board.flow.legend.enter") }}</span>
+    <span>{{ t("board.flow.legend.exit") }}</span>
     <span><span class="gdisc" data-k="artifact"><UIcon name="i-lucide-file" /></span><span class="gdisc" data-k="artifact"><UIcon name="i-lucide-link" /></span>{{ t("board.flow.legend.piece") }}</span>
     <span><span class="gdisc" data-k="demand"><UIcon name="i-lucide-images" /></span>{{ t("board.flow.legend.demand") }}</span>
     <span><span class="gdisc" data-k="children"><UIcon name="i-lucide-layers" /></span>{{ t("board.flow.legend.children") }}</span>

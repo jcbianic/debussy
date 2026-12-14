@@ -5,6 +5,7 @@ import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import type { BoardFlow } from "../../utils/boards.ts";
 import Workflow from "./Workflow.vue";
+import { DEBUSSY_FLOW } from "../../../test/fixtures.ts";
 import WorkflowFacts from "./WorkflowFacts.vue";
 
 const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: 3 + rank * 2, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], ...more });
@@ -114,12 +115,12 @@ const cast: BoardFlow = {
 };
 const cast$ = (more = {}) => props({ flow: cast, type: "work", ...more });
 
-test("the Director's mark sits on the gate his verdict opens, dimmed and naming the first on a gate that asks it again; none where there is no verdict", async () => {
+test("without edges each gate stays on its own box: the Director's mark there, dimmed and naming the first on a gate that asks it again; none where there is no verdict", async () => {
   const { find, findAll } = await mount(Workflow, cast$());
   assert.deepEqual(findAll("[data-test^=board-flow-verdict-]").map((g) => [g.getAttribute("data-test"), g.hasAttribute("data-same")]), [["board-flow-verdict-plan", false], ["board-flow-verdict-implement", true]]);
   assert.match(find("[data-test=board-flow-verdict-plan]")!.textContent!, /Verdict de cadrage/);
-  assert.match(find("[data-test=board-flow-verdict-implement]")!.textContent!, /même verdict qu'en PLAN/);
-  assert.match(find("[data-test=board-flow-verdict-implement] title")!.textContent!, /Même verdict qu'à l'entrée de PLAN/);
+  assert.match(find("[data-test=board-flow-verdict-implement]")!.textContent!, /Verdict de cadrage/);
+  assert.match(find("[data-test=board-flow-verdict-implement] title")!.textContent!, /Même verdict qu'en PLAN : « Verdict de cadrage », il ouvre IMPLEMENT/);
   assert.equal(find("[data-test=board-flow-verdict-framing]"), null);
 });
 
@@ -204,7 +205,7 @@ test("the facts of a state say who steps in, level by level, with a way to each 
   assert.deepEqual(rows, ["FARRENC recrue", "VousGo · Réviser · Abandonner « Verdict de cadrage »", "par son type", "BACH handler · work", "sur tout le board", "BEETHOVEN Board Steward · veille"]);
   assert.equal(find("[data-test=board-flow-who] a")!.getAttribute("href"), "/agents/farrenc");
   const again = await mount(WorkflowFacts, { flow: cast, selected: "implement", type: "work", director });
-  assert.match(again.find("[data-test=board-flow-who] li.who-list__dir")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
+  assert.match(again.find("[data-test=board-flow-who] li.who-list__dir")!.textContent!, /même verdict qu'en PLAN/);
 });
 
 test("a state nobody is declared on says so, and still shows its type's handler", async () => {
@@ -224,7 +225,7 @@ test("the facts of a state write what it takes as a list by hand: the verdict wi
   assert.match(rows[1]!.querySelector("code")!.textContent!, /demandable = \["prototype"\]/);
   const again = await mount(WorkflowFacts, { flow: cast, selected: "implement", type: "work", director });
   assert.deepEqual(again.findAll("[data-test=board-gate-hand]").map((h) => h.textContent!.trim()), ["par vous", "par le handler"]);
-  assert.match(again.find("[data-test=board-gate-row]")!.textContent!, /même verdict qu'à l'entrée de PLAN/);
+  assert.match(again.find("[data-test=board-gate-row]")!.textContent!, /même verdict qu'en PLAN/);
   assert.match(find("[data-test=board-gate]")!.textContent!, /par vous/);
 });
 
@@ -244,4 +245,99 @@ test("the name of the state chosen is in bold in its facts, and its box is outli
   const css = readFileSync(new URL("../../../../../app/assets/css/components/board.css", import.meta.url), "utf8");
   assert.match(css, /\.board-flow-facts h3 \{[^}]*font-weight: 700/);
   assert.match(css, /\.board-flow__node\[data-selected\] \.board-flow__box \{ stroke-width: 3; stroke: var\(--sk-accent\); \}/);
+});
+
+// The Debussy board: each gate is drawn on the box where the card produces it, the state before the one it opens.
+const debussy = (more = {}) => props({ flow: DEBUSSY_FLOW, type: "work", ...more });
+const opens = (els: Element[]) => els.map((e) => e.getAttribute("data-opens"));
+const word = (e: Element | null) => [...e!.querySelectorAll("text")].at(-1)!.textContent!.trim();
+
+test("529:C1 « Verdict de cadrage » is on En attente du Go, and on Plan only the dimmed one of Implémentation", async () => {
+  const { find, findAll } = await mount(Workflow, debussy());
+  assert.equal(find("[data-test=board-flow-verdict-go]")!.getAttribute("data-opens"), "plan");
+  assert.equal(word(find("[data-test=board-flow-verdict-go]")), "Verdict de cadrage");
+  assert.equal(findAll("[data-test=board-flow-verdict-plan]:not([data-same])").length, 0);
+  assert.deepEqual(findAll("[data-test=board-flow-verdict-plan][data-same]").map((e) => e.getAttribute("data-opens")), ["implement"]);
+  assert.equal(word(find("[data-test=board-flow-verdict-plan]")), "Verdict de cadrage");
+});
+
+test("529:C2 « Validation » is on À valider and nothing of the Director's is on Atterrissage", async () => {
+  const { find, findAll } = await mount(Workflow, debussy());
+  assert.equal(find("[data-test=board-flow-verdict-validation]")!.getAttribute("data-opens"), "landing");
+  assert.equal(word(find("[data-test=board-flow-verdict-validation]")), "Validation");
+  assert.equal(findAll("[data-test=board-flow-verdict-landing]").length, 0);
+});
+
+test("529:C3 the pieces are on the state where they are given: Le cadrage on Cadrage, La PR on Implémentation and on À valider", async () => {
+  const { findAll } = await mount(Workflow, debussy());
+  const on = (state: string) => findAll(`[data-test^=board-flow-piece-${state}-]`);
+  assert.deepEqual(opens(on("framing")), ["go"]);
+  assert.match(on("framing")[0]!.querySelector("title")!.textContent!, /Le cadrage/);
+  assert.deepEqual(opens(on("implement")), ["review"]);
+  assert.deepEqual(opens(on("validation")), ["landing"]);
+  assert.match(on("implement")[0]!.querySelector("title")!.textContent!, /La PR/);
+  assert.match(on("validation")[0]!.querySelector("title")!.textContent!, /La PR/);
+});
+
+test("529:C4 with quick, « Verdict de cadrage » on En attente du Go opens Implémentation", async () => {
+  const { find } = await mount(Workflow, debussy({ type: "quick" }));
+  assert.equal(find("[data-test=board-flow-verdict-go]")!.getAttribute("data-opens"), "implement");
+  assert.match(find("[data-test=board-flow-verdict-go] title")!.textContent!, /il ouvre Implémentation/);
+});
+
+test("529:C5 with every type, each gate has one mark, and Fermée carries none", async () => {
+  const { findAll } = await mount(Workflow, debussy({ type: "" }));
+  for (const s of DEBUSSY_FLOW.states.filter((x) => x.entry.length)) {
+    const hosts = new Set(findAll(`[data-opens=${s.id}]`).map((e) => e.getAttribute("data-test")!.replace(/^board-flow-(verdict|piece)-/, "").replace(/-\d+$/, "")));
+    assert.equal(hosts.size, 1, `${s.id} is drawn on one box`);
+  }
+  assert.equal(findAll("[data-test^=board-flow-verdict-closed], [data-test^=board-flow-piece-closed-]").length, 0);
+});
+
+test("529:C7 the legend says what it takes to leave, and a verdict says which state it opens", async () => {
+  const { find } = await mount(Workflow, debussy());
+  assert.match(find("[data-test=board-flow-legend]")!.textContent!, /Pour sortir :/);
+  assert.match(find("[data-test=board-flow-verdict-go] title")!.textContent!, /Verdict de cadrage : vous le rendez ici, il ouvre Plan/);
+  assert.match(find("[data-test=board-flow-verdict-plan] title")!.textContent!, /Même verdict qu'en En attente du Go/);
+});
+
+test("529:C6 the panel of a state says what it takes to go to the next, and the Director stands where he gives his verdict", async () => {
+  const { find, findAll } = await mount(WorkflowFacts, { flow: DEBUSSY_FLOW, selected: "go", type: "work", director });
+  assert.match(find("[data-test=board-gate]")!.textContent!, /Le cadrage/);
+  const exit = find("[data-test=board-gate-exit][data-opens=plan]")!;
+  assert.match(exit.textContent!, /Pour aller en Plan/);
+  assert.match(exit.textContent!, /par vous/);
+  assert.match(exit.textContent!, /« Verdict de cadrage » verte \(Go\)/);
+  assert.match(find("[data-test=board-flow-who]")!.textContent!, /Verdict de cadrage/);
+  assert.equal(findAll("[data-test=board-gate-exit]").length, 1);
+});
+
+test("the name of a box says what it takes to leave it", async () => {
+  const { find } = await mount(Workflow, debussy());
+  const label = find("[data-test=board-flow-state-go]")!.getAttribute("aria-label")!;
+  assert.match(label, /Pour en sortir vers Plan : /);
+  assert.match(label, /Verdict de cadrage/);
+});
+
+const at = (e: Element) => (e.getAttribute("transform")!.match(/translate\(([-\d.]+),([-\d.]+)\)/)!.slice(1).map(Number) as [number, number]);
+
+test("529:C8 the tab straddles the bottom edge like the discs, and leaves the id of the state readable", async () => {
+  const { find } = await mount(Workflow, debussy());
+  const tab = at(find("[data-test=board-flow-verdict-go]")!), disc = at(find("[data-test^=board-flow-piece-framing-]")!);
+  assert.equal(tab[1] + 10, disc[1], "the tab is centred on the edge, as the discs are");
+  assert.ok(tab[1] >= 38, "it starts under the line of the id (y 37)");
+});
+
+test("529:C9 the exit never runs over the faces of who stands on the state, whatever the type", async () => {
+  const crowd = { ...DEBUSSY_FLOW, states: DEBUSSY_FLOW.states.map((s) => (s.id === "go" || s.id === "plan" ? { ...s, recruits: ["a", "b", "c"] } : s)) };
+  for (const type of ["work", ""]) {
+    const { findAll } = await mount(Workflow, props({ flow: crowd, type }));
+    for (const id of ["go", "plan"]) {
+      const faces = findAll(`[data-test^=board-flow-face-${id}-]`).map((f) => at(f)[0] - 13);
+      assert.ok(faces.length > 0);
+      const marks = [...findAll(`[data-test=board-flow-verdict-${id}]`).map((e) => at(e)[0] + Number(e.querySelector("rect")?.getAttribute("width") ?? 20)), ...findAll(`[data-test^=board-flow-piece-${id}-]`).map((e) => at(e)[0] + 9.5)];
+      assert.ok(marks.length > 0);
+      assert.ok(Math.max(...marks) <= Math.min(...faces), `${id}/${type}: exit ends at ${Math.max(...marks)}, faces start at ${Math.min(...faces)}`);
+    }
+  }
 });

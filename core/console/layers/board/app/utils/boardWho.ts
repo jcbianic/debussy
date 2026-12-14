@@ -17,6 +17,19 @@ export type FlowBand = { board: { agent: string; posts: ("steward" | "watch")[] 
 
 const asks = (s: WorkflowState) => s.entry.filter((n) => n.kind === "decision");
 
+/** The state whose box carries the gate of `state` (its exit): the nearest forward source of `state` strictly before it on the path of `type` (`""`: the order of the board); itself when none leads to it (the birth state);
+ *  `""` off the path of the type. */
+function flowHost(flow: BoardFlow, state: string, type: string): string {
+  if (type && !flow.types.find((t) => t.id === type)?.states.includes(state)) return "";
+  const order = type ? flow.types.find((t) => t.id === type)?.states ?? [] : flow.states.map((s) => s.id);
+  const at = order.indexOf(state);
+  const from = flow.edges.filter((e) => e.target === state && !e.back && (!type || e.types.includes(type))).map((e) => order.indexOf(e.source)).filter((i) => i >= 0 && i < at);
+  return from.length ? order[Math.max(...from)]! : state;
+}
+
+/** The states whose gate a box carries, in the board's order. */
+export const flowExits = (flow: BoardFlow, host: string, type: string) => flow.states.filter((s) => s.entry.length && flowHost(flow, s.id, type) === host);
+
 /** The verdicts a gate asks, for the card type chosen (`""`: every type, no way chosen, each gate that asks one carries it in full). With a type, a gate that asks
  *  again the verdict of an earlier one on its path says which (`same`, that state's label); one off the path asks none. */
 export function flowVerdicts(flow: BoardFlow, state: string, type: string): FlowVerdict[] {
@@ -24,7 +37,7 @@ export function flowVerdicts(flow: BoardFlow, state: string, type: string): Flow
   const options = (label: string) => asks(at ?? ({ entry: [] } as unknown as WorkflowState)).find((n) => n.label === label)?.options ?? [];
   if (!type) return asks(at ?? ({ entry: [] } as unknown as WorkflowState)).map((n) => ({ label: n.label, same: "", options: n.options }));
   const label = (id: string) => flow.states.find((s) => s.id === id)?.label ?? id;
-  return (flow.types.find((t) => t.id === type)?.verdicts ?? []).filter((v) => v.state === state).map((v) => ({ label: v.label, same: v.same_as ? label(v.same_as) : "", options: options(v.label) }));
+  return (flow.types.find((t) => t.id === type)?.verdicts ?? []).filter((v) => v.state === state).map((v) => ({ label: v.label, same: v.same_as ? label(flowHost(flow, v.same_as, type)) : "", options: options(v.label) }));
 }
 
 /** What a gate takes besides the Director's verdict: a piece per artifact (its form says its icon), one per type the Director may demand, the sub-cards, the tests. */
@@ -51,7 +64,7 @@ export function flowBand(flow: BoardFlow): FlowBand {
     else board.push({ agent, posts: [post] });
   }
   const states: FlowFace[] = [];
-  const gates = flow.states.filter((s) => asks(s).length).length;
+  const gates = flowLit(flow, DIRECTOR)!.size;
   if (gates) states.push({ agent: DIRECTOR, kind: "director", n: gates });
   for (const s of flow.states) {
     for (const p of flowWho(s)) {
@@ -63,11 +76,11 @@ export function flowBand(flow: BoardFlow): FlowBand {
   return { board, states, unplaced: flow.unplaced };
 }
 
-/** The states lit when `who` is: the ones it stands on, the Director's the gates that ask a verdict; null (nobody lit) lights all. */
-export function flowLit(flow: BoardFlow, who: string): Set<string> | null {
+/** The states lit when `who` is: the ones it stands on, the Director's the boxes where he gives a verdict (those that carry a gate asking one); null (nobody lit) lights all. */
+export function flowLit(flow: BoardFlow, who: string, type = ""): Set<string> | null {
   if (!who) return null;
-  const on = (s: WorkflowState) => (who === DIRECTOR ? asks(s).length > 0 : flowWho(s).some((p) => p.agent === who));
-  return new Set(flow.states.filter(on).map((s) => s.id));
+  if (who === DIRECTOR) return new Set(flow.states.filter((s) => flowVerdicts(flow, s.id, type).length).map((s) => flowHost(flow, s.id, type)).filter(Boolean));
+  return new Set(flow.states.filter((s) => flowWho(s).some((p) => p.agent === who)).map((s) => s.id));
 }
 
 /** Who an agent is on the drawing: its name and its image, from the workflow's one table of them; the Director's is the console's. */
@@ -89,9 +102,13 @@ const need = (p: FlowPiece, { t }: Pick<Tongue, "t">) =>
 /** What the Director hears of the gate of a state, without a click: its words for the verdict, for each piece and for each person. */
 export function flowAria(flow: BoardFlow, s: WorkflowState, type: string, director: Voice, { t }: Pick<Tongue, "t">): string {
   const pieces = flowPieces(s).map((p) => need(p, { t }));
-  const verdicts = flowVerdicts(flow, s.id, type).map((v) => (v.same ? t("board.flow.who.same", { state: v.same }) : t("board.flow.who.verdict", { verdict: v.label })));
-  const who = [...verdicts, ...flowWho(s).map((p) => (p.kind === "post" ? t("board.flow.who.post", { name: flowNamed(flow, p.agent, director, { t }) }) : t("board.flow.who.recruit", { name: flowNamed(flow, p.agent, director, { t }) })))];
-  return [s.label, ...(pieces.length || verdicts.length ? [t("board.flow.entryAria", { needs: [...verdicts.map((v) => v), ...pieces].join(", ") })] : []), ...(who.length ? [t("board.flow.whoAria", { who: who.join(", ") })] : [])].join(". ");
+  const say = (v: FlowVerdict) => (v.same ? t("board.flow.who.same", { state: v.same }) : t("board.flow.who.verdict", { verdict: v.label }));
+  const verdicts = flowVerdicts(flow, s.id, type).map(say);
+  const exits = flowExits(flow, s.id, type);
+  const gives = exits.flatMap((x) => flowVerdicts(flow, x.id, type)).map(say);
+  const leave = exits.filter((x) => x.id !== s.id).map((x) => t("board.flow.exitAria", { state: x.label, needs: [...flowVerdicts(flow, x.id, type).map(say), ...flowPieces(x).map((p) => need(p, { t }))].join(", ") }));
+  const who = [...gives, ...flowWho(s).map((p) => (p.kind === "post" ? t("board.flow.who.post", { name: flowNamed(flow, p.agent, director, { t }) }) : t("board.flow.who.recruit", { name: flowNamed(flow, p.agent, director, { t }) })))];
+  return [s.label, ...(pieces.length || verdicts.length ? [t("board.flow.entryAria", { needs: [...verdicts, ...pieces].join(", ") })] : []), ...leave, ...(who.length ? [t("board.flow.whoAria", { who: who.join(", ") })] : [])].join(". ");
 }
 
 export type FlowPresence = { level: "state" | "type" | "board"; agent: string; kind: "director" | "post" | "recruit" | "handler" | "steward"; types: string[]; verdicts: FlowVerdict[] };
@@ -99,7 +116,7 @@ export type FlowPresence = { level: "state" | "type" | "board"; agent: string; k
 /** Who steps in on a state, by the level they step in at: on the state itself (its Stage Steward, its recruits, then the Director where it asks a verdict), through its type (the handler of
  *  each type whose path crosses it, with those types), on the whole board (its Board Steward, the watch's if another). `type`: the card type chosen, for the Director's verdict. */
 export function flowPresence(flow: BoardFlow, s: WorkflowState, type: string): FlowPresence[] {
-  const verdicts = flowVerdicts(flow, s.id, type);
+  const verdicts = flowExits(flow, s.id, type).flatMap((x) => flowVerdicts(flow, x.id, type));
   const handlers = flow.types.filter((t) => t.handler && t.states.includes(s.id)).reduce((by, t) => by.set(t.handler, [...(by.get(t.handler) ?? []), t.id]), new Map<string, string[]>());
   return [
     ...flowWho(s).map((p) => ({ level: "state" as const, agent: p.agent, kind: p.kind, types: [], verdicts: [] })),

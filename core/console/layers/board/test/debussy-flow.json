@@ -1,0 +1,759 @@
+{
+ "states": [
+  {
+   "id": "framing",
+   "label": "Cadrage",
+   "stage": "frame",
+   "start": true,
+   "end": "",
+   "rank": 0,
+   "line": 39,
+   "anywhere": true,
+   "entry": [],
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "go",
+   "label": "En attente du Go",
+   "stage": "frame",
+   "start": false,
+   "end": "",
+   "rank": 1,
+   "line": 45,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "artifact",
+     "label": "Le cadrage",
+     "hand": "handler",
+     "demandable": [],
+     "form": "file",
+     "forms": [],
+     "id": "framing",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "plan",
+   "label": "Plan",
+   "stage": "build",
+   "start": false,
+   "end": "",
+   "rank": 2,
+   "line": 53,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "decision",
+     "label": "Verdict de cadrage",
+     "hand": "director",
+     "demandable": [],
+     "form": "",
+     "forms": [],
+     "id": "framing",
+     "ids": [],
+     "judges": [
+      "Le cadrage"
+     ],
+     "options": [
+      {
+       "label": "Go",
+       "green": true
+      },
+      {
+       "label": "Réviser le cadrage",
+       "green": false
+      },
+      {
+       "label": "Abandonner",
+       "green": false
+      }
+     ]
+    },
+    {
+     "kind": "demanded",
+     "label": "",
+     "hand": "handler",
+     "demandable": [
+      "Le prototype"
+     ],
+     "form": "",
+     "forms": [
+      "prototype"
+     ],
+     "id": "",
+     "ids": [
+      "prototype"
+     ],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "implement",
+   "label": "Implémentation",
+   "stage": "build",
+   "start": false,
+   "end": "",
+   "rank": 3,
+   "line": 60,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "decision",
+     "label": "Verdict de cadrage",
+     "hand": "director",
+     "demandable": [],
+     "form": "",
+     "forms": [],
+     "id": "framing",
+     "ids": [],
+     "judges": [
+      "Le cadrage"
+     ],
+     "options": [
+      {
+       "label": "Go",
+       "green": true
+      },
+      {
+       "label": "Réviser le cadrage",
+       "green": false
+      },
+      {
+       "label": "Abandonner",
+       "green": false
+      }
+     ]
+    },
+    {
+     "kind": "artifact",
+     "label": "Le plan de construction",
+     "hand": "handler",
+     "demandable": [],
+     "form": "file",
+     "forms": [],
+     "id": "build-plan",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work",
+    "quick"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "review",
+   "label": "Revue",
+   "stage": "build",
+   "start": false,
+   "end": "",
+   "rank": 4,
+   "line": 66,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "artifact",
+     "label": "La PR",
+     "hand": "handler",
+     "demandable": [],
+     "form": "link",
+     "forms": [],
+     "id": "pr",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "proof",
+   "label": "Preuve",
+   "stage": "build",
+   "start": false,
+   "end": "",
+   "rank": 5,
+   "line": 72,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "artifact",
+     "label": "La revue",
+     "hand": "handler",
+     "demandable": [],
+     "form": "file",
+     "forms": [],
+     "id": "review",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "validation",
+   "label": "À valider",
+   "stage": "ship",
+   "start": false,
+   "end": "",
+   "rank": 6,
+   "line": 78,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "demanded",
+     "label": "",
+     "hand": "handler",
+     "demandable": [
+      "Avant / Après"
+     ],
+     "form": "",
+     "forms": [
+      "captures"
+     ],
+     "id": "",
+     "ids": [
+      "demo"
+     ],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work",
+    "quick"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "landing",
+   "label": "Atterrissage",
+   "stage": "ship",
+   "start": false,
+   "end": "",
+   "rank": 7,
+   "line": 84,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "decision",
+     "label": "Validation",
+     "hand": "director",
+     "demandable": [],
+     "form": "",
+     "forms": [],
+     "id": "validation",
+     "ids": [],
+     "judges": [
+      "Avant / Après"
+     ],
+     "options": [
+      {
+       "label": "Validé",
+       "green": true
+      },
+      {
+       "label": "Corriger",
+       "green": false
+      }
+     ]
+    },
+    {
+     "kind": "artifact",
+     "label": "La PR",
+     "hand": "handler",
+     "demandable": [],
+     "form": "link",
+     "forms": [],
+     "id": "pr",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work",
+    "quick"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "delivered",
+   "label": "Livrée",
+   "stage": "ship",
+   "start": false,
+   "end": "success",
+   "rank": 8,
+   "line": 100,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "children",
+     "label": "",
+     "hand": "children",
+     "demandable": [],
+     "form": "",
+     "forms": [],
+     "id": "",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "published",
+   "label": "Publiée",
+   "stage": "ship",
+   "start": false,
+   "end": "success",
+   "rank": 9,
+   "line": 109,
+   "anywhere": false,
+   "entry": [
+    {
+     "kind": "artifact",
+     "label": "La version",
+     "hand": "handler",
+     "demandable": [],
+     "form": "link",
+     "forms": [],
+     "id": "release",
+     "ids": [],
+     "judges": [],
+     "options": []
+    }
+   ],
+   "types": [
+    "work",
+    "quick"
+   ],
+   "steward": "",
+   "recruits": []
+  },
+  {
+   "id": "closed",
+   "label": "Fermée",
+   "stage": "ship",
+   "start": false,
+   "end": "failure",
+   "rank": 8,
+   "line": 124,
+   "anywhere": false,
+   "entry": [],
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "steward": "",
+   "recruits": []
+  }
+ ],
+ "edges": [
+  {
+   "source": "framing",
+   "target": "go",
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "back": false
+  },
+  {
+   "source": "framing",
+   "target": "plan",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "go",
+   "target": "plan",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "plan",
+   "target": "implement",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "review",
+   "target": "implement",
+   "types": [
+    "work"
+   ],
+   "back": true
+  },
+  {
+   "source": "validation",
+   "target": "implement",
+   "types": [
+    "work"
+   ],
+   "back": true
+  },
+  {
+   "source": "go",
+   "target": "implement",
+   "types": [
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "implement",
+   "target": "review",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "review",
+   "target": "proof",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "proof",
+   "target": "validation",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "implement",
+   "target": "validation",
+   "types": [
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "validation",
+   "target": "landing",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "landing",
+   "target": "delivered",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "framing",
+   "target": "delivered",
+   "types": [
+    "large"
+   ],
+   "back": false
+  },
+  {
+   "source": "go",
+   "target": "delivered",
+   "types": [
+    "large"
+   ],
+   "back": false
+  },
+  {
+   "source": "delivered",
+   "target": "published",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "framing",
+   "target": "closed",
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "back": false
+  },
+  {
+   "source": "go",
+   "target": "closed",
+   "types": [
+    "work",
+    "quick",
+    "large"
+   ],
+   "back": false
+  },
+  {
+   "source": "plan",
+   "target": "closed",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "implement",
+   "target": "closed",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "review",
+   "target": "closed",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "proof",
+   "target": "closed",
+   "types": [
+    "work"
+   ],
+   "back": false
+  },
+  {
+   "source": "validation",
+   "target": "closed",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "landing",
+   "target": "closed",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  }
+ ],
+ "stages": [
+  {
+   "id": "frame",
+   "label": "Cadrage",
+   "states": [
+    "framing",
+    "go"
+   ]
+  },
+  {
+   "id": "build",
+   "label": "Construction",
+   "states": [
+    "plan",
+    "implement",
+    "review",
+    "proof"
+   ]
+  },
+  {
+   "id": "ship",
+   "label": "Livraison",
+   "states": [
+    "validation",
+    "landing",
+    "delivered",
+    "published",
+    "closed"
+   ]
+  }
+ ],
+ "stage_edges": [
+  {
+   "source": "frame",
+   "target": "build",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "ship",
+   "target": "build",
+   "types": [
+    "work"
+   ],
+   "back": true
+  },
+  {
+   "source": "build",
+   "target": "ship",
+   "types": [
+    "work",
+    "quick"
+   ],
+   "back": false
+  },
+  {
+   "source": "frame",
+   "target": "ship",
+   "types": [
+    "large",
+    "work",
+    "quick"
+   ],
+   "back": false
+  }
+ ],
+ "flat": false,
+ "types": [
+  {
+   "id": "work",
+   "label": "work",
+   "states": [
+    "framing",
+    "go",
+    "plan",
+    "implement",
+    "review",
+    "proof",
+    "validation",
+    "landing",
+    "delivered",
+    "published",
+    "closed"
+   ],
+   "verdicts": [
+    {
+     "state": "plan",
+     "decision": "framing",
+     "label": "Verdict de cadrage",
+     "same_as": ""
+    },
+    {
+     "state": "implement",
+     "decision": "framing",
+     "label": "Verdict de cadrage",
+     "same_as": "plan"
+    },
+    {
+     "state": "landing",
+     "decision": "validation",
+     "label": "Validation",
+     "same_as": ""
+    }
+   ],
+   "handler": "e3vfdd"
+  },
+  {
+   "id": "quick",
+   "label": "quick",
+   "states": [
+    "framing",
+    "go",
+    "implement",
+    "validation",
+    "landing",
+    "delivered",
+    "published",
+    "closed"
+   ],
+   "verdicts": [
+    {
+     "state": "implement",
+     "decision": "framing",
+     "label": "Verdict de cadrage",
+     "same_as": ""
+    },
+    {
+     "state": "landing",
+     "decision": "validation",
+     "label": "Validation",
+     "same_as": ""
+    }
+   ],
+   "handler": "e3vfdd"
+  },
+  {
+   "id": "large",
+   "label": "large",
+   "states": [
+    "framing",
+    "go",
+    "delivered",
+    "closed"
+   ],
+   "verdicts": [],
+   "handler": "e3vfdd"
+  }
+ ],
+ "steward": "",
+ "watch": null,
+ "unplaced": [],
+ "agents": []
+}
