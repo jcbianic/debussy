@@ -396,6 +396,10 @@ test("the console's assets travel compressed as the browser accepts, and are kep
   }
 });
 
+test("at the hub, a page and the relay of /api travel as they were written: the loopback gains nothing by compressing them", EACH, async () => {
+  for (const path of ["/login", "/api/director"]) assert.equal((await rawHeaders(path, { "accept-encoding": "gzip, deflate, br" }))["content-encoding"], undefined, path);
+});
+
 test("the console's faces cover what French and English write, and no other script", EACH, async () => {
   const html = await (await fetch(`${BASE}/`)).text();
   const css = await (await fetch(`${BASE}${html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1]}`)).text();
