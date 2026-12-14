@@ -1,6 +1,6 @@
   <div class="dochead">
     <h1 data-t="doc_agents">Your agents</h1>
-    <p class="dochead__lede" data-t="ag_lede">An agent is a file in your instance. What it holds, the posts it takes, where it comes from, what it keeps between two pieces of work.</p>
+    <p class="dochead__lede" data-t="ag_lede">An agent is a file in your instance. Debussy starts your code agent from it for each piece of work, and it remembers nothing in between.</p>
   </div>
 
   <div class="doc">
@@ -21,43 +21,42 @@
 
     <div class="doc__body">
       <div class="intro">
-        <p data-t="ag_intro1">The thread of this page: your <b>instance</b>, the git repository that holds your boards and agents as files, serves an API, its <b>Product</b>. On the board <i>API</i>, the card <i>Paginate /events</i> needs an agent. You are the <b>Director</b>.</p>
+        <p data-t="ag_intro1">In this page, your <b>instance</b>, the git repository of your boards and agents, serves an API, its <b>Product</b>. On its board <i>API</i>, where cards, pieces of work, move step by step, the card <i>Paginate /events</i> needs an agent. You are the <b>Director</b>, who decides.</p>
       </div>
 
       <section class="concept" id="file" aria-labelledby="file-h">
         <h2 id="file-h" data-t="ag_h1">An agent is a file</h2>
-        <p class="concept__def" data-t="ag_f1">Each agent is one file, <code>agents/&lt;id&gt;.toml</code>, in your instance. Debussy gives it its id. It is not a running process. When the agent works, Debussy starts your code agent’s CLI with the file’s settings: that run is a <b>session</b>.</p>
+        <p class="concept__def" data-t="ag_f1">Each agent is one file, <code>agents/&lt;id&gt;.toml</code>. Each time it works, Debussy starts your code agent’s CLI with its settings, a run called a <b>session</b>.</p>
         <div class="file">
-          <div class="file__bar"><b translate="no">agents/k7m2qx.toml</b><span data-t="ag_f_where">the handler of the board API</span></div>
+          <div class="file__bar"><b translate="no">agents/k7m2qx.toml</b><span data-t="ag_f_where">handler of the type change, board API</span></div>
 <pre tabindex="0" translate="no"><span class="k">instructions</span> = <span class="s">'''</span>
-<span class="s" data-t="ag_f_i">You move the API board’s cards. Read the card first: debussy card show --id N.</span>
+<span class="s" data-t="ag_f_i">Move the card forward. Start with debussy card show --id N.</span>
 <span class="c">…</span>
 <span class="s">'''</span>
 skills = [<span class="s">"tdd"</span>]
 <span class="h">allowed_tools = ["Bash", "Read", "Edit", "Write"]</span>
-disallowed_tools = [<span class="s">"WebFetch"</span>]
 model = <span class="s">"opus"</span>
 effort = <span class="s">"high"</span>
-mcp = []
 hooks = [<span class="s">"lint"</span>]
 owns = [<span class="s">"repo:docs/api/"</span>]
 template = <span class="s">"card-handler"</span></pre>
         </div>
         <p class="ex" data-t="ex_illus">Illustrative example, drawn for this page.</p>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_f2"><code>instructions</code> are added to the code agent’s own. <code>skills</code> are the only skills its sessions get.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_f3"><code>allowed_tools</code> are the only tools its sessions have, and <code>disallowed_tools</code> the ones they never have. Leave <code>allowed_tools</code> out and it has every tool.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_f4"><code>model</code> and <code>effort</code> (low to max) choose how it thinks. <code>mcp</code> names its connectors from <code>mcp.toml</code>: left out, the account’s; <code>[]</code>, none. <code>hooks</code> names hooks from <code>hooks.toml</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_f2"><code>instructions</code> are added to the code agent’s own. <code>skills</code> are its sessions’ only skills.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_f3"><code>allowed_tools</code> are the only tools its sessions have (every tool, left out), <code>disallowed_tools</code> those they never have.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_f4"><code>model</code> picks the model, <code>effort</code> (low, medium, high, xhigh or max) how hard it reasons. <code>mcp</code> names its MCP servers from <code>mcp.toml</code>. Left out, it has the account’s, and <code>[]</code> gives none. <code>hooks</code> names commands from <code>hooks.toml</code> that run before or after a tool.</span></li>
         </ul>
-        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="ag_f5">Sessions run as your user, with the code agent’s permission prompts off by default (<code>bypassPermissions</code>): the file’s tool lists are their limit.</span></p>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="ag_f5">Sessions run as your user with the permission prompts off (<code>bypassPermissions</code>, the default of <code>DEBUSSY_PERMISSION_MODE</code>). The tool lists choose a session’s tools. With Bash it runs any command your user can, even under a pattern such as <code>Bash(debussy *)</code>.</span></p>
+        <p class="note" data-t="ag_f6">A board may name a template, <code>card-handler</code>, before you pull it. Its post then runs a generic agent: no file, no instructions, every tool.</p>
       </section>
 
       <section class="concept" id="posts" aria-labelledby="posts-h">
         <h2 id="posts-h" data-t="ag_h2">The posts it holds</h2>
-        <p class="body" data-t="ag_p1">An agent gets work from a post, from another agent that delegates to it, or from you when you talk to it. A post is a position, held by one agent, with a brief: the work it is told at the start. The board’s file gives the post; the agent’s file names none.</p>
+        <p class="body" data-t="ag_p1">An agent gets work from a post, from an agent that delegates to it, or from you. A post is a position held by one agent, with a brief, the work it is given at the start. Posts are written in the boards’ files and <code>debussy.toml</code>, never in the agent’s.</p>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_p2">The <b>handler</b> of a card type moves each card of that type: it delegates the work, deposits what the card needs, asks for your decisions.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_p3">A <b>steward</b> watches over a scope and moves no card: a board, whose file it writes and keeps; a state, told of each card that enters; a board’s watch, told of a card that went silent; the instance, named in <code>debussy.toml</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_p2">The <b>handler</b> of a card type moves each card of that type. It delegates the work, deposits its results on the card, and asks for your decisions, such as <i>Paginate /events: cursor or offset?</i></span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ag_p3">A <b>steward</b> watches over a scope and moves no card. It keeps a board’s file, or is told of each card entering a state, or of a card that stopped with no word.</span></li>
         </ul>
         <div class="file">
           <div class="file__bar"><b translate="no">boards/&lt;id&gt;.toml</b><span data-t="ag_p_where">extract · the board API</span></div>
@@ -67,63 +66,62 @@ steward = { agents = <span class="s">"q3v8nd"</span>, brief = <span class="s">""
 
 <span class="k">[[types]]</span>
 id = <span class="s">"change"</span>
-<span class="h">handler = { agents = "k7m2qx", brief = """…""" }</span></pre>
+<span class="h">handler = { agents = "k7m2qx", brief = """</span><span class="h" data-t="ag_p_b">Cards of the board API.</span><span class="h">""" }</span></pre>
         </div>
       </section>
 
       <section class="concept" id="templates" aria-labelledby="templates-h">
         <h2 id="templates-h" data-t="ag_h3">Where agents come from</h2>
-        <p class="body" data-t="ag_s1">You usually pull a template: Debussy copies it into <code>agents/</code> under a new id and records the template’s word in <code>template</code>. From then on the file is yours: a later change to the template does not touch it, and <code>diff</code> shows the gap.</p>
+        <p class="body" data-t="ag_s1">Pull a template. Debussy copies it into <code>agents/</code> under a new id, with <code>template = "card-handler"</code>, and leaves it uncommitted. The file is then yours, and later template changes do not touch it, and <code>diff</code> shows the gap. A second pull of <code>card-handler</code> is refused, and <code>debussy agent create --name</code> makes an empty agent.</p>
         <div class="cmd">
-          <pre translate="no" tabindex="0" id="ag-pull"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance agents list</code>
-<span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance agents pull --template card-handler</code>
+          <pre translate="no" tabindex="0" id="ag-pull"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance agents pull --template card-handler</code>
 <span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance agents diff --template card-handler</code></pre>
           <button class="cmd__copy" type="button" data-copy="ag-pull"><span data-t="copy">Copy</span></button>
         </div>
-        <p class="body" data-t="ag_s2"><code>debussy init</code> plugs Debussy’s default library, a repository of templates, and pulls your instance’s steward from it once you say yes. A pull from a library (<code>--source</code>) first shows the file whole, its tools and model, and asks you to confirm. In the console: <b>Library</b>, then <b>Agents</b>, then <b>Pull</b>.</p>
-        <p class="note" data-t="ag_s3">The templates Debussy carries are written in French. Rewrite yours in your language if you like.</p>
-        <p class="body" data-t="ag_s4">Who plays the agent, a name, a face and a personality, is a separate file, a <b>persona</b> in <code>personas/</code>. A line of <code>cast.toml</code> says which persona plays which agent: <code>debussy agent edit --persona</code> changes it.</p>
+        <p class="body" data-t="ag_s2"><code>debussy init</code> plugs Debussy’s default library, a git repository of templates, skills and personas, and pulls your instance’s steward from it (<code>--no-library</code> skips it). <code>debussy library source add</code> plugs another. A pull from it (<code>--source</code>) shows the whole file, asks you to confirm, and writes no <code>template</code> line, which <code>diff</code> needs.</p>
+        <p class="note" data-t="ag_s3">Debussy’s templates and its own messages to sessions are in French. Your agents’ files can be in your language.</p>
+        <p class="body" data-t="ag_s4">An agent’s name, face and personality come from a <b>persona</b> in <code>personas/</code>, which <code>cast.toml</code> assigns (<code>debussy agent edit --persona</code>). The persona is read at each launch, so a change reaches a card under way.</p>
       </section>
 
       <section class="concept" id="change" aria-labelledby="change-h">
         <h2 id="change-h" data-t="ag_h4">Change an agent</h2>
-        <p class="body" data-t="ag_c1">Edit the file, or open the agent’s page in the console and choose <b>Edit the instructions</b>. After a hand edit, make Debussy read the files again:</p>
+        <p class="body" data-t="ag_c1">Edit the file, or choose <b>Edit the instructions</b> on the agent’s page. The next assignment reads the file on disk. To check each agent file now:</p>
         <div class="cmd">
           <pre translate="no" tabindex="0" id="ag-reload"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy instance reload</code></pre>
           <button class="cmd__copy" type="button" data-copy="ag-reload"><span data-t="copy">Copy</span></button>
         </div>
-        <p class="body" data-t="ag_c2">The next assignment takes the new file: an assignment is an agent given one thing to carry, such as a card, and the console calls it a <b>mission</b>. One already under way keeps the version it started with, so the card <i>Paginate /events</i> finishes with the agent it began with.</p>
-        <p class="note" data-t="ag_c3">A new version is counted when the instructions, skills or tools change. Model, effort and persona make none.</p>
+        <p class="body" data-t="ag_c2">An assignment, a <b>mission</b> in the console, is an agent given one thing to carry, such as a card. One under way keeps its version: <i>Paginate /events</i> ends with the instructions and tools it began with.</p>
+        <p class="note" data-t="ag_c3">A new version counts when its instructions, brief, skills, tools, <code>mcp</code> or <code>hooks</code> change, never for model, effort or persona.</p>
       </section>
 
       <section class="concept" id="memory" aria-labelledby="memory-h">
         <h2 id="memory-h" data-t="a_mem_h">What it remembers</h2>
         <p class="body" data-t="a_mem1">Nothing, from one assignment to the next.</p>
-        <p class="body" data-t="ag_m1">What lasts is written down: the card, its own file, the documents it keeps. If its file says <code>owns</code>, it keeps those paths, in the Product’s repository or the instance, and each session is told so. Other agents are told to ask it for a change. That is a rule told to the sessions, not a lock.</p>
+        <p class="body" data-t="ag_m1">What lasts is written down: the card, the agent’s file, the documents it keeps, whose paths <code>owns</code> lists. Each session is told so, and other agents are told to ask it for a change. A rule, not a lock.</p>
       </section>
 
       <section class="concept" id="learn" aria-labelledby="learn-h">
         <h2 id="learn-h" data-t="ag_h6">Ask it to learn</h2>
-        <p class="body" data-t="ag_l1">An agent learns only when you ask: <b>Learn from its missions</b> on its page, or:</p>
+        <p class="body" data-t="ag_l1">An agent learns only when you ask. Once <i>Paginate /events</i> is done, choose <b>Learn from its missions</b> on its page, or:</p>
         <div class="cmd">
-          <pre translate="no" tabindex="0" id="ag-learn"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent learn --name k7m2qx --among last --last 5</code></pre>
+          <pre translate="no" tabindex="0" id="ag-learn"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent learn --id k7m2qx --among last --last 5</code></pre>
           <button class="cmd__copy" type="button" data-copy="ag-learn"><span data-t="copy">Copy</span></button>
         </div>
-        <p class="body" data-t="ag_l2">This opens a card on the instance’s own board, the one whose file says <code>self = true</code>, and is refused without one. Its brief lists the missions you chose, those of its current version, the last few, or all, with what each cost. One learning card per agent can be open at a time. A session cannot open one.</p>
-        <p class="body" data-t="ag_l3">The handler of that board’s card type works it. The convention Debussy’s design records (ADR 0042) and its example board follow: the handler proposes a diff of <code>agents/&lt;id&gt;.toml</code> at the framing, then opens a pull request that you merge or not. Debussy itself opens no pull request: the handler does, if its instructions say so.</p>
+        <p class="body" data-t="ag_l2">The request opens a card on the self board, the board of the instance itself, whose file says <code>self = true</code>. Without one it is refused, and <code>debussy init</code> makes none. Its brief lists your chosen missions and their costs. One learning card per agent at a time.</p>
+        <p class="body" data-t="ag_l3">On Debussy’s example self board, its handler proposes a diff of <code>agents/&lt;id&gt;.toml</code> at a decision you answer, then a pull request you merge or not. Debussy opens none itself.</p>
         <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="ag_l4">A learning card runs agents: it spends your quota.</span></p>
       </section>
 
       <section class="concept" id="costs" aria-labelledby="costs-h">
         <h2 id="costs-h" data-t="ag_h7">Missions and costs</h2>
-        <p class="body" data-t="ag_k1">An agent’s page in the console, under <b>Agents</b>, shows its <b>Missions</b>, its <b>Versions</b>, its <b>Documents</b>, its <b>Costs</b>. Missions of one version are costed together.</p>
+        <p class="body" data-t="ag_k1">The agent’s page, under <b>Agents</b>, shows its <b>Missions</b>, <b>Versions</b>, <b>Documents</b> and <b>Costs</b>. Missions are costed by version, so <i>Paginate /events</i> counts for the version it was born of.</p>
         <div class="cmd">
-          <pre translate="no" tabindex="0" id="ag-costs"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent show --name k7m2qx</code>
-<span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent costs --name k7m2qx --version 2</code></pre>
+          <pre translate="no" tabindex="0" id="ag-costs"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent show --id k7m2qx</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>debussy agent costs --id k7m2qx --version 2</code></pre>
           <button class="cmd__copy" type="button" data-copy="ag-costs"><span data-t="copy">Copy</span></button>
         </div>
         <span class="sr-only" role="status" id="copy-status"></span>
-        <p class="note" data-t="ag_k2">Every session spends your code agent’s quota.</p>
+        <p class="note" data-t="ag_k2">Every session runs on the account the instance’s code agent is logged into (<code>debussy account show</code>) and spends its quota.</p>
       </section>
 
       {{PAGER}}

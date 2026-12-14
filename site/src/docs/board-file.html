@@ -1,6 +1,6 @@
   <div class="dochead">
     <h1 data-t="doc_board_file">Your board’s file</h1>
-    <p class="dochead__lede" data-t="bf_lede">A board is a TOML file in your instance’s repository. This page builds one, then adds a decision point to it.</p>
+    <p class="dochead__lede" data-t="bf_lede">A board is a TOML file of your instance. This page builds one with one decision, then adds your review of the pull request.</p>
   </div>
 
   <div class="doc">
@@ -12,8 +12,7 @@
           <li><a href="#smallest"><span>2</span><span data-t="bf_t2">The smallest useful board</span></a></li>
           <li><a href="#review"><span>3</span><span data-t="bf_t3">Add a review</span></a></li>
           <li><a href="#routines"><span>4</span><span data-t="bf_t4">Routines</span></a></li>
-          <li><a href="#columns"><span>5</span><span data-t="bf_t5">Columns</span></a></li>
-          <li><a href="#change"><span>6</span><span data-t="bf_t6">How a change takes effect</span></a></li>
+          <li><a href="#change"><span>5</span><span data-t="bf_t6">How a change takes effect</span></a></li>
         </ol>
       </div>
     </nav>
@@ -21,18 +20,18 @@
     <div class="doc__body">
       <section class="concept" id="where" aria-labelledby="where-h">
         <h2 id="where-h" data-t="bf_t1">Where it lives</h2>
-        <p class="body" data-t="bf_w1">Your <a href="../concepts/index.html#board">board</a> is where your cards move. Its file says which states a card goes through, one step of the work each, and what it needs to enter each. It lives in your instance’s repository, apart from your Product’s code, at <code>boards/&lt;id&gt;.toml</code>.</p>
-        <p class="body" data-t="bf_w2">Debussy emits the id when you create the board, such as <code>k7m2qx</code>. A file named by a word, <code>boards/api.toml</code>, is left aside.</p>
+        <p class="body" data-t="bf_w1">Your <a href="../concepts/index.html#board">board</a> is where your cards move. Its file lists the states a card goes through and what it needs to enter each. It lives in your <b>instance</b>, the folder <code>debussy init</code> made apart from your project’s code, at <code>boards/&lt;id&gt;.toml</code>.</p>
+        <p class="body" data-t="bf_w2">Debussy picks the id, such as <code>k7m2qx</code>, when you create the board. <code>debussy board list</code> shows it.</p>
         <div class="cmd">
-          <pre translate="no" tabindex="0" id="bf-create"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board create --name "API" --brief "Changes to our API, from framing to merged pull request."</code></pre>
+          <pre translate="no" tabindex="0" id="bf-create"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board create --name "API" --brief "Changes to our API."</code></pre>
           <button class="cmd__copy" type="button" data-copy="bf-create"><span data-t="copy">Copy</span></button>
         </div>
-        <p class="body" data-t="bf_w3">The board’s <b>steward</b>, the agent that watches over the board, writes the first version from your brief, which spends your quota. After that, you edit the file by hand or ask the steward.</p>
+        <p class="body" data-t="bf_w3">Its <b>steward</b>, the agent that watches over the board, writes the first version from your brief, on your code agent’s quota. Then edit it yourself or ask the steward.</p>
       </section>
 
       <section class="concept" id="smallest" aria-labelledby="smallest-h">
         <h2 id="smallest-h" data-t="bf_t2">The smallest useful board</h2>
-        <p class="body" data-t="bf_s1">Four states, one card type, one decision: “Paginate /events” stops once, for your verdict on its framing.</p>
+        <p class="body" data-t="bf_s1">Four states, one card type, one decision. Each card stops once, for your verdict on its brief.</p>
         <div class="file">
           <div class="file__bar"><b translate="no">boards/k7m2qx.toml</b><span data-t="bf_s_where">the API board, whole</span></div>
 <pre tabindex="0" translate="no"><span class="k">[board]</span>
@@ -43,7 +42,7 @@ id = <span class="s">"framing"</span>
 
 <span class="k">[[states]]</span>
 id = <span class="s">"build"</span>
-<span class="h">when = { decision = "framing" }</span>
+<span class="h">when = { decision = "verdict" }</span>
 
 <span class="k">[[states]]</span>
 id = <span class="s">"landing"</span>
@@ -60,70 +59,70 @@ id = <span class="s">"change"</span>
 handler = <span class="s">"card-handler"</span>
 
 <span class="k">[[types.artifacts]]</span>
-id = <span class="s">"framing"</span>
+id = <span class="s">"brief"</span>
 
 <span class="k">[[types.artifacts]]</span>
 id = <span class="s">"pr"</span>
 form = <span class="s">"link"</span>
 
 <span class="k">[[types.decisions]]</span>
-id = <span class="s">"framing"</span>
-on = [<span class="s">"framing"</span>]
+id = <span class="s">"verdict"</span>
+on = [<span class="s">"brief"</span>]
 options = [
   { id = <span class="s">"go"</span>, label = <span class="s">"Go"</span>, <span class="h">green = true</span> },
   { id = <span class="s">"revise"</span>, label = <span class="s" data-t="bf_s_revise">"Revise"</span>, note = true },
 ]</pre>
         </div>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s2"><code>[[states]]</code> come in order. A card is born in the first. <code>end</code> marks a state where a card has finished.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s3"><code>from</code> lists the states a card may come from. Without it, any state, which is how a reworked card returns to <code>build</code>.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s4"><code>when</code> is what must hold to enter. In a list, every condition must hold, and a refused move says what is missing.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s5"><code>[[types]]</code> declares a card type. Its <code>handler</code> is the agent that moves each card of the type forward, declared by your instance in <code>agents/card-handler.toml</code>.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s6"><code>[[types.artifacts]]</code> are what a card carries: a file without <code>form</code>, the other forms in <a href="../concepts/index.html#artifact">Concepts</a>.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s7"><code>[[types.decisions]]</code> are yours alone: Debussy refuses one from an agent’s session. A <code>green</code> option opens the condition. A <code>note</code> option moves nothing: the handler reads your note and brings the card back.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s2"><code>[[states]]</code> come in order; a card is born in the first. <code>end</code> marks a finished state, <code>"success"</code> or <code>"failure"</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s3"><code>from</code> lists the states a card may come from, any if absent. So a reworked card can return to <code>build</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s4"><code>when</code> says what a card needs to enter, all of it in a list. A refused move says what is missing.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s5"><code>handler</code> is the agent that does each card’s work. Declare it in your instance with <code>debussy instance agents pull --template card-handler</code>, or the check refuses the board.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s6"><code>[[types.artifacts]]</code> are what the handler deposits for you to read, a file by default or a link with <code>form = "link"</code> (other forms in <a href="../concepts/index.html#artifact">Concepts</a>).</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_s7"><code>[[types.decisions]]</code> are yours alone, and Debussy refuses one from an agent. A <code>green</code> option lets the card into the state whose <code>when</code> names the decision. Other options move nothing. With <code>note</code>, you add a note, and the handler deposits again or moves the card back.</span></li>
         </ul>
         <h3 data-t="bf_forms_h">The forms of <code>when</code></h3>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f1"><code>{ artifact = "pr" }</code>: an artifact of that type was deposited on the card.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f2"><code>{ decision = "framing" }</code>: your last answer is a green option, given after the last deposit of what it judges. This is a <b>decision point</b>: the card waits for you in the state before.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f3"><code>{ demanded = true }</code>: what you asked to see first, among the state’s <code>demandable</code>, was deposited.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f4"><code>{ children = "ended" }</code>: every sub-card of the card has reached an end state.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f5"><code>{ tested = true }</code>: <code>debussy test</code> passed on the card’s code since it entered its current state.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f1"><code>{ artifact = "pr" }</code>: an artifact of that type was deposited.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f2"><code>{ decision = "verdict" }</code>: your last answer is green and came after the last deposit it judges. The card waits for you in the state before: a <b>decision point</b>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f4"><code>{ children = "ended" }</code>: every sub-card has reached an end state.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_f5"><code>{ tested = true }</code>: every <code>[[test]]</code> step of the board passed on the card’s code since it entered its state.</span></li>
         </ul>
       </section>
 
       <section class="concept" id="review" aria-labelledby="review-h">
         <h2 id="review-h" data-t="bf_t3">Add a review</h2>
-        <p class="body" data-t="bf_r1">You want to read the pull request before it lands. Three edits.</p>
+        <p class="body" data-t="bf_r1">To read the pull request before it is merged, make three edits.</p>
         <div class="file">
           <div class="file__bar"><b translate="no">boards/k7m2qx.toml</b><span data-t="bf_r_where">the three edits</span></div>
-<pre tabindex="0" translate="no"><span class="c" data-t="bf_r_c1"># 1. The decision, in the type "change"</span>
+<pre tabindex="0" translate="no"><span class="c" data-t="bf_r_c1"># 1. Under [[types]] "change", after the decision "verdict"</span>
 <span class="k">[[types.decisions]]</span>
-id = <span class="s">"review"</span>
+id = <span class="s">"approval"</span>
 on = [<span class="s">"pr"</span>]
 options = [
-  { id = <span class="s">"merge"</span>, label = <span class="s" data-t="bf_r_merge">"Merge"</span>, green = true },
+  { id = <span class="s">"approve"</span>, label = <span class="s" data-t="bf_r_merge">"Approve"</span>, green = true },
   { id = <span class="s">"rework"</span>, label = <span class="s" data-t="bf_r_rework">"Rework"</span>, note = true },
 ]
 
-<span class="c" data-t="bf_r_c2"># 2. A state before landing, entered with the pull request</span>
+<span class="c" data-t="bf_r_c2"># 2. A new state, between build and landing</span>
 <span class="k">[[states]]</span>
 id = <span class="s">"review"</span>
 from = [<span class="s">"build"</span>]
 when = { artifact = <span class="s">"pr"</span> }
 
-<span class="c" data-t="bf_r_c3"># 3. Landing now waits for your verdict</span>
+<span class="c" data-t="bf_r_c3"># 3. The existing landing, changed: it waits for your verdict</span>
 <span class="k">[[states]]</span>
 id = <span class="s">"landing"</span>
 <span class="h">from = ["review"]</span>
-<span class="h">when = { decision = "review" }</span></pre>
+<span class="h">when = { decision = "approval" }</span></pre>
         </div>
-        <p class="note" data-t="bf_r2">Put <code>review</code> before <code>landing</code>: the file’s order is the states’ order. A new pull request deposited after your <i>Merge</i> leaves the verdict no longer fresh, and the card waits for another.</p>
+        <p class="note" data-t="bf_r2">A label is only a name: <i>Approve</i> merges nothing, it lets the card into <code>landing</code>. A new pull request deposited after it voids your verdict, and you judge again.</p>
+        <p class="body" data-t="bf_r3">Cards already on the board stay put: conditions apply on entry. A card whose state you remove becomes a <b>stray</b>: an agent is told and puts it back on its path.</p>
       </section>
 
       <section class="concept" id="routines" aria-labelledby="routines-h">
         <h2 id="routines-h" data-t="bf_t4">Routines</h2>
-        <p class="body" data-t="bf_o1">A <b>routine</b> is a card the board opens by itself, <code>every</code> 1 minute to 7 days. A board has none unless its file declares one.</p>
+        <p class="body" data-t="bf_o1">A <b>routine</b> opens a card by itself, at the interval <code>every</code> sets, from <code>1m</code> to <code>7d</code>.</p>
         <div class="file">
           <div class="file__bar"><b translate="no">boards/k7m2qx.toml</b><span data-t="bf_o_where">extract</span></div>
 <pre tabindex="0" translate="no"><span class="k">[[routines]]</span>
@@ -135,47 +134,37 @@ quota = <span class="s">"ok"</span>
 places = 1</pre>
         </div>
         <ul class="facts">
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o3">Its conditions must all hold. <code>quota = "ok"</code>: each window of your account’s quota is under 75 % used, <code>"warn"</code>: under 90 %. <code>places</code>: free places left in the board’s capacity.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o4">Never two cards in flight, and nothing caught up: after a night switched off, one card, not sixteen.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o3"><code>quota = "ok"</code> asks that no window of your code agent’s quota (five hours, seven days…) is 75 % used or flagged by its CLI. <code>"warn"</code> allows up to 90 %. An unknown quota passes.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o5"><code>places = 1</code> asks for a free place among the cards the board lets work at once. A board with no limit always has one.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="bf_o4">A routine waits until its last card ends, and never catches up. Set to <code>30m</code> and switched off overnight, it opens one card, not sixteen.</span></li>
         </ul>
-        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="bf_o6">A routine’s card runs its handler while you are away, on your quota. <code>debussy board routine off</code> switches one off on this machine.</span></p>
-      </section>
-
-      <section class="concept" id="columns" aria-labelledby="columns-h">
-        <h2 id="columns-h" data-t="bf_t5">Columns</h2>
-        <p class="body" data-t="bf_c1">Without <code>[[columns]]</code>, a column per state. With them, every state sits in exactly one.</p>
-        <div class="file">
-          <div class="file__bar"><b translate="no">boards/k7m2qx.toml</b><span data-t="bf_o_where">extract</span></div>
-<pre tabindex="0" translate="no"><span class="k">[[columns]]</span>
-id = <span class="s">"work"</span>
-states = [<span class="s">"framing"</span>, <span class="s">"build"</span>, <span class="s">"review"</span>]
-<span class="c" data-t="bf_c_c">#  … a second column for landing and delivered</span></pre>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="bf_o6">Its card runs the handler while you are away, on your quota, and waits for you at <code>verdict</code>. To switch it off on this machine:</span></p>
+        <div class="cmd">
+          <pre translate="no" tabindex="0" id="bf-off"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board routine off --id k7m2qx --routine deps</code></pre>
+          <button class="cmd__copy" type="button" data-copy="bf-off"><span data-t="copy">Copy</span></button>
         </div>
       </section>
 
       <section class="concept" id="change" aria-labelledby="change-h">
         <h2 id="change-h" data-t="bf_t6">How a change takes effect</h2>
-        <p class="body" data-t="bf_x1">While <code>debussy start</code> runs, Debussy reads the boards’ folder every few seconds and adopts a file edited by hand. A file that does not read is refused whole, and the board keeps its last valid definition. <code>debussy board file</code> and the board’s settings page say <i>invalid</i>, and why.</p>
-        <p class="body" data-t="bf_x2">Check a copy first, then hand it over:</p>
+        <p class="body" data-t="bf_x1">While <code>debussy start</code> runs, Debussy reads <code>boards/</code> about every two seconds and adopts your edits. A file with a mistake is refused whole, and the board keeps its last valid definition. <code>debussy board file</code> says <code>invalid</code> and why, the settings page <b>The file does not read</b>.</p>
+        <p class="body" data-t="bf_x2">Safer: copy the definition outside <code>boards/</code>, check it, then apply it.</p>
         <div class="cmd">
-          <pre translate="no" tabindex="0" id="bf-check"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board check --file api.toml</code>
+          <pre translate="no" tabindex="0" id="bf-check"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board show --id k7m2qx --definition &gt; api.toml</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>debussy board check --file api.toml</code>
 <span class="cmd__p" aria-hidden="true">$ </span><code>debussy board edit --id k7m2qx --file api.toml</code></pre>
           <button class="cmd__copy" type="button" data-copy="bf-check"><span data-t="copy">Copy</span></button>
         </div>
-        <div class="file">
-          <div class="file__bar"><b translate="no">board check</b><span data-t="bf_x_where">a typo in the third edit</span></div>
-<pre tabindex="0" translate="no">DEFINITION: states[3].when.decision : 'reveiw' n'est pas une décision d'un type de carte ([[types.decisions]])</pre>
-        </div>
-        <p class="note" data-t="bf_x3">The check names the place of the first mistake, in French whatever your console’s language.</p>
-        <p class="body" data-t="bf_x4">Or ask the steward: <b>Ask it for a change</b> on the board’s page, or:</p>
+        <p class="note" data-t="bf_x3">The check says where the mistake is, in French.</p>
+        <p class="body" data-t="bf_x4">Or ask the steward, which spends quota: <b>Ask it for a change</b> on the board’s page, or:</p>
         <div class="cmd">
-          <pre translate="no" tabindex="0" id="bf-tell"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board tell --id k7m2qx "Add a review before landing: I judge the pull request."</code></pre>
+          <pre translate="no" tabindex="0" id="bf-tell"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy board tell --id k7m2qx "Add a review before landing."</code></pre>
           <button class="cmd__copy" type="button" data-copy="bf-tell"><span data-t="copy">Copy</span></button>
         </div>
-        <p class="body" data-t="bf_x5">The steward edits the same file. Debussy’s template tells it to check the file and commit it alone.</p>
+        <p class="body" data-t="bf_x5">Its template tells it to check the file, then commit that file and no other, in your instance’s folder.</p>
         <div class="rule">
-          <b data-t="bf_x6h">With a remote, a draft.</b>
-          <p data-t="bf_x6">When your instance’s repository has a remote, what <code>board edit</code>, the console or an agent’s session writes waits in a <b>draft</b>, a copy on the side, until you publish: <code>debussy instance publish</code> or <b>Publish</b> in the console, which opens a pull request, merges it and brings your instance up to it. Without a remote, the file is written in place.</p>
+          <b data-t="bf_x6h">If your instance’s repository has a remote</b>
+          <p data-t="bf_x6">A remote is a copy elsewhere, on GitHub for example. Then <code>debussy board edit</code> and the console write in a <b>draft</b> until you publish, with <code>debussy instance publish</code> or <b>Publish</b> in the console. Do not edit <code>boards/</code> by hand there. A publish refuses a folder with changes of its own, or with a commit the remote lacks, like the steward’s.</p>
         </div>
         <span class="sr-only" role="status" id="copy-status"></span>
       </section>

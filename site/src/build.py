@@ -274,8 +274,8 @@ DOCS = [
     Doc("get-started", "Get started", "From installing Debussy to the first question an agent asks you, in seven steps."),
     Doc("review", "Review and decide", "How to answer, mark, send back and decide on what your agents file, on one card followed from start to end."),
     Doc("board-file", "Your board’s file", "A board’s TOML file, key by key: its states, conditions, card types, decisions and routines, and how a change takes effect."),
-    Doc("agents", "Your agents", "What an agent is in Debussy: a file of your instance, the posts it holds, where it comes from, how to change it, what it keeps and how it learns."),
-    Doc("day-to-day", "Day to day", "Running an instance that works: the quota your agents spend, how many runs go at once, what to do when a run fails, updates, other Directors and where your data lives."),
+    Doc("agents", "Your agents", "An agent in Debussy is a file of your instance, from which Debussy starts your code agent for each piece of work."),
+    Doc("day-to-day", "Day to day", "Once your instance runs: the quota your agents spend, how many runs go at once, what to do when a run fails, updates, other Directors and where your data lives."),
     Doc("limits", "Limits and trust", "What Debussy costs you, what its agents may do on your machine, what leaves it, and where each of its rules stops."),
 ]
 
@@ -291,7 +291,7 @@ class Post:
 # The blog's posts, newest first: the blog's index lists them in this order. A new post is a new line here, a fragment
 # blog/<slug>.html, its French keys and a section of traceabilite.md; its policy follows from this list (POST_POLICY).
 POSTS = [
-    Post("core-no-git", "2026-12-14", "Eleven places where the engine did an agent’s job", "Why Debussy’s core runs git in one module only, what stayed there, what came back, and what it changes for you."),
+    Post("core-no-git", "2026-12-14", "Eleven places where the engine ran git", "Why Debussy’s core runs git in one module only, what stayed there, what came back, and what it changes for you."),
 ]
 POST_POLICY = Policy(translated=True, max_words=1200)
 
