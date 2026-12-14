@@ -819,7 +819,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_cli_root.py": 129,
     "cli/tests/test_contract_cli.py": 261,  # card 541 (T1): `help` is proved in test_help_cli.py
     "cli/tests/test_director_cli.py": 125,
-    "cli/tests/test_help_cli.py": 216,  # card 541 (T2): the six topics, each proved on a session's card, and the guardrails of delegate and board
+    "cli/tests/test_help_cli.py": 279,  # card 541 (T3): the page of a word of the glossary, its not-to-be-confused-with, the also line, the missing glossary
     "cli/tests/test_host_cli.py": 67,
     "cli/tests/test_instance_agents_cli.py": 207,
     "cli/tests/test_instance_align_cli.py": 151,

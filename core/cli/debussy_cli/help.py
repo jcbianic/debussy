@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import textwrap
 import tomllib
 from pathlib import Path
@@ -14,11 +15,16 @@ from typing import Annotated, Any, NamedTuple
 
 import typer
 
-from debussy.kernel.errors import DomainError, invalid
+from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy_cli import wiring
 from debussy_cli.common import declared, guarded
 
 WIDTH = 80
+SHIPPED = Path(__file__).with_name("GLOSSARY.md")  # the wheel's copy (`force-include`)
+CHECKOUT = Path(__file__).resolve().parents[3] / "docs" / "GLOSSARY.md"
+ENTRY_HEAD = re.compile(r"^\*\*([^*]+)\*\*.*:$")
+INLINE_AVOID = re.compile(r"\s*_Avoid_:(.*)$")
+FIRST_SENTENCE = re.compile(r"(?:`[^`]*`|[^.!?`]|[.!?](?!\s|$))+[.!?]?")
 
 
 class Gesture(NamedTuple):
@@ -34,6 +40,15 @@ class Topic(NamedTuple):
     words: tuple[str, ...]
     see: tuple[str, ...]
     gestures: tuple[Gesture, ...]
+
+
+class Entry(NamedTuple):
+    """A word of the glossary: the line of its head, the word, its definition as written (bold and French clause kept), its avoid list."""
+
+    line: int
+    word: str
+    definition: str
+    avoid: tuple[str, ...]
 
 
 class You(NamedTuple):
@@ -63,6 +78,58 @@ def topics() -> dict[str, Topic]:
         )
         for t in data["topic"]
     }
+
+
+def entries(text: str) -> list[Entry]:
+    """Every entry of the glossary: its head is a bold word ending in a colon, after a blank line; its body runs to the next blank line."""
+    lines = text.splitlines()
+    found: list[Entry] = []
+    for number, line in enumerate(lines):
+        head = ENTRY_HEAD.match(line)
+        if head is None or (number > 0 and lines[number - 1].strip()):
+            continue
+        body: list[str] = []
+        avoid = ""
+        for following in lines[number + 1 :]:
+            if not following.strip():
+                break
+            if following.startswith("_Avoid_:"):
+                avoid += following[len("_Avoid_:") :]
+            elif inline := INLINE_AVOID.search(following):
+                avoid += inline.group(1)
+                body.append(following[: inline.start()].strip())
+            else:
+                body.append(following.strip())
+        words = tuple(w.strip().rstrip(".") for w in avoid.split(",") if w.strip())
+        found.append(Entry(number + 1, head.group(1), " ".join(body).strip(), words))
+    return found
+
+
+def glossary_path() -> Path:
+    """The glossary this CLI reads: the wheel's copy, else the checkout's; GLOSSARY (1) when neither exists."""
+    for p in (SHIPPED, CHECKOUT):
+        if p.is_file():
+            return p
+    raise not_found(
+        "GLOSSARY",
+        "debussy help: the glossary is not here (neither the wheel's copy nor the checkout's); topics and commands still answer.",
+    )
+
+
+def plain(text: str) -> str:
+    return text.replace("**", "")
+
+
+def first_sentence(text: str) -> str:
+    m = FIRST_SENTENCE.match(plain(text))
+    return m.group(0) if m else plain(text)
+
+
+def confused_with(entry: Entry, glossary: list[Entry]) -> list[Entry]:
+    """The words the glossary tells to avoid for this one that are words of the glossary themselves, in its order."""
+    by_word = {e.word.lower(): e for e in glossary}
+    named = (by_word.get(re.sub(r"\s*\(.*", "", a).lower()) for a in entry.avoid)
+    return [e for e in named if e is not None]
 
 
 def fill(run: str, card: str, board: str) -> str:
@@ -114,63 +181,111 @@ def index_text(you: You | None, all_topics: dict[str, Topic]) -> str:
     return "\n".join(out)
 
 
-def topic_text(t: Topic, you: You | None) -> str:
+def word_text(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic]) -> str:
+    out = [f"{e.word.upper()}  (glossary)", _wrap(plain(e.definition))]
+    if e.avoid:
+        out.append(_wrap("Avoid: " + ", ".join(e.avoid)))
+    if confused := confused_with(e, glossary):
+        out += ["", "NOT TO BE CONFUSED WITH"]
+        out += [_wrap(f"{c.word}: {first_sentence(c.definition)}") for c in confused]
+    if cited := [t.name for t in all_topics.values() if e.word.lower() in t.words]:
+        out += ["", "TOPICS  " + " · ".join(cited)]
+    return "\n".join(out)
+
+
+def also_lines(name: str, glossary: list[Entry] | None) -> list[str]:
+    """The other forms of a name a page does not show: its word, with its definition (read in one go), after the form that won."""
+    word = next((e for e in glossary or [] if e.word.lower() == name), None)
+    if word is None:
+        return []
+    return [textwrap.fill(f"also: word {word.word} — {plain(word.definition)}", WIDTH, subsequent_indent="      ")]
+
+
+def topic_text(t: Topic, you: You | None, glossary: list[Entry] | None = None) -> str:
     card, board = _ids(you)
     out = [f"{t.name.upper()}  {t.title}", _wrap(t.summary)]
     for g in t.gestures:
         out += ["", _wrap(f"{g.name}: {g.does}"), f"  {fill(g.run, card, board)}"]
     if t.words:
         out += ["", _wrap("WORDS  " + " · ".join(t.words))]
+    if also := also_lines(t.name, glossary):
+        out += ["", *also]
     return "\n".join(out)
 
 
-def closest(asked: str, all_topics: dict[str, Topic], root: list[str]) -> list[str]:
-    return difflib.get_close_matches(asked, [*all_topics, *root], n=3, cutoff=0.4)
+def closest(asked: str, all_topics: dict[str, Topic], root: list[str], glossary: list[Entry]) -> list[str]:
+    return difflib.get_close_matches(asked, [*all_topics, *(e.word.lower() for e in glossary), *root], n=3, cutoff=0.4)
 
 
-def refusal(asked: str, all_topics: dict[str, Topic], root: list[str]) -> DomainError:
-    lines = [f"debussy help: '{asked}' is no topic."]
-    if near := closest(asked, all_topics, root):
+def refusal(asked: str, all_topics: dict[str, Topic], root: list[str], glossary: list[Entry]) -> DomainError:
+    lines = [f"debussy help: '{asked}' is no topic, word or command."]
+    if near := closest(asked, all_topics, root, glossary):
         lines += ["Closest:", *(f"  {n}" for n in near)]
     lines.append("Topics: " + " · ".join(all_topics))
     return invalid("NO_HELP", "\n".join(lines))
 
 
-def as_json(you: You | None, all_topics: dict[str, Topic], asked: Topic | None) -> dict[str, Any]:
+def topic_json(you: You | None, t: Topic, glossary: list[Entry] | None) -> dict[str, Any]:
     card, board = _ids(you)
-    who_ = None if you is None else {"session": you.session, "name": you.name, "owner": you.owner, "card": you.card, "board": you.board}
-    if asked is None:
-        return {"kind": "index", "you": who_, "topics": [{"name": t.name, "title": t.title} for t in all_topics.values()]}
     return {
         "kind": "topic",
-        "topic": asked.name,
-        "title": asked.title,
-        "summary": asked.summary,
+        "topic": t.name,
+        "title": t.title,
+        "summary": t.summary,
         "gestures": [
             {"name": g.name, "what": g.does, "command": fill(g.run, "<n>", "<board>"), "example": fill(g.run, card, board)}
-            for g in asked.gestures
+            for g in t.gestures
         ],
-        "words": list(asked.words),
-        "see_also": list(asked.see),
+        "words": list(t.words),
+        "see_also": list(t.see),
+        "also": also_lines(t.name, glossary),
     }
+
+
+def word_json(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic]) -> dict[str, Any]:
+    return {
+        "kind": "word",
+        "word": e.word,
+        "definition": plain(e.definition),
+        "avoid": list(e.avoid),
+        "confused_with": [{"word": c.word, "meaning": first_sentence(c.definition)} for c in confused_with(e, glossary)],
+        "topics": [t.name for t in all_topics.values() if e.word.lower() in t.words],
+    }
+
+
+def index_json(you: You | None, all_topics: dict[str, Topic]) -> dict[str, Any]:
+    who_ = None if you is None else {"session": you.session, "name": you.name, "owner": you.owner, "card": you.card, "board": you.board}
+    return {"kind": "index", "you": who_, "topics": [{"name": t.name, "title": t.title} for t in all_topics.values()]}
 
 
 @guarded
 def help_command(
-    words: Annotated[list[str] | None, typer.Argument(help="A topic: card. None: the index.")] = None,
+    words: Annotated[
+        list[str] | None, typer.Argument(help="A topic (card), or a word of the glossary (assignment). None: the index.")
+    ] = None,
     json_: Annotated[bool, typer.Option("--json", help="The page as JSON.")] = False,
 ) -> None:
-    """What to run, by intent: the index, or the page of a topic (`debussy help card`): each gesture in a sentence and a command to copy, on the card and the board of your session when you are in one. Exit 2 when the words are no topic, with the closest."""
+    """What to run, by intent: the index, a topic's page (`debussy help card`: each gesture in a sentence and a command to copy, on the card and the board of your session), or a word of the glossary, as written, with what it is not to be confused with. Exit 2 when the words are none of these, with the closest; 1 when the glossary is missing."""
     from debussy_cli.app import TABLE
 
     all_topics = topics()
     you = who()
-    asked: Topic | None = None
-    if words:
-        if len(words) > 1 or words[0] not in all_topics:
-            raise refusal(" ".join(words), all_topics, [*TABLE, "whoami", "help"])
-        asked = all_topics[words[0]]
-    if json_:
-        typer.echo(json.dumps(as_json(you, all_topics, asked), indent=2))
-    else:
-        typer.echo(index_text(you, all_topics) if asked is None else topic_text(asked, you))
+    if not words:
+        typer.echo(json.dumps(index_json(you, all_topics), indent=2) if json_ else index_text(you, all_topics))
+        return
+    asked = " ".join(words).lower()
+    try:
+        glossary: list[Entry] | None = entries(glossary_path().read_text(encoding="utf-8"))
+    except DomainError:
+        glossary = None
+    if len(words) == 1 and asked in all_topics:
+        t = all_topics[asked]
+        typer.echo(json.dumps(topic_json(you, t, glossary), indent=2) if json_ else topic_text(t, you, glossary))
+        return
+    if glossary is None:
+        glossary_path()  # says GLOSSARY, exit 1
+    assert glossary is not None
+    if word := next((e for e in glossary if e.word.lower() == asked), None):
+        typer.echo(json.dumps(word_json(word, glossary, all_topics), indent=2) if json_ else word_text(word, glossary, all_topics))
+        return
+    raise refusal(asked, all_topics, [*TABLE, "whoami", "help"], glossary)

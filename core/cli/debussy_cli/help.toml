@@ -113,7 +113,7 @@ run = "debussy agent documents"
 name = "test"
 title = "check your work before you push"
 summary = "The board declares the steps to pass; a light one runs here, a heavy one goes through the line. Any other long command goes through the line too."
-words = ["test"]
+words = ["job"]
 see = []
 
 [[topic.gesture]]

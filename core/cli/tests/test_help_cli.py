@@ -214,3 +214,66 @@ def test_the_help_guards_bite():
     assert uncovered([*TABLE, "newcomer"], helps.topics().values(), REFERENCE_ONLY) == ["newcomer"]
     cites = helps.Topic("t", "t", "run debussy now", (), (), ())
     assert [x for x in prose([cites]) if re.search(r"\bdebussy\b", x, re.I)] != []
+
+
+# ---- T3: a word of the glossary, word for word
+
+
+def glossary_text() -> str:
+    return helps.glossary_path().read_text(encoding="utf-8")
+
+
+@pytest.mark.proves("541:C4")
+def test_a_word_is_its_definition_word_for_word_and_what_it_is_not_to_be_confused_with(cli):
+    out = cli("help", "assignment").output
+    entry = next(e for e in helps.entries(glossary_text()) if e.word == "Assignment")
+    assert " ".join(entry.definition.replace("**", "").split()) in " ".join(out.split())
+    assert "Avoid: Agent, session, job" in out
+    confused = out.split("NOT TO BE CONFUSED WITH")[1]
+    assert all(w in confused for w in ("Agent", "Session", "Job"))
+    assert cli("help", "ASSIGNMENT").output == out  # the case of what is asked is no matter
+
+
+@pytest.mark.proves("541:C6")
+def test_a_word_answers_in_json(cli):
+    page = json.loads(cli("help", "assignment", "--json").output)
+    assert page["kind"] == "word" and page["word"] == "Assignment" and page["avoid"] == ["Agent", "session", "job"]
+    assert [c["word"] for c in page["confused_with"]] == ["Agent", "Session", "Job"]
+    assert page["topics"] == [] and page["definition"].startswith("An agent given to an owner")
+
+
+def test_every_word_of_a_topic_is_in_the_glossary():
+    known = {e.word.lower() for e in helps.entries(glossary_text())}
+    assert [(t.name, w) for t in helps.topics().values() for w in t.words if w.lower() not in known] == []
+
+
+def test_a_word_names_the_topics_that_cite_it(cli):
+    assert "TOPICS  artifacts · questions" in cli("help", "artifact").output
+
+
+def test_a_page_of_a_word_holds_in_40_lines_of_80_columns(cli):
+    for e in helps.entries(glossary_text()):
+        out = cli("help", *e.word.split()).output
+        lines = out.splitlines()
+        assert len(lines) <= 40 and max(map(len, lines)) <= 80, e.word
+
+
+def test_a_topic_that_is_also_a_word_ends_on_an_also_line_that_gives_the_word(cli):
+    page = cli("help", "card").output
+    entry = next(e for e in helps.entries(glossary_text()) if e.word == "Card")
+    assert "also: word Card" in page and page.index("also:") > page.index("Declare its branch")  # after the gestures, not before
+    assert " ".join(entry.definition.split()[:6]) in " ".join(page.split())
+    assert "also:" not in cli("help", "artifacts").output
+
+
+def test_the_words_come_among_the_closest(cli):
+    out = cli("help", "asignment")
+    assert out.exit_code == 2 and "assignment" in out.output.split("Closest:")[1].split("Topics:")[0]
+
+
+def test_without_a_glossary_a_word_exits_1_and_a_topic_still_answers(cli, monkeypatch, tmp_path):
+    monkeypatch.setattr(helps, "SHIPPED", tmp_path / "none.md")
+    monkeypatch.setattr(helps, "CHECKOUT", tmp_path / "none.md")
+    gone = cli("help", "assignment")
+    assert gone.exit_code == 1 and "GLOSSARY" in gone.output
+    assert cli("help", "card").exit_code == 0 and cli("help").exit_code == 0
