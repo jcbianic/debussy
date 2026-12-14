@@ -7,6 +7,8 @@ l'ADR 0018 : D1 se scinde, D2 tient, D3 tient avec une exception nommée.
 avec console, `debussy start` ne demande plus le premier login au terminal : il imprime `/login#<clé>` et la console le fonde (D3, et la
 ligne « Taper le mot de passe au terminal » des options pesées).
 *Amendé par la carte 449* (D3) : les logins se gèrent au terminal du siège **ou** depuis la console, sur la machine du siège seulement.
+*Amendé le 2026-12-14* (D7) : la console compresse ce qu'elle répond à un navigateur d'une autre machine (pages, catalogues, relais de
+`/api`), jamais à celui du hub : la boucle locale n'y gagne rien.
 
 ## Le contexte
 
@@ -83,7 +85,7 @@ avec la commande qui réinitialise si le mot de passe fait moins de 12 caractèr
 lancer quoi que ce soit et en disant pourquoi, sur une adresse non spécifiée (`0.0.0.0`, `::`), un nom plutôt qu'une adresse IP, une
 adresse non privée, `--dev` hors du bouclage, ou sans aucun login actif. Exposée, la porte ne laisse la clé fonder rien (D4). La console vérifie `Host`
 (l'adresse et le port écoutés, rien d'autre) et `Origin` (présente et étrangère : refusée). Les mauvais essais sont sérialisés par login
-et un sémaphore borne scrypt. *Compromis :* la pause d'un mauvais essai est tenue dans le verrou du login, si bien qu'une machine du réseau qui envoie N essais faux sur `jc` met le vrai `jc` en file pendant N secondes. Accepté : l'alternative (une pause hors verrou, ou par adresse) laisse deviner plus vite un mot de passe, et le réseau est privé ; un déni de connexion passager vaut mieux qu'une porte qui cède. Ces règles, de la console et du démarrage, ne sont pas des règles du domaine. *(Construites aux tickets 2
+et un sémaphore borne scrypt. *Compromis :* la pause d'un mauvais essai est tenue dans le verrou du login, si bien qu'une machine du réseau qui envoie N essais faux sur `jc` met le vrai `jc` en file pendant N secondes. Accepté : l'alternative (une pause hors verrou, ou par adresse) laisse deviner plus vite un mot de passe, et le réseau est privé ; un déni de connexion passager vaut mieux qu'une porte qui cède. La console compresse ce qu'elle répond à un navigateur d'une autre machine : ses pages, ses catalogues et le relais de `/api`, en brotli (qualité 4) ou en gzip, un flux d'événements jamais, ce qui est déjà compressé (les fichiers du build) tel quel ; au hub, rien, la boucle locale ne gagnant rien à ce que le processeur paierait (amendement du 2026-12-14). Ces règles, de la console et du démarrage, ne sont pas des règles du domaine. *(Construites aux tickets 2
 et 3 de la carte ; cet ADR les fixe.)*
 
 **D8. L'appelant est établi depuis le réseau, déclaré au hub.** L'ADR 0018 D1 se scinde : une requête qui arrive par la porte porte
