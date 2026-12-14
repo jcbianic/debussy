@@ -170,6 +170,27 @@ def test_once_a_login_exists_it_opens_the_door_and_the_key_no_more(door, directo
     )
 
 
+def test_the_door_reads_the_key_and_the_logins_once_a_request(door, directors, monkeypatch):
+    directors.found("jc", "JC", PASSWORD)
+    door.post("/director", json={"login": "jc", "password": PASSWORD})
+    read: list[str] = []
+
+    def counted(verb: str) -> None:
+        f = getattr(Directors, verb)
+
+        def call(self: Directors) -> object:
+            read.append(verb)
+            return f(self)
+
+        monkeypatch.setattr(Directors, verb, call)
+
+    counted("key")
+    counted("_read")
+    assert door.get("/sessions/ceilings").status_code == 200 and read == ["key", "_read"]
+    read.clear()
+    assert door.get("/director").json()["login"] == "jc" and read == ["key", "_read"] * 2 + ["_read"]  # the door's, the route's, `asks`
+
+
 def test_a_revoked_login_s_badge_is_refused_at_the_next_request(door, directors):
     directors.found("jc", "JC", PASSWORD)
     directors.welcome(directors.invite("bob"), PASSWORD)

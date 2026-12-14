@@ -17,7 +17,8 @@ a session of the hub: it runs as the same user and reads the key (ADR 0018, ADR 
     d.welcome(secret, password)         the password set from the invitation, which is spent: the badge
     d.opens(login, password)            the badge, or None; costs one scrypt whether the login exists or not; a right password under
                                         12 characters no longer opens (REFUSED, which says to reset)
-    d.reads(badge)                      the login a badge opens for, or None: forged, over, closed by a reset or a revocation
+    d.reads(badge, key=None)            the login a badge opens for, or None: forged, over, closed by a reset or a revocation; `key`:
+                                        the key as the caller just read it (the gateway names the cookie by it), not read again
     d.revoke(login)                     its badges closed; the login stays, revoked, never given again
     d.logins()                          [Login]: login, name, state (invited, active, revoked), whether it has an image
     d.avatar(login), set_avatar(login, data, type), clear_avatar(login)
@@ -151,13 +152,13 @@ class Directors:
             raise refused("PASSWORD_SHORT", f"ce mot de passe fait moins de {PASSWORD_MIN} caractères : `debussy director invite {login}`")
         return self._badge(login, account["generation"])
 
-    def reads(self, badge: str | None) -> str | None:
+    def reads(self, badge: str | None, key: str | None = None) -> str | None:
         login, _, rest = (badge or "").partition(".")
         generation, _, rest = rest.partition(".")
         end, _, signature = rest.partition(".")
         if not (generation.isdigit() and end.isdigit() and int(end) > self.clock()):
             return None
-        if not hmac.compare_digest(signature.encode(), _signed(self.key(), login, generation, end).encode()):
+        if not hmac.compare_digest(signature.encode(), _signed(key or self.key(), login, generation, end).encode()):
             return None
         account = self._read()["logins"].get(login)
         if account and account["state"] == "active" and account["generation"] == int(generation):
