@@ -19,7 +19,7 @@ import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
-type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark" | "excerpt" | "strike">;
+type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark" | "excerpt" | "nth" | "strike">;
 type Range = { line: number; end_line: number };
 type Words = ReturnType<Document["createRange"]>;   // a DOM range (`Range` is a span of lines here)
 const { t } = useI18n();
@@ -39,6 +39,7 @@ const root = ref<HTMLElement | null>(null);
 const { picked, clear: unpick } = trackCardTextSelection(root, computed(() => margin.value && !composing.value));
 let fromPick = false;   // the range marked is the selection's: it goes with it
 let excerpt = "";   // the words the selection took, kept with the range it marked until the comment is added
+let nth = 1;   // the rank of their occurrence in the text of the units touched, kept with them
 let before: { range: Range | null; composing: boolean } | null = null;   // what was there when the drag began, put back if it is cancelled
 let opens = false;   // the drag began on a « + »: a range it marks opens the field
 let travelled = false;   // the drag left its first unit: it marks a range
@@ -80,8 +81,8 @@ const cited = ref<ReadonlySet<number>>(new Set());
 /** The words of the open field are highlighted (`draft`): the unit of its range is then no longer tinted as a whole (card 524). */
 const drafted = ref(false);
 const self = Symbol("ArtifactSource");
-/** The range of an item's words in the text drawn: its units' own text (a line apart), where the words are found again (`cardExcerptSpan`), cut at the text nodes that hold them. */
-function locate(c: { line: number; end_line?: number | null; excerpt?: string }): Words | null {
+/** The text of the units a comment is on, as drawn: each unit's own text, a line apart, and the text nodes that hold it with where each begins. The one builder of that text: where words are found (`locate`) and the rank of a selection (`nthAt`) both count on it. */
+function unitsText(c: { line: number; end_line?: number | null }): { text: string; chunks: { node: Text; from: number }[] } {
   const cells = [...(root.value?.querySelectorAll("[data-from]") ?? [])].filter((u) => Number(u.getAttribute("data-from")) <= endOf(c) && Number(u.getAttribute("data-to")) >= c.line).map((u) => u.querySelector(".source__cell") ?? u);
   const chunks: { node: Text; from: number }[] = [];
   let text = "";
@@ -90,7 +91,12 @@ function locate(c: { line: number; end_line?: number | null; excerpt?: string })
     const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { chunks.push({ node: n as Text, from: text.length }); text += n.textContent; }
   }
-  const span = c.excerpt ? cardExcerptSpan(text, c.excerpt) : null;
+  return { text, chunks };
+}
+/** The range of an item's words in the text drawn: where they are found again (`cardExcerptSpan`, at their rank `nth`), cut at the text nodes that hold them. */
+function locate(c: { line: number; end_line?: number | null; excerpt?: string; nth?: number | null }): Words | null {
+  const { text, chunks } = unitsText(c);
+  const span = c.excerpt ? cardExcerptSpan(text, c.excerpt, c.nth ?? 1) : null;
   if (!span) return null;
   const at = (offset: number, end: boolean) => chunks.findLast((k) => (end ? k.from < offset : k.from <= offset));
   const [first, last] = [at(span.start, false), at(span.end, true)];
@@ -99,6 +105,17 @@ function locate(c: { line: number; end_line?: number | null; excerpt?: string })
   range.setStart(first.node, span.start - first.from);
   range.setEnd(last.node, span.end - last.from);
   return range;
+}
+/** The rank of the occurrence of the words `p.excerpt` the selection starts on, counted in the text of the units it touches (`unitsText`, never in the excerpt nor in the selection's own text: they differ by a line break). The start is in the first text node that does not end before the selection:
+ *  at its offset when the selection starts in it, else (a triple-click starts on an element) at the node's beginning. Read before the selection goes. */
+function nthAt(p: { line: number; end_line: number; excerpt: string }): number {
+  const selected = document.getSelection();
+  const from = selected?.rangeCount ? selected.getRangeAt(0) : null;
+  if (!from || !p.excerpt) return 1;
+  const { text, chunks } = unitsText(p);
+  const first = chunks.find((k) => from.comparePoint(k.node, k.node.length) >= 0);
+  if (!first) return 1;
+  return cardExcerptNth(text, p.excerpt, first.from + (first.node === from.startContainer ? from.startOffset : 0));
 }
 /** The words of the pending items, highlighted by the CSS Custom Highlight API (`CSS.highlights`, one highlight per kind): it adds nothing to the DOM that BaseMarkdown draws. */
 function paint() {
@@ -112,7 +129,11 @@ function paint() {
     (ranges[c.strike ? "strike" : c.mark ?? "comment"] ??= []).push(range);
     found.add(c.index);
   }
-  const draft = composing.value && range.value && excerpt ? locate({ ...range.value, excerpt }) : null;
+  for (const c of live.value) {
+    const under = c.excerpt ? locate(c) : null;
+    if (under) (ranges.sent ??= []).push(under);
+  }
+  const draft = composing.value && range.value && excerpt ? locate({ ...range.value, excerpt, nth }) : null;
   if (draft) ranges.draft = [draft];
   cardHighlightsPublish(self, ranges);
   cited.value = found;
@@ -120,7 +141,7 @@ function paint() {
 }
 const unpaint = () => cardHighlightsPublish(self, null);
 onMounted(paint);
-watch([queuedHere, () => props.lines, () => props.formatted, () => props.revision, range, composing], paint, { flush: "post" });
+watch([queuedHere, live, () => props.lines, () => props.formatted, () => props.revision, range, composing], paint, { flush: "post" });
 onBeforeUnmount(unpaint);
 /** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
 let hovered: number | null = null;
@@ -168,6 +189,7 @@ function pick() {
   range.value = { line: p.line, end_line: p.end_line };
   fromPick = false;
   excerpt = p.excerpt;
+  nth = nthAt(p);
   composing.value = true;
   unpick();
   document.getSelection()?.removeAllRanges();
@@ -176,7 +198,8 @@ function pick() {
 function strikePick() {
   const p = picked.value;
   if (!p) return;
-  emit("comment", { artifact: props.deposit.id, line: p.line, ...(p.end_line > p.line ? { end_line: p.end_line } : {}), quote: props.lines[p.line - 1] ?? "", text: "", ...(p.excerpt ? { excerpt: p.excerpt } : {}), strike: true });
+  const rank = nthAt(p);
+  emit("comment", { artifact: props.deposit.id, line: p.line, ...(p.end_line > p.line ? { end_line: p.end_line } : {}), quote: props.lines[p.line - 1] ?? "", text: "", ...(p.excerpt ? { excerpt: p.excerpt, ...(rank > 1 ? { nth: rank } : {}) } : {}), strike: true });
   unpick();
   document.getSelection()?.removeAllRanges();
 }
@@ -192,7 +215,7 @@ function strike(u: CardUnit) {
   const line = props.lines[u.from - 1] ?? "";
   emit("comment", { artifact: props.deposit.id, line: u.from, ...(u.to > u.from ? { end_line: u.to } : {}), quote: line, text: "", strike: true });
 }
-function close() { excerpt = ""; range.value = null; start.value = null; composing.value = false; armed.value = false; }
+function close() { excerpt = ""; nth = 1; range.value = null; start.value = null; composing.value = false; armed.value = false; }
 /** ✓ or ✗ on a bullet or a proposal: ✓ puts the mark in the buffer at once (on a bare ✓ already waiting, takes it out; over a ✗ it only emits its mark, the buffer's rule takes the ✗'s place); ✗ opens the field on the whole item with « invalidée » armed; 💬 opens it with no mark. */
 function judge(u: CardUnit, mark: "conform" | "adjust") {
   if (mark === "conform") {
@@ -264,7 +287,7 @@ function leave() {
 function add(text: string, files: File[], mark?: "conform" | "adjust") {
   const r = range.value;
   if (!r) return;
-  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(excerpt ? { excerpt } : {}), ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
+  emit("comment", { artifact: props.deposit.id, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), quote: props.lines[r.line - 1] ?? "", text, ...(excerpt ? { excerpt, ...(nth > 1 ? { nth } : {}) } : {}), ...(files.length ? { files } : {}), ...(mark ? { mark } : {}) });
   close();
 }
 const rows = computed(() => (changing.value
