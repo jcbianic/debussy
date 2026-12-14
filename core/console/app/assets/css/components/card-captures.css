@@ -188,7 +188,7 @@
 }
 /* « Tout vu »: the configs with their state before the review goes. */
 /* The thumbnail of a zone (card 184, B3): the capture's file cropped in CSS around the zone; `--sk-zt-*` are set by `cardZoneFrame`, the box is 5:3 and the image, `--sk-zt-s` times as wide, centred on the crop. */
-.zone-thumb { --sk-ztc: var(--sk-human); position: relative; display: block; flex: none; width: 72px; aspect-ratio: 5 / 3; padding: 0; overflow: hidden; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-sunken); cursor: pointer; }
+.zone-thumb { --sk-ztc: var(--sk-human); position: relative; display: block; flex: none; width: 72px; aspect-ratio: 5 / 3; padding: 0; overflow: hidden; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-sunk); cursor: pointer; }
 .zone-thumb:hover, .zone-thumb:focus-visible { border-color: var(--sk-ztc); }
 .zone-thumb__img { position: absolute; left: 50%; top: 50%; display: block; width: calc(100% * var(--sk-zt-s)); transform: translate(calc(-100% * var(--sk-zt-cx)), calc(-100% * var(--sk-zt-cy))); }
 .zone-thumb__img img { display: block; width: 100%; height: auto; }

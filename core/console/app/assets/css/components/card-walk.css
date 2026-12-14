@@ -6,8 +6,8 @@
 .card-walk__intro h2 { margin: 0; font-size: 20px; }
 .card-walk__figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-walk__figures span + span::before { content: "·"; margin-right: 14px; color: var(--sk-ink3); }
-.card-walk__add { color: var(--sk-ok, var(--sk-ink)); font-weight: 600; }
-.card-walk__del { color: var(--sk-bad, var(--sk-ink)); font-weight: 600; }
+.card-walk__add { color: var(--sk-ok); font-weight: 600; }
+.card-walk__del { color: var(--sk-bad); font-weight: 600; }
 .card-walk__bar { position: sticky; top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-surface), var(--sk-surface)), var(--sk-ground); }
 .card-walk__bar > button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); cursor: pointer; }
 .card-walk__bar > button:disabled { opacity: .4; cursor: default; }
@@ -40,8 +40,8 @@
 .card-walk__pills a[data-state="outdated"] { border-color: var(--sk-warn); color: var(--sk-ink2); }
 .card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 52px); }
 .card-walk__anchor:target { animation: card-walk-flash 1.2s ease-out; }
-@keyframes card-walk-flash { from { outline: 2px solid var(--sk-accent-fill, var(--sk-warn)); outline-offset: 3px; } to { outline: 2px solid transparent; outline-offset: 3px; } }
-@media (prefers-reduced-motion: reduce) { .card-walk__anchor:target { animation: none; outline: 2px solid var(--sk-accent-fill, var(--sk-warn)); outline-offset: 3px; } }
+@keyframes card-walk-flash { from { outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } to { outline: 2px solid transparent; outline-offset: 3px; } }
+@media (prefers-reduced-motion: reduce) { .card-walk__anchor:target { animation: none; outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } }
 .card-walk__anchor .diff { margin: 0; }
 .card-walk__file { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--sk-ink2); font-size: 12.5px; }
 .card-walk__contexts h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }

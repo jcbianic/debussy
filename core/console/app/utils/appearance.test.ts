@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { CURTAINS, curtainOr, headScript, DEFAULT_PALETTE, DEFAULT_STYLE, FONTS, MODES, PALETTES, STYLES, isLibrary, isPalette, isStyle, libraryId, modeOr, paletteHead, paletteOr, styleHead, styleOr, type PulledPalette, type PulledStyle } from "./appearance.ts";
 
 /** The face of the prose a page reads in (`--sk-font-read`): global, a style does not choose it. */
@@ -225,6 +225,7 @@ const TEXT = [
   ["ink", "docked"], ["ink2", "docked"], ["ink2", "sunk"], ["accent", "surface"], ["on-accent", "accent"], ["ok", "surface"], ["warn", "surface"], ["bad", "surface"], ["info", "surface"],
   ["rail-ink", "rail-bg"], ["rail-ink2", "rail-bg"], ["rail-warn", "rail-bg"],
   ["ink", "float"], ["ink2", "float"], ["ink3", "float"],   // the sheet of a page to read (`md--page`) is drawn on the float
+  ...["warn", "ok", "bad", "strike"].map((s) => ["tint-on", s]),   // a count on a solid state (`page__tally`, `source__tag`, `card-note__n`)
 ];
 const MARKS = [
   ...["director", "none", "1", "2", "3", "4", "5", "6", "7"].map((r) => [`role-${r}`, "surface"]),
@@ -651,4 +652,36 @@ test("a pull request's state carries one accent: open is green, draft, merged an
   assert.doesNotMatch(`${board}${base}`, /data-state="(merged|closed|draft)"\][^{]*\{[^}]*--sk-(bad|violet|tint-violet|ink2)/, "no state keeps its own colour");
   assert.match(body(card, '.card-linkrow .pill[data-tone="neutral"]'), /color:\s*var\(--sk-ink3\)/, "the link's neutral pill is muted");
   assert.doesNotMatch(base, /^\.pill\[data-tone="neutral"\]/m, "the other neutral pills are left alone");
+});
+
+/** The custom properties the code sets on an element for the stylesheet to read, whose names it composes, so that no file writes them
+ *  out: each says who sets it. A name the code writes out (`"--sk-fill": …`, `style="--sk-x:…"`) needs no entry. Only shrinks. */
+const SET_BY_CODE: Record<string, string> = {
+  "--sk-lib-": "a pulled palette's colours, which paletteHead puts on <html> (app/utils/appearance.ts)",
+  "--sk-swatch-": "a palette's swatches, which LibraryPalettes binds to its sample (layers/instance)",
+  "--sk-dag-": "a box's place in a card's DAG, which DagMap binds for each layout (layers/card)",
+  "--sk-x": "a layer of the curtain's scene, which the domain writes into its SVG (debussy/instance/curtain.py)",
+  "--sk-y": "the same", "--sk-w": "the same", "--sk-h": "the same", "--sk-period": "the same", "--sk-at": "the same",
+};
+
+test("every token the stylesheets read is declared, or set by the code that draws it; a theme's token is read with no fallback", () => {
+  const root = new URL("../../", import.meta.url);
+  const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+  const sheets = globSync("app/assets/css/**/*.css", { cwd: root }).map((path) => [path, read(path).replace(/\/\*[\s\S]*?\*\//g, "")] as const);
+  const code = ["app", "layers"].flatMap((d) => globSync(`${d}/**/*.{vue,ts}`, { cwd: root })).filter((p) => !p.endsWith(".test.ts")).map(read).join("\n");
+  const named = (text: string) => new Set([...text.matchAll(/(--sk-[a-z0-9-]+)\s*:/g)].map(([, n = ""]) => n));
+  const declared = named(sheets.map(([, text]) => text).join("\n"));
+  const theme = named(sheets.filter(([path]) => path.includes("/theme/")).map(([, text]) => text).join("\n"));
+  const setByCode = (name: string) =>
+    Object.keys(SET_BY_CODE).some((k) => (k.endsWith("-") ? name.startsWith(k) : name === k)) ||
+    new RegExp(`["'\`]${name}["'\`]\\s*:|[;"'\`{\\s]${name}\\s*:`).test(code);
+  const used = new Set<string>();
+  for (const [path, text] of sheets) {
+    for (const [, name = "", fallback] of text.matchAll(/var\((--sk-[a-z0-9-]+)\s*(,)?/g)) {
+      used.add(name);
+      assert.ok(declared.has(name) || setByCode(name), `${path}: var(${name}) reads a token nothing declares (a misspelt name draws nothing)`);
+      if (path.includes("/components/")) assert.ok(!(fallback && theme.has(name)), `${path}: var(${name}, …) — a theme's token is always declared, its fallback only hides a misspelt name`);
+    }
+  }
+  for (const k of Object.keys(SET_BY_CODE)) assert.ok([...used].some((n) => (k.endsWith("-") ? n.startsWith(k) : n === k)), `${k}: no stylesheet reads it any more, its entry goes`);
 });

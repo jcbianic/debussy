@@ -107,7 +107,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__stage { flex: none; margin-left: 4px; padding: 0 4px 0 10px; border-left: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 11px; white-space: nowrap; }
 .card-artifact-bar__stage:first-child { margin-left: 0; padding-left: 4px; border-left: 0; }
 .card-artifact-bar__tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
-.card-artifact-bar__tab:hover { background: var(--sk-sunk, var(--sk-surface)); color: var(--sk-ink); }
+.card-artifact-bar__tab:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .card-artifact-bar__tab[aria-selected="true"] { border-color: var(--sk-accent); background: var(--sk-raised); color: var(--sk-ink); }
 .card-artifact-bar__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sk-accent); }
 .card-artifact-bar__pos { display: inline-flex; flex: none; align-items: center; gap: 2px; color: var(--sk-ink3); font-size: 12px; }
@@ -462,7 +462,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-decision__says b { color: var(--sk-ink); }
 .card-decision__note { grid-area: note; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: text; }
 .card-decision__live { position: absolute; top: 100%; left: 0; right: 0; }
-.card-decision__required { display: block; padding: 2px 4px 0; color: var(--sk-warn, var(--sk-ink2)); font-size: 12px; }
+.card-decision__required { display: block; padding: 2px 4px 0; color: var(--sk-warn); font-size: 12px; }
 /* In the line the field rests at 36px, border included, and grows to 5 lines at the focus; its foot (the hint, « Reformuler ») shows at the focus only. */
 .card-decision__note .composer { position: relative; gap: 0; }
 .card-decision__note .composer__card { box-sizing: border-box; padding: 0 2px 0 8px; }
@@ -532,7 +532,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .deleg__open { grid-area: open; flex: none; }
 .deleg__ask { margin: 0 0 0 var(--sk-deleg-indent); overflow: hidden; color: var(--sk-ink2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .deleg__pill { display: flex; align-items: center; gap: 8px; margin: 2px 0 0 var(--sk-deleg-indent); padding: 2px 4px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
-.deleg__pill:hover { background: var(--sk-surface2, var(--sk-line)); }
+.deleg__pill:hover { background: var(--sk-line); }
 .deleg__doing, .deleg__hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .deleg__steps { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0 var(--sk-deleg-indent); min-width: 0; }
 .deleg__ask-full { margin: 0; color: var(--sk-ink2); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
