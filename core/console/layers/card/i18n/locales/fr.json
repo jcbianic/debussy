@@ -424,10 +424,8 @@
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
-      "interactive": "Interactif",
-      "undeclared": "Hors déclaration",
-      "observability": "Observabilité",
       "noSession": "Pas de handler",
+      "again": "{label} visitée {n} fois",
       "label": "Parcours de la carte",
       "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",
       "diffSeen": "Tout vu",
@@ -435,11 +433,6 @@
       "diffProgress": "{seen} fichier vu sur {n} | {seen} fichiers vus sur {n}"
     },
     "frieze": {
-      "awaits": "attend ton avis",
-      "decided": "tranchée",
-      "expected": "attendue",
-      "optional": "facultative",
-      "deposited": "déposée",
       "awaitsDecision": "attend ta décision",
       "upcoming": "à venir"
     },
@@ -915,10 +908,13 @@
       "reviewCount": "Revue {n}",
       "reviewTitle": "Ouvrir la revue",
       "unfold": "Déplier",
-      "unfoldTitle": "Déplier le parcours et le rail (f)"
+      "none": "Rien de déposé à {stage}",
+      "expected": "+{n} attendue | +{n} attendues",
+      "hideExpected": "Replier les pièces attendues",
+      "stageTabs": "Pièces de l'étape {stage}, puis les outils",
+      "unfoldTitle": "Déplier le rail (f)"
     },
     "dash": {
-      "course": "Parcours",
       "description": "Description",
       "versions": "{n} version | {n} versions",
       "pulls": "{n} PR",

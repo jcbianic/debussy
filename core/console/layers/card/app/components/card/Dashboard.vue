@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A card's page under its header: what is asked; its course as a frieze in the left column (its stages, its decisions, its pieces, the Diff and the Metrics of the result stage, the Journal and the Timeline) and the view
-// open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
+// A card's page under its header: what is asked; its course as a rail in the left column (« À toi », its stages, its decisions), in focus and out of it; beside it, the bar of the artifacts (the pieces of the stage chosen in the rail, then the Diff, the Metrics, the Contract, the Échange, the Journal and the Timeline) above the view open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and a line that leads to the questions of its handler that
 // wait (CardWaiting; the questions are bubbles of the conversation, CardTalkAsks, where the field answers them; a questionnaire's questions are in its tab).
 // The page reads and acts; this draws and asks.
@@ -25,7 +24,7 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
+  forYou?: readonly CardForYouEntry[];   // « À toi », which the page reads from the browser
 }>();
 const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
 const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
@@ -68,52 +67,50 @@ const early = ref(false);
 /** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
 watch(() => props.detail.card.id, () => { early.value = false; });
-// « Parcours ▾ »: the frieze in a popover, in focus. It never outlives the mode that opened it: closed by a choice, Escape (which does nothing else), a click outside, a change of card, and the button going (the focus falling, or the room coming back).
-const coursing = ref(false);
-const close = () => { coursing.value = false; };
-const escape = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-const outside = (e: Event) => { if (!(e.target as Element | null)?.closest?.(".card-course-col, .card-course-toggle")) close(); };
-watch(coursing, (o) => {
-  const on = o ? document.addEventListener.bind(document) : document.removeEventListener.bind(document);
-  on("keydown", escape); on("pointerdown", outside);
-});
-onBeforeUnmount(() => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", outside); });
-// The popover lives as long as its button is drawn: the sheet hides the button (`.card-course-toggle`, card.css) when the course is a column, so a button with no box says the
-// popover has no more reason to be (the mode fell, or the room came back). The card's script never reads the mode itself.
-const dash = ref<HTMLElement | null>(null);
-const toggle = ref<HTMLElement | null>(null);
-let seen: ResizeObserver | undefined;
-onMounted(() => {
-  if (!toggle.value || typeof ResizeObserver === "undefined") return;
-  seen = new ResizeObserver((entries) => {
-    if (entries.at(-1)!.contentRect.width > 0 || !coursing.value) return;
-    close();
-    // The keyboard goes where the course now is, unless it is already in it.
-    if (!dash.value?.querySelector(".card-course")?.contains(document.activeElement)) dash.value?.querySelector<HTMLElement>(".card-course [role=tab][aria-selected=true]")?.focus({ preventScroll: true });
-  });
-  seen.observe(toggle.value);
-});
-onBeforeUnmount(() => seen?.disconnect());
-watch(() => props.detail.card.id, close);
+/** The stage chosen in the rail (E2): that of the piece open at the load, else the stage the card is in; a click on a stage shows its pieces and opens the first (unless the piece open is one of them); `[` and `]` to a piece of another
+ *  stage move the choice; a tool keeps it; another card starts again. */
+const stage = ref(cardStageChoice(props.detail, props.tab));
+watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
+watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
+/** The open view has its tab in the bar (a piece of the stage chosen, or a tool): the panel is named by it; else, a piece of another stage, an expected one folded, it names itself. */
+const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardArtifactBar(props.detail, props.tab, stage.value).groups.some((g) => g.tabs.some((x) => x.tab === props.tab))));
+function chooseStage(to: string) {
+  stage.value = to;
+  const bar = cardArtifactBar(props.detail, props.tab, to);
+  if (bar.groups.some((g) => g.tabs.some((x) => x.tab === props.tab))) return;
+  const first = bar.groups.find((g) => g.stage)?.tabs[0];
+  if (first) emit("tab", first.tab);
+}
+/** The card's own views, after the pieces in the bar: what they count is theirs (the files of the Diff, the lines of the Journal, the metrics measured, the criteria of the contract). The Diff, which belongs to no stage, leads them. */
+const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
+  [CARD_DIFF_TAB]: { icon: "i-lucide-file-diff", label: tk("card.tabs.diff") },
+  [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") }, [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
+  [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
+};
+const tools = computed(() => [CARD_DIFF_TAB, CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
+const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
 </script>
 
 <template>
-  <div ref="dash" class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
+  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
-      <!-- The one frieze: the column outside focus; in focus (`.page[data-focus]`, card.css) the column is hidden and « Parcours ▾ », at the head of the bar of the artifacts, shows it in a popover, over the content. -->
-      <div class="card-course-col" :data-open="coursing || undefined">
-        <CardCourse :detail="detail" :active="tab" :fresh="newPieces" @select="(t) => { coursing = false; emit('tab', t); }">
-          <template #diff-tally><slot name="diff-tally" /></template>
-          <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => { coursing = false; emit('tab', t); }" @tidy="emit('tidy')" /></template>
-        </CardCourse>
-      </div>
-      <!-- The bar of the artifacts, in focus: before the panel, not in it (the panel is the tabpanel the frieze's lines name). The page puts « Revue N » and « Déplier » in `bar-end`. -->
-      <CardArtifactBar :detail="detail" :tab="tab" @tab="(to) => { coursing = false; emit('tab', to); }">
-        <template #lead><button ref="toggle" type="button" class="card-course-toggle" data-test="card-course-toggle" :aria-expanded="coursing" @click="coursing = !coursing">{{ t("card.dash.course") }} <span aria-hidden="true">▾</span></button></template>
+      <!-- The one rail, in focus and out of it: « À toi », the stages, the decisions. -->
+      <CardCourse :detail="detail" :stage="stage" @stage="chooseStage">
+        <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => emit('tab', t)" @tidy="emit('tidy')" /></template>
+      </CardCourse>
+      <div class="card-main">
+      <!-- The bar of the artifacts, above the panel in both modes, not in it (the panel is the tabpanel its tabs name): the pieces, then the card's own views. The page puts « Revue N » and « Déplier » in `bar-end`. -->
+      <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
+        <template #tools="slot">
+          <span class="card-artifact-bar__sep" role="presentation" />
+          <button
+            v-for="x in tools" :id="`card-tab-${x}`" :key="x" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--tool" :aria-selected="tab === x" :tabindex="slot.stop(x) ? 0 : -1" :data-test="`card-tab-${x}`" @click="emit('tab', x)"
+          ><UIcon :name="TOOLS[x]!.icon" />{{ tongue.label(TOOLS[x]!.label) }}<slot v-if="x === CARD_DIFF_TAB" name="diff-tally" /><span v-if="count(x) != null" class="card-line__meta num">{{ count(x) }}</span></button>
+        </template>
         <template #end><slot name="bar-end" /></template>
       </CardArtifactBar>
-      <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">
+      <section class="card-panel" role="tabpanel" :aria-labelledby="named ? `card-tab-${tab}` : undefined" :aria-label="named ? undefined : shelf?.label ?? t('card.tabs.talk')" data-test="card-panel">
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures', 'server'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>
@@ -185,6 +182,7 @@ watch(() => props.detail.card.id, close);
           <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :attachment-to="(l, f) => cardFileUrl(detail.card.id, f.name)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
+      </div>
     </div>
     <div v-if="(detail.awaited.length || refer || expected.length || detail.ahead.length || stale || detail.contract?.judged) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
       <CardStale v-if="stale" :stale="stale" @close="emit('closeStale')" />

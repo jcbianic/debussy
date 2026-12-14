@@ -205,7 +205,7 @@ export const WIDE = {
   BaseCardTile: 21, BaseColumns: 23,
   AgentRail: 24,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 23,
-  CardArtifactPage: 32, CardDashboard: 68, CardRail: 31, CardTalk: 27,
+  CardArtifactPage: 32, CardDashboard: 67, CardRail: 31, CardTalk: 27,
 };
 
 /** Why each debt of WIDE is there (a name per entry, the same keys): the rule that holds a list of exceptions says it (AGENTS.md). The first eight are the ones ADR 0104 D4

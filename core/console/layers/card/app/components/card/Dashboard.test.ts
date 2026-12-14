@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
-import { ADVICE, AWAITED, CAPTURES, DAG, DEMO, GROUPS, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, AWAITED, CAPTURES, COURSE, DAG, DEMO, GROUPS, SHELVES, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
@@ -29,11 +29,12 @@ const NOW = Date.parse("2026-11-09T10:17:00Z");
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
 const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, reading: { texts: {} }, lines: [], ...more });
 
-test("a card's page draws its course, its tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
+test("a card's page draws its rail, its bar of tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
   const { find } = await mount(Dashboard, props());
   assert.ok(!find("[data-test=card-brief]"), "the description is the rail's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
-  assert.ok(find("[data-test=card-course] [data-test=card-tab-demo]"), "the frieze is the column");
+  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"), "the pieces are the bar's");
+  assert.equal(find("[data-test=card-course] [data-test=card-tab-demo]"), null, "not the rail's");
   assert.equal(find("[data-test=card-tabs]"), null, "no tabs by category");
   assert.equal(find("[data-test=card-pieces]"), null, "no chips for the pieces of the verdict");
   assert.ok(find("[data-test=card-versions]"));
@@ -132,7 +133,8 @@ test("the metrics' tab draws the card's measure, as the rail's fold does; with n
 });
 
 test("the contract's tab is a titled panel that holds the contract slot, the dashboard knowing nothing of the contract", async () => {
-  const { find } = await mount(Dashboard, props({ tab: "contract" }), { contract: () => h("p", { "data-test": "slotted" }, "la région") });
+  const contract = { type: "framing", criteria: 4, promised: 6, tickets: 0, promise: null, rows: [] };
+  const { find } = await mount(Dashboard, props({ tab: "contract", detail: answered({ contract }) }), { contract: () => h("p", { "data-test": "slotted" }, "la région") });
   assert.equal(find("[data-test=card-panel]")!.getAttribute("aria-labelledby"), "card-tab-contract");
   assert.equal(find("[data-test=card-panel] h2")!.textContent, "Contrat");
   assert.match(find("[data-test=card-panel] small")!.textContent!, /cadrage promet/);
@@ -144,12 +146,12 @@ test("the metrics' tab draws the card's figures in three sections, Coût, Temps 
   assert.deepEqual(findAll("[data-test=card-panel] [data-test=figures-section]").map((s) => s.querySelector("h3")!.textContent), ["Coût", "Temps", "Mesure"]);
 });
 
-test("an archived card awaits nothing, and a card with no board has no stage to draw: its column holds what was deposited, the Journal and the Timeline", async () => {
+test("an archived card awaits nothing, and a card with no board has no stage to draw: its bar holds what was deposited, the Journal and the Timeline", async () => {
   const { find } = await mount(Dashboard, props({ detail: detail({ card: { ...detail().card, archived_at: "x" }, course: [] }) }));
   assert.equal(find("[data-test=card-decisions]"), null);
   assert.equal(find("[data-row^='stage:']"), null);
-  assert.ok(find("[data-test=card-course] [data-test=card-tab-demo]"));
-  assert.ok(find("[data-test=card-course] [data-test=card-tab-journal]"));
+  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"));
+  assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-journal]"));
 });
 
 test("a captures type's tab draws its captures, not its files, and feedback on one is put in the buffer", async () => {
@@ -188,10 +190,20 @@ test("the diff tab is a titled panel that holds the diff slot, the dashboard kno
   assert.equal(!!find("[data-test=card-versions]"), false);
 });
 
-test("the frieze's Diff line holds the slot of the tally's region, whatever the tab", async () => {
-  const { find } = await mount(Dashboard, props({ tab: "demo" }), { "diff-tally": () => h("span", { "data-test": "tally" }, "3/12") });
+test("523:C6 the Diff is among the tools, with its tally, whatever the stage", async () => {
+  const { find, findAll, set } = await mount(Dashboard, props({ tab: "demo" }), { "diff-tally": () => h("span", { "data-test": "tally" }, "3/12") });
   assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12");
+  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id).filter((id) => ["card-tab-diff", "card-tab-metrics"].includes(id)), ["card-tab-diff", "card-tab-metrics"], "the first of the tools");
+  (find("[data-test=card-stage-framing]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12", "the choice of a stage does not take it away");
+  assert.equal(findAll("[data-test=card-bar-tabs] [role=tab]").filter((t) => t.id === "card-tab-diff").length, 1, "once");
+  await set({ tab: "diff" });
+  assert.equal(find("[data-test=card-tab-diff]")!.getAttribute("aria-selected"), "true");
 });
+
+const chosen = (find: (s: string) => Element | null) => (find("[data-test=card-course] [role=tab][aria-selected=true]")?.getAttribute("data-row") ?? "").replace("stage:", "");
+const pieces = (findAll: (s: string) => Element[]) => findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id.replace("card-tab-", "")).filter((x) => !["diff", "metrics", "contract", "echange", "journal", "timeline"].includes(x));
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
   const timeline = {
@@ -664,19 +676,16 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
 
-test("526 the Échange heads the column, then « À toi » above the course: a click on an entry opens its view, « Ranger » is the page's; the pieces new are marked in the frieze", async () => {
+test("523:C5 « À toi » heads the rail; an entry opens its view and stays ticked until « Ranger »", async () => {
   const forYou = [{ key: "piece:demo", kind: "piece", tab: "demo", label: "La démo", sub: "nouvelle", done: false }, { key: "handler", kind: "handler", tab: "echange", label: "Message", sub: "x", done: true }];
-  const { find, emitted } = await mount(Dashboard, props({ forYou, newPieces: ["demo"] }));
+  const { find, emitted } = await mount(Dashboard, props({ forYou }));
   const column = find("[data-test=card-course]")!;
-  assert.equal(column.firstElementChild!.querySelector("[data-test=card-tab-echange]") !== null, true, "the Échange first in the column");
-  assert.equal(column.children[1]!.querySelector("[data-test=card-foryou]") !== null, true, "« À toi » second, above the frieze");
-  assert.equal(column.children[2]!.tagName, "UL", "then the frieze");
+  assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the rail");
+  assert.equal(column.querySelectorAll("[data-test=card-foryou-item]").length, 2, "its list is visible, with no click");
   (find("[data-test=card-foryou-item]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.tab, [["demo"]]);
   (find("[data-test=card-foryou-tidy]") as HTMLButtonElement).click();
   assert.equal(emitted.tidy?.length, 1);
-  assert.equal(find("[data-test=card-tab-demo] .card-line__mark")!.getAttribute("data-seen"), "new");
-  assert.equal(find("[data-test=card-tab-framing] .card-line__mark")!.getAttribute("data-seen"), "read");
   const none = await mount(Dashboard, props());
   assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
 });
@@ -755,104 +764,17 @@ test("the metrics' tab opens on the same signal as the rail, and shows every rea
   assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
 });
 
-// 459: « Parcours ▾ », the frieze in a popover when the card is in focus (the CSS hides the column then); one instance of it, always.
-test("459 « Parcours ▾ » shows the frieze; there is only one in the DOM, open or not; a choice emits the tab and closes it", async () => {
-  const { find, findAll, emitted } = await mount(Dashboard, props());
-  const toggle = () => find("[data-test=card-course-toggle]") as HTMLElement;
-  assert.equal(toggle().getAttribute("aria-expanded"), "false");
-  assert.equal(findAll("[data-test=card-course]").length, 1);
-  toggle().click(); await nextTick();
-  assert.equal(toggle().getAttribute("aria-expanded"), "true");
-  assert.ok(find(".card-course-col[data-open]"));
-  assert.equal(findAll("[data-test=card-course]").length, 1);
-  (find("[data-test=card-tab-framing]") as HTMLElement).click(); await nextTick();
-  assert.deepEqual(emitted.tab?.at(-1), ["framing"]);
-  assert.equal(!!find(".card-course-col[data-open]"), false);
-});
-
-test("459 Escape closes the « Parcours » popover and does nothing else", async () => {
-  const { find, emitted } = await mount(Dashboard, props());
-  (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
-  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  await nextTick();
-  assert.equal(!!find(".card-course-col[data-open]"), false);
-  assert.equal(emitted.tab, undefined);
-});
-
-// 522: the popover lives as long as its button is drawn. The browser's observer reports a box of no width once the button is `display: none`.
-class FakeResize {
-  static all: FakeResize[] = [];
-  notify: (entries: { contentRect: { width: number } }[]) => void;
-  constructor(notify: (entries: { contentRect: { width: number } }[]) => void) { this.notify = notify; FakeResize.all.push(this); }
-  observe() {}
-  disconnect() {}
-  static report(width: number) { for (const o of FakeResize.all) o.notify([{ contentRect: { width } }]); }
-}
-const resizeWas = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");   // the process is shared: what was there is put back
-const fakeResize = () => { Object.defineProperty(globalThis, "ResizeObserver", { value: FakeResize, configurable: true, writable: true }); FakeResize.all.length = 0; };
-afterEach(() => { if (resizeWas) Object.defineProperty(globalThis, "ResizeObserver", resizeWas); else if (globalThis.ResizeObserver === (FakeResize as unknown)) Reflect.deleteProperty(globalThis, "ResizeObserver"); });
-const opened = async () => {
-  fakeResize();
-  const m = await mount(Dashboard, props());
-  (m.find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
-  assert.equal(!!m.find(".card-course-col[data-open]"), true);
-  return m;
-};
-
-test("459/522 the « Parcours » popover lives as long as its button is drawn: the button gone, it closes and aria-expanded is false", async () => {
-  const { find } = await opened();
-  assert.equal(find("[data-test=card-course-toggle]")!.getAttribute("aria-expanded"), "true");
-  FakeResize.report(0); await nextTick();
-  assert.equal(!!find(".card-course-col[data-open]"), false);
-  assert.equal(find("[data-test=card-course-toggle]")!.getAttribute("aria-expanded"), "false");
-});
-
-test("522 a button still drawn keeps its popover open", async () => {
-  const { find } = await opened();
-  FakeResize.report(96); await nextTick();
-  assert.equal(!!find(".card-course-col[data-open]"), true);
-});
-
-test("522 closed by its button's going, the popover hands the keyboard focus to the selected line of the course", async () => {
-  const { find } = await opened();
-  (find("[data-test=card-course-toggle]") as HTMLElement).focus();
-  FakeResize.report(0); await nextTick();
-  const line = find("[role=tab][aria-selected=true]") as HTMLElement;
-  assert.ok(line);
-  assert.ok(document.activeElement === line, "the focus is on the selected line");
-});
-
-test("522 the card's script does not read the mode: data-focus is the sheet's alone", () => {
-  const script = readFileSync(new URL("./Dashboard.vue", import.meta.url), "utf8").split("</script>")[0]!;
-  assert.doesNotMatch(script, /data-focus/);
-  assert.doesNotMatch(script, /MutationObserver/);
-});
-
 // 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
 const cardCss = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const rule = (selector: string) => cardCss.split("}").map((r) => r.trim()).filter((r) => r.startsWith(selector + " {"));
-test("459 css: in focus the split is one column, the column of the course is hidden but for the popover, and « Parcours ▾ » is shown in focus only", () => {
-  assert.match(rule(".page[data-focus] .card-split").join(""), /grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(rule(".page[data-focus] .card-course-col > .card-course").join(""), /display: none/);
-  assert.ok(rule(".page[data-focus] .card-course-col[data-open] > .card-course").length, "open, the frieze is a popover");
-  assert.match(rule(".card-course-toggle").join(""), /display: none/);
-  assert.match(rule(".page[data-focus] .card-course-toggle").join(""), /display: (inline-)?flex/);
-});
-
-test("521 css: the « Parcours » popover is opaque, whatever the palette's --sk-raised alpha", () => {
-  const open = rule(".page[data-focus] .card-course-col[data-open] > .card-course").join("");
-  assert.match(open, /background: linear-gradient\(var\(--sk-raised\), var\(--sk-raised\)\), var\(--sk-ground\)/);
-});
-
 test("459 css: every rule that reads the mode is written .page[data-focus], never [data-focus] alone (the review notes and the source lines carry it)", () => {
   const reads = cardCss.split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("[data-focus"));
   assert.ok(reads.length > 0);
   for (const sel of reads) for (const part of sel.split(",")) if (part.includes("[data-focus")) assert.match(part.trim(), /^\.page\[data-focus\]/, part);
-  assert.match(cardCss, /prefers-reduced-motion[^{]*\{[^}]*\.page\[data-focus\]/, "no motion when the Director asks for none");
 });
 
 test("462 the bar above the card's panel keeps its rule; only the one in a page's header line goes without", () => {
-  assert.match(cardCss, /\.page\[data-focus\] \.card-artifact-bar \{[^}]*padding-bottom: 8px; border-bottom: 1px solid var\(--sk-line\)/);
+  assert.match(cardCss, /\.card-artifact-bar \{[^}]*padding-bottom: 8px; border-bottom: 1px solid var\(--sk-line\)/);
   assert.match(cardCss, /\.page-head__main > \.card-artifact-bar \{[^}]*padding-bottom: 0; border-bottom: 0/);
   // the wrap of the header's line is the page of an artifact's (its header holds the bar), never the card's own header
   const media = cardCss.slice(cardCss.indexOf("@media (max-width: 1100px)"), cardCss.indexOf("}\n}", cardCss.indexOf("@media (max-width: 1100px)")));
@@ -861,30 +783,64 @@ test("462 the bar above the card's panel keeps its rule; only the one in a page'
   for (const sel of wraps) assert.match(sel, /\.page-head:has\(> \.page-head__main > \.card-artifact-bar\)/, sel);
 });
 
-// 459 T2: the bar of the artifacts at the head of the panel, « Parcours ▾ » in it, the page's buttons in its `bar-end` slot.
-test("459 the bar of the artifacts is above the panel, holds « Parcours ▾ » and the page's buttons, and a tab of it emits the tab", async () => {
-  const { find, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
+// 459 T2, 523: the bar of the artifacts at the head of the panel, in focus and out of it, the page's buttons in its `bar-end` slot.
+test("523:C1 one rail and one bar above the panel: no « Parcours ▾ », no popover, so Escape has nothing to close and the rail stays", async () => {
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
+  assert.equal(find("[data-test=card-course-toggle]"), null, "no « Parcours ▾ »");
+  assert.equal(find(".card-course-col"), null, "no popover wrapper");
+  assert.equal(findAll("[data-test=card-course]").length, 1, "one rail");
+  const main = find(".card-main")!;
   const bar = find("[data-test=card-artifact-bar]")!;
+  assert.ok(main.contains(bar) && main.contains(find("[data-test=card-panel]")), "the bar and the panel are one column");
   assert.ok(bar.compareDocumentPosition(find("[data-test=card-panel]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "above the panel, not in the tabpanel it names");
-  assert.ok(bar.contains(find("[data-test=card-course-toggle]")), "« Parcours ▾ » leads the bar");
+  assert.ok(!main.contains(find("[data-test=card-course]")), "the rail is beside it");
   assert.ok(bar.contains(find("[data-test=page-unfold]")), "what the page puts in bar-end ends it");
-  (find("[data-test=card-bar-tab-demo]") as HTMLElement).click();
-  assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
+  const before = find("[data-test=card-course]")!.outerHTML;
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await nextTick();
+  assert.equal(find("[data-test=card-course]")!.outerHTML, before, "Escape changes nothing: there is no popover");
+  assert.equal(emitted.tab?.length ?? 0, 0);
+  (find("[data-test=card-tab-demo]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["demo"], "a tab of it emits the tab");
 });
 
-test("459 a press on « Parcours ▾ » itself is not a press outside: it closes the popover it opened", async () => {
-  const { find } = await mount(Dashboard, props());
-  const toggle = find("[data-test=card-course-toggle]") as HTMLElement;
-  toggle.click(); await nextTick();
-  toggle.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-  assert.ok(find(".card-course-col[data-open]"), "the press did not close it before the click");
-  toggle.click(); await nextTick();
-  assert.equal(!!find(".card-course-col[data-open]"), false);
+test("523:C4 a stage with no piece deposited leaves one tab in the tab order (the first tool) and the panel named by its own label, not by an id that is gone", async () => {
+  const { find, findAll } = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
+  (find("[data-test=card-stage-build]") as HTMLElement).click();
+  await nextTick();
+  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id), ["card-tab-diff"]);
+  const panel = find("[data-test=card-panel]")!;
+  const by = panel.getAttribute("aria-labelledby");
+  assert.ok(by ? !!find(`[id="${by}"]`) : !!panel.getAttribute("aria-label"), "named by a tab that is drawn, or by itself");
+  assert.equal(by, null);
+  assert.equal(panel.getAttribute("aria-label"), "La démo");
 });
 
-test("459 css: the bar of the artifacts is shown in focus only and does not stick; the walkthrough's bar keeps its place under the header", () => {
-  assert.match(rule(".card-artifact-bar").join(""), /display: none/);
-  assert.match(rule(".page[data-focus] .card-artifact-bar").join(""), /display: flex/);
+test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, Échange, Journal, Chronologie; the counts are the tools' own", async () => {
+  const contract = { type: "framing", criteria: 4, promised: 6, tickets: 0, promise: null, rows: [] };
+  const { find, findAll, emitted } = await mount(Dashboard, props({ detail: answered({ contract, journal: [{ id: 1 }, { id: 2 }] as never }) }));
+  const bar = find("[data-test=card-bar-tabs]")!;
+  const tabs = findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id);
+  assert.ok(tabs.includes("card-tab-diff"), "the Diff, with the result stage's pieces");
+  assert.deepEqual(tabs.slice(-4), ["card-tab-metrics", "card-tab-contract", "card-tab-journal", "card-tab-timeline"], "the tools close the one list");
+  for (const tab of ["diff", "metrics", "contract", "journal", "timeline"]) {
+    (bar.querySelector(`#card-tab-${tab}`) as HTMLElement).click();
+    assert.deepEqual(emitted.tab?.at(-1), [tab], tab);
+  }
+  (find("[data-test=card-bar-talk]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["echange"], "the Échange leads the bar, apart from the tabs");
+  assert.equal(bar.querySelector("#card-tab-contract .card-line__meta")!.textContent!.trim(), "4");
+  assert.equal(bar.querySelector("#card-tab-journal .card-line__meta")!.textContent!.trim(), "2");
+  assert.equal(bar.querySelectorAll("[role=tab][tabindex='0']").length, 1, "one stop in the tab order");
+  const none = await mount(Dashboard, props());
+  assert.equal(none.find("#card-tab-contract"), null, "no grid, no Contrat");
+});
+
+test("523:C1 css: the card’s bar of the artifacts is shown in focus and out of it, the artifact page’s in focus only, and it does not stick, « Revue » and « Déplier » are the focus's; the walkthrough's bar keeps its place under the header", () => {
+  assert.match(rule(".card-artifact-bar").join(""), /display: none/, "drawn nowhere by default: the artifact's page out of focus has no bar");
+  assert.match(rule(".page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar").join(""), /display: flex/, "the card's own (`.card-main`) in both modes, the artifact's header's in focus");
+  assert.match(rule(".card-artifact-bar__end").join(""), /display: none/);
+  assert.match(rule(".page[data-focus] .card-artifact-bar__end").join(""), /display: flex/);
   assert.doesNotMatch(cardCss.split("}").filter((r) => /\.card-artifact-bar/.test(r.split("{")[0]!)).join("}"), /sticky/);
   const walk = readFileSync(new URL("../../../../../app/assets/css/components/card-walk.css", import.meta.url), "utf8");
   assert.match(walk, /\.card-walk__bar \{[^}]*top: var\(--sk-head-bottom/);
@@ -898,48 +854,18 @@ test("459 css: in focus a note and a questionnaire keep a reading measure of 76 
   assert.match(measure!, /margin-inline: auto/);
 });
 
-// 522: in focus the course keeps its column beside a view held to a measure, when the card has the room (card.css, `@container card-dash`).
-const MEASURED = ":is(.card-doc--md, .source[data-view=\"formatted\"], .card-questionnaire)";
-const column = cardCss.slice(cardCss.indexOf("@container card-dash"), cardCss.indexOf("\n}", cardCss.indexOf("@container card-dash")) + 2);
-const columnRules = column.slice(column.indexOf("{") + 1).split("}").map((r) => r.trim()).filter((r) => r.includes("{"));
-const inColumn = (tail: string) => columnRules.filter((r) => r.split("{")[0]!.trim().endsWith(tail)).map((r) => r.split("{")[1]).join(";");
-
-test("522:C1 css: the card is a container named card-dash, of its inline size", () => {
-  assert.match(rule(".card-dash").join(""), /container: card-dash \/ inline-size/);
+test("523:C1 css: the bar and the panel are one column, the bar as tall as it is and the panel taking the rest; the page scrolls once (the panel), the rail beside it", () => {
+  assert.match(rule(".card-main").join(""), /display: flex; flex-direction: column/);
+  assert.match(rule(".card-split[data-fill] .card-main").join(""), /min-height: 0/);
+  assert.match(rule(".card-split[data-fill] .card-main > .card-panel").join(""), /flex: 1 1 0; min-height: 0; overflow-y: auto/);
+  assert.match(rule(".card-main > .card-artifact-bar").join(""), /flex: none/);
 });
 
-test("522:C1 css: from 290px + 24px + 48rem of card, in focus, a split that shows a view held to a measure gives the course its column over both rows, hides « Parcours ▾ » and holds the view against the course", () => {
-  assert.match(column, /^@container card-dash \(min-width: calc\(290px \+ 24px \+ 48rem\)\)/);
-  const split = ".page[data-focus] .card-split:has(> .card-panel " + MEASURED + ")";
-  const heads = columnRules.map((r) => r.split("{")[0]!.trim());
-  assert.ok(heads.length >= 5 && heads.every((h) => h.startsWith(split)), "every rule of the block is about the one split: " + heads.join(" | "));
-  assert.match(inColumn(split), /grid-template-columns: 290px minmax\(0, 1fr\)/);
-  assert.match(inColumn("> .card-course-col"), /display: contents/);
-  assert.match(inColumn("> .card-course-col > .card-course"), /display: block; grid-column: 1; grid-row: 1 \/ span 2/);
-  assert.match(inColumn(".card-course-toggle"), /display: none/);
-  assert.match(inColumn("> .card-panel " + MEASURED), /margin-inline: 0 auto/);
-});
-
-test("522:C3 css: the column comes back beside the views held to a measure only", () => {
-  const measure = cardCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(".page[data-focus] .card-doc--md, "))!;
-  const listed = [...measure.split("{")[0]!.matchAll(/\.page\[data-focus\] ([^,]+)/g)].map((m) => m[1]!.trim()).sort();
-  const has = [...column.matchAll(/:has\(> \.card-panel :is\(([^)]*\)?[^)]*)\)\)/g)][0]![1]!.split(",").map((x) => x.trim()).sort();
-  assert.deepEqual(has, listed, "the same views as the measure's rule");
-  assert.doesNotMatch(column, /diff|walk|captures|prototype/);
-});
-
-test("522 css: in focus the bar and the panel take the last column, so the bar's rule covers the panel only", () => {
-  assert.match(rule(".page[data-focus] .card-split > :is(.card-artifact-bar, .card-panel)").join(""), /grid-column: -2 \/ -1/);
-});
-
-test("522 css: the split's columns are not animated", () => {
-  assert.doesNotMatch(cardCss, /transition[^;}]*grid-template-columns/);
-  assert.doesNotMatch(cardCss, /grid-template-columns[^}]*transition/);
-});
-
-test("459 css: in focus the bar is the split's first row, as tall as it is; the panel takes the rest, so no void lies above the bar", () => {
-  const rows = rule(".page[data-focus] .card-dash > .card-split").join("");
-  assert.match(rows, /grid-template-rows: auto minmax\(0, 1fr\)/);
+test("523:C1 css: the rail's column is at most 240 px, and no rule in focus changes the split's columns", () => {
+  const columns = /\.card-split \{[^}]*grid-template-columns: (\d+)px minmax\(0, 1fr\)/.exec(cardCss);
+  assert.ok(columns && Number(columns[1]) <= 240, "a column of the rail, 240 px at most");
+  for (const r of cardCss.split("}")) if (/\[data-focus\][^{]*\.card-split\b/.test(r.split("{")[0]!)) assert.doesNotMatch(r, /grid-template-columns/, r.split("{")[0]);
+  for (const gone of [".card-course-col", ".card-course-toggle", "card-course-pop"]) assert.ok(!cardCss.includes(gone), `${gone} is gone`);
 });
 
 test("459 css: the artifact page's rail rests on the page's foot padding, so the document does not scroll past the window", () => {
@@ -961,4 +887,56 @@ test("500:C1 the tab of a server draws the page's slot with its type and label, 
   assert.ok(find("[data-test=card-panel] .card-panel__head") === null);
   assert.ok(find("[data-test=card-panel] a.card-link") === null);
   assert.ok(find("[data-test=card-version-open-1]") !== null, "« Ouvrir en pleine page » stays");
+});
+
+// The course with all its stages, and the shelves it places: Cadrage (questions, framing), Construction (none), À valider (demo, pr).
+const full = (more = {}) => detail({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
+
+test("523:C4 at load the open piece's stage is chosen, else the current one; a tool keeps the choice; a piece of another stage moves it", async () => {
+  const framing = await mount(Dashboard, props({ detail: full(), tab: "framing" }));
+  assert.equal(chosen(framing.find), "framing");
+  assert.deepEqual(pieces(framing.findAll), ["questions", "framing"], "the bar holds that stage's pieces");
+  const demo = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
+  assert.equal(chosen(demo.find), "validation");
+  assert.deepEqual(pieces(demo.findAll), ["demo", "pr"]);
+  const tool = await mount(Dashboard, props({ detail: full(), tab: "journal" }));
+  assert.equal(chosen(tool.find), "validation", "no piece open: the card's current stage");
+  await tool.set({ tab: "framing" });
+  assert.equal(chosen(tool.find), "framing", "a piece of another stage moves it ([ and ])");
+  await tool.set({ tab: "metrics" });
+  assert.equal(chosen(tool.find), "framing", "a tool keeps it");
+  await tool.set({ tab: "diff" });
+  assert.equal(chosen(tool.find), "framing", "so does the Diff");
+  await tool.set({ tab: "demo" });
+  assert.equal(chosen(tool.find), "validation");
+});
+
+test("523:C4 a click on a stage shows its pieces and opens the first; a stage with none keeps the panel and says so", async () => {
+  const { find, findAll, emitted, set } = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
+  const click = async (stage: string) => { (find(`[data-test=card-stage-${stage}]`) as HTMLElement).click(); await nextTick(); };
+  await click("framing");
+  assert.equal(chosen(find), "framing");
+  assert.deepEqual(pieces(findAll), ["questions", "framing"]);
+  assert.deepEqual(emitted.tab!.at(-1), ["questions"], "the first piece deposited");
+  await set({ tab: "questions" });   // the page follows
+  const before = emitted.tab!.length;
+  await click("build");
+  assert.equal(chosen(find), "build");
+  assert.equal(emitted.tab!.length, before, "nothing to open: the panel stays");
+  assert.match(find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
+  assert.ok(find("[data-test=card-panel]"), "the panel is still there");
+  await click("validation");
+  assert.equal(emitted.tab!.at(-1)![0], "demo", "a piece open that is not the stage's: its first");
+});
+
+test("523:C4 a click on the stage of the piece open does not change the piece; a card changed resets the choice", async () => {
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: full(), tab: "pr" }));
+  (find("[data-test=card-stage-validation]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(emitted.tab?.length ?? 0, 0, "the open piece is the stage's");
+  (find("[data-test=card-stage-framing]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(chosen(find), "framing");
+  await set({ detail: full({ card: { ...detail().card, id: 99 } }), tab: "journal" });
+  assert.equal(chosen(find), "validation", "another card: the current stage again");
 });
