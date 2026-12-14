@@ -800,6 +800,11 @@ test("459 css: in focus the split is one column, the column of the course is hid
   assert.match(rule(".page[data-focus] .card-course-toggle").join(""), /display: (inline-)?flex/);
 });
 
+test("521 css: the « Parcours » popover is opaque, whatever the palette's --sk-raised alpha", () => {
+  const open = rule(".page[data-focus] .card-course-col[data-open] > .card-course").join("");
+  assert.match(open, /background: linear-gradient\(var\(--sk-raised\), var\(--sk-raised\)\), var\(--sk-ground\)/);
+});
+
 test("459 css: every rule that reads the mode is written .page[data-focus], never [data-focus] alone (the review notes and the source lines carry it)", () => {
   const reads = cardCss.split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("[data-focus"));
   assert.ok(reads.length > 0);
