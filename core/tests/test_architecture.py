@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import functools
 import importlib
+import importlib.util
 import inspect
 import os
 import re
@@ -2210,6 +2211,105 @@ def test_the_extension_import_guard_bites_on_the_gateway_package():
     assert extension_faults("gateway.py", "from debussy_gateway import Who\n") == []
     assert len(extension_faults("gateway.py", "from debussy_gateway.director import Who\n")) == 1
     assert len(extension_faults("service.py", "from debussy_gateway import Who\n")) == 1
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# AN EXTENSION TAKES OF THE CORE ONLY ITS PART (ADR 0057, card 515). An extension is handed the whole `Debussy`, so nothing but a list
+# kept it from depending on all of the core. `domain/debussy/interface.json` is that list, as `console/app/interface.json` is the
+# console's: the names an extension's package imports of the core (`debussy.session.Tell`, `debussy_gateway.Who`) and the members of the
+# `Debussy` it is handed, down to the verb (`debussy.build.Debussy.cards.create`). The file is the one pin: its diff is the decision.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+OFFERED_FILE = DOMAIN / "interface.json"
+HANDED = "debussy.build.Debussy"
+
+
+def offered_part() -> list[str]:
+    import json
+
+    return list(json.loads(OFFERED_FILE.read_text(encoding="utf-8")))
+
+
+def taken_by(source: str) -> set[str]:
+    """What the `source` of an extension takes of the core: the names it imports from `debussy` or `debussy_gateway` (under
+    `TYPE_CHECKING` too: a type is part of the contract), and, for each outermost chain of attributes from the `Debussy` it is handed,
+    that member and its verb.
+
+    shortcut: a verb called on an imported class (`Sessions`, offered whole) or through a local alias is not traced: what is pinned is the
+    class, or the member reached. To refine when a second extension takes the class of a whole brick."""
+    taken: set[str] = set()
+    nodes = walked(source)
+    inner = {id(n.value) for n in nodes if isinstance(n, ast.Attribute)}
+    for n in nodes:
+        if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module and n.module.split(".")[0] in ("debussy", "debussy_gateway"):
+            taken |= {f"{n.module}.{a.name}" for a in n.names}
+        elif isinstance(n, ast.Import):  # `import debussy.card as c`: the module is taken, whatever the alias
+            taken |= {a.name for a in n.names if a.name.split(".")[0] in ("debussy", "debussy_gateway") and "." in a.name}
+        elif isinstance(n, ast.Attribute) and id(n) not in inner and (chain := _chain(n, {})):
+            taken.add(".".join([HANDED, *chain[:2]]))
+    return taken
+
+
+def test_the_offered_part_is_sorted_and_without_doubles():
+    part = offered_part()
+    assert part == sorted(set(part))
+
+
+@pytest.mark.proves("515:C2")
+def test_an_extension_takes_of_the_core_only_its_part():
+    assert extension_packages(), "extensions/*/debussy_* finds nothing: the guard would hold nothing"
+    offered = set(offered_part())
+    faults = [
+        f"{file.relative_to(EXTENSIONS)}: {name}"
+        for package in extension_packages()
+        for file in sorted(package.rglob("*.py"))
+        for name in sorted(taken_by(file.read_text(encoding="utf-8")) - offered)
+    ]
+    assert not faults, (
+        "an extension takes of the core what its part does not offer (ADR 0057): add the name to core/domain/debussy/interface.json in a "
+        "commit that says why, or do not take it:\n" + "\n".join(faults)
+    )
+
+
+@pytest.mark.proves("515:C2")
+def test_every_name_the_core_offers_exists(world):
+    missing: list[str] = []
+    for name in offered_part():
+        if name.startswith(HANDED + "."):
+            target: Any = world.debussy
+            for step in name.removeprefix(HANDED + ".").split("."):
+                if not hasattr(target, step):
+                    missing.append(name)
+                    break
+                target = getattr(target, step)
+            continue
+        module, _, attr = name.rpartition(".")
+        try:
+            found = hasattr(importlib.import_module(module), attr) or importlib.util.find_spec(name) is not None
+        except ImportError:
+            found = False
+        if not found:
+            missing.append(name)
+    assert not missing, "the core no longer offers what its part promises (a rename breaks the published extensions):\n" + "\n".join(
+        missing
+    )
+
+
+@pytest.mark.proves("515:C2")
+def test_the_offered_part_guard_bites():
+    outside = "from debussy.card import Cards\nimport debussy.kernel.work as w\n\ndebussy.cards.archive(1)\n"
+    inside = "from debussy.session import Tell\ndebussy.cards.create(1)\nself.debussy.boards.get(1).board.name\nbricks().settings.runtime\n"
+    offered = {
+        "debussy.session.Tell",
+        f"{HANDED}.cards.create",
+        f"{HANDED}.boards.get",
+        f"{HANDED}.settings.runtime",
+    }
+    assert taken_by(outside) - offered == {
+        "debussy.card.Cards",
+        "debussy.kernel.work",
+        f"{HANDED}.cards.archive",
+    }
+    assert taken_by(inside) == offered
 
 
 # The core declares no agent (ADR 0017 A12, ADR 0032): an agent is the instance's file, which it pulls from a template of the package. In

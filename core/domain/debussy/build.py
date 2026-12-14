@@ -51,7 +51,8 @@ class Debussy:
     both: a board owns its steward; `cards` above them: a card owns its handler and asks its board which state it may enter; `host` beside the sessions: the machine they run on; `queue` beside them too: the line of the long commands they ask to run; `account`
     above them: the Claude Code account they run under, and its quota), the instance they run for (`debussy.instance`: its definition, its subjects, who may restart it), and the Debussy that runs it on
     this host (`debussy.runtime`: its version, its versions to take, its restart and update cycle, ADR 0064).
-    An extension is handed the whole of it, its `settings` and its `extensions` included (ADR 0057)."""
+    An extension is handed the whole of it, but takes only the part `interface.json` lists, the members down to the verb and the names
+    it imports (ADR 0057, card 515)."""
 
     sessions: session.Sessions
     assignments: agent.Assignments

@@ -3,7 +3,8 @@
 An extension names the core; the core never names an extension. This one only uses the core's public verbs (`debussy.session`, the
 brick's interface), and speaks as the engine's entry named after it, so the ledger shows who asked (the requester `engine:<name>`;
 the owner of what it starts is `external` unless it names one). Delete `example` and write the first thing the intent needs; keep
-the shape: the package `debussy_<name>`, its tests in `tests/test_<name>.py`."""
+the shape: the package `debussy_<name>`, its tests in `tests/test_<name>.py`. What it takes of the core is the part listed in
+`core/domain/debussy/interface.json`: a name outside it fails `test_an_extension_takes_of_the_core_only_its_part`."""
 
 from __future__ import annotations
 
