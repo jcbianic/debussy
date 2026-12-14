@@ -96,10 +96,12 @@
     debussy card decide --id N --seen S --decision D --option O [--note TEXT] [--ask TYPE[:optional] … [--for S]] [--json]
         a decision its board declares taken on the card; told to its handler. --ask: a demand written with it (see `card demand`),
         both or neither
-    debussy card demand --id N --ask TYPE[:optional] … [--for S] [--json]
+    debussy card demand --id N --ask TYPE[:optional] … [--for S | --anytime] [--note TEXT] [--json]
         the Director's demand for a step ahead of the card (S; default: the next one of its type's path): artifacts of its type, each
         required (the board keeps the card out of the step until it is deposited after the demand) or `:optional` (asked, never in the
-        way); the last demand of a step replaces the one before. Told to its handler (exit 3 for a session)
+        way); the last demand of a step replaces the one before. --anytime: a wish, with no step and never in the way of a gate, for any
+        type of the card, at any state; each --ask is optional, wishes add up. --note: a line on what you expect, told with it. Told to
+        its handler (exit 3 for a session)
     debussy card write --id N --kind K [--to L] TEXT… | --file F [--json]
         a line of a kind its type declares written to its journal; told to its handler, or to whom asked when it answers a line. A kind that answers another (card show
         lists them: « answers question ») names the line it answers by its place: --to L (a line of that kind that waits for its answer)
@@ -210,22 +212,29 @@ AskTypes = Annotated[
     typer.Option("--ask", help="An artifact type asked for a step ahead, `TYPE` (required) or `TYPE:optional`; repeat it."),
 ]
 AskFor = Annotated[str, typer.Option("--for", help="The step the demand aims at, a state ahead of the card (default: the next one).")]
+AskAnytime = Annotated[bool, typer.Option("--anytime", help="A wish: no step, each --ask optional, in the way of no gate.")]
+AskNote = Annotated[str, typer.Option("--note", help="A line on what you expect of the artifacts asked.")]
 
 
-def asked(ask: list[str] | None, to: str) -> Ask | None:
-    """The demand `--ask TYPE[:optional]` (repeated) and `--for S` make, None when nothing is asked; `--for` goes with `--ask`."""
+def asked(ask: list[str] | None, to: str, anytime: bool = False, note: str = "") -> Ask | None:
+    """The demand `--ask TYPE[:optional]` (repeated) and `--for S` make, None when nothing is asked; `--for` and `--note` go with `--ask`.
+    `--anytime` makes a wish: each type is optional, and no step is named."""
     if not ask:
         if to:
             raise invalid("ASK", "--for names the step of a demand: give --ask TYPE[:optional]")
+        if note or anytime:
+            raise invalid("ASK", "--anytime and --note go with --ask TYPE[:optional]")
         return None
+    if anytime and to:
+        raise invalid("ASK", "--anytime is a wish with no step: not with --for")
     required: list[str] = []
     optional: list[str] = []
     for x in ask:
         type, _, how = x.partition(":")
         if how not in ("", "optional"):
             raise invalid("ASK", f"--ask TYPE or TYPE:optional, not {x!r}")
-        (optional if how else required).append(type)
-    return Ask(to=to, required=required, optional=optional)
+        (optional if how or anytime else required).append(type)
+    return Ask(to=to, required=required, optional=optional, anytime=anytime, note=note)
 
 
 def line(c: CardView) -> str:
@@ -620,7 +629,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
         lines += [f"decision {x.text}" + (" (green)" if x.green else "") + (f": {x.note}" if x.note else "") for x in d.decisions]
         for want in d.demands:
             lines.append(
-                f"demand {want.state}: {want.type_label} {'required' if want.required else 'optional'}, {'deposited' if want.deposited else 'missing'}"
+                f"demand {want.state or 'anytime'}: {want.type_label} {'required' if want.required else 'optional'}, {'deposited' if want.deposited else 'missing'}"
                 + ("  (the board asks it anyway)" if want.always else "")
             )
             if want.description:
@@ -1372,9 +1381,10 @@ def decide(
 
 @app.command()
 @guarded
-def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", as_json: Json = False) -> None:
-    """Ask for artifacts for a step ahead of a card, each required or optional; it is told to its handler. The Director alone."""
-    req = asked(ask, to)
+def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", anytime: AskAnytime = False, note: AskNote = "", as_json: Json = False) -> None:
+    """Ask for artifacts for a step ahead of a card, each required or optional, or wish for them with no step (`--anytime`); it is told
+    to its handler. The Director alone."""
+    req = asked(ask, to, anytime, note)
     if req is None:
         raise invalid("ASK", "give --ask TYPE[:optional]")
     debussy = wiring.debussy()
