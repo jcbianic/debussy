@@ -9,7 +9,7 @@
 // that is `labelled`, in a halo that holds several states. A parent card at home (`meta`: her split, ADR 0069) is a compact meta tile: no
 // activity of her own, her sub-cards' bar and what ended; the brick computes the counts. A card whose figures are out of their range (`out`, the brick's count, the page's too: card 262) takes an icon and « N hors plage », `data-out`, folded or not; none when `out` is 0.
 // The `mark` slot, given the `card`, is where a page says where the card comes from (a routine, card 470): it ends the agent's line, or the band when no agent is drawn, or the signals once folded; it counts for nothing here.
-// A figure over its board's target (`missed`, the brick's, ADR 0078)
+// With `TILE_STEADY` provided and true, a tile gains no block while the page is open (see `stay`). A figure over its board's target (`missed`, the brick's, ADR 0078)
 // takes a mark, `data-miss`, the target for its icon and its words in `title` and `aria-label`: the cost, the time, or, for the stay, the band's time since; folded, the cost, and a target for a late time.
 import type { PlacedCard, TileAgent, TileFaces, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
@@ -37,6 +37,10 @@ const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongu
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
 const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
 const receipts = computed(() => (question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, props.now).hidden)));
+// A page that says `steady` (TILE_STEADY: the board, card 532) does not let a drawn tile grow while it is open: a block the tile came without (its message, question, deposits, job, figures out of range) is not added, and comes with the next arrival.
+const steady = inject(TILE_STEADY, ref(false));
+const stay = (live: () => boolean) => { const first = live(); return computed(() => live() && (!steady.value || first)); };
+const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value);
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
 /** What a face says to a screen reader: who it opens, and its state, or that it is off the team. */
@@ -91,17 +95,17 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         </button>
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
-      <p v-if="out" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
-      <p v-if="message && !question" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
+      <p v-if="out && hasOut" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
+      <p v-if="message && hasMessage && !hasQuestion" class="cardtile__message" :data-kind="message.kind" data-test="board-card-message">
         {{ message.text }}
         <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>
         <NuxtLink v-if="a.word === 'queued' && a.quota_cut_at" to="/observability/quota" class="cardtile__link" data-test="board-card-quota">{{ t('shell.tile.seeQuota') }}</NuxtLink>
         <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" :title="t('shell.tile.handedTitle')" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.handedOpen') }}</button>
         <small v-if="message.when">{{ message.when }}</small>
       </p>
-      <BaseQuestion v-if="question" compact :line="question" @reply="(r) => emit('reply', card.id, r)" />
+      <BaseQuestion v-if="question && hasQuestion" compact :line="question" @reply="(r) => emit('reply', card.id, r)" />
       <BaseAnswerReceipt v-for="r in receipts" :key="r.line" compact :receipt="r" :now="now" @retell="(line) => emit('retell', card.id, line)" />
-      <p v-if="job" class="cardtile__job" :data-long="jobLong(job, now) || undefined" data-test="board-card-job">
+      <p v-if="job && hasJob" class="cardtile__job" :data-long="jobLong(job, now) || undefined" data-test="board-card-job">
         <UIcon name="i-lucide-cog" class="icon-s" />
         <NuxtLink :to="jobPath(job.id)" class="cardtile__link" :title="jobLabel"><b>{{ t('shell.job.label', { id: job.id }) }}</b></NuxtLink>
         <small v-if="a.jobs.length > 1" class="num">{{ t('shell.job.more', { n: a.jobs.length - 1 }) }}</small>
@@ -114,7 +118,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
         <span class="num" :title="miss.cost || t('shell.tile.costTitle')" :aria-label="miss.cost || undefined" :data-miss="miss.cost ? '' : undefined"><UIcon :name="miss.cost ? 'i-lucide-target' : 'i-lucide-coins'" class="icon-s" />{{ tileCost(a) }}</span>
         <span v-if="!crowded" class="num" :title="t('shell.tile.sessionsTitle')"><UIcon name="i-lucide-users" class="icon-s" />{{ a.active || "—" }}</span>
       </p>
-      <p v-if="a.deposited.length" class="cardtile__deposits" data-test="board-card-deposits">
+      <p v-if="a.deposited.length && hasDeposits" class="cardtile__deposits" data-test="board-card-deposits">
         <template v-for="d in deposits" :key="d.x.id">
           <NuxtLink v-if="depositTo" :to="depositTo(d.x.id)" class="cardtile__deposit" :data-asked="d.x.asked || undefined" :title="d.title" :aria-label="d.aria">
             <UIcon name="i-lucide-paperclip" class="icon-s" />{{ d.x.label }}{{ d.x.count ? ` · ${d.x.count}` : "" }}<UIcon v-if="d.x.asked" name="i-lucide-hand-helping" class="icon-s" />

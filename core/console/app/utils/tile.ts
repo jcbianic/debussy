@@ -10,6 +10,9 @@ import { tk, type MessageKey } from "./i18n.ts";
 /** When the closed quota starts again (a UTC stamp, "" when it is open or its end is unknown), which the layout provides to the tiles it cut. */
 export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-reset");
 
+/** Provided by a page whose tiles must not move while it is open (card 532): a tile drawn without its message, its question, its deposits, its job or its figures out of range does not gain them; they come with the next arrival. */
+export const TILE_STEADY: InjectionKey<Readonly<Ref<boolean>>> = Symbol("tile-steady");
+
 /** A column of a board, its states and their cards (GET /cards/board/{id}). */
 export type CardColumn = Schemas["CardColumn"];
 /** A card as its board places it: its moves (computed by the brick), what it is doing and what it awaits: decisions, and the lines
