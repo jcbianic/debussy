@@ -23,7 +23,7 @@ test("527:C1 the bar sticks at the walk's dock with no offset, which is the pane
   assert.match(css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!, /top:\s*var\(--sk-walk-top\)\s*;/);
   assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, /--sk-walk-top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)/);   // the page scrolls: under its header
   const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");   // the panel scrolls (sticky measures from it): at its top edge, as the Diff's heads
-  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\) \.card-panel \.card-walk \{ --sk-walk-top: 0px; \}/);
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;?\s*\}/);
   assert.doesNotMatch(css, /\.card-walk__bar > button/, "the arrows have their own class: the basket is a button too and must not be squeezed to 28 px");
   assert.match(css, /\.card-walk__nav \{[^}]*width: 28px/);
   assert.match(css, /--sk-walk-bar:\s*44px/);

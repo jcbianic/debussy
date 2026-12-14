@@ -203,6 +203,21 @@ test("527:C3 the file read is that of the anchor the reading line reached", asyn
   } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); }
 });
 
+test("527:C1 the reading line is the real base of the stuck bar, in the window's own coordinates", async () => {
+  const bar = document.createElement("div"); bar.className = "card-walk__bar"; bar.getBoundingClientRect = () => ({ bottom: 61 }) as DOMRect; document.body.append(bar);
+  const target = document.createElement("section"); target.id = "etape-1"; document.body.append(target);
+  const margins: string[] = [];
+  class Fake { constructor(_cb: unknown, o: { rootMargin?: string } = {}) { margins.push(o.rootMargin ?? ""); } observe() {} disconnect() {} }
+  (globalThis as Record<string, unknown>).IntersectionObserver = Fake;
+  try {
+    serve();
+    const { unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+    await settle();
+    assert.ok(margins.length > 0 && margins.every((m) => m.startsWith("-62px ")), `the line sits at 61 px: ${margins.join(" | ")}`);
+    await unmount();
+  } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; bar.remove(); target.remove(); }
+});
+
 test("527:C5 a comment put in the visit's queue is the Diff tab's after a remount, and one send posts them all", async () => {
   const store = new Map<string, string>();
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });

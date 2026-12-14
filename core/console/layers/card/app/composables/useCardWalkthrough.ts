@@ -13,12 +13,12 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const review = useCardReview(card, () => read.refresh());   // the Diff tab's queue: the comments of the visit are the same
   const walk = computed(() => cardWalkthrough(deposit.value ?? { id: 0, steps: [] }, read.diff.value, read.detail.value?.walked ?? []));
   const count = computed(() => walk.value.steps.length);
-  const line = () => { const bar = document.querySelector<HTMLElement>(".card-walk__bar"); return bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight : 0; };
+  // The reading line, in the window's coordinates (the observer's): the base of the bar as it is stuck, whether the page or the panel scrolls under it.
+  const line = () => document.querySelector<HTMLElement>(".card-walk__bar")?.getBoundingClientRect().bottom ?? 0;
   const reading = useReading(
     () => walk.value.steps.flatMap((_, i) => document.getElementById(cardWalkStepId(i)) ?? []),
     {
       end: () => document.getElementById(cardWalkStepId(count.value - 1)),
-      // The reading line: under the page's header (`--sk-head-bottom`, which the stuck bar's `top` resolves to) and the bar itself.
       line,
     },
   );
