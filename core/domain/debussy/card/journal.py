@@ -373,6 +373,7 @@ def commented(
     said: str = "",
     frame: Frame | None = None,
     excerpt: str = "",
+    nth: int = 1,
 ) -> Entry:
     """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare mark), `mark` its mark (`conform` or `adjust`; the key is absent with none, and a line
     written before as `validated: "1"` reads `conform`);
@@ -389,6 +390,7 @@ def commented(
         **({"frame": frame.text} if zone and frame else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
         **({"excerpt": excerpt} if line and excerpt.strip() else {}),
+        **({"nth": str(nth)} if line and excerpt.strip() and nth > 1 else {}),
         **({"end_line": str(end)} if end > line > 0 else {}),
         **attached(files),
     }
@@ -397,17 +399,19 @@ def commented(
     elif line:
         data["comment"] = text
         words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), text) if w)
-        text = f"{name}:{span(line, end)}{_on(excerpt)} : {words}"
+        text = f"{name}:{span(line, end)}{_on(excerpt, nth)} : {words}"
     elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
         data["comment"] = text
         text = f"{name} : {text}"
     return Entry(owner(card), at, actor, "comment", text, data=data, state=state)
 
 
-def _on(excerpt: str) -> str:
-    """` sur « words »` (runs of blanks squeezed to one), or nothing for a blank excerpt: the words a line comment is on (card 524)."""
+def _on(excerpt: str, nth: int = 1) -> str:
+    """` sur « words »` (runs of blanks squeezed to one), or nothing for a blank excerpt: the words a line comment is on, and
+    ` (2e occurrence)` past the first (card 524)."""
     words = " ".join(excerpt.split())
-    return f" sur « {words} »" if words else ""
+    rank = f" ({nth}e occurrence)" if nth > 1 else ""
+    return f" sur « {words} »{rank}" if words else ""
 
 
 def span(line: int, end: int = 0) -> str:
@@ -433,6 +437,7 @@ def line_said(
     marker: str = "",
     recall: tuple[int, Mark] | None = None,
     excerpt: str = "",
+    nth: int = 1,
 ) -> str:
     """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's): its mark
     in words (`LINE_MARKS`) and its text, either alone or both; `marker`, the `Pn` the first line carries, is cited after the line;
@@ -440,7 +445,7 @@ def line_said(
     words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), f"« {text} »" if text else "") if w)
     cited = f" [{marker}]" if marker else ""
     back = f" (v{recall[0]} : {LINE_MARKS[recall[1]]})" if recall and recall[1] != mark else ""
-    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)}{cited} (« {anchor} »){_on(excerpt)} : {words}{back}"
+    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)}{cited} (« {anchor} »){_on(excerpt, nth)} : {words}{back}"
 
 
 ADJUST_NOTE = (
@@ -977,6 +982,14 @@ def _zone(data: Mapping[str, str]) -> Zone | None:
         return None
 
 
+def _rank(data: Mapping[str, str]) -> int:
+    """The rank of a comment's excerpt (card 524): `nth` as written, 1 when absent or unreadable (a line read never raises)."""
+    try:
+        return max(int(data.get("nth", 1)), 1)
+    except (TypeError, ValueError):
+        return 1
+
+
 def _notes(
     lines: Iterable[Entry], held: Mapping[int, Artifact], names: Mapping[str, str], working: bool = False, words: Words | None = None
 ) -> Notes:
@@ -993,6 +1006,8 @@ def _notes(
                 line=int(e.data.get("line", 0)),
                 end_line=int(e.data.get("end_line") or e.data.get("line") or 0),
                 anchor=e.data.get("anchor", ""),
+                excerpt=e.data.get("excerpt", ""),
+                nth=_rank(e.data),
                 at=e.at,
                 actor=key(e.actor),
                 actor_name=shown(e.actor, names),

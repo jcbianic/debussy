@@ -1074,6 +1074,7 @@ def test_the_search_forgives_a_small_typo_after_the_exact_matches(client, world)
 
 
 @pytest.mark.proves("524:C3")
+@pytest.mark.proves("524:C11")
 def test_524_an_excerpt_is_a_422_without_a_line_with_a_mark_or_too_long(client, world, tmp_path):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
@@ -1084,12 +1085,13 @@ def test_524_an_excerpt_is_a_422_without_a_line_with_a_mark_or_too_long(client, 
         {"artifact": n, "text": "x", "excerpt": "très"},
         {"artifact": n, "line": 1, "mark": "adjust", "excerpt": "très"},
         {"artifact": n, "line": 1, "text": "x", "excerpt": "m" * 2001},
+        {"artifact": n, "line": 1, "text": "x", "nth": 2},
     ):
         r = client.post("/cards/1/comments", json=bad)
         assert (r.status_code, r.json()["code"]) == (422, "COMMENT_EXCERPT")
     blank = client.post("/cards/1/comments", json={"artifact": n, "line": 1, "text": "x", "excerpt": "  "})
     assert blank.status_code == 200 and " sur « " not in blank.json()["text"]
-    ok = client.post("/cards/1/comments", json={"artifact": n, "line": 1, "text": "x", "excerpt": "très"})
-    assert ok.status_code == 200 and "sur « très »" in ok.json()["text"]
+    ok = client.post("/cards/1/comments", json={"artifact": n, "line": 1, "text": "x", "excerpt": "très", "nth": 2})
+    assert ok.status_code == 200 and "sur « très » (2e occurrence)" in ok.json()["text"]
     kept = [e for e in world.journal.of("card:1") if e.kind == "comment"]
-    assert "excerpt" not in kept[-2].data and kept[-1].data["excerpt"] == "très"
+    assert "excerpt" not in kept[-2].data and kept[-1].data["excerpt"] == "très" and kept[-1].data["nth"] == "2"

@@ -2151,8 +2151,8 @@ def test_524_a_batch_takes_an_excerpt_and_its_help_and_error_name_it(world, tmp_
     f.write_text("un très bien\n")
     n = str(world.cards.deposit("1", "demo", [f])[0].id)
     batch = tmp_path / "words.json"
-    batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "trop long", "excerpt": "très"}}]')
-    assert "sur « très »" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
-    assert "excerpt" in cli("card", "comment", "--help").output
+    batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "trop long", "excerpt": "très", "nth": 2}}]')
+    assert "sur « très » (2e occurrence)" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
+    assert "excerpt, nth" in cli("card", "comment", "--help").output
     batch.write_text("{}")
-    assert "excerpt" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
+    assert "excerpt, nth" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
