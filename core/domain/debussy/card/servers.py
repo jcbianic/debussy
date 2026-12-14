@@ -17,7 +17,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from debussy.artifact import Artifact
+from debussy.artifact import FORMS, Artifact
 from debussy.card import model as d
 from debussy.card.model import CardEntry
 from debussy.card.views import DriftView, LiveServer, ServersView, ServerView
@@ -96,7 +96,7 @@ class Servers:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de serveur (son board en déclare les types)")
             a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-            if a.form != "server":
+            if FORMS[a.form].recipe != "serves":
                 raise invalid("SERVER", f"« {a.label} » n'est pas un serveur : le board le déclare de la forme {a.form}")
             held = [x for _, x in sorted(self._held(c.id).items()) if x.deposit.type == a.id]
         return c, a, held[-1] if held else None

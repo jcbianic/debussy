@@ -26,7 +26,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, Literal
 
-from debussy.artifact import Artifact, Mark, Step, Zone, applicable
+from debussy.artifact import FORMS, Artifact, Mark, Step, Zone, applicable
 from debussy.card import journal as j
 from debussy.card.model import COMMENT_MAX, LINE_MAX, REVIEW_MAX, TEXT_MAX, checked_progress, checked_ref
 from debussy.card.views import (
@@ -229,7 +229,7 @@ def remark(
     if a is None:
         raise not_found("CAPTURE", f"carte {s.card} : pas d'artefact à la ligne {r.artifact}")
     if (shot := a.deposit.shot) is None:
-        if r.zone and form(a.deposit.type) == "prototype":
+        if r.zone and FORMS[form(a.deposit.type)].frame:
             return _on_frame(r, r.zone, a, version(a), line)
         return _on_whole(s, r, a, form, line)
     if r.frame:
@@ -271,7 +271,7 @@ def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], lin
         )
     if r.mark:
         raise invalid("COMMENT", "une appréciation porte sur une capture : on n'apprécie pas un autre artefact")
-    if form(a.deposit.type) == "questionnaire":
+    if not FORMS[form(a.deposit.type)].commented:
         raise invalid("COMMENT_FORM", f"carte {s.card} : l'artefact {r.artifact} est un questionnaire : on y répond, on ne le commente pas")
     return Remark(line(mark=None, name=a.name), j.whole_said(a.name, a.deposit.url, r.text.strip()), "whole")
 

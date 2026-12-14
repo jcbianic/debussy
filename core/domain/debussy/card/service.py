@@ -98,7 +98,18 @@ from typing import Any, Literal, cast
 
 from debussy.agent import Assignments, AssignmentTell, Conversation, OwnerWork, PostWork, Tuned, Tuning
 from debussy.agent import Relief as AgentRelief
-from debussy.artifact import Artifact, ArtifactFile, Artifacts, ArtifactSource, ArtifactView, link_kind, revised, version_of, versions
+from debussy.artifact import (
+    FORMS,
+    Artifact,
+    ArtifactFile,
+    Artifacts,
+    ArtifactSource,
+    ArtifactView,
+    link_kind,
+    revised,
+    version_of,
+    versions,
+)
 from debussy.card import births as bi
 from debussy.card import boxes, prune, recap
 from debussy.card import branches as bs
@@ -1034,24 +1045,23 @@ class Cards:
         if not c.board:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
         a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-        if a.recipe and a.form not in (
-            "server",
-            "link",
+        if (
+            a.recipe and FORMS[a.form].recipe == "produces"
         ):  # a link that cites a recipe is deposited by hand: the recipe merges what it names (card 471)
             raise refused(
                 "RECIPE",
                 f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",
             )
         interactive = self._interactive(a, interactive)
-        walk = a.form == "file" and a.walkthrough
+        walk = a.walkthrough
         if walk and len(commit.strip()) < 7:
             raise invalid(
                 "COMMIT",
                 f"« {a.label} » raconte un commit : donnez --commit, au moins 7 caractères (celui de la tête poussée de la branche)",
             )
-        if a.form == "link" and (files or not url.strip()):
+        if FORMS[a.form].deposit == "address" and (files or not url.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
-        if a.form not in ("link", "server") and (url.strip() or title.strip()):
+        if FORMS[a.form].deposit == "files" and (url.strip() or title.strip()):
             raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
         with self._artifacts.prepare(
             f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit="" if walk else commit, path=path
@@ -1096,7 +1106,9 @@ class Cards:
         added = []
         with self._lock, self._store.transaction():
             c = self._live(key)
-            if a.form == "dag":  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
+            if FORMS[
+                a.form
+            ].boxes:  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
                 lines, rows = self._reading.journal(c.id)
                 for name, what in ready:
                     boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
@@ -1126,8 +1138,8 @@ class Cards:
             if not c.board:
                 raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de recette (son board en déclare les types)")
             a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-        if not a.recipe or a.form not in ("captures", "file"):
-            why = "c'est le Directeur qui le lance" if a.form == "server" else "il n'a pas de recette qui produise"
+        if not a.recipe or FORMS[a.form].recipe != "produces":
+            why = "c'est le Directeur qui le lance" if FORMS[a.form].recipe == "serves" else "il n'a pas de recette qui produise"
             raise refused("RECIPE", f"« {a.label} » : {why}")
         return c, a
 
@@ -1158,7 +1170,7 @@ class Cards:
             raise refused("DIRTY", f"{work} a des modifications non commitées : commitez, puis relancez la recette")
         made = {"recipe": a.recipe, "job": str(job), "commit": found.commit}
         with self._artifacts.prepare(
-            f"card:{c.id}", declared_type(a), url="", title="", commit=found.commit if a.form == "captures" else "", folder=Path(out)
+            f"card:{c.id}", declared_type(a), url="", title="", commit=found.commit if FORMS[a.form].shots else "", folder=Path(out)
         ) as ready:
             added = self._put(key, a, ready, caller, made)
             taken = {n for n, _ in ready}
@@ -1198,7 +1210,7 @@ class Cards:
         if a is None:
             raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n}")
         dep = a.deposit
-        if dep.url or dep.shot or self._form(c, dep.type) != "file":
+        if dep.url or dep.shot or not FORMS[self._form(c, dep.type)].text:
             raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas un fichier de texte, il n'a pas de ligne à commenter")
         f = self.artifact(key, str(n))  # a pruned file, a file gone: not found
         try:
@@ -1971,7 +1983,7 @@ class Cards:
     def _recipe(self, c: CardEntry, type: str) -> tuple[str, str, builtins.list[str]] | None:
         """The recipe the link type `type` cites, `(id, label, command)`; None when it is no link or cites none (card 471)."""
         a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
-        return (a.recipe, a.label, a.run) if a and a.form == "link" and a.run else None
+        return (a.recipe, a.label, a.run) if a and FORMS[a.form].recipe == "merges" and a.run else None
 
     def clone(self, board: str, repository: str = "") -> CloneTree:
         """The shape of the clone of one of the board's repositories (the default one unless `repository` says), read from its refs with the
@@ -2109,14 +2121,18 @@ class Cards:
             raise not_found("ARTIFACT", f"carte {c.id} : pas de version {version} sous le type {type!r} ({len(found)} en tout)")
         form = self._form(c, type)
         files = []
-        for a in [v.artifacts[-1] for v in found] if form == "link" and not version else found[(version or len(found)) - 1].artifacts:
+        for a in (
+            [v.artifacts[-1] for v in found]
+            if FORMS[form].deposit == "address" and not version
+            else found[(version or len(found)) - 1].artifacts
+        ):
             if not a.deposit.file:
                 files.append(DepositedFile(name=a.name, url=a.deposit.url))
                 continue
             path = self._artifacts.path(f"card:{c.id}", a)
             if a.pruned or not path.is_file():
                 raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} n'est plus là (élagué ou retiré)")
-            if form == "captures":
+            if FORMS[form].shots:
                 files.append(DepositedFile(name=a.name, path=str(path)))
                 continue
             try:

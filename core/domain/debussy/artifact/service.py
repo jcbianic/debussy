@@ -14,6 +14,7 @@ from typing import NamedTuple
 from uuid import uuid4
 
 from debussy.artifact.model import (
+    FORMS,
     PROTOTYPE_MAX,
     Artifact,
     ArtifactType,
@@ -94,7 +95,7 @@ class Artifacts:
             sha, page = served(commit, path)
             yield [(checked_title(title) or type.label, Deposit(type.id, "", set=token, interactive=interactive, commit=sha, path=page))]
             return
-        if path or (commit and type.form != "captures"):
+        if path or (commit and not FORMS[type.form].shots):
             raise invalid(
                 "ARTIFACT",
                 f"« {type.label} » ne se dépose pas avec un commit ou un chemin : cela ne vaut que pour un serveur ou une visite",
@@ -205,7 +206,7 @@ def _ref(owner: str) -> str:
 def _from_folder(t: ArtifactType, folder: Path) -> list[Path]:
     """The files of a deposit that a form takes of `folder`, written by a recipe: for captures its one top-level manifest and the images
     it names, for a file each top-level file; everything else is left aside, never refused (an e2e writes more than it declares)."""
-    if t.form not in ("captures", "file"):
+    if FORMS[t.form].recipe != "produces":
         raise invalid("ARTIFACT", f"« {t.label} » ne prend pas un dossier : cela ne vaut que pour des captures ou un fichier")
     if not folder.is_dir():
         raise not_found("FILE", f"pas de dossier {folder}")

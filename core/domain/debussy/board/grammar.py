@@ -767,12 +767,6 @@ KEYS: dict[
     "recipes": frozenset({"id", "label", "run", "cwd", "repository", "ready", "skill"}),
 }
 CORE_KEYS: dict[str, frozenset[str]] = {"board": frozenset({"for"})}  # read, but written by the core alone: not the docstring's either
-RECIPE_FORMS = (
-    "server",
-    "captures",
-    "file",
-    "link",
-)  # the forms that cite a recipe: a server launches it, captures and a file give it `{out}`, a link is merged by the Director
 MERGE_VARIABLES = (
     "url",
     "number",
@@ -1607,10 +1601,11 @@ class _Reader:
         form = a.get("form", "file")
         if form not in FORMS:
             raise self.bad(f"{at}.form", f"{' ou '.join(FORMS)}, pas {form!r}")
-        interactive = a.get("interactive", "always" if form in ("questionnaire", "dag") else "never")
+        f = FORMS[form]
+        interactive = a.get("interactive", f.interactives[0])
         if interactive not in INTERACTIVES:
             raise self.bad(f"{at}.interactive", f"{', '.join(INTERACTIVES[:-1])} ou {INTERACTIVES[-1]}, pas {interactive!r}")
-        if form == "dag" and interactive != "always":
+        if interactive not in f.interactives:
             raise self.bad(
                 f"{at}.interactive",
                 f'un DAG est toujours interactif, ses boîtes non traitées suspendent le verdict : interactive = "always", pas {interactive!r}',
@@ -1619,37 +1614,37 @@ class _Reader:
         if len(description) > DESCRIPTION_MAX:
             raise self.bad(f"{at}.description", f"{DESCRIPTION_MAX} caractères au plus")
         axes = self.axes(a["axes"], f"{at}.axes") if "axes" in a else ()
-        if axes and form != "captures":
+        if axes and not f.shots:
             raise self.bad(f"{at}.axes", "des axes ne se déclarent que sur un artefact de forme captures")
         default = self.default(a["default"], axes, f"{at}.default") if "default" in a else ()
-        if "recipe" in a and form not in RECIPE_FORMS:
+        if "recipe" in a and not f.recipe:
             raise self.bad(f"{at}.recipe", "une recette se cite depuis server, captures, file ou link")
         if "recipe" in a and "skill" in a:
             raise self.bad(f"{at}.skill", "une seule source : le skill de la recette")
         run: tuple[str, ...] = ()
         cwd, repository, ready, recipe = "", "", 0, ""
-        if form == "server":
+        if f.recipe == "serves":
             run, cwd, repository, ready, recipe = self.server(a, at)
         elif "recipe" in a:
-            run, cwd, repository, ready, recipe = self.cite(a, at, "link" if form == "link" else "produces")
+            run, cwd, repository, ready, recipe = self.cite(a, at, f.recipe)
         contract = ""
         if "contract" in a:
-            if form != "file":
+            if not f.text:
                 raise self.bad(f"{at}.contract", "un contrat ne se déclare que sur un artefact de forme file")
             contract = self.text(a["contract"], f"{at}.contract", required=True)
         plan = self.flag(a, "plan", at)
-        if plan and form != "file":
+        if plan and not f.text:
             raise self.bad(f"{at}.plan", "un plan ne se déclare que sur un artefact de forme file")
         findings = self.flag(a, "findings", at)
-        if findings and form != "file":
+        if findings and not f.text:
             raise self.bad(f"{at}.findings", "une revue ne se déclare que sur un artefact de forme file")
         walkthrough = self.flag(a, "walkthrough", at)
-        if walkthrough and form != "file":
+        if walkthrough and not f.text:
             raise self.bad(f"{at}.walkthrough", "une visite ne se déclare que sur un artefact de forme file")
         if walkthrough and (plan or findings or contract):
             raise self.bad(f"{at}.walkthrough", "la visite est un autre artefact que le plan, la revue ou le contrat")
         handoff = self.flag(a, "handoff", at)
-        if handoff and form not in ("file", "link", "captures"):
+        if handoff and not f.handed:
             raise self.bad(
                 f"{at}.handoff", "une remise est un fichier, un lien ou des captures : les autres formes ne se citent pas par version"
             )
@@ -1686,7 +1681,7 @@ class _Reader:
         return found
 
     def cite(self, a: dict[str, Any], at: str, kind: str) -> tuple[tuple[str, ...], str, str, int, str]:
-        """The recipe an artifact cites, resolved, by `kind`. A recipe that produces files (cited by captures or a file) has `{out}` in its
+        """The recipe an artifact cites, resolved, by `kind` ("produces", "serves" or "merges": the use its form gives it). A recipe that produces files (cited by captures or a file) has `{out}` in its
         command; one that a server launches has none; one that a link cites is run by the Director from the card, PR by PR (card 471): in the
         bench of the card, so no `cwd` nor `repository`, and no word `{…}` but `{url}`, `{number}`, `{repository}` and `{card}`. A recipe cited
         by two kinds is refused where the second cites it."""
@@ -1700,7 +1695,7 @@ class _Reader:
             )
         if kind == "serves" and any("{out}" in w for w in r.argv):
             raise self.bad(f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un serveur n'en dépose pas")
-        if kind == "link":
+        if kind == "merges":
             self.merge_recipe(i, r)
         if self.cited_as.setdefault(word, kind) != kind:
             raise self.bad(

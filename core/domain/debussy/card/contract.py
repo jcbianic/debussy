@@ -9,7 +9,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
-from debussy.artifact import Artifact
+from debussy.artifact import FORMS, Artifact
 from debussy.card import measure as ms
 from debussy.card.views import (
     ArtifactGroup,
@@ -167,7 +167,7 @@ def _capture_cell(
         ContractShot(type=t.type, version=t.versions[-1].n, key=p.key, config=p.config, label=p.label)
         for g in groups
         for t in g.types
-        if t.form == "captures" and t.versions
+        if FORMS[t.form].shots and t.versions
         for p in t.versions[-1].proofs
         if p.after and _cites(p.expect or p.after.expect, card, criterion)
     ]

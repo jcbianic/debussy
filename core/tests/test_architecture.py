@@ -17,6 +17,7 @@ import sys
 import textwrap
 import tomllib
 import typing
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -745,9 +746,9 @@ INTERFACE = {
     ),  # card 455 (T1): + UpdateNotes and Runtime.notes: what the versions between two ask of the instance, from the package's notes.toml; card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
     # counted since the honest pins, a measurement corrected, not growth: + 4: ArtifactType's `answered` and `reference`, `Deposit.every_question`, `Question.option`
     "artifact": (
-        34,
+        35,
         13,
-    ),  # + video_named: whether the console plays a file of this name as a video, the one list `video` bounds and Card's journal reads to tell a clip from an image (card 507, T1); + version_of: the rank of the version an artifact stands in, the one rule `proposals.earlier` and `proposals.previous` wrote twice and a zone on a prototype says (card 460, T1); + Step: a step of a walkthrough, which Card verifies and marks outdated (an anchor read against the diff) (card 457, T2); + linked: the owners that deposited a link of a type at an address, which Card asks to refuse a pull request an open card holds by its `pr` artifact (card 442, T3); + revised: a text compared line by line with the version before it, which Card's `source` answers beside the lines for the console's « Changements » view (card 415, T2); + ProposalView: where a `[Pn]` proposal of a markdown text stands, which Card's `proposals.standing` builds from the marks of its lines (card 289, T3a); + Zone: un endroit d'une capture en proportions, défini une fois ici comme Mark, que Comment et CommentView de Card utilisent (carte 184); + Mark: the Director's appreciation of a capture, `conform` or `adjust`, defined once here, which Card's `Comment` and the CLI's `--mark` use (card 164); + link_kind: a link's source read from its address, which Card combines with the module Git's `is_pull` (card 133); + address: the normalized address that identifies a link, so another address is another item and the card service reads it (card 110); + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
+    ),  # + undeclared: the form of a type no declarant gives, which Card's journal asks for a free deposit and a type removed, the one rule behind the table `FORMS` that Card, Board and the gateway ask what a form allows instead of its name (card 518, T1); + video_named: whether the console plays a file of this name as a video, the one list `video` bounds and Card's journal reads to tell a clip from an image (card 507, T1); + version_of: the rank of the version an artifact stands in, the one rule `proposals.earlier` and `proposals.previous` wrote twice and a zone on a prototype says (card 460, T1); + Step: a step of a walkthrough, which Card verifies and marks outdated (an anchor read against the diff) (card 457, T2); + linked: the owners that deposited a link of a type at an address, which Card asks to refuse a pull request an open card holds by its `pr` artifact (card 442, T3); + revised: a text compared line by line with the version before it, which Card's `source` answers beside the lines for the console's « Changements » view (card 415, T2); + ProposalView: where a `[Pn]` proposal of a markdown text stands, which Card's `proposals.standing` builds from the marks of its lines (card 289, T3a); + Zone: un endroit d'une capture en proportions, défini une fois ici comme Mark, que Comment et CommentView de Card utilisent (carte 184); + Mark: the Director's appreciation of a capture, `conform` or `adjust`, defined once here, which Card's `Comment` and the CLI's `--mark` use (card 164); + link_kind: a link's source read from its address, which Card combines with the module Git's `is_pull` (card 133); + address: the normalized address that identifies a link, so another address is another item and the card service reads it (card 110); + purge: the rows of an owner that is deleted (card 15); + BACKGROUND_MAX, the bound QUESTIONNAIRE cites (card 61); + CONTEXT_MAX (card 61); + dag_states, NodeState: the state of each box of a dag; + NODES_MAX, NODE_QUESTIONS_MAX: the bounds its grammar tells (card 55)
     "ids": (
         5,
         4,
@@ -2052,6 +2053,71 @@ def test_a_harness_is_named_by_its_adapters_alone():
 
 def test_the_harness_guard_bites():
     assert harnesses_named_in('"""vibe"""\nif harness == "vibe":\n    x = {"claude": 1}\ny = "claude code"\n', {"claude", "vibe"}) == [2, 3]
+
+
+# Card 518: what a form allows is what its entry of `artifact.FORMS` says (`Form`), and a rule outside Artefact asks that, never the
+# form's name: a rule that compares a name is a rule another form cannot have, and a new form would be an edit of every such place.
+# The guard reads three ways of naming a form as a text of its own: an operand of a comparison, the value given to `form=`, and the keys
+# of a literal dict, tuple, list or set that holds two forms or more. A docstring, and a lone constant, are left.
+FORM_NAMED = {
+    "domain/debussy/board/prompts.py": "what Board tells its agent of each form is about the card around it, which Artefact may not say (`APART`)",
+}
+
+
+def forms_named_in(source: str, keys: set[str]) -> list[int]:
+    """The lines of `source` that name a form as a text of its own, by a comparison, `form=`, a dict of forms or a tuple, list or set of them (a docstring aside)."""
+    if not any(k in source for k in keys):
+        return []
+    tree = ast.parse(source)
+    named = lambda n: isinstance(n, ast.Constant) and n.value in keys  # noqa: E731
+    found: set[int] = set()
+
+    def operands(n: ast.expr) -> Iterator[ast.expr]:
+        if isinstance(n, (ast.Tuple, ast.List, ast.Set)):
+            for e in n.elts:
+                yield from operands(e)
+        elif isinstance(n, ast.IfExp):
+            yield from operands(n.body)
+            yield from operands(n.orelse)
+        else:
+            yield n
+
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Compare):
+            found |= {o.lineno for x in (n.left, *n.comparators) for o in operands(x) if named(o)}
+        elif isinstance(n, ast.keyword) and n.arg == "form":
+            found |= {o.lineno for o in operands(n.value) if named(o)}
+        elif isinstance(n, ast.Dict) and sum(named(k) for k in n.keys if k) >= 2:
+            found |= {k.lineno for k in n.keys if k and named(k)}
+        elif isinstance(n, (ast.Tuple, ast.List, ast.Set)) and sum(named(e) for e in n.elts) >= 2:  # a list of forms, bound then compared
+            found |= {e.lineno for e in n.elts if named(e)}
+    return sorted(found)
+
+
+@pytest.mark.proves("518:C1")
+def test_no_form_is_named_outside_artifact():
+    from debussy.artifact import FORMS
+
+    keys = set(FORMS)
+    assert len(keys) >= 2, "one form or none: the guard would hold nothing"
+    found = {}
+    for package in ("domain/debussy", "cli/debussy_cli", "gateway/debussy_gateway"):
+        for path in sorted((CORE / package).rglob("*.py")):
+            if "domain/debussy/artifact" in path.as_posix():
+                continue
+            if lines := forms_named_in(path.read_text(), keys):
+                found[str(path.relative_to(CORE))] = lines
+    named = {f: lines for f, lines in found.items() if f not in FORM_NAMED}
+    assert not named, f"a form is named outside Artefact (ask its entry of `FORMS`, a trait, instead of its name): {named}"
+    assert set(FORM_NAMED) <= set(found), f"no longer names a form, to remove from FORM_NAMED: {sorted(set(FORM_NAMED) - set(found))}"
+
+
+@pytest.mark.proves("518:C1")
+def test_the_form_guard_bites():
+    source = '"""file"""\nif a.form == "link" or b in ("dag", "x"):\n    t = {"captures": 1, "server": 2}\nv = V(form="file" if u else "link")\nw = {"file": kept}\nkind = "server"\n'
+    assert forms_named_in(source, {"file", "link", "dag", "captures", "server"}) == [2, 3, 4]
+    listed = 'RECIPE_FORMS = ("server", "captures")\nok = form in RECIPE_FORMS\nP = {"file", "link"}\nQ = ["dag"]\n'
+    assert forms_named_in(listed, {"file", "link", "dag", "captures", "server"}) == [1, 3]
 
 
 # ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.

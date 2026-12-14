@@ -982,6 +982,31 @@ def test_an_id_optional_in_one_type_cannot_be_asked_by_an_entry_though_the_other
     assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)  # a decision's `on` is free of it (card 67)
 
 
+@pytest.mark.proves("518:C6")
+def test_a_type_of_every_form_is_told_each_form_s_mention_and_paragraph_once_in_order():
+    artifacts = "".join(f'[[types.artifacts]]\nid = "{f}"\nlabel = "L{f}"\nform = "{f}"\n' for f in ("file", *FORM_MENTIONS))
+    d = grammar.parse(
+        minimal(RECIPE + '[[types]]\nid = "idea"\n' + artifacts.replace('form = "server"\n', 'form = "server"\nrecipe = "apercu"\n'))
+    )
+    text = prompts.card_type(d.cards.types[0])
+    for form, mention in FORM_MENTIONS.items():
+        assert f"`{form}` L{form}{mention}" in text
+    assert "`file` Lfile" in text
+    heads = [prompts.QUESTIONNAIRE, prompts.DAG, prompts.CAPTURES, prompts.PROTOTYPE, prompts.SERVER]
+    assert [text.count(h) for h in heads] == [1] * 5
+    assert [text.index(h) for h in heads] == sorted(text.index(h) for h in heads)
+
+
+FORM_MENTIONS = {
+    "questionnaire": " (un questionnaire)",
+    "link": " (un lien)",
+    "captures": " (des captures)",
+    "prototype": " (un prototype)",
+    "dag": " (un DAG)",
+    "server": " (un serveur)",
+}
+
+
 def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_address():
     d = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n'))
     t = d.cards.types[0]
