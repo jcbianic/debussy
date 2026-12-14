@@ -72,6 +72,14 @@ const RAIL = 320, RAIL_WIDE = 480, RAIL_MARGIN = 24;
  * then the rail folds for room (AppPage's `needs`, a board's columns). Nothing needed, never. `wide`: the column is the wide one. */
 export const railSqueezed = (width: number, padding: number, needs: number, wide = false): boolean => needs > 0 && width - padding - (wide ? RAIL_WIDE : RAIL) - RAIL_MARGIN < needs;
 
+/** The sidebar's columns (shell.css) and a page's side padding (page.css): what the window gives a page before it is measured. */
+const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56;
+
+/** `railSqueezed` before the page is measured, from the window's width (the shell wrote it in a cookie: the server knows it too) and the sidebar's fold: the first draw is the right one.
+ * `null` when the window is not known: no decision, the measure makes it. */
+export const railSqueezedIn = (window: number | undefined, sidebarFolded: boolean, needs: number): boolean | null =>
+  window ? railSqueezed(window - (sidebarFolded ? SIDEBAR_FOLDED : SIDEBAR), PAGE_PADDING, needs) : null;
+
 /** What a gutter icon is called, in full: the section's title, then what it says of its state (its flag, else its alert), or the title alone. */
 export const railName = (s: Pick<RailSection, "title" | "flag" | "alert">): string => [s.title, s.flag?.label ?? s.alert?.label].filter(Boolean).join(" · ");
 
