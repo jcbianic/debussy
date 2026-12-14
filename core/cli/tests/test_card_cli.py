@@ -2184,6 +2184,7 @@ def test_536_card_demand_anytime_reads_each_ask_optional_and_writes_the_note(wor
     assert cli("card", "demand", "--id", "1", "--anytime", "--note", "seule").exit_code == 2  # a note goes with an --ask
 
 
+@pytest.mark.proves("536:C7")
 def test_536_c7_card_demand_anytime_for_a_step_is_refused(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Un souhait", "--board", "auto")
@@ -2192,6 +2193,7 @@ def test_536_c7_card_demand_anytime_for_a_step_is_refused(world, tmp_path, cli):
     assert "demand" not in cli("card", "show", "--id", "1").output
 
 
+@pytest.mark.proves("536:C2")
 def test_536_c2_card_show_writes_a_wish_as_demand_anytime(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "Un souhait", "--board", "auto")

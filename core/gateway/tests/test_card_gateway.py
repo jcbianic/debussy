@@ -609,6 +609,7 @@ def test_536_post_demand_with_anytime_and_a_note_writes_a_wish(client, world):
     assert [(x["state"], x["state_label"], x["type"], x["required"]) for x in demands] == [("", "", "demo", False)]
 
 
+@pytest.mark.proves("536:C7")
 def test_536_c7_post_demand_with_anytime_and_a_required_type_is_422_demand(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})

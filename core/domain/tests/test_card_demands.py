@@ -269,6 +269,7 @@ def wish(*types, note=""):
     return Ask(anytime=True, optional=list(types), note=note)
 
 
+@pytest.mark.proves("536:C2")
 def test_536_c2_a_wish_for_avant_apres_is_listed_with_no_step_and_told_to_the_handler(world_):
     c = new(world_)
     w = world_.cards.write(c, wish("demo"))
@@ -280,6 +281,7 @@ def test_536_c2_a_wish_for_avant_apres_is_listed_with_no_step_and_told_to_the_ha
     assert "sans étape : « La démo » (facultatif)" in world_.sessions.get("card-1").messages[-1].body
 
 
+@pytest.mark.proves("536:C4")
 def test_536_c4_a_card_at_landing_may_still_be_given_a_wish(world_, tmp_path):
     c = new(world_)
     deposit(world_, c, "framing", tmp_path)
@@ -293,6 +295,7 @@ def test_536_c4_a_card_at_landing_may_still_be_given_a_wish(world_, tmp_path):
     assert [x.type for x in world_.cards.get(c).demands] == ["shots"]
 
 
+@pytest.mark.proves("536:C5")
 def test_536_c5_the_note_is_in_the_line_and_in_the_handlers_message_on_one_line(world_):
     c = new(world_)
     world_.cards.write(c, wish("demo", note="  avant,\n  après   côte à côte  "))
@@ -301,6 +304,7 @@ def test_536_c5_the_note_is_in_the_line_and_in_the_handlers_message_on_one_line(
     assert "Note : avant, après côte à côte" in world_.sessions.get("card-1").messages[-1].body
 
 
+@pytest.mark.proves("536:C6")
 def test_536_c6_a_deposit_after_the_wish_marks_it_deposited_and_pending_lets_it_go(world_, tmp_path):
     c = new(world_)
     world_.cards.write(c, wish("demo"))
@@ -310,12 +314,14 @@ def test_536_c6_a_deposit_after_the_wish_marks_it_deposited_and_pending_lets_it_
     assert [(x.id, x.count, x.asked) for x in world_.cards.get(c).activity.deposited] == [("demo", 1, "")]
 
 
+@pytest.mark.proves("536:C7")
 def test_536_c7_a_sessions_wish_is_refused(world_):
     c = new(world_)
     assert code(lambda: world_.cards.write(c, wish("demo"), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert kinds(world_, c) == ["created", "state"]
 
 
+@pytest.mark.proves("536:C7")
 def test_536_c7_a_wish_with_a_step_or_a_required_type_is_refused(world_):
     c = new(world_)
     assert code(lambda: world_.cards.write(c, Ask(anytime=True, to="review", optional=["shots"]))) == (Kind.INVALID, "DEMAND")

@@ -1391,6 +1391,7 @@ def test_a_demand_names_only_the_types_the_step_makes_demandable():
     assert e.value.why == "« framing » ne se demande pas pour l'état « review » : shots, proto"
 
 
+@pytest.mark.proves("536:C7")
 def test_536_c7_cycle_demand_anytime_refuses_a_step_or_a_required_type():
     cards = grammar.parse(ASKED).cards
     f = Facts("framing", type="t")
@@ -1407,12 +1408,14 @@ def test_536_c7_cycle_demand_anytime_refuses_a_step_or_a_required_type():
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "ARTIFACT")
 
 
+@pytest.mark.proves("536:C3")
 def test_536_c3_cycle_demand_anytime_takes_a_type_no_state_makes_demandable_and_returns_no_step():
     cards = grammar.parse(ASKED).cards
     # `framing` is demandable nowhere from `done`, and a card at `done` has no step ahead: a wish is still taken
     assert cards.demand(Facts("done", type="t"), "", [], ["framing", "proto", "framing"], anytime=True) == ("", (), ("framing", "proto"))
 
 
+@pytest.mark.proves("536:C3")
 def test_536_c3_a_wish_leaves_every_gate_as_it_was():
     d = grammar.parse(ASKED)
     framed = {"framing": 2}
