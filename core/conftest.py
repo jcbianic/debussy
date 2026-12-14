@@ -1029,6 +1029,7 @@ class World:
             self.sessions,
             self.assignments,
             self.runtime_for(s),
+            mark=self.ledger.mark,
             boards=self.boards,
             queue_held=lambda: self.queue.held(),
             closed=lambda: (

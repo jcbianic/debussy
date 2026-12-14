@@ -37,7 +37,7 @@ def kept_and_runtime(world, folder, tmp_path, *, home=None):
     """The instance's module and the runtime it reads, for what the runtime checks (the versions above the running one)."""
     s = Settings(home=home, runtime=tmp_path / "state", instance=read(folder))
     here = world.runtime_for(s)
-    return instance.wire(s, world.sessions, world.assignments, here, queue_held=lambda: world.queue.held()), here
+    return instance.wire(s, world.sessions, world.assignments, here, mark=world.ledger.mark, queue_held=lambda: world.queue.held()), here
 
 
 def kinds(k):
