@@ -1519,7 +1519,7 @@ def comment(
         Path | None,
         typer.Option(
             "--batch",
-            help="Several comments in one go: a JSON file, a list of {artifact, text, mark, line, end_line, box, zone, frame} (frame: {w, h} pixels, with a zone of a prototype).",
+            help="Several comments in one go: a JSON file, a list of {artifact, text, mark, line, end_line, excerpt, nth, box, zone, frame} (frame: {w, h} pixels, with a zone of a prototype).",
         ),
     ] = None,
     as_json: Json = False,
@@ -1531,7 +1531,8 @@ def comment(
             req = Comments(comments=TypeAdapter(list[Comment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid(
-                "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, box, zone, frame}} : {e.errors()[0]['msg']}"
+                "BATCH",
+                f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, excerpt, nth, box, zone, frame}} : {e.errors()[0]['msg']}",
             ) from None
     else:
         try:

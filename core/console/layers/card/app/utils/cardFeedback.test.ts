@@ -274,7 +274,7 @@ test("415:C11 what the handler will read: each item's place and the very words t
     fbItem(3, { text: "Ensemble" }),
   ], FR_TONGUE);
   assert.deepEqual(reading, [
-    { anchor: "L43", text: "Supprimer “trois choses”." },
+    { anchor: "L43", text: "sur « trois choses » · Supprimer “trois choses”." },
     { anchor: "L5–7", text: "à revoir" },
     { anchor: "L9", text: "Validée" },
     { anchor: "Boîte b1", text: "Boîte" },
@@ -317,4 +317,40 @@ test("a buffer read back keeps a frame of two whole sizes and drops an item whos
 test("a buffer read back drops a frame that has no zone, which the brick would refuse as a whole batch", () => {
   const item = { artifact: 5, type: "proto", version: 1, text: "sans zone", frame: { w: 960, h: 480 } };
   assert.deepEqual(cardFeedbackRead(JSON.stringify([item, { ...item, text: "avec", zone: PROTO_ZONE }])).map((i) => i.text), ["avec"]);
+});
+
+test("524:C4 the excerpt goes with a comment on a line when it is whole: not blank, no mark, no longer than the brick keeps", () => {
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très largement", text: "trop long" }), FR_TONGUE), { text: "trop long", excerpt: "très largement" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", mark: "adjust", text: "non" }), FR_TONGUE), { text: "non" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "   ", text: "non" }), FR_TONGUE), { text: "non" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "m".repeat(2001), text: "non" }), FR_TONGUE), { text: "non" });
+  assert.equal(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "m".repeat(2000), text: "ok" }), FR_TONGUE).excerpt?.length, 2000);
+});
+
+test("524:C4 « Ce que X lira » says the words an item is on, and none when a mark refuses them", () => {
+  const reading = cardFeedbackReading([
+    fbItem(3, { line: 12, excerpt: "très  largement", text: "trop long" }),
+    fbItem(3, { line: 12, excerpt: "très", mark: "adjust", text: "non" }),
+    fbItem(3, { line: 43, strike: true, excerpt: "très largement", text: "" }),
+  ], FR_TONGUE);
+  assert.deepEqual(reading, [
+    { anchor: "L12", text: "sur « très largement » · trop long" },
+    { anchor: "L12", text: "non" },
+    { anchor: "L43", text: "sur « très largement » · Supprimer “très largement”." },
+  ]);
+});
+
+test("524:C9 the rank goes with the excerpt past the first occurrence, and never alone", () => {
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", nth: 2, text: "x" }), FR_TONGUE), { text: "x", excerpt: "très", nth: 2 });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", nth: 1, text: "x" }), FR_TONGUE), { text: "x", excerpt: "très" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", nth: 2, mark: "adjust", text: "x" }), FR_TONGUE), { text: "x" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "m".repeat(2001), nth: 2, text: "x" }), FR_TONGUE), { text: "x" });
+  assert.deepEqual(cardFeedbackReading([fbItem(3, { line: 12, excerpt: "très", nth: 2, text: "x" })], FR_TONGUE), [{ anchor: "L12", text: "sur « très » · x" }]);
+});
+
+test("524:C11 a buffer read back keeps a rank that is a whole number from 1, and drops any other", () => {
+  const item = { artifact: 5, type: "doc", version: 1, text: "x", line: 2, excerpt: "très" };
+  const read = (nth: unknown) => cardFeedbackRead(JSON.stringify([{ ...item, nth }]))[0]!;
+  assert.equal(read(2).nth, 2);
+  for (const bad of [0, "2", 1.5, -1, null]) assert.equal("nth" in read(bad), false);
 });

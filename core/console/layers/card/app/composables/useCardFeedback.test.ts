@@ -343,13 +343,13 @@ test("415:C10 going to an item asks for it by a new target each time, and reveal
   await unmount();
 });
 
-test("415:C11 a strike goes as a comment « Supprimer “…”. reason » on its lines, with no field the gateway does not know", async () => {
+test("415:C11 a strike goes as a comment « Supprimer “…”. reason » on its lines, and tells the words it strikes (card 524)", async () => {
   fresh();
   gateway.on("POST /api/cards/8/comments", { count: 1 });
   const { result, unmount } = await mountComposable(() => use("8"));
   result.add(item({ text: "trop long", line: 43, end_line: 44, quote: "a", excerpt: "trois choses", strike: true }));
   assert.equal(await result.send(), true);
-  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Supprimer “trois choses”. trop long", line: 43, end_line: 44 }]);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [{ artifact: 5, text: "Supprimer “trois choses”. trop long", excerpt: "trois choses", line: 43, end_line: 44 }]);
   await unmount();
 });
 
@@ -365,4 +365,20 @@ test("415:C11 the text offers its strike while a selection is picked, and takes 
   result.review.value.pick!(null);
   assert.equal(result.strike.value, undefined);
   await unmount();
+});
+
+test("524:C4 an item goes with its excerpt, but without it when it has a mark or it is longer than the brick keeps, and nothing is refused", async () => {
+  fresh();
+  gateway.on("POST /api/cards/8/comments", { count: 3 });
+  const { result, unmount } = await mountComposable(() => use("8"));
+  result.add(item({ line: 2, excerpt: "très", mark: "adjust", text: "" }));
+  result.add(item({ line: 3, excerpt: "très largement", text: "trop long" }));
+  result.add(item({ line: 4, excerpt: "m".repeat(2001), text: "long" }));
+  assert.equal(await result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/8/comments")[0]!.body, [
+    { artifact: 5, text: "", mark: "adjust", line: 2 },
+    { artifact: 5, text: "trop long", excerpt: "très largement", line: 3 },
+    { artifact: 5, text: "long", line: 4 },
+  ]);
+  unmount();
 });

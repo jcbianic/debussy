@@ -488,7 +488,10 @@ class Comment(BaseModel, Writes["Commented"]):
     file's end), a text, a mark (read *validée* or *invalidée*), or both, one mark at most for a line; on a box of a
     dag (`box`: its id, `line` 0, no mark), a text, which sends nothing and settles nothing; on a zone of a capture (`zone`: a place in
     proportions of the image, `x,y,w,h` as text or the four numbers; a point when `w = h = 0`), a text and never a mark (ADR 0033, card 184);
-    on a prototype the zone is in proportions of its frame as shown, and `frame` is that frame's size in pixels, when known (card 460)."""
+    on a prototype the zone is in proportions of its frame as shown, and `frame` is that frame's size in pixels, when known (card 460).
+    On a line, `excerpt` names the words the comment is on, told to the handler and kept in the journal (card 524): `ANCHOR_MAX` at most,
+    a blank one is none, and with a `mark` or without a `line` it is refused (`COMMENT_EXCERPT`). `nth` is the rank of that passage among its
+    occurrences in the lines' text as the console showed it (from 1, none is the first); without words it is refused too."""
 
     artifact: int
     text: str = ""
@@ -499,6 +502,8 @@ class Comment(BaseModel, Writes["Commented"]):
     end_line: int | None = Field(default=None, ge=1)  # the last line of a range that starts at `line`
     zone: Zone | None = None  # the place of a capture or of a prototype's frame the comment is made on
     frame: Frame | None = None  # the size of the prototype's frame the zone was drawn on, when known (card 460)
+    excerpt: str = ""  # the words of the line's text the comment is on, as the console showed them (card 524); a line comment, no mark
+    nth: int | None = Field(default=None, ge=1)  # the rank of the excerpt's occurrence in the lines' text (card 524); none: the first
 
     @model_validator(mode="before")
     @classmethod

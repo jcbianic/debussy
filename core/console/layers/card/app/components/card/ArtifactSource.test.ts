@@ -897,3 +897,122 @@ test("415:B1 two texts of one version highlight their words side by side: one's 
     assert.equal(registry.has("card-excerpt-comment"), false);
   });
 });
+
+// 524:C1, the words being commented are highlighted while the field is open, and the block is no longer tinted.
+test("524:C1 « Commenter » on some words highlights those words alone: no line is tinted", async () => {
+  await withHighlights(async (registry) => {
+    const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+    await select(textIn(cellOf(findAll, "7"), "deux"), 0, textIn(cellOf(findAll, "7"), "deux"), 4);
+    await click(ask(find));
+    await settled();
+    assert.ok(find("[data-test=source-composer]"));
+    assert.deepEqual(registry.get("card-excerpt-draft")!.ranges.map((r) => r.toString()), ["deux"]);
+    assert.equal(findAll("[data-range]").length, 0, "the block has no tint");
+  });
+});
+
+// 524:C8 to C12, the words of a thread come back after it is sent, at their occurrence.
+const TWICE = ["# Cadrage", "", "très bien, très largement"];
+const thread = (more = {}) => ({ ...sent, id: 2, text: "Trop.", line: 3, anchor: "très bien, très largement", ...more });
+const depositWith = (comments: unknown[]) => ({ ...FRAMING.versions[1]!.deposits[0]!, comments });
+const sentWords = (registry: Map<string, FakeHighlight>) => registry.get("card-excerpt-sent")?.ranges ?? [];
+
+test("524:C9 a selection on the second « très » is emitted with its rank, highlighted while the field is open, then underlined once sent", async () => {
+  await withHighlights(async (registry) => {
+    const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: TWICE, formatted: true }));
+    const text = textIn(cellOf(findAll, "3"), "très bien");
+    await select(text, 11, text, 15);
+    await click(ask(find));
+    await settled();
+    const [draft] = registry.get("card-excerpt-draft")!.ranges;
+    assert.deepEqual([draft!.toString(), draft!.startOffset], ["très", 11]);
+    const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
+    field.value = "Trop.";
+    field.dispatchEvent(new Event("input"));
+    await settled();
+    find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settled();
+    assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "très bien, très largement", text: "Trop.", excerpt: "très", nth: 2 }]]);
+  });
+});
+
+test("524:C9 a selection on the first occurrence, or a strike, carries its rank only past the first", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: TWICE, formatted: true }));
+  const text = textIn(cellOf(findAll, "3"), "très bien");
+  await select(text, 0, text, 4);
+  await click(find("[data-test=source-strike-sel]"));
+  await select(text, 11, text, 15);
+  await click(find("[data-test=source-strike-sel]"));
+  assert.deepEqual(emitted.comment!.map((c) => [(c[0] as { excerpt: string }).excerpt, (c[0] as { nth?: number }).nth]), [["très", undefined], ["très", 2]]);
+});
+
+test("524:C8 a thread sent with its words has them underlined, at its occurrence; one written before the rank says none and is the first", async () => {
+  await withHighlights(async (registry) => {
+    const deposit = depositWith([thread({ excerpt: "très", nth: 2 }), thread({ id: 3, excerpt: "bien" })]);
+    await mount(ArtifactSource, of({ lines: TWICE, formatted: true, deposit }));
+    await settled();
+    assert.deepEqual(sentWords(registry).map((r) => [r.toString(), r.startOffset]), [["très", 11], ["bien", 5]]);
+    const first = depositWith([thread({ excerpt: "très" })]);
+    await mount(ArtifactSource, of({ lines: TWICE, formatted: true, deposit: first }));
+    await settled();
+    assert.ok(sentWords(registry).some((r) => r.toString() === "très" && r.startOffset === 0));
+  });
+});
+
+test("524:C10 a selection from one block to the next is one comment on its lines, highlighted then underlined over both pieces", async () => {
+  await withHighlights(async (registry) => {
+    const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+    await select(textIn(cellOf(findAll, "3"), "Un para"), 3, textIn(cellOf(findAll, "7"), "deux"), 2);
+    await click(ask(find));
+    await settled();
+    const [draft] = registry.get("card-excerpt-draft")!.ranges;
+    assert.match(draft!.startContainer.textContent!, /Un para/);
+    assert.match(draft!.endContainer.textContent!, /deux/);
+    const field = find("[data-test=source-composer] textarea") as HTMLTextAreaElement;
+    field.value = "Lien ?";
+    field.dispatchEvent(new Event("input"));
+    await settled();
+    find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settled();
+    assert.equal(emitted.comment!.length, 1);
+    const { excerpt } = emitted.comment![0]![0] as { excerpt: string };
+    assert.deepEqual(emitted.comment![0]![0], { artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Lien ?", excerpt });
+    const deposit = depositWith([thread({ line: 3, end_line: 7, anchor: "Un para", excerpt })]);
+    const after = await mount(ArtifactSource, of({ lines: SEL, formatted: true, deposit }));
+    await settled();
+    const [under] = sentWords(registry);
+    assert.match(under!.startContainer.textContent!, /Un para/);
+    assert.match(under!.endContainer.textContent!, /deux/);
+    const note = after.findAll("[data-test=source-notes]");
+    assert.equal(note.length, 1);
+    assert.match(note[0]!.closest(".source__inset")!.previousElementSibling!.textContent!, /deux/, "the thread is under the last block");
+  });
+});
+
+test("524:C12 words taken in the Source view (`**très**`) that the Formatted view does not hold leave the thread with its margin alone, without error", async () => {
+  await withHighlights(async (registry) => {
+    const lines = ["# Cadrage", "", "un **très** bien"];
+    const deposit = depositWith([thread({ anchor: "un **très** bien", excerpt: "**très**" })]);
+    const { findAll } = await mount(ArtifactSource, of({ lines, formatted: true, deposit }));
+    await settled();
+    assert.equal(registry.has("card-excerpt-sent"), false);
+    assert.equal(findAll("[data-noted]").length > 0, true, "the thread keeps its rule");
+  });
+});
+
+test("524:C7 an old thread without words keeps its rule and adds no highlight", async () => {
+  await withHighlights(async (registry) => {
+    const { findAll } = await mount(ArtifactSource, of({ lines: TWICE, formatted: true, deposit: depositWith([thread()]) }));
+    await settled();
+    assert.equal(registry.size, 0);
+    assert.equal(findAll("[data-noted]").length > 0, true);
+  });
+});
+
+test("524:C9 a selection that starts on an element (a triple-click) is the first occurrence", async () => {
+  const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: TWICE, formatted: true }));
+  const text = textIn(cellOf(findAll, "3"), "très bien");
+  await select(text.parentElement!, 0, text, 25);
+  await click(find("[data-test=source-strike-sel]"));
+  assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "très bien, très largement", text: "", excerpt: "très bien, très largement", strike: true }]]);
+});

@@ -7,9 +7,9 @@ import { cardIsRecord } from "./cardDrafts.ts";
 import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
 import { cardSpanText } from "./cardReview.ts";
 
-/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes (`quote`), the words selected, exactly (`excerpt`: kept in this buffer alone, never sent) and the names of the files it was written with
+/** An item of a card's feedback buffer: a `CardComment` with the place it was made on (`type`, `version`), the first line it quotes (`quote`), the words selected, exactly (`excerpt`: sent with a comment on a line, `cardFeedbackComment` says when) and the names of the files it was written with
  *  (the files themselves are not kept: a browser keeps none, so an item read back with names and no files lost them); a zone's item also says the `side` of its capture, which is told, not sent. */
-export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[]; excerpt?: string; strike?: true };
+export type CardFeedbackItem = CardComment & { type: string; version: number; quote?: string; side?: "before" | "after"; attached?: string[]; strike?: true };
 
 /** Where a card's feedback buffer is kept in the browser (`sessionStorage`), one per card. */
 export const cardFeedbackStore = (card: string) => `debussy:card:${card}:feedback`;
@@ -20,8 +20,8 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)) && (c.frame == null || (c.zone != null && cardFrameValid(c.frame))));
-    return kept.map(({ validated, excerpt, strike, ...c }: CardFeedbackItem & { validated?: boolean }) => {
-      const whole: CardFeedbackItem = { ...c, ...(typeof excerpt === "string" && excerpt ? { excerpt } : {}), ...(strike === true ? { strike } : {}) };   // an excerpt that is no text, a strike that is not `true`, are dropped
+    return kept.map(({ validated, excerpt, nth, strike, ...c }: CardFeedbackItem & { validated?: boolean }) => {
+      const whole: CardFeedbackItem = { ...c, ...(typeof excerpt === "string" && excerpt ? { excerpt } : {}), ...(Number.isInteger(nth) && (nth as number) >= 1 ? { nth } : {}), ...(strike === true ? { strike } : {}) };   // an excerpt that is no text, a rank that is not a whole number from 1, a strike that is not `true`, are dropped
       return validated && !whole.mark ? { ...whole, mark: "conform" as const } : whole;
     });
   } catch {
@@ -103,12 +103,21 @@ export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeed
 /** An item that says nothing but its mark: no words, no file, none attached. */
 export const cardFeedbackIsBare = (i: { text?: string; files?: readonly File[]; attached?: readonly string[] }): boolean => !i.text?.trim() && !i.files?.length && !i.attached?.length;
 
+/** The longest excerpt the brick keeps (`ANCHOR_MAX`): a longer one is not sent, the comment falls back on its line. */
+const CARD_EXCERPT_MAX = 2000;
+
+/** The words an item is on when it is sent: its excerpt, if it is not blank, no longer than `CARD_EXCERPT_MAX` and carries no mark (the brick refuses a mark with words: a mark judges the line). */
+const cardFeedbackWords = (item: Pick<CardFeedbackItem, "excerpt" | "mark">): string | undefined =>
+  item.excerpt?.trim() && !item.mark && item.excerpt.length <= CARD_EXCERPT_MAX ? item.excerpt : undefined;
+
 /** What the Director's item says when it is sent, in the console's language: the one rule `toComment` (what goes) and « Ce que <handler> lira » (what is shown) both follow. A strike proposes to delete what it quotes
  *  (`excerpt`, else the first line quoted) and says `Supprimer “…”.` then its reason, if any; any other item says its text. It is a comment: the domain knows no deletion. */
-export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strike" | "excerpt" | "quote">, { t }: Tongue): { text: string } {
-  if (!item.strike) return { text: item.text };
+export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strike" | "excerpt" | "nth" | "quote" | "mark">, { t }: Tongue): { text: string; excerpt?: string; nth?: number } {
+  const excerpt = cardFeedbackWords(item);
+  const words = excerpt ? { excerpt, ...(item.nth !== undefined && item.nth > 1 ? { nth: item.nth } : {}) } : {};   // the rank goes with its words, past the first occurrence
+  if (!item.strike) return { text: item.text, ...words };
   const says = t("card.feedback.strikeSays", { what: item.excerpt ?? item.quote ?? "" });
-  return { text: item.text.trim() ? `${says} ${item.text.trim()}` : says };
+  return { text: item.text.trim() ? `${says} ${item.text.trim()}` : says, ...words };
 }
 
 /** The words of what an item is, as the rail and the window of the send say it. */
@@ -124,7 +133,12 @@ export function cardFeedbackWhere(item: Pick<CardFeedbackItem, "zone" | "side" |
 
 /** What the handler will read of each item given: where it was made and the words that go (`cardFeedbackComment`; a bare mark has none, its word stands there). */
 export const cardFeedbackReading = (items: readonly CardFeedbackItem[], tongue: Tongue): { anchor: string; text: string }[] =>
-  items.map((i) => ({ anchor: cardFeedbackWhere(i, tongue), text: cardFeedbackComment(i, tongue).text || tongue.label(CARD_FEEDBACK_KINDS[i.mark ?? "comment"]) }));
+  items.map((i) => {
+    const { t } = tongue;
+    const { text, excerpt } = cardFeedbackComment(i, tongue);
+    const says = text || tongue.label(CARD_FEEDBACK_KINDS[i.mark ?? "comment"]);
+    return { anchor: cardFeedbackWhere(i, tongue), text: excerpt ? `${t("card.feedback.on", { what: excerpt.split(/\s+/).filter(Boolean).join(" ") })} · ${says}` : says };
+  });
 
 /** The buffer with `item` added. A place (a capture, or a line of a text) holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
  *  already holds there, whose item goes if it said nothing else (no text, no file) and else keeps its words and loses its mark. A strike and a mark exclude each other on a line the same way:

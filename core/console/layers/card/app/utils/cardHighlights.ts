@@ -1,6 +1,6 @@
 // The CSS Custom Highlight API has one registry per page, with one name per kind of words; a version holds several texts, each painting its own words.
 // So each text leaves its ranges here, and what the registry holds is the union of all of them: a text that paints or leaves never wipes another's.
-const KINDS = ["comment", "conform", "adjust", "strike"] as const;
+const KINDS = ["comment", "conform", "adjust", "strike", "draft", "sent"] as const;
 const highlightOf = (k: string) => (k === "strike" ? "card-strike" : `card-excerpt-${k}`);
 const held = new Map<symbol, Record<string, Range[]>>();
 

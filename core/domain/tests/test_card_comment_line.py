@@ -1,6 +1,8 @@
 """A comment on a line of a file deposited on a card (`Comment.line`): written with its anchor, checked on the text as `Cards.source`
 numbers it, all or none, told once. Through `Cards`, on an in-memory ledger."""
 
+from dataclasses import replace
+
 import pytest
 
 from debussy.card import Change, Comment, Comments, NewCard
@@ -339,3 +341,83 @@ def test_source_numbers_the_lines_as_a_comment_checks_them(card):
     assert card.cards.source("1", str(card.notes)).lines == j.source_lines(TEXT) == ["premier", "second", "", "troisième"]
     assert kind_of(lambda: card.cards.source("1", "999")) == (Kind.NOT_FOUND, "ARTIFACT")
     assert kind_of(lambda: card.cards.source("1", "x")) == (Kind.NOT_FOUND, "ARTIFACT")
+
+
+@pytest.mark.proves("524:C2")
+def test_524_a_line_comment_with_an_excerpt_is_written_and_told_with_its_words(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="  très   largement ", text="trop long"), DIRECTOR)
+    assert card.cards.get("1").journal[-1].text == "notes.md:4 sur « très largement » : trop long"
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    assert entry.data["excerpt"] == "  très   largement "
+    assert "ligne 4 (« troisième ») sur « très largement » : « trop long »" in out.text
+
+
+@pytest.mark.proves("524:C6")
+def test_524_a_deletion_is_told_as_the_words_and_its_text(card):
+    out = card.cards.write(
+        "1", Comment(artifact=card.notes, line=4, excerpt="très largement", text="Supprimer “très largement”."), DIRECTOR
+    )
+    assert out.text.endswith("sur « très largement » : « Supprimer “très largement”. »")
+
+
+@pytest.mark.proves("524:C7")
+def test_524_a_comment_without_an_excerpt_keeps_its_text_and_message(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="   ", text="trop long"), DIRECTOR)
+    assert card.cards.get("1").journal[-1].text == "notes.md:4 : trop long"
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    assert "excerpt" not in entry.data
+    assert " sur « " not in out.text
+
+
+@pytest.mark.proves("524:C3")
+def test_524_an_excerpt_is_refused_without_a_line_with_a_mark_or_too_long(card):
+    for bad in (
+        Comment(artifact=card.notes, excerpt="mots", text="x"),
+        Comment(artifact=card.notes, line=4, excerpt="mots", mark="adjust"),
+        Comment(artifact=card.notes, line=4, excerpt="m" * 2001, text="x"),
+    ):
+        assert kind_of(lambda bad=bad: card.cards.write("1", bad, DIRECTOR)) == (Kind.INVALID, "COMMENT_EXCERPT")
+    card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="m" * 2000, text="x"), DIRECTOR)
+
+
+@pytest.mark.proves("524:C9")
+def test_524_a_second_occurrence_is_said_in_the_text_and_the_message_and_kept_only_past_one(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="très", nth=2, text="trop"), DIRECTOR)
+    assert card.cards.get("1").journal[-1].text == "notes.md:4 sur « très » (2e occurrence) : trop"
+    assert "ligne 4 (« troisième ») sur « très » (2e occurrence) : « trop »" in out.text
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    assert entry.data["nth"] == "2"
+    card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="très", nth=1, text="encore"), DIRECTOR)
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    assert "nth" not in entry.data
+    assert card.cards.get("1").journal[-1].text == "notes.md:4 sur « très » : encore"
+
+
+@pytest.mark.proves("524:C8")
+def test_524_a_comment_read_back_carries_its_excerpt_and_rank(card):
+    card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="très", nth=2, text="a"), DIRECTOR)
+    card.cards.write("1", Comment(artifact=card.notes, line=1, excerpt="premier", text="b"), DIRECTOR)
+    card.cards.write("1", Comment(artifact=card.notes, line=2, text="c"), DIRECTOR)
+    first, second, old = card.cards.get("1").artifacts[0].comments
+    assert (first.excerpt, first.nth) == ("très", 2)
+    assert (second.excerpt, second.nth) == ("premier", 1)
+    assert (old.excerpt, old.nth) == ("", 1)
+
+
+@pytest.mark.proves("524:C8")
+def test_524_an_unreadable_rank_in_the_journal_reads_as_the_first(card):
+    card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="très", text="a"), DIRECTOR)
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    with card.cards._store.transaction():
+        card.journal.write(replace(entry, id=None, data={**entry.data, "nth": "deux"}))
+        card.journal.write(replace(entry, id=None, data={**entry.data, "nth": "0"}))
+    assert [c.nth for c in card.cards.get("1").artifacts[0].comments][1:] == [1, 1]
+
+
+@pytest.mark.proves("524:C11")
+def test_524_a_rank_without_words_is_refused(card):
+    for bad in (
+        Comment(artifact=card.notes, line=4, nth=2, text="x"),
+        Comment(artifact=card.notes, line=4, excerpt="  ", nth=2, text="x"),
+    ):
+        assert kind_of(lambda bad=bad: card.cards.write("1", bad, DIRECTOR)) == (Kind.INVALID, "COMMENT_EXCERPT")
