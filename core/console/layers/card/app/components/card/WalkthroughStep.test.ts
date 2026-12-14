@@ -14,7 +14,7 @@ test("457:C4 a step is its story (why, point of attention, pills, context folded
   const { find, findAll } = await mount(WalkthroughStep, props(0));
   const order = [...find("[data-test=walk-step]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase());
   assert.deepEqual(order, ["walk-story", "walk-diffs"]);
-  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "nav", "walk-actions"]);
+  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "ol", "walk-actions"]);
   assert.deepEqual([...find("[data-test=walk-diffs]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()).at(-1), "walk-contexts", "458:C2 the contexts follow the anchors, on the diff's side");
   assert.match(find("[data-test=walk-why]")!.innerHTML, /<strong>garde<\/strong>/);
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-kind")), ["ctx", "del", "add"]);
@@ -47,20 +47,47 @@ test("a fresh step carries no mention", async () => {
   assert.equal(find("[data-test=walk-outdated]"), null);
 });
 
-test("458:C7 a pill per anchor leads to it and carries its + and −", async () => {
-  const { findAll } = await mount(WalkthroughStep, props(1));
-  const pills = findAll("[data-test=walk-pill]");
-  assert.equal(pills.length, 2);
-  assert.match(pills[0]!.getAttribute("href")!, /#etape-2-ancre-1$/);
-  assert.match(pills[1]!.getAttribute("href")!, /#etape-2-ancre-2$/);
-  assert.match(pills[0]!.textContent!, /notes\.md:1–2\s*\+2\s*−0/);
-  assert.match(pills[1]!.textContent!, /tri\.py:4–5\s*\+1\s*−1/);
+test("527:C2 a step says its figures: its files and its + and −", async () => {
+  const { find } = await mount(WalkthroughStep, props(1));
+  assert.match(find("[data-test=walk-step-figures]")!.textContent!, /2 fichiers\s*\+3\s*−1/);
+});
+
+test("527:C3 the files are a numbered list: the number, the path, the + and −, a link to the first anchor of the path", async () => {
+  const { findAll } = await mount(WalkthroughStep, { ...props(1), reading: 1 });
+  const files = findAll("[data-test=walk-file]");
+  assert.equal(files.length, 2);
+  assert.match(files[0]!.textContent!, /1\s*notes\.md\s*\+2\s*−0/);
+  assert.match(files[1]!.textContent!, /2\s*core\/tri\.py\s*\+1\s*−1/);
+  assert.match(files[0]!.querySelector("a")!.getAttribute("href")!, /#etape-2-ancre-1$/);
+  assert.match(files[1]!.querySelector("a")!.getAttribute("href")!, /#etape-2-ancre-2$/);
+  assert.deepEqual(files.map((f) => f.hasAttribute("data-reading")), [false, true]);
   assert.deepEqual(findAll("[data-test=walk-anchor]").map((a) => a.id), ["etape-2-ancre-1", "etape-2-ancre-2"]);
 });
 
-test("458:C8 the pill of an anchor that moved has no + and −", async () => {
-  const { findAll } = await mount(WalkthroughStep, props(1, [], WALKTHROUGH_OUTDATED));
-  assert.doesNotMatch(findAll("[data-test=walk-pill]")[0]!.textContent!, /\+|−/);
+test("527:C3 a click on a file asks to go to it", async () => {
+  const { find, emitted } = await mount(WalkthroughStep, props(1));
+  (find("[data-test=walk-file] a") as HTMLElement).click();
+  assert.deepEqual(emitted.file, [[0]]);
+});
+
+test("527:C3 the hover of a file lights the file on the other side, and the reverse", async () => {
+  const { findAll } = await mount(WalkthroughStep, props(1));
+  const lit = () => [...findAll("[data-test=walk-file]"), ...findAll("[data-test=walk-anchor]")].map((e) => e.hasAttribute("data-linked"));
+  assert.deepEqual(lit(), [false, false, false, false]);
+  findAll("[data-test=walk-file]")[1]!.dispatchEvent(new Event("mouseenter"));
+  await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(lit(), [false, true, false, true]);
+  findAll("[data-test=walk-anchor] header")[0]!.dispatchEvent(new Event("mouseenter"));
+  await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(lit(), [true, false, true, false]);
+  findAll("[data-test=walk-anchor] header")[0]!.dispatchEvent(new Event("mouseleave"));
+  await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(lit(), [false, false, false, false]);
+});
+
+test("458:C8 the figures of an outdated anchor are not counted", async () => {
+  const { find } = await mount(WalkthroughStep, props(1, [], WALKTHROUGH_OUTDATED));
+  assert.doesNotMatch(find("[data-test=walk-file]")!.textContent!, /\+|−/);
 });
 
 test("527:C4 « Valider l'étape » validates, « Validée » reopens, « Valider et passer » validates then asks for the next step", async () => {

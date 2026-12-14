@@ -6,8 +6,8 @@
 import type { CardWalkthroughAnchor } from "../../utils/cardWalkthrough";
 
 const { t } = useI18n();
-const props = defineProps<{ anchor: CardWalkthroughAnchor; commit?: string; open?: readonly number[] }>();
-const emit = defineEmits<{ unfold: [part: number] }>();
+const props = defineProps<{ anchor: CardWalkthroughAnchor; commit?: string; open?: readonly number[]; rank?: number; linked?: boolean; flash?: boolean }>();
+const emit = defineEmits<{ unfold: [part: number]; hover: [on: boolean] }>();
 const span = computed(() => (props.anchor.end > props.anchor.line ? `${props.anchor.line}–${props.anchor.end}` : `${props.anchor.line}`));
 // The whole hunk is coloured at once, so that a docstring opened above the rows shown colours them right.
 const tokens = computed(() => cardDiffTokens(props.anchor.hunk, props.anchor.path));
@@ -22,8 +22,9 @@ const rowsOf = (i: number) => {
 
 
 <template>
-  <section class="card-walk__anchor" :data-state="anchor.state" data-test="walk-anchor">
-    <header class="card-walk__file">
+  <section class="card-walk__anchor" :data-state="anchor.state" :data-linked="linked || undefined" :data-flash="flash || undefined" data-test="walk-anchor">
+    <header class="card-walk__file" @mouseenter="emit('hover', true)" @mouseleave="emit('hover', false)">
+      <span v-if="rank" class="card-walk__rank num" data-test="walk-anchor-rank">{{ rank }}</span>
       <UIcon name="i-lucide-file-code" aria-hidden="true" />
       <b class="mono" data-test="walk-anchor-path">{{ anchor.path }}</b><span class="num mono" data-test="walk-anchor-lines">:{{ span }}</span>
     </header>

@@ -35,3 +35,12 @@ test("458:C6 the anchored rows are boxed like a range of the Diff tab", async ()
   const { findAll } = await mount(WalkthroughAnchor, props());
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-range")), [null, null, "only", null]);
 });
+
+test("527:C3 the header of an anchor shows the rank of its file in the step, and is linked when the other side is hovered", async () => {
+  const { find, emitted } = await mount(WalkthroughAnchor, { ...props(), rank: 2, linked: true });
+  assert.match(find("[data-test=walk-anchor-rank]")!.textContent!, /^2$/);
+  assert.equal(find("[data-test=walk-anchor]")!.hasAttribute("data-linked"), true);
+  find("[data-test=walk-anchor] header")!.dispatchEvent(new Event("mouseenter"));
+  find("[data-test=walk-anchor] header")!.dispatchEvent(new Event("mouseleave"));
+  assert.deepEqual(emitted.hover, [[true], [false]]);
+});

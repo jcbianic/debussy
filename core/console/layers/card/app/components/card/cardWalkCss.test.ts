@@ -24,3 +24,11 @@ test("527:C1 the bar sticks to the page's header with no offset, and a step or a
   assert.match(css, /--sk-walk-bar:\s*44px/);
   for (const sel of [".card-walk__step", ".card-walk__anchor"]) assert.match(css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))![1]!, /scroll-margin-top:[^;]*var\(--sk-walk-bar\)/);
 });
+
+test("527:C3 the header of an anchor sticks under the bar, and the file read and the file hovered are lit", () => {
+  const file = css.match(/\.card-walk__file\s*\{([^}]*)\}/)![1]!;
+  assert.match(file, /position:\s*sticky/);
+  assert.match(file, /top:\s*calc\(var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)\s*\+\s*var\(--sk-walk-bar\)\)/);
+  assert.match(css, /\[data-reading\]/);
+  assert.match(css, /\[data-linked\]/);
+});

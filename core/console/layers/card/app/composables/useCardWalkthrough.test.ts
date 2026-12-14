@@ -158,3 +158,46 @@ test("527:C4 a validation moves the card's journal and not the diff: the diff is
   assert.equal(gateway.to("GET /api/cards/42/diff").length, 1);
   await unmount();
 });
+
+/** The walkthrough with a first step on two files, `notes.md` then `core/tri.py`. */
+const twoFiles = () => {
+  const v = WALKTHROUGH.versions[0]!;
+  const d = v.deposits[0]!;
+  const steps = [{ ...d.steps![0]!, anchors: [{ path: "notes.md", side: "new", line: 1, end: 2 }, { path: "core/tri.py", side: "new", line: 4, end: 5 }] }, ...d.steps!.slice(1)];
+  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [{ ...WALKTHROUGH, versions: [{ ...v, deposits: [{ ...d, steps }] }] }] }] }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
+};
+
+test("527:C3 j and k go to the next and the previous file of the step read, by its first anchor, and the file read follows", async () => {
+  twoFiles();
+  const anchors = ["etape-1-ancre-1", "etape-1-ancre-2"].map((id) => { const a = document.createElement("section"); a.id = id; document.body.append(a); return a; });
+  const scrolled: string[] = [];
+  anchors.forEach((a) => { a.scrollIntoView = (() => { scrolled.push(a.id); }) as never; });
+  const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  assert.equal(result.file.value, 0);
+  assert.equal(acts()["card.diff.previous"], undefined, "none on the first file");
+  acts()["card.diff.next"]!();
+  assert.deepEqual(scrolled, ["etape-1-ancre-2"]);
+  result.goFile(0);
+  assert.deepEqual(scrolled, ["etape-1-ancre-2", "etape-1-ancre-1"]);
+  await unmount();
+  anchors.forEach((a) => a.remove());
+  assert.equal(acts()["card.diff.next"], undefined, "none once the tab is shut");
+});
+
+test("527:C3 the file read is that of the anchor the reading line reached", async () => {
+  twoFiles();
+  const els = ["etape-1", "etape-1-ancre-1", "etape-1-ancre-2"].map((id) => { const a = document.createElement("section"); a.id = id; document.body.append(a); return a; });
+  const watchers: { cb: (e: unknown[]) => void; seen: Element[] }[] = [];
+  class Fake { seen: Element[] = []; cb: (e: unknown[]) => void; constructor(cb: (e: unknown[]) => void) { this.cb = cb; watchers.push(this); } observe(el: Element) { this.seen.push(el); } disconnect() {} }
+  (globalThis as Record<string, unknown>).IntersectionObserver = Fake;
+  try {
+    const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+    await settle();
+    const heads = watchers.find((w) => w.seen.some((e) => e.id === "etape-1-ancre-2"))!;
+    heads.cb([{ target: els[2]!, isIntersecting: false, boundingClientRect: { top: -5 } }]);
+    assert.equal(result.file.value, 1);
+    await unmount();
+  } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); }
+});

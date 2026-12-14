@@ -10,7 +10,9 @@ type Anchor = CardArtifact["steps"][number]["anchors"][number];
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[] };
 /** What an anchor draws of its hunk, in order (by index in `hunk`): a row (`edge`: its place in the anchored block, `null` outside), a band of rows folded (`fold`, both included; `unchanged`: only context rows), or a jump of `gap` lines to the hunk before or after. */
 export type CardWalkPart = { row: number; edge: CardRangeEdge | null } | { fold: [from: number, to: number]; unchanged: boolean } | { gap: number };
-export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; outdated: boolean; validated: boolean };
+/** A file of a step: the anchors (their places in the step, from 0) that name its path, its `rank` among the step's files (from 1, in order of first appearance) and the lines they designate. */
+export type CardWalkFile = { path: string; rank: number; added: number; removed: number; anchors: number[] };
+export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; files: CardWalkFile[]; added: number; removed: number; outdated: boolean; validated: boolean };
 /** A walkthrough as the page draws it: its header (the preamble, the short commit, the files and the lines its anchors designate, not the whole diff's) and its steps. */
 export type CardWalk = { preamble: string; commit: string; files: number; added: number; removed: number; validated: number; steps: CardWalkStep[] };
 
@@ -74,7 +76,12 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
       return { ...a, state, rows: rows ?? [], added: count(rows ?? [], "add"), removed: count(rows ?? [], "del"), ...(rows?.length && diff ? hunkOf(diff.files, a, rows) : { hunk: [], parts: [] }) };
     });
     const outdated = anchors.some((a) => a.state === "outdated");
-    return { ...s, anchors, outdated, validated: !outdated && walked.includes(s.print) };
+    const files: CardWalkFile[] = [];
+    anchors.forEach((a, j) => {
+      const f = files.find((x) => x.path === a.path) ?? files[files.push({ path: a.path, rank: files.length + 1, added: 0, removed: 0, anchors: [] }) - 1]!;
+      f.added += a.added; f.removed += a.removed; f.anchors.push(j);
+    });
+    return { ...s, anchors, files, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0), outdated, validated: !outdated && walked.includes(s.print) };
   });
   const anchors = steps.flatMap((s) => s.anchors);
   return {
@@ -86,8 +93,10 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
 /** Whether the shelf's last version holds a walkthrough: it is the one the card's page reads. */
 export const cardIsWalkthrough = (shelf: Pick<CardShelf, "versions"> | undefined) => !!shelf?.versions.at(-1)?.deposits.some((d) => d.steps?.length);
 
-/** The acts of the walkthrough's `←`, `→` and `v`: `go` takes the step wanted; no act at a bound (the key is then left to the DAG's); `seen` checks or unchecks the step read (`at`), given only with a step (`v` is the Diff tab's otherwise). */
-export const cardWalkthroughActs = (at: number, count: number, go: (to: number) => void, seen?: () => void) => ({
+/** The acts of the walkthrough's `←`, `→`, `v`, `j` and `k`: `go` takes the step wanted; no act at a bound (the key is then left to the DAG's); `seen` checks or unchecks the step read (`at`), given only with a step (`v` is the Diff tab's otherwise); `file` is the file read in that step (`at` of `of`) and `go` to another: `j` and `k` are the Diff tab's, which is never mounted with the walkthrough, and have no act at a bound. */
+export const cardWalkthroughActs = (at: number, count: number, go: (to: number) => void, seen?: () => void, file?: { at: number; of: number; go: (to: number) => void }) => ({
+  "card.diff.next": file && file.at < file.of - 1 ? () => file.go(file.at + 1) : undefined,
+  "card.diff.previous": file && file.at > 0 ? () => file.go(file.at - 1) : undefined,
   "card.walkthrough.previous": at > 0 ? () => go(at - 1) : undefined,
   "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
   "card.walkthrough.seen": count > 0 ? seen : undefined,

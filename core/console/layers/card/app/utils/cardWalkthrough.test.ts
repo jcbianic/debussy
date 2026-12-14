@@ -147,3 +147,24 @@ test("458:C6 an anchor on the old side counts on the old numbers", () => {
   assert.deepEqual(p[0], { gap: 9 });
   assert.equal(p.some((x) => "row" in x && x.edge === "only"), true);
 });
+
+test("527:C2 a step of three anchors on two paths has two files, their lines summed by file and by step, in order of first appearance", () => {
+  const w = walk([step({ anchors: [anchor("core/tri.py", 4, 5), anchor("notes.md", 1, 2), anchor("core/tri.py", 5, 5)] })]);
+  const s = w.steps[0]!;
+  assert.deepEqual(s.files.map((f) => [f.path, f.rank, f.added, f.removed, f.anchors]), [["core/tri.py", 1, 2, 1, [0, 2]], ["notes.md", 2, 2, 0, [1]]]);
+  assert.deepEqual([s.added, s.removed], [4, 1]);
+});
+
+test("527:C2 a step without anchors has no file", () => {
+  assert.deepEqual(walk([step()]).steps[0]!.files, []);
+});
+
+test("527:C3 j and k go to the next and the previous file of the step read, and there is no act at the bounds", () => {
+  const seen: number[] = [];
+  const file = (at: number, of: number) => cardWalkthroughActs(0, 2, () => {}, undefined, { at, of, go: (i) => seen.push(i) });
+  file(1, 3)["card.diff.next"]!(); file(1, 3)["card.diff.previous"]!();
+  assert.deepEqual(seen, [2, 0]);
+  assert.equal(file(0, 3)["card.diff.previous"], undefined);
+  assert.equal(file(2, 3)["card.diff.next"], undefined);
+  assert.equal(cardWalkthroughActs(0, 2, () => {})["card.diff.next"], undefined, "none without the region's");
+});
