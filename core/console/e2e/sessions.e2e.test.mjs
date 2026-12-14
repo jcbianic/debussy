@@ -396,6 +396,20 @@ test("the console's assets travel compressed as the browser accepts, and are kep
   }
 });
 
+test("the console's faces cover what French and English write, and no other script", EACH, async () => {
+  const html = await (await fetch(`${BASE}/`)).text();
+  const css = await (await fetch(`${BASE}${html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1]}`)).text();
+  // A face's `unicode-range`, as [first, last] code points (`U+??` is U+00-FF; a range has no `?` but there).
+  const ranges = [...css.matchAll(/@font-face\s*\{[^}]*unicode-range:\s*([^;}]+)/g)].map(([, r]) => r.split(",").map((u) => {
+    const [first, last = first] = u.trim().slice(2).split("-");
+    return [parseInt(first.replaceAll("?", "0"), 16), parseInt(last.replaceAll("?", "F"), 16)];
+  }));
+  assert.ok(ranges.length, "the console declares its faces");
+  const covered = (char) => ranges.some((face) => face.some(([a, b]) => a <= char.codePointAt(0) && char.codePointAt(0) <= b));
+  for (const char of "aéœ«’€łŒ") assert.ok(covered(char), `${char} is drawn in the console's faces`);
+  for (const char of "ЖΩạ") assert.ok(!covered(char), `no face is declared for ${char}: a script the console never writes`);
+});
+
 test("the catalogue a browser reads is kept for a year: its address changes with its content", EACH, async () => {
   const context = await browser.newContext();
   const visit = await context.newPage();
