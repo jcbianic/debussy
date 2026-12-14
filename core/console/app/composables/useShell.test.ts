@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
+import { asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim } from "./useShell.ts";
 
 const sidebar = (collapsed: boolean, squeezed: boolean) => ({ collapsed: ref(collapsed), squeezed: ref(squeezed) });
 
@@ -56,4 +56,30 @@ test("459 asideShow is a request the rail answers: it names the section, and ask
   assert.equal(first?.name, "card-rail-feedback");
   asideShow(aside, "card-rail-feedback");
   assert.notEqual(aside.show.value, first, "the same name again still changes the value, so that a watcher sees it");
+});
+
+test("539 a conditional claim takes the fold when it turns true and releases it a tick after it turns false, unless taken again", async () => {
+  const { start, stop, mountComposable, settle, nuxt } = await import("../../test/composable.ts");
+  start();
+  const folded = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
+  const on = ref(false);
+  const { unmount } = await mountComposable(() => useSidebarClaim(() => on.value));
+  assert.equal(folded(), false, "a claim that is not on folds nothing");
+  on.value = true; await settle();
+  assert.equal(folded(), true);
+  nuxt.states.get("sidebar-squeezed")!.value = false;   // the Director unfolds
+  await settle();
+  assert.equal(folded(), false, "the Director's unfold stands while the claim keeps its value");
+  on.value = true; await settle();
+  assert.equal(folded(), false);
+  on.value = false; await settle();
+  assert.equal(folded(), false);
+  on.value = true; await settle();
+  assert.equal(folded(), true, "taken afresh, folded again");
+  on.value = false; on.value = true; await settle();
+  assert.equal(folded(), true, "off then on within a tick keeps the fold");
+  on.value = false; await settle();
+  assert.equal(folded(), false, "released a tick after it turns false");
+  await unmount();
+  stop();
 });
