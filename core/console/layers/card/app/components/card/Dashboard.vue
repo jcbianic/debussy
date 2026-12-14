@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A card's page under its header: what is asked; its course as a rail in the left column (« À toi », its stages, its decisions), in focus and out of it; beside it, the bar of the artifacts (its pieces, the Diff of the result stage, then
-// the Metrics, the Contract, the Échange, the Journal and the Timeline) above the view open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
+// A card's page under its header: what is asked; its course as a rail in the left column (« À toi », its stages, its decisions), in focus and out of it; beside it, the bar of the artifacts (the pieces of the stage chosen in the rail, then the Diff, the Metrics, the Contract, the Échange, the Journal and the Timeline) above the view open (a type's versions, or its questionnaire, or the talk with its handler, or the diff, or the measure, or the journal, or the journal told as time);
 // and, held at its foot, what it awaits: the answer first (one line), then the decisions, and a line that leads to the questions of its handler that
 // wait (CardWaiting; the questions are bubbles of the conversation, CardTalkAsks, where the field answers them; a questionnaire's questions are in its tab).
 // The page reads and acts; this draws and asks.
@@ -68,12 +67,25 @@ const early = ref(false);
 /** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
 watch(() => props.detail.card.id, () => { early.value = false; });
-/** The card's own views, after its pieces in the bar: what they count is theirs (the lines of the Journal, the metrics measured, the criteria of the contract). The Diff is a tab of the result stage. */
+/** The stage chosen in the rail (E2): that of the piece open at the load, else the stage the card is in; a click on a stage shows its pieces and opens the first (unless the piece open is one of them); `[` and `]` to a piece of another
+ *  stage move the choice; a tool keeps it; another card starts again. */
+const stage = ref(cardStageChoice(props.detail, props.tab));
+watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
+watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
+function chooseStage(to: string) {
+  stage.value = to;
+  const bar = cardArtifactBar(props.detail, props.tab, to);
+  if (bar.groups.some((g) => g.tabs.some((x) => x.tab === props.tab))) return;
+  const first = bar.groups.find((g) => g.stage)?.tabs[0];
+  if (first) emit("tab", first.tab);
+}
+/** The card's own views, after the pieces in the bar: what they count is theirs (the files of the Diff, the lines of the Journal, the metrics measured, the criteria of the contract). The Diff, which belongs to no stage, leads them. */
 const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
+  [CARD_DIFF_TAB]: { icon: "i-lucide-file-diff", label: tk("card.tabs.diff") },
   [CARD_METRICS_TAB]: { icon: "i-lucide-chart-no-axes-column", label: tk("card.tabs.metrics") }, [CARD_CONTRACT_TAB]: { icon: "i-lucide-list-checks", label: tk("card.tabs.contract") },
   [CARD_TALK_TAB]: { icon: "i-lucide-messages-square", label: tk("card.tabs.talk") }, [CARD_JOURNAL_TAB]: { icon: "i-lucide-scroll-text", label: tk("card.tabs.journal") }, [CARD_TIMELINE_TAB]: { icon: "i-lucide-chart-gantt", label: tk("card.tabs.timeline") },
 };
-const tools = computed(() => [CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_TALK_TAB, CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
+const tools = computed(() => [CARD_DIFF_TAB, CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_TALK_TAB, CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
 const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
 </script>
 
@@ -82,18 +94,17 @@ const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <!-- The one rail, in focus and out of it: « À toi », the stages, the decisions. -->
-      <CardCourse :detail="detail">
+      <CardCourse :detail="detail" :stage="stage" @stage="chooseStage">
         <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => emit('tab', t)" @tidy="emit('tidy')" /></template>
       </CardCourse>
       <div class="card-main">
       <!-- The bar of the artifacts, above the panel in both modes, not in it (the panel is the tabpanel its tabs name): the pieces, then the card's own views. The page puts « Revue N » and « Déplier » in `bar-end`. -->
-      <CardArtifactBar :detail="detail" :tab="tab" :tools="tools" @tab="(to) => emit('tab', to)">
-        <template #diff-tally><slot name="diff-tally" /></template>
+      <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
         <template #tools>
           <span class="card-artifact-bar__sep" role="presentation" />
           <button
             v-for="x in tools" :id="`card-tab-${x}`" :key="x" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--tool" :aria-selected="tab === x" :tabindex="tab === x ? 0 : -1" :data-test="`card-tab-${x}`" @click="emit('tab', x)"
-          ><UIcon :name="TOOLS[x]!.icon" />{{ tongue.label(TOOLS[x]!.label) }}<span v-if="count(x) != null" class="card-line__meta num">{{ count(x) }}</span></button>
+          ><UIcon :name="TOOLS[x]!.icon" />{{ tongue.label(TOOLS[x]!.label) }}<slot v-if="x === CARD_DIFF_TAB" name="diff-tally" /><span v-if="count(x) != null" class="card-line__meta num">{{ count(x) }}</span></button>
         </template>
         <template #end><slot name="bar-end" /></template>
       </CardArtifactBar>

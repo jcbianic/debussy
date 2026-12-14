@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
-import { ADVICE, AWAITED, CAPTURES, DAG, DEMO, GROUPS, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
+import { ADVICE, AWAITED, CAPTURES, COURSE, DAG, DEMO, GROUPS, SHELVES, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
 import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
@@ -189,10 +189,20 @@ test("the diff tab is a titled panel that holds the diff slot, the dashboard kno
   assert.equal(!!find("[data-test=card-versions]"), false);
 });
 
-test("the bar's Diff tab holds the slot of the tally's region, whatever the tab", async () => {
-  const { find } = await mount(Dashboard, props({ tab: "demo" }), { "diff-tally": () => h("span", { "data-test": "tally" }, "3/12") });
+test("523:C6 the Diff is among the tools, with its tally, whatever the stage", async () => {
+  const { find, findAll, set } = await mount(Dashboard, props({ tab: "demo" }), { "diff-tally": () => h("span", { "data-test": "tally" }, "3/12") });
   assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12");
+  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id).filter((id) => ["card-tab-diff", "card-tab-metrics"].includes(id)), ["card-tab-diff", "card-tab-metrics"], "the first of the tools");
+  (find("[data-test=card-stage-framing]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(find("[data-test=card-tab-diff] [data-test=tally]")!.textContent, "3/12", "the choice of a stage does not take it away");
+  assert.equal(findAll("[data-test=card-bar-tabs] [role=tab]").filter((t) => t.id === "card-tab-diff").length, 1, "once");
+  await set({ tab: "diff" });
+  assert.equal(find("[data-test=card-tab-diff]")!.getAttribute("aria-selected"), "true");
 });
+
+const chosen = (find: (s: string) => Element | null) => (find("[data-test=card-course] [role=tab][aria-selected=true]")?.getAttribute("data-row") ?? "").replace("stage:", "");
+const pieces = (findAll: (s: string) => Element[]) => findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id.replace("card-tab-", "")).filter((x) => !["diff", "metrics", "contract", "echange", "journal", "timeline"].includes(x));
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
   const timeline = {
@@ -862,4 +872,56 @@ test("500:C1 the tab of a server draws the page's slot with its type and label, 
   assert.ok(find("[data-test=card-panel] .card-panel__head") === null);
   assert.ok(find("[data-test=card-panel] a.card-link") === null);
   assert.ok(find("[data-test=card-version-open-1]") !== null, "« Ouvrir en pleine page » stays");
+});
+
+// The course with all its stages, and the shelves it places: Cadrage (questions, framing), Construction (none), À valider (demo, pr).
+const full = (more = {}) => detail({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
+
+test("523:C4 at load the open piece's stage is chosen, else the current one; a tool keeps the choice; a piece of another stage moves it", async () => {
+  const framing = await mount(Dashboard, props({ detail: full(), tab: "framing" }));
+  assert.equal(chosen(framing.find), "framing");
+  assert.deepEqual(pieces(framing.findAll), ["questions", "framing"], "the bar holds that stage's pieces");
+  const demo = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
+  assert.equal(chosen(demo.find), "validation");
+  assert.deepEqual(pieces(demo.findAll), ["demo", "pr"]);
+  const tool = await mount(Dashboard, props({ detail: full(), tab: "journal" }));
+  assert.equal(chosen(tool.find), "validation", "no piece open: the card's current stage");
+  await tool.set({ tab: "framing" });
+  assert.equal(chosen(tool.find), "framing", "a piece of another stage moves it ([ and ])");
+  await tool.set({ tab: "metrics" });
+  assert.equal(chosen(tool.find), "framing", "a tool keeps it");
+  await tool.set({ tab: "diff" });
+  assert.equal(chosen(tool.find), "framing", "so does the Diff");
+  await tool.set({ tab: "demo" });
+  assert.equal(chosen(tool.find), "validation");
+});
+
+test("523:C4 a click on a stage shows its pieces and opens the first; a stage with none keeps the panel and says so", async () => {
+  const { find, findAll, emitted, set } = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
+  const click = async (stage: string) => { (find(`[data-test=card-stage-${stage}]`) as HTMLElement).click(); await nextTick(); };
+  await click("framing");
+  assert.equal(chosen(find), "framing");
+  assert.deepEqual(pieces(findAll), ["questions", "framing"]);
+  assert.deepEqual(emitted.tab!.at(-1), ["questions"], "the first piece deposited");
+  await set({ tab: "questions" });   // the page follows
+  const before = emitted.tab!.length;
+  await click("build");
+  assert.equal(chosen(find), "build");
+  assert.equal(emitted.tab!.length, before, "nothing to open: the panel stays");
+  assert.match(find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
+  assert.ok(find("[data-test=card-panel]"), "the panel is still there");
+  await click("validation");
+  assert.equal(emitted.tab!.at(-1)![0], "demo", "a piece open that is not the stage's: its first");
+});
+
+test("523:C4 a click on the stage of the piece open does not change the piece; a card changed resets the choice", async () => {
+  const { find, emitted, set } = await mount(Dashboard, props({ detail: full(), tab: "pr" }));
+  (find("[data-test=card-stage-validation]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(emitted.tab?.length ?? 0, 0, "the open piece is the stage's");
+  (find("[data-test=card-stage-framing]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(chosen(find), "framing");
+  await set({ detail: full({ card: { ...detail().card, id: 99 } }), tab: "journal" });
+  assert.equal(chosen(find), "validation", "another card: the current stage again");
 });
