@@ -378,6 +378,24 @@ test("the console refuses a foreign Host or Origin on /api before it relays it",
   assert.equal(await rawGet("/login", { Host: "evil.example" }), 403, "and a page");
 });
 
+/** The headers the console answers a raw request with: what it sends on the wire, before a client decodes it. */
+const rawHeaders = (path, headers) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port: CONSOLE, path, headers }, (res) => { res.resume(); res.on("end", () => resolve(res.headers)); }).on("error", reject);
+});
+
+test("the console's assets travel compressed as the browser accepts, and are kept for good", EACH, async () => {
+  const html = await (await fetch(`${BASE}/`)).text();
+  const assets = [html.match(/href="(\/_nuxt\/entry\.[^"]+\.css)"/)[1], html.match(/<script[^>]* src="(\/_nuxt\/[^"]+\.js)"/)[1]];
+  for (const asset of assets) {
+    for (const [accepted, encoding] of [["gzip, deflate, br", "br"], ["gzip", "gzip"], ["identity", undefined]]) {
+      const answer = await rawHeaders(asset, { "accept-encoding": accepted });
+      assert.equal(answer["content-encoding"], encoding, `${asset}, accepting ${accepted}`);
+      assert.match(answer["vary"] ?? "", /accept-encoding/i, `${asset}: a cache keeps one answer per encoding`);
+      assert.match(answer["cache-control"], /immutable/, `${asset}: its name changes with its content`);
+    }
+  }
+});
+
 test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {
   const context = await browser.newContext();
   const visit = await context.newPage();

@@ -53,7 +53,9 @@ export default defineNuxtConfig({
   hooks: { "build:before": writeCurtainTemplate },
   // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
   // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
-  nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" } },
+  // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
+  // weighs 843 KB raw, 86 KB in brotli. Nothing is compressed per answer here, so serving one costs what serving the raw file did.
+  nitro: { output: { dir: process.env.CONSOLE_OUTPUT_DIR || ".output" }, compressPublicAssets: { gzip: true, brotli: true } },
   icon: {
     // Not under /api: all of /api/** is relayed to the gateway, which serves no icons.
     localApiEndpoint: "/_nuxt_icon",
