@@ -995,7 +995,7 @@ The narrative a developer deposits with their pull request: steps that say why t
 _Avoid_: Tour, review notes, changelog
 
 **Step** (of a walkthrough):
-A part of the walkthrough, opened by a level-2 heading: its title, its why, at most one point of attention (`> [!WARNING]`), its anchors and
+A part of the walkthrough, opened by a level-2 heading: its title, its why, at most one point of attention (`> [!WARNING]`), its anchors (one at least) and
 the contexts it quotes. French: *étape*.
 _Avoid_: Section, slide
 

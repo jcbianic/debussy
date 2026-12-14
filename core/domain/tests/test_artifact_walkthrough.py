@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from debussy.artifact import Artifacts, ArtifactType
-from debussy.artifact.model import STEPS_MAX, WALKTHROUGH_MAX, Anchor, Context, Step, content, held, walkthrough
+from debussy.artifact.model import STEPS_MAX, WALKTHROUGH_MAX, Anchor, Context, Deposit, Step, content, held, walkthrough
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.schema import open_ledger
@@ -45,6 +45,9 @@ def run():
 ## Deuxième étape
 
 Rien d'autre.
+
+```diff core/gh.py:50
+```
 """
 
 
@@ -59,7 +62,7 @@ def test_a_walkthrough_is_read_as_steps_in_the_order_of_the_file():
             (Anchor("core/gh.py", "new", 40, 43), Anchor("core/old.py", "old", 7, 7)),
             (Context("python", "core/gh.py", 10, 12, "def run():\n    pass"),),
         ),
-        Step("Deuxième étape", 27, "Rien d'autre.", "", (), ()),
+        Step("Deuxième étape", 27, "Rien d'autre.", "", (Anchor("core/gh.py", "new", 50, 50),), ()),
     )
 
 
@@ -76,7 +79,7 @@ def test_a_walkthrough_is_read_as_steps_in_the_order_of_the_file():
         ("## Une\n\nPourquoi.\n\n> [!WARNING]\n> a\n\n> [!WARNING]\n> b\n", 8),
         ("## Une\n\nPourquoi.\n\n```python\nnon fermé\n", 5),
         ("## " + "x" * 10 + "\n" + "y" * WALKTHROUGH_MAX, 0),
-        ("".join(f"## E{i}\n\nPourquoi.\n\n" for i in range(STEPS_MAX + 1)), 0),
+        ("".join(f"## E{i}\n\nPourquoi.\n\n```diff a.py:1\n```\n\n" for i in range(STEPS_MAX + 1)), 0),
     ],
 )
 @pytest.mark.proves("457:C1")
@@ -85,6 +88,52 @@ def test_a_walkthrough_ill_written_is_refused_with_its_line(text, line):
         walkthrough(text)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "WALKTHROUGH")
     assert line == 0 or f"ligne {line}" in e.value.why
+
+
+WALKTHROUGH_520 = """# La visite de la carte 520
+
+Un premier paragraphe.
+
+Un deuxième.
+
+Un troisième.
+
+---
+
+## A. La prose
+
+Elle cite les fichiers en puces.
+
+### 1. Le corps
+
+- `site/src/body-1.html:34`
+"""
+
+
+@pytest.mark.proves("525:C1")
+@pytest.mark.parametrize(
+    ("text", "line", "title"),
+    [
+        (WALKTHROUGH_520, 11, "A. La prose"),
+        ("## Une\n\nPourquoi.\n\n```diff a.py:1\n```\n\n## Deux\n\nPourquoi.\n", 8, "Deux"),
+    ],
+)
+def test_a_step_that_designates_no_line_is_refused_with_its_line_and_its_title(text, line, title):
+    with pytest.raises(DomainError) as e:
+        walkthrough(text)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "WALKTHROUGH")
+    assert f"ligne {line}" in e.value.why and f"« {title} »" in e.value.why
+
+
+@pytest.mark.proves("525:C2")
+def test_a_walkthrough_whose_every_step_is_anchored_is_accepted():
+    assert all(s.anchors for s in walkthrough(FULL)[1])
+
+
+@pytest.mark.proves("525:C4")
+def test_a_deposit_from_before_is_read_back_with_its_step_unanchored():
+    d = replace(Deposit("walkthrough", "v.md"), steps=(Step("Vue", 3, "Pourquoi."),))
+    assert held("walkthrough", "v.md", "", "", False, content(d), "", "").steps == d.steps
 
 
 @pytest.fixture
@@ -137,7 +186,7 @@ def test_the_view_shows_the_steps_without_the_print_of_an_anchor(artifacts):
     assert (first.contexts[0].lang, first.contexts[0].body) == ("python", "def run():\n    pass")
 
 
-STEP = "## Une\n\nPourquoi.\n"
+STEP = "## Une\n\nPourquoi.\n\n```diff a.py:1\n```\n"
 
 
 @pytest.mark.proves("458:C1")

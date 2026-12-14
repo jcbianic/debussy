@@ -2190,6 +2190,17 @@ def test_a_board_marks_the_type_that_carries_the_walkthrough():
     assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).walkthrough is True
 
 
+@pytest.mark.proves("525:C3")
+def test_a_type_that_carries_a_walkthrough_tells_its_grammar_and_one_that_does_not_says_nothing():
+    from debussy.artifact import STEPS_MAX
+
+    with_it = grammar.parse(minimal(FRAMING + "\n[[types.artifacts]]\n" + WALKTHROUGH_TYPE))
+    told = prompts.card_type(with_it.cards.types[0])
+    assert "`visite`" in told and "(une visite)" in told
+    assert prompts.WALKTHROUGH in told and f"{STEPS_MAX} étapes" in told
+    assert prompts.WALKTHROUGH not in prompts.card_type(grammar.parse(minimal(FRAMING)).cards.types[0])
+
+
 @pytest.mark.proves("457:C1")
 def test_a_walkthrough_is_refused_outside_a_file_twice_in_a_type_beside_a_plan_a_review_or_a_contract_and_with_another_value_than_a_flag():
     body = FRAMING + "\n[[types.artifacts]]\n" + WALKTHROUGH_TYPE

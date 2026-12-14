@@ -1,6 +1,6 @@
 # ADR 0120 — La visite : un récit de revue qui désigne la diff au lieu de la copier
 
-**Statut** : proposé (2026-12-11), carte 457 de l'instance medicis. Architecte : Farrenc. Construit en quatre tickets (T1 à T4). D2 amendé par la carte 458 (2026-12-11) : le préambule est gardé.
+**Statut** : proposé (2026-12-11), carte 457 de l'instance medicis. Architecte : Farrenc. Construit en quatre tickets (T1 à T4). D2 amendé par la carte 458 (2026-12-11) : le préambule est gardé. D2 amendé par la carte 525 (2026-12-14) : une étape sans ancre est refusée.
 
 ## Le problème
 
@@ -22,7 +22,7 @@ est gardé (voir l'amendement ci-dessous). Elle porte :
 - au plus un **point d'attention** : une citation qui s'ouvre sur `> [!WARNING]` (la syntaxe d'alerte de GitHub : le cœur n'écrit pas de
   français dans une grammaire).
 
-Refusé `WALKTHROUGH` (sortie 2), avec la ligne : aucune étape, une étape sans pourquoi, une ancre avec un corps ou mal écrite, un contexte
+Refusé `WALKTHROUGH` (sortie 2), avec la ligne : aucune étape, une étape sans pourquoi, une étape sans ancre, une ancre avec un corps ou mal écrite, un contexte
 vide, deux points d'attention, une clôture non fermée, plus de 64 Ko ou de 40 étapes. La console ne lit jamais le markdown : elle dessine des
 champs.
 
@@ -33,6 +33,13 @@ champs.
 > n'en fait pas partie : c'est le titre du fichier, et la console montre déjà celui de la carte. Le préambule est facultatif. Il n'ajoute ni
 > refus ni borne, puisque celle du fichier (64 Ko) suffit. Un dépôt d'avant se relit sans préambule. La console le rend en Markdown en tête de
 > la visite, comme le pourquoi d'une étape : elle ne lit toujours pas la grammaire.
+
+> *Amendement de la carte 525 (2026-12-14) : une étape sans ancre est refusée.* Depuis la carte 458, le texte général d'une visite a sa place
+> dans le préambule : une étape sans ancre n'a donc plus de raison d'être. La console n'affichait rien à droite de cette étape (sa colonne ne
+> montre que les ancres de l'étape), et le dépôt l'acceptait sans rien dire. Le refus `WALKTHROUGH` nomme l'étape et sa ligne, et rappelle la
+> forme attendue. Il est étape par étape, pas seulement pour la visite qui n'aurait aucune ancre : c'est ainsi que le Directeur constate le défaut.
+> Une étape de clôture (« Points ouverts ») n'a pas d'épilogue : son texte va dans le préambule ou dans le pourquoi de la dernière étape. Un
+> dépôt d'avant se relit depuis son `content`, sans nouveau contrôle.
 
 **D3. Une ancre désigne, elle ne copie pas** (ADR 0053 D2/D4). Elle porte chemin, côté et lignes ; son empreinte (le texte des lignes au
 dépôt) est gardée dans `content`, jamais montrée. Une version par commit, sans rien ajouter.
