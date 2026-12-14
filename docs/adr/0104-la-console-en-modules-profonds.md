@@ -130,6 +130,8 @@ Trois voies sont écartées :
 « Réservée au cœur » ne vaut pas pour la prop : une prop d'un composant épinglé fait partie de sa signature, donc les extensions la
 reçoivent.
 
+*Amendement de la carte 522 (2026-12-14) : en focus, la carte garde son parcours en colonne quand la place le permet.* La coque et sa part épinglée ne changent pas ; `data-focus` reste la seule prise. La carte en tire deux états, en CSS et nulle part ailleurs : à côté d'une vue tenue à une mesure de lecture (Formaté, note, questionnaire), le parcours reste en colonne tant que la carte (le conteneur `card-dash`) a la place de sa colonne, de l'écart et de la plus large de ces mesures ; sinon il passe dans « Parcours ▾ ». Le popover ne survit pas à son bouton : il se ferme quand le bouton cesse d'être dessiné (le focus qui tombe ou la place qui revient), ce qui retire du script de la carte sa dernière lecture de `data-focus`.
+
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
 (`SessionConversationRegion`) et les présentateurs qu'elle offre (`SessionLink`, `SessionStatus`…). Les types n'y figurent pas : ils
