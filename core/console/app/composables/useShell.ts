@@ -108,6 +108,7 @@ export function asideShow(aside: Pick<ReturnType<typeof useAside>, "show">, name
 /** For the layout: under 1100 px a page's rail is a panel, opened by the header's button, that closes on every navigation and with Escape
  *  and gives the focus back to that button; above, a column that its own button folds into a gutter and unfolds (the shell remembers it); an icon of the gutter opens a section in a popover, which does not touch this state (AppPageRail). */
 export function useAsideDrawer() {
+  useWindowWidth();
   const aside = useAside();
   const route = useRoute();
   const pref = usePref<boolean>("debussy-aside-folded", false);
@@ -127,6 +128,14 @@ export function useAsideDrawer() {
   });
   defineShortcuts(computed(() => ({ escape: aside.open.value ? () => { aside.open.value = false; } : undefined })));   // only while it is open
   return aside;
+}
+
+/** The window's width, told in a cookie (`debussy-width`) at the mount and at every resize: the next draw, the server's too, knows the room a page has (AppPage's `needs`, `useAsideClaim`) before anything is measured. */
+export function useWindowWidth() {
+  const width = useCookie<number | null>("debussy-width", { default: () => null, maxAge: 60 * 60 * 24 * 365 });
+  const sync = () => { width.value = window.innerWidth; };
+  onMounted(() => { sync(); window.addEventListener("resize", sync); });
+  onBeforeUnmount(() => window.removeEventListener("resize", sync));
 }
 
 let owners = 0;

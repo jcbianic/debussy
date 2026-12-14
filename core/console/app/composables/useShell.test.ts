@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
 import { asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim } from "./useShell.ts";
+import { nuxt } from "../../test/nuxt.ts";
+import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar } from "./useShell.ts";
 
 const sidebar = (collapsed: boolean, squeezed: boolean) => ({ collapsed: ref(collapsed), squeezed: ref(squeezed) });
 
@@ -81,5 +83,22 @@ test("539 a conditional claim takes the fold when it turns true and releases it 
   on.value = false; await settle();
   assert.equal(folded(), false, "released a tick after it turns false");
   await unmount();
+  stop();
+});
+
+// 532: the layout tells the window's width in a cookie, so that the next draw (the server's too) knows the room before it measures anything.
+test("532 the window's width is written at the mount and at every resize, and no longer once the layout is gone", async () => {
+  const { start, stop, mountComposable } = await import("../../test/composable.ts");
+  start();
+  const set = (w: number) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); window.dispatchEvent(new Event("resize")); };
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+  const { unmount } = await mountComposable(() => useWindowWidth());
+  const written = () => nuxt.states.get("cookie:debussy-width")?.value;
+  assert.equal(written(), 1200);
+  set(1440);
+  assert.equal(written(), 1440);
+  await unmount();
+  set(900);
+  assert.equal(written(), 1440);
   stop();
 });
