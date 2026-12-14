@@ -147,7 +147,7 @@ Trois voies sont écartées :
 - un état global écrit par la page, le protocole caché que l'amendement de la carte 459 écartait déjà ;
 - une transition des colonnes : pendant qu'elle joue, le repli pour la place mesurerait des largeurs intermédiaires et replierait le rail en chemin.
 
-*Amendement de la carte 532 (2026-12-14) : le rail ne bouge plus sans un geste du Directeur.* La coque et sa part épinglée ne changent pas : aucun nom, aucune prop, aucune signature (`app/interface.json` et `test/nuxt/shell-interface.contract.ts` sont intacts). Deux règles du pli changent, toutes deux internes à `AppPage` et à sa claim.
+*Amendement de la carte 532 (2026-12-14) : le rail ne bouge plus sans un geste du Directeur.* La part épinglée ne change pas (`app/interface.json` et `test/nuxt/shell-interface.contract.ts` sont intacts) : une extension publiée ne voit rien changer. La coque, elle, change en dedans. `useAsideClaim` prend un paramètre, `needs` (`useAsideClaim(needs = 0)`, `useShell.ts`), qu'`AppPage` lui passe quand `focus` n'est pas défini ; deux noms naissent, `useWindowWidth` (`useShell.ts`, que le layout appelle) et `railSqueezedIn` (`rail.ts`). Aucun des trois n'est dans la part offerte aux extensions : comme ceux des cartes 304 et 317, ils relèvent de l'interface de la coque envers les couches du cœur, qui reste à épingler, et seule la coque les appelle. Deux règles du pli changent, toutes deux internes à la coque.
 
 - **`needs` décide au premier rendu, à partir de la largeur que le navigateur a dite ; la mesure corrige.** Le layout écrit la largeur de
   la fenêtre dans le cookie `debussy-width`, au montage et à chaque redimensionnement (`useWindowWidth`). La claim d'`AppPage` le lit dès
