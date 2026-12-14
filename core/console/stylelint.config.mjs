@@ -37,8 +37,13 @@ export default {
     // No `:has()` whose subject's every child or descendant is styled (`.a:has(.b) > *`): with it, Chrome restyles the whole page on any
     // text the console changes (a tile's « depuis 12 min »), 4 000 elements and 20 ms every second on a board of 80 cards. Put an
     // attribute on the subject instead (`.a[data-b] > *`).
-    "selector-disallowed-list": [["/:has\\(.*\\)[^,]*[\\s>+~]\\*/"], {
-      message: "no `:has(…) > *`: Chrome restyles the whole page on every change of text; put an attribute on the subject (`.a[data-b] > *`)",
+    // No `::highlight()` of no ancestor, or of one every element has (`html`, `body`, `:root`): every element of every page is matched
+    // against it at every restyle (four of them made a whole restyle of /boards twice as slow). Scope it to the block that paints the
+    // highlight (`.source ::highlight(…)`).
+    "selector-disallowed-list": [["/:has\\(.*\\)[^,]*[\\s>+~]\\*/", "/(^|,)\\s*((html|body|:root)\\s*[\\s>]\\s*)?\\*?::highlight\\(/"], {
+      message: (selector) => (/::highlight\(/.test(selector)
+        ? "no `::highlight()` of no ancestor (nor under html, body, :root): every element is matched against it at every restyle; scope it to the block that paints it (`.source ::highlight(…)`)"
+        : "no `:has(…) > *`: Chrome restyles the whole page on every change of text; put an attribute on the subject (`.a[data-b] > *`)"),
     }],
   },
   overrides: [

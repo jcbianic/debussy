@@ -129,6 +129,16 @@ test("a :has() whose subject's every child or descendant is styled is refused; a
   }
 });
 
+test("a ::highlight() of no ancestor, or of one every element has, is refused; one under the block that paints it is not", async () => {
+  for (const css of ["::highlight(x) { color: red; }\n", "*::highlight(x) { color: red; }\n", ".a, ::highlight(x) { color: red; }\n",
+    "html ::highlight(x) { color: red; }\n", ":root ::highlight(x) { color: red; }\n", "body > ::highlight(x) { color: red; }\n", "body *::highlight(x) { color: red; }\n"]) {
+    assert.ok((await styleRules("app/assets/css/components/bad.css", css)).includes("selector-disallowed-list"), css);
+  }
+  for (const css of [".source ::highlight(x) { background: none; }\n", ".a ::highlight(x), .b ::highlight(x) { background: none; }\n"]) {
+    assert.deepEqual(await styleRules("app/assets/css/components/good.css", css), [], css);
+  }
+});
+
 test("a session's page is built by sessionPath alone: a link by its name, in a template or a script, is refused, at the new prefix and at the old", async () => {
   for (const prefix of ["/observability/sessions/", "/sessions/"]) {
     for (const [script, template] of [
