@@ -56,24 +56,22 @@ def test_a_resilient_parse_swallows_the_unknown_option_which_is_why_the_guard_pa
 
 # ---- T1: the index, the topic `card`, the guards
 
+SIX = ["card", "artifacts", "questions", "delegate", "test", "board"]
 
-# What the root holds that no topic teaches yet: a name leaves the list when a topic's `run` uses it (T2 shrinks it).
+
+# What the root holds that no topic teaches: a name leaves the list when a topic's `run` uses it.
 REFERENCE_ONLY = {
     "start": "the instance's own, not an agent's gesture",
     "stop": "the instance's own, not an agent's gesture",
     "init": "the instance's own, not an agent's gesture",
     "update": "the instance's own, not an agent's gesture",
-    "test": "T2: topic test",
     "session": "reference, read with -h",
     "assignment": "reference, read with -h",
-    "agent": "T2: topic delegate",
     "skills": "reference, read with -h",
     "library": "reference, read with -h",
-    "board": "T2: topic board",
     "plan": "reference, read with -h",
     "host": "reference, read with -h",
     "journal": "reference, read with -h",
-    "run": "T2: topic test",
     "instance": "reference, read with -h",
     "account": "reference, read with -h",
     "runner": "reference, read with -h",
@@ -122,6 +120,33 @@ def test_a_session_the_ledger_does_not_know_is_said_not_refused(cli):
 
 
 @pytest.mark.proves("541:C2")
+@pytest.mark.parametrize("name", SIX)
+def test_each_topic_gives_each_gesture_a_sentence_and_a_command_that_carries_the_card_in_a_session(world, cli, name):
+    mine = handler_of_a_card(world, cli)
+    inside = cli("help", name, env=mine).output
+    assert "<n>" not in inside and "{card}" not in inside and "{board}" not in inside
+    topic = helps.topics()[name]
+    assert topic.gestures
+    for g in topic.gestures:
+        assert g.does in " ".join(inside.split())
+        assert helps.fill(g.run, "1", "auto") in inside
+    assert not any("--id <" in g.run for g in topic.gestures), "a gesture on a card or a board takes the marks"
+
+
+def test_the_six_topics_are_these_and_every_see_names_one():
+    topics = helps.topics()
+    assert list(topics) == SIX
+    assert all(s in topics for t in topics.values() for s in t.see)
+
+
+def test_the_delegate_and_board_topics_hold_the_guardrails_of_their_text():
+    topics = helps.topics()
+    delegate = " ".join(topics["delegate"].summary.split() + [g.run + g.does for g in topics["delegate"].gestures])
+    assert "git" not in delegate.split() and "--cwd" in delegate  # a worksite, never a git command (ADR 0063)
+    board = [g.run for g in topics["board"].gestures]
+    assert any("--workflow" in r for r in board) and any("--card-type" in r for r in board)
+
+
 def test_the_topic_card_gives_each_gesture_a_sentence_and_a_command_on_the_card_of_the_session(world, cli):
     outside = cli("help", "card").output
     assert "debussy card show --id <n>" in outside
@@ -137,7 +162,7 @@ def test_the_topic_card_gives_each_gesture_a_sentence_and_a_command_on_the_card_
 def test_what_is_no_topic_is_refused_with_the_closest_and_the_topics(cli):
     out = cli("help", "nope")
     assert out.exit_code == 2
-    assert "NO_HELP" in out.output and "'nope'" in out.output and "Topics: card" in out.output
+    assert "NO_HELP" in out.output and "'nope'" in out.output and "Topics: " + " · ".join(SIX) in out.output
     close = cli("help", "cardd").output
     assert "Closest:" in close and "card" in close.split("Closest:")[1].split("Topics:")[0]
     assert cli("help", "card", "show").exit_code == 2  # a command's page comes with T4
@@ -147,7 +172,7 @@ def test_what_is_no_topic_is_refused_with_the_closest_and_the_topics(cli):
 def test_the_index_and_the_topic_answer_in_json(world, cli):
     index = json.loads(cli("help", "--json").output)
     assert index["kind"] == "index" and index["you"] is None
-    assert [t["name"] for t in index["topics"]] == ["card"]
+    assert [t["name"] for t in index["topics"]] == SIX
     mine = handler_of_a_card(world, cli)
     assert json.loads(cli("help", "--json", env=mine).output)["you"]["card"] == 1
     topic = json.loads(cli("help", "card", "--json", env=mine).output)
@@ -163,7 +188,7 @@ def test_the_help_is_a_root_verb_that_loads_lazily():
 @pytest.mark.proves("541:C1")
 def test_a_page_holds_in_40_lines_of_80_columns(world, cli):
     mine = handler_of_a_card(world, cli)
-    for args, env in [(("help",), None), (("help",), mine), (("help", "card"), None), (("help", "card"), mine)]:
+    for args, env in [(("help",), None), (("help",), mine), *((("help", n), e) for n in SIX for e in (None, mine))]:
         lines = cli(*args, env=env).output.splitlines()
         assert len(lines) <= 40 and max(map(len, lines)) <= 80, args
 
