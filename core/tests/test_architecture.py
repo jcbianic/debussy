@@ -2074,7 +2074,7 @@ def forms_named_in(source: str, keys: set[str]) -> list[int]:
     named = lambda n: isinstance(n, ast.Constant) and n.value in keys  # noqa: E731
     found: set[int] = set()
 
-    def operands(n: ast.AST) -> Iterator[ast.AST]:
+    def operands(n: ast.expr) -> Iterator[ast.expr]:
         if isinstance(n, (ast.Tuple, ast.List, ast.Set)):
             for e in n.elts:
                 yield from operands(e)
