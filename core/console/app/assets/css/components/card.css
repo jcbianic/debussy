@@ -101,6 +101,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main { flex-wrap: wrap; flex: 1 1 100%; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main > .card-artifact-bar { flex: 1 1 100%; flex-wrap: wrap; }
 }
+@media (max-width: 900px) { .page[data-focus] .card-artifact-bar { flex-wrap: wrap; } }   /* 526: « Échange » joins the bar: on a phone it no longer fits one line, so the strip wraps under it rather than overflowing the page */
 .card-artifact-bar__lead, .card-artifact-bar__end { display: flex; flex: none; align-items: center; gap: 6px; }
 .card-artifact-bar__tabs { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .card-artifact-bar__tabs::-webkit-scrollbar { display: none; }

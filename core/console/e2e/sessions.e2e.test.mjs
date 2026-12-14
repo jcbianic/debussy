@@ -2575,6 +2575,70 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await page.waitForFunction(() => document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
 });
 
+test("526 T1 « Échange » is the first control of the bar of the artifacts, fixed while the strip scrolls, on the card in focus and on the page of an artifact, at 1440, 900 and 390 px", EACH, async () => {
+  const kinds = Array.from({ length: 14 }, (_, i) => `piece-${String.fromCharCode(97 + i)}`);
+  const type = '[[types]]\nid = "echange"\nstates = ["todo", "done"]\n' + kinds.map((k, i) => `[[types.artifacts]]\nid = "${k}"\nlabel = "Une pièce longue ${i + 1}"\nform = "file"\n`).join("");
+  writeFileSync(join(instance, "boards", "echange.toml"), '[board]\nname = "Echange"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
+  for (let i = 0; i < 100 && (await gateway("/boards/echange")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à pièces", board: "echange", type: "echange" }) })).json()).id;
+  const note = join(tmp, "echange.md");
+  writeFileSync(note, "# Une note\n\nDu texte.\n");
+  for (const kind of kinds) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", kind, "--file", note).status, 0);
+  const [first, last] = [kinds[0], kinds.at(-1)];
+  const bar = page.locator("[data-test=card-artifact-bar]");
+  const talk = page.locator("[data-test=card-bar-talk]");
+  const vue = () => new URL(page.url()).searchParams.get("vue");
+  const whole = async () => talk.evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (hit === el || el.contains(hit)); });
+  const firstOf = (sel) => bar.evaluate((nav, s) => [...nav.querySelectorAll(s)].find((e) => e.getAttribute("tabindex") !== "-1" && e.offsetParent)?.getAttribute("data-test"), sel);
+  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, name) }); };
+  // C1, C6: at 1440 px, on a piece in focus, « Échange » is the first stop of the bar, left of « Parcours ▾ ».
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/cards/${id}?vue=${first}`);
+  await hydrated();
+  await bar.waitFor({ timeout: 8000 }).catch(async (e) => { throw new Error(`no bar at ${page.url()}: ${(await page.locator("body").innerText()).slice(0, 600)}`, { cause: e }); });
+  assert.equal(await firstOf("button, a, [tabindex]"), "card-bar-talk");
+  const [x, course] = [(await talk.boundingBox()).x, (await page.locator("[data-test=card-course-toggle]").boundingBox()).x];
+  assert.ok(x < course, `« Échange » at ${x}px, « Parcours ▾ » at ${course}px`);
+  await shot("card-526-focus-1440.png");
+  // C2: the strip overflows, and « Échange » stays whole and reachable at both ends of it.
+  const tabs = page.locator("[data-test=card-bar-tabs]");
+  assert.equal(await tabs.evaluate((el) => el.scrollWidth > el.clientWidth), true, "the strip overflows");
+  await tabs.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+  assert.equal(await whole(), true, "scrolled to the end");
+  await page.click(`[data-test=card-bar-tab-${last}]`);
+  await page.waitForFunction((k) => new URL(location.href).searchParams.get("vue") === k, last);
+  assert.equal(await whole(), true, "on the last piece");
+  // C1: a click opens the handler's talk.
+  await talk.click();
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "echange");
+  assert.equal(vue(), "echange");
+  assert.equal(await page.locator(".page[data-rail]").getAttribute("data-focus"), null);
+  assert.equal(await page.locator("[data-test=card-tab-echange][aria-selected=true]").count(), 1);
+  // C3: on the page of an artifact, the same, and a click leads to the card's talk.
+  const at = `${BASE}/cards/${id}/artifacts/${first}/1`;
+  await page.goto(at);
+  await hydrated();
+  assert.equal(await firstOf("button, a, [tabindex]"), "card-bar-talk");
+  await shot("card-526-artifact-1440.png");
+  await talk.click();
+  await page.waitForURL(`**/cards/${id}?vue=echange`);
+  // C4, in focus: at 900 and 390 px, whole, at the top of the page, nothing overflowing, on the card and on the page of an artifact.
+  for (const width of [900, 390]) {
+    await page.setViewportSize({ width, height: width === 900 ? 900 : 844 });
+    for (const [name, url] of [["focus", `${BASE}/cards/${id}?vue=${first}`], ["artifact", at]]) {
+      await page.goto(url);
+      await hydrated();
+      assert.equal(await whole(), true, `${name} at ${width}px`);
+      assert.equal(await page.evaluate(() => scrollY), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} at ${width}px overflows`);
+      await shot(`card-526-${name}-${width}.png`);
+      await talk.click();
+      await page.waitForURL(`**/cards/${id}?vue=echange`);
+    }
+  }
+});
+
+
 test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
   await page.goto(`${BASE}/instance/boards`);
