@@ -35,7 +35,7 @@ watch(() => props.tab, show, { flush: "post" });
 <template>
   <nav class="card-artifact-bar" :aria-label="stage === undefined ? t('card.bar.label') : t('card.bar.stageTabs', { stage: named })" data-test="card-artifact-bar">
     <div class="card-artifact-bar__lead">
-      <UButton :label="t('card.tabs.talk')" :title="t('card.tabs.talkTitle')" icon="i-lucide-messages-square" size="xs" color="neutral" :variant="tab === CARD_TALK_TAB ? 'solid' : 'outline'" :aria-pressed="tab === CARD_TALK_TAB" data-test="card-bar-talk" @click="emit('tab', CARD_TALK_TAB)" />
+      <UButton :label="t('card.tabs.talk')" :title="t('card.tabs.talkTitle')" icon="i-lucide-messages-square" size="xs" color="neutral" :variant="tab === CARD_TALK_TAB ? 'solid' : 'outline'" :aria-pressed="tab === CARD_TALK_TAB" data-test="card-bar-talk" :data-tab="CARD_TALK_TAB" @click="emit('tab', CARD_TALK_TAB)" />
       <SessionLink v-if="detail.handler" :session="detail.handler" class="card-artifact-bar__session" data-test="card-course-session" />
       <small v-else class="card-artifact-bar__session" data-test="card-course-no-session">{{ t("card.course.noSession") }}</small>
     </div>

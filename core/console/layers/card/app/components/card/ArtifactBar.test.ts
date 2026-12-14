@@ -66,6 +66,7 @@ test("459 the open tab is brought into view in the strip, at the mount and each 
 test("532 each tab of the bar carries `data-tab`, which the dashboard reads to keep the clicked one under the pointer", async () => {
   const { findAll } = await mount(ArtifactBar, props("demo"));
   assert.deepEqual(findAll("[role=tab]").map((t) => t.getAttribute("data-tab")), ["questions", "framing", "demo", "diff", "pr"]);
+  assert.equal((await mount(ArtifactBar, props("demo"))).find("[data-test=card-bar-talk]")!.getAttribute("data-tab"), "echange", "the Échange button too: it is the tab of the talk");
 });
 
 test("459 « Revue N » and « Déplier » end the bar, from the page's slot; only the Échange leads it", async () => {
