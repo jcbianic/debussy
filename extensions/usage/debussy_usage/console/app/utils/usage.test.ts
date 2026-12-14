@@ -1,14 +1,14 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import "../../../../../../core/console/test/window.mjs";
-import { GAP_MS, usageActive, usageBatch, usageBlocks, usageClick, usageCommandId, usageDecile, usageDepth, usageFoldSeen, usageLang, usageMerger, usageRail, usageWidth, usageWindows, usageWord, type UsageEvent } from "./usage.ts";
+import { GAP_MS, MAX_UP, usageActive, usageBatch, usageBlocks, usageClick, usageCommandId, usageDecile, usageDepth, usageFoldSeen, usageLang, usageMerger, usageRail, usageWidth, usageWindows, usageWord, type UsageEvent } from "./usage.ts";
 
 const html = (markup: string) => { document.body.innerHTML = markup; return document.body; };
 const at = (selector: string) => document.querySelector(selector)!;
 
 test("a click keeps the nearest literal data-test of the element, its own first, then an ancestor's", () => {
   html('<div data-test="card-tile"><button data-test="pause"><span id="icon">x</span></button><a id="plain" href="/x">go</a></div>');
-  assert.deepEqual(usageClick(at("#icon"), "cards-id"), { type: "click", page: "cards-id", el: "pause", role: "button" });
+  assert.deepEqual(usageClick(at("#icon"), "cards-id"), { type: "click", page: "cards-id", el: "pause", up: ["card-tile"], role: "button" });
   assert.deepEqual(usageClick(at("#plain"), "index"), { type: "click", page: "index", el: "card-tile", role: "link" });
 });
 
@@ -29,6 +29,14 @@ test("a click event has exactly the keys type, page, el and role, and reads no l
   const click = usageClick(at("#b"), "cards-id")!;
   assert.deepEqual(Object.keys(click).sort(), ["el", "page", "role", "type"]);
   assert.ok(!JSON.stringify(click).includes("Pause"));
+});
+
+test("a click says the names above its nearest one, the nearest first and four at most, so that a name built from an id gives way", () => {
+  html('<nav data-test="sidebar"><a id="link" data-test="nav-k3x9ab" href="/x">board</a></nav>');
+  assert.deepEqual(usageClick(at("#link"), "index"), { type: "click", page: "index", el: "nav-k3x9ab", up: ["sidebar"], role: "link" });
+  html(`${[6, 5, 4, 3, 2, 1].map((n) => `<div data-test="d${n}">`).join("")}<button id="deep" data-test="own">x</button>${"</div>".repeat(6)}`);
+  assert.deepEqual(usageClick(at("#deep"), "index")!.up, ["d1", "d2", "d3", "d4"]);
+  assert.equal(MAX_UP, 4);
 });
 
 test("two clicks on one element within 300 ms are one; another element or a later click are not", () => {
@@ -57,12 +65,22 @@ test("the active time sums the gaps between gestures, each bounded to 60 s", () 
   assert.equal(a.take(), 0);
 });
 
-test("the time while the tab is hidden counts for nothing, and a visit's first gesture only starts the count", () => {
+test("the gesture that ends a visit starts the next one: the time from arriving to the first gesture is the new page's", () => {
+  const a = usageActive();
+  a.gesture(0, true);
+  a.gesture(2000, true);   // the click that leaves the page
+  assert.equal(a.take(), 2000);
+  a.gesture(9000, true);   // the first gesture on the page arrived at
+  assert.equal(a.take(), 7000);
+});
+
+test("the time while the tab is hidden counts for nothing, and a first gesture only starts the count", () => {
   const a = usageActive();
   a.gesture(0, true);
   a.hidden();
   a.gesture(30_000, true);
   assert.equal(a.take(), 0);
+  a.hidden();
   a.gesture(0, true);
   a.gesture(10_000, false);
   a.gesture(20_000, true);
@@ -74,6 +92,7 @@ test("the context: the width by the shell's thresholds, the rail by the page's m
   assert.equal(usageRail(html("<main></main>")), "none");
   assert.equal(usageRail(html('<div class="page" data-rail=""></div>')), "open");
   assert.equal(usageRail(html('<div class="page" data-rail="" data-folded="true"></div>')), "folded");
+  assert.equal(usageRail(html('<div class="page" data-rail="" data-folded="true" data-squeezed="true"></div>')), "squeezed", "the page folds it, whatever the Director chose");
   assert.equal(usageLang({ lang: "fr-FR" }), "fr");
   assert.equal(usageLang({ lang: "" }), "xx");
   assert.equal(usageWord("cards-id"), "cards-id");
@@ -169,6 +188,16 @@ test("a fold counts as seen for a range of 1 s or more only, and a fold present 
   blocks.seen("card-rail-brief", true, 5200);   // still the same range
   assert.deepEqual(blocks.take(7000), { "card-rail-cost": 2500, "card-rail-targets": 0, "card-rail-brief": 2000 });
   assert.deepEqual(blocks.take(8000), {}, "a visit ends with its count");
+});
+
+test("a fold forgotten is not listed, unless it was seen or is being seen", () => {
+  const blocks = usageBlocks();
+  for (const name of ["board-rail-team", "board-rail-posts", "board-rail-steward"]) blocks.present(name);
+  blocks.seen("board-rail-posts", true, 0);
+  blocks.seen("board-rail-posts", false, 2000);
+  blocks.seen("board-rail-steward", true, 3000);
+  for (const name of ["board-rail-team", "board-rail-posts", "board-rail-steward", "unknown"]) blocks.forget(name);
+  assert.deepEqual(blocks.take(5000), { "board-rail-posts": 2000, "board-rail-steward": 2000 });
 });
 
 test("ranges add up, a name that is no word is not kept, and at most 50 names are sent, the longest seen first", () => {

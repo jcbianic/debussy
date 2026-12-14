@@ -197,6 +197,25 @@ def test_a_draft_holds_its_closed_keys():
             batch(bad)
 
 
+def test_a_click_keeps_the_nearest_of_its_names_the_catalogue_holds_and_writes_no_other(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([("a.vue", '<nav data-test="sidebar"><div data-test="shell"/></nav>')])
+    usage.record(
+        batch(
+            {**CLICK, "el": "nav-k3x9ab", "up": ["sidebar", "shell"]},
+            {**CLICK, "el": "shell", "up": ["sidebar"]},
+            {**CLICK, "el": "a-1", "up": ["b-2"]},
+        )
+    )
+    assert lines_of(tmp_path) == [{**CLICK, "el": "sidebar"}, {**CLICK, "el": "shell"}, {**CLICK, "el": None}]
+    with pytest.raises(ValidationError):
+        batch({**CLICK, "up": ["a", "b", "c", "d", "e"]})
+
+
+def test_a_rail_the_page_folds_is_told_apart():
+    assert batch({**VISIT, "rail": "squeezed"}).events[0].rail == "squeezed"
+
+
 def test_a_visit_s_depth_and_blocks_are_bounded():
     assert batch({**VISIT, "depth": 10, "blocks": {"card-rail-cost": 0}}).events[0].depth == 10
     assert batch({**VISIT, "depth": 0, "blocks": {f"b{i}": i for i in range(50)}}).events[0].depth == 0
@@ -254,19 +273,29 @@ def test_files_older_than_days_go_when_the_digest_is_read(tmp_path):
     (days_folder(tmp_path) / "notes.txt").write_text("not mine")
     view = usage.digest(7)
     assert sorted(f.name for f in days_folder(tmp_path).iterdir()) == ["2026-11-15.jsonl", "2026-11-22.jsonl", "notes.txt"]
-    assert (view.days, view.kept, view.events) == (7, 7, 2)
+    assert (view.days, view.kept, view.events) == (7, 7, 1)  # kept is not read: the window is today and the six days before
     assert view.since == "2026-11-15"
     usage.clear()
     assert usage.digest(7).since == ""
 
 
-def test_only_the_last_n_files_are_read(tmp_path):
+def test_only_the_last_n_days_are_read(tmp_path):
     usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
     usage._catalogue = catalogue.catalogue([])
     usage.store.today = lambda: date(2026, 11, 22)
     for day in ("2026-11-20", "2026-11-21", "2026-11-22"):
         put(days_folder(tmp_path), day, VISIT, VISIT)
     assert usage.digest(2).events == 4 and "2026-11-20" not in usage.digest(2).markdown
+
+
+def test_a_day_without_a_file_is_still_a_day_of_the_window(tmp_path):
+    usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
+    usage._catalogue = catalogue.catalogue([])
+    usage.store.today = lambda: date(2026, 11, 22)
+    for day in ("2026-11-13", "2026-11-16", "2026-11-22"):  # three files over ten days
+        put(days_folder(tmp_path), day, VISIT)
+    view = usage.digest(7)
+    assert view.events == 2 and "du 2026-11-16 au 2026-11-22" in view.markdown and "2026-11-13" not in view.markdown
 
 
 def test_a_digest_over_the_kept_days_is_refused(tmp_path):

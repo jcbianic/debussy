@@ -46,10 +46,11 @@ test("its meta slot is drawn in the head's bar, and a section without it draws n
 
 // A rail of three sections, the middle one drawn only when `middle` is set.
 let sections: ComputedRef<RailSection[]>;
+let toggle: (s: RailSection) => void;
 const Rail = defineComponent({
   props: { middle: Boolean },
   setup(p) {
-    sections = provideRailSections().sections;
+    ({ sections, toggle } = provideRailSections());
     return () => h("div", [
       h(Fold, { name: "test-env", title: "Environnement", icon: "i-env" }),
       p.middle ? h(Fold, { name: "test-ctx", title: "Contexte", icon: "i-ctx" }) : null,
@@ -78,6 +79,18 @@ test("the rail opens a section through what it declared, and reaches its element
   await new Promise((r) => setTimeout(r));
   assert.equal(findAll(".fold__head")[1]!.getAttribute("aria-expanded"), "true");
   assert.equal(metrics.el.value, findAll(".fold")[1]);
+});
+
+test("a section shown alone in the rail's popover says so on itself, for as long as it is: who observes the console reads it there", async () => {
+  const { findAll } = await mount(Rail);
+  const metrics = sections.value[1]!;
+  assert.equal(findAll(".fold")[1]!.hasAttribute("data-peeked"), false);
+  toggle(metrics);
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(findAll(".fold").map((f) => f.hasAttribute("data-peeked")), [false, true]);
+  toggle(metrics);
+  await new Promise((r) => setTimeout(r));
+  assert.equal(findAll(".fold")[1]!.hasAttribute("data-peeked"), false);
 });
 
 test("a section declares its count to the rail, which a folded rail draws on its icon", async () => {

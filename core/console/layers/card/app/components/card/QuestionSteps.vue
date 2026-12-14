@@ -109,6 +109,7 @@ const goto = (i: number) => { fromRecap.value = false; step.value = i; };
 function send() {
   if (!complete.value) return;
   emit("send", steps.value.map((q) => ({ question: q.id, ...cardDraftSent(draftOf(q.id)) })), closing.value.trim(), closingFiles.value);
+  emitConsoleEvent({ type: "compose", surface: "answers", outcome: "sent", files: closingFiles.value.length });   // the button sends what the fields of every step hold: no Composer says it (ADR 0086 D11)
 }
 </script>
 

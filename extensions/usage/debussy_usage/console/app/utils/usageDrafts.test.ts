@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import "../../../../../../core/console/test/window.mjs";
 import { usageDraftField, usageDrafts, type UsageDraft } from "./usageDrafts.ts";
 
-type Field = { el: object; surface: string; form: object | null; page: string; empty: () => boolean };
+type Field = { el: object; surface: string; form: object | null; page: string; empty: () => boolean; gone: () => boolean };
 const setup = () => {
   const out: UsageDraft[] = [];
   const drafts = usageDrafts((d) => out.push(d));
   const value = { text: "" };
   const form = {};
-  const field: Field = { el: {}, surface: "card-handler", form, page: "cards-id", empty: () => value.text === "" };
+  const field: Field = { el: {}, surface: "card-handler", form, page: "cards-id", empty: () => value.text === "", gone: () => false };
   const type = (at: number, text = "x") => { value.text = text; drafts.input(field, at); };
   return { out, drafts, value, form, field, type };
 };
@@ -22,6 +22,18 @@ test("a draft sent by the Composer says its files, and the most recent open draf
   assert.deepEqual(out, [{ type: "draft", page: "cards-id", surface: "card-handler", outcome: "sent", reword: "none", first_ms: 1000, active_ms: 0, files: 2 }]);
   drafts.compose("card-handler", "sent", 0, 3000);   // nothing is open: nothing more
   assert.equal(out.length, 1);
+});
+
+test("a send of several steps sends the drafts of its surface whose field the page took away, and no other", () => {
+  const { out, drafts, field, type } = setup();
+  const step = (surface: string, gone: boolean): Field => ({ ...field, el: {}, surface, gone: () => gone });
+  const note = step("answers", true), kept = step("answers", false), elsewhere = step("reply", true), closing = step("answers", false);
+  for (const [n, f] of [note, kept, elsewhere, closing].entries()) drafts.input({ ...f, empty: () => false }, 1000 + n);
+  type(2000);
+  drafts.compose("answers", "sent", 1, 3000);
+  assert.deepEqual(out.map((d) => [d.surface, d.outcome, d.files]), [["answers", "sent", 1], ["answers", "sent", 0]], "the closing word with the files, then the note of a step left");
+  drafts.end();
+  assert.deepEqual(out.slice(2).map((d) => [d.surface, d.outcome]).sort(), [["answers", "abandoned"], ["card-handler", "abandoned"], ["reply", "abandoned"]]);
 });
 
 test("a draft sent by its form is sent, with no file", () => {
@@ -124,6 +136,9 @@ test("a field under a surface is found from an event's target; others, and a com
   assert.deepEqual([field.surface, field.page, field.form === at("#f"), field.empty()], ["card-handler", "cards-id", true, true]);
   (at("#t") as HTMLTextAreaElement).value = "hello";
   assert.equal(field.empty(), false);
+  assert.equal(field.gone(), false);
+  at("#f").remove();
+  assert.equal(field.gone(), true, "the page took the field away");
   assert.equal(usageDraftField(at("#o"), "p"), null);
   assert.equal(usageDraftField(at("#bad"), "p"), null);
   assert.equal(usageDraftField(null, "p"), null);

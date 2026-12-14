@@ -22,6 +22,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const drafts = usageDrafts((d) => batch.add(d));
     const folds = new Map<Element, string>();      // the folds of the page, by element, and their name
     const showing = new Map<Element, IntersectionObserverEntry>();
+    const carried = new Set<Element>();            // the folds of the page that was left, until the DOM says which of them stay
     const main = () => document.getElementById("main");
     const measure = () => {
       const m = main();
@@ -30,19 +31,26 @@ export default defineNuxtPlugin((nuxtApp) => {
     };
     const refresh = (el: Element, at: number) => {
       const entry = showing.get(el);
-      blocks.seen(folds.get(el) ?? "", !!entry && usageFoldSeen(entry, el.hasAttribute("data-open"), visible()), at);
+      // A fold peeked from the folded rail is read in the rail's popover: its section stays hidden, so no intersection says it.
+      const seen = el.hasAttribute("data-peeked") ? visible() : !!entry && usageFoldSeen(entry, el.hasAttribute("data-open"), visible());
+      blocks.seen(folds.get(el) ?? "", seen, at);
     };
     const seeing = new IntersectionObserver((list) => { for (const e of list) { showing.set(e.target, e); refresh(e.target, Date.now()); } }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] });
     const scan = () => {
       const now = Date.now();
       const here = new Set(main()?.querySelectorAll(".fold[data-test]") ?? []);
       for (const el of here) if (!folds.has(el)) { folds.set(el, el.getAttribute("data-test") ?? ""); blocks.present(folds.get(el)!); seeing.observe(el); }
-      for (const [el] of folds) if (!here.has(el)) { blocks.seen(folds.get(el)!, false, now); seeing.unobserve(el); showing.delete(el); folds.delete(el); }
+      for (const [el, name] of [...folds]) {
+        if (here.has(el)) continue;
+        blocks.seen(name, false, now); seeing.unobserve(el); showing.delete(el); folds.delete(el);
+        // A fold of the page that was left is not one of this page, unless this page has one of that name.
+        if (carried.delete(el) && ![...folds.values()].includes(name)) blocks.forget(name);
+      }
       for (const el of folds.keys()) refresh(el, now);
       measure();
     };
     const watched = main();
-    if (watched) new MutationObserver(scan).observe(watched, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open"] });
+    if (watched) new MutationObserver(scan).observe(watched, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-open", "data-peeked"] });
     scan();
     const leave = (name: string) => {
       drafts.end();
@@ -52,7 +60,8 @@ export default defineNuxtPlugin((nuxtApp) => {
         type: "visit", page: name, active_ms: Math.min(active.take(), 86_400_000), width: usageWidth(window.innerWidth),
         rail: usageRail(document), lang: usageLang(document.documentElement), depth: depth.take(), blocks: blocks.take(now),
       });
-      for (const name of folds.values()) blocks.present(name);   // the folds that stay are on the next page too
+      carried.clear();
+      for (const [el, name] of folds) { carried.add(el); blocks.present(name); }   // the folds that stay are on the next page too; `scan` forgets those that leave
       scan();
     };
 
