@@ -173,7 +173,7 @@ class Finding:
 class Anchor:
     """What a step of a walkthrough designates in the diff, without copying it: a file (`path`), a `side` (`new` or `old`) and the lines
     `line` to `end`. `text` is its print, the text of those lines when the deposit was made (empty until its owner reads the diff). `legend` is the one line its author says of it
-    (optional, ADR 0120 amended by card 527; omitted from `_step` when empty)."""
+    (optional, ADR 0120 amended, 2026-12-14; omitted from `_step` when empty)."""
 
     path: str
     side: str
