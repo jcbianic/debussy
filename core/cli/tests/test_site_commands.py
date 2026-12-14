@@ -19,6 +19,7 @@ PAGES = [
     "body-2.html",
     "docs/get-started.html",
     "docs/board-file.html",
+    "docs/artifacts.html",
     "docs/agents.html",
     "docs/day-to-day.html",
     "docs/limits.html",

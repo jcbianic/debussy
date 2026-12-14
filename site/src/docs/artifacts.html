@@ -1,0 +1,117 @@
+  <div class="dochead">
+    <h1 data-t="doc_artifacts">Artifacts</h1>
+    <p class="dochead__lede" data-t="ar_lede">Your board declares the types of artifact, and Debussy knows seven forms. This page says what each form shows you and what you do with it.</p>
+  </div>
+
+  <div class="doc">
+    <nav class="toc" data-ta="aria-label:toc_label" aria-label="On this page">
+      <div class="toc__in">
+        <p class="label" data-t="toc_h">On this page</p>
+        <ol>
+          <li><a href="#types"><span>1</span><span data-t="ar_t1">Type and form</span></a></li>
+          <li><a href="#forms"><span>2</span><span data-t="ar_t2">The seven forms</span></a></li>
+          <li><a href="#keys"><span>3</span><span data-t="ar_t3">Keys of a type</span></a></li>
+          <li><a href="#uses"><span>4</span><span data-t="ar_t4">Files with a use of their own</span></a></li>
+          <li><a href="#free"><span>5</span><span data-t="ar_t5">Free deposits</span></a></li>
+          <li><a href="#example"><span>6</span><span data-t="ex_h">Example</span></a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="doc__body">
+      <section class="concept" id="types" aria-labelledby="types-h">
+        <h2 id="types-h" data-t="ar_t1">Type and form</h2>
+        <p class="body" data-t="ar_ty1">Debussy declares no type of artifact: your <a href="../board-file/index.html">board</a> does, with <code>[[types.artifacts]]</code>. Each type has an <code>id</code> you choose and a <code>form</code>.</p>
+        <p class="body" data-t="ar_ty2">The type says what the agent deposits at each step. The form says how you see it and what you do with it. Debussy knows seven forms; with no <code>form</code>, a type is a file.</p>
+      </section>
+
+      <section class="concept" id="forms" aria-labelledby="forms-h">
+        <h2 id="forms-h" data-t="ar_t2">The seven forms</h2>
+        <ul class="facts">
+          <li id="form-file"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>file</code></b> <span data-t="ar_file_in">The agent deposits one or more files, shown as they are.</span> <span data-t="ar_file_do">You read, comment line by line and mark.</span></span></li>
+          <li id="form-link"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>link</code></b> <span data-t="ar_link_in">The agent deposits an https address, such as a pull request or an issue.</span> <span data-t="ar_link_do">You open it. If the board names a merge recipe, you merge the pull request from the card.</span></span></li>
+          <li id="form-questionnaire"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>questionnaire</code></b> <span data-t="ar_questionnaire_in">The agent deposits questions, each with its options and the one it recommends.</span> <span data-t="ar_questionnaire_do">You answer each one, and your verdict waits for the last answer. <a href="../review/index.html#answer">How</a>.</span></span></li>
+          <li id="form-captures"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>captures</code></b> <span data-t="ar_captures_in">The agent deposits a manifest and its images or clips, before and after, taken at one commit.</span> <span data-t="ar_captures_do">You browse them and mark each <i>conform</i> or <i>adjust</i>. A mark moves nothing. <a href="../review/index.html#marks">How</a>.</span></span></li>
+          <li id="form-prototype"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>prototype</code></b> <span data-t="ar_prototype_in">The agent deposits one self-contained HTML page.</span> <span data-t="ar_prototype_do">You try it in an isolated frame, then answer or trace a zone on it.</span></span></li>
+          <li id="form-dag"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>dag</code></b> <span data-t="ar_dag_in">The agent deposits boxes joined by what each one needs, each with its questions.</span> <span data-t="ar_dag_do">You answer box by box. It is always interactive: your verdict waits for every box.</span></span></li>
+          <li id="form-server"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>server</code></b> <span data-t="ar_server_in">The agent deposits a commit, and maybe a path: “ready to look at”.</span> <span data-t="ar_server_do">You start the application from the card, look at it, then stop it.</span></span></li>
+        </ul>
+        <p class="body" data-t="ar_decide">To decide once you have read, see <a href="../review/index.html#decide">Review and decide</a>.</p>
+      </section>
+
+      <section class="concept" id="keys" aria-labelledby="keys-h">
+        <h2 id="keys-h" data-t="ar_t3">Keys of a type</h2>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_optional"><code>optional = true</code>: a card may go without it, and no <code>when</code> may ask for it.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_interactive"><code>interactive</code> is <code>never</code> by default. With <code>always</code>, your verdict waits until you answer. A questionnaire is <code>always</code> by default.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_description"><code>description</code>: free text of 600 characters at most, which tells the agent what the artifact must hold.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_label"><code>label</code>: the name the console shows. It defaults to the <code>id</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_group"><code>group</code>: the category the console files it under, with the others of that group.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_axes"><code>axes</code> and <code>default</code>, for captures only: the axes a capture takes a value on, up to four, and the configuration the console opens on.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_recipe"><code>recipe</code>: a command the board names once under <code>[[recipes]]</code>. It produces the files of captures or a file, merges the pull request of a link, or serves a server.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_skill"><code>skill</code>: the skill that knows how to produce and deposit this type. A type that cites a recipe takes its skill, and declares none.</span></li>
+        </ul>
+      </section>
+
+      <section class="concept" id="uses" aria-labelledby="uses-h">
+        <h2 id="uses-h" data-t="ar_t4">Files with a use of their own</h2>
+        <p class="body" data-t="ar_u0">Some keys mark a file with a use of its own. Each works with <code>form = "file"</code>.</p>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_u_contract"><code>contract</code>: the criteria the card must satisfy, one bullet each, in the section the key names.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_u_plan"><code>plan = true</code>: the plan, which gives each step of the work the criteria it carries.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_u_findings"><code>findings = true</code>: the review. A bullet opening with <code>[R1]</code> is a finding, and one that names a criterion contests it.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_u_walkthrough"><code>walkthrough = true</code>: the narrative filed with a pull request, in steps that say why the diff changes.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_u_handoff"><code>handoff = true</code>: what the card hands to the team that follows it. A link or captures may carry it too.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_u_proposals">In any markdown file, a bullet opening with <code>[P1]</code> is a proposal. You settle each one with a mark on its line.</span></li>
+        </ul>
+      </section>
+
+      <section class="concept" id="free" aria-labelledby="free-h">
+        <h2 id="free-h" data-t="ar_t5">Free deposits</h2>
+        <p class="body" data-t="ar_f1">An agent may deposit a file or a link under <code>free:</code> and a word, on any card of a board, even if your board never declared it. It is never interactive, and it opens no door: no <code>when</code> and no decision counts it.</p>
+      </section>
+
+      <section class="concept" id="example" aria-labelledby="example-h">
+        <h2 id="example-h" data-t="ex_h">Example</h2>
+        <p class="body" data-t="ar_e1">The board <code>debussy-product</code>, from the library <code>jcbianic/debussy-templates</code>, declares these types for its <code>work</code> cards.</p>
+        <div class="file">
+          <div class="file__bar"><b translate="no">boards/debussy-product.toml</b><span data-t="ar_e_where">extract</span></div>
+<pre tabindex="0" translate="no"><span class="k">[[types.artifacts]]</span>
+id = <span class="s">"framing"</span>
+<span class="c"># …</span>
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"plan"</span>
+optional = true
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"architecture"</span>
+optional = true
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"questions"</span>
+form = <span class="s">"questionnaire"</span>
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"prototype"</span>
+form = <span class="s">"prototype"</span>
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"demo"</span>
+form = <span class="s">"captures"</span>
+
+<span class="k">[[types.artifacts]]</span>
+id = <span class="s">"pr"</span>
+form = <span class="s">"link"</span></pre>
+        </div>
+        <p class="body" data-t="ar_c0">Its other card types carry fewer of them:</p>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_c_quick"><code>quick</code>: <code>framing</code>, <code>questions</code>, <code>demo</code>, <code>pr</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_c_large"><code>large</code>: <code>framing</code>, <code>plan</code>, <code>architecture</code>, <code>questions</code>.</span></li>
+        </ul>
+        <p class="note" data-t="ar_e2">These ids are this board’s, not Debussy’s. To read a type in full, run <code>debussy board show --id board-id --card-type work</code>, with your board’s id (<code>work</code> is one of this board’s card types).</p>
+      </section>
+
+      {{PAGER}}
+    </div>
+  </div>

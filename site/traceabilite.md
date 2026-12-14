@@ -275,6 +275,7 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `d_form1` | A file or a link: a framing, a plan, a pull request. / Un fichier ou un lien : un cadrage, un plan, une pull request. | Gloss. Artifact (form), Questionnaire, Captures | tenue |
 | `d_form2` | A questionnaire: questions with options, one recommended. / Un questionnaire : des questions à options, dont une recommandée. | Gloss. Artifact (form), Questionnaire, Captures | tenue |
 | `d_form3` | Captures before and after, or a prototype to try. / Des captures avant et après, ou un prototype à essayer. | Gloss. Artifact (form), Questionnaire, Captures | tenue |
+| `d_form4` | The seven forms, one by one (link to Artifacts) / Les sept formes, une à une (lien vers Artefacts) | Gloss. Artifact (form) ; Artifacts page, `#forms` (carte 528) | tenue |
 | `d_lives_h` | How it lives / Comment il vit | Gloss. Artifact (« appended and never rewritten ; a decision closes its version ») ; ADR 0021 | tenue |
 | `d_lives` | **R1** A deposit is never rewritten: a new one makes a new version and the previous one stays readable, unless you prune a finished card. Your decision is tied to the version it judged: a later deposit asks you again. / Un dépôt n’est jamais réécrit : un nouveau fait une nouvelle version et la précédente reste lisible, sauf si vous élaguez une carte finie. Votre décision porte sur la version qu’elle a jugée : un dépôt plus récent vous la redemande. | Gloss. Artifact (« appended and never rewritten ») ; ADR 0060 (fraîcheur, versions) ; `card prune` | tenue |
 | `d_do_h` | What you do with it / Ce que vous en faites | Gloss. Mark, Demand, Decision ; ADR 0044, 0113 ; libellés des marques tirés de la console | tenue |
@@ -317,6 +318,7 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | clé | English / Français | source | statut |
 |---|---|---|---|
 | `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Vos agents » (même clé) | sans objet |
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_board_file` | Your board’s file / Le fichier de votre board | Voir la section « Docs · Le fichier du board » (même clé) | sans objet |
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Au quotidien » (même clé) | sans objet |
 | `doc_limits` | Limits and trust / Limites et confiance | Voir la section « Docs · Limites et confiance » (même clé) | sans objet |
@@ -400,6 +402,7 @@ Debussy (l'agent demande, avec ses options et sa recommandation ; la décision r
 | clé | English / Français | source | statut |
 |---|---|---|---|
 | `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_board_file` | Your board’s file / Le fichier de votre board | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_limits` | Limits and trust / Limites et confiance | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -463,6 +466,7 @@ La page « Review and decide » (passe R1) : une carte suivie de sa première qu
 | `brand_back` | Debussy, home page / Debussy, page d’accueil | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `copy` | Copy / Copier | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_board_file` | Your board’s file / Le fichier de votre board | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_concepts` | Concepts / Concepts | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -512,7 +516,7 @@ La page « Your board’s file » (passe R1) : lire et modifier le fichier d’u
 | `bf_s3` | <code>from</code> lists the states a card may come from, any if absent. So a reworked card can return to <code>build</code>. / <code>from</code> liste les états d’où une carte peut venir, tous s’il est absent. Ainsi, une carte à reprendre peut revenir à <code>build</code>. | `board/grammar.py:52` (« default: any ») | tenue |
 | `bf_s4` | <code>when</code> says what a card needs to enter, all of it in a list. A refused move says what is missing. / <code>when</code> dit ce qu’il faut à une carte pour entrer~; dans une liste, toutes les conditions doivent être remplies. Un déplacement refusé dit ce qui manque. | `board/grammar.py:53` (« a list is all of them ») ; help.txt `card state` | tenue |
 | `bf_s5` | handler is the agent that does each card’s work: one of your instance’s agents, or a template of Debussy such as card-handler, which runs bare, with every tool, until you pull it with debussy instance agents pull --template card-handler. The check refuses any other name. / handler est l’agent qui fait le travail de chaque carte : un agent de votre instance, ou un template de Debussy comme card-handler, qui tourne nu, avec tous les outils, tant que vous ne l’avez pas tiré avec debussy instance agents pull --template card-handler. La vérification refuse tout autre nom. | `board/grammar.py:528` (un agent déclaré par l’instance ou par un template du core, sinon DEFINITION) ; Gloss. *Generic agent* ; help.txt `instance agents pull` | tenue |
-| `bf_s6` | <code>[[types.artifacts]]</code> are what the handler deposits for you to read, a file by default or a link with <code>form = "link"</code> (other forms in <a href="../concepts/index.html#artifact">Concepts</a>). / Les <code>[[types.artifacts]]</code> sont ce que le handler dépose pour que vous le lisiez, un fichier par défaut ou un lien avec <code>form = "link"</code> (les autres formes dans <a href="../concepts/index.html#artifact">Concepts</a>). | 04-facts (form = file par défaut ; link) ; `agent/templates/card-handler.toml:2` | tenue |
+| `bf_s6` | <code>[[types.artifacts]]</code> are what the handler deposits for you to read, a file by default or a link with <code>form = "link"</code> (other forms in <a href="../artifacts/index.html#forms">Artifacts</a>). / Les <code>[[types.artifacts]]</code> sont ce que le handler dépose pour que vous le lisiez, un fichier par défaut ou un lien avec <code>form = "link"</code> (les autres formes dans <a href="../artifacts/index.html#forms">Artefacts</a>). | 04-facts (form = file par défaut ; link) ; `agent/templates/card-handler.toml:2` | tenue |
 | `bf_s7` | <code>[[types.decisions]]</code> are yours alone, and Debussy refuses one from an agent. A <code>green</code> option lets the card into the state whose <code>when</code> names the decision. Other options move nothing. With <code>note</code>, you add a note, and the handler deposits again or moves the card back. / Les <code>[[types.decisions]]</code> sont à vous seul, et Debussy refuse celle d’un agent. Une option <code>green</code> fait entrer la carte dans l’état dont le <code>when</code> nomme la décision. Les autres options ne déplacent rien. Avec <code>note</code>, vous ajoutez une note, et le handler dépose à nouveau ou ramène la carte en arrière. | `board/grammar.py:166-174`, `:268-272` ; `card/lines.py:55` | tenue |
 | `bf_forms_h` | The forms of <code>when</code> / Les formes de <code>when</code> | titre ou étiquette | sans objet |
 | `bf_f1` | <code>{ artifact = "pr" }</code>: an artifact of that type was deposited. / <code>{ artifact = "pr" }</code>~: un artefact de ce type a été déposé. | `board/grammar.py:266-267` | tenue |
@@ -550,6 +554,7 @@ La page « Your board’s file » (passe R1) : lire et modifier le fichier d’u
 | `brand_back` | Debussy, home page / Debussy, page d’accueil | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `copy` | Copy / Copier | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_concepts` | Concepts / Concepts | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_get_started` | Get started / Prise en main | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -567,12 +572,89 @@ La page « Your board’s file » (passe R1) : lire et modifier le fichier d’u
 | `toc_h` | On this page / Sur cette page | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `toc_label` | On this page / Sur cette page | Voir la section « Docs · Concepts » (même clé) | sans objet |
 
+## Docs · Artefacts
+
+La page « Artifacts » (carte 528, T1) : ce que chaque forme d’artefact montre au Directeur, et ce que le board déclare face à ce que Debussy connaît. L’extrait de `debussy-product` est recopié de la bibliothèque `jcbianic/debussy-templates` au commit `9d704ed` (`boards/debussy-product.toml`, l. 189-235, premier type de carte), en gardant les lignes `[[types.artifacts]]`, `id`, `form` et `optional` : aucun test ne le lit, la relecture le compare ligne à ligne. Les listes des types `quick` et `large` viennent du même fichier (l. 286-347 et 402-457).
+
+| clé | English / Français | source | statut |
+|---|---|---|---|
+| `doc_artifacts` | Artifacts / Artefacts | titre ou étiquette | sans objet |
+| `doc_artifacts_tab` | Artifacts · Debussy / Artefacts · Debussy | titre ou étiquette | sans objet |
+| `doc_artifacts_meta` | What each of the seven forms of artifact shows you and what you do with it, and what your board declares against what Debussy knows. / Ce que chacune des sept formes d’artefact vous montre et ce que vous en faites, et ce que déclare votre board face à ce que Debussy connaît. | `artifact/model.py:57-65` ; `board/grammar.py:93-101` | tenue |
+| `ar_lede` | Your board declares the types of artifact, and Debussy knows seven forms. This page says what each form shows you and what you do with it. / Votre board déclare les types d’artefact, et Debussy connaît sept formes. Cette page dit ce que chaque forme vous montre et ce que vous en faites. | `artifact/model.py:57-65` (`FORMS`, sept entrées) ; `board/grammar.py:93-101` | tenue |
+| `ar_t1` | Type and form / Type et forme | titre ou étiquette | sans objet |
+| `ar_t2` | The seven forms / Les sept formes | titre ou étiquette | sans objet |
+| `ar_t3` | Keys of a type / Les clés d’un type | titre ou étiquette | sans objet |
+| `ar_t4` | Files with a use of their own / Les fichiers qui ont un usage propre | titre ou étiquette | sans objet |
+| `ar_t5` | Free deposits / Les dépôts libres | titre ou étiquette | sans objet |
+| `ar_ty1` | Debussy declares no type of artifact: your board does, with `[[types.artifacts]]`. Each type has an `id` you choose and a `form`. / Debussy ne déclare aucun type d’artefact : c’est votre board qui le fait, avec `[[types.artifacts]]`. Chaque type a un `id` de votre choix et une `form`. | `board/grammar.py:93-101` ; `artifact/model.py:57` (`FORMS`, seule table du noyau : des formes, aucun type) | tenue |
+| `ar_ty2` | The type says what the agent deposits at each step. The form says how you see it and what you do with it. Debussy knows seven forms; with no `form`, a type is a file. / Le type dit ce que l’agent dépose à chaque étape. La forme dit comment vous le voyez et ce que vous en faites. Debussy connaît sept formes ; sans `form`, un type est un fichier. | Gloss. *Artifact* (« Its type's form says how it is shown and answered ») ; `board/grammar.py:96` (`form` facultative, `file` par défaut) ; `artifact/model.py:57-65` | tenue |
+| `ar_file_in` | The agent deposits one or more files, shown as they are. / L’agent dépose un ou plusieurs fichiers, montrés tels quels. | `board/grammar.py:96` ; Gloss. *Artifact* (« A file or a link deposited on a card ») | tenue |
+| `ar_file_do` | You read, comment line by line and mark. / Vous lisez, commentez ligne à ligne et marquez. | Gloss. *Mark* (une marque sur un endroit d’un artefact) ; ADR 0033 D5 (`card comment --line`) | tenue |
+| `ar_link_in` | The agent deposits an https address, such as a pull request or an issue. / L’agent dépose une adresse https, une pull request ou une issue par exemple. | `artifact/model.py:5` (« a link (an https address) ») ; `board/grammar.py:100` | tenue |
+| `ar_link_do` | You open it. If the board names a merge recipe, you merge the pull request from the card. / Vous l’ouvrez. Si le board nomme une recette de fusion, vous fusionnez la pull request depuis la carte. | `board/grammar.py:151-154` (le lien cite une recette, `recipe = "merges"`) ; Gloss. *Merge a pull request* | tenue |
+| `ar_questionnaire_in` | The agent deposits questions, each with its options and the one it recommends. / L’agent dépose des questions, chacune avec ses options et celle qu’il recommande. | Gloss. *Questionnaire* ; `board/grammar.py:96-99` | tenue |
+| `ar_questionnaire_do` | You answer each one, and your verdict waits for the last answer. How. / Vous répondez à chacune, et votre verdict attend la dernière réponse. Comment. | Gloss. *Questionnaire* (« the verdict waits for the last answer ») ; `artifact/model.py:57-65` (`interactives=("always", …)`, premier = défaut) ; lien vers `review#answer` | tenue |
+| `ar_captures_in` | The agent deposits a manifest and its images or clips, before and after, taken at one commit. / L’agent dépose un manifeste et ses images ou clips, avant et après, pris à un même commit. | Gloss. *Captures* (côté avant/après, commit) ; ADR 0033 (manifeste TOML) ; `board/grammar.py:96-99` | tenue |
+| `ar_captures_do` | You browse them and mark each conform or adjust. A mark moves nothing. How. / Vous les parcourez et marquez chacune conforme ou à ajuster. Une marque ne déplace rien. Comment. | Gloss. *Captures*, *Mark* (« moves nothing ») ; ADR 0033 D5 ; lien vers `review#marks` | tenue |
+| `ar_prototype_in` | The agent deposits one self-contained HTML page. / L’agent dépose une page HTML autonome. | ADR 0045 D2 (« un seul fichier `.html` », « une page autonome ») | tenue |
+| `ar_prototype_do` | You try it in an isolated frame, then answer or trace a zone on it. / Vous l’essayez dans un cadre isolé, puis vous répondez ou tracez une zone dessus. | ADR 0045 D3 (cadre `sandbox`), D6 (un choix répond, une note), D10 (mode Zone) | tenue |
+| `ar_dag_in` | The agent deposits boxes joined by what each one needs, each with its questions. / L’agent dépose des boîtes reliées par ce que chacune attend, chacune avec ses questions. | ADR 0025 D2 quater (« des boîtes reliées par leurs besoins, chacune avec ses questions ») ; `board/grammar.py:99` | tenue |
+| `ar_dag_do` | You answer box by box. It is always interactive: your verdict waits for every box. / Vous répondez boîte par boîte. Elle est toujours interactive : votre verdict attend chaque boîte. | ADR 0025 D2 quater (« exige `interactive = "always"` ») ; `artifact/model.py:62` (`interactives=("always",)`) | tenue |
+| `ar_server_in` | The agent deposits a commit, and maybe a path: “ready to look at”. / L’agent dépose un commit, et peut-être un chemin : « prêt à regarder ». | ADR 0097 D1 (« prêt à regarder, à ce commit » ; `commit` obligatoire, `path` facultatif) ; Gloss. *Server* | tenue |
+| `ar_server_do` | You start the application from the card, look at it, then stop it. / Vous lancez l’application depuis la carte, vous la regardez, puis vous l’arrêtez. | ADR 0097 (contexte : « la lancer d'un clic depuis la page d'artefact, la regarder, l'arrêter ») ; Gloss. *Server* | tenue |
+| `ar_decide` | To decide once you have read, see Review and decide. / Pour trancher une fois lu, voyez Relire et décider. | lien vers `review#decide` | sans objet |
+| `ar_k_optional` | `optional = true`: a card may go without it, and no `when` may ask for it. / `optional = true` : une carte peut s’en passer, et aucun `when` ne peut l’exiger. | `board/grammar.py:102-109` (`optional`) | tenue |
+| `ar_k_interactive` | `interactive` is `never` by default. With `always`, your verdict waits until you answer. A questionnaire is `always` by default. / `interactive` vaut `never` par défaut. Avec `always`, votre verdict attend que vous ayez répondu. Un questionnaire est `always` par défaut. | `board/grammar.py:102-109` (`interactive`) ; `artifact/model.py:58` (questionnaire, premier = défaut) | tenue |
+| `ar_k_description` | `description`: free text of 600 characters at most, which tells the agent what the artifact must hold. / `description` : un texte libre de 600 caractères au plus, qui dit à l’agent ce que l’artefact doit contenir. | `board/grammar.py:102-109` (`description`) | tenue |
+| `ar_k_label` | `label`: the name the console shows. It defaults to the `id`. / `label`: le nom que la console affiche. Par défaut, c’est l’`id`. | `board/grammar.py:94` (`label`) ; `board/grammar.py:1654` (`self.label(a.get("label"), id, …)` : défaut = l’`id`) | tenue |
+| `ar_k_group` | `group`: the category the console files it under, with the others of that group. / `group`: la catégorie sous laquelle la console le range, avec les autres de ce groupe. | `board/grammar.py:95` (`group`) ; `artifact/model.py:79` | tenue |
+| `ar_k_axes` | `axes` and `default`, for captures only: the axes a capture takes a value on, up to four, and the configuration the console opens on. / `axes` et `default`, pour les captures seulement: les axes sur lesquels une capture prend une valeur, quatre au plus, et la configuration sur laquelle la console s’ouvre. | `board/grammar.py:129-135` (`axes` : jusqu’à 4 axes ; `default`) ; `board/grammar.py:1618` (axes : captures seulement) ; `debussy-product` : `9d704ed:boards/debussy-product.toml:228-229` | tenue |
+| `ar_k_recipe` | `recipe`: a command the board names once under `[[recipes]]`. It produces the files of captures or a file, merges the pull request of a link, or serves a server. / `recipe`: une commande que le board nomme une fois sous `[[recipes]]`. Elle produit les fichiers de captures ou d’un fichier, fusionne la pull request d’un lien, ou sert un serveur. | ADR 0099 D1-D2 ; `board/grammar.py:110-111, 141-146` (`recipe` ; link : le merge, carte 471) ; `board/grammar.py:1621` (une recette se cite depuis server, captures, file ou link) | tenue |
+| `ar_k_skill` | `skill`: the skill that knows how to produce and deposit this type. A type that cites a recipe takes its skill, and declares none. / `skill`: le skill qui sait produire et déposer ce type. Un type qui cite une recette prend son skill, et n’en déclare aucun. | `board/grammar.py:127-128, 142-144` (`skill` ; celui de la recette devient celui du type) ; `board/grammar.py:1623` (recipe + skill refusés ensemble) ; ADR 0066 | tenue |
+| `ar_u0` | Some keys mark a file with a use of its own. Each works with `form = "file"`. / Certaines clés marquent un fichier à l’usage propre. Chacune va avec `form = "file"`. | `board/grammar.py:112-128` (« only with form = "file" » pour `contract`, `plan`, `findings`, `walkthrough`) | tenue |
+| `ar_u_contract` | `contract`: the criteria the card must satisfy, one bullet each, in the section the key names. / `contract` : les critères que la carte doit remplir, une puce chacun, dans la section que la clé nomme. | `board/grammar.py:112-114` ; Gloss. *Contract*, *Criterion* | tenue |
+| `ar_u_plan` | `plan = true`: the plan, which gives each step of the work the criteria it carries. / `plan = true` : le plan, qui donne à chaque étape du travail les critères qu’elle porte. | `board/grammar.py:115-119` (le plan donne à chaque ticket du plan ses critères ; « ticket » est un mot retiré, la page dit « étape du travail ») | tenue |
+| `ar_u_findings` | `findings = true`: the review. A bullet opening with `[R1]` is a finding, and one that names a criterion contests it. / `findings = true` : la revue. Une puce qui s’ouvre par `[R1]` est un constat, et celui qui nomme un critère le conteste. | `board/grammar.py:120-122` ; Gloss. *Finding* | tenue |
+| `ar_u_walkthrough` | `walkthrough = true`: the narrative filed with a pull request, in steps that say why the diff changes. / `walkthrough = true` : le récit déposé avec une pull request, en étapes qui disent pourquoi le diff change. | `board/grammar.py:123-125` ; Gloss. *Walkthrough* | tenue |
+| `ar_u_handoff` | `handoff = true`: what the card hands to the team that follows it. A link or captures may carry it too. / `handoff = true` : ce que la carte remet à l’équipe qui la suit. Un lien ou des captures peuvent aussi le porter. | `board/grammar.py:126-128` (« "file", "link" or "captures" ») ; Gloss. *Handoff* | tenue |
+| `ar_u_proposals` | In any markdown file, a bullet opening with `[P1]` is a proposal. You settle each one with a mark on its line. / Dans tout fichier markdown, une puce qui s’ouvre par `[P1]` est une proposition. Vous tranchez chacune par une marque sur sa ligne. | ADR 0113 D1, D3, D5 ; Gloss. *Proposal* | tenue |
+| `ar_f1` | An agent may deposit a file or a link under `free:` and a word, on any card of a board, even if your board never declared it. It is never interactive, and it opens no door: no `when` and no decision counts it. / Un agent peut déposer un fichier ou un lien sous `free:` suivi d’un mot, sur toute carte d’un board, même si votre board ne l’a jamais déclaré. Il n’est jamais interactif et n’ouvre aucune porte : aucun `when` ni aucune décision ne le compte. | ADR 0021 D3 amendée (« toujours déposable sur une carte de board », « jamais interactif ») et D5 amendée (« n'ouvre aucune porte »), carte 340 | tenue |
+| `ar_e1` | The board `debussy-product`, from the library `jcbianic/debussy-templates`, declares these types for its `work` cards. / Le board `debussy-product`, de la bibliothèque `jcbianic/debussy-templates`, déclare ces types pour ses cartes `work`. | `debussy-product` : `9d704ed:boards/debussy-product.toml:189-235` | tenue |
+| `ar_e_where` | extract / extrait | titre ou étiquette | sans objet |
+| `ar_c0` | Its other card types carry fewer of them: / Ses autres types de carte en portent moins : | `debussy-product` : `9d704ed:boards/debussy-product.toml:286-347, 402-457` (`quick`, `large`) | tenue |
+| `ar_c_quick` | `quick`: `framing`, `questions`, `demo`, `pr`. / `quick` : `framing`, `questions`, `demo`, `pr`. | `debussy-product` : `9d704ed:boards/debussy-product.toml:316-347` (types d’artefact de `quick`) | tenue |
+| `ar_c_large` | `large`: `framing`, `plan`, `architecture`, `questions`. / `large` : `framing`, `plan`, `architecture`, `questions`. | `debussy-product` : `9d704ed:boards/debussy-product.toml:434-457` (types d’artefact de `large`) | tenue |
+| `ar_e2` | These ids are this board’s, not Debussy’s. To read a type in full, run `debussy board show --id board-id --card-type work`, with your board’s id (`work` is one of this board’s card types). / Ces `id` sont ceux de ce board, pas ceux de Debussy. Pour lire un type en entier, lancez `debussy board show --id board-id --card-type work`, avec l’id de votre board (`work` est l’un des types de carte de ce board). | `board/grammar.py:93-101` (les `id` sont au board) ; `debussy-product` : `9d704ed:boards/debussy-product.toml:116-117` (type de carte `work`) ; commande lue par `test_site_commands.py` (options, non les valeurs) | tenue |
+| `ex_h` | Example / Exemple | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `brand_back` | Debussy, home page / Debussy, page d’accueil | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `copy` | Copy / Copier | Voir la section « Docs · Prise en main » (même clé) | sans objet |
+| `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_concepts` | Concepts / Concepts | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_get_started` | Get started / Prise en main | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_limits` | Limits and trust / Limites et confiance | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_review` | Review and decide / Relire et décider | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `f_home` | Home / Accueil | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `pager_label2` | Other pages / Autres pages | Voir la section « Docs · Prise en main » (même clé) | sans objet |
+| `pg_next` | Next / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `pg_prev` | Previous / Page précédente | Voir la section « Docs · Prise en main » (même clé) | sans objet |
+| `skip` | Skip to content / Aller au contenu | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_board_file` | Your board’s file / Le fichier de votre board | Voir la section « Docs · Le fichier du board » (même clé) | sans objet |
+| `toc_h` | On this page / Sur cette page | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `toc_label` | On this page / Sur cette page | Voir la section « Docs · Concepts » (même clé) | sans objet |
+
 ## Docs · Vos agents
 
 La page « Your agents » (passe R1) : ce qu’est le fichier d’un agent, ce qu’il peut toucher, comment il apprend.
 
 | clé | English / Français | source | statut |
 |---|---|---|---|
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_agents` | Your agents / Vos agents | titre | sans objet |
 | `doc_agents_tab` | Your agents · Debussy / Vos agents · Debussy | titre d’onglet | sans objet |
 | `doc_agents_meta` | An agent in Debussy is a file of your instance, from which Debussy starts your code agent for each piece of work. / Dans Debussy, un agent est un fichier de votre instance, à partir duquel Debussy lance votre agent de code pour chaque travail. | Gloss. *Agent*, *Session* | tenue |
@@ -695,6 +777,7 @@ La page « Day to day » (passe R1) : le coût, le quota, les pannes et les gest
 | `brand_back` | Debussy, home page / Debussy, page d’accueil | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `copy` | Copy / Copier | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_board_file` | Your board’s file / Le fichier de votre board | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_concepts` | Concepts / Concepts | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_get_started` | Get started / Prise en main | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -775,6 +858,7 @@ La page « Limits and trust » (passe R1) : ce que Debussy garantit, ce qu’il 
 | `brand_back` | Debussy, home page / Debussy, page d’accueil | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `copy` | Copy / Copier | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `doc_agents` | Your agents / Vos agents | Voir la section « Docs · Concepts » (même clé) | sans objet |
+| `doc_artifacts` | Artifacts / Artefacts | Voir la section « Docs · Artefacts » (même clé) | sans objet |
 | `doc_board_file` | Your board’s file / Le fichier de votre board | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_concepts` | Concepts / Concepts | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Concepts » (même clé) | sans objet |
