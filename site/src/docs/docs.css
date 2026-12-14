@@ -158,3 +158,4 @@
 .doc--post p.body + p.body, .doc--post .rule + p.body, .doc--post p.body + .rule { margin-top: 18px; }
 .doc--post p.body b, .doc--post p.body i { color: var(--ink); }
 .doc--post h2 { margin: 56px 0 18px; font-size: clamp(1.25rem, 1.05rem + .8vw, 1.625rem); line-height: 1.25; }
+.doc--post code { overflow-wrap: anywhere; }
