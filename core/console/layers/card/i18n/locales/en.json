@@ -910,6 +910,9 @@
       "unfold": "Unfold",
       "none": "Nothing deposited at {stage}",
       "expected": "+{n} expected | +{n} expected",
+      "ask": "Ask for “{label}”",
+      "askNote": "What you expect (optional)",
+      "offered": "Types this stage places, to ask for",
       "hideExpected": "Fold the expected pieces",
       "stageTabs": "Pieces of the {stage} stage, then the tools",
       "unfoldTitle": "Unfold the rail (f)"

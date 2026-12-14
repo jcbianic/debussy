@@ -910,6 +910,9 @@
       "unfold": "Déplier",
       "none": "Rien de déposé à {stage}",
       "expected": "+{n} attendue | +{n} attendues",
+      "ask": "Demander « {label} »",
+      "askNote": "Ce que vous attendez (facultatif)",
+      "offered": "Types que l'étape place, à demander",
       "hideExpected": "Replier les pièces attendues",
       "stageTabs": "Pièces de l'étape {stage}, puis les outils",
       "unfoldTitle": "Déplier le rail (f)"
