@@ -337,7 +337,7 @@ export function cardDecisionOn(awaited: Pick<CardAwaited, "deposits">, groups: r
 /** The states of a card's links, by the line of the journal each is deposited at. */
 export const cardLinkStates = (links: readonly CardLinkState[]): Record<number, CardLinkState> => Object.fromEntries(links.map((l) => [l.id, l]));
 
-const LINK_STATES = new Map([["open", { label: tk("card.link.states.open"), tone: "ok" }], ["merged", { label: tk("card.link.states.merged"), tone: "active" }], ["closed", { label: tk("card.link.states.closed"), tone: "neutral" }]] as const);
+const LINK_STATES = new Map([["open", { label: tk("card.link.states.open"), tone: "ok" }], ["merged", { label: tk("card.link.states.merged"), tone: "neutral" }], ["closed", { label: tk("card.link.states.closed"), tone: "neutral" }]] as const);
 /** How a pull request's state is said and tinted; none for a state GitHub did not give. */
 export function cardLinkState(state: string, { label }: Tongue) {
   const found = LINK_STATES.get(state as "open");

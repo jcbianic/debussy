@@ -58,10 +58,11 @@
 .pull-row__mark a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .pull-row__mark span { display: block; color: var(--sk-ink3); font: 600 10.5px var(--sk-font-mono); letter-spacing: .06em; }
 .pull-row__state, .pill[data-state] { font: 600 11px var(--sk-font-mono); }
-[data-state="open"] { color: var(--sk-ok); }
-[data-state="draft"] { color: var(--sk-ink2); }
-[data-state="merged"] { color: var(--sk-violet); }
-:is(.pull-row__state, .pill)[data-state="closed"] { color: var(--sk-ink3); }
+/* A pull request's state carries one accent (card 517): open is green; draft, merged and closed are muted, the icon's shape and the word say which. */
+:is(.pull-row__state, .pill, .pull-icon)[data-state="open"] { color: var(--sk-ok); }
+:is(.pull-row__state, .pill, .pull-icon)[data-state="draft"] { color: var(--sk-ink3); }
+:is(.pull-row__state, .pill, .pull-icon)[data-state="merged"] { color: var(--sk-ink3); }
+:is(.pull-row__state, .pill, .pull-icon)[data-state="closed"] { color: var(--sk-ink3); }
 .pull-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 .pull-branches { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sk-sunk); font-size: 12px; }
 .pull-branches dt { color: var(--sk-ink3); }
