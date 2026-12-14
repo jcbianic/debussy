@@ -286,6 +286,20 @@ test("a text written in a template of an extension's console layer is refused, i
   assert.deepEqual(await rules("some/debussy_some/console/app/components/Dynamic.vue", vue("const { t } = useI18n(); const k = 'a';", "<p>{{ t(k) }}</p>")), ["@intlify/vue-i18n/no-dynamic-keys"]);
 });
 
+test("a Nuxt UI component named by composition is refused, in the console and in an extension; one named whole is not", async () => {
+  const U = "debussy/u-named-whole";
+  for (const [script, template] of [
+    ["const kind = 'Button';\nconst c = resolveComponent(`U${kind}`);", "<component :is=\"c\" />"],
+    ["const kind = 'Button';", "<component :is=\"'U' + kind\" />"],
+    ["const kind = 'button';", "<component :is=\"`u-${kind}`\" />"],
+  ]) assert.ok((await eslintRules("layers/card/app/components/card/Bad.vue", vue(script, template))).includes(U), `${script} ${template}`);
+  assert.ok((await eslintRules("app/utils/bad.ts", "export const name = (kind: string) => `UButton${kind}`;\n")).includes(U));
+  assert.deepEqual((await eslintRules("layers/card/app/components/card/Good.vue", vue("const c = resolveComponent('UButton');\nconst n = 2;", "<component :is=\"c\" :title=\"`Un ${n}`\" />"))).filter((r) => r === U), []);
+  const installed = new ESLint({ cwd: EXTENSIONS, overrideConfigFile: resolve(ROOT, "eslint.extensions.config.mjs") });
+  const [r] = await installed.lintText(vue("const kind = 'Badge';", "<component :is=\"`U${kind}`\" />"), { filePath: resolve(EXTENSIONS, "some/debussy_some/console/app/components/Bad.vue") });
+  assert.ok(r.messages.some((m) => m.ruleId === U));
+});
+
 test("an unescaped @ in a catalogue is refused, an escaped one passes", async () => {
   const bad = await reports("i18n/locales/fr.json", '{ "shell": { "mention": "Écrire @agent" } }\n');
   assert.ok(bad.length > 0 && bad.every((r) => r.rule === "@intlify/vue-i18n/valid-message-syntax"), JSON.stringify(bad));   // « Invalid linked format »: @ opens a link

@@ -391,4 +391,26 @@ const oneComposer = {
   },
 };
 
-export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "narrow-interface": narrowInterface } };
+// Tailwind emits the theme of the Nuxt UI components the sources name (`ui.experimental.componentDetection`, nuxt.config.ts): a name
+// composed (`U${kind}`, `"U" + kind`, `u-${kind}`) escapes the detection, and its component would be drawn without its styles. What it
+// does not see: a name held whole in data and composed elsewhere, which the review holds.
+const U_PREFIX = /^(U([A-Z][A-Za-z]*)?|u-([a-z]+-)*)$/;
+const uNamedWhole = {
+  meta: { type: "problem", docs: { description: "a Nuxt UI component is named whole" }, schema: [],
+    messages: { composed: "name a Nuxt UI component whole (`UButton`), never composed: Tailwind emits the styles of the components the sources name (componentDetection, nuxt.config.ts)" } },
+  create(context) {
+    const script = {
+      TemplateLiteral(node) {
+        if (node.expressions.length && U_PREFIX.test(node.quasis[0].value.cooked ?? "")) context.report({ node, messageId: "composed" });
+      },
+      BinaryExpression(node) {
+        if (node.operator === "+" && node.left.type === "Literal" && typeof node.left.value === "string" && U_PREFIX.test(node.left.value)) context.report({ node, messageId: "composed" });
+      },
+    };
+    const services = context.sourceCode.parserServices;
+    if (!services?.defineTemplateBodyVisitor) return script;
+    return services.defineTemplateBodyVisitor(script, script);
+  },
+};
+
+export const plugin = { meta: { name: "debussy" }, rules: { "layer-boundary": layerBoundary, "layer-calls": layerCalls, "one-composer": oneComposer, "session-link": sessionLink, "time-zone": timeZone, "director-predicate": directorPredicate, "one-read": oneRead, "narrow-interface": narrowInterface, "u-named-whole": uNamedWhole } };
