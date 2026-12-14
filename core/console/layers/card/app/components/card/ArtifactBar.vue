@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The bar of the artifacts, in focus (459): the card's course drawn as a band. A tab per artifact, under the stage it belongs to, a dot (and its words) on what waits for the Director's answer, `n / N` with ‹ and ›, and the tab
-// open kept in view when the tabs overflow. What the page alone knows arrives by slots: `lead` (« Parcours ▾ »), `end` (« Revue N », « Déplier »). The stylesheet shows it in focus only (card.css); outside it the frieze is on the screen.
-import type { CardDetail } from "../../utils/cards";
+// open kept in view when the tabs overflow. « Échange » (526) comes first, fixed, outside the strip that scrolls: it is the handler's talk, one click away in focus. What the page alone knows arrives by slots: `lead` (« Parcours ▾ »), `end` (« Revue N », « Déplier »). The stylesheet shows it in focus only (card.css); outside it the frieze is on the screen.
+import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
 
 const props = defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>; tab: string }>();
 const emit = defineEmits<{ tab: [tab: string] }>();
@@ -16,7 +16,10 @@ watch(() => props.tab, show, { flush: "post" });
 
 <template>
   <nav class="card-artifact-bar" :aria-label="t('card.bar.label')" data-test="card-artifact-bar">
-    <div v-if="$slots.lead" class="card-artifact-bar__lead"><slot name="lead" /></div>
+    <div class="card-artifact-bar__lead">
+      <UButton :label="t('card.tabs.talk')" :title="t('card.tabs.talkTitle')" icon="i-lucide-messages-square" size="xs" color="neutral" variant="outline" data-test="card-bar-talk" @click="emit('tab', CARD_TALK_TAB)" />
+      <slot name="lead" />
+    </div>
     <div ref="tabs" class="card-artifact-bar__tabs" role="tablist" data-test="card-bar-tabs">
       <template v-for="g in bar.groups" :key="g.stage">
         <span v-if="g.stage" class="card-artifact-bar__stage" role="presentation" data-test="card-bar-stage">{{ g.stage }}</span>

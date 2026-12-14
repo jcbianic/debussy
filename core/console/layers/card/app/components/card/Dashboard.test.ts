@@ -664,11 +664,13 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
 
-test("« À toi » heads the column, above the course: a click on an entry opens its view, « Ranger » is the page's; the pieces new are marked in the frieze", async () => {
+test("526 the Échange heads the column, then « À toi » above the course: a click on an entry opens its view, « Ranger » is the page's; the pieces new are marked in the frieze", async () => {
   const forYou = [{ key: "piece:demo", kind: "piece", tab: "demo", label: "La démo", sub: "nouvelle", done: false }, { key: "handler", kind: "handler", tab: "echange", label: "Message", sub: "x", done: true }];
   const { find, emitted } = await mount(Dashboard, props({ forYou, newPieces: ["demo"] }));
   const column = find("[data-test=card-course]")!;
-  assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the column");
+  assert.equal(column.firstElementChild!.querySelector("[data-test=card-tab-echange]") !== null, true, "the Échange first in the column");
+  assert.equal(column.children[1]!.querySelector("[data-test=card-foryou]") !== null, true, "« À toi » second, above the frieze");
+  assert.equal(column.children[2]!.tagName, "UL", "then the frieze");
   (find("[data-test=card-foryou-item]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.tab, [["demo"]]);
   (find("[data-test=card-foryou-tidy]") as HTMLButtonElement).click();

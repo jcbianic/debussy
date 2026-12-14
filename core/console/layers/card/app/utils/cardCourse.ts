@@ -1,14 +1,14 @@
 // A card's course, without Vue or Nuxt: the rows of its frieze (its stages, its decisions, its pieces), and « À toi », what waits for the
 // Director on it. Tested by `pnpm test`.
-import { type CardDetail, type CardStage, cardArtifactPath, cardArtifactHasPage, cardTabPath, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TALK_TAB, CARD_TIMELINE_TAB, CARD_METRICS_TAB, CARD_CONTRACT_TAB } from "./cards.ts";
+import { type CardDetail, type CardStage, cardArtifactPath, cardArtifactHasPage, cardTabPath, CARD_JOURNAL_TAB, CARD_DIFF_TAB, CARD_TIMELINE_TAB, CARD_METRICS_TAB, CARD_CONTRACT_TAB } from "./cards.ts";
 
 /** What the course's piece says of itself: awaiting the Director's answer or verdict, decided, deposited, or not yet (expected, or optional). */
 export type CardPieceState = "awaits" | "decided" | "deposited" | "expected" | "optional";
-/** The titled groups of the frieze: the pieces to answer, just before the decision they come with, and the foot (the Échange, the Journal, the Timeline). */
+/** The titled groups of the frieze: the pieces to answer, just before the decision they come with, and the foot (the Journal, the Timeline). */
 export type CardCourseSection = "interactive" | "undeclared" | "observability";
 /** The decision a result stage absorbs into its own line: one block, one title, the decision's state beside it. */
 export type CardCourseVerdict = { decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string };
-/** A line of the frieze, in the order of the course. `future`: what is yet to come (drawn dotted). A `tool` is a view every card has (the Diff and the Metrics in the result stage, the Échange, the Journal and the Timeline at the foot).
+/** A line of the frieze, in the order of the course. `future`: what is yet to come (drawn dotted). A `tool` is a view every card has (the Diff and the Metrics in the result stage, the Journal and the Timeline at the foot; the Échange heads the frieze, drawn by the presenter, not a row).
  *  A `heading` titles the lines after it that carry its `section`; there is none for an empty group. */
 export type CardCourseRow =
   | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; waiting: string; decision: CardCourseVerdict | null; future: boolean }
@@ -20,7 +20,7 @@ export type CardCourseRow =
 /** The frieze of a card's course: a line per stage, per decision, per piece, in the order of the course. Before a decision, the pieces to answer (role `answer`) under the title « Interactif », the others after it;
  *  the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges. The result stage with one decision is a single block: its line carries the decision's
  *  state, then the piece judged, the Diff, the Metrics, the pieces of the stage and the group to answer, no piece after; with several, the diamonds close it. What the course does not place follows, under « Hors déclaration ». The foot, titled « Observabilité »,
- *  holds the Échange, the Journal and the Timeline. The rule that places a piece (and spares one) is the module Cycle's; this only orders. */
+ *  holds the Journal and the Timeline. The rule that places a piece (and spares one) is the module Cycle's; this only orders. */
 export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>): CardCourseRow[] {
   const shelves = d.groups.flatMap((g) => g.types);
   const piece = (p: { type: string; role: string }, future: boolean, decision?: CardStage["decisions"][number], section: "" | CardCourseSection = ""): CardCourseRow[] => {
@@ -72,7 +72,7 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partia
   // The Contrat line follows the first piece of the type that carries the contract (the framing), once; without a grid there is none.
   const at = d.contract ? body.findIndex((r) => r.kind === "piece" && r.tab === d.contract!.type) : -1;
   if (at >= 0) body.splice(at + 1, 0, tool(CARD_CONTRACT_TAB));
-  return [...body, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_TALK_TAB, true), tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
+  return [...body, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
 }
 
 /** Whether the open `tab` is an artifact, which puts the card in focus (459): the Diff, or a shelf that holds at least one version. The card's own views (the Échange, the Journal, the Timeline, the Metrics, the Contract) and a piece still expected are not. */

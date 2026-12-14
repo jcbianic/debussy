@@ -62,3 +62,22 @@ test("459 « Parcours ▾ » leads the bar and « Revue N » and « Déplier » 
   assert.ok(bar.firstElementChild!.contains(bar.querySelector("#lead")), "first");
   assert.ok(bar.lastElementChild!.contains(bar.querySelector("#end")), "last");
 });
+
+test("526 « Échange » is the first control of the bar, before the lead slot, and says the talk tab; it is not a tab", async () => {
+  const { find, findAll } = await mount(ArtifactBar, props("demo"), { lead: () => h("button", { id: "lead" }, "Parcours") });
+  const bar = find("[data-test=card-artifact-bar]")!;
+  const talk = bar.querySelector<HTMLButtonElement>("[data-test=card-bar-talk]")!;
+  assert.ok(bar.querySelector("button") === talk, "first focusable");
+  assert.equal(talk.textContent!.trim(), "Échange");
+  assert.ok(talk.title);
+  assert.ok(talk.compareDocumentPosition(bar.querySelector("#lead")!) & 4, "before the lead");
+  assert.equal(bar.querySelector("[role=tablist]")!.contains(talk), false);
+  assert.equal(findAll("[role=tab]").some((x) => x.getAttribute("data-test") === "card-bar-talk"), false);
+  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.replace(/\s+/g, ""), "3/5");
+});
+
+test("526 a click on « Échange » says the talk tab", async () => {
+  const { find, emitted } = await mount(ArtifactBar, props("demo"));
+  (find("[data-test=card-bar-talk]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab, [["echange"]]);
+});

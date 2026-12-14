@@ -59,6 +59,7 @@
     },
     "tabs": {
       "talk": "Échange",
+      "talkTitle": "Conversation avec le handler",
       "diff": "Diff",
       "journal": "Journal",
       "metrics": "Métriques",

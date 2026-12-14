@@ -22,24 +22,29 @@ test("the frieze draws the course as a column: its stages, its decisions with th
   assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), [
     "stage:framing", "heading:interactive:framing", "piece:questions", "decision:framing", "piece:framing", "stage:build",
     "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr",
-    "heading:observability", "tool:echange", "tool:journal", "tool:timeline",
+    "heading:observability", "tool:journal", "tool:timeline",
   ]);
   assert.ok(find("[data-test=card-course]"));
   assert.equal(find("[data-test=card-course-interactive]")!.textContent, "Interactif");
   assert.equal(find("[data-test=card-course-observability]")!.textContent, "Observabilité");
 });
 
-test("the Échange line links to the handler's session as a sibling of its button, never inside it; without a handler it says so, with no link", async () => {
+test("526 the Échange heads the frieze, before « À toi », and links to the handler's session as a sibling of its button, never inside it; without a handler it says so", async () => {
   const handler = { id: "s1", name: "card-42", label: "", archived: false, status: "running" } as unknown as CardDetail["handler"];
-  const withHandler = await mount(Course, PROPS({ handler }));
-  const row = withHandler.find("[data-row='tool:echange']")!;
-  const link = row.querySelector("[data-test=card-course-session]")!;
+  const withHandler = await mount(Course, PROPS({ handler }), { head: () => h("div", { "data-test": "for-you" }, "À toi") });
+  const nav = withHandler.find("[data-test=card-course]")!;
+  const talk = nav.firstElementChild!;
+  assert.equal(talk.getAttribute("role"), "tablist");
+  assert.equal(talk.getAttribute("aria-label"), "Conversation avec le handler");
+  assert.equal(talk.nextElementSibling!.className, "card-course__head", "the head slot follows");
+  assert.ok(nav.querySelector(".card-course__head [data-test=for-you]"), "À toi is there");
+  const link = talk.querySelector("[data-test=card-course-session]")!;
   assert.ok(link, "a link to the session");
   assert.equal(link.closest("button"), null, "never inside the button");
-  assert.equal(link.parentElement, row, "the button's sibling");
-  assert.equal(row.querySelector("button")!.id, "card-tab-echange");
+  assert.equal(talk.querySelector("button")!.id, "card-tab-echange");
+  assert.equal(nav.querySelector("ul [data-row='tool:echange']"), null, "no longer in the list");
   const none = await mount(Course, PROPS());
-  assert.equal(none.find("[data-row='tool:echange'] [data-test=card-course-session]"), null);
+  assert.equal(none.find("[data-test=card-course]")!.firstElementChild!.querySelector("[data-test=card-course-session]"), null);
   assert.equal(none.find("[data-test=card-course-no-session]")!.textContent, "Pas de handler");
 });
 
@@ -125,7 +130,7 @@ test("the Diff line holds the slot of its region, inside its button, and the Jou
 test("↑ and ↓ move the focus along the lines of the list itself, without opening them; only the open line is in the tab order", async () => {
   const { find, findAll } = await mount(Course, PROPS());
   const tabs = () => findAll("[role=tab]") as HTMLButtonElement[];
-  assert.deepEqual(tabs().filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-demo"]);
+  assert.deepEqual(tabs().filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange", "card-tab-demo"], "the Échange heads the frieze and is a stop of its own");
   tabs().find((b) => b.id === "card-tab-demo")!.focus();
   const down = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
   let reached = false;
@@ -141,9 +146,9 @@ test("↑ and ↓ move the focus along the lines of the list itself, without ope
   find("[data-test=card-tab-diff]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
   assert.equal(document.activeElement?.id, "card-tab-demo");
   const none = await mount(Course, { ...PROPS(), active: "nope" });
-  assert.deepEqual((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-questions"], "the first line, when none is open");
+  assert.deepEqual((none.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange", "card-tab-questions"], "the first line, when none is open");
   const talk = await mount(Course, { ...PROPS(), active: "echange" });
-  assert.deepEqual((talk.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange"], "the Échange is a line of the frieze");
+  assert.deepEqual((talk.findAll("[role=tab]") as HTMLButtonElement[]).filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange", "card-tab-questions"], "the Échange is a stop of its own, the frieze keeps its first line");
 });
 
 test("a piece new has a full mark, a piece read a hollow one; a piece not deposited has neither", async () => {
@@ -158,8 +163,9 @@ test("a piece new has a full mark, a piece read a hollow one; a piece not deposi
 test("the head of the column is the slot: « À toi » comes before the course", async () => {
   const { find } = await mount(Course, PROPS(), { head: () => "HEAD" });
   const nav = find("[data-test=card-course]")!;
-  assert.equal(nav.firstElementChild!.tagName, "DIV");
-  assert.equal(nav.firstElementChild!.textContent, "HEAD");
+  const head = nav.querySelector(".card-course__head")!;
+  assert.equal(head.textContent, "HEAD");
+  assert.equal(head.previousElementSibling!.className, "card-course__talk", "the Échange is above it (526)");
   assert.equal(nav.lastElementChild!.tagName, "UL");
 });
 
