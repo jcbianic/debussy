@@ -15,14 +15,7 @@ const rows = computed(() => cardCourseRail(props.detail));
 const stop = (stage: string) => (props.stage ?? rows.value.find((r) => r.kind === "stage")?.stage) === stage;
 /** What a reader hears of a stage, its row being one tab: « Plan, en cours, 7 h 05, implémentation visitée 2 fois ». */
 const name = (r: Extract<(typeof rows.value)[number], { kind: "stage" }>) => [r.label, r.ended ? cardOutcomeText(r.ended, tongue.value) : tongue.value.label(STATUS[r.status]), ...(r.seconds > 0 ? [lasting(r.seconds)] : []), ...r.again.map((a) => t("card.course.again", { label: a.label, n: a.visits }))].join(", ");
-/** ↑ and ↓ move the focus to the stage before or after, the focus alone. */
-function onKey(e: KeyboardEvent) {
-  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-  const all = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=tab]")];
-  const at = all.indexOf(document.activeElement as HTMLElement);
-  e.preventDefault();
-  all[Math.min(all.length - 1, Math.max(0, at < 0 ? 0 : at + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
-}
+const onKey = (e: KeyboardEvent) => cardRoveFocus(e, ["ArrowUp", "ArrowDown"]);
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
 </script>
 

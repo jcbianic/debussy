@@ -62,7 +62,7 @@ test("459 « Revue N » and « Déplier » end the bar, from the page's slot; no
   assert.ok(bar.firstElementChild!.contains(bar.querySelector("[role=tablist]")), "the tabs come first");
 });
 
-const TOOLS = () => [["metrics", "Métriques"], ["echange", "Échange"], ["journal", "Journal"]].map(([tab, label]) => h("button", { id: `card-tab-${tab}`, role: "tab", type: "button", "aria-selected": "false", tabindex: -1, "data-test": `card-tab-${tab}` }, label));
+const TOOLS = (slot: { stop: (tab: string) => boolean }) => [["metrics", "Métriques"], ["echange", "Échange"], ["journal", "Journal"]].map(([tab, label]) => h("button", { id: `card-tab-${tab}`, role: "tab", type: "button", "aria-selected": "false", tabindex: slot.stop(tab!) ? 0 : -1, "data-test": `card-tab-${tab}` }, label));
 
 test("523:C6 the tools follow the pieces in the same tablist; ← → move the focus, Enter opens", async () => {
   const { find, findAll, emitted } = await mount(ArtifactBar, props("demo"), { tools: TOOLS });
@@ -90,7 +90,7 @@ test("523:C6 one tab is in the tab order: the open one, the first piece when non
   const stops = () => findAll("[role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id);
   assert.deepEqual(stops(), ["card-tab-demo"]);
   await set({ tab: "echange" });
-  assert.deepEqual(stops(), [], "an open tool holds the stop in its own slot: no piece does");
+  assert.deepEqual(stops(), ["card-tab-echange"], "an open tool holds the stop, no piece does");
   await set({ tab: "nope" });
   assert.deepEqual(stops(), ["card-tab-questions"]);
 });
@@ -138,21 +138,28 @@ test("a demand on a piece stays marked on its tab", async () => {
   assert.equal(find("#card-tab-demo .card-tab__ask"), null);
 });
 
-test("526 « Échange » is the first control of the bar, before the lead slot, and says the talk tab; it is not a tab", async () => {
-  const { find, findAll } = await mount(ArtifactBar, props("demo"), { lead: () => h("button", { id: "lead" }, "Parcours") });
-  const bar = find("[data-test=card-artifact-bar]")!;
-  const talk = bar.querySelector<HTMLButtonElement>("[data-test=card-bar-talk]")!;
-  assert.ok(bar.querySelector("button") === talk, "first focusable");
-  assert.equal(talk.textContent!.trim(), "Échange");
-  assert.ok(talk.title);
-  assert.ok(talk.compareDocumentPosition(bar.querySelector("#lead")!) & 4, "before the lead");
-  assert.equal(bar.querySelector("[role=tablist]")!.contains(talk), false);
-  assert.equal(findAll("[role=tab]").some((x) => x.getAttribute("data-test") === "card-bar-talk"), false);
-  assert.equal(find("[data-test=card-bar-pos]")!.textContent!.replace(/\s+/g, ""), "3/5");
+const stops = (findAll: (s: string) => Element[]) => findAll("[role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id);
+
+test("523:C4 the tab order enters the bar on a tab that is drawn: the open one, else the first piece of the stage, else the first tool; never none, never two", async () => {
+  const names = ["metrics", "echange", "journal"];
+  // Another stage's piece is open: the bar holds none of it, and the first piece drawn takes the stop.
+  const other = await mount(ArtifactBar, { ...staged("validation", "framing"), tools: names }, { tools: TOOLS });
+  assert.deepEqual(stops(other.findAll), ["card-tab-demo"]);
+  // A stage with nothing deposited, a piece of another stage open: the first tool takes it.
+  const none = await mount(ArtifactBar, { ...staged("build", "demo"), tools: names }, { tools: TOOLS });
+  assert.deepEqual(stops(none.findAll), ["card-tab-metrics"]);
+  // A tool is open: it holds it, and no piece does.
+  const tool = await mount(ArtifactBar, { ...staged("validation", "journal"), tools: names }, { tools: TOOLS });
+  assert.deepEqual(stops(tool.findAll), ["card-tab-journal"]);
+  // The piece open is the stage's own: it holds it.
+  const own = await mount(ArtifactBar, { ...staged("validation", "pr"), tools: names }, { tools: TOOLS });
+  assert.deepEqual(stops(own.findAll), ["card-tab-pr"]);
 });
 
-test("526 a click on « Échange » says the talk tab", async () => {
-  const { find, emitted } = await mount(ArtifactBar, props("demo"));
-  (find("[data-test=card-bar-talk]") as HTMLElement).click();
-  assert.deepEqual(emitted.tab, [["echange"]]);
+test("523:C4 « Rien de déposé à X » is said though a piece the course does not place is drawn with every stage", async () => {
+  const stray = { type: "free:note", label: "Une note", form: "file", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0, versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [], decision: null }] };
+  const d = { course: COURSE, groups: [{ label: "", types: [...SHELVES, stray] }] } as never;
+  const { find, findAll } = await mount(ArtifactBar, { detail: d, tab: "free:note", stage: "build" });
+  assert.match(find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-free:note"], "the stray piece is still there");
 });

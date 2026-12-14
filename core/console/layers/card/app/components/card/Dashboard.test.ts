@@ -133,7 +133,8 @@ test("the metrics' tab draws the card's measure, as the rail's fold does; with n
 });
 
 test("the contract's tab is a titled panel that holds the contract slot, the dashboard knowing nothing of the contract", async () => {
-  const { find } = await mount(Dashboard, props({ tab: "contract" }), { contract: () => h("p", { "data-test": "slotted" }, "la région") });
+  const contract = { type: "framing", criteria: 4, promised: 6, tickets: 0, promise: null, rows: [] };
+  const { find } = await mount(Dashboard, props({ tab: "contract", detail: answered({ contract }) }), { contract: () => h("p", { "data-test": "slotted" }, "la région") });
   assert.equal(find("[data-test=card-panel]")!.getAttribute("aria-labelledby"), "card-tab-contract");
   assert.equal(find("[data-test=card-panel] h2")!.textContent, "Contrat");
   assert.match(find("[data-test=card-panel] small")!.textContent!, /cadrage promet/);
@@ -677,7 +678,7 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
 
 test("523:C5 « À toi » heads the rail; an entry opens its view and stays ticked until « Ranger »", async () => {
   const forYou = [{ key: "piece:demo", kind: "piece", tab: "demo", label: "La démo", sub: "nouvelle", done: false }, { key: "handler", kind: "handler", tab: "echange", label: "Message", sub: "x", done: true }];
-  const { find, emitted } = await mount(Dashboard, props({ forYou, newPieces: ["demo"] }));
+  const { find, emitted } = await mount(Dashboard, props({ forYou }));
   const column = find("[data-test=card-course]")!;
   assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the rail");
   assert.equal(column.querySelectorAll("[data-test=card-foryou-item]").length, 2, "its list is visible, with no click");
@@ -783,25 +784,36 @@ test("462 the bar above the card's panel keeps its rule; only the one in a page'
 });
 
 // 459 T2, 523: the bar of the artifacts at the head of the panel, in focus and out of it, the page's buttons in its `bar-end` slot.
-test("523:C1 one rail, the same in focus and out of it: no « Parcours ▾ », no popover; the bar is above the panel in both modes", async () => {
-  for (const focus of [false, true]) {
-    document.body.classList.add("page"); if (focus) document.body.setAttribute("data-focus", ""); else document.body.removeAttribute("data-focus");
-    try {
-      const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
-      assert.equal(find("[data-test=card-course-toggle]"), null, "no « Parcours ▾ »");
-      assert.equal(find(".card-course-col"), null, "no popover wrapper");
-      assert.equal(findAll("[data-test=card-course]").length, 1, "one rail");
-      const main = find(".card-main")!;
-      const bar = find("[data-test=card-artifact-bar]")!;
-      assert.ok(main.contains(bar) && main.contains(find("[data-test=card-panel]")), "the bar and the panel are one column");
-      assert.ok(bar.compareDocumentPosition(find("[data-test=card-panel]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "above the panel, not in the tabpanel it names");
-      assert.ok(!main.contains(find("[data-test=card-course]")), "the rail is beside it");
-      assert.ok(bar.contains(find("[data-test=page-unfold]")), "what the page puts in bar-end ends it");
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      (find("[data-test=card-tab-demo]") as HTMLElement).click();
-      assert.deepEqual(emitted.tab?.at(-1), ["demo"], "a tab of it emits the tab");
-    } finally { document.body.classList.remove("page"); document.body.removeAttribute("data-focus"); }
-  }
+test("523:C1 one rail and one bar above the panel: no « Parcours ▾ », no popover, so Escape has nothing to close and the rail stays", async () => {
+  const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
+  assert.equal(find("[data-test=card-course-toggle]"), null, "no « Parcours ▾ »");
+  assert.equal(find(".card-course-col"), null, "no popover wrapper");
+  assert.equal(findAll("[data-test=card-course]").length, 1, "one rail");
+  const main = find(".card-main")!;
+  const bar = find("[data-test=card-artifact-bar]")!;
+  assert.ok(main.contains(bar) && main.contains(find("[data-test=card-panel]")), "the bar and the panel are one column");
+  assert.ok(bar.compareDocumentPosition(find("[data-test=card-panel]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "above the panel, not in the tabpanel it names");
+  assert.ok(!main.contains(find("[data-test=card-course]")), "the rail is beside it");
+  assert.ok(bar.contains(find("[data-test=page-unfold]")), "what the page puts in bar-end ends it");
+  const before = find("[data-test=card-course]")!.outerHTML;
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await nextTick();
+  assert.equal(find("[data-test=card-course]")!.outerHTML, before, "Escape changes nothing: there is no popover");
+  assert.equal(emitted.tab?.length ?? 0, 0);
+  (find("[data-test=card-tab-demo]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["demo"], "a tab of it emits the tab");
+});
+
+test("523:C4 a stage with no piece deposited leaves one tab in the tab order (the first tool) and the panel named by its own label, not by an id that is gone", async () => {
+  const { find, findAll } = await mount(Dashboard, props({ detail: full(), tab: "demo" }));
+  (find("[data-test=card-stage-build]") as HTMLElement).click();
+  await nextTick();
+  assert.deepEqual(findAll("[data-test=card-bar-tabs] [role=tab]").filter((t) => (t as HTMLButtonElement).tabIndex === 0).map((t) => t.id), ["card-tab-diff"]);
+  const panel = find("[data-test=card-panel]")!;
+  const by = panel.getAttribute("aria-labelledby");
+  assert.ok(by ? !!find(`[id="${by}"]`) : !!panel.getAttribute("aria-label"), "named by a tab that is drawn, or by itself");
+  assert.equal(by, null);
+  assert.equal(panel.getAttribute("aria-label"), "La démo");
 });
 
 test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, Échange, Journal, Chronologie; the counts are the tools' own", async () => {

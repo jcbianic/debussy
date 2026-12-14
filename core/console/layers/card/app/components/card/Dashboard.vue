@@ -24,7 +24,7 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
-  forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
+  forYou?: readonly CardForYouEntry[];   // « À toi », which the page reads from the browser
 }>();
 const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
 const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
@@ -72,6 +72,8 @@ watch(() => props.detail.card.id, () => { early.value = false; });
 const stage = ref(cardStageChoice(props.detail, props.tab));
 watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
 watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
+/** The open view has its tab in the bar (a piece of the stage chosen, or a tool): the panel is named by it; else, a piece of another stage, an expected one folded, it names itself. */
+const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardArtifactBar(props.detail, props.tab, stage.value).groups.some((g) => g.tabs.some((x) => x.tab === props.tab))));
 function chooseStage(to: string) {
   stage.value = to;
   const bar = cardArtifactBar(props.detail, props.tab, to);
@@ -100,15 +102,15 @@ const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.
       <div class="card-main">
       <!-- The bar of the artifacts, above the panel in both modes, not in it (the panel is the tabpanel its tabs name): the pieces, then the card's own views. The page puts « Revue N » and « Déplier » in `bar-end`. -->
       <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
-        <template #tools>
+        <template #tools="slot">
           <span class="card-artifact-bar__sep" role="presentation" />
           <button
-            v-for="x in tools" :id="`card-tab-${x}`" :key="x" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--tool" :aria-selected="tab === x" :tabindex="tab === x ? 0 : -1" :data-test="`card-tab-${x}`" @click="emit('tab', x)"
+            v-for="x in tools" :id="`card-tab-${x}`" :key="x" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--tool" :aria-selected="tab === x" :tabindex="slot.stop(x) ? 0 : -1" :data-test="`card-tab-${x}`" @click="emit('tab', x)"
           ><UIcon :name="TOOLS[x]!.icon" />{{ tongue.label(TOOLS[x]!.label) }}<slot v-if="x === CARD_DIFF_TAB" name="diff-tally" /><span v-if="count(x) != null" class="card-line__meta num">{{ count(x) }}</span></button>
         </template>
         <template #end><slot name="bar-end" /></template>
       </CardArtifactBar>
-      <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">
+      <section class="card-panel" role="tabpanel" :aria-labelledby="named ? `card-tab-${tab}` : undefined" :aria-label="named ? undefined : shelf?.label ?? t('card.tabs.talk')" data-test="card-panel">
         <template v-if="shelf">
           <header v-if="!['file', 'prototype', 'captures', 'server'].includes(shelf.form)" class="card-panel__head">
             <h2>{{ shelf.label }}</h2>

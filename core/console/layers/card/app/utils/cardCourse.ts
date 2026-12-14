@@ -114,6 +114,17 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: s
   return { groups, expected, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
 }
 
+/** The stage of the rail (its key) that holds the piece `tab`, none for a tool, the Diff or a piece the course does not place. */
+export function cardStageOf(d: Pick<CardDetail, "course">, tab: string): string {
+  return cardCourseRail({ course: d.course, outcome: "" }).flatMap((r) => (r.kind === "stage" && r.pieces.includes(tab) ? [r.stage] : []))[0] ?? "";
+}
+
+/** The stage the bar shows when a card is opened on `tab`: the one that holds the piece open, else the one the card is in, else the first. */
+export function cardStageChoice(d: Pick<CardDetail, "course">, tab: string): string {
+  const stages = d.course;
+  return cardStageOf(d, tab) || stages.find((g) => g.status === "current")?.stage || stages[0]?.stage || "";
+}
+
 /** The artifact `by` lines away from `tab` (1 the next, −1 the previous: `[` and `]`, ‹ and ›), none at the ends; from a view that is not one (the Échange), the first or the last. */
 export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups">, tab: string, by: number): string | null {
   const bar = cardArtifactBar(d, tab), tabs = bar.groups.flatMap((g) => g.tabs);
