@@ -35,6 +35,7 @@ import contextlib
 import logging
 import os
 import time
+import warnings
 from collections.abc import AsyncIterator, Callable
 from typing import cast
 
@@ -42,6 +43,7 @@ import pydantic
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
+from pydantic.warnings import UnsupportedFieldAttributeWarning
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -185,6 +187,9 @@ def create_app(
 ) -> FastAPI:
     """The gateway. `directors`: the Directors' key and logins, which it asks of whoever reaches it (`main` reads them in the
     runtime); None, it asks nothing, as for the tests that speak to it directly. `found`: where the extensions' gateway modules come from."""
+    # A view builds on its first use (`kernel.views`), and so does FastAPI's adapter of a view taken as a request body: outside the
+    # filter FastAPI puts around that build, for pydantic's warning that the body's alias means nothing to an adapter. The same filter.
+    warnings.filterwarnings("ignore", "The 'alias' attribute", UnsupportedFieldAttributeWarning)
     edges = extension.Edges(found)
     bricks = lazily(debussy)
 

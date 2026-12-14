@@ -766,3 +766,17 @@ def test_a_group_s_members_are_read_from_proc_by_their_state_whatever_their_name
     assert runs(g, _proc(tmp_path / "r", *zombies, f"103 (python3) S 1 {g} 0"))
     assert runs(g, _proc(tmp_path / "none", f"100 (other) R 1 {g + 1} 0"))  # none of the group seen: another namespace's /proc
     assert runs(g, tmp_path / "missing")  # no /proc (macOS): the group being there is all that is known
+
+
+def test_a_view_builds_its_validator_and_serializer_on_first_use():
+    """A command uses a handful of the domain's views: none pays at import for the others' validators and serializers (defer_build)."""
+    from debussy.kernel.views import View
+
+    class Probe(View):
+        n: int = 0
+        label: str = ""
+
+    assert not Probe.__pydantic_complete__
+    assert Probe.model_validate({"n": 1}).model_dump() == {"n": 1, "label": ""}
+    assert Probe.__pydantic_complete__
+    assert Probe.model_json_schema(mode="serialization")["required"] == ["n", "label"]  # every field said, as before
