@@ -171,11 +171,8 @@ def test_a_root_verb_and_a_command_that_resolves_to_nothing(served):
     assert found["whoami"]["where"] == "debussy_cli/app.py::whoami" and "(none)" in found
 
 
-def test_start_is_never_recorded(served, monkeypatch):
-    from debussy_cli import start as start_module
-
-    monkeypatch.setattr(start_module, "start", lambda *a, **k: None, raising=False)
-    served("start", "--help")
+def test_start_is_never_recorded(served):
+    served("start", "--help")  # the command as it is: a command is built once a process (`app.load`), a patched one would stay
     assert "start" not in commands(served.runtime)
 
 

@@ -742,10 +742,10 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_card_recipe_cli.py": 109,
     "cli/tests/test_card_request_cli.py": 27,
     "cli/tests/test_card_split_cli.py": 88,
-    "cli/tests/test_checkout.py": 679,
-    "cli/tests/test_cli.py": 1461,
-    "cli/tests/test_cli_root.py": 141,  # the exit freezes the heap instead of collecting it, once per process
-    "cli/tests/test_contract_cli.py": 265,
+    "cli/tests/test_checkout.py": 696,
+    "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
+    "cli/tests/test_cli_root.py": 161,  # the exit freezes the heap; a command's tree is built once, the relevé naming it too
+    "cli/tests/test_contract_cli.py": 265,  # card 568 (T2): + the contract case of `card lot` (exit 2, an unknown lot);  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 387,
     "cli/tests/test_host_cli.py": 67,

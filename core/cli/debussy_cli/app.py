@@ -31,10 +31,11 @@ from __future__ import annotations
 
 import atexit
 import copy
+import functools
 import gc
 import importlib
 import sys
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 import typer
 from typer import _click
@@ -128,9 +129,11 @@ TABLE: dict[str, Entry] = {
 }
 
 
+@functools.cache
 def load(name: str) -> _click.Command:
-    """The real command of a table entry, built as `add_typer` builds it: a child of a throwaway root with no completion (`get_command` of
-    a module's Typer alone would add `--install-completion`, and would reduce a Typer holding one command to that command)."""
+    """The real command of a table entry, built once a process whoever asks (the root's group, then the relevé naming the command run,
+    `timing.resolve`), as `add_typer` builds it: a child of a throwaway root with no completion (`get_command` of a module's Typer alone
+    would add `--install-completion`, and would reduce a Typer holding one command to that command)."""
     entry = TABLE[name]
     thing = getattr(importlib.import_module(f"debussy_cli.{entry.module}"), entry.attr)
     root = typer.Typer(add_completion=False)
@@ -146,11 +149,7 @@ def load(name: str) -> _click.Command:
 
 class LazyGroup(TyperGroup):
     """The root group: it lists the table's commands and imports one only when it is asked for, so that `import debussy_cli.app` loads no
-    noun. `get_command` gives the real command, cached; the commands registered here (`whoami`) are served as any group's."""
-
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
-        super().__init__(*args, **kwargs)
-        self._loaded: dict[str, _click.Command] = {}
+    noun. `get_command` gives the real command (`load`); the commands registered here (`whoami`) are served as any group's."""
 
     def list_commands(self, ctx: _click.Context) -> list[str]:
         own = super().list_commands(ctx)
@@ -161,9 +160,7 @@ class LazyGroup(TyperGroup):
     def get_command(self, ctx: _click.Context, cmd_name: str) -> _click.Command | None:
         if cmd_name not in TABLE:
             return super().get_command(ctx, cmd_name)
-        if cmd_name not in self._loaded:
-            self._loaded[cmd_name] = load(cmd_name)
-        return self._loaded[cmd_name]
+        return load(cmd_name)
 
     def format_help(self, ctx: _click.Context, formatter: _click.HelpFormatter) -> None:
         """The root's help is drawn from the table, which holds each command's name and short help: no module is imported for it
