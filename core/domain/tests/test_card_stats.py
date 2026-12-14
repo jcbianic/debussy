@@ -290,3 +290,36 @@ def test_history_is_the_last_30_finished_cards_of_the_type_oldest_first():
     many = [seen(i, "success", f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z") for i in range(40)]
     assert [p.card for p in history(many, "work").cost] == list(range(10, 40))
     assert history([], "work").cost == () and history([], "work").lead == ()
+
+
+CHAINED = """
+[board]
+name = "Chiffres"
+
+[[types]]
+id = "work"
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "done"
+end = "success"
+
+[[states]]
+id = "shipped"
+end = "success"
+from = ["done"]
+"""
+
+
+@pytest.mark.proves("513:C4")
+def test_the_median_delivery_stops_at_the_entry_into_the_end_not_at_a_later_end_state(world):
+    world.define("stats", CHAINED)
+    world.at = at(10, 10)
+    n = world.cards.create(NewCard(title="Une carte", board="stats")).id
+    world.at = at(10, 12)
+    world.cards.set(str(n), Change.to_state("done"))
+    world.at = at(12, 12)  # published two days after its delivery
+    world.cards.set(str(n), Change.to_state("shipped"))
+    assert stats(world, at(13)).delivery_median_s == 2 * 3600

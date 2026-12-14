@@ -701,6 +701,19 @@ def test_timeline_tells_the_journal_as_time_state_by_state(world, cli):
     assert cli("card", "timeline", "--id", "9").exit_code == 1
 
 
+def test_timeline_head_tells_the_time_after_the_end(world, cli):
+    world.define(
+        "fin", '[board]\nname = "Fin"\n[[types]]\nid = "work"\n[[states]]\nid = "draft"\n[[states]]\nid = "done"\nend = "success"\n'
+    )
+    world.at = "2026-11-20T10:00:00Z"
+    cli("card", "create", "--title", "Le tableau", "--board", "fin")
+    world.at = "2026-11-20T10:40:00Z"
+    cli("card", "state", "--id", "1", "--to", "done")
+    world.at = "2026-11-20T11:40:00Z"
+    head = cli("card", "timeline", "--id", "1").output.splitlines()[0]
+    assert "after its end 1h" in head
+
+
 def test_timeline_tells_a_job_of_the_card_and_its_failure(world, cli):
     world.add_board("self", "draft", "on-hold")
     cli("card", "create", "--title", "Le tableau", "--board", "self")

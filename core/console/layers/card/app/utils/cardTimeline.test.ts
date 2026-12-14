@@ -12,11 +12,11 @@ const row = (o: Partial<CardRow>): CardRow => ({
 
 const phase = (o: Partial<CardPhase>): CardPhase => ({
   state: "build", label: "Construction", start: "2026-11-09T10:00:00Z", end: "2026-11-09T10:41:00Z", open: false, by: "director", by_name: "director",
-  total_s: 2460, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
+  total_s: 2460, after: false, split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 60 }, cost_usd: 1.2, rows: [], ...o,
 });
 
 const timeline = (o: Partial<CardTimelineView>): CardTimelineView => ({
-  card: 1, lead: null, lead_why: "", start: "", end: "", live: true, runs: 0, sessions: 0, interventions: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
+  card: 1, lead: null, lead_why: "", start: "", end: "", live: true, runs: 0, sessions: 0, interventions: 0, after_s: 0, total_s: 3600, split: { work_s: 1500, job_run_s: 0, job_queued_s: 0, wait_s: 1800, system_s: 300 }, cost_usd: 1.7, waiting_s: 0,
   friction: [], phases: [], ...o,
 });
 
@@ -47,6 +47,13 @@ test("a card that is over says how it ended and how its time was shared, leaving
   assert.equal(said(timeline({ split: five }), "success"), "Livrée en *1 h 00*, *$1.70*. Elle a travaillé *25 min* (42 %), exécuté ses jobs *5 min* (8 %), attendu la file des jobs *2 min* (3 %), attendu ta réponse *25 min* (42 %) et attendu le système *3 min* (5 %).");
   assert.equal(said(timeline({ split: { work_s: 600, job_run_s: 0, job_queued_s: 0, wait_s: 0, system_s: 600 } }), "failure"), "Fermée après *1 h 00*, *$1.70*. Elle a travaillé *10 min* (50 %) et attendu le système *10 min* (50 %).");
   assert.equal(said(timeline({ live: false })).startsWith("Archivée après"), true);
+});
+
+test("513:C3 the first sentence says the time after the end apart, once the card has one", () => {
+  const said = (t: CardTimelineView, outcome = "") => cardTimelineSummary(t, outcome, FR_TONGUE).map((p) => (p.bold ? `*${p.text}*` : p.text)).join("");
+  assert.equal(said(timeline({ after_s: 13200 }), "success").startsWith("Livrée en *1 h 00*, *$1.70*. Puis *3 h 40* après livraison. Elle a travaillé"), true);
+  assert.equal(said(timeline({ after_s: 600 }), "failure").startsWith("Fermée après *1 h 00*, *$1.70*. Puis *10 min* après fermeture. Elle"), true);
+  assert.equal(said(timeline({ after_s: 0 }), "success").includes("Puis"), false);
 });
 
 test("the Director's wait hint counts the waits of the rows and names the longest; none when he was never awaited", () => {

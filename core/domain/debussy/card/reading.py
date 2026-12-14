@@ -575,6 +575,7 @@ class Reading:
             # one read for every card; a board that tracks no figure reads none
             if measured is None:
                 measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}
+            ends = self._ends([(c, cycles) for c in found])
         now = self._clock()
         asking = {w.id for c in found for w in _for_the_director(read.asked[c.id])}
         names = self.names(  # the requesters' and the authors of the questions: one read
@@ -592,15 +593,25 @@ class Reading:
                 waiting=j.waiting(_for_the_director(read.asked[c.id]), read.weighed[d.owner(c.id)], names, personas),
                 answered=answered.get(c.id, []),
                 outcome=cycles.cards.outcome(c.state),
-                out=self._out(c, cycles, measured.get(d.owner(c.id)), read.activity[c.id].cost_usd, now),
+                out=self._out(c, cycles, measured.get(d.owner(c.id)), read.activity[c.id].cost_usd, now, ends),
             )
             for c in found
         }
 
-    def _out(self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str) -> int:
-        """How many figures of `c` are out of their range: the page's count (`CardDetail.signal`), the tile's and the list's, one rule."""
+    def _out(self, c: CardEntry, cycles: Cycles, measured: Entry | None, cost: float, now: str, ends: Mapping[int, str | None]) -> int:
+        """How many figures of `c` are out of their range: the page's count (`CardDetail.signal`), the tile's and the list's, one rule.
+        `ends`: where the delivered cards of the list ended (`_ends`), read once for all of them."""
         targets = cycles.cards.targets
-        return j.signal(j.card_measure(measured, targets) if measured else None, self.figures(c, cycles, cost, now)).out
+        return j.signal(j.card_measure(measured, targets) if measured else None, self.figures(c, cycles, cost, now, ends)).out
+
+    def _ends(self, placed: Sequence[tuple[CardEntry, Cycles]]) -> dict[int, str | None]:
+        """When each delivered card among `placed` (card, its board's cycles) entered the end it rests in (`ended_at`): the `state` lines
+        of all of them in one read, whatever their number. Cards not delivered are left out. The lock held."""
+        done = [(c, y) for c, y in placed if y.cards.outcome(c.state) == "success" and c.archived_at is None and y.cards.targets]
+        if not done:
+            return {}
+        lines = self._journals.of_each([d.owner(c.id) for c, _ in done], ["state"])
+        return {c.id: tl.ended_at(lines.get(d.owner(c.id), ()), y.cards.outcome) for c, y in done}
 
     def outs(self, cards: Sequence[CardEntry]) -> tuple[dict[int, int], dict[str, Entry]]:
         """The figures out of range of each of `cards` that sits on a board that reads (an archived card, one off a board, a board that
@@ -621,8 +632,9 @@ class Reading:
             measured = self._journals.last(
                 [d.owner(c.id) for c in reading if (t := boards[c.board].cards.targets) is not None and t.usual], ("measured",)
             )
+            ends = self._ends([(c, boards[c.board]) for c in reading])
         costs, now = self.costs(reading), self._clock()
-        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now) for c in reading}, measured
+        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now, ends) for c in reading}, measured
 
     def _receipts(
         self, board: str, cycles: Cycles, found: Sequence[CardEntry], weighed: Mapping[str, Sequence[Entry]], now: str
@@ -732,23 +744,35 @@ class Reading:
                 )
         return found
 
-    def figures(self, c: CardEntry, cycles: Cycles | None, cost: float, now: str) -> tuple[Gap, ...]:
+    def figures(
+        self, c: CardEntry, cycles: Cycles | None, cost: float, now: str, ends: Mapping[int, str | None] | None = None
+    ) -> tuple[Gap, ...]:
         """The targets of `c`'s board that apply to it, read at `now` (ADR 0078): the one definition of its three figures. Its cost is
-        `cost`; its lead runs from its birth to now while it is under way, to its success when it has succeeded, and none when it failed;
+        `cost`; its lead runs from its birth to now while it is under way, to its entry into the end it rests in (`ended_at`) when it has succeeded, and none when it failed;
         its stay, under way alone, is the time in its state, and, when that is above the target, its net time (`Split.net`, read from
         the open phase of its journal: no session is read): waiting for a place counts. Nothing is read when no target applies, or off
-        the board (archived)."""
+        the board (archived). `ends`: where the delivered cards of a list ended, read once (`_ends`); without it, the card's own journal is read
+        (the card's page)."""
         if cycles is None or c.archived_at is not None or not (targets := cycles.cards.targets):
             return ()
         outcome = cycles.cards.outcome(c.state)
-        lead = None if outcome == "failure" else round(seconds(c.created_at, c.state_at if outcome else now))
-        stay, limit = None, dict(targets.stay).get(c.state)
-        if not outcome and limit is not None:
-            stay = round(seconds(c.state_at or c.created_at, now))
-            with self._lock:
-                journal, held = self.journal(c.id)
-            if stay > limit and (phase := next((p for p in self.phases(c, journal, held, cycles, now) if p.open), None)):
-                stay = phase.split.net
+        lead, stay, limit = None, None, dict(targets.stay).get(c.state)
+        if outcome:
+            if outcome != "failure":
+                if ends is not None:
+                    ended = ends.get(c.id)
+                else:
+                    with self._lock:
+                        ended = tl.ended_at(self._journals.of_each([d.owner(c.id)], ["state"]).get(d.owner(c.id), ()), cycles.cards.outcome)
+                lead = round(seconds(c.created_at, ended or c.state_at))
+        else:
+            lead = round(seconds(c.created_at, now))
+            if limit is not None:
+                stay = round(seconds(c.state_at or c.created_at, now))
+                with self._lock:
+                    journal, held = self.journal(c.id)
+                if stay > limit and (phase := next((p for p in self.phases(c, journal, held, cycles, now) if p.open), None)):
+                    stay = phase.split.net
         return targets.gaps(c.type, c.state, cost=cost, lead_s=lead, stay_s=stay)
 
     def journal(self, card: int) -> tuple[builtins.list[Entry], dict[int, Artifact]]:

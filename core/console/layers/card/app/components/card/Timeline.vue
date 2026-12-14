@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{ timeline: CardTimelineView; outcome?: s
 const summary = computed(() => cardTimelineSummary(props.timeline, props.outcome, tongue.value));
 const waitHint = computed(() => cardWaitHint(props.timeline, tongue.value));
 const chips = computed(() => cardFrictionChips(props.timeline, tongue.value));
-const longest = computed(() => Math.max(0, ...props.timeline.phases.map((p) => p.total_s)));
+const longest = computed(() => Math.max(0, ...props.timeline.phases.filter((p) => !p.after).map((p) => p.total_s)));
 const toggled = ref<Record<number, boolean>>({});
 const unfolded = (p: CardPhase, i: number) => toggled.value[i] ?? cardPhaseUnfolded(p, i === props.timeline.phases.length - 1);
 const toggle = (p: CardPhase, i: number) => { toggled.value = { ...toggled.value, [i]: !unfolded(p, i) }; };
@@ -45,7 +45,9 @@ const said = (x: CardSplit) => parts(x).map((p) => `${say(p.label)} ${lasting(x[
     <template v-if="timeline.phases.length">
       <p class="timeline__title">{{ t("card.timeline.phases") }}</p>
       <ol class="timeline__phases">
-        <li v-for="(p, i) in timeline.phases" :key="i" class="timeline__phase" :data-open="p.open || undefined" :data-friction="p.rows.some((r) => r.friction) || undefined" data-test="card-phase">
+        <template v-for="(p, i) in timeline.phases" :key="i">
+        <li v-if="p.after && !timeline.phases[i - 1]?.after" class="timeline__title" data-test="card-after-title">{{ outcome === "failure" ? t("card.timeline.afterClosedTitle") : t("card.timeline.afterTitle") }}</li>
+        <li class="timeline__phase" :data-open="p.open || undefined" :data-friction="p.rows.some((r) => r.friction) || undefined" data-test="card-phase">
           <span class="timeline__node" aria-hidden="true" />
           <button type="button" class="timeline__head" :aria-expanded="unfolded(p, i)" @click="toggle(p, i)">
             <b>{{ cardPhaseLabel(p, tongue) }}</b><span class="num">{{ lasting(p.total_s) }}</span>
@@ -78,6 +80,7 @@ const said = (x: CardSplit) => parts(x).map((p) => `${say(p.label)} ${lasting(x[
           </ol>
           <button v-else-if="p.rows.length" type="button" class="timeline__more" @click="toggle(p, i)">{{ t("card.timeline.lines", { n: p.rows.length }) }}<UIcon name="i-lucide-chevron-right" class="icon-s" /></button>
         </li>
+        </template>
       </ol>
     </template>
   </section>

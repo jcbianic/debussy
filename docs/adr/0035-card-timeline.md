@@ -4,6 +4,7 @@
 et d'avoir une visualisation probablement plus alignée sur ce que faisait la V4 dans le détail d'une carte » ; ses choix : la carte
 d'abord, une phase par état du board, trois temps comme la V4, le journal du board inchangé pour l'instant.
 *Amendé le 2026-11-22 (le Directeur, carte 108)* : cinq temps au lieu de trois (D2), les jobs de la carte en lignes de ses phases (D3) et lus dans la file (D4) ; le titre dit « cinq temps ».
+*Amendé le 2026-12-13 (carte 513)* : le total s'arrête à l'entrée de la carte dans l'état de fin où elle repose, et le temps qui suit se lit à part (D1, D2).
 
 ## Contexte
 
@@ -18,10 +19,12 @@ qui s'y est passé, et ses frictions. La V4 tirait ses phases d'une ligne `phase
 
 **D1. Une phase par état traversé.** La chronologie (`Cards.timeline`, `debussy card timeline`, `GET /cards/{id}/timeline`) découpe
 la vie de la carte par les lignes `state` de son journal : une phase va de la ligne qui l'a mise dans un état à la suivante, la
-dernière jusqu'à la fin de la carte (maintenant, ou quand elle a été archivée). Le board en donne le libellé. Rien de nouveau à écrire
+dernière jusqu'à la fin de la carte (maintenant, ou quand elle a été archivée). Amendé (carte 513) : le **total** ne court que jusqu'à
+l'entrée de la carte dans son état de fin (le premier de la dernière suite d'états de fin) ; ce qui suit (post-mortem, nettoyage) est
+compté à part (`after_s`), les phases ouvertes depuis cette entrée portant `after`. Le board en donne le libellé. Rien de nouveau à écrire
 pour l'orchestrateur : ce qu'il fait déjà (déplacer la carte) suffit.
 
-**D2. Cinq temps, qui font toujours le total**, sur la carte et sur chaque phase (amendé le 2026-11-22 : il y en avait trois, sans la file
+**D2. Cinq temps, qui font toujours le total** (arrêté à l'entrée dans la fin, hors `after_s`), sur la carte et sur chaque phase (amendé le 2026-11-22 : il y en avait trois, sans la file
 ni l'exécution des jobs). À chaque instant la carte est dans **un seul** temps, le premier qui s'applique, dans cet ordre :
 1. **attente du Directeur** (`wait`) : tant que la carte attend une décision `by = "director"` (ce que son board dit, `Boards.awaited`,
    rejoué après chaque ligne du journal), du dépôt qu'elle demande jusqu'à ce qu'elle soit prise, et tant qu'il l'a mise de côté
