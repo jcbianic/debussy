@@ -1,25 +1,28 @@
-/* The walkthrough (cards 457, 458): its header, then all its steps one under the other, each in two columns (the story on the left, the diff on the right), the story above the
-   diff under 720px of the container (not of the screen: the card's rail takes a share). Its rows are the Diff tab's (`.diff--rows`). A pill or the menu aims at a step or an anchor by its id
-   (`#etape-n`, `#etape-n-ancre-j`): the target is marked by `:target` alone, and keeps clear of what sticks above it. */
-.card-walk { display: flex; flex-direction: column; gap: 28px; container: card-walk / inline-size; }
+/* The walkthrough (cards 457, 458, 527). What sticks in it docks at `--sk-walk-top`: under the page's header (`--sk-head-bottom`) while the page scrolls, at 0 while the card's panel
+   scrolls by itself (card.css: sticky measures from its scroller, which already starts under the header and the tabs). The bar is the panel's first thing and sticks flush at its top.
+   The walkthrough (cards 457, 458): its header, then all its steps one under the other, each in two columns (the story on the left, the diff on the right), the story above the
+   diff under 720px of the container (not of the screen: the card's rail takes a share). Its rows are the Diff tab's (`.diff--rows`). A pill aims at a step, a file of the list at its first anchor, by their ids
+   (`#etape-n`, `#etape-n-ancre-j`): the target keeps clear of what sticks above it, and an anchor gone to is signalled once (`data-flash`). */
+.card-walk { --sk-walk-bar: 44px; --sk-walk-top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); display: flex; flex-direction: column; gap: 28px; container: card-walk / inline-size; }
 .card-walk__intro { display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
 .card-walk__intro h2 { margin: 0; font-size: 20px; }
 .card-walk__figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-walk__figures span + span::before { content: "·"; margin-right: 14px; color: var(--sk-ink3); }
 .card-walk__add { color: var(--sk-ok); font-weight: 600; }
 .card-walk__del { color: var(--sk-bad); font-weight: 600; }
-.card-walk__bar { position: sticky; top: var(--sk-head-bottom, var(--sk-dock-compact, 0px)); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-surface), var(--sk-surface)), var(--sk-ground); }
-.card-walk__bar > button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); cursor: pointer; }
-.card-walk__bar > button:disabled { opacity: .4; cursor: default; }
+.card-walk__bar { box-sizing: border-box; height: var(--sk-walk-bar); position: sticky; top: var(--sk-walk-top); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-surface), var(--sk-surface)), var(--sk-ground); }
+.card-walk__nav { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); cursor: pointer; }
+.card-walk__nav:disabled { opacity: .4; cursor: default; }
 .card-walk__bar .num { color: var(--sk-ink3); font-size: 12px; white-space: nowrap; }
 .card-walk__bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.card-walk__menu { position: relative; }
-.card-walk__menu > summary { padding: 4px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); font-size: 12.5px; cursor: pointer; list-style: none; }
-.card-walk__menu > ol { position: absolute; right: 0; top: calc(100% + 4px); z-index: 4; display: flex; flex-direction: column; min-width: 260px; max-height: 60dvh; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
-.card-walk__menu a { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: var(--sk-radius); color: var(--sk-ink); font-size: 13px; text-decoration: none; }
-.card-walk__menu a:hover { background: var(--sk-raised); }
-.card-walk__menu a[aria-current="step"] { font-weight: 600; background: var(--sk-raised); }
-.card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 52px); }
+.card-walk__bar-pills { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; }
+.card-walk__bar-pills a { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border: 1px solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-surface); color: var(--sk-ink2); font-size: 12px; text-decoration: none; }
+.card-walk__bar-pills a:hover { background: var(--sk-raised); }
+.card-walk__bar-pills a[data-state="validated"] { border-color: var(--sk-ok); color: var(--sk-ok); }
+.card-walk__bar-pills a[data-state="outdated"] { border-color: var(--sk-warn); color: var(--sk-warn); }
+.card-walk__bar-pills a[aria-current="step"] { background: var(--sk-raised); border-color: var(--sk-ink); color: var(--sk-ink); font-weight: 600; }
+.card-walk__bar [data-done] { color: var(--sk-ok); font-weight: 600; }
+.card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); }
 @container card-walk (min-width: 720px) {
   .card-walk__step { grid-template-columns: minmax(300px, 5fr) minmax(0, 9fr); gap: 20px; }
 }
@@ -33,17 +36,26 @@
 .card-walk__heed > svg { color: var(--sk-warn); margin-top: 2px; }
 .card-walk__heed b { display: block; margin-bottom: 2px; font-size: 12px; }
 .card-walk__seen { display: inline-flex; gap: 6px; align-items: center; align-self: flex-start; padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
-.card-walk__seen[aria-checked="true"] { color: var(--sk-ink); }
-.card-walk__pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.card-walk__pills a { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-surface); color: var(--sk-ink); font-size: 12px; text-decoration: none; }
-.card-walk__pills a:hover { background: var(--sk-raised); }
-.card-walk__pills a[data-state="outdated"] { border-color: var(--sk-warn); color: var(--sk-ink2); }
-.card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + 52px); }
-.card-walk__anchor:target { animation: card-walk-flash 1.2s ease-out; }
+.card-walk__seen[aria-pressed="true"] { color: var(--sk-ink); }
+.card-walk__actions { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.card-walk__files { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.card-walk__files a { display: flex; align-items: baseline; gap: 8px; padding: 3px 10px; border: 1px solid transparent; border-radius: var(--sk-radius); color: var(--sk-ink); font-size: 12px; text-decoration: none; }
+.card-walk__files a > .mono { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card-walk__files a > .num:first-child { color: var(--sk-ink3); }
+.card-walk__files li:hover a, .card-walk__files li[data-linked] a { background: var(--sk-raised); }
+.card-walk__files li[data-reading] a { border-color: var(--sk-accent-fill); background: var(--sk-raised); }
+.card-walk__legend { margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.card-walk__files .card-walk__legend { padding: 0 10px 3px 36px; }
+.card-walk__file .card-walk__legend { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-walk__tally { color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+.card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); }
+.card-walk__anchor[data-flash] { animation: card-walk-flash 1.2s ease-out 1; }   /* once: the console rests */
 @keyframes card-walk-flash { from { outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } to { outline: 2px solid transparent; outline-offset: 3px; } }
-@media (prefers-reduced-motion: reduce) { .card-walk__anchor:target { animation: none; outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } }
+@media (prefers-reduced-motion: reduce) { .card-walk__anchor[data-flash] { animation: none; outline: 2px solid var(--sk-accent-fill); outline-offset: 3px; } }
 .card-walk__anchor .diff { margin: 0; }
-.card-walk__file { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--sk-ink2); font-size: 12.5px; }
+.card-walk__file { position: sticky; top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); z-index: 2; display: flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 4px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: linear-gradient(var(--sk-surface), var(--sk-surface)), var(--sk-ground); color: var(--sk-ink2); font-size: 12.5px; }   /* opaque: the code never shows through; it sticks while its anchor is on screen */
+.card-walk__anchor[data-linked] > .card-walk__file { border-color: var(--sk-accent-fill); }
+.card-walk__rank { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font-size: 11px; }
 .card-walk__contexts h4 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--sk-ink2); }
 .card-walk__context + .card-walk__context { margin-top: 6px; }
 .card-walk__context > button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 6px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); color: var(--sk-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
@@ -51,3 +63,4 @@
 .card-walk__fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 10px; border: 0; border-block: 1px dashed var(--sk-line); background: var(--sk-raised); color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
 .card-walk__fold:hover { color: var(--sk-ink); }
 .card-walk__gap { padding: 2px 10px; background: var(--sk-raised); color: var(--sk-ink3); font-size: 12px; text-align: center; }
+.card-walk__basket { flex: none; }

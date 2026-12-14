@@ -3,6 +3,7 @@
     Write(kind="question", text="…")            a line of a kind the card's type declares; `to`, the line it answers
     Decide(decision="framing", option="go")     the Director's decision, one its board declares; `ask`, a demand with it
     Ask(required=["shots"])                     what the Director asks for a step ahead of the card
+    Walk(artifact=8, step=2)                    the Director validates (`on=False`: reopens) a step of a walkthrough, the core's kind `walk`
     Progress(text="Plan validé")                where the card is, the core's kind `progress`
     Branch(head="fix/x")                        the head and the base its diff is read on in a repository
     Comment(artifact=8, text="…")               a comment on an artifact the card holds; `Comments`, a send of several
@@ -41,6 +42,7 @@ from debussy.card.views import (
     Progress,
     Review,
     ReviewComment,
+    Walk,
     Write,
     Writes,
 )
@@ -54,6 +56,7 @@ from debussy.session import Attachment
 DIRECTORS: Mapping[type, str] = {  # the kinds only the Director writes, and what a session that tries is told
     Decide: "une décision est prise par le Directeur seul : une session la demande",
     Ask: "une demande d'artefacts se pose par le Directeur seul",
+    Walk: "une étape de visite se valide par le Directeur seul",
 }
 
 

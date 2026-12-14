@@ -66,6 +66,7 @@ type EntryKind = Literal[
     "staged",
     "branch",
     "follow",
+    "walk",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -80,6 +81,7 @@ LIFE: tuple[EntryKind, ...] = (
     "recap",
     "pruned",
     "follow",
+    "walk",  # the Director's reading of a walkthrough's step, not an intervention
 )  # lines of its life, not of its work: no intervention
 
 

@@ -6,7 +6,7 @@ import dataclasses
 import pytest
 
 from conftest import card_branch, git
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, Walk
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -188,3 +188,84 @@ def test_the_text_shown_is_the_file_deposited_preamble_included(walked):
     text = "Ce que dit la visite.\n\n" + tour("a.py:2")
     w.put(text)
     assert [f.text for f in w.cards.deposits.deposited(c, "walkthrough").files] == [text]
+
+
+def walked_prints(w, c):
+    return w.cards.get(c).walked
+
+
+@pytest.mark.proves("527:C4")
+def test_the_directors_validation_of_a_step_is_written_on_the_card_and_read_back_by_print(walked):
+    w, c = walked
+    [a] = w.put(tour("a.py:2", "b.py:1-2"))
+    prints = [s.print for s in a.steps]
+    assert len(set(prints)) == 2 and all(prints)
+    line = w.cards.write(c, Walk(artifact=a.id, step=2), DIRECTOR).entry
+    assert line.kind == "walk" and "étape 2" in line.text and "validée" in line.text
+    assert walked_prints(w, c) == [prints[1]]
+    assert w.cards.get(c).journal[-1].kind == "walk"
+
+
+@pytest.mark.proves("527:C4")
+def test_the_last_line_of_a_print_decides_and_an_identical_redeposit_keeps_the_validation(walked):
+    w, c = walked
+    text = tour("a.py:2", "b.py:1-2")
+    [a] = w.put(text)
+    w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)
+    w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)  # a double: no effect
+    assert walked_prints(w, c) == [a.steps[0].print]
+    [b] = w.put(text)
+    assert b.id != a.id and walked_prints(w, c) == [b.steps[0].print]
+    w.cards.write(c, Walk(artifact=b.id, step=1, on=False), DIRECTOR)
+    assert walked_prints(w, c) == []
+
+
+@pytest.mark.proves("527:C4")
+def test_a_step_whose_text_changed_is_no_longer_validated(walked):
+    w, c = walked
+    [a] = w.put(tour("a.py:2"))
+    w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)
+    [b] = w.put(tour("a.py:2", why="Autrement."))
+    assert b.steps[0].print not in walked_prints(w, c)
+
+
+def test_a_walk_is_the_directors_alone_and_a_session_is_refused(walked):
+    w, c = walked
+    [a] = w.put(tour("a.py:2"))
+    assert fails(lambda: w.cards.write(c, Walk(artifact=a.id, step=1), HANDLER)).kind == Kind.REFUSED
+    assert walked_prints(w, c) == []
+
+
+@pytest.mark.parametrize(("artifact", "step"), [(0, 1), (-1, 1), (9999, 1)])
+def test_a_walk_of_a_deposit_not_on_the_card_is_refused(walked, artifact, step):
+    w, c = walked
+    w.put(tour("a.py:2"))
+    e = fails(lambda: w.cards.write(c, Walk(artifact=artifact, step=step), DIRECTOR))
+    assert e.kind == Kind.INVALID and e.code == "WALK"
+
+
+@pytest.mark.parametrize("step", [0, 2, -1])
+def test_a_walk_of_a_step_out_of_range_is_refused(walked, step):
+    w, c = walked
+    [a] = w.put(tour("a.py:2"))
+    e = fails(lambda: w.cards.write(c, Walk(artifact=a.id, step=step), DIRECTOR))
+    assert e.kind == Kind.INVALID and e.code == "WALK"
+
+
+def test_a_walk_is_neither_an_intervention_nor_a_gate_nor_a_word_to_anyone(walked):
+    w, c = walked
+    [a] = w.put(tour("a.py:2"))
+    before, gate = w.cards.timeline(c).interventions, w.cards.get(c).gate
+    sessions = [m.body for s in w.sessions.list().sessions for m in w.sessions.get(s.id).messages]
+    w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)
+    assert w.cards.timeline(c).interventions == before and w.cards.get(c).gate == gate
+    assert [m.body for s in w.sessions.list().sessions for m in w.sessions.get(s.id).messages] == sessions
+
+
+@pytest.mark.proves("527:C6")
+def test_a_walkthrough_with_legends_and_one_written_the_old_way_are_both_deposited(walked):
+    w, _c = walked
+    [a] = w.put(tour("a.py:2 : Ce qui change ici.", "b.py:1-2"))
+    assert [x.legend for s in a.steps for x in s.anchors] == ["Ce qui change ici.", ""]
+    [b] = w.put(tour("a.py:2", "b.py:1-2"))
+    assert [x.legend for s in b.steps for x in s.anchors] == ["", ""]

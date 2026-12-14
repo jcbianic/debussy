@@ -6,7 +6,7 @@ import WalkthroughAnchor from "./WalkthroughAnchor.vue";
 const row = (n: number, kind = "ctx") => ({ kind, old: kind === "add" ? null : n, new: kind === "del" ? null : n, text: `l${n}` });
 const hunk = [row(1), row(2), row(3), row(4), row(5), row(6, "add"), row(7)];
 const anchor = {
-  path: "a.py", side: "new", line: 6, end: 6, state: "rows", rows: [hunk[5]], added: 1, removed: 0, hunk,
+  path: "a.py", side: "new", line: 6, end: 6, state: "rows", rows: [hunk[5]], added: 1, removed: 0, hunk, comments: [],
   parts: [{ gap: 9 }, { fold: [0, 2], unchanged: true }, { row: 3, edge: null }, { row: 4, edge: null }, { row: 5, edge: "only" }, { row: 6, edge: null }, { gap: 4 }],
 };
 const props = (open: number[] = []) => ({ anchor, commit: "abc1234", open });
@@ -34,4 +34,72 @@ test("458:C6 a jump is a line with its count and no button", async () => {
 test("458:C6 the anchored rows are boxed like a range of the Diff tab", async () => {
   const { findAll } = await mount(WalkthroughAnchor, props());
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-range")), [null, null, "only", null]);
+});
+
+test("527:C3 the header of an anchor shows the rank of its file in the step, and is linked when the other side is hovered", async () => {
+  const { find, emitted } = await mount(WalkthroughAnchor, { ...props(), rank: 2, linked: true });
+  assert.match(find("[data-test=walk-anchor-rank]")!.textContent!, /^2$/);
+  assert.equal(find("[data-test=walk-anchor]")!.hasAttribute("data-linked"), true);
+  find("[data-test=walk-anchor] header")!.dispatchEvent(new Event("mouseenter"));
+  find("[data-test=walk-anchor] header")!.dispatchEvent(new Event("mouseleave"));
+  assert.deepEqual(emitted.hover, [[true], [false]]);
+});
+
+// The « + » of the walkthrough (card 527, T3): the Diff tab's own, by click and shift-click, on the rows the anchor draws (rows 4 to 7 here: the lines 4, 5, 6 and 7).
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const click = async (el: Element, shiftKey = false) => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey, cancelable: true })); await tick(); };
+const plusOf = (findAll: (s: string) => Element[], i: number) => findAll("[data-test=walk-row]")[i]!.querySelector("[data-test=card-comment-add]") as HTMLElement;
+const typeIn = async (find: (s: string) => Element | null, text: string) => {
+  const field = find("[data-test=card-composer] textarea") as HTMLTextAreaElement;
+  field.value = text;
+  field.dispatchEvent(new Event("input"));
+  await tick();
+  find("[data-test=card-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await tick();
+};
+
+test("527:C5 the « + » of a row opens a field under it, and adding emits the comment on that line", async () => {
+  const { find, findAll, emitted, unmount } = await mount(WalkthroughAnchor, props());
+  assert.equal(find("[data-test=card-composer]"), null);
+  await click(plusOf(findAll, 2));
+  assert.equal(findAll("[data-test=walk-row]")[2]!.nextElementSibling?.querySelector("[data-test=card-composer]") != null, true);
+  await typeIn(find, "Pourquoi ?");
+  assert.deepEqual(emitted.comment, [[{ path: "a.py", line: 6, side: "new", text: "Pourquoi ?" }]]);
+  assert.equal(find("[data-test=card-composer]"), null, "the field closes once queued");
+  unmount();
+});
+
+test("527:C5 a shift-click on a second « + » of the same side marks the range and emits it with its end_line", async () => {
+  const { find, findAll, emitted, unmount } = await mount(WalkthroughAnchor, props());
+  await click(plusOf(findAll, 0));
+  await click(plusOf(findAll, 3), true);
+  assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-range")), ["first", "inside", "inside", "last"]);
+  await typeIn(find, "Tout ça");
+  assert.deepEqual(emitted.comment, [[{ path: "a.py", line: 4, end_line: 7, side: "new", text: "Tout ça" }]]);
+  unmount();
+});
+
+test("527:C5 a comment of the queue is drawn under its line, reworded and taken back by its place in the queue; one on another file is not", async () => {
+  const queue = [{ path: "b.py", line: 6, side: "new" as const, text: "Ailleurs" }, { path: "a.py", line: 6, side: "new" as const, text: "À envoyer" }];
+  const { find, findAll, emitted, unmount } = await mount(WalkthroughAnchor, { ...props(), queue });
+  const notes = findAll("[data-test=walk-row]")[2]!.nextElementSibling!;
+  assert.match(notes.textContent!, /À envoyer/);
+  assert.equal(findAll("[data-test=card-note-queued]").length, 1);
+  (find("[data-test=review-note-delete]") as HTMLElement).click();
+  assert.deepEqual(emitted.discard, [[1]]);
+  unmount();
+});
+
+test("527:C5 a comment already sent is drawn under its last line", async () => {
+  const comments = [{ text: "Déjà dit", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 6, side: "new", anchor: "", outdated: false }];
+  const { findAll, unmount } = await mount(WalkthroughAnchor, { anchor: { ...anchor, comments }, commit: "abc1234", open: [] });
+  assert.match(findAll("[data-test=walk-row]")[2]!.nextElementSibling!.textContent!, /Déjà dit/);
+  assert.equal(findAll("[data-test=card-note-sent]").length, 1);
+  unmount();
+});
+
+test("527:C6 the header of an anchor says its legend, and nothing without one", async () => {
+  const { find } = await mount(WalkthroughAnchor, { ...props(), anchor: { ...anchor, legend: "Ce qui change ici." } });
+  assert.match(find("[data-test=walk-anchor-legend]")!.textContent!, /Ce qui change ici\./);
+  assert.equal((await mount(WalkthroughAnchor, props())).find("[data-test=walk-anchor-legend]"), null);
 });

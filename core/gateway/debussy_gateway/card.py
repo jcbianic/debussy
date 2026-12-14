@@ -76,6 +76,9 @@ POST   /cards/{id}/review                       {path, line?, end_line?, side?, 
                                                  or none), told to its handler in one message; 422 for a file, a line or a range
                                                  not in the diff; it moves nothing
 
+POST   /cards/{id}/walk                         {artifact, step, on?}  the Director validates (on, the default) or reopens the step n (from 1) of a
+                                                 walkthrough the card holds: a line `walk` of its journal, told to no one; 422 WALK
+                                                 for a deposit that is not the card's or a step outside it
 POST   /cards/{id}/answers                      {artifact, question, option?, note?}, a list of them, or {answers, closing?}  answers to questions of a
                                                  questionnaire on it, a journal line each (all or none), told to its handler in one
                                                  message, a closing word at its end; an option, a note or both: a note alone is a free answer; it moves nothing
@@ -149,6 +152,7 @@ from debussy.card import (
     SessionHome,
     Timeline,
     WaitingCards,
+    Walk,
     Write,
     Written,
 )
@@ -418,6 +422,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/review", response_model=Reviewed)
     def review_card(id: str, body: ReviewComment | list[ReviewComment], who: Who) -> Reviewed:
         return bricks().cards.write(id, Review(comments=body) if isinstance(body, list) else body, who)
+
+    @r.post("/{id}/walk", response_model=Written)
+    def walk_card(id: str, body: Walk, who: Who) -> Written:
+        return bricks().cards.write(id, body, who)
 
     @r.get("/{id}/artifacts/{n}", response_class=FileResponse)
     def card_artifact(id: str, n: str) -> FileResponse:

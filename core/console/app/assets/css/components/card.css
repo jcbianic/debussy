@@ -263,6 +263,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
     .card-dash[data-fill] > .card-foot { position: static; margin-top: 0; }
     /* The Diff's panel scrolls by itself, already under the header: what sticks in it sticks at its top edge, not 108px down it (card 201). */
     .card-split[data-fill]:not([data-talk]) .card-panel .card-diff__head { top: 0; }
+    .card-split[data-fill]:not([data-talk]) .card-panel .card-walk { --sk-walk-top: 0px; }   /* same for the visit's bar and file heads (card 527) */
   }
   @media (min-width: 1101px) {
     .card-split[data-fill]:not([data-talk]) .card-panel .card-changes__side { top: 0; max-height: calc(100dvh - var(--sk-dock-compact) - 32px); }

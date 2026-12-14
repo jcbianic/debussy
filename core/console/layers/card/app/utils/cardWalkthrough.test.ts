@@ -17,6 +17,16 @@ test("457:C4 a range anchored rows exactly its lines, the ones of the other side
   assert.deepEqual(read(anchor("core/tri.py", 5, 5, "old")).rows.map((r) => r.text), ["    return xs"]);
 });
 
+test("527:C4 a step is validated when the card's `walked` holds its print and none of its anchors moved, and the walk counts them", () => {
+  const two = deposit([step({ print: "p1", anchors: [anchor("notes.md", 1, 2)] }), step({ print: "p2", anchors: [anchor("notes.md", 1, 2)] })]);
+  const walk = cardWalkthrough(two, diff(), ["p2", "autre"]);
+  assert.deepEqual(walk.steps.map((s) => s.validated), [false, true]);
+  assert.equal(walk.validated, 1);
+  const moved = cardWalkthrough(two, diff([{ artifact: 7, step: 2, anchor: 1 }]), ["p2"]);
+  assert.deepEqual(moved.steps.map((s) => s.validated), [false, false], "an outdated anchor is no longer validated");
+  assert.equal(cardWalkthrough(two, diff()).validated, 0);
+});
+
 test("a file or lines the diff no longer holds are no rows", () => {
   assert.equal(read(anchor("absent.py", 1)).state, "missing");
   assert.equal(read(anchor("core/tri.py", 40, 41)).state, "missing");
@@ -136,4 +146,39 @@ test("458:C6 an anchor on the old side counts on the old numbers", () => {
   const p = parts(anchor("big.py", 16, 16, "old"));
   assert.deepEqual(p[0], { gap: 9 });
   assert.equal(p.some((x) => "row" in x && x.edge === "only"), true);
+});
+
+test("527:C2 a step of three anchors on two paths has two files, their lines summed by file and by step, in order of first appearance", () => {
+  const w = walk([step({ anchors: [anchor("core/tri.py", 4, 5), anchor("notes.md", 1, 2), anchor("core/tri.py", 5, 5)] })]);
+  const s = w.steps[0]!;
+  assert.deepEqual(s.files.map((f) => [f.path, f.rank, f.added, f.removed, f.anchors]), [["core/tri.py", 1, 2, 1, [0, 2]], ["notes.md", 2, 2, 0, [1]]]);
+  assert.deepEqual([s.added, s.removed], [4, 1]);
+});
+
+test("527:C2 a step without anchors has no file", () => {
+  assert.deepEqual(walk([step()]).steps[0]!.files, []);
+});
+
+test("527:C3 j and k go to the next and the previous file of the step read, and there is no act at the bounds", () => {
+  const seen: number[] = [];
+  const file = (at: number, of: number) => cardWalkthroughActs(0, 2, () => {}, undefined, { at, of, go: (i) => seen.push(i) });
+  file(1, 3)["card.diff.next"]!(); file(1, 3)["card.diff.previous"]!();
+  assert.deepEqual(seen, [2, 0]);
+  assert.equal(file(0, 3)["card.diff.previous"], undefined);
+  assert.equal(file(2, 3)["card.diff.next"], undefined);
+  assert.equal(cardWalkthroughActs(0, 2, () => {})["card.diff.next"], undefined, "none without the region's");
+});
+
+test("527:C5 an anchor carries the comments already sent on its file's lines, none on the whole file, and none while the diff is unread", () => {
+  const line = { text: "Pourquoi ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 5, side: "new", anchor: "", outdated: false };
+  const files = CHANGES.map((f) => (f.path === "core/tri.py" ? { ...f, comments: [line, { ...line, line: 0, text: "Fichier" }] } : f));
+  const a = cardWalkthrough(deposit([step({ anchors: [anchor("core/tri.py", 5), anchor("notes.md", 1)] })]), { ...diff(), files } as CardDiff).steps[0]!.anchors;
+  assert.deepEqual(a[0]!.comments.map((c) => c.text), ["Pourquoi ?"]);
+  assert.deepEqual(a[1]!.comments, []);
+  assert.deepEqual(cardWalkthrough(deposit([step({ anchors: [anchor("core/tri.py", 5)] })]), null).steps[0]!.anchors[0]!.comments, []);
+});
+
+test("527:C6 a file carries the legends of its anchors, the empty ones left out, in order", () => {
+  const w = walk([step({ anchors: [{ ...anchor("core/tri.py", 4, 5), legend: "Le verrou saute." }, anchor("notes.md", 1, 2), { ...anchor("core/tri.py", 5, 5), legend: "" }, { ...anchor("core/tri.py", 4, 4), legend: "Et la suite." }] })]);
+  assert.deepEqual(w.steps[0]!.files.map((f) => f.legends), [["Le verrou saute.", "Et la suite."], []]);
 });

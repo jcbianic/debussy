@@ -18,3 +18,22 @@ test("458: the sticky bar has an opaque ground under the surface", () => {
   const bar = css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!;
   assert.match(bar, /background:[^;]*var\(--sk-ground\)/);
 });
+
+test("527:C1 the bar sticks at the walk's dock with no offset, which is the panel's own top where the panel scrolls, and a step or an anchor keeps clear of the bar's own height", () => {
+  assert.match(css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!, /top:\s*var\(--sk-walk-top\)\s*;/);
+  assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, /--sk-walk-top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)/);   // the page scrolls: under its header
+  const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");   // the panel scrolls (sticky measures from it): at its top edge, as the Diff's heads
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;?\s*\}/);
+  assert.doesNotMatch(css, /\.card-walk__bar > button/, "the arrows have their own class: the basket is a button too and must not be squeezed to 28 px");
+  assert.match(css, /\.card-walk__nav \{[^}]*width: 28px/);
+  assert.match(css, /--sk-walk-bar:\s*44px/);
+  for (const sel of [".card-walk__step", ".card-walk__anchor"]) assert.match(css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))![1]!, /scroll-margin-top:[^;]*var\(--sk-walk-bar\)/);
+});
+
+test("527:C3 the header of an anchor sticks under the bar, and the file read and the file hovered are lit", () => {
+  const file = css.match(/\.card-walk__file\s*\{([^}]*)\}/)![1]!;
+  assert.match(file, /position:\s*sticky/);
+  assert.match(file, /top:\s*calc\(var\(--sk-walk-top\)\s*\+\s*var\(--sk-walk-bar\)\)/);
+  assert.match(css, /\[data-reading\]/);
+  assert.match(css, /\[data-linked\]/);
+});

@@ -1006,7 +1006,8 @@ _Avoid_: Intro, abstract
 
 **Anchor** (of a walkthrough):
 What a step designates in the diff: a file, a side and lines, written ```` ```diff path:from-to ```` with no body. It points, it never
-copies; its print is the text of the lines at the deposit, which tells when it is **outdated**. French: *ancre*.
+copies; its print is the text of the lines at the deposit, which tells when it is **outdated**. It may carry a one-line legend (` : …` after
+the address). French: *ancre*.
 _Avoid_: Excerpt, snippet
 
 **Outdated** (a step or anchor):

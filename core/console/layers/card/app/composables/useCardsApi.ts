@@ -27,6 +27,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart; `pull`, the artifact of the pull request chosen (0: the default read). */
   /** Merge the pull request of the deposit `artifact`, by the Director (card 471): the answer comes when the command ended, up to two and a half minutes. */
   merge: (id: string, artifact: number) => gateway<CardMergeRun>(`${at(id)}/pulls/${artifact}/merge`, { method: "POST" }),
+  /** The Director validates (`on`) or reopens the step `step` (from 1) of the walkthrough deposit `artifact`: a line `walk` of the card's journal (ADR 0120 D7). */
+  walk: (id: string, body: Schemas["Walk"]) => gateway<Schemas["Written"]>(`${at(id)}/walk`, { method: "POST", body }),
   diff: (id: string, pull = 0) => gateway<CardDiff>(`${at(id)}/diff`, { query: { pull: pull > 0 ? pull : undefined } }),
   /** The card and the board a session belongs to (up through its owners; ledger and agents only). */
   home: (session: string) => gateway<SessionHome>("/api/cards/home", { query: { session } }),

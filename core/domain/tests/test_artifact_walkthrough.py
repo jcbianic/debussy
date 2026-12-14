@@ -78,6 +78,8 @@ def test_a_walkthrough_is_read_as_steps_in_the_order_of_the_file():
         ("## Une\n\nPourquoi.\n\n```python a.py:1-3\n```\n", 5),
         ("## Une\n\nPourquoi.\n\n> [!WARNING]\n> a\n\n> [!WARNING]\n> b\n", 8),
         ("## Une\n\nPourquoi.\n\n```python\nnon fermé\n", 5),
+        ("## Une\n\nPourquoi.\n\n```diff a.py:1 :\n```\n", 5),
+        ("## Une\n\nPourquoi.\n\n```diff a.py:1 old :\n```\n", 5),
         ("## " + "x" * 10 + "\n" + "y" * WALKTHROUGH_MAX, 0),
         ("".join(f"## E{i}\n\nPourquoi.\n\n```diff a.py:1\n```\n\n" for i in range(STEPS_MAX + 1)), 0),
     ],
@@ -223,3 +225,54 @@ def test_the_view_shows_the_preamble(artifacts):
 
     a = deposit(artifacts, TOUR, "visite.md", FULL)[0]
     assert ArtifactView.of(a, "La visite", {}, {}, []).preamble == "Un préambule, gardé."
+
+
+def test_a_step_print_is_its_content_without_its_place_and_changes_with_its_text():
+    a, b = walkthrough(FULL)[1]
+    moved = replace(a, line=a.line + 40)
+    assert a.print == moved.print and a.print != b.print
+    assert a.print != replace(a, why=a.why + " !").print
+    assert a.print != replace(a, anchors=a.anchors[:1]).print
+    assert len(a.print) == 16
+
+
+def test_a_step_print_is_pinned():
+    """The print of a validated step is kept in a card's journal: if this changes, every validation falls."""
+    assert walkthrough(FULL)[1][0].print == "25eb42c8924c2319"
+
+
+LEGENDED = "## Une\n\nPourquoi.\n\n```diff a.py:3-5 : Le verrou saute ici.\n```\n\n```diff b.py:7 old : Et là, l'ancien appel.\n```\n\n```diff c.py:1\n```\n"
+
+
+@pytest.mark.proves("527:C6")
+def test_an_anchor_carries_its_legend_and_the_view_shows_it(artifacts):
+    from debussy.artifact import ArtifactView
+
+    step = walkthrough(LEGENDED)[1][0]
+    assert [(a.path, a.side, a.line, a.end, a.legend) for a in step.anchors] == [
+        ("a.py", "new", 3, 5, "Le verrou saute ici."),
+        ("b.py", "old", 7, 7, "Et là, l'ancien appel."),
+        ("c.py", "new", 1, 1, ""),
+    ]
+    a = deposit(artifacts, TOUR, "visite.md", LEGENDED)[0]
+    v = ArtifactView.of(a, "La visite", {}, {}, [])
+    assert [x.legend for x in v.steps[0].anchors] == ["Le verrou saute ici.", "Et là, l'ancien appel.", ""]
+    d = artifacts[0].of("ticket:1")[1].deposit
+    assert held("walkthrough", "v.md", "", "", False, content(d), "", "").steps == d.steps
+
+
+@pytest.mark.proves("527:C6")
+def test_a_deposit_from_before_reads_back_identical_without_legend():
+    d = replace(Deposit("walkthrough", "v.md"), steps=walkthrough(FULL)[1])
+    before = content(d)
+    assert "legend" not in before
+    back = held("walkthrough", "v.md", "", "", False, before, "", "")
+    assert back.steps == d.steps and all(a.legend == "" for t in back.steps for a in t.anchors)
+    assert content(back) == before
+
+
+def test_a_legend_enters_the_print():
+    plain = walkthrough(STEP)[1][0]
+    legended = walkthrough(STEP.replace("a.py:1", "a.py:1 : Dit.", 1))[1][0]
+    assert plain.print != legended.print
+    assert legended.print != replace(legended, anchors=(replace(legended.anchors[0], legend="Autre."),)).print

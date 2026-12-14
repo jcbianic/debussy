@@ -843,7 +843,7 @@ test("523:C1 css: the card’s bar of the artifacts is shown in focus and out of
   assert.match(rule(".page[data-focus] .card-artifact-bar__end").join(""), /display: flex/);
   assert.doesNotMatch(cardCss.split("}").filter((r) => /\.card-artifact-bar/.test(r.split("{")[0]!)).join("}"), /sticky/);
   const walk = readFileSync(new URL("../../../../../app/assets/css/components/card-walk.css", import.meta.url), "utf8");
-  assert.match(walk, /\.card-walk__bar \{[^}]*top: var\(--sk-head-bottom/);
+  assert.match(walk, /\.card-walk__bar \{[^}]*top: var\(--sk-walk-top\)/);
 });
 
 test("459 css: in focus a note and a questionnaire keep a reading measure of 76 characters, centred; the others take the width", () => {
