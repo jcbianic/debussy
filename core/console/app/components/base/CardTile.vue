@@ -37,12 +37,9 @@ const jobText = computed(() => (job.value ? jobTimes(job.value, props.now, tongu
 const jobLabel = computed(() => (job.value ? t("shell.job.pip", { id: job.value.id, times: jobText.value }) : ""));
 const question = computed(() => (a.value.word === "asks" ? props.placed.waiting[0] ?? null : null));   // who asks and what: the first line the Director can answer
 const receipts = computed(() => (question.value ? [] : props.placed.answered.filter((r) => !receiptView(r, props.now).hidden)));
-// A page that says `steady` (TILE_STEADY: the board, card 532) does not let a drawn tile grow while it is open: a block the tile came without (its message, question, deposits, job, figures out of range) is not added, and comes with the next arrival.
+// A page that says `steady` (TILE_STEADY: the board, card 532) does not let a drawn tile grow while it is open: a block the tile came without (its message, question, deposits, job, figures out of range) is not added, and comes with the next arrival; a text that changes in place stays live, its message on one line (`[data-steady]`, base.css), so that its height does not change.
 const steady = inject(TILE_STEADY, ref(false));
 const stay = (live: () => boolean) => { const first = live(); return computed(() => live() && (!steady.value || first)); };
-const arrived = message.value;
-/** The message drawn: under `steady`, the one the tile arrived with while its card's message changes kind (a card that becomes due says something else, on a line count of its own). */
-const said = computed(() => (steady.value && arrived && message.value && message.value.kind !== arrived.kind ? arrived : message.value));
 const hasMessage = stay(() => !!message.value), hasQuestion = stay(() => !!question.value), hasDeposits = stay(() => a.value.deposited.length > 0), hasJob = stay(() => !!job.value), hasOut = stay(() => !!out.value);
 const crowded = computed(() => !!props.faces.handler || props.faces.others.length > 0 || props.faces.more.length > 0);
 const names = computed(() => props.faces.more.map((x) => x.name).join(", "));
@@ -63,7 +60,7 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       <span v-if="meta.waiting > 0" class="cardtile__meta-waiting" data-test="split-waiting">{{ t('shell.split.waiting', { n: meta.waiting }) }}</span>
     </p>
   </article>
-  <article v-else class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" data-test="board-card">
+  <article v-else class="cardtile" :data-activity="a.word" :data-provisional="placed.title_provisional || undefined" :data-late="a.late || undefined" :data-stalled="a.stalled || undefined" :data-folded="folded || undefined" :data-steady="steady || undefined" data-test="board-card">
     <div v-if="folded" class="cardtile__row">
       <NuxtLink :to="to" class="cardtile__title" :title="card.title">{{ card.title }}</NuxtLink>
       <span class="cardtile__signals" data-test="board-card-signals">
@@ -99,12 +96,12 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       </div>
       <NuxtLink :to="to" class="cardtile__title">{{ card.title }}</NuxtLink>
       <p v-if="out && hasOut" class="cardtile__out" role="img" :aria-label="out" data-out><UIcon name="i-lucide-triangle-alert" class="icon-s" />{{ out }}</p>
-      <p v-if="said && hasMessage && !hasQuestion" class="cardtile__message" :data-kind="said.kind" data-test="board-card-message">
-        {{ said.text }}
+      <p v-if="message && hasMessage && !hasQuestion" class="cardtile__message" :data-kind="message.kind" :title="steady ? `${message.text} ${message.when}`.trim() : undefined" data-test="board-card-message">
+        {{ message.text }}
         <NuxtLink v-if="a.word === 'failed' && a.handler" :to="cardHandlerTo" class="cardtile__link">{{ t('shell.tile.see', { name: a.handler_name }) }}</NuxtLink>
         <NuxtLink v-if="a.word === 'queued' && a.quota_cut_at" to="/observability/quota" class="cardtile__link" data-test="board-card-quota">{{ t('shell.tile.seeQuota') }}</NuxtLink>
         <button v-if="a.word === 'handed' && a.kept_by" type="button" class="cardtile__link" :title="t('shell.tile.handedTitle')" data-test="board-card-keeper" @click="emit('keeper', card.id, a.kept_by)">{{ t('shell.tile.handedOpen') }}</button>
-        <small v-if="said.when">{{ said.when }}</small>
+        <small v-if="message.when">{{ message.when }}</small>
       </p>
       <BaseQuestion v-if="question && hasQuestion" compact :line="question" @reply="(r) => emit('reply', card.id, r)" />
       <BaseAnswerReceipt v-for="r in receipts" :key="r.line" compact :receipt="r" :now="now" @retell="(line) => emit('retell', card.id, line)" />
