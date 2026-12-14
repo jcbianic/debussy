@@ -984,3 +984,10 @@ test("532 a click on a bar tab that « À toi » also lists measures the tab cli
     assert.deepEqual(scrolled, [40], "the tab clicked, not the entry of « À toi »");
   } finally { window.scrollBy = old; }
 });
+
+test("536 the page's `ask` slot reaches the bar: the tray draws it for each type the stage places with no shelf", async () => {
+  const d = answered();
+  const course = d.course.map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "architecture", role: "free" }] } : g));
+  const { findAll } = await mount(Dashboard, props({ detail: { ...d, course, type: { artifacts: [{ id: "architecture", label: "L'architecture", form: "file" }] } } }), { ask: (a: { type: string }) => h("i", { class: "wish", "data-type": a.type }) } as never);
+  assert.deepEqual(findAll("[data-test=card-bar-offered] .wish").map((w) => w.getAttribute("data-type")), ["architecture"]);
+});
