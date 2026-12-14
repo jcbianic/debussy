@@ -16,7 +16,8 @@
     "large"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "go",
@@ -47,7 +48,8 @@
     "large"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "plan",
@@ -109,7 +111,8 @@
     "work"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "implement",
@@ -166,7 +169,8 @@
     "quick"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "review",
@@ -195,7 +199,8 @@
     "work"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "proof",
@@ -224,7 +229,8 @@
     "work"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "validation",
@@ -260,7 +266,8 @@
     "quick"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "landing",
@@ -313,7 +320,8 @@
     "quick"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "delivered",
@@ -344,7 +352,8 @@
     "large"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "published",
@@ -374,7 +383,8 @@
     "quick"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   },
   {
    "id": "closed",
@@ -392,7 +402,8 @@
     "large"
    ],
    "steward": "",
-   "recruits": []
+   "recruits": [],
+   "produces": []
   }
  ],
  "edges": [

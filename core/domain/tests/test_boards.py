@@ -2041,7 +2041,11 @@ def test_a_steward_titles_its_own_conversation_and_not_another(world):
 def test_the_workflow_and_a_card_type_are_read_from_the_active_definition(world):
     world.define("auto", GATED)
     w = world.boards.workflow("auto")
-    assert w.board == "auto" and w.text.startswith("## Le board « Auto » (`auto`)") and "- `work` work : framing → build" in w.text
+    assert (
+        w.board == "auto"
+        and w.text.startswith("## Le board « Auto » (`auto`)")
+        and "- `work` work, handler card-handler : framing → build" in w.text
+    )
     g = world.boards.card_type("auto")
     assert (g.board, g.type) == ("auto", "work") and "## Le type de carte « work » (`work`)" in g.text and "Verdict de cadrage" in g.text
     assert world.boards.card_type("auto", "work") == g

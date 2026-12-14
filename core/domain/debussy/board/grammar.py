@@ -56,6 +56,9 @@ whose grammar is this module's:
     recruits = ["farrenc"]              # optional: the recruits expected in this state (ADR 0079, amended), drawn on the workflow: an intention,
                                         # no right, no one told when a card enters. Each is a holder or listed in `[board] recruits`, none twice,
                                         # and not this state's own stage steward; dismissing one is refused while a state names it
+    produces = ["build-plan"]           # optional: the artifact types expected in this state, drawn on the workflow and in `board show --workflow`;
+                                        # an expectation, nothing is refused at a deposit. Each is declared once by a card type whose path goes
+                                        # through the state; to declare nothing, omit the key
     project_status = "In progress"      # optional: the status the card's issue takes in the project while a card is in this state, one line;
                                         # it supposes `[board] project`, above
 
@@ -723,6 +726,7 @@ KEYS: dict[
             "demandable",
             "sort",
             "recruits",
+            "produces",
             "project_status",
         }
     ),
@@ -793,6 +797,7 @@ class _Reader:
         self.cited_as: dict[str, str] = {}  # the kind that cited each recipe first: a recipe has one use
         self.cited: set[str] = set()  # the recipes its artifact types have cited
         self.placed: dict[str, tuple[str, ...]] = {}  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended)
+        self.produced_ids: dict[str, tuple[str, ...]] = {}  # the artifact ids each state says it produces (`[[states]] produces`, card 530)
         self.statuses: dict[str, str] = {}  # the GitHub project status each state names (`[[states]] project_status`, card 444)
         self.served: set[str] = set()  # those of them that a `server` cites: the only ones with a delay to answer in
         self.optional_ids: set[str] = set()  # those of them that are optional: nothing may ask for them
@@ -876,6 +881,7 @@ class _Reader:
             targets,
             recipes,
             dict(self.placed),
+            produced=self.resolve_produced(cards),
             project=project,
             statuses=dict(self.statuses),
             guide=guide,
@@ -979,6 +985,37 @@ class _Reader:
         except DomainError as e:
             raise invalid("DEFINITION", f"{e.why} (état {state_id})") from e
         return tuple(found)
+
+    def produces(self, value: Any, at: str, state_id: str) -> tuple[str, ...]:
+        """The artifact types a state's `produces` names: a non-empty list of words the board's types declare, none twice. A refusal names
+        the state with the place."""
+        try:
+            if not isinstance(value, list) or not value:
+                raise self.bad(at, 'une liste non vide de types d\'artefact est attendue : produces = ["<artefact>", …]')
+            found = [
+                self.ref(x, f"{at}[{i}]", self.artifact_ids, "un type d'artefact d'un type de carte ([[types.artifacts]])")
+                for i, x in enumerate(value)
+            ]
+            self.unique(found, at)
+        except DomainError as e:
+            raise invalid("DEFINITION", f"{e.why} (état {state_id})") from e
+        return tuple(found)
+
+    def resolve_produced(self, cards: Cycle) -> dict[str, tuple[ArtifactType, ...]]:
+        """Each state's `produces` resolved once: the type the first card type declaring it gives, after checking that one of the types declaring it passes through the state."""
+        found: dict[str, tuple[ArtifactType, ...]] = {}
+        for i, s in enumerate(cards.states):
+            for id in self.produced_ids.get(s.id, ()):
+                declaring = [t for t in cards.types if t.artifact(id)]
+                if not any(cards.on_path(t, s.id) for t in declaring):
+                    raise self.bad(
+                        f"states[{i}].produces",
+                        f"{id} est déclaré par {', '.join(t.id for t in declaring)}, dont aucun ne passe par l'état {s.id}",
+                    )
+                a = declaring[0].artifact(id)
+                assert a is not None
+                found[s.id] = (*found.get(s.id, ()), a)
+        return found
 
     def requests_for(self, value: Any, at: str) -> str:
         """`for` of a post's board (card 58), whose requests it holds: `"instance"`, or `"steward:<id of a board>"`."""
@@ -1207,6 +1244,8 @@ class _Reader:
             self.statuses[id] = self.text(s["project_status"], f"{at}.project_status", required=True)
         if "recruits" in s:
             self.placed[id] = self.placed_recruits(s["recruits"], f"{at}.recruits", id)
+        if "produces" in s:
+            self.produced_ids[id] = self.produces(s["produces"], f"{at}.produces", id)
         return State(
             id,
             self.label(s.get("label"), id, f"{at}.label"),

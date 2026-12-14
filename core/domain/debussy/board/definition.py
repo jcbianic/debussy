@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 
+from debussy.artifact import ArtifactType
 from debussy.board import poste
 from debussy.board.model import DEFAULT_ICON, STEWARD_POST
 from debussy.cycle import Activity, Column, Cycle, Post, Targets, Watch
@@ -130,6 +131,9 @@ class Definition:
     placed: Mapping[str, tuple[str, ...]] = field(
         default_factory=dict
     )  # the recruits each state names (`[[states]] recruits`, ADR 0079 amended), by state id: an intention, no right; none: absent
+    produced: Mapping[str, tuple[ArtifactType, ...]] = field(
+        default_factory=dict
+    )  # the artifact types each state expects (`[[states]] produces`, card 530), by state id, each the first card type's that declares it: an expectation no rule of the cycle reads; none: absent
     project: str = ""  # its GitHub project, `owner/<number>` (`[board] project`, card 444): data, the core calls no one; empty: none
     statuses: Mapping[str, str] = field(
         default_factory=dict

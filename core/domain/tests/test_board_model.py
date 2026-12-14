@@ -813,7 +813,7 @@ def test_the_handler_and_the_steward_are_told_the_team_as_data_beside_the_pointe
 
 def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
     d = grammar.parse(GATED)
-    text = prompts.workflow("auto", d) + "\n" + prompts.card_type(d.cards.types[0])
+    text = prompts.workflow("auto", d, {}) + "\n" + prompts.card_type(d.cards.types[0])
     assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text  # its role says what it is
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
@@ -822,14 +822,17 @@ def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_a
         in text
     )
     assert "- `validation` validation, sur La démo, prise par le Directeur :" in text
-    assert "- `idea` Idée : framing → build → review → delivered" in text and "## Le type de carte « Idée » (`idea`)" in text
+    assert (
+        "- `idea` Idée, handler card-handler : framing → build → review → delivered" in text
+        and "## Le type de carte « Idée » (`idea`)" in text
+    )
     assert (
         "- `question` Question au Directeur, écrit par une session seule" in text
         and "- `answer` Réponse, écrit par le Directeur seul" in text
     )
     assert "- `phase` phase, écrit par le Directeur ou une session" in text
     plain = grammar.parse(minimal(TYPE))
-    assert "Tu es" not in prompts.workflow("b", plain) + prompts.card_type(plain.cards.types[0])
+    assert "Tu es" not in prompts.workflow("b", plain, {}) + prompts.card_type(plain.cards.types[0])
     assert "Pas encore de type de carte : aucune carte ne s'y pose" in prompts.brief("b", grammar.parse(minimal()))
 
 
@@ -1083,7 +1086,7 @@ def test_the_handler_is_told_which_states_are_end_states():
     d = grammar.parse(
         minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
     )
-    text = prompts.workflow("b", d)
+    text = prompts.workflow("b", d, {})
     assert (
         "- `done` done (une carte y a fini, réussie)" in text
         and "- `x` x (une carte y a fini, échouée)" in text

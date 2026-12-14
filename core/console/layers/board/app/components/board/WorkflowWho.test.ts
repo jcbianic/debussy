@@ -4,7 +4,7 @@ import { mount } from "../../../../../test/mount.ts";
 import type { BoardFlow } from "../../utils/boards.ts";
 import WorkflowWho from "./WorkflowWho.vue";
 
-const st = (id: string, more = {}) => ({ id, label: id, stage: id, start: false, end: "" as const, rank: 0, line: 1, anywhere: false, entry: [], types: [], steward: "", recruits: [], ...more });
+const st = (id: string, more = {}) => ({ id, label: id, stage: id, start: false, end: "" as const, rank: 0, line: 1, anywhere: false, entry: [], types: [], steward: "", recruits: [], produces: [], ...more });
 const verdict = { kind: "decision" as const, label: "V", hand: "director" as const, demandable: [], form: "", forms: [] };
 const flow: BoardFlow = {
   states: [st("a", { recruits: ["chopin"], entry: [verdict] }), st("b", { recruits: ["chopin"], steward: "schubert" })],

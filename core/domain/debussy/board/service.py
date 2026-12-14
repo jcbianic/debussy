@@ -1592,7 +1592,9 @@ class Boards:
         """The board's workflow in words (its states, whence each is entered, what it takes, its card types), from its active
         definition alone: what the handler of a card reads first (`debussy board show --workflow`)."""
         id, x = self._active(board)
-        return WorkflowText(board=id, text=prompts.workflow(id, x))
+        agents = {s.steward.agent for s in x.cards.states if s.steward} | {t.handler.agent for t in x.cards.types if t.handler}
+        agents |= {a for placed in x.placed.values() for a in placed}
+        return WorkflowText(board=id, text=prompts.workflow(id, x, self._agents.agent_names(agents)))
 
     def card_type(self, board: str, type: str = "") -> CardTypeText:
         """A card type of the board in words (its artifacts, decisions, journal kinds), the first when `type` is empty, from its

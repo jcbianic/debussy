@@ -5,7 +5,7 @@ import type { BoardFlow } from "./boards.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
 
-const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], ...more });
+const st = (id: string, rank: number, more = {}) => ({ id, label: id.toUpperCase(), stage: id, start: false, end: "" as const, rank, line: rank + 3, anywhere: false, entry: [], types: ["work"], steward: "", recruits: [], produces: [], ...more });
 const flow: BoardFlow = {
   states: [st("a", 0, { start: true, anywhere: true }), st("b", 1, { entry: [{ kind: "artifact" as const, label: "X", hand: "handler" as const, demandable: [], form: "", forms: [] }] }), st("c", 1, { types: [], end: "failure" }), st("d", 2)],
   edges: [

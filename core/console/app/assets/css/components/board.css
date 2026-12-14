@@ -1161,3 +1161,4 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-tile__faces > * + * { margin-left: -6px; }
 .board-tile__marks { grid-area: facts; display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; color: var(--sk-ink3); font-size: 12px; }
 .board-tile__mark { display: inline-flex; align-items: center; gap: 3px; }
+.board-flow-facts .made-note { margin: 0 0 12px; color: var(--sk-ink2); font-size: 11px; }
