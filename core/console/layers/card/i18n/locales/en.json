@@ -424,6 +424,7 @@
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
+      "noSession": "No handler",
       "again": "{label} visited {n} times",
       "label": "The card's course",
       "diffWarn": "{n} repository without a base | {n} repositories without a base",

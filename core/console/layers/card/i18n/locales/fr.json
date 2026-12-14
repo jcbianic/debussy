@@ -424,6 +424,7 @@
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
+      "noSession": "Pas de handler",
       "again": "{label} visitée {n} fois",
       "label": "Parcours de la carte",
       "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",

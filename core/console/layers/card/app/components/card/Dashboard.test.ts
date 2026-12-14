@@ -822,11 +822,13 @@ test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, �
   const bar = find("[data-test=card-bar-tabs]")!;
   const tabs = findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id);
   assert.ok(tabs.includes("card-tab-diff"), "the Diff, with the result stage's pieces");
-  assert.deepEqual(tabs.slice(-5), ["card-tab-metrics", "card-tab-contract", "card-tab-echange", "card-tab-journal", "card-tab-timeline"], "the tools close the one list");
-  for (const tab of ["diff", "metrics", "contract", "echange", "journal", "timeline"]) {
+  assert.deepEqual(tabs.slice(-4), ["card-tab-metrics", "card-tab-contract", "card-tab-journal", "card-tab-timeline"], "the tools close the one list");
+  for (const tab of ["diff", "metrics", "contract", "journal", "timeline"]) {
     (bar.querySelector(`#card-tab-${tab}`) as HTMLElement).click();
     assert.deepEqual(emitted.tab?.at(-1), [tab], tab);
   }
+  (find("[data-test=card-bar-talk]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab?.at(-1), ["echange"], "the Échange leads the bar, apart from the tabs");
   assert.equal(bar.querySelector("#card-tab-contract .card-line__meta")!.textContent!.trim(), "4");
   assert.equal(bar.querySelector("#card-tab-journal .card-line__meta")!.textContent!.trim(), "2");
   assert.equal(bar.querySelectorAll("[role=tab][tabindex='0']").length, 1, "one stop in the tab order");

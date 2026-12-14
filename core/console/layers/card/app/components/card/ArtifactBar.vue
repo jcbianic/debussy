@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The bar of the artifacts, at the head of the content in focus and out of it (523): a tab per artifact, under the stage it belongs to, a dot (and its words) on what waits for the Director's answer, `n / N` with ‹ and ›, and the tab
 // open kept in view when the tabs overflow. With a `stage` (the one chosen in the rail) the bar holds that stage's pieces and the stray ones, names no stage, and keeps « +N attendues » (the pieces expected, dotted) apart.
-// What the page alone knows arrives by slots: `tools` (the card's own views, the Diff among them, in the same tablist, after the pieces; `tools` names them, for the tab order),
+// « Échange » (526) leads it, fixed, outside the strip that scrolls, with a link to the handler's session: the talk is always one click away, the leftmost control (it is no tab). What the page alone knows arrives by slots: `tools` (the card's own views, the Diff among them, in the same tablist, after the pieces; `tools` names them, for the tab order),
 // `end` (« Revue N », « Déplier », in focus only). ← and → move the focus along the tabs, a button's own Enter or click opens.
-import type { CardDetail } from "../../utils/cards";
+import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands">>; tab: string; stage?: string; tools?: readonly string[] }>(), { tools: () => [], stage: undefined });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler">>; tab: string; stage?: string; tools?: readonly string[] }>(), { tools: () => [], stage: undefined });
 const emit = defineEmits<{ tab: [tab: string] }>();
 const { t } = useI18n();
 const bar = computed(() => cardArtifactBar(props.detail, props.tab, props.stage));
@@ -28,6 +28,11 @@ watch(() => props.tab, show, { flush: "post" });
 
 <template>
   <nav class="card-artifact-bar" :aria-label="stage === undefined ? t('card.bar.label') : t('card.bar.stageTabs', { stage: named })" data-test="card-artifact-bar">
+    <div class="card-artifact-bar__lead">
+      <UButton :label="t('card.tabs.talk')" :title="t('card.tabs.talkTitle')" icon="i-lucide-messages-square" size="xs" color="neutral" :variant="tab === CARD_TALK_TAB ? 'solid' : 'outline'" :aria-pressed="tab === CARD_TALK_TAB" data-test="card-bar-talk" @click="emit('tab', CARD_TALK_TAB)" />
+      <SessionLink v-if="detail.handler" :session="detail.handler" class="card-artifact-bar__session" data-test="card-course-session" />
+      <small v-else class="card-artifact-bar__session" data-test="card-course-no-session">{{ t("card.course.noSession") }}</small>
+    </div>
     <div ref="tabs" class="card-artifact-bar__tabs" role="tablist" data-test="card-bar-tabs" @keydown="onKey">
       <template v-for="g in bar.groups" :key="g.key">
         <span v-if="g.stage && stage === undefined" class="card-artifact-bar__stage" role="presentation" data-test="card-bar-stage">{{ g.stage }}</span>

@@ -2522,7 +2522,7 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await hydrated();
   // C5: the bar is drawn in focus, one tab per artifact, the open one selected; the position follows ‹ › and the tabs, and the screen stays in focus.
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-metrics", "card-tab-echange", "card-tab-journal", "card-tab-timeline"], "the pieces, then the card's own views");
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, then the card's own views");
   assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
   assert.equal(await pos(), "1/2");
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
@@ -3085,7 +3085,7 @@ test("a card whose handler ran opens on its talk until it is read, when no verdi
   await page.locator(".card-split[data-talk]").waitFor();   // the Échange is open: no line of the frieze is
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-unread-talk.png") });   // for a demo, not a check
   await page.goto(`${BASE}/boards/livraison/cards/${id}`);   // read since: it still opens on the talk, never on the journal (card 459, cardOpening)
-  await page.locator("[data-test=card-tab-echange][aria-selected=true]").waitFor({ state: "attached" });
+  await page.locator("[data-test=card-bar-talk][aria-pressed=true]").waitFor({ state: "attached" });
 });
 
 test("on its board, a card says what it is doing: its last progress, then the Director's turn, decided from its page", EACH, async () => {
@@ -8999,7 +8999,7 @@ test("a validation with no before / after (the demo is optional) opens the card 
   assert.equal((await (await gateway(`/cards/${id}`)).json()).awaited.length, 1, "the Validation is awaited with nothing deposited");
   await page.goto(`${BASE}/cards/${id}`);
   await hydrated();
-  await page.locator("[data-test=card-tab-echange][aria-selected=true]").waitFor({ state: "attached" });   // « À toi » lists the journal's text as the proof, but the page opens on the talk (cardOpening)
+  await page.locator("[data-test=card-bar-talk][aria-pressed=true]").waitFor({ state: "attached" });   // « À toi » lists the journal's text as the proof, but the page opens on the talk (cardOpening)
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-284-validation-journal.png") });   // for a demo, not a check
   assert.match(await page.locator("[data-test=card-foryou-item]").first().innerText(), /Validation/);
 });
