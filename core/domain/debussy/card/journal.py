@@ -986,7 +986,7 @@ def _rank(data: Mapping[str, str]) -> int:
     """The rank of a comment's excerpt (card 524): `nth` as written, 1 when absent or unreadable (a line read never raises)."""
     try:
         return max(int(data.get("nth", 1)), 1)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 1
 
 
