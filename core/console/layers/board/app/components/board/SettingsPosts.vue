@@ -21,7 +21,7 @@ const holders = computed(() => boardPostHolders(props.board, props.recruits));
     </ul>
     <ul class="board-posts__grid">
       <li v-for="h in holders" :key="h.recruit.agent" class="board-post-holder" data-test="board-post-holder">
-        <BasePersonaFace :persona="{ id: h.recruit.agent, name: h.recruit.agent_name, has_face: h.recruit.has_face }" size="sm" />
+        <BasePersonaFace :persona="{ id: h.recruit.agent, name: h.recruit.agent_name, has_face: h.recruit.has_face }" size="s" />
         <div class="board-post-holder__who">
           <NuxtLink :to="agentPath(h.recruit.agent)" class="board-link">{{ h.recruit.agent_name }}</NuxtLink>
           <BaseRole :title="h.recruit.title" :description="h.recruit.description" />
