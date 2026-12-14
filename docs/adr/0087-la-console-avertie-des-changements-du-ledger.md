@@ -53,3 +53,33 @@ console le rouvre au bout de 5 s ou à la page suivante.
 **D6. Une passe qui n'a rien à faire n'écrit rien.** Sinon le repère bougerait à chaque passe et réveillerait toutes les consoles
 ouvertes, toutes les 2 s, au repos : c'était le cas du curseur de l'Agent (`assignment_ended`), réécrit tel quel à chaque passe. Une
 écriture qui ne change rien ne s'écrit pas ; `test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays` le tient.
+
+## Amendement (2026-12-14, la passe au repos)
+
+D6 est la prémisse d'une décision de plus ; le reste tient.
+
+**D7. Une étape de la passe dont les décisions ne lisent que le ledger ne se refait que lorsque son repère a bougé.** Au repos, la
+passe n'écrit rien (D6) : ce qu'une étape lirait du ledger est ce qu'elle a lu au tour d'avant, et elle déciderait de même, c'est-à-dire
+rien. La passe des cartes (`Pass.run`) relisait pourtant à chaque passe toutes les cartes vivantes de tous les boards, leur file et
+l'activité de chaque carte au repos : 70 ms de CPU toutes les 2 s sur une instance de 600 cartes, 420 ms sur une de 3 000, pour rien.
+Elle garde maintenant le repère (`Ledger.mark`, lu avant ses lectures) de son dernier tour qu'aucun refus n'a touché (`Settled`,
+`kernel/sqlite.py`) ; tant que le repère n'a pas bougé, elle ne lit que lui. Un commit qui tombe pendant un tour fait bouger le repère
+au-delà de celui qu'elle garde : le tour suivant relit. Un tour qui a agi (un handler lancé, un message dit) a écrit : il est suivi d'un
+tour de plus, qui ne trouve rien et se règle.
+
+*Un refus défait le réglage.* Ce que le ledger ne dit pas peut refuser un acte : la pause de Debussy (le fichier `runtime/PAUSE`), le
+fichier d'un agent qui ne se lit pas. Un lancement ou un message refusé (une `DomainError`, un réveil qui répond non) laisse le tour
+non réglé, et la passe suivante réessaie, comme avant ; un tour qui lève aussi. Un message que personne ne peut recevoir (pas de
+handler) n'est pas un refus : c'est l'état du ledger, qui ne change que par une écriture.
+
+*N'y entre qu'une étape dont chaque entrée est dans le ledger ou refuse.* L'inventaire en est fait pour la passe des cartes : la
+définition d'un board est lue dans sa ligne du ledger, où son fichier n'arrive que par `boards.sync`, une écriture, juste avant ; les
+capacités, les pauses d'un board, les sessions (dont Session écrit la fin d'un run avant), les assignations, les preuves de ce qui a été
+dit, les jobs de la file sont au ledger ; l'horloge ne nourrit que le retard d'une carte (`late`), jamais le mot qu'elle décide. Ce qui
+lit l'horloge, un fichier ou un processus reste hors du saut et tourne à chaque passe : le balayage des serveurs du Chantier
+(`Cards.sweep`), la passe de Board (routines, délais d'un steward), `boards.sync` (les fichiers), la passe de Session (les processus),
+celle de la file (la charge de la machine). Une entrée nouvelle d'une étape réglée, qui ne serait ni au ledger ni un refus, attendrait la
+prochaine écriture : la revue le tient. `test_the_card_pass_at_rest_reads_the_ledger_s_mark_alone_for_one_board_as_for_ten` et
+`test_the_card_pass_acts_on_the_next_pass_after_a_commit_by_another_connection` tiennent le saut ; un lancement, un message au handler
+et un réveil refusés sans rien écrire (`test_card_pass_at_rest.py`) tiennent le refus. La pause, elle, inscrit son refus au ledger, ce
+qui fait bouger le repère : ses propres tests ne tiennent pas la règle.

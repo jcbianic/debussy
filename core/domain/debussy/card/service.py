@@ -364,6 +364,7 @@ class Cards:
             clock=clock,
             media=media,
             worksite=self._worksite,
+            mark=ledger.mark,
         )
         self._reading = rd.Reading(  # what a board and a card are read with, under the verbs that read them (card 469)
             self._store,

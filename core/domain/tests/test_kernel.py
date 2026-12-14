@@ -21,7 +21,7 @@ from debussy.kernel.media import Media, read_text
 from debussy.kernel.period import BUCKET_S, PERIODS, SPAN_S, STEP, checked_period, slot
 from debussy.kernel.process import PROC, _state_in, runs
 from debussy.kernel.settings import Settings, checkout
-from debussy.kernel.sqlite import PAIRS, Ledger, _statements, pairs
+from debussy.kernel.sqlite import PAIRS, Ledger, Settled, _statements, pairs
 from debussy.kernel.text import TITLE_MAX, duration, opening_title
 
 
@@ -267,6 +267,25 @@ def test_the_mark_moves_when_a_commit_reaches_the_file_from_this_connection_or_a
     with pytest.raises(sqlite3.IntegrityError), there.transaction():
         there.add(None)
     assert here.mark() == theirs, "a rolled-back transaction leaves it where it was"
+
+
+def test_a_step_settled_runs_again_only_once_the_mark_moved_or_after_a_refusal():
+    at = ["1.0"]
+    step = Settled(lambda: at[0])
+    assert step.due() == "1.0", "a step never run is due"
+    step.ran("1.0")
+    assert step.due() is None, "nothing was written since it ran whole"
+    at[0] = "1.1"
+    first = step.due()
+    assert first == "1.1"
+    at[0] = "1.2"  # a commit lands while it runs: read before its reads, the mark it settles at is behind
+    step.ran(first)
+    assert step.due() == "1.2"
+    step.refused()  # an act refused by what the ledger does not say (the pause)
+    step.ran("1.2")
+    assert step.due() == "1.2", "a refused run is not settled: the next pass runs it again"
+    step.ran("1.2")
+    assert step.due() is None, "the next run, refused nothing, settles"
 
 
 def test_a_transaction_keeps_all_or_nothing():

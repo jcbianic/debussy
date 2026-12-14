@@ -1,6 +1,7 @@
 """The engine's pass, in the brick Card: what a pass reads of the ledger and the board's rules to decide who works, who waits and what
 is due: the board's line (`Pass.line`: its capacity held against its cards; `turns`, `lines`, pure), a card's handler started (`start`) and how it is addressed (`handler`,
-`address`, `repositories_brief`). `Cards` owns the verbs and the order of the pass (`Cards.sweep`) and asks this for each step. Not exported by the brick: `Cards` alone uses it."""
+`address`, `repositories_brief`). `Cards` owns the verbs and the order of the pass (`Cards.sweep`) and asks this for each step. Not exported by the brick: `Cards` alone uses it.
+Its decisions read the ledger alone, but for refusals (the pause): `run` runs again only once the ledger's mark moved (`Settled`, ADR 0087 D7)."""
 
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
+from debussy.kernel.sqlite import Settled
 from debussy.session import Attachment, Told
 from debussy.worksite import Worksites
 
@@ -46,8 +48,9 @@ class Pass:
         clock: Callable[[], str],
         media: Path,
         worksite: Worksites,
+        mark: Callable[[], str],
     ):
-        """`wake`: whom a card
+        """`mark`: where the ledger stands (`Ledger.mark`), what `run` reads to run again only once it moved; `wake`: whom a card
         entering a state of a board is told to, if anyone (the composition root's); `gaps`: the figures of live cards read against their board's targets (`Cards`', who computes them);
         `mothers`: the live parent cards of a board, each with the gates open now that read its sub-cards (`Cards`', who reads the families)."""
         self._store, self._lock, self._agents, self._boards = store, lock, agents, boards
@@ -56,6 +59,7 @@ class Pass:
         self._clock = clock
         self._media = Media(media)  # where the files of a card's brief are (ADR 0080)
         self._worksite = worksite  # where each card works, its folder and its work folders (ADR 0075, 0083)
+        self._settled = Settled(mark)  # every decision of `run` reads the ledger alone, its refusals aside (ADR 0087, D7)
 
     def start(self, c: CardEntry, rules: Rules, caller: Caller) -> bool:
         """The card's handler started on its brief, in its card's folder (`workplace`); whether it was (a refusal, the pause, is not)."""
@@ -70,6 +74,7 @@ class Pass:
                 tell = self.address(c, o, cwd, "", told, self.mother(c), self.provisional(c), runner)
             self._agents.tell(tell, caller)
         except DomainError:
+            self._settled.refused()  # refused by what the ledger does not say (the pause, an agent's file): the pass tries again
             return False
         return True
 
@@ -247,8 +252,12 @@ class Pass:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `wakes`,
-        `reunions`, `owings`, and the subscriptions); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
-        over: its cards wait for it. Idempotent."""
+        `reunions`, `owings`, and the subscriptions); the stewards are told by Board's pass, after this one (card 410). A board gone or
+        unreadable is passed over: its cards wait for it. Idempotent: while nothing was written since a run that nothing refused, it
+        would decide the same and does nothing (ADR 0087, D7)."""
+        at = self._settled.due()
+        if at is None:
+            return Released(started=[])
         started: builtins.list[int] = []
         with self._lock:
             boards = self._store.boards()
@@ -265,6 +274,7 @@ class Pass:
             busy = {*turns.active, *turns.waiting}
             self.owings(board, cycles, [c for id, c in cards.items() if id not in busy], engine("sweep"))
         self.follows(None, engine("sweep"))  # once, off any board: the followed card may have none (card 531)
+        self._settled.ran(at)
         return Released(started=started)
 
     def announce(self, board: str, caller: Caller) -> None:
@@ -293,8 +303,12 @@ class Pass:
                 self._store.set_told(s.card.id, s.proof.kind, s.proof.key)
 
     def _told(self, s: Summons, caller: Caller) -> bool:
-        """Whether the summons was told: by its `wake` when it has one, else to the card's handler."""
-        return s.wake(s.text, caller) if s.wake is not None else bool(self.tell_handler(s.card, s.text, caller)[0])
+        """Whether the summons was told: by its `wake` when it has one (False: refused, the pause), else to the card's handler."""
+        if s.wake is None:
+            return bool(self.tell_handler(s.card, s.text, caller)[0])
+        if not (told := s.wake(s.text, caller)):
+            self._settled.refused()
+        return told
 
     def wakes(self, board: str, caller: Caller) -> None:
         """Each card that entered a state that wakes someone is told to them once per entry, in the order they entered. A message,
@@ -381,6 +395,7 @@ class Pass:
         try:
             told = self._agents.tell(AssignmentTell(name=handler.key, text=text), caller)
         except DomainError as err:
+            self._settled.refused()  # the pause, an agent's file that does not read: the pass tells it again
             return "", err.why
         return told.outcome, told.why
 
