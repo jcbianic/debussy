@@ -291,12 +291,12 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__row[data-kind="del"] [data-changed] { border-radius: 2px; background: color-mix(in oklab, var(--sk-bad) 30%, transparent); }
 
 .source__row[data-pending][data-words]:not([data-focus]) { background: none; }
-::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-warn) 70%, transparent); text-underline-offset: .28em; }
-::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-ok) 70%, transparent); text-underline-offset: .28em; }
-::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-bad) 70%, transparent); text-underline-offset: .28em; }
-::highlight(card-strike) { background-color: color-mix(in oklab, var(--sk-strike) 24%, transparent); text-decoration: line-through; text-decoration-color: var(--sk-strike); }
-::highlight(card-excerpt-draft) { background-color: color-mix(in oklab, var(--sk-info) 24%, transparent); }
-::highlight(card-excerpt-sent) { text-decoration: underline dotted 2px var(--sk-warn); text-underline-offset: .3em; }
+.source ::highlight(card-excerpt-comment) { background-color: color-mix(in oklab, var(--sk-warn) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-warn) 70%, transparent); text-underline-offset: .28em; }
+.source ::highlight(card-excerpt-conform) { background-color: color-mix(in oklab, var(--sk-ok) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-ok) 70%, transparent); text-underline-offset: .28em; }
+.source ::highlight(card-excerpt-adjust) { background-color: color-mix(in oklab, var(--sk-bad) 32%, transparent); text-decoration: underline 2px color-mix(in oklab, var(--sk-bad) 70%, transparent); text-underline-offset: .28em; }
+.source ::highlight(card-strike) { background-color: color-mix(in oklab, var(--sk-strike) 24%, transparent); text-decoration: line-through; text-decoration-color: var(--sk-strike); }
+.source ::highlight(card-excerpt-draft) { background-color: color-mix(in oklab, var(--sk-info) 24%, transparent); }
+.source ::highlight(card-excerpt-sent) { text-decoration: underline dotted 2px var(--sk-warn); text-underline-offset: .3em; }
 
 .source__table--lines .source__row[data-strike] { background: color-mix(in oklab, var(--sk-strike) 9%, transparent); }
 .source__row[data-strike]:not([data-words]) .source__cell > :is(code, .md) { text-decoration: line-through; text-decoration-color: var(--sk-strike); }
