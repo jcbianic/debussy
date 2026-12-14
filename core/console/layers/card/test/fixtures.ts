@@ -189,8 +189,8 @@ export const SHELVES = [FRAMING, QUESTIONS, DEMO, PR];
 export const WALKTHROUGH: CardShelf = {
   type: "walkthrough", label: "La visite", form: "file", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(21, "walkthrough", "visite.md", { preamble: "Le **tri** devient stable, et les notes le disent.", commit: "abc1234def", steps: [
-    { title: "Le tri devient stable", print: "p1", line: 3, why: "Le tri **garde** l'ordre.", attention: "Un `sorted` copie la liste.", anchors: [{ path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [{ lang: "python", path: "core/tri.py", line: 1, end: 2, body: "def f():\n    pass" }] },
-    { title: "Les notes", print: "p2", line: 12, why: "On le dit.", attention: "", anchors: [{ path: "notes.md", side: "new", line: 1, end: 2 }, { path: "core/tri.py", side: "new", line: 4, end: 5 }], contexts: [] },
+    { title: "Le tri devient stable", print: "p1", line: 3, why: "Le tri **garde** l'ordre.", attention: "Un `sorted` copie la liste.", anchors: [{ path: "core/tri.py", side: "new", line: 4, end: 5, legend: "" }], contexts: [{ lang: "python", path: "core/tri.py", line: 1, end: 2, body: "def f():\n    pass" }] },
+    { title: "Les notes", print: "p2", line: 12, why: "On le dit.", attention: "", anchors: [{ path: "notes.md", side: "new", line: 1, end: 2, legend: "" }, { path: "core/tri.py", side: "new", line: 4, end: 5, legend: "" }], contexts: [] },
   ] })] }],
 };
 /** The diff of the card with the second anchor of the second step moved since the deposit. */

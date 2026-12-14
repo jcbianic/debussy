@@ -41,6 +41,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
             <span class="num">{{ f.rank }}</span><span class="mono">{{ f.path }}</span>
             <span v-if="f.anchors.some((j) => step.anchors[j]!.state === 'rows')" class="num"><b class="card-walk__add">+{{ f.added }}</b> <b class="card-walk__del">−{{ f.removed }}</b></span>
           </NuxtLink>
+          <p v-for="(l, n) in f.legends" :key="n" class="card-walk__legend" data-test="walk-legend">{{ l }}</p>
         </li>
       </ol>
       <div class="card-walk__actions" data-test="walk-actions">

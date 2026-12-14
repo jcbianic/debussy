@@ -108,3 +108,13 @@ test("527:C4 a validated step says so in its header", async () => {
   const { find } = await mount(WalkthroughStep, { ...props(0), step: { ...props(0).step, validated: true } });
   assert.match(find("[data-test=walk-validated]")!.textContent!, /Validée/);
 });
+
+test("527:C6 the legend of an anchor is drawn under its file in the list, and nothing without one", async () => {
+  const base = steps()[0]!;
+  const legended = { ...base, files: base.files.map((f, k) => ({ ...f, legends: k === 0 ? ["Le verrou saute ici."] : [] })) };
+  const { findAll } = await mount(WalkthroughStep, { ...props(0), step: legended });
+  const files = findAll("[data-test=walk-file]");
+  assert.match(files[0]!.querySelector("[data-test=walk-legend]")!.textContent!, /Le verrou saute ici\./);
+  assert.equal(files.slice(1).some((f) => f.querySelector("[data-test=walk-legend]")), false);
+  assert.equal((await mount(WalkthroughStep, props(0))).findAll("[data-test=walk-legend]").length, 0);
+});

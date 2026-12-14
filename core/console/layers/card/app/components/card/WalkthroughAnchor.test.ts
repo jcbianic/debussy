@@ -97,3 +97,9 @@ test("527:C5 a comment already sent is drawn under its last line", async () => {
   assert.equal(findAll("[data-test=card-note-sent]").length, 1);
   unmount();
 });
+
+test("527:C6 the header of an anchor says its legend, and nothing without one", async () => {
+  const { find } = await mount(WalkthroughAnchor, { ...props(), anchor: { ...anchor, legend: "Ce qui change ici." } });
+  assert.match(find("[data-test=walk-anchor-legend]")!.textContent!, /Ce qui change ici\./);
+  assert.equal((await mount(WalkthroughAnchor, props())).find("[data-test=walk-anchor-legend]"), null);
+});

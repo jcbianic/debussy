@@ -68,6 +68,7 @@ watch(() => props.anchor.path, close);
       <span v-if="rank" class="card-walk__rank num" data-test="walk-anchor-rank">{{ rank }}</span>
       <UIcon name="i-lucide-file-code" aria-hidden="true" />
       <b class="mono" data-test="walk-anchor-path">{{ anchor.path }}</b><span class="num mono" data-test="walk-anchor-lines">:{{ span }}</span>
+      <span v-if="anchor.legend" class="card-walk__legend" data-test="walk-anchor-legend">{{ anchor.legend }}</span>
     </header>
     <div v-if="anchor.state === 'rows'" class="diff diff--rows mono" data-test="walk-anchor-rows">
       <template v-for="(p, i) in anchor.parts" :key="i">

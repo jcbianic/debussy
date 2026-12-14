@@ -10,8 +10,8 @@ type Anchor = CardArtifact["steps"][number]["anchors"][number];
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[]; comments: CardDiffComment[] };
 /** What an anchor draws of its hunk, in order (by index in `hunk`): a row (`edge`: its place in the anchored block, `null` outside), a band of rows folded (`fold`, both included; `unchanged`: only context rows), or a jump of `gap` lines to the hunk before or after. */
 export type CardWalkPart = { row: number; edge: CardRangeEdge | null } | { fold: [from: number, to: number]; unchanged: boolean } | { gap: number };
-/** A file of a step: the anchors (their places in the step, from 0) that name its path, its `rank` among the step's files (from 1, in order of first appearance) and the lines they designate. */
-export type CardWalkFile = { path: string; rank: number; added: number; removed: number; anchors: number[] };
+/** A file of a step: the anchors (their places in the step, from 0) that name its path, its `rank` among the step's files (from 1, in order of first appearance) and the lines they designate, and the non-empty `legends` of those anchors (ADR 0120, card 527). */
+export type CardWalkFile = { path: string; rank: number; added: number; removed: number; anchors: number[]; legends: string[] };
 export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; files: CardWalkFile[]; added: number; removed: number; outdated: boolean; validated: boolean };
 /** A walkthrough as the page draws it: its header (the preamble, the short commit, the files and the lines its anchors designate, not the whole diff's) and its steps. */
 export type CardWalk = { preamble: string; commit: string; files: number; added: number; removed: number; validated: number; steps: CardWalkStep[] };
@@ -78,8 +78,9 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
     const outdated = anchors.some((a) => a.state === "outdated");
     const files: CardWalkFile[] = [];
     anchors.forEach((a, j) => {
-      const f = files.find((x) => x.path === a.path) ?? files[files.push({ path: a.path, rank: files.length + 1, added: 0, removed: 0, anchors: [] }) - 1]!;
+      const f = files.find((x) => x.path === a.path) ?? files[files.push({ path: a.path, rank: files.length + 1, added: 0, removed: 0, anchors: [], legends: [] }) - 1]!;
       f.added += a.added; f.removed += a.removed; f.anchors.push(j);
+      if (a.legend) f.legends.push(a.legend);
     });
     return { ...s, anchors, files, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0), outdated, validated: !outdated && walked.includes(s.print) };
   });

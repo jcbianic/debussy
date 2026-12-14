@@ -177,3 +177,8 @@ test("527:C5 an anchor carries the comments already sent on its file's lines, no
   assert.deepEqual(a[1]!.comments, []);
   assert.deepEqual(cardWalkthrough(deposit([step({ anchors: [anchor("core/tri.py", 5)] })]), null).steps[0]!.anchors[0]!.comments, []);
 });
+
+test("527:C6 a file carries the legends of its anchors, the empty ones left out, in order", () => {
+  const w = walk([step({ anchors: [{ ...anchor("core/tri.py", 4, 5), legend: "Le verrou saute." }, anchor("notes.md", 1, 2), { ...anchor("core/tri.py", 5, 5), legend: "" }, { ...anchor("core/tri.py", 4, 4), legend: "Et la suite." }] })]);
+  assert.deepEqual(w.steps[0]!.files.map((f) => f.legends), [["Le verrou saute.", "Et la suite."], []]);
+});

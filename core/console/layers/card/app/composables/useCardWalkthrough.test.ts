@@ -164,7 +164,7 @@ test("527:C4 a validation moves the card's journal and not the diff: the diff is
 const twoFiles = () => {
   const v = WALKTHROUGH.versions[0]!;
   const d = v.deposits[0]!;
-  const steps = [{ ...d.steps![0]!, anchors: [{ path: "notes.md", side: "new", line: 1, end: 2 }, { path: "core/tri.py", side: "new", line: 4, end: 5 }] }, ...d.steps!.slice(1)];
+  const steps = [{ ...d.steps![0]!, anchors: [{ path: "notes.md", side: "new", line: 1, end: 2, legend: "" }, { path: "core/tri.py", side: "new", line: 4, end: 5, legend: "" }] }, ...d.steps!.slice(1)];
   gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [{ ...WALKTHROUGH, versions: [{ ...v, deposits: [{ ...d, steps }] }] }] }] }));
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
 };

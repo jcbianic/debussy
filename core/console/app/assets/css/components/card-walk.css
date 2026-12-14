@@ -42,6 +42,9 @@
 .card-walk__files a > .num:first-child { color: var(--sk-ink3); }
 .card-walk__files li:hover a, .card-walk__files li[data-linked] a { background: var(--sk-raised); }
 .card-walk__files li[data-reading] a { border-color: var(--sk-accent-fill); background: var(--sk-raised); }
+.card-walk__legend { margin: 0; color: var(--sk-ink2); font-size: 12px; }
+.card-walk__files .card-walk__legend { padding: 0 10px 3px 36px; }
+.card-walk__file .card-walk__legend { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-walk__tally { color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .card-walk__anchor { min-width: 0; scroll-margin-top: calc(var(--sk-head-bottom, var(--sk-dock-compact, 0px)) + var(--sk-walk-bar)); }
 .card-walk__anchor[data-flash] { animation: card-walk-flash 1.2s ease-out 1; }   /* once: the console rests */
