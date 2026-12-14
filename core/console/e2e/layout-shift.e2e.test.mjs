@@ -1,0 +1,132 @@
+// End to end, the guard of card 532: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an
+// artifact; the Home is read, never guarded) at 1200 and at 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input
+// (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails, unless PENDING owes it to the ticket that fixes it: the list only shrinks, and the last ticket removes it.
+// Every measure is reported (`t.diagnostic`): its score, its main movers, and the time a click takes to reach the board. Run alone: `node --test e2e/layout-shift.e2e.test.mjs` (through `debussy run`).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { onKilled } from "./env.mjs";
+import { throwaway } from "./instance.mjs";
+import { watch, read, shiftScore, shiftSources, shiftTable } from "./shift.mjs";
+
+const THRESHOLD = 0.02;
+const WINDOW = 3000;   // ms after the arrival on the screen
+/** What is measured and not guarded yet: `screen@width/mode` → the ticket of card 532 that fixes it. It only shrinks; empty, it is deleted. */
+const PENDING = {};
+
+const BOARD = "shiftb";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
+const TOML = `[board]
+name = "Les décalages"
+${["a", "b", "c", "d", "e"].map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n`).join("")}[[types]]
+id = "work"
+[[types.artifacts]]
+id = "plan"
+label = "Plan"
+form = "file"
+[[routines]]
+id = "hygiene"
+label = "Hygiène"
+every = "30m"
+title = "Hygiène"
+brief = "Passer en revue."
+`;
+const PLAN = "# Le plan\n\n" + Array.from({ length: 6 }, (_, i) => `Le paragraphe ${i + 1} du plan court sur la ligne. `.repeat(6)).join("\n\n") + "\n";
+
+let instance, browser, withPlan, withoutPlan;
+const stopAll = async () => { await browser?.close(); await instance?.stop(); };
+onKilled(stopAll);
+
+async function until(what, ask) {
+  for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
+  throw new Error(`${what} never answered: ${ask().stderr}`);
+}
+const create = async (title) => JSON.parse((await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", title, "--type", "work", "--json"))).stdout).id;
+
+before(async () => {
+  instance = await throwaway({ core: process.env.E2E_CORE || undefined });
+  mkdirSync(join(instance.instance, "boards"), { recursive: true });
+  writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
+  assert.equal(instance.adopt("board", BOARD).status, 0, "the board is not adopted");
+  await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
+  withoutPlan = await create("Une carte sans plan");
+  withPlan = await create("Une carte avec un plan");
+  await create("Une troisième carte");
+  const dir = join(instance.instance, "..", "depot");
+  mkdirSync(dir, { recursive: true });
+  const plan = join(dir, "plan.md");
+  writeFileSync(plan, PLAN);
+  assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
+  browser = await chromium.launch();
+}, { timeout: 900_000 });
+after(stopAll);
+
+const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+const settle = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** The screens: where they are, what says they are drawn, and (for the console's own clicks) where they come from and what is clicked there. */
+const SCREENS = {
+  home: { path: () => "/", ready: "[data-test=page-rail], main", from: { screen: "board", click: () => `a[href="/"]` } },
+  board: { path: () => `/boards/${BOARD}`, ready: "[data-test=board-new-card], [data-test=board-card]", from: { screen: "home", click: () => `a[href="/boards/${BOARD}"]` } },
+  "card-echange": { path: () => `/cards/${withoutPlan}`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `a.cardtile__title:has-text("Une carte sans plan")` } },
+  "card-artifact": { path: () => `/cards/${withPlan}?vue=plan`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `.cardtile:has-text("Une carte avec un plan") a.cardtile__deposit` } },
+};
+
+/** One measure: `{ score, sources, entries, reached }` for `screen` at `width`, `direct` (a first page of the console, then the address) or `nav` (a click in the page the screen comes from). */
+async function measure(screen, width, mode) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  try {
+    await instance.signIn(context);
+    await watch(context);
+    const page = await context.newPage();
+    const s = SCREENS[screen];
+    let from = 0, reached = null;
+    if (mode === "direct") {
+      await page.goto(`${instance.url}/`);   // the Director comes through the door first
+      await hydrated(page);
+      await page.goto(`${instance.url}${s.path()}`);
+    } else {
+      await page.goto(`${instance.url}${SCREENS[s.from.screen].path()}`);
+      await hydrated(page);
+      await page.locator(SCREENS[s.from.screen].ready).first().waitFor();
+      await settle(1500);   // what the page before shifts is its own measure
+      // An untrusted click (`el.click()`): a real one opens the 500 ms of `hadRecentInput` and hides what the page does by itself.
+      from = await page.locator(s.from.click()).first().evaluate((el) => { const t = performance.now(); el.click(); return t; });
+    }
+    await page.locator(s.ready).first().waitFor();
+    if (mode === "nav") reached = Math.round(await page.evaluate((t) => performance.now() - t, from));
+    await settle(Math.max(0, from + WINDOW - await page.evaluate(() => performance.now())) + 100);
+    const entries = await read(page);
+    return { score: shiftScore(entries, from, from + WINDOW), sources: shiftSources(entries, from, from + WINDOW, 3), reached };
+  } finally {
+    await context.close();
+  }
+}
+
+const rows = [];
+const GUARDED = ["board", "card-echange", "card-artifact"];
+for (const width of [1200, 1440]) {
+  for (const mode of ["direct", "nav"]) {
+    for (const screen of ["home", ...GUARDED]) {
+      if (screen === "home" && mode === "nav") continue;   // the Home is measured when it is the first page, never reached
+      const key = `${screen}@${width}/${mode}`;
+      test(`532 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
+        const m = await measure(screen, width, mode);
+        rows.push({ screen: key, score: m.score, sources: m.sources });
+        t.diagnostic(`${key} score ${m.score.toFixed(3)}${m.reached === null ? "" : `, reached in ${m.reached} ms`}; ${m.sources.map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
+        if (screen === "home" || key in PENDING) return;   // measured, not guarded (the Home: « mesure seulement »; PENDING: a ticket owes it)
+        assert.ok(m.score <= THRESHOLD, `${key}: ${m.score.toFixed(3)} > ${THRESHOLD}\n${shiftTable([{ screen: key, score: m.score, sources: m.sources }])}`);
+      });
+    }
+  }
+}
+
+test("532 every PENDING measure is above the threshold: the list only shrinks", { timeout: 30_000 }, (t) => {
+  t.diagnostic(`report\n${shiftTable(rows)}`);
+  for (const key of Object.keys(PENDING)) {
+    const row = rows.find((r) => r.screen === key);
+    assert.ok(row, `${key} is pending but not measured`);
+    assert.ok(row.score > THRESHOLD, `${key} is under ${THRESHOLD} (${row.score.toFixed(3)}): ${PENDING[key]} has done its work, remove it from PENDING`);
+  }
+});
