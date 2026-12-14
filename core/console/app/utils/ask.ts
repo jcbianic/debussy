@@ -21,5 +21,11 @@ export function askForm(body: AskBody): AskForm {
   return { to: body.to ?? "", picks: { ...Object.fromEntries((body.optional ?? []).map((t) => [t, "optional" as const])), ...Object.fromEntries((body.required ?? []).map((t) => [t, "required" as const])) } };
 }
 
-/** The gateway's wish for one type (ADR 0044, D1 bis): no step, never required, with the Director's note, a line, to the handler. */
-export const wishBody = (type: string, note: string): AskBody => ({ anytime: true, optional: [type], note });
+/** The gateway's wish for one type (ADR 0044, D1 bis): no step, never required, no note (the console sends none; the CLI may). */
+export const wishBody = (type: string): AskBody => ({ anytime: true, optional: [type] });
+
+/** The demand that requires `type` before `step`: the step's present demand (its last one replaces the one before, ADR 0044 D1) with `type` moved to the required. The wishes and the other steps' demands are not part of it. */
+export function requireBody(demands: readonly { type: string; state: string; required: boolean }[], step: string, type: string): AskBody {
+  const here = demands.filter((d) => d.state === step && d.type !== type);
+  return { to: step, required: [...here.filter((d) => d.required).map((d) => d.type), type], optional: here.filter((d) => !d.required).map((d) => d.type) };
+}

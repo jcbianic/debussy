@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { askBody, askForm, emptyAsk, wishBody } from "./ask.ts";
+import { askBody, askForm, emptyAsk, wishBody, requireBody } from "./ask.ts";
 
 test("nothing picked asks for nothing", () => {
   assert.equal(askBody(emptyAsk()), null);
@@ -19,7 +19,13 @@ test("a demand gives back the form it was made from", () => {
   assert.deepEqual(askForm({ required: [], optional: ["proto"] }), { to: "", picks: { proto: "optional" } });
 });
 
-test("536 wishBody: anytime, optional, the note", () => {
-  assert.deepEqual(wishBody("report", "pour juger"), { anytime: true, optional: ["report"], note: "pour juger" });
-  assert.deepEqual(wishBody("report", ""), { anytime: true, optional: ["report"], note: "" }, "the note is optional");
+test("536 wishBody: anytime, optional, no step, no note", () => {
+  assert.deepEqual(wishBody("report"), { anytime: true, optional: ["report"] });
+});
+
+test("536 requireBody: the step's demand kept, the type moved to required; the wishes and the other steps left out", () => {
+  const d = (type: string, state: string, required: boolean) => ({ type, state, required, type_label: type, state_label: "", deposited: false, missing: true, always: false, description: "" });
+  const demands = [d("plan", "validation", true), d("review", "validation", false), d("note", "build", false), d("report", "", false), d("architecture", "validation", false)];
+  assert.deepEqual(requireBody(demands, "validation", "architecture"), { to: "validation", required: ["plan", "architecture"], optional: ["review"] });
+  assert.deepEqual(requireBody(demands, "landing", "report"), { to: "landing", required: ["report"], optional: [] }, "no demand yet on that step");
 });
