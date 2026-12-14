@@ -48,8 +48,7 @@ test("with no step, it says it is reading, or that the version holds none", asyn
 test("458:C11 the bar names the step read, lists the steps with the outdated ones marked, and relays a go", async () => {
   const { find, findAll, emitted } = await mount(Walkthrough, { walk, at: 0, unfolded: new Set<string>() });
   assert.match(find("[data-test=walk-bar-rank]")!.textContent!, /1\s*\/\s*2/);
-  assert.equal(findAll("[data-test=walk-menu-item]").length, 2);
-  assert.deepEqual(findAll("[data-test=walk-menu-item]").map((i) => i.hasAttribute("data-outdated")), walk.steps.map((s) => s.outdated));
+  assert.deepEqual(findAll("[data-test=walk-bar-pill]").map((i) => i.getAttribute("data-state") === "outdated"), walk.steps.map((s) => s.outdated));
   (find("[data-test=walk-next]") as HTMLElement).click();
   assert.deepEqual(emitted.go, [[1]]);
 });
@@ -62,16 +61,29 @@ test("458:C11 no bar without a step", async () => {
 test("527:C4 the figures count the steps validated, and a step's box is checked when it is", async () => {
   const done = cardWalkthrough(deposit, { ...diff, outdated: [] }, ["p2"]);
   const { find, findAll, emitted } = await mount(Walkthrough, { walk: done, unfolded: new Set<string>() });
-  assert.match(find("[data-test=walk-figures]")!.textContent!, /1 \/ 2 validées/);
-  assert.deepEqual(findAll("[data-test=walk-seen]").map((b) => b.getAttribute("aria-checked")), ["false", "true"]);
+  assert.match(find("[data-test=walk-bar-count]")!.textContent!, /1 \/ 2 validées/);
+  assert.deepEqual(findAll("[data-test=walk-seen]").map((b) => b.getAttribute("aria-pressed")), ["false", "true"]);
   (findAll("[data-test=walk-seen]")[0] as HTMLElement).click();
   assert.deepEqual(emitted.mark, [[0, true]]);
   (findAll("[data-test=walk-seen]")[1] as HTMLElement).click();
-  assert.deepEqual(emitted.mark, [[0, true], [1, false]], "a validated step is reopened by the same box");
+  assert.deepEqual(emitted.mark, [[0, true], [1, false]], "a validated step is reopened by the same button");
 });
 
 test("527:C4 without a validation, the server draws « 0 / N validées », and a refusal is said", async () => {
   const { find } = await mount(Walkthrough, { walk, unfolded: new Set<string>(), failure: "Refusé" });
-  assert.match(find("[data-test=walk-figures]")!.textContent!, /0 \/ 2 validées/);
+  assert.match(find("[data-test=walk-bar-count]")!.textContent!, /0 \/ 2 validées/);
   assert.match(find("[data-test=walk-failure]")!.textContent!, /Refusé/);
+});
+
+test("527:C1 the bar is the first thing of the visit, before its header", async () => {
+  const { find } = await mount(Walkthrough, { walk, unfolded: new Set<string>() });
+  assert.equal(find("[data-test=walkthrough]")!.firstElementChild!.getAttribute("data-test"), "walk-bar");
+});
+
+test("527:C4 « Valider et passer » validates the step and goes to the next one", async () => {
+  const { findAll, emitted } = await mount(Walkthrough, { walk, unfolded: new Set<string>() });
+  (findAll("[data-test=walk-seen-next]")[0] as HTMLElement).click();
+  assert.deepEqual(emitted.mark, [[0, true]]);
+  assert.deepEqual(emitted.go, [[1]]);
+  assert.equal(findAll("[data-test=walk-seen-next]").length, 1, "the last step has no next one");
 });

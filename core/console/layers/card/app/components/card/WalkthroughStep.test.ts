@@ -14,7 +14,7 @@ test("457:C4 a step is its story (why, point of attention, pills, context folded
   const { find, findAll } = await mount(WalkthroughStep, props(0));
   const order = [...find("[data-test=walk-step]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase());
   assert.deepEqual(order, ["walk-story", "walk-diffs"]);
-  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "nav", "walk-seen"]);
+  assert.deepEqual([...find("[data-test=walk-story]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()), ["header", "walk-why", "walk-attention", "nav", "walk-actions"]);
   assert.deepEqual([...find("[data-test=walk-diffs]")!.children].map((c) => c.getAttribute("data-test") ?? c.tagName.toLowerCase()).at(-1), "walk-contexts", "458:C2 the contexts follow the anchors, on the diff's side");
   assert.match(find("[data-test=walk-why]")!.innerHTML, /<strong>garde<\/strong>/);
   assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-kind")), ["ctx", "del", "add"]);
@@ -61,4 +61,23 @@ test("458:C7 a pill per anchor leads to it and carries its + and −", async () 
 test("458:C8 the pill of an anchor that moved has no + and −", async () => {
   const { findAll } = await mount(WalkthroughStep, props(1, [], WALKTHROUGH_OUTDATED));
   assert.doesNotMatch(findAll("[data-test=walk-pill]")[0]!.textContent!, /\+|−/);
+});
+
+test("527:C4 « Valider l'étape » validates, « Validée » reopens, « Valider et passer » validates then asks for the next step", async () => {
+  const open = await mount(WalkthroughStep, props(0));
+  assert.match(open.find("[data-test=walk-seen]")!.textContent!, /Valider l'étape/);
+  (open.find("[data-test=walk-seen]") as HTMLElement).click();
+  (open.find("[data-test=walk-seen-next]") as HTMLElement).click();
+  assert.deepEqual(open.emitted.mark, [[true], [true]]);
+  assert.equal(open.emitted.next?.length, 1);
+  const done = await mount(WalkthroughStep, { ...props(0), step: { ...props(0).step, validated: true } });
+  assert.match(done.find("[data-test=walk-seen]")!.textContent!, /Validée/);
+  (done.find("[data-test=walk-seen]") as HTMLElement).click();
+  assert.deepEqual(done.emitted.mark, [[false]]);
+  assert.equal(done.find("[data-test=walk-seen-next]"), null, "a validated step offers no more than its reopening");
+});
+
+test("527:C4 a validated step says so in its header", async () => {
+  const { find } = await mount(WalkthroughStep, { ...props(0), step: { ...props(0).step, validated: true } });
+  assert.match(find("[data-test=walk-validated]")!.textContent!, /Validée/);
 });

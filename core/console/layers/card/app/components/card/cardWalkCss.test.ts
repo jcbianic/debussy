@@ -18,3 +18,9 @@ test("458: the sticky bar has an opaque ground under the surface", () => {
   const bar = css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!;
   assert.match(bar, /background:[^;]*var\(--sk-ground\)/);
 });
+
+test("527:C1 the bar sticks to the page's header with no offset, and a step or an anchor keeps clear of the bar's own height", () => {
+  assert.match(css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!, /top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)\s*;/);
+  assert.match(css, /--sk-walk-bar:\s*44px/);
+  for (const sel of [".card-walk__step", ".card-walk__anchor"]) assert.match(css.match(new RegExp(`${sel}\\s*\\{([^}]*)\\}`))![1]!, /scroll-margin-top:[^;]*var\(--sk-walk-bar\)/);
+});

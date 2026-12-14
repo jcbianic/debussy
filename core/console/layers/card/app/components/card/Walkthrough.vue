@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A walkthrough read: its header (the card's title, the preamble as markdown, then « N steps · F files · +a −r · commit »), the bar that sticks under the page's header (CardWalkthroughBar: the step read `at`, `go` to another), under it all its steps one under the other
+// A walkthrough read: the bar first, which sticks under the page's header (CardWalkthroughBar: the step read `at`, `go` to another, the pills and the count validated), then its header (the card's title, the preamble as markdown, then « N steps · F files · +a −r · commit »), then all its steps one under the other
 // (CardWalkthroughStep). The figures are those of the walk (`cardWalkthrough`): the steps validated are the walk's (`validated`), and a refused validation is said under the bar (`failure`). The contexts unfolded are the region's (`unfolded`, `<step>:<context>`) and a click on one asks to turn it over (`toggle`).
 import type { CardWalk } from "../../utils/cardWalkthrough";
 
@@ -11,6 +11,7 @@ const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c)
 
 <template>
   <div class="card-walk" data-test="walkthrough">
+    <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" @go="(to) => emit('go', to)" />
     <header v-if="walk.steps.length" class="card-walk__intro" data-test="walk-header">
       <h2 v-if="title" data-test="walk-title">{{ title }}</h2>
       <div v-if="walk.preamble" class="card-walk__preamble" data-test="walk-preamble"><BaseMarkdown :text="walk.preamble" /></div>
@@ -18,13 +19,11 @@ const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c)
         <span>{{ t("card.walkthrough.steps", { n: walk.steps.length }) }}</span>
         <span>{{ t("card.walkthrough.files", { n: walk.files }) }}</span>
         <span><b class="card-walk__add">+{{ walk.added }}</b> <b class="card-walk__del">−{{ walk.removed }}</b></span>
-        <span data-test="walk-seen-count">{{ t("card.walkthrough.seenCount", { k: walk.validated, n: walk.steps.length }) }}</span>
         <code v-if="walk.commit" class="mono">{{ walk.commit }}</code>
       </p>
     </header>
-    <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" @go="(to) => emit('go', to)" />
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="walk-failure">{{ failure }}</BaseNotice>
-    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" @mark="(on) => emit('mark', i, on)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)" />
+    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" @mark="(on) => emit('mark', i, on)" @next="emit('go', i + 1)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)" />
     <BaseEmpty v-if="!walk.steps.length && busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
     <BaseEmpty v-else-if="!walk.steps.length">{{ t("card.walkthrough.empty") }}</BaseEmpty>
   </div>

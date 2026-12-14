@@ -32,6 +32,6 @@ test("527:C4 a click on a step's box writes the validation on the card and the c
   (findAll("[data-test=walk-seen]")[0] as HTMLElement).click();
   await settle();
   assert.deepEqual(gateway.to("POST /api/cards/42/walk").map((x) => x.body), [{ artifact: 21, step: 1, on: true }]);
-  assert.match(find("[data-test=walk-figures]")!.textContent!, /1 \/ 2 validées/);
+  assert.match(find("[data-test=walk-bar-count]")!.textContent!, /1 \/ 2 validées/);
   unmount();
 });

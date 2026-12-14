@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import WalkthroughBar from "./WalkthroughBar.vue";
 
-const steps = [{ title: "Le tri", outdated: false }, { title: "Les tests", outdated: true }, { title: "La doc", outdated: false }];
+const steps = [{ title: "Le tri", outdated: false, validated: true }, { title: "Les tests", outdated: true, validated: false }, { title: "La doc", outdated: false, validated: false }];
 const props = (at: number) => ({ steps, at });
 
 test("458:C11 the bar says the step read, n/N, and its title", async () => {
@@ -12,13 +12,20 @@ test("458:C11 the bar says the step read, n/N, and its title", async () => {
   assert.equal(find("[data-test=walk-bar-title]")!.textContent!.trim(), "Les tests");
 });
 
-test("458:C11 the menu lists the steps, marks the one read and the outdated ones, each a link to its id", async () => {
-  const { findAll } = await mount(WalkthroughBar, props(1));
-  const items = findAll("[data-test=walk-menu-item]");
-  assert.deepEqual(items.map((i) => ["Le tri", "Les tests", "La doc"].some((t, j) => i.textContent!.includes(t) && items.indexOf(i) === j)), [true, true, true]);
-  assert.deepEqual(items.map((i) => i.getAttribute("aria-current")), [null, "step", null]);
-  assert.deepEqual(items.map((i) => i.hasAttribute("data-outdated")), [false, true, false]);
-  assert.deepEqual(items.map((i) => i.getAttribute("href")?.split("#")[1]), ["etape-1", "etape-2", "etape-3"]);
+test("527:C4 one pill per step, a link to its id, with its state and the one read", async () => {
+  const { findAll, find } = await mount(WalkthroughBar, props(1));
+  const pills = findAll("[data-test=walk-bar-pill]");
+  assert.deepEqual(pills.map((i) => i.getAttribute("href")?.split("#")[1]), ["etape-1", "etape-2", "etape-3"]);
+  assert.deepEqual(pills.map((i) => i.getAttribute("aria-current")), [null, "step", null]);
+  assert.deepEqual(pills.map((i) => i.getAttribute("data-state")), ["validated", "outdated", null]);
+  assert.equal(find("[data-test=walk-menu]"), null, "the pills replace the menu");
+});
+
+test("527:C4 the bar counts the steps validated, then says the visit is", async () => {
+  const some = await mount(WalkthroughBar, props(0));
+  assert.match(some.find("[data-test=walk-bar-count]")!.textContent!, /1 \/ 3 validées/);
+  const all = await mount(WalkthroughBar, { steps: steps.map((s) => ({ ...s, validated: true, outdated: false })), at: 0 });
+  assert.match(all.find("[data-test=walk-bar-count]")!.textContent!, /Visite validée/);
 });
 
 test("458:C11 ← is disabled on the first step and → on the last", async () => {
