@@ -2141,3 +2141,18 @@ def test_a_walkthrough_is_deposited_with_a_file_and_a_commit_and_an_anchor_outsi
     assert deposit("--commit", "0" * 40).exit_code == 3 and deposit().exit_code == 2
     f.write_text("## Étape\n\nPourquoi.\n\n```diff a.py:9\n```\n")
     assert deposit("--commit", head).exit_code == 2
+
+
+@pytest.mark.proves("524:C5")
+def test_524_a_batch_takes_an_excerpt_and_its_help_and_error_name_it(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "T", "--board", "auto")
+    f = tmp_path / "notes.md"
+    f.write_text("un très bien\n")
+    n = str(world.cards.deposit("1", "demo", [f])[0].id)
+    batch = tmp_path / "words.json"
+    batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "trop long", "excerpt": "très"}}]')
+    assert "sur « très »" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
+    assert "excerpt" in cli("card", "comment", "--help").output
+    batch.write_text("{}")
+    assert "excerpt" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
