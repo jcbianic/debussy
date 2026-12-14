@@ -1145,3 +1145,11 @@ span.board-reveal { color: var(--sk-ink3); }
   .board-tuning .segmented:not(.segmented--harness) { flex-wrap: nowrap; overflow-x: auto; mask-image: linear-gradient(90deg, var(--sk-ink) 85%, transparent); }
   .board-tuning .segmented:not(.segmented--harness) button { flex: none; padding: 7px 12px; }
 }
+/* Section Postes (card 534): a legend of counts, then a card per agent with a neutral pastille per post held (the icon says the kind). */
+.board-posts__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 10px; padding: 0; list-style: none; color: var(--sk-ink2); font-size: 12.5px; }
+.board-posts__legend li { display: inline-flex; align-items: center; gap: 4px; }
+.board-posts__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.board-post-holder { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 8px; min-width: 0; padding: 8px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 8px; font-size: 13px; }
+.board-post-holder__who { display: flex; flex-direction: column; min-width: 0; }
+.board-post-holder__chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.board-post-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }

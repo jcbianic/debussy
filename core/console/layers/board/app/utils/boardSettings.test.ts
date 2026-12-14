@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardFile } from "./boards.ts";
-import { boardHealth, boardProblemFamily, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally } from "./boardSettings.ts";
+import { boardHealth, boardProblemFamily, boardLine, boardAlerts, boardDockAt, boardSettings, boardTally, boardPostHolders, boardPostTally } from "./boardSettings.ts";
 
 const file = (status: BoardFile["status"], problem = ""): BoardFile => ({ path: "/i/boards/b.toml", status, problem, text: "" });
 const board = (more = {}) => ({ problem: "", ...more });
@@ -218,4 +218,36 @@ test("a file that changed under a draft is a case of the same banner: it warns a
   assert.deepEqual([health(same, {}, true, "", true).tone, health(same, {}, true, "", true).stale], ["warn", true]);
   assert.equal(health(same, {}, false, "", true).stale, false);   // the draft is gone: nothing left to warn of
   assert.equal(health(same, {}, true).stale, false);
+});
+
+// Carte 534: the posts, said as pastilles per holder and as a tally per kind.
+const hold = (agent: string) => ({ function: "x", agent, agent_name: agent.toUpperCase() });
+const posted = (more = {}) => ({
+  steward: hold("lead"), watch: { steward: hold("lead"), pool: 5, stalled: 30, tries: 2 },
+  states: [{ id: "todo", label: "", steward: hold("builder") }, { id: "build", label: "Chantier", steward: hold("builder") }],
+  types: [{ id: "m", label: "Mission", handler: hold("maker") }, { id: "n", label: "", handler: hold("maker") }], ...more,
+}) as unknown as Parameters<typeof boardPostHolders>[0];
+const recruit = (agent: string) => ({ agent });
+
+test("534:C4 the agent that holds the Board Steward and the watch carries two posts: board, then task, with their short and full words", () => {
+  const [lead] = boardPostHolders(posted(), [recruit("lead"), recruit("builder")]);
+  assert.deepEqual(lead!.posts.map((p) => p.kind), ["board", "task"]);
+  assert.deepEqual(lead!.posts.map((p) => p.icon), ["i-lucide-crown", "i-lucide-eye"]);
+  assert.deepEqual(lead!.posts[0]!.short, { key: "board.settings.posts.short.board" });
+  assert.deepEqual(lead!.posts[1]!.short, { key: "board.settings.posts.short.task", n: 30 });
+  assert.equal(lead!.posts[1]!.full.key, "board.settings.posts.task");
+});
+
+test("534:C3 the holders follow the recruits' order, a recruit with no post is left out, a state or a type with no label is said by its id", () => {
+  const holders = boardPostHolders(posted(), [recruit("guest"), recruit("maker"), recruit("lead"), recruit("builder")]);
+  assert.deepEqual(holders.map((h) => h.recruit.agent), ["maker", "lead", "builder"]);
+  assert.deepEqual(holders[0]!.posts.map((p) => p.short), ["Mission", "n"]);
+  assert.deepEqual(holders[2]!.posts.map((p) => p.short), ["todo", "Chantier"]);
+  assert.deepEqual(holders[2]!.posts.map((p) => p.full.params), [{ name: "todo" }, { name: "Chantier" }]);
+});
+
+test("534:C2 the tally counts each kind with its icon, and leaves out a kind at 0 (no watch, no task)", () => {
+  const tally = boardPostTally(posted());
+  assert.deepEqual(tally.map((s) => [s.icon, s.n]), [["i-lucide-crown", 1], ["i-lucide-flag", 2], ["i-lucide-eye", 1], ["i-lucide-wrench", 2]]);
+  assert.deepEqual(boardPostTally(posted({ watch: null })).map((s) => s.icon), ["i-lucide-crown", "i-lucide-flag", "i-lucide-wrench"]);
 });
