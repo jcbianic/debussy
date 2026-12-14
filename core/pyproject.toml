@@ -49,6 +49,9 @@ addopts = "-p no:cacheprovider --import-mode=importlib --strict-markers"
 # A passing test's `tmp_path` goes with it, in its worker: a run left some 40 000 files that the next one deleted in one process, seconds
 # before its first test and after its last. A failing test's stays, to be read.
 tmp_path_retention_policy = "failed"
+# The filter `create_app` sets for the gateway's process: pytest takes it back after the test that built an app, and a fixture's app
+# outlives that test.
+filterwarnings = ["ignore:The 'alias' attribute:pydantic.warnings.UnsupportedFieldAttributeWarning"]
 # `slow`: a test that waits on real time (a timeout, a kill, a whole pytest run) or times what it asserts (a cost in µs). The fast track (`debussy test --fast`) leaves it out.
 markers = [
     "slow: waits on real time or times what it asserts; left out of the fast track (`-m 'not slow'`)",

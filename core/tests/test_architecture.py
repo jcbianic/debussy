@@ -855,7 +855,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_contract_gateway.py": 388,  # card 463 (T4): + the two cases of /account/found and /account/adopt; (T3a): + the three of /account/providers
     "gateway/tests/test_director_gateway.py": 473,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
-    "gateway/tests/test_gateway.py": 655,
+    "gateway/tests/test_gateway.py": 665,  # the contract is drawn without a warning, its views built on first use
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 65,
