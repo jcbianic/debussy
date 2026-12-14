@@ -120,7 +120,7 @@ from debussy.kernel.clock import now
 from debussy.kernel.draft import Draft, Gestures, Touched
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.instance import Relief as ReliefRules
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, Settled
 from debussy.kernel.text import checked_text, clipped_title, opening_title
 from debussy.kernel.usual import usual_range
 from debussy.library import FILE, Miscast, Persona, SkillNeed, Upstream, inverted, skills_of
@@ -198,6 +198,7 @@ class Assignments:
         `ids`: the registry that emits an agent's id (ADR 0076; default: the ledger's own).
         A file of `agents/` at the form of an emitted id is adopted when it is read (`Ids.admits`, ADR 0076 amended)."""
         self._store, self._sessions, self._agents, self._clock = AssignmentStore(ledger), sessions, agents, clock
+        self._reported = Settled(ledger.mark)  # what `report` decides on is the ledger's alone, the pause aside (ADR 0087, D7)
         self._posts, self._recruits, self._relief = posts, recruits, relief or ReliefRules()
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
@@ -381,9 +382,12 @@ class Assignments:
         told nothing: it never spoke (the Instance Steward, whose subjects the Director opens and reads). The cursor moves before the
         telling: a pass that dies in between loses a word rather than says it twice. While Debussy is paused it reads nothing (a tell
         would be refused): what ended waits for its resumption. A run whose delegation is not at rest is skipped, its cursor moved all
-        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told."""
-        if self._sessions.capacity().paused:
+        the same (see `_at_rest`): the delegation's end is told when its last word comes (ADR 0028, D2, amended 2026-11-21). How many were told.
+        A run's end is written by Session's pass: while nothing was written since it last read, it reads nothing (ADR 0087, D7)."""
+        if (at := self._reported.due()) is None:
             return 0
+        if self._sessions.capacity().paused:
+            return 0  # not settled: read again once the pause is lifted, which writes nothing
         with self._lock, self._store.transaction():
             ended = self._sessions.ended(self._store.cursor())
             self._store.save_cursor(ended.cursor)
@@ -397,6 +401,7 @@ class Assignments:
             except DomainError:  # paused meanwhile (a hard barrier): this word is lost, the owner reads its delegation's session itself
                 continue
             told += 1
+        self._reported.ran(at)
         return told
 
     def retire(self, owners: Sequence[str], caller: Caller = DIRECTOR, reason: str = "") -> int:

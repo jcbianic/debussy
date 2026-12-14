@@ -67,6 +67,9 @@ Elle garde maintenant le repère (`Ledger.mark`, lu avant ses lectures) de son d
 au-delà de celui qu'elle garde : le tour suivant relit. Un tour qui a agi (un handler lancé, un message dit) a écrit : il est suivi d'un
 tour de plus, qui ne trouve rien et se règle. La passe des reformulations (`Keeper.sweep`), qui archive la session d'une
 reformulation dont le run a fini, suit la même règle : la fin d'un run est écrite par la passe de Session, avant elle.
+Aussi celle d'Agent qui dit à son propriétaire la fin du run d'une délégation (`Assignments.report` ; la pause la laisse non réglée)
+et celle de la file qui dit la fin d'un job détaché à sa session (`Queue.report` ; un refus la laisse non réglée) : plus aucune
+transaction vide n'est ouverte au repos.
 
 *Un refus défait le réglage.* Ce que le ledger ne dit pas peut refuser un acte : la pause de Debussy (le fichier `runtime/PAUSE`), le
 fichier d'un agent qui ne se lit pas. Un lancement ou un message refusé (une `DomainError`, un réveil qui répond non) laisse le tour
