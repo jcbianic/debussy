@@ -167,7 +167,7 @@ test("two pages of one name that share a command list it once: the board's page 
 });
 
 test("the catalogue has every command, the console's gestures whether they act here or not, each page's with the keys that act there", () => {
-  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["draft.publish", "console"], ["evolution.ask", "console"], ["curtain.preview", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"], ["thread.next", "console"], ["thread.prev", "console"]]);
+  assert.deepEqual(consoleSpecs(FR_TONGUE).map((c) => [c.id, c.group]), [["palette", "console"], ["search", "console"], ["newCard", "console"], ["draft.publish", "console"], ["evolution.ask", "console"], ["hub", "console"], ["up", "go"], ["sidebar", "console"], ["rail", "console"], ["thread.next", "console"], ["thread.prev", "console"]]);
   const global = [{ id: "go.sessions", label: "Sessions", group: "go" as const, keys: ["g s"] }, { id: "up", label: "Remonter", group: "go" as const, keys: ["u"] }];
   const pages = [
     { page: tk("session.one"), list: [{ id: "session.chat", label: tk("session.commands.chat"), keys: ["c", "u"] }] },

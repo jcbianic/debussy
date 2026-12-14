@@ -43,10 +43,10 @@ test("the sentence on reduced motion appears only when the system asks for less 
   assert.match(reduced.find("[data-test=appearance-reduced]")!.textContent!, /moins de mouvement/);
 });
 
-test("under the waiting-screen choice, a button previews the curtain: it emits « preview »", async () => {
+test("under the waiting-screen choice, a button opens the hub: it emits « preview »", async () => {
   const { find, emitted } = await mount(Appearance, props);
-  const button = find("[data-test=appearance-curtain-preview]")!;
-  assert.equal(button.textContent!.trim(), "Voir l'écran de chargement");
+  const button = find("[data-test=appearance-hub]")!;
+  assert.equal(button.textContent!.trim(), "Le lac : où aller");
   (button as HTMLElement).click();
   assert.equal(emitted.preview?.length, 1);
 });
