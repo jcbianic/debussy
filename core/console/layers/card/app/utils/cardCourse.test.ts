@@ -166,6 +166,23 @@ test("459 cardArtifactBar: from a view that is not an artifact there is no posit
   assert.deepEqual(bar.groups.at(-1), { stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
 });
 
+test("523:C4 cardArtifactBar for a stage: its deposited pieces and the stray ones, the Diff aside, its expected pieces apart; n / N stays across all", () => {
+  const stray = { ...PR, type: "free:note", label: "Une note" };
+  const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
+  const course = COURSE.map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "plan", role: "free" }] } : g));
+  const d = { course, groups: [{ label: "", types: [...SHELVES, stray, plan] }] } as never;
+  const tabs = (stage: string, tab = "framing") => cardArtifactBar(d, tab, stage).groups.flatMap((g) => g.tabs.map((t) => t.tab));
+  assert.deepEqual(tabs("framing"), ["questions", "framing", "free:note"], "the stage's pieces, then the stray ones");
+  assert.deepEqual(tabs("validation"), ["demo", "pr", "free:note"], "the Diff is not among them");
+  assert.deepEqual(tabs("build"), ["free:note"], "a stage with no piece keeps the stray ones");
+  assert.deepEqual(cardArtifactBar(d, "demo", "validation").expected.map((t) => t.tab), ["plan"], "what the stage expects and has not got");
+  assert.deepEqual(cardArtifactBar(d, "demo", "framing").expected, []);
+  assert.deepEqual(cardArtifactBar(d, "demo").expected, [], "without a stage, nothing is apart");
+  const all = cardArtifactBar(d, "demo", "framing"), whole = cardArtifactBar(d, "demo");
+  assert.deepEqual([all.at, all.count, all.prev, all.next], [whole.at, whole.count, whole.prev, whole.next], "n / N, [ and ] count on every piece");
+  assert.deepEqual(cardArtifactBar(d, "demo").groups.flatMap((g) => g.tabs.map((t) => t.tab)).includes("diff"), true, "without a stage, the Diff stays in the result stage");
+});
+
 // 459 T3: from the page of an artifact, a tab of the bar leads to the page of its artifact, on its latest version; the Diff and a link have no page of their own.
 test("459 cardArtifactTarget: the artifact's page on its latest version, else the card's tab (the Diff, a link)", () => {
   const d = { card: { id: 7 }, groups: [{ label: "", types: SHELVES }] } as never;

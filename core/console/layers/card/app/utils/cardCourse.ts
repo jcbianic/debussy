@@ -118,23 +118,27 @@ export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): bool
 /** A tab of the bar of the artifacts: the piece's name and whether it waits for the Director (`awaits`, the dot). The Diff has no label of its own: the bar says it. */
 export type CardArtifactTab = { tab: string; label: string; awaits: boolean };
 /** What the bar of the artifacts draws (459): the artifacts of the frieze, in its order, under the stage each belongs to (`""`: a deposit the course does not place); the open tab's place (`at`, from 1, none outside the list) among `count`, and its neighbours. */
-export type CardArtifactBar = { groups: { stage: string; tabs: CardArtifactTab[] }[]; at: number | null; count: number; prev: string | null; next: string | null };
+export type CardArtifactBar = { groups: { stage: string; tabs: CardArtifactTab[] }[]; expected: { tab: string; label: string }[]; at: number | null; count: number; prev: string | null; next: string | null };
 
 /** The course drawn as a band: the lines of the frieze for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage the course places each piece in, the Diff in the result stage. */
-export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string): CardArtifactBar {
-  const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ label: r.label, at, pieces: r.pieces }] : []));
+export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string, stage?: string): CardArtifactBar {
+  const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ key: r.stage, label: r.label, at, pieces: r.pieces }] : []));
   const place = (type: string) => stages.find((g) => g.pieces.includes(type));
   const result = d.course.find((g) => g.result)?.label ?? "";
   const resultAt = stages.find((g) => g.label === result)?.at ?? -1;
   const found = cardCourseRows(d).flatMap((r) => (r.kind === "piece" || r.kind === "tool") && cardIsArtifact(d, r.tab)
     ? [{ stage: r.kind === "tool" ? result : place(r.tab)?.label ?? "", at: r.kind === "tool" ? resultAt : place(r.tab)?.at ?? Infinity, item: { tab: r.tab, label: r.kind === "piece" ? r.label : "", awaits: r.kind === "piece" && r.state === "awaits" } }] : []);
   const tabs = found.map((x, i) => ({ ...x, i })).sort((a, b) => a.at - b.at || a.i - b.i);   // grouped by the stage of the rail, in its order; the course's own order inside
-  const groups = tabs.reduce<CardArtifactBar["groups"]>((all, { stage, item }) => {
-    if (all.at(-1)?.stage === stage) all.at(-1)!.tabs.push(item); else all.push({ stage, tabs: [item] });
+  // For a stage (523 E2): its pieces and the stray ones (no stage), not the Diff, which is a tool; what it expects and has not got is `expected`. `at`, `count`, `prev` and `next` stay on every piece.
+  const shown = stage === undefined ? tabs : tabs.filter((x) => x.item.tab !== CARD_DIFF_TAB && (x.stage === "" || x.stage === stages.find((g) => g.key === stage)?.label));
+  const groups = shown.reduce<CardArtifactBar["groups"]>((all, { stage: label, item }) => {
+    if (all.at(-1)?.stage === label) all.at(-1)!.tabs.push(item); else all.push({ stage: label, tabs: [item] });
     return all;
   }, []);
+  const shelves = d.groups.flatMap((g) => g.types);
+  const expected = stage === undefined ? [] : (stages.find((g) => g.key === stage)?.pieces ?? []).flatMap((type) => { const s = shelves.find((x) => x.type === type); return s && s.versions.length === 0 ? [{ tab: type, label: s.label }] : []; });
   const at = tabs.findIndex((x) => x.item.tab === tab);
-  return { groups, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
+  return { groups, expected, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
 }
 
 /** The artifact `by` lines away from `tab` (1 the next, −1 the previous: `[` and `]`, ‹ and ›), none at the ends; from a view that is not one (the Échange), the first or the last. */
