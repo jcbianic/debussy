@@ -137,3 +137,7 @@ d'un type fermé, `ConsoleEvent` : `command {id, via}`, dit par `useKeymap` (une
 files}`, dit par `Composer` (envoyé, reformulation demandée ou acceptée). Un écouteur qui lève n'empêche ni la commande ni l'envoi ;
 sans écouteur, rien ne se passe. Le core pose aussi deux marqueurs que la couche lit (`data-surface` sur le `Composer`, `name` de
 `BaseFold` rendu en `data-test`). Une extension éteinte : aucun écouteur.
+
+## Amendement du 2026-12-14 (carte 515) : la part offerte
+
+D4 se resserre. Une extension reçoit toujours `Debussy`, mais elle n'en prend que la part que liste `core/domain/debussy/interface.json`. Cette part regroupe les noms qu'elle importe du core (`debussy.session.Tell`, `debussy_gateway.Who`) et les membres de `Debussy` jusqu'au verbe (`debussy.build.Debussy.cards.create`). Trois tests la tiennent : `test_an_extension_takes_of_the_core_only_its_part`, `test_every_name_the_core_offers_exists` et `test_the_offered_part_guard_bites`. Un nom entre dans la part par un commit qui dit pourquoi. Un nom qui en sort casse les extensions publiées : il demande un amendement de cet ADR. La garde ne voit pas un verbe appelé sur une classe importée, qui est offerte entière, ni un verbe appelé par un alias. Les tests d'une extension restent libres.

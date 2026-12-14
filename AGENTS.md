@@ -87,6 +87,7 @@ Each rule names what holds it: a test, a lint rule or a contract. A new rule com
 the review holds it. A list of exceptions a guard reads (`ADAPTERS`, `FOR_TESTS`, `TOUCHING`…, in `core/tests/test_architecture.py`)
 says why for each entry, and only shrinks.
 
+- **An extension takes of the core only its part** (ADR 0057, card 515). `core/domain/debussy/interface.json` lists the names an extension's package may import of the core and the members of the `Debussy` it is handed, down to the verb; a name enters by a commit that says why, leaves by an amendment of ADR 0057. `test_an_extension_takes_of_the_core_only_its_part`, `test_every_name_the_core_offers_exists`, `test_the_offered_part_guard_bites`.
 - **Every verb of an edge has its contract case.** A brick's behaviour is proved once, by its own tests; the CLI and the gateway each prove they are wired to it with one case a verb. `test_every_verb_has_a_contract_case`.
 - **The edges' tests grow by decision.** Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned (`EDGE_TESTS`); a file that grows raises its pin in a commit that says why, one that shrinks lowers it. `test_the_edges_tests_grow_only_by_decision`.
 - **A pull request that makes the core refuse what a published version read writes its note.** The note goes in
