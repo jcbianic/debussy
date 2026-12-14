@@ -4,7 +4,7 @@
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
 couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
 deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée ; D1 amendé par la carte 459 (2026-12-11) : `AppPage` gagne `focus`, le mode
-d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture ; D1 amendé par la carte 523 (2026-12-14), qui remplace l'amendement de la carte 522 : en focus, la carte garde son parcours, le même qu'hors focus ; D1 amendé par la carte 539 (2026-12-14) : `AppPage` gagne `railWide`. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture ; D1 amendé par la carte 523 (2026-12-14), qui remplace l'amendement de la carte 522 : en focus, la carte garde son parcours, le même qu'hors focus ; D1 amendé par la carte 539 (2026-12-14) : `AppPage` gagne `railWide` ; D1 amendé par la carte 532 (2026-12-14) : `needs` décide au premier rendu, et une page arrivée par `move` garde le pli de la précédente. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
 (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
@@ -108,7 +108,8 @@ changer.
   que la coque le retienne, et sa racine porte `data-focus`. La page tire de ce seul attribut, en CSS, ce que son contenu fait en focus
   (la carte y masquait son parcours, jusqu'à la carte 523). Faux, la page garde son rail. Sans rail, `focus` est ignoré : il n'y a rien à replier.
 - **Le geste du Directeur l'emporte jusqu'à ce que le besoin change.** La gouttière déplie le rail ; `f`, là où une page le donne,
-  bascule le focus. Ce dépliage tient tant que `focus` garde sa valeur, et tombe quand elle change ou que la page change. C'est la
+  bascule le focus. Ce dépliage tient tant que `focus` garde sa valeur, et tombe quand elle change ou que la page change (sauf pour une
+  page qui arrive par `move`, depuis la carte 532). C'est la
   règle de `needs` : quand le besoin change, le pli suit la mesure ; pour `focus`, la mesure est sa valeur.
 - **`focus` défini l'emporte sur `needs`.** `needs` reste la largeur qu'une page mesure (un board et ses colonnes) ; une page qui
   demande le focus ne mesure rien.
@@ -145,6 +146,23 @@ Trois voies sont écartées :
 - une poignée de redimensionnement, que personne n'a demandée ;
 - un état global écrit par la page, le protocole caché que l'amendement de la carte 459 écartait déjà ;
 - une transition des colonnes : pendant qu'elle joue, le repli pour la place mesurerait des largeurs intermédiaires et replierait le rail en chemin.
+
+*Amendement de la carte 532 (2026-12-14) : le rail ne bouge plus sans un geste du Directeur.* La coque et sa part épinglée ne changent pas : aucun nom, aucune prop, aucune signature (`app/interface.json` et `test/nuxt/shell-interface.contract.ts` sont intacts). Deux règles du pli changent, toutes deux internes à `AppPage` et à sa claim.
+
+- **`needs` décide au premier rendu, à partir de la largeur que le navigateur a dite ; la mesure corrige.** Le layout écrit la largeur de
+  la fenêtre dans le cookie `debussy-width`, au montage et à chaque redimensionnement (`useWindowWidth`). La claim d'`AppPage` le lit dès
+  sa création, sur le serveur comme dans le navigateur, et en tire la place de la page avec le pli de la barre latérale (`railSqueezedIn`,
+  `rail.ts`, dont les constantes viennent du CSS, comme `RAIL_WIDTH`). Au montage, `fit` reste l'arbitre et corrige une estimation
+  fausse. Sans cookie, pas d'estimation : le rail reste déplié jusqu'à la mesure, comme avant. `focus` défini l'emporte toujours, sans
+  estimation.
+- **Le pli suit la page, sauf pour une page qui arrive par `move`.** Une page qui arrive par `move` (une carte depuis une carte, la marche
+  ‹ ›) reprend le pli de celle qu'elle remplace, geste du Directeur compris, au lieu de le tirer de son propre `focus`. Ensuite, un
+  changement de `focus` (un onglet), `f` ou la gouttière s'appliquent comme avant. Pourquoi : les flèches de la marche sont au bout de
+  l'en-tête, dont le bord droit est celui du rail ; un rail qui passait de la gouttière à la colonne d'une carte à l'autre les déplaçait
+  sous le pointeur. Le prix, retenu à la question 2 du plan de la carte : une carte qui s'ouvre sur l'Échange au milieu d'une marche en
+  focus reste en focus jusqu'au geste suivant.
+
+Les tests `532 …` de `Page.test.ts` et `rail.test.ts` tiennent ces deux règles.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
