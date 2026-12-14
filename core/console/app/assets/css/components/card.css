@@ -7,7 +7,7 @@
 
 /* CardDashboard: a card's page under its header, from top to bottom: what is asked, its course (a column) beside the open view's panel,
    and, held at its foot, the decisions it awaits. */
-.card-dash { display: flex; flex-direction: column; gap: 16px; }
+.card-dash { container: card-dash / inline-size; display: flex; flex-direction: column; gap: 16px; }   /* a named container (522): the course's column asks for the card's room, and no anonymous query of the content hangs on it */
 .card-brief__files { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .card-brief__files a { display: inline-flex; flex-direction: column; gap: 3px; max-width: 160px; }
 .card-brief__files img { width: 160px; max-width: 100%; height: 100px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; background: var(--sk-sunk); }
@@ -81,7 +81,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 /* Focus (459): the shell gives the page `data-focus` (AppPage); the card reads it here and nowhere else. The course steps aside: the split is one column and the frieze, the only one there is, shows in a popover from « Parcours ▾ ». */
 .card-course-col { display: contents; }
 .card-course-toggle { display: none; }
-.page[data-focus] .card-split { position: relative; grid-template-columns: minmax(0, 1fr); transition: grid-template-columns .25s ease; }
+.page[data-focus] .card-split { position: relative; grid-template-columns: minmax(0, 1fr); }
 /* The bar is the first row, as tall as it is; the panel takes the rest. The fill rule's single `1fr` row would stretch the bar over the page's height and leave a void above its tabs. */
 .page[data-focus] .card-dash > .card-split { grid-template-rows: auto minmax(0, 1fr); }
 .page[data-focus] .card-course-col { display: block; position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 9; }   /* out of the flow: the popover hangs under the bar, which draws « Parcours ▾ » */
@@ -119,8 +119,19 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
 .page[data-focus] .card-doc--md.md--page { width: min(100%, 48rem); }
 .page[data-focus] .source[data-view="formatted"] { width: min(100%, 66.5rem); }   /* the column and the sheet's paddings, and the margin of the threads (card 462 T2): the column's own measure is its `ch` */
+/* In focus the bar and the panel take the last column, one or two: the bar's rule covers the panel only (522). */
+.page[data-focus] .card-split > :is(.card-artifact-bar, .card-panel) { grid-column: -2 / -1; }
+/* 522: beside a view held to a reading measure the course keeps its column when the card has room for it, the gap and the widest of those measures (48rem, a note's page):
+   « Parcours ▾ » goes, the view is held against the course. Otherwise the popover above. The list of `:has()` is that of the measure's rule below (459); the Diff, the walkthrough, the captures and the prototype are not in it. */
+@container card-dash (min-width: calc(290px + 24px + 48rem)) {
+  .page[data-focus] .card-split:has(> .card-panel :is(.card-doc--md, .source[data-view="formatted"], .card-questionnaire)) { grid-template-columns: 290px minmax(0, 1fr); }
+  .page[data-focus] .card-split:has(> .card-panel :is(.card-doc--md, .source[data-view="formatted"], .card-questionnaire)) > .card-course-col { display: contents; }
+  .page[data-focus] .card-split:has(> .card-panel :is(.card-doc--md, .source[data-view="formatted"], .card-questionnaire)) > .card-course-col > .card-course { display: block; grid-column: 1; grid-row: 1 / span 2; }
+  .page[data-focus] .card-split:has(> .card-panel :is(.card-doc--md, .source[data-view="formatted"], .card-questionnaire)) .card-course-toggle { display: none; }
+  .page[data-focus] .card-split:has(> .card-panel :is(.card-doc--md, .source[data-view="formatted"], .card-questionnaire)) > .card-panel :is(.card-doc--md, .source[data-view="formatted"], .card-questionnaire) { margin-inline: 0 auto; }
+}
 @keyframes card-course-pop { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .page[data-focus] .card-split, .page[data-focus] .card-course-col[data-open] > .card-course { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .page[data-focus] .card-course-col[data-open] > .card-course { animation: none; } }
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-changes__cols { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 /* The summary: its head (the total, the grouping, the filter) and the groups below it; from 1100 px it stays under the page's compact header and scrolls on its own. */

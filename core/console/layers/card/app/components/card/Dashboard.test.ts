@@ -777,16 +777,53 @@ test("459 Escape closes the « Parcours » popover and does nothing else", async
   assert.equal(emitted.tab, undefined);
 });
 
-test("459 the « Parcours » popover does not outlive the focus that opened it", async () => {
-  const page = document.body;   // the page's root, as the card finds it (`.page`), carrying `data-focus` while the page is in focus
-  page.classList.add("page"); page.setAttribute("data-focus", "");
-  try {
-    const { find } = await mount(Dashboard, props());
-    (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
-    assert.equal(!!find(".card-course-col[data-open]"), true);
-    page.removeAttribute("data-focus"); for (let i = 0; i < 5; i++) await nextTick();
-    assert.equal(!!find(".card-course-col[data-open]"), false);
-  } finally { page.classList.remove("page"); page.removeAttribute("data-focus"); }
+// 522: the popover lives as long as its button is drawn. The browser's observer reports a box of no width once the button is `display: none`.
+class FakeResize {
+  static all: FakeResize[] = [];
+  notify: (entries: { contentRect: { width: number } }[]) => void;
+  constructor(notify: (entries: { contentRect: { width: number } }[]) => void) { this.notify = notify; FakeResize.all.push(this); }
+  observe() {}
+  disconnect() {}
+  static report(width: number) { for (const o of FakeResize.all) o.notify([{ contentRect: { width } }]); }
+}
+const resizeWas = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");   // the process is shared: what was there is put back
+const fakeResize = () => { Object.defineProperty(globalThis, "ResizeObserver", { value: FakeResize, configurable: true, writable: true }); FakeResize.all.length = 0; };
+afterEach(() => { if (resizeWas) Object.defineProperty(globalThis, "ResizeObserver", resizeWas); else if (globalThis.ResizeObserver === (FakeResize as unknown)) Reflect.deleteProperty(globalThis, "ResizeObserver"); });
+const opened = async () => {
+  fakeResize();
+  const m = await mount(Dashboard, props());
+  (m.find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+  assert.equal(!!m.find(".card-course-col[data-open]"), true);
+  return m;
+};
+
+test("459/522 the « Parcours » popover lives as long as its button is drawn: the button gone, it closes and aria-expanded is false", async () => {
+  const { find } = await opened();
+  assert.equal(find("[data-test=card-course-toggle]")!.getAttribute("aria-expanded"), "true");
+  FakeResize.report(0); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+  assert.equal(find("[data-test=card-course-toggle]")!.getAttribute("aria-expanded"), "false");
+});
+
+test("522 a button still drawn keeps its popover open", async () => {
+  const { find } = await opened();
+  FakeResize.report(96); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), true);
+});
+
+test("522 closed by its button's going, the popover hands the keyboard focus to the selected line of the course", async () => {
+  const { find } = await opened();
+  (find("[data-test=card-course-toggle]") as HTMLElement).focus();
+  FakeResize.report(0); await nextTick();
+  const line = find("[role=tab][aria-selected=true]") as HTMLElement;
+  assert.ok(line);
+  assert.ok(document.activeElement === line, "the focus is on the selected line");
+});
+
+test("522 the card's script does not read the mode: data-focus is the sheet's alone", () => {
+  const script = readFileSync(new URL("./Dashboard.vue", import.meta.url), "utf8").split("</script>")[0]!;
+  assert.doesNotMatch(script, /data-focus/);
+  assert.doesNotMatch(script, /MutationObserver/);
 });
 
 // 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
@@ -857,6 +894,45 @@ test("459 css: in focus a note and a questionnaire keep a reading measure of 76 
   assert.ok(measure, "one rule for the three");
   assert.match(measure!, /width: min\(100%, 76ch\)/, "a width: a questionnaire is a container, without one it collapses to a column of 150 px");
   assert.match(measure!, /margin-inline: auto/);
+});
+
+// 522: in focus the course keeps its column beside a view held to a measure, when the card has the room (card.css, `@container card-dash`).
+const MEASURED = ":is(.card-doc--md, .source[data-view=\"formatted\"], .card-questionnaire)";
+const column = cardCss.slice(cardCss.indexOf("@container card-dash"), cardCss.indexOf("\n}", cardCss.indexOf("@container card-dash")) + 2);
+const columnRules = column.slice(column.indexOf("{") + 1).split("}").map((r) => r.trim()).filter((r) => r.includes("{"));
+const inColumn = (tail: string) => columnRules.filter((r) => r.split("{")[0]!.trim().endsWith(tail)).map((r) => r.split("{")[1]).join(";");
+
+test("522:C1 css: the card is a container named card-dash, of its inline size", () => {
+  assert.match(rule(".card-dash").join(""), /container: card-dash \/ inline-size/);
+});
+
+test("522:C1 css: from 290px + 24px + 48rem of card, in focus, a split that shows a view held to a measure gives the course its column over both rows, hides « Parcours ▾ » and holds the view against the course", () => {
+  assert.match(column, /^@container card-dash \(min-width: calc\(290px \+ 24px \+ 48rem\)\)/);
+  const split = ".page[data-focus] .card-split:has(> .card-panel " + MEASURED + ")";
+  const heads = columnRules.map((r) => r.split("{")[0]!.trim());
+  assert.ok(heads.length >= 5 && heads.every((h) => h.startsWith(split)), "every rule of the block is about the one split: " + heads.join(" | "));
+  assert.match(inColumn(split), /grid-template-columns: 290px minmax\(0, 1fr\)/);
+  assert.match(inColumn("> .card-course-col"), /display: contents/);
+  assert.match(inColumn("> .card-course-col > .card-course"), /display: block; grid-column: 1; grid-row: 1 \/ span 2/);
+  assert.match(inColumn(".card-course-toggle"), /display: none/);
+  assert.match(inColumn("> .card-panel " + MEASURED), /margin-inline: 0 auto/);
+});
+
+test("522:C3 css: the column comes back beside the views held to a measure only", () => {
+  const measure = cardCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(".page[data-focus] .card-doc--md, "))!;
+  const listed = [...measure.split("{")[0]!.matchAll(/\.page\[data-focus\] ([^,]+)/g)].map((m) => m[1]!.trim()).sort();
+  const has = [...column.matchAll(/:has\(> \.card-panel :is\(([^)]*\)?[^)]*)\)\)/g)][0]![1]!.split(",").map((x) => x.trim()).sort();
+  assert.deepEqual(has, listed, "the same views as the measure's rule");
+  assert.doesNotMatch(column, /diff|walk|captures|prototype/);
+});
+
+test("522 css: in focus the bar and the panel take the last column, so the bar's rule covers the panel only", () => {
+  assert.match(rule(".page[data-focus] .card-split > :is(.card-artifact-bar, .card-panel)").join(""), /grid-column: -2 \/ -1/);
+});
+
+test("522 css: the split's columns are not animated", () => {
+  assert.doesNotMatch(cardCss, /transition[^;}]*grid-template-columns/);
+  assert.doesNotMatch(cardCss, /grid-template-columns[^}]*transition/);
 });
 
 test("459 css: in focus the bar is the split's first row, as tall as it is; the panel takes the rest, so no void lies above the bar", () => {
