@@ -42,7 +42,7 @@
 <span class="cmd__p" aria-hidden="true">$ </span><code>cd my-instance &amp;&amp; debussy start</code></pre>
               <button class="cmd__copy" type="button" data-copy="g-start"><span data-t="copy">Copy</span></button>
             </div>
-            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g3see"><b>You see</b> the terminal ask for a login, a name and a password of 12 characters at least: the console opens with them. Then <code>start</code> builds the console and ends on its address, ending in <code>/login</code>. Open it and sign in.</span></p>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g3see"><b>You see</b> <code>init</code> say where it created the instance, then <code>start</code> install and build the console and end on a link that ends in <code>/login#</code> and a key. Open it: the console asks you to <b>Create the first login</b>, with a name and a password of 12 characters at least.</span></p>
           <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="g3acc">No agent runs until your agents’ account is signed in for this instance. In the console, open <b>Account</b> and connect it; or in a terminal, run <code>debussy account login</code>.</span></p>
             <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html"><span data-t="ref_intro">Director, instance, Product</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
         </li>
@@ -56,6 +56,7 @@
             <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g4see"><b>You see</b> <code>creating</code>, the board’s id, then its name. Keep the id: it is what <code>--board</code> takes. The board is not ready yet.</span></p>
           <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g4ready"><b>It is ready</b> when its steward has written its file: the board is in <code>debussy board list</code>, with its states, and <code>boards/&lt;id&gt;.toml</code> is in your instance. Until then, <code>card create</code> refuses and says the board is still being created.</span></p>
           <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="g4warn">This step runs an agent: it spends your quota.</span></p>
+          <p class="step__note" data-t="g4alt">In the console, the instance’s <b>Setup</b> offers another way in: <b>Let the steward propose</b> a board and a team from your Product. Either way, read the board’s file before your first card: it says where the agents will wait for you.</p>
             <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html#board"><span data-t="c_board">Board</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
         </li>
 
@@ -72,9 +73,9 @@
 
         <li class="step" id="step-6">
           <h2 class="step__h"><span data-t="g6h">Answer its question</span></h2>
-          <p class="step__do" data-t="g6do">In the console, open <b>Yours</b>.</p>
-            <p class="step__note" data-t="g6see">When an agent needs you, it asks, with the options and the one it recommends. Answer it: the decision is yours.</p>
-            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html#card"><span data-t="ref_dec">A decision is always yours</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+          <p class="step__do" data-t="g6do">In the console, the Home page lists what waits for you under <b>To deal with</b>.</p>
+            <p class="step__note" data-t="g6see">When an agent needs you, it asks with its options and, usually, the one it recommends. Answer it, or take the decision its step waits for: no agent can.</p>
+            <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html#card"><span data-t="ref_dec">A decision is always yours</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a><a href="../review/index.html"><span data-t="doc_review">Review and decide</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
         </li>
 
         <li class="step" id="step-7">
@@ -90,7 +91,7 @@
 <span class="cmd__p" aria-hidden="true">$ </span><code>debussy update apply</code></pre>
               <button class="cmd__copy" type="button" data-copy="g-update"><span data-t="copy">Copy</span></button>
             </div>
-            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g7see"><b>You see</b> <code>update check</code> say whether a newer version is published. With an installed Debussy, <code>update apply</code> moves your instance to it, and the next <code>debussy start</code> runs it.</span></p>
+            <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="g7see"><b>You see</b> <code>update check</code> say whether a newer version is published. <code>update apply</code> moves your instance to it. If <code>debussy start</code> is running, it takes the new version and restarts on it; otherwise the next <code>start</code> runs it.</span></p>
             <p class="refs"><span data-t="ref">Concept</span><a href="../concepts/index.html"><span data-t="ref_intro">Director, instance, Product</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
         </li>
       </ol>

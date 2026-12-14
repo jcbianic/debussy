@@ -1,6 +1,6 @@
 /* The doc pages: doc bar, page head, "on this page", concept sections, examples, pager. Ported from the prototype: @media and vw. */
 /* ============ Docs ============ */
-/* The doc bar: the two pages, in reading order. The number says the order; the page read is marked by the ink and a 2 px accent rule. */
+/* The doc bar: the doc pages, in reading order; it scrolls sideways when they outgrow the screen. The number says the order; the page read is marked by the ink and a 2 px accent rule. */
 .docbar { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 55%, var(--ground)); }
 .docbar ol { display: flex; gap: 32px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .docbar a { display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--ink2); font-size: 13.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
@@ -144,3 +144,17 @@
 
 /* Docs header: in the flow above the doc bar (the home page's floats over its sky); 360 px: the language switch no longer covers the first tab. */
 .top { position: relative; }
+
+/* The blog: its index lists the posts, newest first; a post reads in one column, its date and author above its title. */
+.doc--post .doc__body { grid-column: 1 / span 9; }
+@media (width <= 900px) { .doc--post .doc__body { grid-column: 1 / -1; } }
+.dochead .label + h1 { margin-top: 14px; }
+.posts { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line2); }
+.post { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.post time { display: block; color: var(--ink3); font-size: 13px; }
+.post a { display: inline-block; margin-top: 8px; font-size: clamp(1.125rem, 1rem + .5vw, 1.375rem); font-weight: 700; line-height: 1.3; }
+.post p { margin-top: 8px; max-width: 64ch; color: var(--ink2); }
+.doc--post p.body { max-width: 66ch; color: var(--ink2); }
+.doc--post p.body + p.body, .doc--post .rule + p.body, .doc--post p.body + .rule { margin-top: 18px; }
+.doc--post p.body b, .doc--post p.body i { color: var(--ink); }
+.doc--post h2 { margin: 56px 0 18px; font-size: clamp(1.25rem, 1.05rem + .8vw, 1.625rem); line-height: 1.25; }

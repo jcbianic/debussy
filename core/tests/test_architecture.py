@@ -836,7 +836,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_runner_cli.py": 101,
     "cli/tests/test_session_ceilings_cli.py": 76,
     "cli/tests/test_session_transcript_cli.py": 57,
-    "cli/tests/test_site_commands.py": 58,
+    "cli/tests/test_site_commands.py": 66,
     "cli/tests/test_skill_cli.py": 196,
     "cli/tests/test_stack.py": 1210,
     "cli/tests/test_timing_cli.py": 220,

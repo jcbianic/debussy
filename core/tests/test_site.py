@@ -37,7 +37,7 @@ def home(body: str = "") -> Any:
 @pytest.mark.proves("324:C1")
 def test_build_writes_the_home_page_the_404_the_doc_pages_and_the_share_image(tmp_path):
     build.build(tmp_path)
-    assert {p.name for p in tmp_path.iterdir()} == {"index.html", "404.html", "og.png", "docs", "media"}
+    assert {p.name for p in tmp_path.iterdir()} == {"index.html", "404.html", "og.png", "docs", "media", "blog"}
 
 
 @pytest.mark.proves("324:C1")
@@ -563,9 +563,10 @@ def test_an_existing_instance_is_cloned_from_its_own_repository_never_the_produc
 
 
 def test_step_6_says_where_the_question_arrives(tmp_path):
+    """The console's Home lists what waits for the Director under « To deal with » (`awaiting` of its catalogues)."""
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
-    assert "Yours" in built(tmp_path)[GET_STARTED]
-    assert "À vous" in fr["g6do"]
+    assert "To deal with" in built(tmp_path)[GET_STARTED]
+    assert "À traiter" in fr["g6do"]
 
 
 @pytest.mark.proves("324:C8")
@@ -678,3 +679,50 @@ def test_check_film_refuses_a_file_over_its_weight(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "MEDIA_MAX_BYTES", 1000)
     with pytest.raises(AssertionError, match="at most"):
         build.check_film(page, fr, script, media_copy(tmp_path))
+
+
+# The doc pages after the first two, and the blog: each page's keys are traced in its own section of traceabilite.md.
+TRACED = {
+    "docs/review/index.html": "Docs · Relire et décider",
+    "docs/board-file/index.html": "Docs · Le fichier du board",
+    "docs/agents/index.html": "Docs · Vos agents",
+    "docs/day-to-day/index.html": "Docs · Au quotidien",
+    "docs/limits/index.html": "Docs · Limites et confiance",
+    "blog/index.html": "Blog",
+} | {f"blog/{p.slug}/index.html": f"Blog · {p.slug}" for p in build.POSTS}
+
+
+@pytest.mark.parametrize("path", sorted(TRACED))
+def test_every_key_of_a_later_page_is_cited_in_its_section_of_the_traceability(tmp_path, path):
+    keys = build.page_keys(built(tmp_path)[path])
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(rf"^## {re.escape(TRACED[path])}\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section, f"traceabilite.md has no section « {TRACED[path]} »"
+    missing = sorted(k for k in keys if f"`{k}`" not in section.group(1))
+    assert not missing, f"keys not cited in traceabilite.md: {missing}"
+
+
+def test_every_doc_page_and_every_post_is_traced():
+    assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS[2:]} | {"blog/index.html"} | {
+        f"blog/{p.slug}/index.html" for p in build.POSTS
+    }
+
+
+def test_the_blog_lists_its_posts_newest_first_and_each_post_leads_back(tmp_path):
+    pages = built(tmp_path)
+    listed = re.findall(r'<a href="([\w-]+)/index\.html" data-t="blog_', pages["blog/index.html"])
+    assert listed == [p.slug for p in build.POSTS]
+    assert [p.date for p in build.POSTS] == sorted((p.date for p in build.POSTS), reverse=True)
+    for post in build.POSTS:
+        html = pages[f"blog/{post.slug}/index.html"]
+        assert f'<time datetime="{post.date}" translate="no">{post.date}</time>' in html
+        assert 'href="../index.html"' in html and 'href="../../index.html"' in html
+
+
+def test_the_home_page_and_every_framed_page_lead_to_the_blog(tmp_path):
+    pages = built(tmp_path)
+    assert 'href="blog/index.html"' in pages["index.html"]
+    for path, html in pages.items():
+        if path.startswith(("docs/", "blog/")):
+            root = "../" * path.count("/")
+            assert f'href="{root}blog/index.html"' in html, path

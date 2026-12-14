@@ -15,7 +15,15 @@ import pytest
 from debussy_cli import app as debussy
 
 SRC = Path(__file__).resolve().parents[3] / "site" / "src"
-PAGES = ["body-2.html", "docs/get-started.html"]
+PAGES = [
+    "body-2.html",
+    "docs/get-started.html",
+    "docs/review.html",
+    "docs/board-file.html",
+    "docs/agents.html",
+    "docs/day-to-day.html",
+    "docs/limits.html",
+]
 CODE = re.compile(
     r"<code>((?:cd \S+ &amp;&amp; )?debussy [^<]*(?:<span[^>]*>[^<]*</span>[^<]*)*)</code>", re.S
 )  # a word alone, `debussy`, names the command, not a line

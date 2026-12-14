@@ -1,38 +1,64 @@
+  <section class="section what-s" id="what" aria-labelledby="what-title">
+    <div class="wrap">
+      <h2 class="section__h" id="what-title"><span class="pxt" data-t="what_h">What Debussy does.</span></h2>
+      <div class="what">
+        <p class="what__lead" data-t="what_a">Debussy is a board for your code agents, served on your machine. Each piece of work is a card. An agent takes the card and does the work in sessions of your code agent. In the board’s file, you mark the steps where the card must stop and wait for you.</p>
+        <p data-t="what_b">Say you write a card, <i>Paginate /events</i>. Its agent reads the code, files a framing and asks you one question: cursor or offset? It recommends cursor and says why. You answer in the console. The agent builds, files a demo, and stops again before its pull request lands, because that is where your board says you decide.</p>
+        <p data-t="what_c">Two repositories are involved. Your code is the <b>Product</b>: the agents work on it with git, as you would. Your way of working lives in a repository of its own, the <b>instance</b>: the board’s file, the agents’ files, the version of Debussy it runs. You are the <b>Director</b>, the person who decides.</p>
+        <p class="what__why" data-t="what_d">I built it when I no longer knew what I had asked my agents, where, or how far they had got. Now each card says it, and each decision I took is written on it.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="section pillars" id="pillars" aria-labelledby="pillars-title">
     <div class="wrap">
       <h2 class="section__h" id="pillars-title"><span class="pxt" data-t="pillars_h">How you stay in control.</span></h2>
       <ol class="pillars__list">
       <li class="pillar"><span class="pillar__n" aria-hidden="true">1</span>
-        <h3 data-t="file_h">Your process is a file</h3>
+        <h3 data-t="file_h">Your process is a file you can read</h3>
         <div class="pillar__body">
-          <p class="pillar__promise" data-t="file_a">States, card types and agents are files in your repository.</p>
-          <p class="pillar__proof" data-t="file_b">An agent learns only when you ask, and its lesson reaches its file through a pull request you merge.</p>
+          <p class="pillar__promise" data-t="file_a">States, card types and agents are TOML files in the instance’s repository. You read them, diff them and review them like code.</p>
+          <p class="pillar__proof" data-t="file_b">Agents keep no memory between cards. Asked to learn, an agent proposes a change to its own file, as a pull request you merge or not.</p>
         </div></li>
       <li class="pillar"><span class="pillar__n" aria-hidden="true">2</span>
-        <h3 data-t="drive_h">Cards move on their own</h3>
+        <h3 data-t="drive_h">Cards move without you</h3>
         <div class="pillar__body">
-          <p class="pillar__promise" data-t="drive_a">Each card has an agent that does the work and moves the card from state to state.</p>
-          <p class="pillar__proof" data-t="drive_b">Routines open cards by themselves. Set a quota target and nothing new starts above it.</p>
+          <p class="pillar__promise" data-t="drive_a">Each card type has its agent. It does the work, files what it made on the card and moves the card on.</p>
+          <p class="pillar__proof" data-t="drive_b">Routines open cards at an interval you set. Follow your quota’s pace, and new runs wait while you spend it faster than time passes.</p>
         </div></li>
       <li class="pillar pillar--gate"><span class="pillar__n" aria-hidden="true">3</span>
         <h3 data-t="gate_h">The work stops where you decide</h3>
         <div class="pillar__body">
-          <p class="pillar__promise" data-t="gate_a">In the board's file you choose which states need your verdict. A card waits there until you decide.</p>
-          <p class="pillar__proof" data-t="gate_b">The agent asks with its options and the one it recommends. It never decides. You can answer several questions at once.</p>
+          <p class="pillar__promise" data-t="gate_a">Mark in the board’s file the steps that need your verdict. The agent works freely in between and waits for you there.</p>
+          <p class="pillar__proof" data-t="gate_b">It brings its options and the one it recommends. Debussy refuses that decision to every agent: it is yours, and you can answer several at once.</p>
         </div></li>
       <li class="pillar"><span class="pillar__n" aria-hidden="true">4</span>
-        <h3 data-t="view_h">Nothing runs in the dark</h3>
+        <h3 data-t="view_h">You see what happened, and who did it</h3>
         <div class="pillar__body">
-          <p class="pillar__promise" data-t="view_a">Every card reports its progress and keeps a journal of who did what, in order.</p>
-          <p class="pillar__proof" data-t="view_b">Every session keeps its trace: what it said, the tools it called, the files it changed.</p>
+          <p class="pillar__promise" data-t="view_a">Each card keeps a journal of who did what, in order. Lines are only added: the ledger refuses to rewrite or delete one.</p>
+          <p class="pillar__proof" data-t="view_b">Each session of an agent keeps its trace: what it said, the tools and commands it ran, the files it edited.</p>
         </div></li>
       <li class="pillar"><span class="pillar__n" aria-hidden="true">5</span>
-        <h3 data-t="kept_h">Everything built stays on the card</h3>
+        <h3 data-t="kept_h">What the agents make stays on the card</h3>
         <div class="pillar__body">
-          <p class="pillar__promise" data-t="kept_a">Framing, screenshots, prototype, pull request: each piece is filed on the card, added and never rewritten.</p>
-          <p class="pillar__proof" data-t="kept_b">Your decision closes the version it judged.</p>
+          <p class="pillar__promise" data-t="kept_a">Framing, screenshots, prototype, pull request: each piece is filed on the card. A new deposit makes a new version and keeps the old one.</p>
+          <p class="pillar__proof" data-t="kept_b">Your decision is tied to the version you read. If the agent deposits again afterwards, the decision no longer counts and the step waits for you again.</p>
         </div></li>
       </ol>
+    </div>
+  </section>
+
+  <section class="section know-s" id="know" aria-labelledby="know-title">
+    <div class="wrap">
+      <h2 class="section__h" id="know-title"><span class="pxt" data-t="know_h">Before you trust it.</span></h2>
+      <ul class="needs">
+        <li data-t="know1">Debussy is young. A file’s form can change from one version to the next: Debussy then refuses the old form, and <code>debussy update notes</code> says what to change.</li>
+        <li data-t="know2">Agents run under your own code agent account and spend its quota. Creating a board already runs one. Four runs at most at a time, by default.</li>
+        <li data-t="know3">Agents run as your system user and, by default, do not ask before each command. An agent’s file can narrow its tools. Debussy’s rules catch an agent’s mistake; they are not a sandbox.</li>
+        <li data-t="know4">A run cut by the quota, or by your laptop going to sleep, waits and resumes. Otherwise you tell the card’s agent what is wrong, relaunch it, or pause the card or the whole board.</li>
+        <li data-t="know5">Several Directors can share an instance: one machine holds the cards and serves the console on your private network, and the others are invited.</li>
+      </ul>
+      <p class="know__more"><a href="docs/limits/index.html" data-t="know_more">Limits and trust, in detail</a></p>
     </div>
   </section>
 
@@ -41,12 +67,12 @@
       <h2 class="section__h" id="needs-title"><span class="pxt" data-t="needs_h">What you need.</span></h2>
       <ul class="needs">
         <li data-t="n1">macOS or Linux. Windows is not supported: the installer stops there.</li>
-        <li data-t="n2">Node 22 with pnpm, and git.</li>
-        <li><span class="nw">Claude Code</span><span data-t="n3">, installed and signed in to your account. <code>debussy start</code> refuses to run without it.</span></li>
+        <li data-t="n2">Node 22 with pnpm, and git. The GitHub CLI <code>gh</code> to arm cards from issues and follow pull requests.</li>
+        <li><span class="nw">Claude Code</span><span data-t="n3">, installed. <code>debussy start</code> refuses to run without it. Each instance signs in to its own account, from the console’s Account page. Agents are its sessions: they spend that account’s quota.</span></li>
         <li data-t="n4">Debussy installs <code>uv</code> for you if it is missing.</li>
-        <li data-t="n5">Your code goes where your agents already send it. Debussy keeps none of your agents’ account tokens.</li>
-        <li data-t="n6">The console listens on <code>127.0.0.1</code> by default. Debussy has no telemetry: there is none in the code.</li>
-        <li data-t="n7">The console speaks English and French.</li>
+        <li data-t="n5">Your code goes to the model provider through your code agent, as it does today. Debussy uploads none of it and keeps none of your code agent’s credentials.</li>
+        <li data-t="n6">The console listens on <code>127.0.0.1</code> unless you give it an address on your private network. Debussy has no telemetry: there is none in its code.</li>
+        <li data-t="n7">The console speaks English and French; <code>debussy init</code> asks which one it opens in.</li>
       </ul>
     </div>
   </section>
@@ -61,7 +87,7 @@
             <pre id="cmd-prompt" tabindex="0"><code>{{PROMPT}}</code></pre>
             <button class="cmd__copy" type="button" data-copy="cmd-prompt" data-what="prompt"><span data-t="copy">Copy</span></button>
           </div>
-          <p class="step__note" data-t="p_n">Paste it into a session of your code agent. It checks the requirements and asks you before installing any of them, then whether you start a new instance or run an existing one. It hands back to you before the end: <code>debussy start</code> runs in your own terminal, where you choose your login and password.</p>
+          <p class="step__note" data-t="p_n">Paste it into a session of your code agent. It checks the requirements and asks you before installing any of them, then whether you start a new instance or run an existing one. It hands back to you before the end: you run <code>debussy start</code> in your own terminal, and create your login and password in the console it opens.</p>
         </div>
 
         <div class="byhand">
@@ -73,7 +99,7 @@
               <pre id="cmd-install" tabindex="0"><code>{{INSTALL}}</code></pre>
               <button class="cmd__copy" type="button" data-copy="cmd-install" data-what="command"><span data-t="copy">Copy</span></button>
             </div>
-            <p class="step__note" data-t="s1n">It installs the <code>debussy</code> command, and says what is still missing from the requirements above.</p>
+            <p class="step__note" data-t="s1n">It installs the <code>debussy</code> command and says what is still missing from the requirements. It installs the latest release.</p>
           </li>
           <li class="step">
             <h3 class="step__h"><span data-t="s2h">Start a new instance</span></h3>
@@ -82,7 +108,7 @@
 <code>cd my-instance &amp;&amp; debussy start</code></pre>
               <button class="cmd__copy" type="button" data-copy="cmd-start" data-what="command"><span data-t="copy">Copy</span></button>
             </div>
-            <p class="step__note" data-t="s2n">The first <code>start</code> builds the console, then prints its link: open it.</p>
+            <p class="step__note" data-t="s2n"><code>--product</code> is the GitHub repository your agents will work on. The first <code>start</code> installs and builds the console, then prints its link. Open it and create your login there.</p>
           </li>
           <li class="step">
             <h3 class="step__h"><span data-t="s3h">Or run an existing instance</span></h3>
@@ -91,7 +117,7 @@
 <code>cd my-instance &amp;&amp; debussy start</code></pre>
               <button class="cmd__copy" type="button" data-copy="cmd-clone" data-what="command"><span data-t="copy">Copy</span></button>
             </div>
-            <p class="step__note" data-t="s3n">The repository holds the instance: its boards, its agents, the version it pins. Its cards and logins are not in it: on your machine, you become its first Director.</p>
+            <p class="step__note" data-t="s3n">The repository holds the instance’s files: its boards, its agents, the version of Debussy it runs. Cards and logins are not in git. They live on the machine that runs the instance: on yours, you are its first Director.</p>
           </li>
           </ol>
         </div>
