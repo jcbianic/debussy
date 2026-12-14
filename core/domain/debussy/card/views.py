@@ -70,11 +70,15 @@ class Born[R]:
 class Ask(BaseModel, Writes["Written"]):
     """What the Director asks for a step of a card, artifacts each required (the board keeps the card out of the step until they are
     deposited after the demand) or optional (asked and shown, never in the way): the step it aims at (`to`, a state ahead of the card
-    on its type's path; default: the next one), and the types of artifact its card type declares."""
+    on its type's path; default: the next one), and the types of artifact its card type declares. A wish (`anytime`, ADR 0044 D1 bis)
+    is a demand with no step: optional types, any the card type declares, wherever the card is, in the way of no gate; `note` says in a
+    line what the Director expects."""
 
     to: str = ""
     required: list[str] = []
     optional: list[str] = []
+    anytime: bool = False
+    note: str = Field("", max_length=280)
 
 
 class NewCard(BaseModel, Born["CardView"]):

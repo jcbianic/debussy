@@ -1505,9 +1505,9 @@ class Cards:
             raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de demande (son board en déclare les types d'artefact)")
         cycle = self._cycle_for(c.board).cards
         facts = self._reading.facts(c, *self._reading.journal(c.id))
-        step = cycle.demand(facts, req.to.strip(), req.required, req.optional)
+        step = cycle.demand(facts, req.to.strip(), req.required, req.optional, req.anytime)
         labels = {a.id: a.label for a in cycle.type_of(facts).artifacts}
-        text = ln.demand_text(step.label, step.required, step.optional, labels, step.briefs)
+        text = ln.demand_text(step.label, step.required, step.optional, labels, step.briefs, req.note)
         return put(j.demand(c.id, self._clock(), caller, text, step.state, step.required, step.optional, c.state))
 
     def _progressed(self, c: CardEntry, line: Progress, caller: Caller, pen: _Pen, _: None) -> _Penned:
