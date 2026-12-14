@@ -68,7 +68,7 @@ const early = ref(false);
 /** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
 watch(() => props.detail.card.id, () => { early.value = false; });
-// « Parcours ▾ »: the frieze in a popover, in focus. It never outlives the mode that opened it: closed by a choice, Escape (which does nothing else), a click outside, a change of card, and the focus falling.
+// « Parcours ▾ »: the frieze in a popover, in focus. It never outlives the mode that opened it: closed by a choice, Escape (which does nothing else), a click outside, a change of card, and the button going (the focus falling, or the room coming back).
 const coursing = ref(false);
 const close = () => { coursing.value = false; };
 const escape = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
@@ -78,14 +78,20 @@ watch(coursing, (o) => {
   on("keydown", escape); on("pointerdown", outside);
 });
 onBeforeUnmount(() => { document.removeEventListener("keydown", escape); document.removeEventListener("pointerdown", outside); });
-// The page hands over `data-focus` and nothing else: the popover closes when the root that carries it loses it.
+// The popover lives as long as its button is drawn: the sheet hides the button (`.card-course-toggle`, card.css) when the course is a column, so a button with no box says the
+// popover has no more reason to be (the mode fell, or the room came back). The card's script never reads the mode itself.
 const dash = ref<HTMLElement | null>(null);
-let seen: MutationObserver | undefined;
+const toggle = ref<HTMLElement | null>(null);
+let seen: ResizeObserver | undefined;
 onMounted(() => {
-  const page = dash.value?.closest(".page");
-  if (!page) return;
-  seen = new MutationObserver(() => { if (!page.hasAttribute("data-focus")) close(); });
-  seen.observe(page, { attributes: true, attributeFilter: ["data-focus"] });
+  if (!toggle.value || typeof ResizeObserver === "undefined") return;
+  seen = new ResizeObserver((entries) => {
+    if (entries.at(-1)!.contentRect.width > 0 || !coursing.value) return;
+    close();
+    // The keyboard goes where the course now is, unless it is already in it.
+    if (!dash.value?.querySelector(".card-course")?.contains(document.activeElement)) dash.value?.querySelector<HTMLElement>(".card-course [role=tab][aria-selected=true]")?.focus({ preventScroll: true });
+  });
+  seen.observe(toggle.value);
 });
 onBeforeUnmount(() => seen?.disconnect());
 watch(() => props.detail.card.id, close);
@@ -104,7 +110,7 @@ watch(() => props.detail.card.id, close);
       </div>
       <!-- The bar of the artifacts, in focus: before the panel, not in it (the panel is the tabpanel the frieze's lines name). The page puts « Revue N » and « Déplier » in `bar-end`. -->
       <CardArtifactBar :detail="detail" :tab="tab" @tab="(to) => { coursing = false; emit('tab', to); }">
-        <template #lead><button type="button" class="card-course-toggle" data-test="card-course-toggle" :aria-expanded="coursing" @click="coursing = !coursing">{{ t("card.dash.course") }} <span aria-hidden="true">▾</span></button></template>
+        <template #lead><button ref="toggle" type="button" class="card-course-toggle" data-test="card-course-toggle" :aria-expanded="coursing" @click="coursing = !coursing">{{ t("card.dash.course") }} <span aria-hidden="true">▾</span></button></template>
         <template #end><slot name="bar-end" /></template>
       </CardArtifactBar>
       <section class="card-panel" role="tabpanel" :aria-labelledby="tab === CARD_TALK_TAB ? undefined : `card-tab-${tab}`" :aria-label="tab === CARD_TALK_TAB ? t('card.tabs.talk') : undefined" data-test="card-panel">

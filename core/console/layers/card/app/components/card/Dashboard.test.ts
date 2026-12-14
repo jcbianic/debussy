@@ -777,16 +777,53 @@ test("459 Escape closes the « Parcours » popover and does nothing else", async
   assert.equal(emitted.tab, undefined);
 });
 
-test("459 the « Parcours » popover does not outlive the focus that opened it", async () => {
-  const page = document.body;   // the page's root, as the card finds it (`.page`), carrying `data-focus` while the page is in focus
-  page.classList.add("page"); page.setAttribute("data-focus", "");
-  try {
-    const { find } = await mount(Dashboard, props());
-    (find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
-    assert.equal(!!find(".card-course-col[data-open]"), true);
-    page.removeAttribute("data-focus"); for (let i = 0; i < 5; i++) await nextTick();
-    assert.equal(!!find(".card-course-col[data-open]"), false);
-  } finally { page.classList.remove("page"); page.removeAttribute("data-focus"); }
+// 522: the popover lives as long as its button is drawn. The browser's observer reports a box of no width once the button is `display: none`.
+class FakeResize {
+  static all: FakeResize[] = [];
+  notify: (entries: { contentRect: { width: number } }[]) => void;
+  constructor(notify: (entries: { contentRect: { width: number } }[]) => void) { this.notify = notify; FakeResize.all.push(this); }
+  observe() {}
+  disconnect() {}
+  static report(width: number) { for (const o of FakeResize.all) o.notify([{ contentRect: { width } }]); }
+}
+const resizeWas = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");   // the process is shared: what was there is put back
+const fakeResize = () => { Object.defineProperty(globalThis, "ResizeObserver", { value: FakeResize, configurable: true, writable: true }); FakeResize.all.length = 0; };
+afterEach(() => { if (resizeWas) Object.defineProperty(globalThis, "ResizeObserver", resizeWas); else if (globalThis.ResizeObserver === (FakeResize as unknown)) Reflect.deleteProperty(globalThis, "ResizeObserver"); });
+const opened = async () => {
+  fakeResize();
+  const m = await mount(Dashboard, props());
+  (m.find("[data-test=card-course-toggle]") as HTMLElement).click(); await nextTick();
+  assert.equal(!!m.find(".card-course-col[data-open]"), true);
+  return m;
+};
+
+test("459/522 the « Parcours » popover lives as long as its button is drawn: the button gone, it closes and aria-expanded is false", async () => {
+  const { find } = await opened();
+  assert.equal(find("[data-test=card-course-toggle]")!.getAttribute("aria-expanded"), "true");
+  FakeResize.report(0); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), false);
+  assert.equal(find("[data-test=card-course-toggle]")!.getAttribute("aria-expanded"), "false");
+});
+
+test("522 a button still drawn keeps its popover open", async () => {
+  const { find } = await opened();
+  FakeResize.report(96); await nextTick();
+  assert.equal(!!find(".card-course-col[data-open]"), true);
+});
+
+test("522 closed by its button's going, the popover hands the keyboard focus to the selected line of the course", async () => {
+  const { find } = await opened();
+  (find("[data-test=card-course-toggle]") as HTMLElement).focus();
+  FakeResize.report(0); await nextTick();
+  const line = find("[role=tab][aria-selected=true]") as HTMLElement;
+  assert.ok(line);
+  assert.ok(document.activeElement === line, "the focus is on the selected line");
+});
+
+test("522 the card's script does not read the mode: data-focus is the sheet's alone", () => {
+  const script = readFileSync(new URL("./Dashboard.vue", import.meta.url), "utf8").split("</script>")[0]!;
+  assert.doesNotMatch(script, /data-focus/);
+  assert.doesNotMatch(script, /MutationObserver/);
 });
 
 // 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
