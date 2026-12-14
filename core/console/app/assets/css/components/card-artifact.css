@@ -331,6 +331,13 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__row[data-focus] { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
 .source__table--md .source__row[data-pulse] { animation: none; }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
+/* A pending item in the margin (card 537): its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
+.card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
+.card-thread__n[data-kind="conform"] { background: var(--sk-ok); }
+.card-thread__n[data-kind="adjust"] { background: var(--sk-bad); }
+.card-thread__n[data-kind="strike"] { background: var(--sk-strike); }
+.source__inset .card-thread[data-focus] { border-color: var(--sk-accent); }
+.card-thread__struck { text-decoration: line-through; text-decoration-color: var(--sk-strike); color: var(--sk-strike); }
 .source__table--md .source__tag { float: left; margin: 2px 14px 0 -32px; }
 .source__table--md .source__tag + .source__tag { margin-left: -54px; margin-right: 36px; }
 .source__table--md .source__tag + .source__tag + .source__tag { margin-left: -76px; margin-right: 58px; }

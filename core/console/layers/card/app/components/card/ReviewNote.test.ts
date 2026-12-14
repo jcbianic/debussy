@@ -91,3 +91,14 @@ test("a mark on a line reads « validée » / « invalidée », a mark on a capt
   await set({ mark: "adjust" });
   assert.equal(find(".card-thread__text")!.textContent!.trim(), "à ajuster");
 });
+
+test("537 `n` and `kind` draw a tinted numbered badge, `readonly` takes the menu away, `struck` shows the words struck", async () => {
+  const { find } = await mount(ReviewNote, { who: JC, text: "Préciser.", pending: true, n: 3, kind: "strike", readonly: true, struck: "ces mots" });
+  assert.equal(find("[data-test=review-note-n]")!.textContent!.trim(), "3");
+  assert.equal(find("[data-test=review-note-n]")!.getAttribute("data-kind"), "strike");
+  assert.equal(find("[data-test=review-note-menu]"), null);
+  assert.equal(find("[data-test=review-note-struck]")!.textContent!.trim(), "ces mots");
+  const plain = await mount(ReviewNote, { who: JC, text: "Préciser.", pending: true });
+  assert.equal(plain.find("[data-test=review-note-n]"), null);
+  assert.ok(plain.find("[data-test=review-note-menu]"), "the default keeps its menu");
+});

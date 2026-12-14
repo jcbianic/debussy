@@ -11,7 +11,7 @@
 // gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente »: those are at the rail, a card each, and the unit keeps their tint and, at its end, their number (`review.numbers`); hovering a unit lights its card
-// and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads. One
+// and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads; the Formatted view also draws the items waiting (read only) in its margin, each lit with its passage (`hover`, `data-queued`). One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardRevision } from "../../utils/cards";
@@ -72,7 +72,9 @@ const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
 const armed = ref(false);   // the field was opened by the ✗ of a bullet or a proposal: its mark is armed
 const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 /** The pending items by the unit that ends them: their numbers are drawn there. */
-const tagsAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ index: c.index, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.strike ? "strike" : c.mark ?? "comment" })).sort((a, b) => a.n - b.n)])));
+/** The pending items by the unit that ends them, with what their number, their tint and their light need: the tags drawn there, and the notes of the margin. */
+const queuedAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ ...c, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.strike ? "strike" : c.mark ?? "comment", lit: props.review?.focus === c.index })).sort((a, b) => a.n - b.n)])));
+const tagsAt = computed(() => new Map([...queuedAt.value].map(([from, list]) => [from, list.map(({ index, n, kind }) => ({ index, n, kind }))])));
 const pendingOn = (u: CardUnit) => queuedHere.value.filter((c) => u.from <= endOf(c) && u.to >= c.line);
 const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c) => c.index === props.review!.focus);
 const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
@@ -146,8 +148,9 @@ onBeforeUnmount(unpaint);
 /** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
 let hovered: number | null = null;
 function hover(e: Event) {
+  const note = (e.target as Element | null)?.closest("[data-queued]");   // a note of the margin lights its own item, a unit the first that aims at it
   const u = unitOf(e.target as Element | null);
-  const index = u ? pendingOn(u)[0]?.index ?? null : null;
+  const index = note ? Number(note.getAttribute("data-queued")) : u ? pendingOn(u)[0]?.index ?? null : null;
   if (index === hovered) return;
   hovered = index;
   props.review?.hover(index);
@@ -310,10 +313,10 @@ const entries = computed(() => {
 });
 const unfold = (from: number) => { unfolded.value = new Set([...unfolded.value, from]); };
 const foldAll = () => { everything.value = !everything.value; unfolded.value = new Set(); };
-const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
-const shown = (from: number) => here(from).sent.length > 0 || here(from).open;
+const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: props.formatted ? queuedAt.value.get(from) ?? [] : [], open: composerAt.value === from && !dragging.value });
+const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
-const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, armed: armed.value, who: director.value, sent: here(from).sent, queued: [], range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
+const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, armed: armed.value, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
 const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
 /** The Source view's gutter fits the longest number it says, the same for every row (the Formatted view has none). */
 const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));

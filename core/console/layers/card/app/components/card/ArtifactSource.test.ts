@@ -1026,3 +1026,48 @@ test("524:C9 a selection that starts on an element (a triple-click) is the first
   await click(find("[data-test=source-strike-sel]"));
   assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "très bien, très largement", text: "", excerpt: "très bien, très largement", strike: true }]]);
 });
+
+// Card 537: in the Formatted view, the items waiting in the buffer are drawn in the margin, read only; in the Source view they stay at the rail (415:C10).
+const BULLETS537 = ["# Cadrage", "", "Un para", "", "- un", "- deux", "- trois"];
+const queuedNote = (find: (s: string) => Element | null) => find("[data-test=source-note-queued]");
+
+test("537:C3 a pending item on a bullet is a read-only note in the inset after its line, with its number, its tint and « En attente »; a deletion shows its struck words", async () => {
+  const queued = [
+    { artifact: 5, line: 6, text: "Préciser.", type: "framing", version: 1 },
+    { artifact: 5, line: 7, text: "", strike: true, excerpt: "trois", type: "framing", version: 1 },
+  ];
+  const { findAll } = await mount(ArtifactSource, of({ lines: BULLETS537, formatted: true, queued, review: reviewing(queued, [4, 2]).review }));
+  const notes = findAll("[data-test=source-note-queued]");
+  assert.equal(notes.length, 2);
+  const first = notes[0]!;
+  assert.equal(first.closest(".source__inset")!.previousElementSibling!.getAttribute("data-from"), "6", "in the inset that follows its line");
+  assert.equal(first.querySelector("[data-test=review-note-n]")!.textContent!.trim(), "4", "the number of the rail");
+  assert.equal(first.querySelector("[data-test=review-note-n]")!.getAttribute("data-kind"), "comment");
+  assert.ok(first.querySelector("[data-test=review-note-pending]"));
+  assert.equal(first.querySelector("[data-test=review-note-menu]"), null, "read only: no menu");
+  const second = notes[1]!;
+  assert.equal(second.querySelector("[data-test=review-note-n]")!.getAttribute("data-kind"), "strike");
+  assert.equal(second.querySelector("[data-test=review-note-struck]")!.textContent!.trim(), "trois");
+});
+
+test("537:C4 hovering a note in the margin lights its item at the rail; the item in focus gives its note data-focus", async () => {
+  const queued = [{ artifact: 5, line: 6, text: "Préciser.", type: "framing", version: 1 }];
+  const r = reviewing(queued, [1]);
+  const { find, set } = await mount(ArtifactSource, of({ lines: BULLETS537, formatted: true, queued, review: r.review }));
+  assert.equal(queuedNote(find)!.hasAttribute("data-focus"), false);
+  queuedNote(find)!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+  assert.deepEqual(r.said.hover, [0]);
+  await set({ review: r.give(0) });
+  assert.equal(queuedNote(find)!.hasAttribute("data-focus"), true);
+});
+
+test("537:C5 an item taken out of the buffer leaves the margin; the Source view never draws it there", async () => {
+  const queued = [{ artifact: 5, line: 6, text: "Préciser.", type: "framing", version: 1 }];
+  const r = reviewing(queued, [1]);
+  const { find, set } = await mount(ArtifactSource, of({ lines: BULLETS537, formatted: true, queued, review: r.review }));
+  assert.ok(queuedNote(find));
+  await set({ queued: [], review: reviewing([], []).review });
+  assert.equal(queuedNote(find), null);
+  const source = await mount(ArtifactSource, of({ lines: BULLETS537, queued, review: r.review }));
+  assert.equal(queuedNote(source.find), null, "the Source view keeps them at the rail");
+});
