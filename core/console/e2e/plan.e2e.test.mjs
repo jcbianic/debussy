@@ -359,11 +359,15 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
 const railWidth = async (p) => (await p.locator("[data-test=page-rail]").boundingBox()).width;
 const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
 
+// The engine reads `plans/plan.toml` into the ledger on its next pass, like the board file: the team is there from then on.
+const teamRead = async () => { for (let i = 0; i < 100 && !(await (await gateway("/plan/recruits")).json()).length; i++) await new Promise((r) => setTimeout(r, 200)); };
+
 test("539:C1 at 1440 px a recruit open: the rail is 480 px and stays open beside the triage and the road, the sidebar folded", EACH, async () => {
+  await teamRead();
   const before = errors.length;
   for (const path of ["/plan?recrue=satie", "/plan?vue=route&recrue=satie"]) {
     await at(1440, path, async (p) => {
-      await p.locator("[data-test=plan-talk]").waitFor();
+      await p.locator(".page[data-rail-wide]").waitFor();
       await settled(p);
       assert.equal(await railWidth(p), 480, path);
       assert.equal(await folded(p), false, `${path}: the rail is open`);
@@ -386,11 +390,11 @@ test("539:C2 without a recruit, or with one out of the team, the rail is 320 px 
 
 test("539:C3 closing the conversation gives the rail and the sidebar back, and writes no preference; 539:C4 the board's rail stays 320 px", EACH, async () => {
   await at(1440, "/plan?recrue=satie", async (p) => {
-    await p.locator("[data-test=plan-talk]").waitFor();
+    await p.locator("section.plan-talk").waitFor();
     await settled(p);
     const was = JSON.stringify((await p.context().cookies()).filter((c) => c.name.startsWith("debussy-")).map((c) => [c.name, c.value]).sort());
     await p.locator("[data-test=talk-head-close]").click();
-    await p.waitForFunction(() => !document.querySelector("[data-test=plan-talk]"));
+    await p.waitForFunction(() => !document.querySelector("section.plan-talk"));
     await settled(p);
     assert.equal(await railWidth(p), 320);
     assert.equal(await sidebarFolded(p), false);
@@ -418,7 +422,7 @@ test("539:C5 at 1200 px the rail is a gutter, and the Conversation icon opens a 
 test("539:C6 at 1000 px the panel opened on a recruit is min(480px, 90vw)", EACH, async () => {
   await at(1000, "/plan?recrue=satie", async (p) => {
     await p.locator("[data-test=aside-open]").click();
-    await p.locator("[data-test=plan-talk]").waitFor();
+    await p.locator("section.plan-talk").waitFor();
     await settled(p);
     assert.equal(await railWidth(p), 480);
   });
