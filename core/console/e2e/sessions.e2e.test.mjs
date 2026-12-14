@@ -7690,6 +7690,62 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 
+const LONG_PLAN = `# Cadrage\n\nUn paragraphe de plan, assez long pour qu'on en choisisse le milieu.\n\n${Array.from({ length: 14 }, (_, i) => `- puce numéro ${i + 1} du plan à annoter`).join("\n")}\n`;
+
+test("537:C1 C2 C8 the selection bar sits under the end of the selection, in a paragraph and in a bullet in the middle of the document, on the artifact's page and in the card's tab", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une barre sous la sélection", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, LONG_PLAN);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  // selects `words` inside the text node that holds them, then measures the end of the selection against the bar
+  const under = async (words) => {
+    await page.evaluate((w) => {
+      const sheet = document.querySelector("[data-view=formatted]");
+      const walk = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const at = n.textContent.indexOf(w);
+        if (at < 0) continue;
+        n.parentElement.scrollIntoView({ block: "center" });
+        const range = document.createRange();
+        range.setStart(n, at);
+        range.setEnd(n, at + w.length);
+        const sel = document.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      throw new Error(`no text holds « ${w} »`);
+    }, words);
+    await page.locator("[data-test=source-ask]").waitFor();
+    const m = await page.evaluate(() => {
+      const rects = [...document.getSelection().getRangeAt(0).getClientRects()].filter((r) => r.width > 0);
+      const end = rects[rects.length - 1];
+      const bar = document.querySelector("[data-view=formatted] .source__bar").getBoundingClientRect();
+      return { end: { bottom: end.bottom, right: end.right }, bar: { top: bar.top, centre: bar.left + bar.width / 2 } };
+    });
+    assert.ok(m.bar.top - m.end.bottom >= 0 && m.bar.top - m.end.bottom <= 12, `the bar is under the end of « ${words} »: ${JSON.stringify(m)}`);
+    assert.ok(Math.abs(m.bar.centre - m.end.right) <= 2, `the bar is centred on the end of « ${words} »: ${JSON.stringify(m)}`);
+    await page.evaluate(() => document.getSelection().removeAllRanges());
+    await page.locator("[data-test=source-ask]").waitFor({ state: "detached" });
+  };
+  for (const url of [`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`, `${BASE}/boards/notes/cards/${id}?vue=framing`]) {
+    await page.goto(url);
+    await hydrated();
+    await page.locator("[data-view=formatted]").waitFor();
+    if ((await page.locator("[data-view=formatted]").boundingBox()).width < 940) await page.setViewportSize({ width: 1900, height: 900 });
+    assert.ok((await page.locator("[data-view=formatted]").boundingBox()).width >= 940, "the sheet is wide enough for the margin");
+    await under("choisisse le milieu");
+    const bullet = await page.locator("[data-view=formatted] [data-from=\"12\"]").boundingBox();
+    const sheet = await page.locator("[data-view=formatted]").boundingBox();
+    assert.ok(bullet.y - sheet.y > 400 || (await page.evaluate(() => document.querySelector("[data-view=formatted] [data-from=\"12\"]").offsetTop)) > 400, "the bullet is far from the top of the sheet");
+    await under("numéro 8 du plan");
+    await page.setViewportSize({ width: 1600, height: 900 });
+  }
+});
+
 test("462 the header of an artifact's page, in focus, is one line: who and when, the tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier » and the review's act; the text begins under it", EACH, async () => {
   writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
