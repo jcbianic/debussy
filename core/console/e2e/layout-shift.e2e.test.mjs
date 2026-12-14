@@ -15,6 +15,7 @@ const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
 /** What is measured and not guarded yet: `screen@width/mode` → the ticket of card 532 that fixes it. It only shrinks; empty, it is deleted. */
 const PENDING = {
+  // Measured by T3a: one shift, ~60 ms after the click, the sidebar folding for the card's room (`wide`, useSidebarClaim) as the page arrives (shell__col −236 px); not H6/H7. See the card's report.
   "card-echange@1200/nav": "T3a", "card-echange@1440/nav": "T3a", "card-artifact@1200/nav": "T3a", "card-artifact@1440/nav": "T3a",
 };
 
