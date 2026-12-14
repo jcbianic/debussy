@@ -43,7 +43,7 @@ from debussy.kernel import caller as who
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import invalid, not_found, refused
-from debussy.kernel.sqlite import Ledger
+from debussy.kernel.sqlite import Ledger, Settled
 from debussy.queue import model as d
 from debussy.queue.runner import Executor
 from debussy.queue.store import QueueStore
@@ -82,6 +82,7 @@ class Queue:
             poll,
         )
         self._seen = d.Pressure()  # what the last pass saw of the machine, which `list` says without reading it
+        self._reported = Settled(ledger.mark)  # what `report` decides on is the ledger's alone, its refusals aside (ADR 0087, D7)
 
     def submit(
         self,
@@ -249,15 +250,20 @@ class Queue:
     def report(self, tell: Callable[[JobView], bool]) -> int:
         """The pass, after `sweep`: each detached job that ended (`done`, lost, `expired`; a cancelled one's owner knows) and was not told is
         handed to `tell`, which says whether it reached its owner (False: the pause, or no one to tell yet); it is marked told then only,
-        so that a later pass says it again. The ledger is released while `tell` runs. How many were told; a second pass tells none."""
+        so that a later pass says it again. The ledger is released while `tell` runs. How many were told; a second pass tells none. A job's
+        end is written by `sweep`: while nothing was written since it last ran and was refused nothing, it reads nothing (ADR 0087, D7)."""
+        if (at := self._reported.due()) is None:
+            return 0
         with self._lock:
             untold = self._views(self._store.untold())
         told = 0
         for job in untold:
             if not tell(job):
+                self._reported.refused()
                 continue
             with self._lock, self._store.transaction():
                 told += self._store.told(job.id, self._clock())
+        self._reported.ran(at)
         return told
 
     # --------------------------------------------------------------- internal
