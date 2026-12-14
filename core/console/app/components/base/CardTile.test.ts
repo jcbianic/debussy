@@ -621,3 +621,16 @@ test("532:C5 a tile that is not steady, or that arrives with them, draws them", 
   const arriving = await mount(CardTile, props(after), undefined, [[TILE_STEADY, ref(true)]]);
   assert.ok(arriving.find("[data-test=board-card-message]") && arriving.find("[data-test=board-card-deposits]"), "drawn with them at the arrival: steady keeps them");
 });
+test("532:C5 a steady tile keeps the message it arrived with when its card changes the kind of message it has (it does not change height), and follows one of the same kind", async () => {
+  const text = (find: (s: string) => Element | null) => find("[data-test=board-card-message]")?.textContent?.replace(/\s+/g, " ").trim();
+  const paused = placed({ word: "paused", paused_reason: "le quota" });
+  const free = await mount(CardTile, props(paused));
+  const said = text(free.find)!;
+  await free.set({ placed: placed({ word: "awaits" }, { awaited: [FRAMING] }) });
+  assert.notEqual(text(free.find), said, "not steady: the message follows the card");
+  const { find, set } = await mount(CardTile, props(paused), undefined, [[TILE_STEADY, ref(true)]]);
+  await set({ placed: placed({ word: "awaits" }, { awaited: [FRAMING] }) });
+  assert.equal(text(find), said, "steady: another kind of message waits for the next arrival");
+  await set({ placed: placed({ word: "paused", paused_reason: "autre chose" }) });
+  assert.notEqual(text(find), said, "the same kind follows");
+});

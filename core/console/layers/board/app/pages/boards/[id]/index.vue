@@ -30,6 +30,7 @@ const agent = ref(boardAgent(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
+provide(TILE_STEADY, ref(true));   // its tiles gain no block and change no message kind while the page is open: the pills announce, the next arrival draws (card 532)
 const b = useBoard(id, search, agent);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);   // a board with no repository has no clone tab
@@ -224,7 +225,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns steady :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
+      <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #mark="{ card }">
           <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />

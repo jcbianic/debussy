@@ -18,9 +18,8 @@ import type { AskReply } from "../../utils/receipt";
 const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string;
   now?: number; folds?: TileFolds; splits?: CardSplit[]; board?: string; watched?: Record<number, TileWatch>; agents?: Record<string, TileAgent>;
-  presence?: { working: string; quiet: string }; owed?: number[]; steady?: boolean; stateTo?: (state: string) => string; depositTo?: (card: { board: string; id: number }, type: string) => string;
-}>(), { now: 0, folds: () => ({ dense: false, splits: {}, cards: {} }), splits: () => [], board: "", watched: () => ({}), owed: () => [], steady: false, agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined });
-provide(TILE_STEADY, toRef(props, "steady"));   // the tiles gain no block while the page is open, when the page says so (card 532)
+  presence?: { working: string; quiet: string }; owed?: number[]; stateTo?: (state: string) => string; depositTo?: (card: { board: string; id: number }, type: string) => string;
+}>(), { now: 0, folds: () => ({ dense: false, splits: {}, cards: {} }), splits: () => [], board: "", watched: () => ({}), owed: () => [], agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined });
 const { t } = useI18n();
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
