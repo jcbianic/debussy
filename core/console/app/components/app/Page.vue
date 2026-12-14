@@ -47,6 +47,7 @@ const fit = () => {
 watch(() => props.needs, () => { if (props.needs) tight = null; fit(); });
 watch(() => props.railWide, () => { tight = null; fit(); });   // the column's width changed, the root's did not: no resize to wait for
 if (aside && props.focus !== undefined) aside.squeezed.value = props.focus;   // after the claim, which clears it
+else if (aside && props.needs) tight = aside.squeezed.value;   // what the claim guessed from the window's width is the last fit: a `needs` that leaves gives the rail back
 watch(() => props.focus, (f) => { if (aside) aside.squeezed.value = f ?? false; });
 const card = props.head === "card";   // a header that stays a card: never compact, never stuck, it scrolls away with the page's top
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)

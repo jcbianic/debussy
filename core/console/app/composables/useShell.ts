@@ -146,8 +146,8 @@ export function useAsideClaim(needs = 0) {
   aside.squeezed.value = false;   // a fold for room is the page's that asked it: the next page starts unfolded, and folds again if it needs to
   // `needs` (AppPage's, when no `focus` decides): the window's width, written by the layout in a cookie, tells at the creation, the server's draw too, whether the room is short; the page's measure corrects it at the mount.
   if (needs) {
-    const width = useCookie<number | null>("debussy-width", { default: () => null }), collapsed = usePref<boolean>("debussy-sidebar-collapsed", false);
-    aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, collapsed.value, needs) ?? false;
+    const width = useCookie<number | null>("debussy-width", { default: () => null }), collapsed = usePref<boolean>("debussy-sidebar-collapsed", false), roomy = useState("sidebar-squeezed", () => false);
+    aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, collapsed.value || roomy.value, needs) ?? false;   // the sidebar folded for the page's room (`wide`) too
   }
   onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; aside.squeezed.value = false; } });
   return aside;

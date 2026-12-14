@@ -73,12 +73,12 @@ const RAIL = 320, RAIL_WIDE = 480, RAIL_MARGIN = 24;
 export const railSqueezed = (width: number, padding: number, needs: number, wide = false): boolean => needs > 0 && width - padding - (wide ? RAIL_WIDE : RAIL) - RAIL_MARGIN < needs;
 
 /** The sidebar's columns (shell.css) and a page's side padding (page.css): what the window gives a page before it is measured. */
-const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56;
+const SIDEBAR = 304, SIDEBAR_FOLDED = 68, PAGE_PADDING = 56, DRAWER = 900;   // up to `DRAWER` px the sidebar is a drawer over the page
 
 /** `railSqueezed` before the page is measured, from the window's width (the shell wrote it in a cookie: the server knows it too) and the sidebar's fold: the first draw is the right one.
  * `null` when the window is not known: no decision, the measure makes it. */
 export const railSqueezedIn = (window: number | undefined, folded: boolean, needs: number): boolean | null =>
-  window ? railSqueezed(window - (folded ? SIDEBAR_FOLDED : SIDEBAR), PAGE_PADDING, needs) : null;
+  window ? railSqueezed(window - (window <= DRAWER ? 0 : folded ? SIDEBAR_FOLDED : SIDEBAR), PAGE_PADDING, needs) : null;
 
 /** What a gutter icon is called, in full: the section's title, then what it says of its state (its flag, else its alert), or the title alone. */
 export const railName = (s: Pick<RailSection, "title" | "flag" | "alert">): string => [s.title, s.flag?.label ?? s.alert?.label].filter(Boolean).join(" · ");

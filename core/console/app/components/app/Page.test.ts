@@ -512,3 +512,21 @@ test("532 focus wins over the guess", async () => {
   await mount(Page, { needs: 1156, focus: false }, railSlots);
   assert.equal(railFolded(), false);
 });
+
+test("532 a page folded for room by its guess gives the rail back when its need leaves", async () => {
+  windowWas(1200);
+  const { set } = await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), true);
+  await set({ needs: undefined });
+  assert.equal(railFolded(), false);
+});
+
+test("532 a sidebar folded for the page's room (`wide`) is a folded sidebar for the guess", async () => {
+  windowWas(1200);
+  nuxt.states.set("sidebar-squeezed", ref(true));
+  await mount(Page, { needs: 1000 }, railSlots);   // 1132 px of page: 732 beside the rail, room enough for 700 not for 1000
+  assert.equal(railFolded(), true);
+  nuxt.states.set("cookie:debussy-width", ref(1500));
+  await mount(Page, { needs: 1000 }, railSlots);   // 1432: 1032 beside the rail
+  assert.equal(railFolded(), false);
+});

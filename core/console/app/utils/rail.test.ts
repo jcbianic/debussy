@@ -20,6 +20,7 @@ test("532 the room is guessed from the window and the sidebar's fold before any 
   assert.equal(railSqueezedIn(1440, false, 1156), true);
   assert.equal(railSqueezedIn(1920, true, 700), false);    // the sidebar folded, 3 columns: room enough
   assert.equal(railSqueezedIn(1920, false, 0), false);     // nothing needed, never
+  assert.equal(railSqueezedIn(900, false, 450), false);    // up to 900 px the sidebar is a drawer, not a column: 500 px beside the rail
   assert.equal(railSqueezedIn(0, false, 1156), null);      // the window is not known: no decision, the measure will make it
   assert.equal(railSqueezedIn(undefined, false, 1156), null);
 });
