@@ -78,7 +78,7 @@ class Ask(BaseModel, Writes["Written"]):
     required: list[str] = []
     optional: list[str] = []
     anytime: bool = False
-    note: str = Field("", max_length=280)
+    note: str = Field(default="", max_length=280)
 
 
 class NewCard(BaseModel, Born["CardView"]):
