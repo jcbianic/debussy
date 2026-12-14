@@ -6219,7 +6219,9 @@ const faced = (id, name) => {
   writeFileSync(join(instance, "personas", `${id}.toml`), `name = "${name}"\nface = "avatars/${id}.png"\n`);
   writeFileSync(join(instance, "avatars", `${id}.png`), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
   const cast = join(instance, "cast.toml");
-  writeFileSync(cast, `${existsSync(cast) ? readFileSync(cast, "utf8") : ""}${id} = "${id}"\n`);
+  // one line per agent: a second test that faces the same id replaces its line (a key twice makes cast.toml invalid, and `agent create` then fails for every test after)
+  const kept = (existsSync(cast) ? readFileSync(cast, "utf8") : "").split("\n").filter((l) => l && !l.startsWith(`${id} `) && !l.startsWith(`${id}=`));
+  writeFileSync(cast, `${[...kept, `${id} = "${id}"`].join("\n")}\n`);
 };
 
 test("510:C1 the header of an agent's page opens on its face, before its name; compact, the face stays; with no image, its initial", EACH, async () => {
