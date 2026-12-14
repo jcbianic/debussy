@@ -1,7 +1,11 @@
 """The environment of the work Debussy launches (ADR 0075): no context of the instance, the launcher first on its PATH."""
 
+import http.server
 import os
+import socket
+import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -181,3 +185,50 @@ def test_the_launcher_says_a_restart_of_the_gateway_is_to_be_run_again():
     from debussy.kernel.work import LAUNCHER_SOURCE
 
     assert "a restart of the instance does this" in LAUNCHER_SOURCE and "run the command again" in LAUNCHER_SOURCE
+
+
+def a_launcher(tmp_path: Path, port: int) -> Path:
+    """The launcher of this machine's gateway at `port`, written as the work finds it."""
+    work = Work.of(
+        Settings(home=None, runtime=tmp_path / "rt", instance=None, env={"DEBUSSY_GATEWAY_PORT": str(port)}), tmp=tmp_path / "tmp"
+    )
+    work.env({})
+    return work.bin / "debussy"
+
+
+def test_the_launcher_of_the_hubs_own_work_loads_no_more_than_it_speaks(tmp_path):
+    """Every command of an agent starts the launcher: to this machine's gateway it speaks plain HTTP (http.client), no urllib.request,
+    and no hashlib, which a Hub's door in TLS alone needs (its pin)."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]  # nothing listens there once closed
+    probe = (
+        "import atexit, sys; atexit.register(lambda: print(sorted(m for m in ('urllib.request', 'hashlib') if m in sys.modules))); "
+        f"sys.argv = ['debussy', 'whoami']; exec(compile(open({str(a_launcher(tmp_path, port))!r}).read(), 'debussy', 'exec'))"
+    )
+    done = subprocess.run(["python3", "-c", probe], env={**os.environ, "DEBUSSY_TOKEN": "tok"}, capture_output=True, text=True)
+    assert (done.returncode, done.stdout.strip()) == (1, "[]") and "not reached" in done.stderr
+
+
+def test_a_gateway_that_answers_an_error_has_the_launcher_say_it_and_exit_1(tmp_path):
+    class Failing(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            self.send_response(500)
+            self.send_header("content-length", "6")
+            self.end_headers()
+            self.wfile.write(b"broken")
+
+        def log_message(self, *a):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Failing)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        launcher = a_launcher(tmp_path, server.server_address[1])
+        done = subprocess.run(
+            [str(launcher), "x"], env={"PATH": os.environ["PATH"], "DEBUSSY_TOKEN": "tok"}, capture_output=True, text=True
+        )
+    finally:
+        server.shutdown()
+    assert done.returncode == 1 and not done.stdout and "the gateway answers 500: broken" in done.stderr
