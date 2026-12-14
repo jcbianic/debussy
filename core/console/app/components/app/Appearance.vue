@@ -26,7 +26,7 @@ defineEmits<{ open: []; toggle: [] }>();
         <BaseSegmented v-model="mode" :options="modes" :label="$t('shell.appearance.mode')" data-test="appearance-mode" />
         <span class="appearance__label">{{ $t('shell.appearance.curtain.title') }}</span>
         <BaseSegmented v-model="curtain" :options="curtains" :label="$t('shell.appearance.curtain.title')" data-test="appearance-curtain" />
-        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-moon" :label="populated ? $t('shell.appearance.lake.empty') : $t('shell.appearance.lake.fill')" :aria-pressed="populated" data-test="appearance-lake" @click="$emit('toggle')" />
+        <UButton size="xs" color="neutral" variant="outline" icon="i-lucide-moon" :label="$t('shell.commands.curtainPreview')" :aria-pressed="populated" data-test="appearance-curtain-preview" @click="$emit('toggle')" />
         <p v-if="reduced" class="appearance__label" data-test="appearance-reduced">{{ $t('shell.appearance.curtain.reduced') }}</p>
         <span class="appearance__label">{{ $t('shell.appearance.language') }}</span>
         <BaseSegmented v-model="language" :options="languages" :label="$t('shell.appearance.language')" data-test="appearance-language" />

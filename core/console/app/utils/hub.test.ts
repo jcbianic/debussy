@@ -55,16 +55,22 @@ function boxes(w: number, h: number): Box[] {
   return out;
 }
 
+function assertFits(w: number, h: number) {
+  const all = boxes(w, h);
+  for (const b of all) assert.ok(b.left >= 0 && b.right <= w && b.top >= 0 && b.bottom <= h, `${w}x${h}: the ${b.what} leaves the window (${JSON.stringify(b)})`);
+  for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(!overlap(a, b), `${w}x${h}: the ${a.what} covers the ${b.what}`);
+}
+
 test("in every window SIGNS matches, each sign shows whole, clear of the others and of the legend", () => {
   let checked = 0;
   for (let w = 1100; w <= 3900; w += 9) for (let h = 600; h <= 3500; h += 13) {
     if (!shows(w, h)) continue;
-    const all = boxes(w, h);
-    for (const b of all) assert.ok(b.left >= 0 && b.right <= w && b.top >= 0 && b.bottom <= h, `${w}x${h}: the ${b.what} leaves the window (${JSON.stringify(b)})`);
-    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) assert.ok(!overlap(a, b), `${w}x${h}: the ${a.what} covers the ${b.what}`);
+    assertFits(w, h);
     checked++;
   }
   assert.ok(checked > 5000, `the grid covers the windows of the signs (${checked})`);
-  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [3840, 2160]] as const) assert.ok(shows(w, h), `${w}x${h} hangs the signs`);
+  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1680, 1050], [1920, 1080], [2560, 1440], [3840, 2160]] as const) assert.ok(shows(w, h), `${w}x${h} hangs the signs`);
+  for (const [w, h] of [[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1600, 900], [1680, 1050], [1920, 1080], [2560, 1440], [3840, 2160]] as const) assertFits(w, h);   // the common windows, whatever the grid's step
+  for (const k of [3, 4, 5, 6, 7, 8]) for (const [w, h] of [[Math.max(384 * k, 480 * (k - 1) + 1), 200 * k], [480 * k, 432 * k]] as const) { assert.ok(shows(w, h), `${w}x${h} hangs the signs`); assertFits(w, h); }   // the corners of each scale
   for (const [w, h] of [[390, 844], [1024, 768], [3440, 1440], [1280, 1600]] as const) assert.ok(!shows(w, h), `${w}x${h} stands them in a column`);
 });

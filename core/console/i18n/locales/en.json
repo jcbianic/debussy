@@ -61,10 +61,6 @@
         "title": "Waiting screen",
         "reduced": "Animated stays still when the system asks for less motion."
       },
-      "lake": {
-        "fill": "Populate the lake",
-        "empty": "Empty the lake"
-      },
       "curtains": {
         "animated": "Animated",
         "still": "Still",
@@ -572,6 +568,7 @@
       "publishDraft": "Publish the draft",
       "askEvolution": "Ask for an evolution",
       "hub": "The lake: populate, empty",
+      "curtainPreview": "Preview the loading screen",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
       "rail": "Page panel: fold, unfold",

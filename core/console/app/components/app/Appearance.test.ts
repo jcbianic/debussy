@@ -43,14 +43,14 @@ test("the sentence on reduced motion appears only when the system asks for less 
   assert.match(reduced.find("[data-test=appearance-reduced]")!.textContent!, /moins de mouvement/);
 });
 
-test("under the waiting-screen choice, one toggle populates the lake or empties it, says which in its word and aria-pressed, and emits « toggle »", async () => {
-  const empty = await mount(Appearance, { ...props, populated: false });
-  const button = empty.find("[data-test=appearance-lake]")!;
-  assert.equal(button.textContent!.trim(), "Peupler le lac");
+test("under the waiting-screen choice, the button keeps its word, « Voir l'écran de chargement »; it toggles the hub: aria-pressed says whether it is open, a click emits « toggle »", async () => {
+  const closed = await mount(Appearance, { ...props, populated: false });
+  const button = closed.find("[data-test=appearance-curtain-preview]")!;
+  assert.equal(button.textContent!.trim(), "Voir l'écran de chargement");
   assert.equal(button.getAttribute("aria-pressed"), "false");
   (button as HTMLElement).click();
-  assert.equal(empty.emitted.toggle?.length, 1);
-  const full = await mount(Appearance, { ...props, populated: true });
-  assert.equal(full.find("[data-test=appearance-lake]")!.textContent!.trim(), "Vider le lac");
-  assert.equal(full.find("[data-test=appearance-lake]")!.getAttribute("aria-pressed"), "true");
+  assert.equal(closed.emitted.toggle?.length, 1);
+  const open = await mount(Appearance, { ...props, populated: true });
+  assert.equal(open.find("[data-test=appearance-curtain-preview]")!.textContent!.trim(), "Voir l'écran de chargement");
+  assert.equal(open.find("[data-test=appearance-curtain-preview]")!.getAttribute("aria-pressed"), "true");
 });

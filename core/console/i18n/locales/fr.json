@@ -61,10 +61,6 @@
         "title": "Écran d'attente",
         "reduced": "Animé reste fixe quand le système demande moins de mouvement."
       },
-      "lake": {
-        "fill": "Peupler le lac",
-        "empty": "Vider le lac"
-      },
       "curtains": {
         "animated": "Animé",
         "still": "Fixe",
@@ -572,6 +568,7 @@
       "publishDraft": "Publier le brouillon",
       "askEvolution": "Demander une évolution",
       "hub": "Le lac : peupler, vider",
+      "curtainPreview": "Voir l'écran de chargement",
       "up": "Remonter d'un niveau",
       "sidebar": "Barre latérale : replier, déplier",
       "rail": "Panneau de la page : replier, déplier",

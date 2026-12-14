@@ -39,8 +39,9 @@ export function hubOf(sections: readonly NavSection[], foot: readonly NavItem[],
 }
 
 /** The windows where every sign and the legend show on the lake: the scene's pixel is a whole `k` screen pixels, set by the width (the width
- * between 480(k-1) and 480k, the height under 432k), with 385 columns (the signs, framed, span x 75 to 430) and 220 rows of the scene (y 147 to 367,
- * the legend under them). Anywhere else the signs stand in a column, the legend under it. */
+ * between 480(k-1) and 480k, the height under 432k), with 384 columns (the signs, framed, span x 75 to 430) and 200 rows of the scene (from the moon's tag
+ * to the legend under the heron's), which holds the 16:9 laptop windows, 1536×864 included. hub.test.ts walks the windows these match and checks that each tag and the legend lie whole in the window, clear of one another.
+ * Anywhere else (a phone, an ultra-wide) the signs stand in a column, the legend under it. */
 export const SIGNS = [3, 4, 5, 6, 7, 8]
-  .map((k) => `(min-width: ${Math.max(385 * k, 480 * (k - 1) + 1)}px) and (max-width: ${480 * k}px) and (min-height: ${220 * k}px) and (max-height: ${432 * k}px)`)
+  .map((k) => `(min-width: ${Math.max(384 * k, 480 * (k - 1) + 1)}px) and (max-width: ${480 * k}px) and (min-height: ${200 * k}px) and (max-height: ${432 * k}px)`)
   .join(", ");
