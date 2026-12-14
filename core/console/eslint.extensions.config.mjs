@@ -1,8 +1,9 @@
 // The ESLint of the extensions' console layers (`extensions/<x>/debussy_<x>/console`), which live outside this folder: run from `extensions/`
-// with this file (`pnpm lint` does, and lint/rules.test.mjs). Only the i18n rules apply to them: Nuxt's configuration is kept for its parsers
-// and plugins, its rules dropped. Widening it to the rest of the console's rules is another subject.
+// with this file (`pnpm lint` does, and lint/rules.test.mjs). Only the i18n rules apply to them, and the one that keeps their Nuxt UI
+// components styled (their sources are scanned with the console's): Nuxt's configuration is kept for its parsers and plugins, its rules
+// dropped. Widening it to the rest of the console's rules is another subject.
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
-import { RAW_TEXT } from "./lint/debussy.mjs";
+import { RAW_TEXT, plugin } from "./lint/debussy.mjs";
 
 // Nuxt's configuration looks for TypeScript from the working folder, `extensions/` here, which has none: its parser is found from this one.
 const from = process.cwd();
@@ -16,4 +17,5 @@ export default [
   ...parsersOnly,
   { name: "debussy/extensions-i18n", files: ["*/debussy_*/console/**/*.vue"], rules: { "@intlify/vue-i18n/no-raw-text": ["error", RAW_TEXT], "@intlify/vue-i18n/no-dynamic-keys": "error" } },
   { name: "debussy/extensions-i18n-ts", files: ["*/debussy_*/console/**/*.ts"], rules: { "@intlify/vue-i18n/no-dynamic-keys": "error" } },
+  { name: "debussy/extensions-u-named-whole", files: ["*/debussy_*/console/**/*.{vue,ts}"], plugins: { debussy: plugin }, rules: { "debussy/u-named-whole": "error" } },
 ];
