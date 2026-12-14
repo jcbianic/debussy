@@ -13,9 +13,10 @@ false stop. `<job>.rc` is written last.
 
 On SIGTERM (the queue cancels or expires the job) it stops the tree it knows, whatever the command does: SIGTERM to each member, `grace`
 seconds, then SIGKILL to whoever is left (the tree read again), and it ends with 143. A process that was born and gone between two
-readings was never seen: that is the limit."""
+readings was never seen: that is the limit.
 
-from __future__ import annotations
+It lives as long as its job: it imports subprocess (it reads `ps` and waits with a timeout), no pathlib, no typing (its annotations,
+never evaluated, are the checker's)."""
 
 import contextlib
 import json
@@ -25,8 +26,10 @@ import signal
 import subprocess
 import sys
 import time
-from pathlib import Path
-from typing import Any
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from typing import Any
 
 Row = tuple[int, int, int, int, str]  # pid, ppid, pgid, rss (KiB), start time (opaque: it tells a pid's reuse)
 KILLED = 137
@@ -91,10 +94,15 @@ class Tree:
         return members, kib
 
 
+def replace(path: str, text: str) -> None:
+    """`path` holds `text`, written whole: a reader finds the former text or the new one, never half of it."""
+    with open(path + ".tmp", "w") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
 def write_mem(path: str, peak_mib: int, stopped_by: str) -> None:
-    tmp = Path(path + ".tmp")
-    tmp.write_text(json.dumps({"peak_mib": peak_mib, "stopped_by": stopped_by}))
-    tmp.replace(path)
+    replace(path, json.dumps({"peak_mib": peak_mib, "stopped_by": stopped_by}))
 
 
 def kill_all(tree: Tree) -> None:
@@ -180,9 +188,7 @@ def supervise(cfg: dict[str, Any]) -> int:
 def finish(cfg: dict[str, Any], rc: int, peak_mib: int | None, stopped_by: str) -> int:
     if peak_mib is not None:
         write_mem(cfg["mem"], peak_mib, stopped_by)
-    tmp = Path(cfg["rc"] + ".tmp")
-    tmp.write_text(str(rc))
-    tmp.replace(cfg["rc"])
+    replace(cfg["rc"], str(rc))
     return rc
 
 

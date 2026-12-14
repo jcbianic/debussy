@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import subprocess
 import sys
 import time
 
@@ -10,7 +11,7 @@ from debussy.kernel.errors import DomainError
 from debussy.kernel.settings import Settings
 from debussy.kernel.work import CONTEXT, Work
 from debussy.session import Kit
-from debussy.session._supervise import supervise
+from debussy.session._supervise import SUPERVISOR
 from debussy.session.claude import ClaudeLocal, read_stream
 from debussy.session.places import PlaceKey
 from debussy.session.runner import Launch, Ref
@@ -256,13 +257,22 @@ def test_the_transcript_is_found_by_session_id(tmp_path):
     assert runner.observe(Ref("none", None, "other")).transcript is None
 
 
+def supervised(cfg: dict[str, object], clocks: str = "") -> int:
+    """The supervisor's code, run as `local.py` starts it: a process of its own, which forks (never from a test's worker, which has
+    threads); `clocks`, the source of a pair of clocks it is given instead of the machine's."""
+    if not clocks:
+        return subprocess.run([sys.executable, SUPERVISOR, json.dumps(cfg)]).returncode
+    probe = f"import json, sys; from debussy.session._supervise import supervise; sys.exit(supervise(json.loads(sys.argv[1]), {clocks}))"
+    return subprocess.run([sys.executable, "-c", probe, json.dumps(cfg)]).returncode
+
+
 def test_the_supervisor_writes_claude_s_exit_code_once_it_ends(tmp_path):
     stub = tmp_path / "claude"
     stub.write_text(f"#!{sys.executable}\nimport sys\nprint(sys.stdin.read().upper())\nsys.exit(4)\n")
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     (tmp_path / "p").write_text("salut")
     files = {k: str(tmp_path / k) for k in ("prompt", "out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
-    assert supervise({"exe": str(stub), "args": [], "cwd": "", **files}) == 4
+    assert supervised({"exe": str(stub), "args": [], "cwd": "", **files}) == 4
     assert (tmp_path / "out").read_text().strip() == "SALUT" and (tmp_path / "rc").read_text() == "4"
 
 
@@ -272,8 +282,10 @@ def test_the_supervisor_writes_how_long_the_machine_slept_before_its_exit_code(t
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     (tmp_path / "p").write_text("x")
     files = {k: str(tmp_path / k) for k in ("out", "err", "rc", "slept")} | {"prompt": str(tmp_path / "p")}
-    awake, wall = iter([100.0, 110.0]), iter([5000.0, 8610.0])  # +10 s awake, +3610 s in all: 3600 s asleep
-    assert supervise({"exe": str(stub), "args": [], "cwd": "", **files}, clocks=(lambda: next(wall), lambda: next(awake))) == 1
+    clocks = (
+        "(lambda w=iter([5000.0, 8610.0]): next(w), lambda a=iter([100.0, 110.0]): next(a))"  # +10 s awake, +3610 s in all: 3600 s asleep
+    )
+    assert supervised({"exe": str(stub), "args": [], "cwd": "", **files}, clocks) == 1
     assert float((tmp_path / "slept").read_text()) == 3600 and (tmp_path / "rc").exists()
 
 
@@ -288,8 +300,29 @@ def test_claude_local_observes_how_long_the_run_slept(tmp_path):
 def test_the_supervisor_of_a_missing_claude_writes_127_and_why(tmp_path):
     (tmp_path / "p").write_text("x")
     files = {k: str(tmp_path / k) for k in ("out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
-    assert supervise({"exe": str(tmp_path / "none"), "args": [], "cwd": str(tmp_path), **files}) == 127
+    assert supervised({"exe": str(tmp_path / "none"), "args": [], "cwd": str(tmp_path), **files}) == 127
     assert (tmp_path / "rc").read_text() == "127" and "none" in (tmp_path / "err").read_text()
+    missing = {**files, "err": str(tmp_path / "err2")}
+    assert supervised({"exe": sys.executable, "args": [], "cwd": str(tmp_path / "gone"), **missing}) == 127  # nor in a folder gone
+    assert "gone" in (tmp_path / "err2").read_text()
+
+
+def test_the_supervisor_of_a_run_imports_only_what_waiting_on_one_child_takes(tmp_path):
+    """One supervisor lives as long as its run: subprocess, pathlib and typing would weigh two megabytes more on every live run."""
+    (tmp_path / "p").write_text("")
+    files = {k: str(tmp_path / k) for k in ("out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
+    cfg = json.dumps({"exe": "true", "args": [], "cwd": "", **files})
+    done = subprocess.run([sys.executable, "-X", "importtime", SUPERVISOR, cfg], capture_output=True, text=True)
+    imported = {line.rsplit("|", 1)[-1].strip() for line in done.stderr.splitlines() if line.startswith("import time:")}
+    assert done.returncode == 0 and imported and not imported & {"subprocess", "pathlib", "typing", "threading", "selectors"}
+
+
+def test_the_supervisor_gives_its_cli_the_signals_python_ignores_back(tmp_path):
+    """Python ignores SIGPIPE: a CLI, and what it starts, must die of a closed pipe as under any shell, not write on to an error."""
+    (tmp_path / "p").write_text("")
+    files = {k: str(tmp_path / k) for k in ("out", "err", "rc")} | {"prompt": str(tmp_path / "p")}
+    assert supervised({"exe": "sh", "args": ["-c", "yes | head -n 1"], "cwd": "", **files}) == 0
+    assert (tmp_path / "out").read_text() == "y\n" and (tmp_path / "err").read_text() == ""  # `yes` was killed, said no broken pipe
 
 
 def test_a_run_started_by_an_earlier_process_is_read_by_its_pid(tmp_path):
