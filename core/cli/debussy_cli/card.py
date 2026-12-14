@@ -1381,7 +1381,9 @@ def decide(
 
 @app.command()
 @guarded
-def demand(id: Id = "", ask: AskTypes = None, to: AskFor = "", anytime: AskAnytime = False, note: AskNote = "", as_json: Json = False) -> None:
+def demand(
+    id: Id = "", ask: AskTypes = None, to: AskFor = "", anytime: AskAnytime = False, note: AskNote = "", as_json: Json = False
+) -> None:
     """Ask for artifacts for a step ahead of a card, each required or optional, or wish for them with no step (`--anytime`); it is told
     to its handler. The Director alone."""
     req = asked(ask, to, anytime, note)
