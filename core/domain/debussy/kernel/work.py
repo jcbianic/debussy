@@ -137,16 +137,13 @@ LAUNCHER_SOURCE = r'''#!/usr/bin/env python3
 # The instance's `debussy` for the work Debussy launches (ADR 0075): it knows the gateway's URL and reads the run token, and sends each
 # command to the gateway, which runs it. Standard library only. Written by Debussy.
 import base64
-import hashlib
 import http.client
 import json
 import os
 import ssl
 import stat
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 
 URL = @URL@
 FINGERPRINT = @FINGERPRINT@  # set: the door of a Hub, in TLS, whose certificate must be this one's sha256 (a runner's work)
@@ -184,9 +181,13 @@ class Refused(Exception):
     pass
 
 
-def pinned(request_url, body, headers):
-    """The response of a POST to a door in TLS whose certificate is the pinned one: compared before the first byte of the request."""
-    parts = urllib.parse.urlsplit(request_url)
+def connect(parts):
+    """The connection to the gateway: plain to this machine's, and never through a proxy (the token stays on 127.0.0.1); to a Hub's door,
+    in TLS, its certificate compared with the pinned one before the first byte of the request."""
+    if not FINGERPRINT:
+        return http.client.HTTPConnection(parts.hostname, parts.port)
+    import hashlib  # here: the Hub's own work, every command of its agents, does not pay for it
+
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # the pin below is the check, as a self-signed door has no other
     conn = http.client.HTTPSConnection(parts.hostname, parts.port, context=context, timeout=30)
@@ -197,8 +198,7 @@ def pinned(request_url, body, headers):
         raise Refused("the fingerprint of the Hub's door is not the one pinned at join: the Hub changed or is not the one joined; nothing was sent")
     conn.timeout = None  # a command may run long
     conn.sock.settimeout(None)
-    conn.request("POST", parts.path, body=body, headers=headers)
-    return conn.getresponse()
+    return conn
 
 
 def main():
@@ -211,26 +211,22 @@ def main():
         sent["files"] = files_of(sys.argv[1:])
     body = json.dumps(sent).encode()
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    parts = urllib.parse.urlsplit(URL + "/cli")
     try:
-        if FINGERPRINT:
-            response = pinned(URL + "/cli", body, headers)
-            if response.status != 200:
-                e = urllib.error.HTTPError(URL, response.status, "", response.headers, response)
-                raise e
-        else:
-            request = urllib.request.Request(URL + "/cli", data=body, headers=headers)
-            response = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request)  # never a proxy: the token stays on 127.0.0.1
+        conn = connect(parts)
+        conn.request("POST", parts.path, body=body, headers=headers)
+        response = conn.getresponse()
     except Refused as e:
         say(str(e))
         return 1
-    except urllib.error.HTTPError as e:
-        if e.code == 401:
-            say("the gateway refuses this token: the run it belongs to is over")
-            return 3
-        say("the gateway answers " + str(e.code) + ": " + e.read().decode("utf-8", "replace").strip())
-        return 1
     except OSError as e:
         say("the gateway at " + URL + " is not reached (" + str(getattr(e, "reason", e)) + ")")
+        return 1
+    if response.status == 401:
+        say("the gateway refuses this token: the run it belongs to is over")
+        return 3
+    if response.status != 200:
+        say("the gateway answers " + str(response.status) + ": " + response.read().decode("utf-8", "replace").strip())
         return 1
     try:
         with response:
