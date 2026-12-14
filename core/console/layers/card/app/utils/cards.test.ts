@@ -118,7 +118,7 @@ test("a type the board refuses says why, and where a card stands is said in word
 });
 
 test("a pull request's state is said and tinted; a state GitHub did not give is not", () => {
-  assert.deepEqual(["open", "merged", "closed"].map((s) => cardLinkState(s, FR_TONGUE)), [{ label: "Ouverte", tone: "ok" }, { label: "Fusionnée", tone: "active" }, { label: "Fermée", tone: "bad" }]);
+  assert.deepEqual(["open", "merged", "closed"].map((s) => cardLinkState(s, FR_TONGUE)), [{ label: "Ouverte", tone: "ok" }, { label: "Fusionnée", tone: "neutral" }, { label: "Fermée", tone: "neutral" }]);
   assert.equal(cardLinkState("", FR_TONGUE), null);
   assert.equal(cardLinkState("toString", FR_TONGUE), null);
 });

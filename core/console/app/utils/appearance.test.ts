@@ -635,3 +635,20 @@ test("the cold-start script puts the cookie's mode on <html data-curtain>, Anima
   assert.equal(run("debussy-palette=contraste"), "animated");
   assert.equal(document.documentElement.dataset.palette, "contraste");
 });
+
+test("a pull request's state carries one accent: open is green, draft, merged and closed are muted, and none of it leaks onto Reka's triggers", () => {
+  const strip = (file: string) => css(file).replace(/\/\*[\s\S]*?\*\//g, "");
+  const board = strip("components/board.css");
+  const base = strip("components/base.css");
+  const card = strip("components/card.css");
+  const body = (css: string, selector: string) => new RegExp(`^${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
+  const WHERE = ":is(.pull-row__state, .pill, .pull-icon)";
+  assert.doesNotMatch(board, /^\[data-state="(open|draft|merged|closed)"\]/m, "board.css: no bare state rule (Reka sets data-state on its triggers)");
+  assert.match(body(board, `${WHERE}[data-state="open"]`), /color:\s*var\(--sk-ok\)/);
+  for (const state of ["draft", "merged", "closed"]) assert.match(body(board, `${WHERE}[data-state="${state}"]`), /color:\s*var\(--sk-ink3\)/, state);
+  assert.match(body(base, '.segmented__icon[data-state="open"]'), /--sk-ok/);
+  for (const state of ["draft", "merged", "closed"]) assert.match(body(base, `.segmented__icon[data-state="${state}"]`), /color:\s*var\(--sk-ink3\)/, `segmented ${state}`);
+  assert.doesNotMatch(`${board}${base}`, /data-state="(merged|closed|draft)"\][^{]*\{[^}]*--sk-(bad|violet|tint-violet|ink2)/, "no state keeps its own colour");
+  assert.match(body(card, '.card-linkrow .pill[data-tone="neutral"]'), /color:\s*var\(--sk-ink3\)/, "the link's neutral pill is muted");
+  assert.doesNotMatch(base, /^\.pill\[data-tone="neutral"\]/m, "the other neutral pills are left alone");
+});

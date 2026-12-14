@@ -38,10 +38,10 @@ const warned = computed(() => props.source.missing === "base" || props.source.mi
       <div v-if="source.pulls.length" class="card-repo__pulls" data-test="card-repo-pulls">
         <UDropdownMenu v-if="menu && read" :items="items" :content="{ align: 'start' }" :ui="{ content: 'card-pulls__list' }">
           <button ref="trigger" type="button" class="card-pulls__btn" :aria-label="t('card.changes.pullMenu', { repo: name, n: read.number, state: stateWord(read.state) })" :aria-disabled="busy ? 'true' : undefined" :data-busy="busy ? '' : undefined" data-test="card-repo-menu">
-            <UIcon :name="CARD_PULL_ICON[read.state] ?? CARD_PULL_ICON.open!" class="icon-s" :data-state="read.state || undefined" /><b class="num">#{{ read.number }}</b><span>{{ read.title }}</span><UIcon name="i-lucide-chevron-down" class="icon-s" />
+            <UIcon :name="CARD_PULL_ICON[read.state] ?? CARD_PULL_ICON.open!" class="icon-s pull-icon" :data-state="read.state || undefined" /><b class="num">#{{ read.number }}</b><span>{{ read.title }}</span><UIcon name="i-lucide-chevron-down" class="icon-s" />
           </button>
           <template #item="{ item }">
-            <span class="card-pulls__opt"><UIcon :name="CARD_PULL_ICON[item.pull.state] ?? CARD_PULL_ICON.open!" class="icon-m" :data-state="item.pull.state || undefined" /><b class="num">#{{ item.pull.number }}</b><span :title="item.pull.title">{{ item.pull.title }}</span><small v-if="item.pull.state">{{ stateWord(item.pull.state) }}</small><UIcon v-if="item.pull.read" name="i-lucide-check" class="icon-s card-pulls__tick" data-test="card-pulls-tick" /></span>
+            <span class="card-pulls__opt"><UIcon :name="CARD_PULL_ICON[item.pull.state] ?? CARD_PULL_ICON.open!" class="icon-m pull-icon" :data-state="item.pull.state || undefined" /><b class="num">#{{ item.pull.number }}</b><span :title="item.pull.title">{{ item.pull.title }}</span><small v-if="item.pull.state">{{ stateWord(item.pull.state) }}</small><UIcon v-if="item.pull.read" name="i-lucide-check" class="icon-s card-pulls__tick" data-test="card-pulls-tick" /></span>
           </template>
         </UDropdownMenu>
         <div v-else class="segmented" role="group" :aria-label="t('card.changes.pullsOf', { repo: name })">
