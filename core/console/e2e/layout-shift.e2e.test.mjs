@@ -210,3 +210,43 @@ test("532 criterion 5: a card that becomes due while the board is open moves no 
     await context.close();
   }
 });
+
+// Criterion 3 (Q1): the tab clicked stays under the pointer. Where its line is drawn (the course as a column), it is within 2 px of the click, going and coming back; where the course is in « Parcours ▾ » (no room, or a wide view),
+// the page does not jump and the open tab of the bar is in view. The clicks are the Director's own (trusted).
+for (const width of [1440, 1200]) {
+  test(`532 criterion 3: the tab clicked stays under the pointer, or the page does not jump (${width})`, { timeout: 120_000 }, async (t) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    try {
+      await instance.signIn(context);
+      const page = await context.newPage();
+      await page.goto(`${instance.url}/`);
+      await hydrated(page);
+      await page.goto(`${instance.url}/cards/${withPlan}?vue=echange`);
+      await hydrated(page);
+      await page.locator("[data-test=card-panel]").waitFor();
+      await settle(1000);
+      for (const tab of ["plan", "echange", "plan"]) {
+        const line = page.locator(`.card-course-col [data-tab="${tab}"]`).first();
+        const before = await page.evaluate(() => scrollY);
+        const box = await line.boundingBox();   // null: the course is in « Parcours ▾ » (no room, or a wide view)
+        if (box) await line.click();
+        else { await page.locator("[data-test=card-course-toggle]").click(); await line.click(); }
+        await page.waitForFunction((x) => new URL(location.href).searchParams.get("vue") === x, tab);
+        await settle(600);   // the transition and the settle of the page
+        const after = await line.boundingBox();
+        if (box && after) {
+          t.diagnostic(`${width} ${tab}: line stays drawn, moved ${(after.x - box.x).toFixed(1)},${(after.y - box.y).toFixed(1)}`);
+          assert.ok(Math.abs(after.x - box.x) <= 2 && Math.abs(after.y - box.y) <= 2, `${tab}: the clicked line moved from ${box.x},${box.y} to ${after.x},${after.y}`);
+        } else {
+          const open = tab === "echange" ? null : await page.locator(`[data-test=card-artifact-bar] [data-tab="${tab}"][aria-selected=true]`).first().boundingBox();   // the Échange is no artifact: no tab in the bar
+          const jump = (await page.evaluate(() => scrollY)) - before;
+          t.diagnostic(`${width} ${tab}: line not drawn after the click, page moved ${jump} px, the bar's tab at ${open ? Math.round(open.x) : "-"}`);
+          if (tab !== "echange") assert.ok(open && open.x >= 0 && open.x + open.width <= 1200 + (width - 1200), `${tab}: the open tab of the bar is not in view`);
+          assert.ok(Math.abs(jump) <= 2, `${tab}: the page jumped by ${jump} px`);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
