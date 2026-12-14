@@ -21,12 +21,20 @@ const PENDING = {
 const BOARD = "shiftb";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
 const TOML = `[board]
 name = "Les décalages"
-${["a", "b", "c", "d", "e"].map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n`).join("")}[[types]]
+${["a", "b", "c", "d", "e"].map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n${s === "b" ? 'when = { decision = "validation" }\n' : ""}`).join("")}[[types]]
 id = "work"
 [[types.artifacts]]
 id = "plan"
 label = "Plan"
 form = "file"
+[[types.artifacts]]
+id = "demo"
+label = "La démo"
+form = "file"
+[[types.decisions]]
+id = "validation"
+on = ["demo"]
+options = [{ id = "ok", label = "Validé", green = true }]
 [[routines]]
 id = "hygiene"
 label = "Hygiène"
@@ -36,7 +44,7 @@ brief = "Passer en revue."
 `;
 const PLAN = "# Le plan\n\n" + Array.from({ length: 6 }, (_, i) => `Le paragraphe ${i + 1} du plan court sur la ligne. `.repeat(6)).join("\n\n") + "\n";
 
-let instance, browser, withPlan, withoutPlan;
+let instance, browser, withPlan, withoutPlan, third;
 const stopAll = async () => { await browser?.close(); await instance?.stop(); };
 onKilled(stopAll);
 
@@ -54,7 +62,7 @@ before(async () => {
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
   withoutPlan = await create("Une carte sans plan");
   withPlan = await create("Une carte avec un plan");
-  await create("Une troisième carte");
+  third = await create("Une troisième carte");
   const dir = join(instance.instance, "..", "depot");
   mkdirSync(dir, { recursive: true });
   const plan = join(dir, "plan.md");
@@ -159,3 +167,45 @@ for (const mode of ["direct", "nav"]) {
     }
   });
 }
+
+// Criterion 5: on a board left open, a card that becomes « à vous » moves no tile already drawn: the pills announce it, the columns keep their order; a reload pins it.
+test("532 criterion 5: a card that becomes due while the board is open moves no tile; a reload pins it", { timeout: 120_000 }, async (t) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    await instance.signIn(context);
+    await watch(context);
+    const page = await context.newPage();
+    await page.goto(`${instance.url}/`);
+    await hydrated(page);
+    await page.goto(`${instance.url}${SCREENS.board.path()}`);
+    await hydrated(page);
+    await page.locator("[data-test=board-card]").first().waitFor();
+    assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "a card is already pinned: the fixture is not at rest");
+    const boxes = () => page.locator("[data-test=board-card]").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [el.querySelector("a.cardtile__title")?.getAttribute("href"), r.x, r.y, r.height]; }));
+    const before = await boxes();
+    const demo = join(instance.instance, "..", "depot", "demo.md");
+    writeFileSync(demo, "# La démo\n");
+    const deposited = await page.evaluate(() => performance.now());
+    assert.equal(instance.debussy("card", "artifact", "--id", String(third), "--type", "demo", "--file", demo).status, 0, "the demo is not deposited");
+    await page.locator("[data-test=board-to-decide]").waitFor({ timeout: 60_000 });   // the pill announces the card, read again by the page itself
+    await settle(1500);
+    const after = await boxes();
+    assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "the card was pinned while the page was open");
+    assert.deepEqual(after.map(([n]) => n), before.map(([n]) => n), "the tiles changed");
+    // A tile is pushed only by what its own predecessors in the column gain (the card that became due shows its verdict: that is its state, not a jump); the fixture keeps its cards in one column.
+    let grown = 0;
+    for (const [i, [name, x, y, h]] of before.entries()) {
+      assert.ok(Math.abs(after[i][1] - x) <= 2 && Math.abs(after[i][2] - (y + grown)) <= 2, `${name} moved from ${x},${y} to ${after[i][1]},${after[i][2]} (expected y ${y + grown})`);
+      grown += after[i][3] - h;
+    }
+    const entries = await read(page);
+    const score = shiftScore(entries, deposited, Infinity);
+    t.diagnostic(`score while the card arrives ${score.toFixed(3)}; ${shiftSources(entries, deposited, Infinity, 3).map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
+    assert.ok(score <= THRESHOLD, `the board shifted ${score.toFixed(3)} while the card arrived`);
+    await page.reload();
+    await hydrated(page);
+    await page.locator("[data-test=board-pinned]").waitFor();
+  } finally {
+    await context.close();
+  }
+});
