@@ -940,3 +940,24 @@ test("523:C4 a click on the stage of the piece open does not change the piece; a
   await set({ detail: full({ card: { ...detail().card, id: 99 } }), tab: "journal" });
   assert.equal(chosen(find), "validation", "another card: the current stage again");
 });
+
+// 532 T3a: the tab clicked stays under the pointer. The dashboard notes where the clicked `[data-tab]` was, and once the tab has changed brings the window by the gap to the element of that tab that is drawn.
+test("532 a click on a tab notes its place; once the tab changed the window is scrolled by the gap, so the tab stays under the pointer", async () => {
+  const scrolled: number[] = [];
+  const old = window.scrollBy;
+  window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
+  try {
+    const { find, set } = await mount(Dashboard, props({ tab: "demo" }));
+    await set({ tab: "framing" });   // no click: the keyboard, an address
+    await settle();
+    assert.deepEqual(scrolled, [], "a change with no click moves nothing");
+    const tab = find("[data-test=card-artifact-bar] [data-tab=questions]")!;
+    (tab as HTMLElement).getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
+    tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));   // where the Director clicked: 300
+    (tab as HTMLElement).getBoundingClientRect = () => ({ top: 340 }) as DOMRect;   // the page moved the tab 40 px down with the change
+    (tab as HTMLElement).getClientRects = () => [{}] as unknown as DOMRectList;
+    await set({ tab: "questions" });
+    await settle();
+    assert.deepEqual(scrolled, [40]);
+  } finally { window.scrollBy = old; }
+});
