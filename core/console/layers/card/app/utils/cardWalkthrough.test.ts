@@ -168,3 +168,12 @@ test("527:C3 j and k go to the next and the previous file of the step read, and 
   assert.equal(file(2, 3)["card.diff.next"], undefined);
   assert.equal(cardWalkthroughActs(0, 2, () => {})["card.diff.next"], undefined, "none without the region's");
 });
+
+test("527:C5 an anchor carries the comments already sent on its file's lines, none on the whole file, and none while the diff is unread", () => {
+  const line = { text: "Pourquoi ?", at: "2026-11-09T10:00:00Z", actor: "director", actor_name: "director", line: 5, end_line: 5, side: "new", anchor: "", outdated: false };
+  const files = CHANGES.map((f) => (f.path === "core/tri.py" ? { ...f, comments: [line, { ...line, line: 0, text: "Fichier" }] } : f));
+  const a = cardWalkthrough(deposit([step({ anchors: [anchor("core/tri.py", 5), anchor("notes.md", 1)] })]), { ...diff(), files } as CardDiff).steps[0]!.anchors;
+  assert.deepEqual(a[0]!.comments.map((c) => c.text), ["Pourquoi ?"]);
+  assert.deepEqual(a[1]!.comments, []);
+  assert.deepEqual(cardWalkthrough(deposit([step({ anchors: [anchor("core/tri.py", 5)] })]), null).steps[0]!.anchors[0]!.comments, []);
+});

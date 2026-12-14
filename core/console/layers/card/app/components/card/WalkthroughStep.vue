@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // A step, in two columns (the story on the left, the diff on the right; the story above under the container's width): its rank, its title and, when an anchor moved, « périmée »;
 // its why (markdown); its point of attention in a box of its own; its figures (files, + and −) and its files as a numbered list (rank, path, + and −, a link to the first anchor of the path; `reading` is the rank, from 0, of the file read; a click asks `file`; the hover of one lights its twin on the other side, `linked`); its « Valider l'étape » button (a button, not an input: a click on an input would take the keys `v`, ← and →), and « Valider et passer à la suivante » (`mark`, then `next`) while the step is open and not the last. On the right, the hunk of each anchor (`opened` lists the bands unfolded, `<step>:<anchor>:<band>`; `unfold` asks for one), then the contexts the step quotes, folded (`open` lists those
-// unfolded, a click asks to turn one over: `toggle`, by its place). A step outdated keeps all of it but the rows of the anchors
+// unfolded, a click asks to turn one over: `toggle`, by its place). The comments of the review on the anchors (`queue`, the card's whole, passed down; `comment`, `amend` and `discard` come back up) are the anchor's. A step outdated keeps all of it but the rows of the anchors
 // that moved, which are a notice. Presents only.
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
+import type { CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
 const route = useRoute();
-defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number }>();
+defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; queue?: readonly CardReviewComment[] }>();
 const hover = ref(0);   // the rank of the file hovered, on either side (0: none)
 const rankOf = (j: number, step: CardWalkStep) => step.files.find((f) => f.anchors.includes(j))!.rank;
-const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; file: [to: number] }>();
+const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; file: [to: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 const bands = (opened: ReadonlySet<string> | undefined, at: number, j: number) => [...(opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === at && a === j ? [b!] : []; });
 const pad = (n: number) => String(n).padStart(2, "0");
 const lines = (c: { line: number; end: number }) => (c.end > c.line ? `${c.line}–${c.end}` : `${c.line}`);
@@ -50,7 +51,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       </div>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">
-      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover === rankOf(j, step)" :flash="flash === j" :open="bands(opened, at, j)" @hover="(on) => hover = on ? rankOf(j, step) : 0" @unfold="(b) => emit('unfold', j, b)" />
+      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover === rankOf(j, step)" :flash="flash === j" :open="bands(opened, at, j)" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? rankOf(j, step) : 0" @unfold="(b) => emit('unfold', j, b)" />
       <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
         <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
         <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">

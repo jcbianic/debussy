@@ -1,13 +1,13 @@
 // A walkthrough as the console reads it, without Vue or the DOM (card 457): its steps (what the brick parsed, `ArtifactView.steps`) each anchor set against the diff
 // the card reads under `card-diff-<n>`. An anchor designates, it never copies: its rows are cut from the diff here, and one the brick says moved since the deposit
 // (`CardDiff.outdated`) has none, so that the step is told outdated and keeps its why. The rule that an anchor is outdated is the brick's, not this file's. Tested by `pnpm test`.
-import { cardRangeEdges, cardSpotRange, type CardRangeEdge } from "./cardReview.ts";
-import type { CardArtifact, CardChange, CardDiff, CardDiffRow, CardShelf } from "./cards.ts";
+import { cardRangeEdges, cardReviewOnFile, cardSpotRange, type CardRangeEdge } from "./cardReview.ts";
+import type { CardArtifact, CardChange, CardDiff, CardDiffComment, CardDiffRow, CardShelf } from "./cards.ts";
 
 export type CardWalkthroughDeposit = Pick<CardArtifact, "id" | "steps"> & Partial<Pick<CardArtifact, "preamble" | "commit">>;
 type Anchor = CardArtifact["steps"][number]["anchors"][number];
 /** What an anchor shows: its `rows`, or why not: the brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: the diff is not read yet; the brick says a file that left the diff is `outdated`). */
-export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[] };
+export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[]; comments: CardDiffComment[] };
 /** What an anchor draws of its hunk, in order (by index in `hunk`): a row (`edge`: its place in the anchored block, `null` outside), a band of rows folded (`fold`, both included; `unchanged`: only context rows), or a jump of `gap` lines to the hunk before or after. */
 export type CardWalkPart = { row: number; edge: CardRangeEdge | null } | { fold: [from: number, to: number]; unchanged: boolean } | { gap: number };
 /** A file of a step: the anchors (their places in the step, from 0) that name its path, its `rank` among the step's files (from 1, in order of first appearance) and the lines they designate. */
@@ -73,7 +73,7 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
     const anchors = s.anchors.map((a, j): CardWalkthroughAnchor => {
       const rows = moved.has(`${i + 1}:${j + 1}`) || !diff ? null : rowsOf(diff.files, a);
       const state = moved.has(`${i + 1}:${j + 1}`) ? "outdated" : rows ? "rows" : "missing";
-      return { ...a, state, rows: rows ?? [], added: count(rows ?? [], "add"), removed: count(rows ?? [], "del"), ...(rows?.length && diff ? hunkOf(diff.files, a, rows) : { hunk: [], parts: [] }) };
+      return { ...a, state, rows: rows ?? [], added: count(rows ?? [], "add"), removed: count(rows ?? [], "del"), comments: diff?.files.find((f) => f.path === a.path)?.comments.filter((c) => !cardReviewOnFile(c)) ?? [], ...(rows?.length && diff ? hunkOf(diff.files, a, rows) : { hunk: [], parts: [] }) };
     });
     const outdated = anchors.some((a) => a.state === "outdated");
     const files: CardWalkFile[] = [];

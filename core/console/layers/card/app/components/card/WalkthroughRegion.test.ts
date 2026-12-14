@@ -35,3 +35,28 @@ test("527:C4 a click on a step's box writes the validation on the card and the c
   assert.match(find("[data-test=walk-bar-count]")!.textContent!, /1 \/ 2 validées/);
   unmount();
 });
+
+test("527:C5 a comment put on a line of the visit waits in the bar's basket, and one send posts it", async () => {
+  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }] }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
+  gateway.on("POST /api/cards/42/review", { count: 1, told: "ok", why: "" });
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+  const { find, findAll, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
+  await settle();
+  (find("[data-test=card-comment-add]") as HTMLElement).click();
+  await settle();
+  const field = find("[data-test=card-composer] textarea") as HTMLTextAreaElement;
+  field.value = "Et les doublons ?";
+  field.dispatchEvent(new Event("input"));
+  await settle();
+  find("[data-test=card-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  await settle();
+  assert.equal(find("[data-test=walk-bar-basket-count]")!.textContent!.trim(), "1");
+  assert.ok(findAll("[data-test=card-note-queued]").length >= 1, "under the line, under every anchor that draws it");
+  (find("[data-test=walk-bar-basket]") as HTMLElement).click();
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((x) => (x.body as { text: string }[]).map((c) => c.text)), [["Et les doublons ?"]]);
+  assert.equal(find("[data-test=walk-bar-basket-count]")!.textContent!.trim(), "0");
+  unmount();
+});

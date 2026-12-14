@@ -43,3 +43,15 @@ test("458:C11 a click on ← or → asks for the step beside", async () => {
   (find("[data-test=walk-prev]") as HTMLElement).click();
   assert.deepEqual(emitted.go, [[2], [0]]);
 });
+
+test("527:C5 the basket counts the comments of the review and sends them all; it waits while there are none or while it sends", async () => {
+  const none = await mount(WalkthroughBar, props(0));
+  assert.equal((none.find("[data-test=walk-bar-basket]") as HTMLButtonElement).disabled, true);
+  const some = await mount(WalkthroughBar, { ...props(0), queued: 3 });
+  const basket = some.find("[data-test=walk-bar-basket]") as HTMLButtonElement;
+  assert.match(basket.textContent!, /3/);
+  basket.click();
+  assert.equal(some.emitted.send?.length, 1);
+  const busy = await mount(WalkthroughBar, { ...props(0), queued: 3, sending: true });
+  assert.equal((busy.find("[data-test=walk-bar-basket]") as HTMLButtonElement).disabled, true);
+});

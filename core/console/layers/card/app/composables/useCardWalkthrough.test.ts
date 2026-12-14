@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountComposable, gateway, nuxt, settle, startEach } from "../../../../test/composable.ts";
 import { CHANGES, SOURCE, WALKTHROUGH, WALKTHROUGH_OUTDATED, detail } from "../../test/fixtures.ts";
+import { useCardDiff } from "./useCardDiff.ts";
 import { useCardWalkthrough } from "./useCardWalkthrough.ts";
 
 startEach(import.meta.url);
@@ -200,4 +201,30 @@ test("527:C3 the file read is that of the anchor the reading line reached", asyn
     assert.equal(result.file.value, 1);
     await unmount();
   } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); }
+});
+
+test("527:C5 a comment put in the visit's queue is the Diff tab's after a remount, and one send posts them all", async () => {
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+  serve();
+  gateway.on("POST /api/cards/42/review", { count: 2, told: "ok", why: "" });
+  const mine = { path: "core/tri.py", line: 5, side: "new" as const, text: "Depuis la visite" };
+  const walking = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  walking.result.enqueue(mine);
+  await settle();
+  await walking.unmount();
+  const diff = await mountComposable(() => useCardDiff(() => "42"));
+  await settle();
+  assert.deepEqual(diff.result.queue.value.map((c) => c.text), ["Depuis la visite"]);
+  diff.result.enqueue({ ...mine, line: 6, text: "Depuis la diff" });
+  await settle();
+  await diff.unmount();
+  const again = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+  await settle();
+  assert.equal(again.result.queue.value.length, 2);
+  assert.equal(await again.result.send(), true);
+  assert.deepEqual(gateway.to("POST /api/cards/42/review").map((c) => (c.body as { text: string }[]).map((x) => x.text)), [["Depuis la visite", "Depuis la diff"]]);
+  assert.deepEqual(again.result.queue.value, []);
+  await again.unmount();
 });

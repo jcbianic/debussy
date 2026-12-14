@@ -1,13 +1,16 @@
 // What a card's walkthrough shows, for its region (ADR 0104 D3): the walk of the version `n` of the type, read from the card (`card-<n>`, the key the page reads) with
 // their anchors cut from the diff (`card-diff-<n>`, the Diff tab's: one request answers both, `useCardDiffRead`), the step being read (`at`, from where the page is scrolled:
 // `useReading`) and the contexts and the bands unfolded. The file read in that step (`file`, by the anchors' headers) and `goFile` give `j` and `k`. It gives the page's `←`, `→` and those while it is mounted (`useCommands`; no act at a bound, so that the DAG's arrows are left alone).
+// The comments put on its lines go to the same queue as the Diff tab's (`useCardReview`: `queue`, `enqueue`, `amend`, `discard`, `send`, `sending`, `sendFailure`).
 // Nothing here is polled but what the page already polls.
 import { cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs } from "../utils/cardWalkthrough";
 import { useCardDiffRead } from "./useCardDiffRead";
+import { useCardReview } from "./useCardReview";
 
 export function useCardWalkthrough(card: () => string, type: () => string, n: () => number) {
   const read = useCardDiffRead(card);
   const deposit = computed(() => read.detail.value?.groups.flatMap((g) => g.types).find((s) => s.type === type())?.versions.find((v) => v.n === n())?.deposits.find((d) => d.steps?.length));
+  const review = useCardReview(card, () => read.refresh());   // the Diff tab's queue: the comments of the visit are the same
   const walk = computed(() => cardWalkthrough(deposit.value ?? { id: 0, steps: [] }, read.diff.value, read.detail.value?.walked ?? []));
   const count = computed(() => walk.value.steps.length);
   const line = () => { const bar = document.querySelector<HTMLElement>(".card-walk__bar"); return bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight : 0; };
@@ -50,5 +53,5 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const mark = (step: number, on: boolean) => walking.busy.value ? Promise.resolve(false) : walking.run(() => useCardsApi().walk(card(), { artifact: deposit.value!.id, step: step + 1, on }).then(() => read.reread()));
   watch([card, type, n], () => { unfolded.value = new Set(); opened.value = new Set(); });
   useCommands(() => cardWalkthroughActs(at.value, count.value, go, () => { const s = walk.value.steps[at.value]; if (s) mark(at.value, !s.validated); }, { at: file.value, of: files.value.length, go: goFile }));
-  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, file, flash, go, goFile, unfolded, toggle, opened, unfold, mark, marking: walking.busy, failure: walking.failure, busy: read.busy };
+  return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, file, flash, go, goFile, unfolded, toggle, opened, unfold, mark, marking: walking.busy, failure: walking.failure, busy: read.busy, ...review };
 }
