@@ -599,6 +599,25 @@ def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(
     assert [(x["type"], x["required"]) for x in client.get("/cards/1").json()["demands"]] == [("pr", False)]
 
 
+def test_536_post_demand_with_anytime_and_a_note_writes_a_wish(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    wished = client.post("/cards/1/demand", json={"anytime": True, "optional": ["demo"], "note": "avant, après"})
+    assert wished.status_code == 200 and wished.json()["entry"]["kind"] == "demand"
+    assert wished.json()["entry"]["text"] == "sans étape : « La démo » (facultatif)\nNote : avant, après"
+    demands = client.get("/cards/1").json()["demands"]
+    assert [(x["state"], x["state_label"], x["type"], x["required"]) for x in demands] == [("", "", "demo", False)]
+
+
+def test_536_c7_post_demand_with_anytime_and_a_required_type_is_422_demand(client, world):
+    world.define("auto", AUTO)
+    client.post("/cards", json={"title": "T", "board": "auto"})
+    for body in ({"anytime": True, "required": ["demo"]}, {"anytime": True, "to": "delivered", "optional": ["demo"]}):
+        refused = client.post("/cards/1/demand", json=body)
+        assert refused.status_code == 422 and refused.json()["code"] == "DEMAND", refused.text
+    assert client.get("/cards/1").json()["demands"] == []
+
+
 def test_a_review_is_one_route_for_one_comment_or_a_list_and_the_diff_shows_them(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
