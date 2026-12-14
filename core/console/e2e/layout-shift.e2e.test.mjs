@@ -285,3 +285,38 @@ for (const mode of ["direct", "nav"]) {
     }
   });
 }
+
+// Criterion 4 (Q2, Q4): along a column walked by ›, the arrows keep their x (±1 px) once each page has arrived, whatever the tab each card opens on (an artifact in focus, or the Échange): the page that arrives by `move` keeps the rail's fold.
+for (const width of [1200, 1440]) {
+  test(`532 criterion 4: the arrows of a card stay where they are along a walk (${width})`, { timeout: 120_000 }, async (t) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    try {
+      await instance.signIn(context);
+      const page = await context.newPage();
+      await page.goto(`${instance.url}/`);
+      await hydrated(page);
+      await page.goto(`${instance.url}${SCREENS["card-echange"].path()}`);
+      await hydrated(page);
+      const next = page.locator("[data-test=card-column-next]");
+      const arrow = async () => { await page.locator(".page:not([data-move])").waitFor(); await settle(300); return (await next.boundingBox()).x; };
+      const previous = page.locator("[data-test=card-column-previous]");
+      for (let i = 0; i < 5 && await previous.getAttribute("aria-disabled") !== "true"; i++) { const url = page.url(); await previous.click(); await page.waitForFunction((u) => location.href !== u, url); await arrow(); }   // back to the head of the column
+      const first = await arrow();
+      const walk = [`${width}: ${first.toFixed(1)}`];
+      let steps = 0;
+      while (await next.getAttribute("aria-disabled") !== "true" && steps < 5) {
+        const url = page.url();
+        await next.click();
+        await page.waitForFunction((u) => location.href !== u, url);
+        const x = await arrow();
+        steps++;
+        walk.push(`${new URL(page.url()).pathname} ${x.toFixed(1)}`);
+        assert.ok(Math.abs(x - first) <= 1, `the arrow moved from ${first} to ${x} at ${page.url()}`);
+      }
+      t.diagnostic(`${walk.join(" | ")}`);
+      assert.ok(steps >= 2, `the walk is too short (${steps}): the column of the fixture has fewer than 3 cards`);
+    } finally {
+      await context.close();
+    }
+  });
+}
