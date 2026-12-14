@@ -5,106 +5,62 @@ import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits,
 import type { CardCourseRow, CardRailRow } from "./cardCourse.ts";
 
 const frieze = (more = {}) => cardCourseRows({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
+const named = (rows: CardCourseRow[]) => rows.map((r) => `${r.kind}:${r.tab}`);
 
-const named = (rows: CardCourseRow[]) => rows.map((r) => `${r.kind}:${r.kind === "stage" ? r.stage : r.kind === "decision" ? r.decision : r.kind === "heading" ? r.section : r.tab}`);
-
-
-test("the frieze draws the course in order: the pieces to answer under « Interactif » just before their decision, the others after it; the result stage is one block with its decision; « Observabilité » at the foot", () => {
-  assert.deepEqual(named(frieze()), [
-    "stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "stage:build",
-    "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr",
-    "heading:observability", "tool:journal", "tool:timeline",
-  ]);
-  assert.deepEqual(frieze().filter((r) => r.kind === "piece" || r.kind === "tool").map((r) => [r.tab, r.section]).filter(([, s]) => s), [["questions", "interactive"], ["journal", "observability"], ["timeline", "observability"]]);
+test("the course's pieces come in order: the pieces to answer, then the others after the decision they come with; the result stage holds the piece judged, the Diff, then the stage's own; no heading, no stage, no foot", () => {
+  assert.deepEqual(named(frieze()), ["piece:questions", "piece:framing", "piece:demo", "tool:diff", "piece:pr"]);
 });
 
-test("the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges; the group to answer opens the stage", () => {
+test("the free pieces of the stage before a decision (the plan, the architecture) follow that decision, after the piece it judges; before a result stage, they stay in their stage", () => {
   const plan = { ...PR, type: "plan", label: "Le plan" }, archi = { ...PR, type: "archi", label: "L'architecture" };
   const course = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "archi", role: "free" }] } : g));
   const rows = named(frieze({ course, groups: [{ label: "", types: [...SHELVES, plan, archi] }] } as never));
-  assert.deepEqual(rows.slice(0, 8), ["stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "piece:plan", "piece:archi", "stage:build"]);
+  assert.deepEqual(rows.slice(0, 5), ["piece:questions", "piece:framing", "piece:plan", "piece:archi", "piece:demo"]);
   assert.equal(new Set(rows).size, rows.length, "none twice");
   const toResult = COURSE.filter((g) => g.stage !== "build").map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }] } : g));
-  assert.deepEqual(named(frieze({ course: toResult, groups: [{ label: "", types: [...SHELVES, plan] }] } as never)).slice(0, 3), ["stage:framing", "piece:plan", "stage:validation"], "before a result stage, they stay in their stage");
+  assert.deepEqual(named(frieze({ course: toResult, groups: [{ label: "", types: [...SHELVES, plan] }] } as never)).slice(0, 2), ["piece:plan", "piece:demo"], "before a result stage, they stay in their stage");
 });
 
-test("a type with no decision (large, quick) and a card on no board draw each piece once, none lost, with the foot", () => {
+test("a type with no decision (large, quick) and a card on no board draw each piece once, none lost", () => {
   const flat = [{ stage: "framing", label: "Cadrage", status: "current", seconds: 0, result: false, decisions: [], pieces: [{ type: "framing", role: "entry" }, { type: "questions", role: "free" }], steps: [step("framing", "current")] }];
   const rows = named(frieze({ course: flat } as never));
-  assert.deepEqual(rows.slice(0, 3), ["stage:framing", "piece:framing", "piece:questions"]);
+  assert.deepEqual(rows.slice(0, 2), ["piece:framing", "piece:questions"]);
   assert.equal(new Set(rows).size, rows.length, "no duplicate line");
-  assert.ok(!rows.includes("heading:interactive"));
-  assert.deepEqual(named(frieze({ course: [] })), ["heading:undeclared", "piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(named(frieze({ course: [] })), ["piece:framing", "piece:questions", "piece:demo", "piece:pr"]);
 });
 
-test("340:C9 a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
+test("340:C9 a type deposited that the course does not place is still a line, after the others; with nothing deposited, nothing to open", () => {
   const other = { ...PR, type: "notes", label: "Les notes" };
-  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-6), ["piece:pr", "heading:undeclared", "piece:notes", "heading:observability", "tool:journal", "tool:timeline"]);
-  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["heading:undeclared", "piece:framing", "heading:observability", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
+  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-2), ["piece:pr", "piece:notes"]);
+  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["piece:framing"]);
 });
 
-test("340:C9 no title « Hors déclaration » when every type deposited is placed by the course", () => {
-  assert.ok(!named(frieze({ groups: [{ label: "", types: SHELVES }] })).includes("heading:undeclared"));
-});
-
-test("no title for an empty group; the pieces to answer keep the board's order, the prototype before the questions; in the result stage the group to answer comes after the stage's pieces and before the diamond, and no piece is after a diamond", () => {
-  const noAnswer = COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => ({ ...x, pieces: x.pieces.filter((p) => p.role !== "answer") })) }));
-  assert.ok(!named(frieze({ course: noAnswer } as never)).includes("heading:interactive"));
+test("the pieces to answer keep the board's order, the prototype before the questions; in the result stage the group to answer comes after the stage's pieces, and no piece is after it", () => {
   const proto = { ...PR, type: "prototype", label: "Le prototype", count: 0, versions: [] };
   const both = COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => (x.decision === "framing" ? { ...x, pieces: [{ type: "framing", role: "judged" }, { type: "prototype", role: "answer" }, { type: "questions", role: "answer" }] } : x)) }));
-  const rows = named(frieze({ course: both, groups: [{ label: "", types: [...SHELVES, proto] }] } as never));
-  assert.deepEqual(rows.slice(1, 5), ["heading:interactive", "piece:prototype", "piece:questions", "decision:framing"]);
+  assert.deepEqual(named(frieze({ course: both, groups: [{ label: "", types: [...SHELVES, proto] }] } as never)).slice(0, 3), ["piece:prototype", "piece:questions", "piece:framing"]);
   const validation = COURSE.map((g) => (g.result ? { ...g, decisions: [{ ...awaits, pieces: [{ type: "demo", role: "judged" }, { type: "prototype", role: "answer" }] }] } : g));
-  const tail = named(frieze({ course: validation, groups: [{ label: "", types: [...SHELVES, proto] }] } as never));
-  assert.deepEqual(tail.slice(tail.indexOf("stage:validation")), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "heading:interactive", "piece:prototype", "heading:observability", "tool:journal", "tool:timeline"]);
-  assert.ok(!tail.slice(tail.indexOf("stage:validation")).some((r) => r.startsWith("decision:")), "the decision is the stage's own line");
-  const two = COURSE.map((g) => (g.result ? { ...g, decisions: [awaits, { ...awaits, decision: "landing", label: "Atterrissage", pieces: [] }] } : g));
-  const many = named(frieze({ course: two } as never));
-  assert.deepEqual(many.slice(many.indexOf("stage:validation"), -3), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "decision:validation", "decision:landing"], "with several decisions, the diamonds close the stage");
-  const merged = frieze().find((r) => r.kind === "stage" && r.stage === "validation") as Extract<CardCourseRow, { kind: "stage" }>;
-  assert.deepEqual(merged.decision, { decision: "validation", label: "Validation", status: "awaited", option: "" });
-  assert.equal((frieze().find((r) => r.kind === "stage" && r.stage === "build") as Extract<CardCourseRow, { kind: "stage" }>).decision, null, "an ordinary stage keeps its diamond before it");
+  assert.deepEqual(named(frieze({ course: validation, groups: [{ label: "", types: [...SHELVES, proto] }] } as never)).slice(-4), ["piece:demo", "tool:diff", "piece:pr", "piece:prototype"]);
 });
 
-test("each line of the frieze says what the data says: a piece awaits, is decided, or is expected / optional while not deposited; what is to come is dotted", () => {
+test("each piece says what the data says: it awaits, is decided, or is expected / optional while not deposited", () => {
   const rows = frieze();
   const piece = (tab: string) => rows.find((r) => r.kind === "piece" && r.tab === tab) as Extract<CardCourseRow, { kind: "piece" }>;
   assert.equal(piece("framing").state, "decided");   // judged by a decision taken
   assert.equal(piece("questions").state, "awaits");   // open questions
-  assert.equal(piece("questions").answered, "1/2");
   assert.equal(piece("demo").state, "awaits");   // the validation awaits on it
-  assert.deepEqual([piece("demo").version, piece("demo").at], [1, DEMO.versions[0]!.deposits.at(-1)!.at]);
+  assert.equal(piece("demo").version, 1);
   const pr = { ...PR, count: 0, versions: [] };
   const empty = frieze({ groups: [{ label: "", types: [FRAMING, QUESTIONS, DEMO, pr] }] });
   assert.equal((empty.find((r) => r.kind === "piece" && r.tab === "pr") as Extract<CardCourseRow, { kind: "piece" }>).state, "expected");   // asked for to enter a state
   const optional = frieze({ course: [{ ...COURSE[0]!, pieces: [{ type: "pr", role: "free" }] }], groups: [{ label: "", types: [pr] }] } as never);
   assert.equal((optional.find((r) => r.kind === "piece") as Extract<CardCourseRow, { kind: "piece" }>).state, "optional");
-  const decision = (id: string) => rows.find((r) => r.kind === "decision" && r.decision === id) as Extract<CardCourseRow, { kind: "decision" }>;
-  assert.deepEqual([decision("framing").status, decision("framing").option], ["taken", "Go"]);
-  assert.equal((rows.find((r) => r.kind === "stage" && r.stage === "validation") as Extract<CardCourseRow, { kind: "stage" }>).decision?.status, "awaited");
-  const ahead = frieze({ course: [{ ...COURSE[0]!, status: "current" }, { ...COURSE[1]!, status: "never", decisions: [{ ...taken, status: "upcoming", option: "", option_label: "" }] }, { ...COURSE[2]!, status: "never", decisions: [{ ...awaits, status: "upcoming" }] }] } as never);
-  assert.deepEqual(ahead.filter((r) => r.future).map((r) => r.key), ["heading:interactive:framing", "piece:questions", "decision:framing", "piece:framing", "stage:build", "stage:validation", "piece:demo", "piece:pr"]);
 });
 
-test("a stage names the state the card waits in when it holds several and the card is not at the first; none otherwise", () => {
-  const at = (state: string) => (frieze({ course: [{ ...COURSE[2]!, steps: [step("validation", state === "validation" ? "current" : "visited"), step("landing", state === "landing" ? "current" : "never")] }] } as never).find((r) => r.kind === "stage") as Extract<CardCourseRow, { kind: "stage" }>).waiting;
+test("a stage of the rail names the state the card waits in when it holds several and the card is not at the first; none otherwise", () => {
+  const at = (state: string) => (cardCourseRail({ outcome: "", course: [{ ...COURSE[2]!, steps: [step("validation", state === "validation" ? "current" : "visited"), step("landing", state === "landing" ? "current" : "never")] }] as never }).find((r) => r.kind === "stage") as Extract<CardRailRow, { kind: "stage" }>).waiting;
   assert.equal(at("validation"), "");
   assert.equal(at("landing"), "landing");
-});
-
-const GRID = { type: "framing", criteria: 2, promised: 3, tickets: 0, promise: null, outside: [], rows: [{ id: "C1", text: "Un", cells: [{ proof: "test", state: "promised", found: [], missing: [], why: "" }, { proof: "capture", state: "promised", found: [], missing: [], why: "" }], tickets: [] }, { id: "C2", text: "Deux", cells: [{ proof: "structure", state: "promised", found: [], missing: [], why: "" }], tickets: [] }] } as const;
-
-test("the Contrat line follows the first piece of the type that carries the contract, once, for a card with a decision as for a flat one", () => {
-  const rows = named(frieze({ contract: GRID } as never));
-  assert.deepEqual(rows.slice(0, 7), ["stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "tool:contract", "stage:build"]);
-  assert.equal(rows.filter((r) => r === "tool:contract").length, 1);
-  const flat = [{ stage: "framing", label: "Cadrage", status: "current", seconds: 0, result: false, decisions: [], pieces: [{ type: "framing", role: "entry" }, { type: "questions", role: "free" }], steps: [step("framing", "current")] }];
-  assert.deepEqual(named(frieze({ course: flat, contract: GRID } as never)).slice(0, 4), ["stage:framing", "piece:framing", "tool:contract", "piece:questions"]);
-});
-
-test("there is no Contrat line without a grid", () => {
-  assert.ok(!named(frieze({ contract: null } as never)).includes("tool:contract"));
-  assert.ok(!named(frieze()).includes("tool:contract"));
 });
 
 // 459: a card is in focus on an artifact: a shelf that holds a version, or the Diff.
@@ -163,7 +119,7 @@ test("459 cardArtifactBar: from a view that is not an artifact there is no posit
   assert.deepEqual([out.at, out.count, out.prev, out.next], [null, 5, null, null]);
   const stray = { ...PR, type: "free:note", label: "Une note" };
   const bar = cardArtifactBar({ course: COURSE, groups: [{ label: "", types: [...SHELVES, stray] }] } as never, "free:note");
-  assert.deepEqual(bar.groups.at(-1), { stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
+  assert.deepEqual(bar.groups.at(-1), { key: "", stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
 });
 
 test("523:C4 cardArtifactBar for a stage: its deposited pieces and the stray ones, the Diff aside, its expected pieces apart; n / N stays across all", () => {
@@ -181,6 +137,17 @@ test("523:C4 cardArtifactBar for a stage: its deposited pieces and the stray one
   const all = cardArtifactBar(d, "demo", "framing"), whole = cardArtifactBar(d, "demo");
   assert.deepEqual([all.at, all.count, all.prev, all.next], [whole.at, whole.count, whole.prev, whole.next], "n / N, [ and ] count on every piece");
   assert.deepEqual(cardArtifactBar(d, "demo").groups.flatMap((g) => g.tabs.map((t) => t.tab)).includes("diff"), true, "without a stage, the Diff stays in the result stage");
+});
+
+test("523 cardArtifactBar: stages are told apart by their key, not their name: two stages of one name stay two, a stage with no name is not a deposit the course does not place", () => {
+  const plan = { ...PR, type: "plan", label: "Le plan", count: 1 };
+  const same = COURSE.map((g) => (g.stage === "framing" ? { ...g, label: "Étape", pieces: [{ type: "plan", role: "free" }] } : g.stage === "build" ? { ...g, label: "Étape" } : g.stage === "validation" ? { ...g, label: "" } : g));
+  const d = { course: same, groups: [{ label: "", types: [...SHELVES, plan] }] } as never;
+  const all = cardArtifactBar(d, "demo");
+  assert.deepEqual(all.groups.map((g) => g.key), ["framing", "validation"], "a nameless stage keeps its own group, apart from the strays");
+  assert.deepEqual(cardArtifactBar(d, "demo", "validation").groups.map((g) => [g.key, g.tabs.map((t) => t.tab)]), [["validation", ["demo", "pr"]]], "the Diff, the result stage's, is a tool of the page");
+  const twin = COURSE.map((g) => (g.stage === "validation" ? { ...g, label: "Cadrage" } : g));
+  assert.deepEqual(cardArtifactBar({ course: twin, groups: [{ label: "", types: SHELVES }] } as never, "demo", "framing").groups.map((g) => g.tabs.map((t) => t.tab)), [["questions", "framing"]], "two stages of one name: the chosen one's pieces alone");
 });
 
 // 459 T3: from the page of an artifact, a tab of the bar leads to the page of its artifact, on its latest version; the Diff and a link have no page of their own.
