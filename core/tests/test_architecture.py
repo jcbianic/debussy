@@ -800,7 +800,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_runners_gateway.py": 157,
     "gateway/tests/test_session_ceilings_gateway.py": 60,
     "gateway/tests/test_style_gateway.py": 46,
-    "gateway/tests/test_timing_gateway.py": 91,
+    "gateway/tests/test_timing_gateway.py": 113,  # the pure ASGI middlewares: a stream is timed to the start of its answer, as with call_next
 }
 
 

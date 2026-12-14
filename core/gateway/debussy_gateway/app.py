@@ -34,13 +34,16 @@ import asyncio
 import contextlib
 import logging
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
+import time
+from collections.abc import AsyncIterator, Callable
 from typing import cast
 
 import pydantic
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from debussy import timing
 from debussy.build import Debussy, build
@@ -111,6 +114,61 @@ def translate(app: FastAPI) -> None:
     async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:
         why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
         return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
+
+
+class Door:
+    """The Director's door before every route (`director.opens`), a pure ASGI middleware: no task nor stream of its own per request."""
+
+    def __init__(self, app: ASGIApp, directors: Directors | None) -> None:
+        self.app, self.directors = app, directors
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or director.opens(Request(scope), self.directors):
+            await self.app(scope, receive, send)
+        else:
+            await director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)(scope, receive, send)
+
+
+class Timed:
+    """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart (ADR 0095), and records it (timing,
+    card 162), a pure ASGI middleware. Both are taken when the answer starts, as a stream's body is not the route's time. `/changes`, a
+    stream, is left alone."""
+
+    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None]) -> None:
+        self.app, self.bricks, self._record = app, bricks, record  # the relevé's `record`
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] == "/changes":
+            await self.app(scope, receive, send)
+            return
+        began, recorded = time.perf_counter(), False
+
+        def record(error: bool) -> float:
+            nonlocal recorded
+            elapsed, recorded = time.perf_counter() - began, True
+            route = scope.get("route")
+            name = f"{scope['method']} {route.path}" if route else "(none)"
+            self._record("route", name, elapsed, took, error=error, slow=scope["path"] if route else None)
+            return elapsed
+
+        async def timed(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                elapsed = record(message["status"] >= 500)
+                MutableHeaders(scope=message).append(
+                    "Server-Timing",
+                    f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={elapsed * 1000:.1f}",
+                )
+            await send(message)
+
+        with contextlib.ExitStack() as stack:
+            took = stack.enter_context(self.bricks().metered())
+            if scope["method"] == "GET":  # every GET reads on a connection of its own, waiting for no lock (ADR 0095)
+                stack.enter_context(self.bricks().reading())
+            try:
+                await self.app(scope, receive, timed)
+            finally:
+                if not recorded:  # a route that raised before it answered is an error, counted before it goes on
+                    record(True)
 
 
 def create_app(
@@ -186,37 +244,8 @@ def create_app(
     # no OpenAPI served (`/openapi.json`, `/docs`, `/redoc`): nothing reads it; the contract is `debussy_gateway.openapi`, for the console's types
     app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
-    @app.middleware("http")
-    async def door(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        if director.opens(request, directors):
-            return await call_next(request)
-        return director.refused("UNAUTHENTICATED", director.UNAUTHENTICATED)
-
-    @app.middleware("http")
-    async def timed(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-        """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart, and records it (timing, card 162).
-        `/changes` is a stream: left alone."""
-        if request.url.path == "/changes":
-            return await call_next(request)
-        took, error = None, True
-        try:
-            with contextlib.ExitStack() as scope:
-                took = scope.enter_context(bricks().metered())
-                if (
-                    request.method == "GET"
-                ):  # every GET reads on a connection of its own, waiting for no lock (ADR 0095); `/changes` returned above
-                    scope.enter_context(bricks().reading())
-                response = await call_next(request)
-            error = response.status_code >= 500
-        finally:
-            route = request.scope.get("route")
-            name = f"{request.method} {route.path}" if route else "(none)"
-            recorder.record("route", name, took.elapsed if took else 0.0, took, error=error, slow=request.url.path if route else None)
-        response.headers["Server-Timing"] = (
-            f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={took.elapsed * 1000:.1f}"
-        )
-        return response
-
+    app.add_middleware(Door, directors=directors)
+    app.add_middleware(Timed, bricks=bricks, record=recorder.record)  # added last, it is outermost: a refusal at the door is timed too
     translate(app)
 
     @app.get("/health")
