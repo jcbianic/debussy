@@ -339,3 +339,18 @@ test("524:C4 « Ce que X lira » says the words an item is on, and none when a m
     { anchor: "L43", text: "sur « très largement » · Supprimer “très largement”." },
   ]);
 });
+
+test("524:C9 the rank goes with the excerpt past the first occurrence, and never alone", () => {
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", nth: 2, text: "x" }), FR_TONGUE), { text: "x", excerpt: "très", nth: 2 });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", nth: 1, text: "x" }), FR_TONGUE), { text: "x", excerpt: "très" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "très", nth: 2, mark: "adjust", text: "x" }), FR_TONGUE), { text: "x" });
+  assert.deepEqual(cardFeedbackComment(fbItem(3, { line: 12, excerpt: "m".repeat(2001), nth: 2, text: "x" }), FR_TONGUE), { text: "x" });
+  assert.deepEqual(cardFeedbackReading([fbItem(3, { line: 12, excerpt: "très", nth: 2, text: "x" })], FR_TONGUE), [{ anchor: "L12", text: "sur « très » · x" }]);
+});
+
+test("524:C11 a buffer read back keeps a rank that is a whole number from 1, and drops any other", () => {
+  const item = { artifact: 5, type: "doc", version: 1, text: "x", line: 2, excerpt: "très" };
+  const read = (nth: unknown) => cardFeedbackRead(JSON.stringify([{ ...item, nth }]))[0]!;
+  assert.equal(read(2).nth, 2);
+  for (const bad of [0, "2", 1.5, -1, null]) assert.equal("nth" in read(bad), false);
+});
