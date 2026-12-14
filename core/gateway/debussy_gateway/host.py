@@ -11,10 +11,11 @@ from fastapi import APIRouter
 
 from debussy.build import Debussy
 from debussy.host import HostHistory, HostView
+from debussy_gateway.lanes import Route
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/host", tags=["host"])
+    r = APIRouter(route_class=Route, prefix="/host", tags=["host"])
 
     @r.get("", response_model=HostView)
     def get_host() -> HostView:

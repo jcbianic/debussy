@@ -49,6 +49,7 @@ from debussy.plan import (
 )
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 
 class Decision(BaseModel):
@@ -69,7 +70,7 @@ def _boards(text: str) -> tuple[str, ...]:
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/plan", tags=["plan"])
+    r = APIRouter(route_class=Route, prefix="/plan", tags=["plan"])
 
     @r.get("", response_model=PlanView)
     def get_plan(who: Who, columns: str = "horizon", rows: str = "none", scope: str = "all", board: str = "") -> PlanView:

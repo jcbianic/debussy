@@ -73,3 +73,33 @@ portée et chaque refus de `query_only` notés (`DEBUSSY_TEST_CENSUS=<fichier>`,
 Un GET n'attend plus le verrou, ne peut ni écrire hors transaction ni migrer, et refuse un schéma qui n'est pas celui du code. Il ne
 voit que ce qui est validé, jamais une écriture à demi faite ; mais deux lectures d'une même requête peuvent voir deux états (D3). Les
 POST, la passe et `mark()` restent sous le vrai verrou, et l'attendent.
+
+## Amendement (2026-12-14, les lectures d'une page à tour de rôle) : D4 et le nombre des lecteurs de D1
+
+Le rendu serveur d'une page de la console demande quelque 27 lectures à la fois. Le gateway les faisait tourner sur autant de threads
+(le limiteur par défaut d'anyio, 40 jetons) : CPython rend le GIL à chaque ligne que SQLite produit, et les threads se le passaient sans
+cesse. Mesuré sur le banc (4 boards, 600 cartes) : la rafale des 27 lectures coûtait 1,2 à 1,75 s de CPU à chaud et 4 s à froid (dont
+2,9 s de noyau : 25 threads et 25 connexions de lecture neufs) pour 0,3 s de travail en série ; la première réponse d'une page attendait
+2 à 7 s ; et chaque thread gardait pour de bon sa connexion de lecture et son arène malloc, 32 threads et +50 Mo après une rafale.
+
+- **D4 devient : les lectures du ledger passent à tour de rôle.** Un GET dont la route est une fonction synchrone et ne figure pas dans
+  `lanes.OUTSIDE` prend son tour dans la **file des lecteurs** (`debussy_gateway/lanes.py`) : une lecture à la fois. Une lecture qui a
+  tenu la file 100 ms (le **bail**) passe dans l'unique place à côté, si elle est libre : une lecture lente ne retient les autres qu'un
+  bail au plus, et deux lectures tournent ensemble au plus. La rafale coûte alors sa somme, à chaud comme à froid ; le plafond du GIL
+  de D4 ne se paie plus qu'à deux.
+- **Ce qui lit hors du ledger lit à côté.** Un GET qui lance un processus ou atteint le réseau (git, GitHub, la CLI d'un harnais)
+  tiendrait la file le temps de son attente : il figure dans `OUTSIDE`, avec sa raison, une liste qui ne fait que rétrécir. Lui, les
+  routes asynchrones, toute autre méthode et les routes des extensions gardent le limiteur par défaut, à côté de la file : une écriture
+  n'attend jamais une lecture, et le verrou du ledger n'est pas touché (D2, D3 tiennent). La garde : la file pose une `ContextVar` que
+  le thread de la lecture reçoit, et le hook d'audit de `core/conftest.py` fait une faute d'un processus lancé ou d'une connexion
+  ouverte sous elle.
+- **Le nombre des lecteurs de D1.** Une connexion par thread reste la règle ; la file en tient deux, et le limiteur par défaut est
+  borné à 8 threads (`lanes.THREADS`) : une page demande 5 lectures hors du ledger à la fois, et 8 en laissent 3 aux écritures pendant
+  qu'elles attendent leurs processus (à 4, six lectures lentes retenaient une écriture 2 s).
+- **Un saut de thread par requête.** La classe de route de la file (`lanes.Route`) fait de chaque fonction synchrone une coroutine
+  qui l'exécute en un seul passage par le pool de threads : FastAPI vérifie et écrit la réponse sur la boucle, où il prenait un second
+  passage.
+
+Mesuré sur le banc (la passerelle seule, les 27 lectures d'une page à la fois, médianes) : à chaud 1,25-1,31 s → 0,33 s, et 1,8 s →
+0,33 s de CPU ; à froid 1,7-2,7 s → 0,46 s, et 2,4-3,8 s → 0,36 s de CPU ; la mémoire après des rafales 191-213 → 127-130 Mo. Le prix :
+une lecture brève qui arrive derrière une lecture lente du ledger (le digest, 250 ms) attend le bail, 88 ms au lieu de 24.

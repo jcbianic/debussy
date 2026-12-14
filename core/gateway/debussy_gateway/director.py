@@ -67,6 +67,7 @@ from debussy.kernel.errors import DomainError, not_found
 from debussy.kernel.errors import refused as refusal
 from debussy.kernel.instance import Instance, Language
 from debussy.kernel.views import View
+from debussy_gateway.lanes import Route
 
 OPEN = (
     "/health",
@@ -223,7 +224,7 @@ def refused(code: str, why: str) -> JSONResponse:
 def router(directors: Directors | None, held: Callable[[], Instance | None] = lambda: None) -> APIRouter:
     """The door's routes. No directors (the tests that speak to the gateway): it is open, and asks for the key. `held`: the instance
     the bricks hold, asked at each `GET /director`."""
-    r = APIRouter(tags=["director"])
+    r = APIRouter(route_class=Route, tags=["director"])
     tries = Tries(directors) if directors else None
 
     def cookied(badge: str) -> Response:

@@ -63,6 +63,7 @@ from pydantic import BaseModel
 from debussy.account import Account, AccountCheck, AccountProvider, KeyAccount, Login, Quota, QuotaHistory
 from debussy.build import Debussy
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 
 class Code(BaseModel):
@@ -83,7 +84,7 @@ class Probe(BaseModel):
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/account", tags=["account"])
+    r = APIRouter(route_class=Route, prefix="/account", tags=["account"])
 
     @r.get("", response_model=Account | KeyAccount)
     def show(harness: str = "") -> Account:

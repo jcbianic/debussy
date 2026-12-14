@@ -17,6 +17,8 @@
     …               the routes of the extensions that are loaded (extension.py, ADR 0057)
     /account…       the Claude Code account the sessions run under: its login, its logout (account.py)
 
+A GET of the ledger takes its turn in the readers' lane, the others read beside it (lanes.py, ADR 0095 D4).
+
 The director is the caller of every route, and whoever presents a Director's badge alone reaches one: to anyone else, every
 route but /health and /director answers 401 (`director.opens`). A refusal (`kernel.errors.DomainError`) becomes HTTP in one place,
 `STATUS`: not found 404, invalid 422, refused 409, as `{"detail": why, "code": CODE}` (a `pydantic.ValidationError` a brick lets out
@@ -58,6 +60,7 @@ from debussy_gateway import (
     host,
     instance,
     journal,
+    lanes,
     limits,
     plan,
     queue,
@@ -162,6 +165,7 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        lanes.bounded()
         tasks = [asyncio.create_task(pass_loop())] if sweep_every > 0 else []
         tasks += [asyncio.create_task(update_loop())] if update_every > 0 else []
         tasks += [asyncio.create_task(repository_loop())] if repository_every > 0 else []
@@ -216,7 +220,7 @@ def create_app(
     translate(app)
 
     @app.get("/health")
-    def health() -> dict[str, bool]:
+    async def health() -> dict[str, bool]:
         return {"ok": True}
 
     app.include_router(director.router(directors, lambda: bricks().instance.definition))
