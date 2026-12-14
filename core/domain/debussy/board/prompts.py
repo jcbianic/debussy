@@ -8,7 +8,7 @@ steward (`task_steward`). In French, as the Director reads them. The board is de
 
 from __future__ import annotations
 
-from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, FORMS, NODE_QUESTIONS_MAX, NODES_MAX
+from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, FORMS, NODE_QUESTIONS_MAX, NODES_MAX, STEPS_MAX, WALKTHROUGH_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
     Definition,
@@ -50,6 +50,17 @@ SERVER = (
     "Un serveur n'est pas un fichier : on y dépose seulement « prêt à regarder, à ce commit » (le commit, et en option le chemin de la"
     " page où s'ouvre l'application, `/…`). Debussy n'installe rien. Le Directeur lance lui-même le serveur dans la console, sur le dossier"
     " de travail de la carte tel qu'il est, et l'arrête. Le skill `manage-card` dit comment le préparer."
+)
+
+WALKTHROUGH = (
+    "Une visite se dépose comme un seul fichier Markdown, avec `--commit` : la dernière tête de la branche dont elle raconte la diff."
+    " Ce qui précède son premier titre `##` est son préambule (un premier titre `#` est celui du fichier) : ce qui ne désigne aucune"
+    " ligne, une vue d'ensemble ou des points ouverts, s'y écrit. Chaque titre `##` hors d'un bloc de code ouvre une étape ; un `###`"
+    " reste dans son texte. Une étape porte son pourquoi (son texte, obligatoire) ; au moins une ancre, un bloc ```diff"
+    " chemin:début-fin``` sans corps (suivi de `old` pour l'ancien côté), qui désigne des lignes de la diff sans les recopier ; au"
+    " choix, des contextes, un bloc ```langage chemin:début-fin``` avec le code qu'il cite ; au plus un point d'attention, une"
+    f" citation ouverte par `> [!WARNING]`. {STEPS_MAX} étapes et {WALKTHROUGH_MAX // 1024} Ko au plus. Le dépôt est refusé au premier"
+    " défaut, avec sa ligne ; une ancre qui tombe hors de la diff aussi. L'aide de `card artifact` dit le reste."
 )
 
 PROTOTYPE = (
@@ -237,7 +248,7 @@ _LINK = " (un lien)"
 
 
 def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
-    """A card type for a session: its artifacts (a questionnaire said so, with its grammar), its decisions
+    """A card type for a session: its artifacts (a questionnaire or a walkthrough said so, with its grammar), its decisions
     and their options, its journal's kinds and who writes them."""
     lines = [f"## Le type de carte « {t.label} » (`{t.id}`)"]
     if t.artifacts:
@@ -248,7 +259,9 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
             "always": " (interactif : son dépôt suspend le verdict jusqu'à la réponse du Directeur)",
         }
         for a in t.artifacts:
-            lines.append(f"- `{a.id}` {a.label}" + shown.get(a.form, "") + suspends.get(a.interactive, ""))
+            lines.append(
+                f"- `{a.id}` {a.label}" + (" (une visite)" if a.walkthrough else shown.get(a.form, "")) + suspends.get(a.interactive, "")
+            )
             if a.description:
                 lines.append("  " + a.description.replace("\n", "\n  "))
             if r := next((r for r in recipes if r.id == a.recipe), None):
@@ -265,6 +278,7 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         forms = {a.form for a in t.artifacts}
         lines += [paragraph for form, (_, paragraph) in _TOLD.items() if form in forms]
+        lines += [WALKTHROUGH] if any(a.walkthrough for a in t.artifacts) else []
     if t.decisions:
         lines += ["", "Ses décisions :"]
         for x in t.decisions:

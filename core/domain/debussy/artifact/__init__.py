@@ -15,6 +15,7 @@ artifacts and by those that declare their types (who read the vocabulary: `FORMS
     applicable(questions, chosen)  # the questions asked, given the options chosen
     link_kind(url)                 # a link's source, read from its address alone: notion, claude or link
     NODES_MAX, NODE_QUESTIONS_MAX  # a dag's bounds, which its grammar tells whoever writes one
+    STEPS_MAX, WALKTHROUGH_MAX     # a walkthrough's bounds, which its grammar tells whoever writes one
     dag_states(history, replies)   # a dag's boxes, each in its state (dashed, blocked, ready, done, reopened): one rule for the page, the file and the recap
     Step                           # a step of a walkthrough (a type its declarant marks `walkthrough`): a why, anchors that designate the diff, contexts; the deposit
                                    # reads its text with the grammar of `model.walkthrough` (its preamble too, kept and shown by `ArtifactView.preamble`) (refused `WALKTHROUGH` with its line) and `ArtifactView.steps` shows them
@@ -38,6 +39,8 @@ from debussy.artifact.model import (
     INTERACTIVES,
     NODE_QUESTIONS_MAX,
     NODES_MAX,
+    STEPS_MAX,
+    WALKTHROUGH_MAX,
     Artifact,
     ArtifactType,
     NodeState,
@@ -79,6 +82,8 @@ __all__ = [
     "NODES_MAX",
     "NODE_QUESTIONS_MAX",
     "SCHEMA_V1",
+    "STEPS_MAX",
+    "WALKTHROUGH_MAX",
     "AnswerView",
     "Artifact",
     "ArtifactFile",
