@@ -10,6 +10,7 @@ const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
+const wished = ref("");   // the type a wish was last asked for: the one whose icon breathes, and under which a refusal is written
 const { decideOpen, consequences, unfoldVerdict, metricsOpen, talking, talked, talk, pausing, relieving, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, deciding, decide, stale, dismissStale, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
@@ -52,6 +53,9 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :review="feedback.review.value" :feedback-who="reviewer" :replying="replying.busy.value" :reply-failure="replying.failure.value" :relations="relations" :instruments="instruments" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
       @want="wantInstruments" @tab="setTab" @tidy="tidy" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @decide="decide" @close-stale="dismissStale" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     >
+      <template #ask="{ type, label, icon }">
+        <CardAskPiece :label="label" :icon="icon" :busy="asking.busy.value && wished === type" :failure="!asking.busy.value && wished === type ? asking.failure.value : ''" @ask="(note) => { wished = type; demand(wishBody(type, note)); }" />
+      </template>
       <template #contract><CardContractRegion :card="id" /></template>
       <template #diff><CardDiffRegion :card="id" /></template>
       <template #diff-tally><CardDiffTallyRegion :card="id" /></template>

@@ -102,6 +102,7 @@ const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.
       <div class="card-main">
       <!-- The bar of the artifacts, above the panel in both modes, not in it (the panel is the tabpanel its tabs name): the pieces, then the card's own views. The page puts « Revue N » and « Déplier » in `bar-end`. -->
       <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
+        <template v-if="$slots.ask" #ask="a"><slot name="ask" v-bind="a" /></template>
         <template #tools="slot">
           <span class="card-artifact-bar__sep" role="presentation" />
           <button

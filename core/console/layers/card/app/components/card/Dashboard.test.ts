@@ -940,3 +940,10 @@ test("523:C4 a click on the stage of the piece open does not change the piece; a
   await set({ detail: full({ card: { ...detail().card, id: 99 } }), tab: "journal" });
   assert.equal(chosen(find), "validation", "another card: the current stage again");
 });
+
+test("536 the page's `ask` slot reaches the bar: the tray draws it for each type the stage places with no shelf", async () => {
+  const d = answered();
+  const course = d.course.map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "architecture", role: "free" }] } : g));
+  const { findAll } = await mount(Dashboard, props({ detail: { ...d, course, type: { artifacts: [{ id: "architecture", label: "L'architecture", form: "file" }] } } }), { ask: (a: { type: string }) => h("i", { class: "wish", "data-type": a.type }) } as never);
+  assert.deepEqual(findAll("[data-test=card-bar-offered] .wish").map((w) => w.getAttribute("data-type")), ["architecture"]);
+});
