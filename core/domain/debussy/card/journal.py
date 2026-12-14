@@ -372,6 +372,7 @@ def commented(
     zone: Zone | None = None,
     said: str = "",
     frame: Frame | None = None,
+    excerpt: str = "",
 ) -> Entry:
     """The line of a comment on an artifact (its kind: `comment`): `text` (empty on a bare mark), `mark` its mark (`conform` or `adjust`; the key is absent with none, and a line
     written before as `validated: "1"` reads `conform`);
@@ -387,6 +388,7 @@ def commented(
         **({"zone": zone.text, "comment": text} if zone else {}),
         **({"frame": frame.text} if zone and frame else {}),
         **({"line": str(line), "anchor": anchor} if line else {}),
+        **({"excerpt": excerpt} if line and excerpt.strip() else {}),
         **({"end_line": str(end)} if end > line > 0 else {}),
         **attached(files),
     }
@@ -395,11 +397,17 @@ def commented(
     elif line:
         data["comment"] = text
         words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), text) if w)
-        text = f"{name}:{span(line, end)} : {words}"
+        text = f"{name}:{span(line, end)}{_on(excerpt)} : {words}"
     elif name:  # the artifact as a whole (a capture has no name here: its text stays as it is)
         data["comment"] = text
         text = f"{name} : {text}"
     return Entry(owner(card), at, actor, "comment", text, data=data, state=state)
+
+
+def _on(excerpt: str) -> str:
+    """` sur « words »` (runs of blanks squeezed to one), or nothing for a blank excerpt: the words a line comment is on (card 524)."""
+    words = " ".join(excerpt.split())
+    return f" sur « {words} »" if words else ""
 
 
 def span(line: int, end: int = 0) -> str:
@@ -424,6 +432,7 @@ def line_said(
     mark: Mark | None = None,
     marker: str = "",
     recall: tuple[int, Mark] | None = None,
+    excerpt: str = "",
 ) -> str:
     """What the handler is told of a comment on a line, or a range of lines, of a file (the anchor is the first line's): its mark
     in words (`LINE_MARKS`) and its text, either alone or both; `marker`, the `Pn` the first line carries, is cited after the line;
@@ -431,7 +440,7 @@ def line_said(
     words = ", ".join(w for w in (LINE_MARKS.get(mark or "", ""), f"« {text} »" if text else "") if w)
     cited = f" [{marker}]" if marker else ""
     back = f" (v{recall[0]} : {LINE_MARKS[recall[1]]})" if recall and recall[1] != mark else ""
-    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)}{cited} (« {anchor} ») : {words}{back}"
+    return f"{name} {'lignes' if end > line else 'ligne'} {span(line, end)}{cited} (« {anchor} »){_on(excerpt)} : {words}{back}"
 
 
 ADJUST_NOTE = (

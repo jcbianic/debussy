@@ -28,7 +28,7 @@ from typing import Any, Literal
 
 from debussy.artifact import FORMS, Artifact, Mark, Step, Zone, applicable
 from debussy.card import journal as j
-from debussy.card.model import COMMENT_MAX, LINE_MAX, REVIEW_MAX, TEXT_MAX, checked_progress, checked_ref
+from debussy.card.model import ANCHOR_MAX, COMMENT_MAX, LINE_MAX, REVIEW_MAX, TEXT_MAX, checked_progress, checked_ref
 from debussy.card.views import (
     Answer,
     Answers,
@@ -178,6 +178,8 @@ def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
             raise invalid("COMMENT", "le commentaire d'une zone est un texte : ni appréciation, ni ligne, ni boîte")
         if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
             raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
+        if r.excerpt.strip() and (not r.line or r.mark or len(r.excerpt) > ANCHOR_MAX):
+            raise invalid("COMMENT_EXCERPT", f"les mots d'un commentaire : sur une ligne, sans appréciation, {ANCHOR_MAX} caractères au plus")
         if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
             raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
     marked = [(r.artifact, r.line) for r in batch if r.mark]  # line 0: the capture, one key and config at one commit
@@ -258,9 +260,10 @@ def _on_line(
         raise invalid("COMMENT_LINE", f"carte {s.card} : l'artefact {r.artifact} n'a pas de ligne {end} ({len(source)} lignes)")
     anchor = source[r.line - 1][:TEXT_MAX]
     name = a.name if a else ""
-    entry = line(mark=r.mark, line=r.line, anchor=anchor, end=end, name=name)
+    excerpt = r.excerpt if r.excerpt.strip() else ""
+    entry = line(mark=r.mark, line=r.line, anchor=anchor, end=end, name=name, excerpt=excerpt)
     marker = next((x.id for x in a.deposit.proposals if x.line == r.line), "") if a else ""
-    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark, marker, recall), "line", r.mark)
+    return Remark(entry, j.line_said(name, r.line, anchor, r.text.strip(), end, r.mark, marker, recall, excerpt), "line", r.mark)
 
 
 def _on_whole(s: Stamp, r: Comment, a: Artifact, form: Callable[[str], str], line: Callable[..., Entry]) -> Remark:
