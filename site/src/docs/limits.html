@@ -1,0 +1,112 @@
+  <div class="dochead">
+    <h1 data-t="doc_limits">Limits and trust</h1>
+    <p class="dochead__lede" data-t="lt_lede">What Debussy costs you, what its agents may do on your machine, what leaves it, and where each of its rules stops.</p>
+  </div>
+
+  <div class="doc">
+    <nav class="toc" data-ta="aria-label:toc_label" aria-label="On this page">
+      <div class="toc__in">
+        <p class="label" data-t="toc_h">On this page</p>
+        <ol>
+          <li><a href="#status"><span>1</span><span data-t="lt_t1">Status</span></a></li>
+          <li><a href="#cost"><span>2</span><span data-t="lt_t2">Cost</span></a></li>
+          <li><a href="#machine"><span>3</span><span data-t="lt_t3">Your machine</span></a></li>
+          <li><a href="#rules"><span>4</span><span data-t="lt_t4">What the rules are worth</span></a></li>
+          <li><a href="#outside"><span>5</span><span data-t="lt_t5">What leaves the machine</span></a></li>
+          <li><a href="#network"><span>6</span><span data-t="lt_t6">The console on the network</span></a></li>
+          <li><a href="#sharing"><span>7</span><span data-t="lt_t7">Sharing</span></a></li>
+          <li><a href="#platforms"><span>8</span><span data-t="lt_t8">Platforms</span></a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="doc__body">
+      <div class="intro">
+        <p data-t="lt_intro">Debussy runs on your machine. For each piece of work, a <a href="../concepts/index.html#card">card</a> such as <i>Paginate /events</i>, it starts your code agent and keeps the record.</p>
+      </div>
+
+      <section class="concept" id="status" aria-labelledby="status-h">
+        <h2 id="status-h" data-t="lt_h1">Where the project stands</h2>
+        <p class="body" data-t="lt_s1">Debussy is before version 1.0. It publishes stable versions and nightlies. The installer takes the highest stable version, unless you name another in <code>DEBUSSY_VERSION</code>.</p>
+        <p class="body" data-t="lt_s2">The form of your instance’s files may change between two versions. Your instance is the git repository that holds your boards and agents as files. When a form changes, the new version refuses the old one and says where. It converts nothing for you. <code>debussy update notes</code> lists what each version asks, file by file, and how to check. The notes are written in French.</p>
+        <div class="cmd">
+          <pre translate="no" tabindex="0" id="lt-update"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy update check</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>debussy update notes</code></pre>
+          <button class="cmd__copy" type="button" data-copy="lt-update"><span data-t="copy">Copy</span></button>
+        </div>
+        <p class="body" data-t="lt_s3">One person writes Debussy. He develops it with an instance of its own, whose agents work on its cards.</p>
+      </section>
+
+      <section class="concept" id="cost" aria-labelledby="cost-h">
+        <h2 id="cost-h" data-t="lt_h2">What it costs</h2>
+        <p class="body" data-t="lt_c1">Each session, one run of your code agent, runs under the account your instance is signed in to and spends its quota.</p>
+        <p class="body" data-t="lt_c2">Debussy spends a little on its own. Creating a board runs an agent, its steward, which writes the board’s file. When the quota reading is stale, a probe runs the code agent’s smallest run to read it again, at most once every 30 minutes.</p>
+        <p class="body" data-t="lt_c3">A routine, a card a board opens on its own at an interval, spends while you are away.</p>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="lt_c4">The pace starts at <code>burn</code>: nothing waits for the quota until you choose <code>target</code>. Then new runs wait while the share used is above an even spend of the window. Runs already going continue, and a reading older than 30 minutes holds nothing back.</span></p>
+        <div class="cmd">
+          <pre translate="no" tabindex="0" id="lt-pace"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy account pace --mode target --kind seven_day</code></pre>
+          <button class="cmd__copy" type="button" data-copy="lt-pace"><span data-t="copy">Copy</span></button>
+        </div>
+      </section>
+
+      <section class="concept" id="machine" aria-labelledby="machine-h">
+        <h2 id="machine-h" data-t="lt_h3">What agents may do on your machine</h2>
+        <p class="body" data-t="lt_m1">Agents run as your system user and reach what you reach. By default the code agent starts with <code>--permission-mode bypassPermissions</code>: it asks no permission per command, because its sessions run while you are away. <code>DEBUSSY_PERMISSION_MODE</code> sets another mode.</p>
+        <p class="body" data-t="lt_m2">To narrow what one agent may use, list its tools in its file:</p>
+        <div class="file">
+          <div class="file__bar"><b translate="no">agents/&lt;id&gt;.toml</b><span data-t="lt_m_where">extract · the two keys that restrict an agent</span></div>
+<pre tabindex="0" translate="no"><span class="k">allowed_tools</span> = [<span class="s">"Bash(debussy *)"</span>, <span class="s">"Read"</span>]   <span class="c" data-t="lt_m_c1"># the only tools it has (unwritten: all)</span>
+<span class="k">disallowed_tools</span> = [<span class="s">"WebFetch"</span>]             <span class="c" data-t="lt_m_c2"># the tools it never has</span></pre>
+        </div>
+        <p class="body" data-t="lt_m3">Agents clone, branch, commit, push and open their pull requests themselves, with your git and <code>gh</code> credentials. Debussy runs no git command for them. What they can push is what those credentials allow.</p>
+      </section>
+
+      <section class="concept" id="rules" aria-labelledby="rules-h">
+        <h2 id="rules-h" data-t="lt_h4">What Debussy’s rules are worth</h2>
+        <p class="body" data-t="lt_r1">An agent cannot record your decision, the verdict your board’s file asks of you, such as <i>Go</i> on the framing of <i>Paginate /events</i>. Debussy refuses the verb to any caller that is not a Director, and the code agent is launched with a deny rule on <code>debussy card decide</code>.</p>
+        <div class="rule"><b data-t="lt_r_q">A right of the domain protects an honest party from its mistake, never Debussy from a hostile party.</b><p data-t="lt_r_src">ADR 0018, translated</p></div>
+        <p class="body" data-t="lt_r2">These rules catch a mistake. They are not a sandbox. An agent runs as you and can read what you read, so a card’s journal records who declares having acted.</p>
+        <p class="body" data-t="lt_r3">An agent can also edit a board’s file, and the next pass adopts it if it is valid. The file sits in your instance’s repository, which is why the change shows in its diff and its history.</p>
+      </section>
+
+      <section class="concept" id="outside" aria-labelledby="outside-h">
+        <h2 id="outside-h" data-t="lt_h5">What leaves the machine</h2>
+        <p class="body" data-t="lt_o1">Your prompts and your code go to the model provider through your code agent’s CLI, as they do when you use it by hand.</p>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="lt_o2">GitHub, through git and <code>gh</code>: your issues, the state of pull requests, Debussy’s published versions and the template library.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="lt_o3">The npm registry, when the first <code>debussy start</code> builds the console.</span></li>
+        </ul>
+        <p class="body" data-t="lt_o4">Debussy’s code holds no telemetry, and the console’s build turns its framework’s off. Your code agent’s CLI has its own policy, which Debussy leaves as it is.</p>
+      </section>
+
+      <section class="concept" id="network" aria-labelledby="network-h">
+        <h2 id="network-h" data-t="lt_h6">The console and the network</h2>
+        <p class="body" data-t="lt_n1">The gateway, which the CLI calls, listens on <code>127.0.0.1</code> whatever you set. The console listens there too by default. You may give it a private address of the machine. A public address is refused at start. Entering it takes a login, with a password of 12 characters at least.</p>
+        <div class="cmd">
+          <pre translate="no" tabindex="0" id="lt-listen"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy start --listen 192.168.1.20</code></pre>
+          <button class="cmd__copy" type="button" data-copy="lt-listen"><span data-t="copy">Copy</span></button>
+        </div>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="lt_n2">On the local network the console speaks HTTP without TLS: the password crosses it readable. On a shared Wi-Fi, reach it through an SSH tunnel.</span></p>
+      </section>
+
+      <section class="concept" id="sharing" aria-labelledby="sharing-h">
+        <h2 id="sharing-h" data-t="lt_h7">Sharing with a colleague</h2>
+        <p class="body" data-t="lt_sh1">One machine is the hub. It holds the cards, their journals and artifacts, and the logins, in <code>~/.local/state/debussy/&lt;id&gt;/</code>, outside any repository. Cloning your instance gives a colleague its boards and agents, no cards. That folder is yours to back up.</p>
+        <p class="body" data-t="lt_sh2">You invite another Director from the hub’s terminal. The command prints a link, good once for 24 hours, where they choose their password.</p>
+        <div class="cmd">
+          <pre translate="no" tabindex="0" id="lt-invite"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy director invite alice --name "Alice"</code></pre>
+          <button class="cmd__copy" type="button" data-copy="lt-invite"><span data-t="copy">Copy</span></button>
+        </div>
+        <p class="body" data-t="lt_sh3">Their machine can run the sessions of the cards they create, under their own code agent’s account: <code>debussy runner join</code>, then <code>debussy runner serve</code>. This part is incomplete. The runner clones nothing, so its repositories are cloned by hand. It serves from an open terminal, and while it is stopped its cards wait. No command moves a card back to the hub. The project’s own note says the two-machine path has not been tried end to end.</p>
+      </section>
+
+      <section class="concept" id="platforms" aria-labelledby="platforms-h">
+        <h2 id="platforms-h" data-t="lt_h8">Platforms</h2>
+        <p class="body" data-t="lt_p1">macOS and Linux. On Windows the installer stops.</p>
+        <p class="body" data-t="lt_p2">Your Product, the repository of code your agents work on, is expected on GitHub: Debussy reads its issues and pull requests through <code>gh</code>.</p>
+      </section>
+      <span class="sr-only" role="status" id="copy-status"></span>
+
+      {{PAGER}}
+    </div>
+  </div>
