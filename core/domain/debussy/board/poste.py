@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Mapping
+from functools import lru_cache
 
 NAME = "poste"
 ID_MAX = 40  # the longest id of a board, `card.BOARD_ID_MAX` (this module is pure and leans on none)
@@ -83,7 +85,10 @@ def addressed(value: object) -> tuple[str, str] | None:
     return None
 
 
-def _board_table(text: str) -> dict[str, object]:
+@lru_cache(maxsize=64)
+def _board_table(text: str) -> Mapping[str, object]:
+    """The `[board]` table of a file, read once per text (as `service._parsed` reads a definition): the pass asks it of every file at each
+    pass. Shared by its callers, so read-only."""
     try:
         head = tomllib.loads(text).get("board")
     except tomllib.TOMLDecodeError:
