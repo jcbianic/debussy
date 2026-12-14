@@ -12,7 +12,7 @@ import anyio.to_thread
 import httpx
 import pytest
 from fastapi import APIRouter, FastAPI
-from fastapi.routing import iter_route_contexts
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from debussy_gateway import lanes
@@ -134,6 +134,8 @@ def test_a_read_in_the_lane_that_starts_a_process_is_a_fault():
 def test_every_route_of_the_gateway_runs_in_one_hop_and_every_read_outside_is_one_of_its_gets(world):
     routes = [r for r in iter_route_contexts(create_app(world.debussy, found=dict).routes) if r.endpoint]
     assert all(inspect.iscoroutinefunction(r.endpoint) for r in routes)  # FastAPI hops to a thread for a plain def, then again to check
+    asked = {d.call for r in routes if isinstance(r.original_route, APIRoute) for d in r.original_route.dependant.dependencies}
+    assert asked and all(inspect.iscoroutinefunction(call) for call in asked)  # and once more for a dependency (`Who`)
     gets = {
         r.path for r in routes if r.endpoint and "GET" in (r.methods or ()) and not inspect.iscoroutinefunction(inspect.unwrap(r.endpoint))
     }

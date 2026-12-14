@@ -185,28 +185,23 @@ def at_hub(request: Request) -> bool:
     return request.headers.get(AT_HUB) == "1"
 
 
-def presents(request: Request, directors: Directors | None) -> bool:
-    """Whether the request carries a badge, not yet over. No directors (the tests that speak to the gateway): everyone does."""
-    return directors is None or _who(request, directors) is not None
-
-
 def _who(request: Request, directors: Directors) -> str | None:
-    """The login a badge opens for; None for none. The cookie is named by the key as it is now: founding renews it."""
-    return directors.reads(request.cookies.get(cookie(directors.key())))
+    """The login a badge opens for; None for none. The cookie is named by the key as it is now (founding renews it), and the badge is
+    checked against that same key: the key read once, the logins once."""
+    key = directors.key()
+    return directors.reads(request.cookies.get(cookie(key)), key)
 
 
 def opens(request: Request, directors: Directors | None) -> bool:
-    """The door: whether the request may go on. It also says who is asking (`request.state.caller`), read once, by the badge."""
-    request.state.caller = _called(request, directors)
-    return request.url.path in OPEN or request.url.path.startswith(OPEN_UNDER) or presents(request, directors)
-
-
-def _called(request: Request, directors: Directors | None) -> Caller:
+    """The door: whether the request may go on, whoever presents a badge not yet over (no directors, the tests that speak to the gateway:
+    everyone does). It also says who is asking (`request.state.caller`), read once, by the badge."""
     login = _who(request, directors) if directors else None
-    return director(login) if login else DIRECTOR
+    request.state.caller = director(login) if login else DIRECTOR  # the anonymous Director: no directors at all
+    path = request.url.path
+    return path in OPEN or path.startswith(OPEN_UNDER) or directors is None or login is not None
 
 
-def caller(request: Request) -> Caller:
+async def caller(request: Request) -> Caller:  # a coroutine: FastAPI would hop to a thread for a plain def, to read an attribute
     """The Director the door let in, for a route to act as (`Who`)."""
     called: Caller | None = getattr(request.state, "caller", None)
     if called is None:  # the door always runs first: a route reached without it has no one to act as
@@ -235,10 +230,10 @@ def router(directors: Directors | None, held: Callable[[], Instance | None] = la
 
     @r.get("/director", response_model=Director)
     def director(request: Request) -> Director:
-        i = held()
+        i, login = held(), _who(request, directors) if directors else None
         return Director(
-            director=presents(request, directors),
-            login=(_who(request, directors) or "") if directors else "",
+            director=directors is None or login is not None,
+            login=login or "",
             asks=directors.asks() if directors else "login",
             instance=i.id if i else "",
             language=i.language if i else "fr",

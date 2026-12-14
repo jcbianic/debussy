@@ -783,14 +783,14 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_cli_gateway.py": 220,
     "gateway/tests/test_cli_launcher.py": 372,
     "gateway/tests/test_contract_gateway.py": 397,
-    "gateway/tests/test_director_gateway.py": 448,
+    "gateway/tests/test_director_gateway.py": 473,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 655,
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 82,
     "gateway/tests/test_journal_gateway.py": 70,
-    "gateway/tests/test_lanes_gateway.py": 146,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard
+    "gateway/tests/test_lanes_gateway.py": 148,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,
     "gateway/tests/test_plan_gateway.py": 129,
