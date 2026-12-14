@@ -133,11 +133,14 @@ class Worksites:
 
     def keys(self) -> set[str]:
         """The keys that have a folder here (`<root>/<key>`) or a bench (`<benches>/<key>`): opaque, and a file is not one (the benches'
-        `.gitignore`). What a counter of owners must stay above, so that no key is given twice. Empty when there is neither root nor benches."""
+        `.gitignore`). What a counter of owners must stay above, so that no key is given twice. Empty when there is neither root nor benches.
+        Every command and every start of the gateway asks this: the listing says each entry's kind, no stat a folder (there is a bench
+        for every key ever given)."""
         found: set[str] = set()
         for home in filter(None, (self._root, self._benches)):
             try:
-                found.update(f.name for f in home.iterdir() if f.is_dir())
+                with os.scandir(home) as entries:
+                    found.update(e.name for e in entries if e.is_dir())
             except OSError:
                 continue
         return found

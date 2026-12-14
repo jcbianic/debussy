@@ -590,6 +590,25 @@ def test_the_keys_are_the_folders_and_benches_here(tmp_path):
     assert Worksites(None).keys() == set()
 
 
+def test_the_keys_are_read_from_the_listing_with_no_stat_a_folder(tmp_path, monkeypatch):
+    """Every command reads the keys: one listing a folder, whatever the number of keys ever given, a link followed."""
+    benches = tmp_path / "benches"
+    for n in range(40):
+        (benches / str(n)).mkdir(parents=True)
+    (tmp_path / "elsewhere").mkdir()
+    (benches / "linked").symlink_to(tmp_path / "elsewhere")
+    stats: list[object] = []
+    real = os.stat
+
+    def counted(*a, **k):
+        stats.append(a)
+        return real(*a, **k)
+
+    monkeypatch.setattr(os, "stat", counted)
+    assert Worksites(None, benches=benches).keys() == {*map(str, range(40)), "linked"}
+    assert stats == []
+
+
 def test_an_owner_s_home_is_its_folder_resolved_and_not_made_and_empty_with_no_root_or_at_an_atelier(tmp_path):
     real = tmp_path / "real"
     real.mkdir()
