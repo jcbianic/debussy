@@ -47,6 +47,8 @@ export type BoardFamily = {
   figure: { value: string | number; unit?: BoardSay };
   /** Its short facts, in the order they are said; none when the family says nothing. */
   facts: BoardSay[];
+  /** The faces its tile stacks after the figure (the posts' holders), in order; none for a family that has none. */
+  faces?: { id: string; name: string; has_face: boolean }[];
   /** The tables of the grammar it shows (what the section says in `data-grammar`). */
   tables: string[];
   status: BoardFamilyStatus;
@@ -161,7 +163,7 @@ const some = (...xs: (BoardSay | false)[]): BoardSay[] => xs.filter((x): x is Bo
 const when = (n: number, key: MessageKey) => n > 0 && said(key, n);
 
 /** What a family's tile reads at a glance, from the active definition: a figure and its unit, then the facts that are true of it (a fact that is nil is not said). */
-function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts"> {
+function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts" | "faces"> {
   const { board } = detail;
   const counted = (n: number, key: MessageKey) => ({ value: n, unit: unit(key, n) });
   switch (id) {
@@ -178,7 +180,10 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "routines": return { figure: counted(board.routines.length, U.routines), facts: some(when(routines.filter((r) => r.held && r.held !== "waiting" && r.held !== "running").length, F.held)) };
     case "presets": return { figure: counted(board.presets.length, U.presets), facts: board.preset ? [said(F.preset, undefined, { name: board.presets.find((p) => p.id === board.preset)?.label ?? board.preset })] : [] };
     case "test": return { figure: counted(board.tests.length, U.test), facts: some(when(board.tests.filter((s) => s.heavy).length, F.heavy)) };
-    case "posts": return { figure: counted(recruits.filter((r) => r.posts.length).length, U.agents), facts: [] };
+    case "posts": {
+      const holders = recruits.filter((r) => r.posts.length);
+      return { figure: counted(holders.length, U.agents), facts: boardPostTally(board), faces: holders.map((r) => ({ id: r.agent, name: r.agent_name, has_face: r.has_face })) };
+    }
     case "groups": return { figure: counted(board.issues.length, U.groups), facts: [] };
   }
 }
@@ -239,7 +244,7 @@ export function boardTally(families: readonly Pick<BoardFamily, "id" | "status">
 }
 
 /** The families of the page, each with its status (locked, bad, warn, set, default), its count, its lines and its alerts; the values are read in the view, not here. */
-export function boardSettings(detail: BoardDetail, places: Record<string, number> | null, recruits: readonly Pick<BoardRecruit, "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): BoardFamily[] {
+export function boardSettings(detail: BoardDetail, places: Record<string, number> | null, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): BoardFamily[] {
   const { board } = detail;
   const faulty = board.problem ? boardProblemFamily(board.problem) : null;
   // A post's board shows its identity alone (its file says its look, the core's model says the rest).

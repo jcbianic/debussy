@@ -1153,3 +1153,8 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-post-holder__who { display: flex; flex-direction: column; min-width: 0; }
 .board-post-holder__chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .board-post-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 999px; color: var(--sk-ink2); font-size: 12px; }
+/* The posts' tile (card 534): the holders' faces overlap after the figure and a count per kind of post, each led by its icon, takes the facts' line. */
+.board-tile__faces { display: inline-flex; min-width: 0; margin-left: 4px; overflow: hidden; }
+.board-tile__faces > * + * { margin-left: -6px; }
+.board-tile__marks { grid-area: facts; display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; color: var(--sk-ink3); font-size: 12px; }
+.board-tile__mark { display: inline-flex; align-items: center; gap: 3px; }

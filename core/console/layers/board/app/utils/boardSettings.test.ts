@@ -251,3 +251,15 @@ test("534:C2 the tally counts each kind with its icon, and leaves out a kind at 
   assert.deepEqual(tally.map((s) => [s.icon, s.n]), [["i-lucide-crown", 1], ["i-lucide-flag", 2], ["i-lucide-eye", 1], ["i-lucide-wrench", 2]]);
   assert.deepEqual(boardPostTally(posted({ watch: null })).map((s) => s.icon), ["i-lucide-crown", "i-lucide-flag", "i-lucide-wrench"]);
 });
+
+test("534:C1 the posts' tile: the figure of holders, their faces in the recruits' order, and a fact with an icon per kind; without a watch, no task", () => {
+  const who = ["lead", "guest", "builder", "watcher", "maker"].map((agent) => ({ agent, agent_name: agent.toUpperCase(), has_face: agent === "lead", posts: agent === "guest" ? [] : ["x"] }));
+  const board = posted();
+  const d = { board: { ...detail().board, ...board }, clones: [] } as unknown as Parameters<typeof boardSettings>[0];
+  const posts = fam(boardSettings(d, {}, who as never, []), "posts");
+  assert.equal(posts.figure.value, 4);
+  assert.deepEqual(posts.faces, [{ id: "lead", name: "LEAD", has_face: true }, { id: "builder", name: "BUILDER", has_face: false }, { id: "watcher", name: "WATCHER", has_face: false }, { id: "maker", name: "MAKER", has_face: false }]);
+  assert.deepEqual(posts.facts.map((f) => [f.icon, f.n]), [["i-lucide-crown", 1], ["i-lucide-flag", 2], ["i-lucide-eye", 1], ["i-lucide-wrench", 2]]);
+  const noWatch = fam(boardSettings({ ...d, board: { ...d.board, watch: null } }, {}, who as never, []), "posts");
+  assert.ok(!noWatch.facts.some((f) => f.icon === "i-lucide-eye"));
+});
