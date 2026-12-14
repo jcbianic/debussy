@@ -24,7 +24,7 @@ def design(world):
 def put(w, tmp_path, body, type="remise"):
     path = tmp_path / f"{type}.md"
     path.write_text(body)
-    w.cards.deposit("1", type, [path], HANDLER)
+    w.cards.deposits.deposit("1", type, [path], HANDLER)
 
 
 def decide(w, option):

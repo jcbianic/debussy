@@ -147,7 +147,7 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     assert client.get("/cards/awaiting").json() == {"cards": [], "boards": {}, "answered": []}
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
-    world.cards.deposit("1", "demo", [f])
+    world.cards.deposits.deposit("1", "demo", [f])
     waits = client.get("/cards/awaiting").json()["cards"]
     assert [(a["card"]["id"], a["card"]["board"], a["word"], a["late"]) for a in waits] == [(1, "auto", "awaits", False)] and waits[0][
         "since"
@@ -204,7 +204,7 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     f.write_bytes(b"GIF89a")
     q = tmp_path / "q.toml"
     q.write_text(QUESTIONS)
-    deposit, questions = world.cards.deposit("1", "demo", [f])[0], world.cards.deposit("1", "questions", [q])[0]
+    deposit, questions = world.cards.deposits.deposit("1", "demo", [f])[0], world.cards.deposits.deposit("1", "questions", [q])[0]
     d = client.get("/cards/1").json()
     assert d["seen"] == d["journal"][-1]["id"] and 0 < d["gate"] <= d["seen"]  # what the page reads, to decide on it
     body = {"decision": "validation", "option": "ok"}
@@ -224,7 +224,7 @@ def test_a_decision_carries_its_comments_and_writes_them_before_it(client, world
     client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
-    shown = world.cards.deposit("1", "demo", [f])[0]
+    shown = world.cards.deposits.deposit("1", "demo", [f])[0]
     seen = client.get("/cards/1").json()["seen"]
     body = {"decision": "validation", "option": "fix", "note": "À reprendre.", "seen": seen}
     comments = [{"artifact": shown.id, "text": "Trop bas."}]
@@ -241,7 +241,7 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     client.post("/cards", json={"title": "T", "board": "auto"})
     q = tmp_path / "q.toml"
     q.write_text(QUESTIONS)
-    asked = world.cards.deposit("1", "questions", [q])[0]
+    asked = world.cards.deposits.deposit("1", "questions", [q])[0]
     free = client.post("/cards/1/answers", json={"artifact": asked.id, "question": "tri", "note": "Autre tri."})
     assert free.status_code == 200 and free.json()["text"] == "Quel tri ? : Autre tri." and free.json()["count"] == 1
     mine = {"artifact": asked.id, "question": "tri", "option": "c"}
@@ -261,7 +261,7 @@ def test_a_send_carries_its_files_in_base64_and_the_journal_serves_them(client, 
     client.post("/cards", json={"title": "T", "board": "auto"})
     q = tmp_path / "q.toml"
     q.write_text(QUESTIONS)
-    asked = world.cards.deposit("1", "questions", [q])[0]
+    asked = world.cards.deposits.deposit("1", "questions", [q])[0]
     mine = {"artifact": asked.id, "question": "tri", "option": "c"}
     sent = client.post("/cards/1/answers", json={"answers": [mine], "files": [{"name": "photo.png", "data": "iVBORw0K"}]})
     assert sent.status_code == 200
@@ -278,7 +278,7 @@ def test_an_artifact_is_served_inline_with_its_type_and_a_missing_one_is_404(cli
     client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
-    a = world.cards.deposit("1", "demo", [f])[0]
+    a = world.cards.deposits.deposit("1", "demo", [f])[0]
     got = client.get(f"/cards/1/artifacts/{a.id}")
     assert got.status_code == 200 and got.content == b"GIF89a" and got.headers["content-type"] == "image/gif"
     assert got.headers["content-disposition"].startswith("inline")
@@ -292,7 +292,7 @@ def test_a_video_is_served_inline_and_can_be_sought(client, world, tmp_path, nam
     client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / name
     f.write_bytes(b"0123456789")
-    a = world.cards.deposit("1", "demo", [f])[0]
+    a = world.cards.deposits.deposit("1", "demo", [f])[0]
     whole = client.get(f"/cards/1/artifacts/{a.id}")
     assert whole.status_code == 200 and whole.headers["content-type"] == mime and whole.headers["accept-ranges"] == "bytes"
     part = client.get(f"/cards/1/artifacts/{a.id}", headers={"Range": "bytes=2-5"})
@@ -305,7 +305,7 @@ def test_an_artifact_is_never_served_with_the_right_to_run_a_script(client, worl
     for name in ("page.html", "image.svg"):
         f = tmp_path / name
         f.write_text("<script>document.cookie</script>")
-        a = world.cards.deposit("1", "demo", [f])[0]
+        a = world.cards.deposits.deposit("1", "demo", [f])[0]
         got = client.get(f"/cards/1/artifacts/{a.id}")
         policy = got.headers["content-security-policy"]
         assert "sandbox" in policy.split("; ") and "allow-scripts" not in policy and "allow-same-origin" not in policy
@@ -318,8 +318,8 @@ def test_a_prototype_runs_scripts_but_in_an_opaque_origin(client, world, tmp_pat
     page, other = tmp_path / "p.html", tmp_path / "o.html"
     page.write_text("<script>1</script>")
     other.write_text("<script>1</script>")
-    proto = client.get(f"/cards/1/artifacts/{world.cards.deposit('1', 'maquette', [page])[0].id}")
-    plain = client.get(f"/cards/1/artifacts/{world.cards.deposit('1', 'demo', [other])[0].id}")
+    proto = client.get(f"/cards/1/artifacts/{world.cards.deposits.deposit('1', 'maquette', [page])[0].id}")
+    plain = client.get(f"/cards/1/artifacts/{world.cards.deposits.deposit('1', 'demo', [other])[0].id}")
     policy = proto.headers["content-security-policy"]
     assert policy.split("; ")[0] == "sandbox allow-scripts" and "allow-same-origin" not in policy and "connect-src 'none'" in policy
     assert "default-src 'none'" in policy and proto.headers["x-content-type-options"] == "nosniff"
@@ -330,7 +330,7 @@ def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     url = "https://github.com/acme/produit/pull/12"
-    a = world.cards.deposit("1", "pr", url=url, title="Le tableau")[0]
+    a = world.cards.deposits.deposit("1", "pr", url=url, title="Le tableau")[0]
     world.on_pulls[url] = Pull("open", "Le tableau")
     assert [(x["id"], x["state"], x["merge"]) for x in client.get("/cards/1/links").json()["links"]] == [(a.id, "open", None)]
     assert world.fresh_asked == []
@@ -421,7 +421,7 @@ def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
     client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / "notes.md"
     f.write_text("un\ndeux\n")
-    n = world.cards.deposit("1", "demo", [f])[0].id
+    n = world.cards.deposits.deposit("1", "demo", [f])[0].id
     assert client.get(f"/cards/1/artifacts/{n}/source").json() == {"lines": ["un", "deux"], "revision": None}
     assert client.get("/cards/1/artifacts/99/source").status_code == 404
     whole = client.post("/cards/1/comments", json={"artifact": n, "line": 0, "text": "Dans l'ensemble."})
@@ -482,7 +482,7 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     head = "abc1234"  # the commit the manifest declares
     plan.write_text(f"commit = '{head}'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'before'\nref = 'v5'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    [shot] = world.cards.deposit("1", "screens", [plan, png])
+    [shot] = world.cards.deposits.deposit("1", "screens", [plan, png])
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "text": "Le bandeau déborde."})
     assert ok.status_code == 200 and ok.json()["text"].endswith("« Le bandeau déborde. »")
     [screens] = [t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens"]
@@ -593,7 +593,7 @@ def test_a_demand_is_asked_as_the_director_at_creation_alone_or_with_a_decision(
     assert [(x["state"], x["type"], x["required"], x["missing"]) for x in demands] == [("delivered", "demo", True, True)]
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
-    world.cards.deposit("1", "demo", [f])
+    world.cards.deposits.deposit("1", "demo", [f])
     body = {"decision": "validation", "option": "ok", "ask": {"optional": ["pr"]}, "seen": client.get("/cards/1").json()["seen"]}
     assert client.post("/cards/1/decisions", json=body).json()["taken"]["green"] is True
     assert [(x["type"], x["required"]) for x in client.get("/cards/1").json()["demands"]] == [("pr", False)]
@@ -647,7 +647,7 @@ def test_the_card_view_says_who_made_each_artifact(client, world, tmp_path):
     client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / "demo.gif"
     f.write_bytes(b"GIF89a")
-    world.cards.deposit("1", "demo", [f])
+    world.cards.deposits.deposit("1", "demo", [f])
     shelf = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "demo")
     assert [(a["actor"], a["actor_kind"]) for v in shelf["versions"] for a in v["deposits"]] == [("director", "director")]
 
@@ -713,7 +713,7 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     f.write_text(PLAN)
     handler = world.cards.get("1").handler
     assert handler is not None
-    place = world.cards.deposit("1", "plan", [f], Caller("session", handler.id))[0].id
+    place = world.cards.deposits.deposit("1", "plan", [f], Caller("session", handler.id))[0].id
     answer = lambda *qs: client.post("/cards/1/answers", json=[{"artifact": place, "question": q, "option": "x"} for q in qs])  # noqa: E731
     assert answer("q3").status_code == 409  # `b` needs `a`
     assert answer("q1").status_code == 422  # `a` asks two questions
@@ -780,7 +780,7 @@ def test_a_card_s_server_is_launched_read_and_stopped_over_http(client, world, t
     sites = world.with_servers(tmp_path / "cards")
     work = sites.open("1", [r.id for r in world.boards.repositories("served")])
     assert work is not None
-    world.cards.deposit("1", "app", [], Caller("session", "x"), commit="0123abc", path="/panier")
+    world.cards.deposits.deposit("1", "app", [], Caller("session", "x"), commit="0123abc", path="/panier")
     read = client.get("/cards/1/servers/app")
     assert read.status_code == 200
     assert {
@@ -815,7 +815,7 @@ def test_the_gateway_going_down_stops_every_server(world, tmp_path):
     sites = world.with_servers(tmp_path / "cards")
     world.cards.create(NewCard(title="T", board="served"))
     assert sites.open("1", [r.id for r in world.boards.repositories("served")])
-    world.cards.deposit("1", "app", [], Caller("session", "x"), commit="0123abc")
+    world.cards.deposits.deposit("1", "app", [], Caller("session", "x"), commit="0123abc")
     with TestClient(create_app(world.debussy, sweep_every=0, update_every=0, repository_every=0, watch_every=0)):
         assert world.cards.servers.switch("1", "app", True).state == "starting"
         assert [s.card for s in world.cards.servers.live().servers] == [1]
@@ -834,7 +834,7 @@ def test_a_zone_comment_gives_200_and_its_count_and_a_zone_with_a_mark_gives_422
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text("commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
-    [shot] = world.cards.deposit("1", "screens", [plan, png])
+    [shot] = world.cards.deposits.deposit("1", "screens", [plan, png])
     zone = {"x": 0.34, "y": 0.12, "w": 0.24, "h": 0.08}
     ok = client.post("/cards/1/comments", json={"artifact": shot.id, "zone": zone, "text": "Déborde."})
     assert ok.status_code == 200 and ok.json()["count"] == 1 and "zone 34–58 % × 12–20 %" in ok.json()["text"]  # noqa: RUF001
@@ -926,7 +926,7 @@ def test_the_diff_reads_the_pull_chosen_and_refuses_a_foreign_one_without_asking
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
     urls = [f"https://github.com/acme/produit/pull/{n}" for n in (4, 5)]
-    arts = [world.cards.deposit("1", "pr", url=u)[0].id for u in urls]
+    arts = [world.cards.deposits.deposit("1", "pr", url=u)[0].id for u in urls]
     for u in urls:
         world.on_pulls[u] = Pull("open", "T", "card-1", "main")
     plain = client.get("/cards/1/diff").json()
@@ -1080,7 +1080,7 @@ def test_524_an_excerpt_is_a_422_without_a_line_with_a_mark_or_too_long(client, 
     client.post("/cards", json={"title": "T", "board": "auto"})
     f = tmp_path / "notes.md"
     f.write_text("un très bien\ndeux\n")
-    n = world.cards.deposit("1", "demo", [f])[0].id
+    n = world.cards.deposits.deposit("1", "demo", [f])[0].id
     for bad in (
         {"artifact": n, "text": "x", "excerpt": "très"},
         {"artifact": n, "line": 1, "mark": "adjust", "excerpt": "très"},

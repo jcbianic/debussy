@@ -589,7 +589,7 @@ def test_the_message_names_who_a_card_waits_for_and_what_it_owes(tmp_path):
     c = str(w.cards.create(NewCard(title="Livrer", board="veille", type="work")).id)
     demo = tmp_path / "demo.md"
     demo.write_text("la démo")
-    w.cards.deposit(c, "demo", [demo], HANDLER)
+    w.cards.deposits.deposit(c, "demo", [demo], HANDLER)
     w.agent.finish(w.sessions.get("card-1").runs[-1].id)
     w.sessions.sweep()
     w.cards.write(c, Decide(seen=seen_of(w.cards, c), decision="validation", option="ok"))  # it wakes the handler: which rests again

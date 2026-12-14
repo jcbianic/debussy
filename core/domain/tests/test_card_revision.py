@@ -44,7 +44,7 @@ def card(world, tmp_path):
 def put(card, text, name="notes.md"):
     f = card.dir / name
     f.write_text(text)
-    return card.cards.deposit("1", "notes", [f], HANDLER)[0].id
+    return card.cards.deposits.deposit("1", "notes", [f], HANDLER)[0].id
 
 
 def revision(card, n):
@@ -88,7 +88,7 @@ def test_a_first_version_pruned_or_not_text_gives_nothing(card):
     n2 = put(card, V2)
     card.cards.set("1", Change.to_state("done"))
     card.cards.recap("1", "Le récap.")
-    card.cards.prune("1", DIRECTOR)
+    card.cards.deposits.prune("1", DIRECTOR)
     assert revision(card, n2) is None  # v1 is pruned
     assert n1 != n2
 
@@ -96,7 +96,7 @@ def test_a_first_version_pruned_or_not_text_gives_nothing(card):
 def test_a_first_version_that_is_not_utf8_gives_nothing(card):
     f = card.dir / "notes.md"
     f.write_bytes(b"\xff\xfe\x00bad")
-    card.cards.deposit("1", "notes", [f], HANDLER)
+    card.cards.deposits.deposit("1", "notes", [f], HANDLER)
     assert revision(card, put(card, V2)) is None
 
 

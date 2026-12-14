@@ -582,7 +582,7 @@ class Decide(BaseModel, Writes["Decided"]):
 
 
 class Pruned(View):
-    """What `Cards.prune` did: the lines of the artifacts whose files it dropped, and those of earlier versions it kept because the Director
+    """What `Cards.deposits.prune` did: the lines of the artifacts whose files it dropped, and those of earlier versions it kept because the Director
     commented them."""
 
     card: int

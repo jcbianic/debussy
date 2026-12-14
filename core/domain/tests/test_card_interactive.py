@@ -84,7 +84,7 @@ def card(world):
 def put(w, type, tmp_path, name, body="x", **kw):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, [f], HANDLER, **kw)[0]
+    return w.cards.deposits.deposit("1", type, [f], HANDLER, **kw)[0]
 
 
 def awaited(w):

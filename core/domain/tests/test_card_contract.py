@@ -72,7 +72,7 @@ def file(tmp_path, text):
 def test_a_framing_whose_type_declares_a_contract_is_refused_with_the_line_and_nothing_is_written(card, tmp_path):
     before = card.cards.get("1")
     with pytest.raises(DomainError) as e:
-        card.cards.deposit("1", "framing", [file(tmp_path, BAD)], HANDLER)
+        card.cards.deposits.deposit("1", "framing", [file(tmp_path, BAD)], HANDLER)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONTRACT")
     assert "ligne 6" in e.value.why
     after = card.cards.get("1")
@@ -82,11 +82,11 @@ def test_a_framing_whose_type_declares_a_contract_is_refused_with_the_line_and_n
 
 
 def test_a_framing_whose_type_declares_a_contract_is_deposited_when_well_formed(card, tmp_path):
-    assert card.cards.deposit("1", "framing", [file(tmp_path, GOOD)], HANDLER)
+    assert card.cards.deposits.deposit("1", "framing", [file(tmp_path, GOOD)], HANDLER)
 
 
 def test_a_framing_whose_type_declares_none_is_not_checked(card, tmp_path):
-    assert card.cards.deposit("2", "framing", [file(tmp_path, BAD)], DIRECTOR)
+    assert card.cards.deposits.deposit("2", "framing", [file(tmp_path, BAD)], DIRECTOR)
 
 
 # ------------------------------------------------------------------------------------------------------------ the grid, read back
@@ -100,7 +100,7 @@ def test_there_is_no_contract_before_the_framing(card):
 
 
 def test_the_grid_has_a_row_per_criterion_in_file_order_with_its_promised_cells_only(card, tmp_path):
-    card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
+    card.cards.deposits.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
     view = card.cards.get("1").contract
     assert view.type == "framing"
     assert [(r.id, r.text) for r in view.rows] == [("C1", "un"), ("C2", "deux"), ("C5", "cinq")]
@@ -109,24 +109,24 @@ def test_the_grid_has_a_row_per_criterion_in_file_order_with_its_promised_cells_
 
 
 def test_the_last_framing_makes_the_grid(card, tmp_path):
-    card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
-    card.cards.deposit("1", "framing", [file(tmp_path, ONE)], HANDLER)
+    card.cards.deposits.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
+    card.cards.deposits.deposit("1", "framing", [file(tmp_path, ONE)], HANDLER)
     assert [r.id for r in card.cards.get("1").contract.rows] == ["C9"]
 
 
 def test_a_card_whose_type_declares_no_contract_has_no_grid_even_with_markers(card, tmp_path):
-    card.cards.deposit("2", "framing", [file(tmp_path, THREE)], DIRECTOR)
+    card.cards.deposits.deposit("2", "framing", [file(tmp_path, THREE)], DIRECTOR)
     assert card.cards.get("2").contract is None
 
 
 def test_a_framing_deposited_before_the_contract_has_no_grid(card, tmp_path):
-    card.cards.deposit("2", "framing", [file(tmp_path, THREE)], DIRECTOR)  # a type that declares none: nothing read
+    card.cards.deposits.deposit("2", "framing", [file(tmp_path, THREE)], DIRECTOR)  # a type that declares none: nothing read
     card.cards.set("2", Change.to_type("work"))
     assert card.cards.get("2").contract is None
 
 
 def test_the_count_is_the_criteria_and_the_promised_proofs(card, tmp_path):
-    card.cards.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
+    card.cards.deposits.deposit("1", "framing", [file(tmp_path, THREE)], HANDLER)
     view = card.cards.get("1").contract
     assert (view.criteria, view.promised) == (3, 6)
 
@@ -155,13 +155,13 @@ def planned(tmp_path, text):
 
 @pytest.fixture
 def framed(card, tmp_path):
-    card.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    card.cards.deposits.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
     return card
 
 
 def refused_plan(world, tmp_path, text, id="1"):
     with pytest.raises(DomainError) as e:
-        world.cards.deposit(id, "build-plan", [planned(tmp_path, text)], HANDLER)
+        world.cards.deposits.deposit(id, "build-plan", [planned(tmp_path, text)], HANDLER)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "CONTRACT")
     return e.value.why
 
@@ -187,22 +187,22 @@ def test_a_plan_that_drops_a_promised_structure_is_refused_naming_the_criterion_
 
 
 def test_a_plan_that_keeps_every_criterion_and_structure_is_deposited(framed, tmp_path):  # 311:C11
-    assert framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"])))], HANDLER)
+    assert framed.cards.deposits.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"])))], HANDLER)
 
 
 def test_a_plan_on_a_type_that_declares_no_contract_is_not_checked(card, tmp_path):  # 311:C11
-    card.cards.deposit("2", "framing", [file(tmp_path, FRAMED)], DIRECTOR)
-    assert card.cards.deposit("2", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], DIRECTOR)
+    card.cards.deposits.deposit("2", "framing", [file(tmp_path, FRAMED)], DIRECTOR)
+    assert card.cards.deposits.deposit("2", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], DIRECTOR)
 
 
 def test_a_plan_may_add_a_structure_the_framing_did_not_promise(framed, tmp_path):  # 311:C11
-    assert framed.cards.deposit(
+    assert framed.cards.deposits.deposit(
         "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→artifact"])))], HANDLER
     )
 
 
 def test_a_plan_is_not_checked_when_the_framing_promises_nothing(card, tmp_path):  # 311:C11
-    assert card.cards.deposit("1", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], HANDLER)
+    assert card.cards.deposits.deposit("1", "build-plan", [planned(tmp_path, "# Plan\n\nRien.\n")], HANDLER)
 
 
 @pytest.mark.parametrize(
@@ -233,7 +233,7 @@ def test_a_refused_plan_leaves_no_line_and_no_file(framed, tmp_path):  # 311:C11
 
 def test_the_grid_gains_the_ticket_column_once_the_plan_is_deposited(framed, tmp_path):  # 311:C12
     assert [r.tickets for r in framed.cards.get("1").contract.rows] == [[], []]
-    framed.cards.deposit(
+    framed.cards.deposits.deposit(
         "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"]), ticket("T2", ["C2"])))], HANDLER
     )
     view = framed.cards.get("1").contract
@@ -242,9 +242,9 @@ def test_the_grid_gains_the_ticket_column_once_the_plan_is_deposited(framed, tmp
 
 
 def test_a_criterion_framed_after_the_plan_has_no_ticket_and_nothing_is_refused(framed, tmp_path):  # 311:C12
-    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"])))], HANDLER)
+    framed.cards.deposits.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"])))], HANDLER)
     later = FRAMED + "- [C3: test] trois\n"
-    framed.cards.deposit("1", "framing", [file(tmp_path, later)], HANDLER)
+    framed.cards.deposits.deposit("1", "framing", [file(tmp_path, later)], HANDLER)
     assert [r.tickets for r in framed.cards.get("1").contract.rows] == [["T1"], ["T1"], []]
 
 
@@ -253,7 +253,7 @@ def test_the_promise_is_counted_once_per_brick_edge_and_interface(framed, tmp_pa
         ticket("T1", ["C1", "C2"], bricks=["card", "board"], edges=["+card→board"], interfaces=["+card:Cards.contract"]),
         ticket("T2", ["C2"], bricks=["card"], edges=["+card→board"], interfaces=["+card:Cards.contract", "-board:Old"]),
     )
-    framed.cards.deposit("1", "build-plan", [planned(tmp_path, text)], HANDLER)
+    framed.cards.deposits.deposit("1", "build-plan", [planned(tmp_path, text)], HANDLER)
     p = framed.cards.get("1").contract.promise
     assert (p.bricks, p.edges, p.interfaces) == (2, 1, 2)
 
@@ -280,7 +280,7 @@ def measured(world, structure, owner=1):
 
 
 def promising(world, tmp_path, **promise):
-    world.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], **promise)))], HANDLER)
+    world.cards.deposits.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], **promise)))], HANDLER)
 
 
 def structure_cell(world):
@@ -358,7 +358,7 @@ when = { decision = "validation" }
 def gated(world, tmp_path):
     world.define("gated", GATED)
     world.cards.create(NewCard(title="Le tri", board="gated", type="work"))
-    world.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    world.cards.deposits.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
     promising(world, tmp_path, bricks=["card"], edges=["+card→board"])
     measured(world, WORDS)
     return world
@@ -372,7 +372,7 @@ def test_a_missing_promise_is_not_unproven_while_only_the_plan_awaits_a_go(gated
 def test_a_missing_promise_is_unproven_once_the_validation_itself_awaits(gated, tmp_path):  # 311:C12
     demo = tmp_path / "demo.md"
     demo.write_text("# Démo\n")
-    gated.cards.deposit("1", "demo", [demo], HANDLER)
+    gated.cards.deposits.deposit("1", "demo", [demo], HANDLER)
     assert structure_cell(gated).state == "unproven"
 
 
@@ -422,7 +422,7 @@ end = "success"
 def landed(world, tmp_path):
     world.define("landed", LANDED)
     world.cards.create(NewCard(title="Le tri", board="landed", type="work"))
-    world.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    world.cards.deposits.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
     promising(world, tmp_path, bricks=["card"], edges=["+card→board"])
     measured(world, WORDS)
     return world
@@ -431,7 +431,7 @@ def landed(world, tmp_path):
 def test_a_missing_promise_stays_unproven_after_the_go_whatever_the_decision_is_called(landed, tmp_path):  # 311:C12
     demo = tmp_path / "demo.md"
     demo.write_text("# Démo\n")
-    landed.cards.deposit("1", "demo", [demo], HANDLER)
+    landed.cards.deposits.deposit("1", "demo", [demo], HANDLER)
     assert structure_cell(landed).state == "unproven"  # the validation (here `accept`) awaits
     landed.cards.write("1", Decide(seen=seen_of(landed.cards, "1"), decision="accept", option="ok"), DIRECTOR)
     landed.cards.set("1", Change.to_state("landing"), DIRECTOR)  # the Go is given: the card lands, not at an end
@@ -454,7 +454,7 @@ def test_the_view_counts_what_the_measure_verified(framed, tmp_path):  # 311:C12
 
 
 def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_row(framed, tmp_path):  # 311:C12
-    framed.cards.deposit(
+    framed.cards.deposits.deposit(
         "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"], edges=["+card→board"])))], HANDLER
     )
     measured(framed, WORDS)
@@ -465,7 +465,7 @@ def test_a_structure_the_plan_adds_to_a_criterion_is_judged_and_counted_in_its_r
 
 
 def test_a_brick_named_by_a_ticket_without_structure_is_not_left_unjudged(framed, tmp_path):  # 311:C12
-    framed.cards.deposit(
+    framed.cards.deposits.deposit(
         "1",
         "build-plan",
         [planned(tmp_path, plan(ticket("T1", ["C1"], bricks=["schema"]), ticket("T2", ["C2"], bricks=["card"])))],
@@ -525,7 +525,7 @@ def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(
     first = World(folder=folder, ledger_at=at)
     first.define("self", BOARD)
     first.cards.create(NewCard(title="Le tri", board="self", type="work"))
-    first.cards.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
+    first.cards.deposits.deposit("1", "framing", [file(tmp_path, FRAMED)], HANDLER)
     promising(first, tmp_path, bricks=["card"])
     measured(first, WORDS)
     kept = first.cards.get("1").contract
@@ -543,7 +543,9 @@ def test_a_card_s_contract_is_read_back_from_a_reopened_ledger(
 def test_a_plan_that_says_a_criterion_holds_changes_no_box(framed, tmp_path):
     before = framed.cards.get("1").contract.rows
     claim = "- C1 tenu, vérifié par test_x\n- C2 vérifié\n"
-    framed.cards.deposit("1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=claim))], HANDLER)
+    framed.cards.deposits.deposit(
+        "1", "build-plan", [planned(tmp_path, plan(ticket("T1", ["C1", "C2"], bricks=["card"]), tail=claim))], HANDLER
+    )
     after = framed.cards.get("1").contract.rows
     assert [[c.model_dump() for c in r.cells if c.proof != "structure"] for r in after] == [
         [c.model_dump() for c in r.cells if c.proof != "structure"] for r in before

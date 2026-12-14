@@ -42,7 +42,7 @@ def framed(world, tmp_path):
     world.cards.create(NewCard(title="Le tri", board="self", type="work"))
     f = tmp_path / "cadrage.md"
     f.write_text(FRAMED)
-    world.cards.deposit("1", "framing", [f], HANDLER)
+    world.cards.deposits.deposit("1", "framing", [f], HANDLER)
     return world
 
 
@@ -124,7 +124,7 @@ def capture(world, tmp_path, *shots, commit="aaaaaaa"):
         body += f'config = "{config[0] if config else "x=y"}"\n'  # the type declares the axis x: a capture is in a config of it
     manifest = tmp_path / f"m{commit}{len(shots)}.toml"
     manifest.write_text(body)
-    world.cards.deposit("1", "screens", [manifest, *names], HANDLER)
+    world.cards.deposits.deposit("1", "screens", [manifest, *names], HANDLER)
 
 
 @pytest.mark.proves("309:C2")
@@ -185,7 +185,7 @@ def test_only_the_last_version_and_a_key_with_an_after_capture_count(framed, tmp
 def review(world, tmp_path, text, name="revue.md", type="review"):
     f = tmp_path / name
     f.write_text(text)
-    world.cards.deposit("1", type, [f], HANDLER)
+    world.cards.deposits.deposit("1", type, [f], HANDLER)
 
 
 def contract(world):
@@ -226,11 +226,11 @@ def test_a_review_deposited_in_several_files_is_read_in_every_file_of_the_deposi
     md, other = tmp_path / "review.md", tmp_path / "notes.txt"
     md.write_text("- [R1: C1] le tri oublie les égalités\n")
     other.write_text("une annexe")  # the last artifact of the deposit carries no finding
-    framed.cards.deposit("1", "review", [md, other], HANDLER)
+    framed.cards.deposits.deposit("1", "review", [md, other], HANDLER)
     assert [f.id for f in contract(framed).rows[0].findings] == ["R1"]
     second = tmp_path / "suite.md"
     second.write_text("- [R2: C2] la suite\n")
-    framed.cards.deposit("1", "review", [second, other], HANDLER)  # a later deposit replaces the whole of the earlier one
+    framed.cards.deposits.deposit("1", "review", [second, other], HANDLER)  # a later deposit replaces the whole of the earlier one
     ct = contract(framed)
     assert ct.rows[0].findings == [] and [f.id for f in ct.rows[1].findings] == ["R2"]
 
@@ -366,10 +366,10 @@ def test_a_contract_with_holes_refuses_no_transition(world, tmp_path):
     world.cards.create(NewCard(title="Le tri", board="landing", type="work"))
     f = tmp_path / "cadrage.md"
     f.write_text(FRAMED)
-    world.cards.deposit("1", "framing", [f], HANDLER)
+    world.cards.deposits.deposit("1", "framing", [f], HANDLER)
     demo = tmp_path / "demo.md"
     demo.write_text("# Démo\n")
-    world.cards.deposit("1", "demo", [demo], HANDLER)
+    world.cards.deposits.deposit("1", "demo", [demo], HANDLER)
     assert {r.state for r in contract(world).rows} == {"unproven"}  # the validation awaits: every box is a hole
     world.cards.write("1", Decide(seen=seen_of(world.cards, "1"), decision="validation", option="ok"), DIRECTOR)
     world.cards.set("1", Change.to_state("result"), DIRECTOR)  # the green decision is taken, and the card passes to the result

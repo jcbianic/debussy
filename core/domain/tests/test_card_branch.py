@@ -237,7 +237,7 @@ def card(w):
 
 
 def deposit(w, c, url):
-    w.cards.deposit(c, "pr", caller=Caller("session", f"id-{int(c):04d}"), url=url)
+    w.cards.deposits.deposit(c, "pr", caller=Caller("session", f"id-{int(c):04d}"), url=url)
 
 
 def test_a_pull_request_deposited_gives_head_and_base_without_a_declaration(world):
@@ -640,7 +640,7 @@ def stacked_three(world, c, repo=None):
     commit(repo, "t3", {"three.py": "3\n"}, "t2")
     out = []
     for n, (head, base) in enumerate((("t1", "main"), ("t2", "t1"), ("t3", "t2")), start=1):
-        [a] = world.cards.deposit(c, "pr", caller=HANDLER, url=f"{APP}{n}")
+        [a] = world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"{APP}{n}")
         world.on_pulls[f"{APP}{n}"] = Pull("open" if n > 1 else "merged", f"Pull {n}", head, base)
         out.append(a.id)
     return out
@@ -693,7 +693,7 @@ def test_choosing_the_last_pull_is_choosing_nothing(world):
 def test_an_older_deposit_of_the_same_address_names_the_same_pull(world):
     c = card(world)
     arts = stacked_three(world, c)
-    [again] = world.cards.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")  # #1 deposited anew: it moves to the end of the list
+    [again] = world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")  # #1 deposited anew: it moves to the end of the list
     assert world.cards.diff(c, pull=arts[0]) == world.cards.diff(c, pull=again.id)
     assert [p.number for p in world.cards.diff(c).sources[0].pulls] == [2, 3, 1]
 
@@ -702,7 +702,7 @@ def test_a_pull_that_is_not_one_of_the_card_s_is_refused_before_git_or_github(wo
     c = card(world)
     stacked_three(world, c)
     other = card(world)
-    [foreign] = world.cards.deposit(other, "pr", caller=Caller("session", f"id-{int(other):04d}"), url=f"{APP}1")
+    [foreign] = world.cards.deposits.deposit(other, "pr", caller=Caller("session", f"id-{int(other):04d}"), url=f"{APP}1")
     world.pulls_read.clear()
     for n in (foreign.id + 100, foreign.id, 0 - 1):
         e = refusal(lambda n=n: world.cards.diff(c, pull=n))
@@ -730,7 +730,7 @@ def test_the_other_repositories_keep_their_default_read_when_a_pull_is_chosen(wo
     arts = stacked_three(world, c, Path(app))
     commit(Path(api), "x1", {"x.py": "x\n"}, "main"), commit(Path(api), "x2", {"y.py": "y\n"}, "x1")
     for n, (head, base) in enumerate((("x1", "main"), ("x2", "x1")), start=7):
-        world.cards.deposit(c, "pr", caller=HANDLER, url=f"https://github.com/acme/api/pull/{n}")
+        world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"https://github.com/acme/api/pull/{n}")
         world.on_pulls[f"https://github.com/acme/api/pull/{n}"] = Pull("open", "", head, base)
     d = world.cards.diff(c, pull=arts[0])
     assert sorted(f.path for f in d.files) == ["api/y.py", "one.py"]

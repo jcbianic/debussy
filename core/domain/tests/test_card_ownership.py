@@ -182,12 +182,12 @@ def writing(line):
 
 WRITES = {
     **{f"set {name}": changing(change) for name, change in CHANGES.items()},
-    "deposit": lambda w, k, c: w.cards.deposit(k, "framing", [w.file], c),
+    "deposit": lambda w, k, c: w.cards.deposits.deposit(k, "framing", [w.file], c),
     **{name: writing(line) for name, line in LINES.items()},
     "tell": lambda w, k, c: w.cards.tell(k, "Où en es-tu ?", c),
     "relaunch": lambda w, k, c: w.cards.relaunch(k, c),
-    "recipe": lambda w, k, c: w.cards.recipe(k, "framing", c),
-    "produce": lambda w, k, c: w.cards.produce(k, "framing", 1, c),
+    "recipe": lambda w, k, c: w.cards.deposits.recipe(k, "framing", c),
+    "produce": lambda w, k, c: w.cards.deposits.produce(k, "framing", 1, c),
 }
 
 

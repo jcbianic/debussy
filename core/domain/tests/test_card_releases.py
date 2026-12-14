@@ -69,7 +69,7 @@ def livre(world):
 def delivered(w, *urls, state="done") -> int:
     n = w.cards.create(NewCard(title="Une carte", board="livre")).id
     for url in urls:
-        w.cards.deposit(str(n), "pr", caller=DIRECTOR, url=url)
+        w.cards.deposits.deposit(str(n), "pr", caller=DIRECTOR, url=url)
     w.cards.set(str(n), Change.to_state(state))
     return int(n)
 

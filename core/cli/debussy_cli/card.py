@@ -1188,7 +1188,7 @@ def prune(id: Id = "", as_json: Json = False) -> None:
     A manual gesture: `[archive] prune` only tells the archivist to prune by itself, it does not allow or forbid this."""
     debussy = wiring.debussy()
     output(
-        debussy.cards.prune(_needed(id), caller_of(debussy)),
+        debussy.cards.deposits.prune(_needed(id), caller_of(debussy)),
         as_json,
         lambda p: f"pruned {p.card}: {len(p.dropped)} file(s) dropped, {len(p.kept)} kept",
     )
@@ -1286,7 +1286,7 @@ def artifact(
             "ARTIFACT", "--path says a server's deposit and --commit a server's or a walkthrough's: no --url, and --path with no --file"
         )
     debussy = wiring.debussy()
-    for a in debussy.cards.deposit(
+    for a in debussy.cards.deposits.deposit(
         _needed(id), type, file or [], caller_of(debussy), url=url, title=title, interactive=interactive, commit=commit, path=path
     ):
         output(a, as_json, lambda a: f"deposited {a.id} {a.type} « {a.name} »")
@@ -1298,7 +1298,7 @@ def _recipe(card: str, type: str, run: bool, detach: bool, job: int | None, as_j
     debussy = wiring.debussy()
     caller = caller_of(debussy)
     if run:
-        r = debussy.cards.recipe(card, type, caller)
+        r = debussy.cards.deposits.recipe(card, type, caller)
         queued = debussy.queue.submit(r.argv, r.cwd, caller, None, os.environ, detached=detach)
         if detach:
             typer.echo(queued.id)
@@ -1311,7 +1311,7 @@ def _recipe(card: str, type: str, run: bool, detach: bool, job: int | None, as_j
     else:
         assert job is not None
         follow(debussy.queue, debussy.queue.get(job))
-    made = debussy.cards.produce(card, type, job, caller)
+    made = debussy.cards.deposits.produce(card, type, job, caller)
     output(made, as_json, lambda p: f"deposited {p.type} v{p.version} at {p.commit} by recipe {p.recipe} (job #{p.job})")
     if made.ignored:
         typer.echo(f"ignored: {', '.join(made.ignored)}", err=True)

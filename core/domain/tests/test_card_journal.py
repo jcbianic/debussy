@@ -118,7 +118,7 @@ def test_each_line_says_its_card_the_state_it_was_at_and_who_wrote_it(ship, tmp_
     ship.cards.set(c, Change.to_state("build"), BOB)
     f = tmp_path / "demo.gif"
     f.write_text("gif")
-    ship.cards.deposit(c, "demo", [f], BOB)
+    ship.cards.deposits.deposit(c, "demo", [f], BOB)
     ship.cards.write(c, Decide(seen=seen_of(ship.cards, c), decision="validation", option="fix", note="Le bouton manque."), DIRECTOR)
     d = ship.cards.get(c)
     assert [(x.kind, x.state, x.state_label) for x in d.journal] == [
@@ -282,7 +282,7 @@ def test_a_deposit_is_a_trace_and_an_archive_holds(ship, tmp_path):
     c = new(ship, "A")
     f = tmp_path / "demo.gif"
     f.write_text("gif")
-    ship.cards.deposit(c, "demo", [f], BOB)
+    ship.cards.deposits.deposit(c, "demo", [f], BOB)
     ship.cards.set(c, Change.archived(reason="x"), DIRECTOR)
     got = {x.kind: (x.role, x.weight) for x in ship.journal.page(f"card:{c}").lines}
     assert (got["artifact"], got["archived"]) == (("attaches", "trace"), ("holds", "fact"))
@@ -337,7 +337,7 @@ def test_a_deposit_says_its_file_and_whether_it_is_an_image(ship, tmp_path):
     for name in ("demo.gif", "demo.md"):
         f = tmp_path / name
         f.write_text("x")
-        ship.cards.deposit(c, "demo", [f], BOB)
+        ship.cards.deposits.deposit(c, "demo", [f], BOB)
     gif, md = [x for x in ship.journal.page(f"card:{c}").lines if x.kind == "artifact"]
     assert (gif.file.name, gif.file.label, gif.file.image, gif.label) == ("demo.gif", "La démo", True, "La démo")
     assert (md.file.name, md.file.image) == ("demo.md", False)
@@ -359,7 +359,7 @@ def test_a_clip_is_not_an_image_and_a_gif_still_is(world, tmp_path):
     gif.write_bytes(b"GIF89a" + b"\0" * 8)
     m = tmp_path / "m.toml"
     m.write_text("".join(f'[[shots]]\nfile = "{f}"\nkey = "k"\ndescription = "d"\nside = "after"\n' for f in ("a.webm", "a.gif")))
-    world.cards.deposit(c, "proof", [m, webm, gif], BOB)
+    world.cards.deposits.deposit(c, "proof", [m, webm, gif], BOB)
     files = [x.file for x in world.journal.page(f"card:{c}").lines if x.kind == "artifact"]
     assert [(f.name, f.image) for f in files] == [("a.webm", False), ("a.gif", True)]
 
@@ -547,7 +547,7 @@ def frame(w, c, tmp_path, hm, day=DAY):
     at(w, hm, day)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    w.cards.deposit(c, "framing", [f], FIRST)
+    w.cards.deposits.deposit(c, "framing", [f], FIRST)
 
 
 def waits(digest, owner):

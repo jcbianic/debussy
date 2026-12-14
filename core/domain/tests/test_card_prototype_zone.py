@@ -73,7 +73,7 @@ def card(world, tmp_path):
 def put(w, type, body):
     f = w.dir / ("maquette.html" if type == "maquette" else f"{type}.md")
     f.write_text(body)
-    return w.cards.deposit("1", type, [f], HANDLER)
+    return w.cards.deposits.deposit("1", type, [f], HANDLER)
 
 
 def say(**fields):
@@ -150,14 +150,14 @@ def test_a_send_with_a_misplaced_frame_or_a_zone_off_a_prototype_is_refused_whol
     page = card.page.id
     notes = tmp_path / "n.md"
     notes.write_text("a\nb\n")
-    text_artifact = card.cards.deposit("1", "notes", [notes], HANDLER)[0].id
-    link = card.cards.deposit("1", "pr", [], HANDLER, url="https://github.com/acme/p/pull/1")[0].id
+    text_artifact = card.cards.deposits.deposit("1", "notes", [notes], HANDLER)[0].id
+    link = card.cards.deposits.deposit("1", "pr", [], HANDLER, url="https://github.com/acme/p/pull/1")[0].id
     plan, png = tmp_path / "s.toml", tmp_path / "s.png"
     plan.write_text(
         "commit = 'c7e03b1aaaa'\n[[shots]]\nfile = 's.png'\nkey = 'k'\ndescription = 'D'\nside = 'after'\nconfig = 'device=mobile'\n"
     )
     png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 8)
-    shot = card.cards.deposit("1", "screens", [plan, png], HANDLER)[0].id
+    shot = card.cards.deposits.deposit("1", "screens", [plan, png], HANDLER)[0].id
     before = len(card.cards.get("1").journal)
     cases = [
         (say(artifact=page, frame=FRAME, text="x"), (Kind.INVALID, "COMMENT")),

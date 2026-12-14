@@ -65,7 +65,7 @@ def walked(world, tmp_path):
         f = tmp_path / "visite.md"
         f.write_text(text)
         head = git(repo, "rev-parse", "HEAD").strip()
-        return world.cards.deposit(key, type, [f], HANDLER, commit=head if commit is None else commit)
+        return world.cards.deposits.deposit(key, type, [f], HANDLER, commit=head if commit is None else commit)
 
     world.put = put
     world.head = lambda: git(repo, "rev-parse", "HEAD").strip()
@@ -166,7 +166,7 @@ def test_only_a_type_that_declares_a_walkthrough_takes_a_commit_with_its_file(wo
     d = str(world.cards.create(NewCard(title="Autre", board="autre")).id)
     f = tmp_path / "n.md"
     f.write_text("x")
-    e = fails(lambda: world.cards.deposit(d, "notes", [f], HANDLER, commit="a" * 40))
+    e = fails(lambda: world.cards.deposits.deposit(d, "notes", [f], HANDLER, commit="a" * 40))
     assert "visite" in e.why
 
 

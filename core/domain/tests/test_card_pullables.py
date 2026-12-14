@@ -80,7 +80,7 @@ def test_a_pull_group_lists_its_open_pull_requests_each_with_the_card_that_arms_
     listed.define("r", HOLDER)
     armed = listed.cards.create(Pulled(board="p", pull="1"))
     holder = listed.cards.create(NewCard(board="r", title="Relecture", type="work"))
-    listed.cards.deposit(str(holder.id), "pr", caller=DIRECTOR, url=f"{REPO}2")
+    listed.cards.deposits.deposit(str(holder.id), "pr", caller=DIRECTOR, url=f"{REPO}2")
     got = listed.cards.pullables("p")
     assert (got.board, got.repository, got.group.id, got.group.kind) == ("p", "acme/produit", "remises", "pulls")
     assert [(x.ref, x.card, x.refusal) for x in got.pulls] == [

@@ -144,7 +144,7 @@ def test_a_paused_card_says_paused_even_when_it_awaits_the_director_and_leaves_h
     c = new(aside)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    aside.cards.deposit(str(c), "framing", [f])
+    aside.cards.deposits.deposit(str(c), "framing", [f])
     assert [a.card.id for a in aside.cards.reads.awaiting().cards] == [c]
     aside.cards.set(str(c), Change.aside())
     a = activity(aside, c)
@@ -179,7 +179,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     assert aside.sessions.tell(Tell(name="card-1", text="direct"), DIRECTOR).outcome == "held"  # Session's, not Card's
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    aside.cards.deposit(str(c), "framing", [f])
+    aside.cards.deposits.deposit(str(c), "framing", [f])
     aside.cards.write(str(c), Write(kind="note", text="une note"))
     decided = aside.cards.write(str(c), Decide(seen=seen_of(aside.cards, str(c)), decision="framing", option="go", note="allons-y"))
     assert (decided.told, decided.taken.decision) == ("", "framing") and "en pause" in decided.why

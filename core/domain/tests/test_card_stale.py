@@ -89,7 +89,7 @@ def stale(world, tmp_path):
 def put(w, tmp_path, type, name, body="x"):
     f = tmp_path / name
     f.write_text(body)
-    return w.cards.deposit("1", type, [f], HANDLER)[0]
+    return w.cards.deposits.deposit("1", type, [f], HANDLER)[0]
 
 
 def code(fn):

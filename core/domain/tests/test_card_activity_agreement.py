@@ -131,7 +131,7 @@ def mixed(world, tmp_path):
     cards = {"works": n("Travaille"), "awaits": n("Attend"), "placed": n("Placée"), "lined": n("Alignée"), "aside": n("Écartée")}
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
-    world.cards.deposit(str(cards["awaits"]), "framing", [f])
+    world.cards.deposits.deposit(str(cards["awaits"]), "framing", [f])
     for name in ("placed", "lined"):
         world.cards.set(str(cards[name]), Change.to_state("landing"))
     world.cards.set(str(cards["aside"]), Change.aside())
