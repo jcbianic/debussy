@@ -3,6 +3,8 @@
 // sections (BaseFold) declare themselves to it, and the folded rail shows their icons (utils/rail.ts).
 import { railSqueezedIn } from "../utils/rail.ts";
 
+const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
+
 /** The sidebar: folded by the Director's choice (`collapsed`, remembered) or for the page's room (`squeezed`: a page that asks for it, AppPage's
  *  `wide`; never remembered, the Director's unfold wins until the page changes). `wide`: whether the route asks for that room (its meta): the layout
  *  draws before the page's setup runs, so the fold is read from the route, for the server's render and the browser's to be one; it holds at any
@@ -131,10 +133,12 @@ export function useAsideDrawer() {
 
 /** The window's width, told in a cookie (`debussy-width`) at the mount and at every resize: the next draw, the server's too, knows the room a page has (AppPage's `needs`, `useAsideClaim`) before anything is measured. */
 export function useWindowWidth() {
-  const width = useCookie<number | null>("debussy-width", { default: () => null, maxAge: 60 * 60 * 24 * 365 });
-  const sync = () => { width.value = window.innerWidth; };
-  onMounted(() => { sync(); window.addEventListener("resize", sync); });
-  onBeforeUnmount(() => window.removeEventListener("resize", sync));
+  const width = useCookie<number | null>("debussy-width", { default: () => null, maxAge: A_YEAR });
+  let later: ReturnType<typeof setTimeout> | undefined;
+  const sync = () => { if (width.value !== window.innerWidth) width.value = window.innerWidth; };
+  const settled = () => { clearTimeout(later); later = setTimeout(sync, 200); };   // a window being dragged writes once, at rest
+  onMounted(() => { sync(); window.addEventListener("resize", settled); });
+  onBeforeUnmount(() => { clearTimeout(later); window.removeEventListener("resize", settled); });
 }
 
 let owners = 0;
@@ -146,14 +150,12 @@ export function useAsideClaim(needs = 0) {
   aside.squeezed.value = false;   // a fold for room is the page's that asked it: the next page starts unfolded, and folds again if it needs to
   // `needs` (AppPage's, when no `focus` decides): the window's width, written by the layout in a cookie, tells at the creation, the server's draw too, whether the room is short; the page's measure corrects it at the mount.
   if (needs) {
-    const width = useCookie<number | null>("debussy-width", { default: () => null }), collapsed = usePref<boolean>("debussy-sidebar-collapsed", false), roomy = useState("sidebar-squeezed", () => false);
-    aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, collapsed.value || roomy.value, needs) ?? false;   // the sidebar folded for the page's room (`wide`) too
+    const width = useCookie<number | null>("debussy-width", { default: () => null });
+    aside.squeezed.value = railSqueezedIn(Number(width.value) || undefined, useSidebar().folded.value, needs) ?? false;   // the sidebar folded for the page's room (`wide`) too
   }
   onBeforeUnmount(() => { if (aside.owner.value === me) { aside.owner.value = 0; aside.open.value = false; aside.squeezed.value = false; } });
   return aside;
 }
-
-const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
 
 /** The palette, the style and the waiting screen's mode (cookies), set on <html data-palette data-style data-curtain>, the server's render too. A remembered value that became
  *  unknown falls back to the default of its setting.
