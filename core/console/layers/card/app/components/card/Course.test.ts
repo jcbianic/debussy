@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { detail } from "../../../test/fixtures.ts";
+import { detail, DEMO, FRAMING, PR, QUESTIONS } from "../../../test/fixtures.ts";
 import type { CardDetail } from "../../utils/cards.ts";
 import Course from "./Course.vue";
 
@@ -16,18 +16,6 @@ const COURSE = [
 ] as unknown as CardDetail["course"];
 const PROPS = (more = {}) => ({ detail: detail({ course: COURSE, outcome: "", ...more }) });
 const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-
-test("523:C1 the rail draws « À toi », then the stages and the decisions, and nothing else", async () => {
-  const { find, findAll } = await mount(Course, PROPS(), { head: () => "HEAD" });
-  assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), ["stage:framing", "decision:framing", "stage:build", "stage:validation", "decision:validation"]);
-  const nav = find("[data-test=card-course]")!;
-  assert.equal(nav.firstElementChild!.textContent, "HEAD", "« À toi » is first");
-  assert.equal(nav.lastElementChild!.tagName, "UL");
-  assert.equal(nav.querySelectorAll("button, a, [data-test=card-course-interactive], [data-test=card-course-observability]").length, 0, "no piece, no tool, no title, no link");
-  assert.deepEqual([...nav.querySelectorAll("[role=tab]")].map((t) => t.getAttribute("data-row")), ["stage:framing", "stage:build", "stage:validation"], "the stages are the tabs, the decisions are not");
-  const none = await mount(Course, PROPS({ course: [] }));
-  assert.equal(none.findAll("[data-row]").length, 0, "a card on no board has an empty rail");
-});
 
 test("523:C2 a stage says its name and duration on its first line, its sub-state and ×n on the second; ×n is said in words", async () => {
   const again = { visits: [{ entered: "a", left: "b" }, { entered: "c", left: "d" }] };
@@ -74,39 +62,138 @@ test("523:C7 a finished card says its end on its last stage, never « en cours �
 });
 
 const key = (k: string) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }); document.activeElement!.dispatchEvent(e); return e; };
-const tab = (find: (s: string) => Element | null, stage: string) => find(`[data-test=card-stage-${stage}]`) as HTMLElement;
+const stageButton = (find: (s: string) => Element | null, stage: string) => find(`[data-test=card-stage-${stage}]`) as HTMLElement;
 
-test("523:C4 the stages are a vertical tablist: ↑ ↓ move between stages, not decisions; Enter or a click chooses", async () => {
-  const { find, emitted } = await mount(Course, { ...PROPS(), stage: "build" });
-  const list = find("[role=tablist]")!;
-  assert.equal(list.getAttribute("aria-orientation"), "vertical");
-  assert.equal(tab(find, "build").getAttribute("aria-selected"), "true");
-  assert.equal(tab(find, "framing").getAttribute("aria-selected"), "false");
-  assert.deepEqual([...list.querySelectorAll("[role=tab]")].map((t) => (t as HTMLElement).tabIndex), [-1, 0, -1], "the chosen stage alone is in the tab order");
-  assert.ok([...list.children].filter((li) => li.getAttribute("role") !== "tab").every((li) => li.getAttribute("role") === "presentation"), "a decision is not a tab");
-  tab(find, "build").focus();
+// 536 T3: under each stage, its pieces as lines, then its tray; the hand asks a wish at once, the lock requires the piece before a step; a refusal is written under what was asked.
+const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
+const WISHES = (more = {}) => {
+  const course = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "architecture", role: "free" }, { type: "report", role: "free" }] } : g)) as unknown as CardDetail["course"];
+  const artifacts = [{ id: "architecture", label: "L'architecture (diagramme)", form: "file" }, { id: "report", label: "Le rapport", form: "link" }];
+  const ask_steps = [{ state: "validation", label: "À valider", demandable: ["plan"] }];
+  return { detail: detail({ course, outcome: "", groups: [{ label: "", types: [FRAMING, QUESTIONS, DEMO, PR, plan] }], ask_steps, type: { artifacts } as never, ...more }), tab: "framing", stage: "framing" };
+};
+const asked = (type: string, required = false) => ({ type, type_label: type, state: required ? "validation" : "", state_label: required ? "À valider" : "", required, deposited: false, missing: true, always: false, description: "" });
+
+test("536:T3 the rail draws under each stage its pieces, then its tray; the stages are pressed buttons, not tabs", async () => {
+  const { find, findAll } = await mount(Course, WISHES(), { head: () => "HEAD" });
+  const nav = find("[data-test=card-course]")!;
+  assert.equal(nav.firstElementChild!.textContent, "HEAD", "« À toi » is first");
+  assert.deepEqual(findAll("[data-test=card-course] [data-row]").map((li) => li.getAttribute("data-row")), ["stage:framing", "line:questions", "line:framing", "line:plan", "tray:framing", "decision:framing", "stage:build", "stage:validation", "line:demo", "line:pr", "decision:validation"]);
+  assert.equal(nav.querySelectorAll("[role=tab], [role=tablist]").length, 0, "nothing is a tab: a line holds buttons");
+  assert.deepEqual(findAll("[data-stage]").map((b) => [b.tagName, b.getAttribute("aria-pressed")]), [["BUTTON", "true"], ["BUTTON", "false"], ["BUTTON", "false"]], "the stage chosen is pressed");
+  assert.ok(stageButton(find, "build").querySelector(".card-stage__second"), "the stage keeps its second line (the e2e reads it)");
+  assert.equal(findAll("[data-test=card-course] [data-test=card-frieze-tick]").length, 1);
+  const none = await mount(Course, { ...WISHES(), detail: detail({ course: [] }) });
+  assert.equal(none.findAll("[data-row]").length, 0, "a card on no board has an empty rail");
+});
+
+test("536 ↑ ↓ move from stage to stage over the lines; a click chooses (aria-pressed)", async () => {
+  const { find, emitted } = await mount(Course, { ...WISHES(), stage: "build" });
+  stageButton(find, "build").focus();
   assert.equal(key("ArrowDown").defaultPrevented, true);
-  assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-validation", "from Construction to À valider, over nothing (the diamond is between)");
+  assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-validation", "over the lines and the diamond between");
   key("ArrowDown");
   assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-validation", "none after the last");
   key("ArrowUp"); key("ArrowUp"); key("ArrowUp");
   assert.equal(document.activeElement?.getAttribute("data-test"), "card-stage-framing");
-  assert.equal(emitted.stage?.length ?? 0, 0, "the focus alone: nothing is chosen until Enter or a click");
-  key("Enter");
-  tab(find, "validation").click();
-  assert.deepEqual(emitted.stage!.map((a) => a[0]), ["framing", "validation"]);
+  assert.equal(emitted.stage?.length ?? 0, 0, "the focus alone chooses nothing");
+  (find("[data-test=card-line-plan]") as HTMLElement).focus();
+  assert.equal(key("ArrowDown").defaultPrevented, false, "on a line, the arrows are the page's");
+  stageButton(find, "validation").click();
+  assert.deepEqual(emitted.stage!.map((a) => a[0]), ["validation"]);
+});
+
+test("536 a click on a line opens its piece; the line says its tag and marks the open one", async () => {
+  const { find, emitted } = await mount(Course, { ...WISHES(), tab: "plan" });
+  (find("[data-test=card-line-framing]") as HTMLElement).click();
+  assert.deepEqual(emitted.tab, [["framing"]]);
+  assert.equal(find("[data-test=card-line-plan]")!.getAttribute("aria-current"), "true");
+  assert.equal(find("[data-test=card-line-framing]")!.hasAttribute("aria-current"), false);
+  assert.deepEqual(["framing", "plan"].map((tab) => text(find(`[data-test=card-line-${tab}] .card-line__tag`))), ["déposée", "facultative"]);
+  assert.equal(find("[data-test=card-line-plan]")!.getAttribute("aria-label"), "Le plan, facultative");
+});
+
+test("536:C2 a click on the hand asks a wish for that type, at once; a piece deposited has no hand", async () => {
+  const { find, emitted } = await mount(Course, WISHES());
+  assert.equal(find("[data-test=card-ask-framing]"), null, "deposited");
+  const hand = find("[data-test=card-ask-plan]") as HTMLElement;
+  assert.equal(hand.getAttribute("aria-label"), "Demander « Le plan »");
+  hand.click();
+  assert.deepEqual(emitted.ask, [["plan"]]);
+});
+
+test("536 a line asked says « demandée » with the hand's mark; the lock asks to require the piece before its step, then the line says « exigée »", async () => {
+  const { find, emitted } = await mount(Course, WISHES({ demands: [asked("plan")] }));
+  assert.equal(text(find("[data-test=card-line-plan] .card-line__tag")), "demandée");
+  assert.ok(find("[data-test=card-line-plan] .card-tab__ask"), "the mark of the hand");
+  assert.equal(find("[data-test=card-ask-plan]"), null, "asked: no hand");
+  const lock = find("[data-test=card-require-plan]") as HTMLElement;
+  assert.equal(lock.getAttribute("aria-label"), "Exiger « Le plan » avant « À valider »");
+  lock.click();
+  assert.deepEqual(emitted.require, [["plan", "validation"]]);
+  const required = await mount(Course, WISHES({ demands: [asked("plan", true)] }));
+  assert.equal(text(required.find("[data-test=card-line-plan] .card-line__tag")), "exigée");
+  assert.equal(required.find("[data-test=card-require-plan]"), null, "a demand is not withdrawn: no more gesture");
+  assert.equal(required.find("[data-test=card-ask-plan]"), null);
+});
+
+test("536 the line asked breathes; a refusal is written under it, and × lets it go", async () => {
+  const { find, findAll, emitted, set } = await mount(Course, { ...WISHES({ demands: [asked("plan")] }), asking: { type: "plan", busy: true, failure: "" } });
+  const lock = find("[data-test=card-require-plan]")!;
+  assert.deepEqual([lock.hasAttribute("data-busy"), lock.getAttribute("aria-disabled")], [true, "true"]);
+  (lock as HTMLElement).click();
+  assert.equal(emitted.require, undefined, "a gesture awaited is not sent twice");
+  await set({ asking: { type: "plan", busy: false, failure: "Le board n'accepte pas « Le plan »." } });
+  const refusal = find("[data-row='refusal:plan']")!;
+  assert.equal(refusal.getAttribute("role"), "alert");
+  assert.match(text(refusal), /Le board n'accepte pas/);
+  assert.equal(refusal.previousElementSibling!.getAttribute("data-row"), "line:plan", "under its line");
+  (refusal.querySelector("button") as HTMLElement).click();
+  assert.deepEqual(emitted.dismiss, [[]]);
+  assert.equal(findAll("[role=alert]").length, 1);
+});
+
+test("536:C3 the tray: ← → move along it, the name of the icon pointed or focused is said beside it, a click asks a wish", async () => {
+  const { find, findAll, emitted, set } = await mount(Course, WISHES());
+  const tray = find("[data-test=card-tray]")!;
+  assert.equal(tray.getAttribute("role"), "toolbar");
+  const icons = findAll("[data-test=card-tray] button") as HTMLElement[];
+  assert.deepEqual(icons.map((b) => b.getAttribute("data-type")), ["architecture", "report"]);
+  assert.equal(icons[0]!.getAttribute("aria-label"), "Demander « L'architecture (diagramme) »");
+  assert.equal(text(find("[data-test=card-tray-say]")), "un artefact de plus");
+  icons[0]!.focus();
+  icons[0]!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  await set({});
+  assert.equal(text(find("[data-test=card-tray-say]")), "L'architecture (diagramme)");
+  assert.equal(key("ArrowRight").defaultPrevented, true);
+  assert.equal(document.activeElement, icons[1]);
+  icons[1]!.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  await set({});
+  assert.equal(text(find("[data-test=card-tray-say]")), "Le rapport");
+  icons[1]!.click();
+  assert.deepEqual(emitted.ask, [["report"]]);
+  const refused = await mount(Course, { ...WISHES(), asking: { type: "report", busy: false, failure: "Refusé." } });
+  assert.equal(refused.find("[data-row='tray:framing']")!.nextElementSibling!.getAttribute("role"), "alert", "a refusal of the tray is written under it");
+});
+
+test("536 once the answer is in, the focus goes to the line of the type asked", async () => {
+  const { find, set } = await mount(Course, { ...WISHES(), asking: { type: "plan", busy: true, failure: "" } });
+  await set({ asking: { type: "plan", busy: false, failure: "" } });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(document.activeElement, find("[data-test=card-line-plan]"));
+});
+
+test("536:C1 an archived card draws its lines with no gesture and no tray", async () => {
+  const { find, findAll } = await mount(Course, WISHES({ card: { ...detail().card, archived_at: "2026-12-01T00:00:00Z" }, demands: [asked("plan")] }));
+  assert.ok(find("[data-test=card-line-plan]"));
+  assert.equal(findAll("[data-test=card-course] .ibtn, [data-test=card-tray]").length, 0);
+  assert.equal(text(find("[data-test=card-line-plan] .card-line__tag")), "demandée", "what was asked is still said");
 });
 
 test("523:C4 a stage's accessible name says its status, its time and its states visited more than once", async () => {
   const again = { visits: [{ entered: "a", left: "b" }, { entered: "c", left: "d" }] };
   const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), step("implement", "visited", "impl.", again)] } : g)) as unknown as CardDetail["course"];
   const { find } = await mount(Course, { ...PROPS({ course }), stage: "build" });
-  assert.equal(tab(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
-  assert.equal(tab(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
-});
-
-test("523:C4 with no stage chosen, the first stage is in the tab order", async () => {
-  const { find } = await mount(Course, PROPS());
-  assert.equal(tab(find, "framing").tabIndex, 0);
-  assert.equal(tab(find, "build").tabIndex, -1);
+  assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
+  assert.equal(stageButton(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
 });

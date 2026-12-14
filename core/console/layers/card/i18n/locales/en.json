@@ -421,6 +421,12 @@
       "badge": "Question waiting"
     },
     "course": {
+      "ask": "Ask for “{label}”",
+      "require": "Require “{label}” before “{step}”",
+      "tray": "Ask for one more artifact: {stage}",
+      "trayLead": "one more artifact",
+      "dismiss": "Close",
+      "tag": { "expected": "expected", "optional": "optional", "deposited": "deposited", "asked": "asked for", "required": "required" },
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
@@ -913,11 +919,6 @@
       "reviewTitle": "Open the review",
       "unfold": "Unfold",
       "none": "Nothing deposited at {stage}",
-      "expected": "+{n} expected | +{n} expected",
-      "ask": "Ask for “{label}”",
-      "askNote": "What you expect (optional)",
-      "offered": "Types this stage places, to ask for",
-      "hideExpected": "Fold the expected pieces",
       "stageTabs": "Pieces of the {stage} stage, then the tools",
       "unfoldTitle": "Unfold the rail (f)"
     },
