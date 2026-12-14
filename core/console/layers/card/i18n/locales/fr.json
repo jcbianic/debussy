@@ -427,6 +427,7 @@
       "interactive": "Interactif",
       "undeclared": "Hors déclaration",
       "observability": "Observabilité",
+      "again": "{label} visitée {n} fois",
       "noSession": "Pas de handler",
       "label": "Parcours de la carte",
       "diffWarn": "{n} dépôt sans base | {n} dépôts sans base",

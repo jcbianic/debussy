@@ -427,6 +427,7 @@
       "interactive": "Interactive",
       "undeclared": "Undeclared",
       "observability": "Observability",
+      "again": "{label} visited {n} times",
       "noSession": "No handler",
       "label": "The card's course",
       "diffWarn": "{n} repository without a base | {n} repositories without a base",
