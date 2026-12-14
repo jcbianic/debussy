@@ -131,8 +131,10 @@ class Local:
     rate_limits: ClassVar[tuple[RateWindowView, ...]] = (FIVE_HOUR,)
 
     def started(self, ref: Ref) -> None:
+        """The run has said all it says before it waits for its end: its first words come after its tools and its rate limits, so a
+        case that reads either right after never races the stand-in (one step seen was not enough: the rest was still being written)."""
         for _ in range(200):
-            if self.runner.observe(ref, steps=1).steps:
+            if any(s.kind == "say" for s in self.runner.observe(ref, steps=9).steps):
                 return
             time.sleep(0.02)
         raise AssertionError("the run said nothing")
