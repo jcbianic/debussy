@@ -46,7 +46,7 @@ def handed_over(w, tmp_path, title="Maquette paiement"):
 def deposit(w, tmp_path, card, text):
     f = tmp_path / "remise.md"
     f.write_text(text)
-    w.cards.deposit(card, "remise", [f], HANDLER)
+    w.cards.deposits.deposit(card, "remise", [f], HANDLER)
 
 
 def decide(w, card, option):

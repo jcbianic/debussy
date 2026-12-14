@@ -2,7 +2,8 @@
 Debussy's, read from the card's timeline and journal, so that a number is a rule of the domain computed once and never a claim of an agent.
 
     figures(timeline, journal, held, words)   what the card cost and took: cost, time in five parts, runs, artifacts deposited by type
-    render(text, figures)        the file: the words as written, then the block `## Chiffres` of the figures"""
+    render(text, figures)        the file: the words as written, then the block `## Chiffres` of the figures
+    last(journal)                the last line of a journal that keeps a recap"""
 
 from __future__ import annotations
 
@@ -16,6 +17,11 @@ from debussy.journal import Entry
 from debussy.kernel.text import duration
 
 FIGURES = "## Chiffres"
+
+
+def last(journal: Sequence[Entry]) -> Entry | None:
+    """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
+    return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
 
 
 @dataclass(frozen=True)

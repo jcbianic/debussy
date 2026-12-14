@@ -221,7 +221,7 @@ end = "success"
 def held(pulled):
     pulled.define("r", HOLDER)
     pulled.holder = str(pulled.cards.create(NewCard(board="r", title="Une autre carte", type="work")).id)
-    pulled.cards.deposit(pulled.holder, "pr", caller=DIRECTOR, url=URL)
+    pulled.cards.deposits.deposit(pulled.holder, "pr", caller=DIRECTOR, url=URL)
     return pulled
 
 

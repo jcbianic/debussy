@@ -41,7 +41,7 @@ def card(world, tmp_path):
 def deposit(card, tmp_path, text):
     f = tmp_path / "cadrage.md"
     f.write_text(text)
-    return card.cards.deposit("1", "notes", [f], HANDLER)[0].id
+    return card.cards.deposits.deposit("1", "notes", [f], HANDLER)[0].id
 
 
 def proposals(card):
@@ -138,7 +138,7 @@ def test_a_renamed_file_starts_afresh(card, tmp_path):
     card.cards.write("1", Comment(artifact=n, line=3, mark="conform"), DIRECTOR)
     f = tmp_path / "autre.md"
     f.write_text(V2)
-    card.cards.deposit("1", "notes", [f], HANDLER)
+    card.cards.deposits.deposit("1", "notes", [f], HANDLER)
     assert [(p.mark, p.version) for p in latest(card)] == [(None, 0)] * 3
 
 

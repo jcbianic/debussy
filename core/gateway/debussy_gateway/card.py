@@ -329,7 +329,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
     @r.post("/{id}/prune", response_model=Pruned)
     def card_prune(id: str, who: Who) -> Pruned:
-        return bricks().cards.prune(id, who)
+        return bricks().cards.deposits.prune(id, who)
 
     @r.get("/{id}/cost", response_model=CardCost)
     def card_cost(id: str) -> CardCost:

@@ -29,7 +29,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, [f], HANDLER)
+        world.cards.deposits.deposit(c, type, [f], HANDLER)
 
     def move(to):
         return world.cards.set(c, Change.to_state(to), HANDLER).state
@@ -56,7 +56,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     decide("validation", "ok")
     with pytest.raises(DomainError):
         move("landing")  # the Director validated, but no pull request is declared on the card yet
-    world.cards.deposit(c, "pr", caller=HANDLER, url="https://github.com/acme/produit/pull/12", title="Une idée")
+    world.cards.deposits.deposit(c, "pr", caller=HANDLER, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert move("landing") == "landing" and move("delivered") == "delivered"
     with pytest.raises(DomainError):
         move("closed")  # a card delivered is not closed afterwards
@@ -114,7 +114,7 @@ def test_the_example_board_keeps_a_card_out_of_a_step_until_what_the_director_de
     def deposit(type):
         f = tmp_path / f"{type}.md"
         f.write_text(type)
-        world.cards.deposit(c, type, [f], HANDLER)
+        world.cards.deposits.deposit(c, type, [f], HANDLER)
 
     deposit("framing")
     world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="framing", option="go"), DIRECTOR)
@@ -141,7 +141,7 @@ class Sized:
     def deposit(self, type, card=""):
         f = self.tmp / f"{type}.md"
         f.write_text(type)
-        self.world.cards.deposit(card or self.c, type, [f], DIRECTOR)
+        self.world.cards.deposits.deposit(card or self.c, type, [f], DIRECTOR)
 
     def move(self, to, card=""):
         return self.world.cards.set(card or self.c, Change.to_state(to), DIRECTOR).state
@@ -178,7 +178,7 @@ def test_a_small_card_goes_to_delivered_with_no_framing_verdict_and_never_return
     s.refused("build")  # one passage only: a fix is a new card, or a larger size
     s.decide("validation", "ok")
     s.refused("landing")  # no pull request declared yet
-    world.cards.deposit(s.c, "pr", caller=DIRECTOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
+    world.cards.deposits.deposit(s.c, "pr", caller=DIRECTOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert s.move("landing") == "landing" and s.move("delivered") == "delivered"
 
 
@@ -258,7 +258,7 @@ def test_the_default_board_shelves_a_notion_page_under_links_and_nothing_under_t
     assert (empty.label, empty.form, empty.count) == ("Liens", "link", 0)
     assert empty.description == "Pages Notion, artefacts Claude, toute référence utile à la carte."
     page = "https://www.notion.so/acme/Feuille-de-route-2b41"
-    a = world.cards.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")[0]
+    a = world.cards.deposits.deposit(c, "link", caller=HANDLER, url=page, title="Feuille de route")[0]
     held = shelf()
     assert held[("Références", "link")].count == 1 and held[("Livraison", "pr")].count == 0
     assert [(x.id, x.kind) for x in world.cards.links(c).links] == [(a.id, "notion")]
@@ -289,7 +289,7 @@ def test_a_design_card_does_not_end_without_a_handoff_deposited_and_decided_gree
     def deposit():
         f = tmp_path / "remise.md"
         f.write_text("Les écrans de paiement.")
-        world.cards.deposit(c, "remise", [f], HANDLER)
+        world.cards.deposits.deposit(c, "remise", [f], HANDLER)
 
     def decide(option, note=""):
         world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="remise", option=option, note=note), DIRECTOR)
@@ -325,7 +325,7 @@ def test_a_backend_card_waits_for_the_reception_questionnaire_then_the_directors
         '[[questions]]\nid = "ecrans"\ntext = "Les écrans sont-ils tous couverts ?"\ncontext = "La remise liste ses écrans."\n'
         'options = [{ id = "yes", label = "Oui" }, { id = "no", label = "Non" }]\n'
     )
-    world.cards.deposit(c, "reception", [f], HANDLER)
+    world.cards.deposits.deposit(c, "reception", [f], HANDLER)
     with pytest.raises(DomainError):
         build()  # no Go
     world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="go", option="go"), DIRECTOR)
@@ -344,10 +344,10 @@ def test_a_resume_card_is_born_in_review_and_delivered_with_its_demo_and_its_pr(
     assert world.cards.get(c).card.state == "review"
     f = tmp_path / "demo.md"
     f.write_text("demo")
-    world.cards.deposit(c, "demo", [f], DIRECTOR)
+    world.cards.deposits.deposit(c, "demo", [f], DIRECTOR)
     assert world.cards.set(c, Change.to_state("validation"), DIRECTOR).state == "validation"
     world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="validation", option="ok"), DIRECTOR)
-    world.cards.deposit(c, "pr", caller=DIRECTOR, url=url, title="Reprendre le tableau")
+    world.cards.deposits.deposit(c, "pr", caller=DIRECTOR, url=url, title="Reprendre le tableau")
     assert world.cards.set(c, Change.to_state("landing"), DIRECTOR).state == "landing"
     assert world.cards.set(c, Change.to_state("delivered"), DIRECTOR).state == "delivered"
 

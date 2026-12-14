@@ -432,7 +432,7 @@ def test_a_pull_request_a_card_holds_says_so(sites, two):
     two.on_pulls[url] = Pull(state="open", title="T", head="held", base="main", number=9, url=url)
     two.define("rev", REVIEW)  # another board's card holds it, by the `pr` artifact it deposited
     holder = two.cards.create(NewCard(title="Relecture", board="rev", type="work"))
-    two.cards.deposit(str(holder.id), "pr", caller=DIRECTOR, url=url)
+    two.cards.deposits.deposit(str(holder.id), "pr", caller=DIRECTOR, url=url)
     [b] = two.cards.clone("act").off
     assert (b.armable.refusal, b.armable.card) == ("HELD", holder.id)
 

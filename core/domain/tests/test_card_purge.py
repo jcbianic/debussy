@@ -41,7 +41,7 @@ def two(world, tmp_path):
         c = world.cards.create(NewCard(title="Une carte", board=board)).id
         ids.setdefault(board, []).append(c)
         (tmp_path / f"a{c}.md").write_text("x")
-        world.cards.deposit(str(c), "framing", [tmp_path / f"a{c}.md"], HANDLER)
+        world.cards.deposits.deposit(str(c), "framing", [tmp_path / f"a{c}.md"], HANDLER)
         world.cards.write(str(c), Progress(text="en cours"), Caller("director"))
     return world, ids
 

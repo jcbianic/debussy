@@ -111,7 +111,7 @@ def test_a_refused_entry_for_a_demand_says_what_each_missing_artifact_must_hold(
     c = new(world_)
     f = tmp_path / "framing.txt"
     f.write_text("x")
-    world_.cards.deposit(c, "framing", [f], HANDLER)
+    world_.cards.deposits.deposit(c, "framing", [f], HANDLER)
     world_.cards.write(c, Ask(required=["proto"]))
     with pytest.raises(DomainError) as e:
         world_.cards.set(c, Change.to_state("build"))

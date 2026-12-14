@@ -97,7 +97,7 @@ def test_a_server_is_off_with_what_its_board_declares_before_anything_is_deposit
 
 def test_the_whole_cycle_deposit_serve_read_stop(card, tmp_path):
     worktree(card, tmp_path)
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT, path="/panier")
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT, path="/panier")
     started = card.cards.servers.switch("1", "app", True)
     assert started.state == "starting" and started.port > 0 and (started.commit, started.path) == (COMMIT, "/panier")
     up = waits(card)
@@ -110,7 +110,7 @@ def test_the_whole_cycle_deposit_serve_read_stop(card, tmp_path):
 
 def test_a_server_that_fails_says_its_code_and_the_end_of_its_log(card, tmp_path):
     worktree(card, tmp_path, "")
-    card.cards.deposit("1", "broken", [], HANDLER, commit=COMMIT)
+    card.cards.deposits.deposit("1", "broken", [], HANDLER, commit=COMMIT)
     assert card.cards.servers.switch("1", "broken", True).state in ("starting", "failed")
     end = time.monotonic() + 8
     while (s := card.cards.servers.read("1", "broken")).state == "starting" and time.monotonic() < end:
@@ -120,7 +120,7 @@ def test_a_server_that_fails_says_its_code_and_the_end_of_its_log(card, tmp_path
 
 def test_only_the_director_launches_or_stops_a_server(card, tmp_path):
     worktree(card, tmp_path)
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
     assert refusal(lambda: card.cards.servers.switch("1", "app", True, HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert refusal(lambda: card.cards.servers.switch("1", "app", False, HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert card.cards.servers.read("1", "app").state == "off"
@@ -129,14 +129,14 @@ def test_only_the_director_launches_or_stops_a_server(card, tmp_path):
 def test_a_type_that_is_no_server_a_missing_deposit_or_a_missing_folder_are_refused(card, tmp_path):
     assert refusal(lambda: card.cards.servers.switch("1", "notes", True)) == (Kind.INVALID, "SERVER")
     assert refusal(lambda: card.cards.servers.switch("1", "app", True)) == (Kind.REFUSED, "NOT_DEPOSITED")
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
     assert refusal(lambda: card.cards.servers.switch("1", "app", True)) == (Kind.NOT_FOUND, "SERVER_CWD")  # no `web` in the worktree
     assert card.cards.servers.read("1", "app").state == "off"
 
 
 def test_a_server_of_a_card_at_a_runner_is_refused_and_says_where(card, tmp_path):
     worktree(card, tmp_path)
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
     card.atelier["1"] = "A"
     with pytest.raises(DomainError) as e:
         card.cards.servers.switch("1", "app", True)
@@ -148,13 +148,13 @@ def test_a_server_of_a_card_at_a_runner_is_refused_and_says_where(card, tmp_path
 def test_with_no_worksite_there_is_no_server(world):
     world.define("self", BOARD)
     world.cards.create(NewCard(title="Le tri", board="self"))
-    world.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    world.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
     assert refusal(lambda: world.cards.servers.switch("1", "app", True)) == (Kind.NOT_FOUND, "WORKSITE")
 
 
 def test_the_deposit_of_a_server_is_one_version_per_commit_and_the_last_is_read(card):
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
-    card.cards.deposit("1", "app", [], HANDLER, commit="fedcba9876543210", path="/x")
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit="fedcba9876543210", path="/x")
     shelf = next(t for g in card.cards.get("1").groups for t in g.types if t.type == "app")
     assert len(shelf.versions) == 2
     last = card.cards.servers.read("1", "app")
@@ -181,7 +181,7 @@ def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_n
     git("add", "-A")
     git("commit", "-q", "-m", "one")
     deposited = git("rev-parse", "HEAD")
-    card.cards.deposit("1", "app", [], HANDLER, commit=deposited)
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=deposited)
     off = card.cards.servers.read("1", "app")
     assert off.state == "off" and off.drift is not None
     assert (off.drift.gap, off.drift.ahead, off.drift.modified, off.drift.deposited) == ("at", 0, 0, deposited[:7])
@@ -198,7 +198,7 @@ def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_n
 
 def up(card, tmp_path):
     worktree(card, tmp_path)
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT)
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
     card.cards.servers.switch("1", "app", True)
     assert waits(card).state == "up"
     return pid_of(tmp_path)
@@ -273,7 +273,7 @@ def test_a_third_server_in_the_instance_is_refused_and_the_refusal_names_the_two
         from pathlib import Path
 
         Path(place.works[0], "web").mkdir(parents=True, exist_ok=True)
-        card.cards.deposit(n, "app", [], Caller("session", f"id-000{n}"), commit=COMMIT)
+        card.cards.deposits.deposit(n, "app", [], Caller("session", f"id-000{n}"), commit=COMMIT)
     card.cards.servers.switch("2", "app", True)
     kind, code = refusal(lambda: card.cards.servers.switch("3", "app", True))
     assert (kind, code) == (Kind.REFUSED, "SERVERS")
@@ -282,9 +282,9 @@ def test_a_third_server_in_the_instance_is_refused_and_the_refusal_names_the_two
 
 def test_the_server_of_a_recipe_is_launched_with_its_ready(card, tmp_path):
     worktree(card, tmp_path)
-    card.cards.deposit("1", "app", [], HANDLER, commit=COMMIT, path="/")
+    card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT, path="/")
     assert card.cards.servers.switch("1", "app", True).within == 180
     assert card.cards.servers.read("1", "app").within == 180
     card.cards.servers.switch("1", "app", False)
-    card.cards.deposit("1", "broken", [], HANDLER, commit=COMMIT, path="/")
+    card.cards.deposits.deposit("1", "broken", [], HANDLER, commit=COMMIT, path="/")
     assert card.cards.servers.switch("1", "broken", True).within == 60  # a flat server keeps the default

@@ -316,7 +316,7 @@ def test_what_awaits_the_director_is_read_for_the_login_the_badge_opens(door, di
     demo = tmp_path / "demo.gif"
     demo.write_bytes(b"GIF89a")
     for n in "123":
-        world.cards.deposit(n, "demo", [demo])
+        world.cards.deposits.deposit(n, "demo", [demo])
     directors.found("alice", "Alice", PASSWORD)
     directors.welcome(directors.invite("bob"), PASSWORD)
 
@@ -354,7 +354,7 @@ def test_hiding_a_board_leaves_what_awaits_its_director_as_it_was(door, director
     world.cards.create(NewCard(title="T", board="auto"), named("alice"))
     demo = tmp_path / "demo.gif"
     demo.write_bytes(b"GIF89a")
-    world.cards.deposit("1", "demo", [demo])
+    world.cards.deposits.deposit("1", "demo", [demo])
     directors.found("alice", "Alice", PASSWORD)
     assert door.post("/director", json={"login": "alice", "password": PASSWORD}).status_code == 204
 

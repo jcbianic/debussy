@@ -915,17 +915,18 @@ class World:
         sites = Worksites(root, env=lambda: {"PATH": os.environ["PATH"]}, grace=0.2, merges=self._merges)
         for verb in ("open", "serve", "server", "stop", "servers", "sweep", "releases"):
             setattr(sites, verb, outside(self.ledger, f"a worksite's {verb}", getattr(sites, verb)))
-        self.cards._worksite = self.cards.servers._worksite = self.cards.reads._worksite = self.cards.merges._worksite = sites
+        self.cards._worksite = self.cards.servers._worksite = self.cards.reads._worksite = self.cards.merges._worksite = (
+            self.cards.deposits._worksite
+        ) = sites
         self._sites = (sites, root)
         return sites
 
     def with_benches(self, root: Path | None, benches: Path) -> Worksites:
-        """The cards given a worksite at `root` (None: none) whose benches are at `benches`, on Card's three holders of it (the cards, their
-        servers, the handler's start): to be called before a card is made, since its handler is born with it (card 296)."""
+        """The cards given a worksite at `root` (None: none) whose benches are at `benches`,         servers, the handler's start): to be called before a card is made, since its handler is born with it (card 296)."""
         sites = Worksites(root, benches=benches, merges=self._merges, pulls=self._pull)
         self.cards._worksite = self.cards.servers._worksite = self.cards.reads._worksite = self.cards.merges._worksite = (
-            self.cards._pass._worksite
-        ) = sites
+            self.cards.deposits._worksite
+        ) = self.cards._pass._worksite = sites
         return sites
 
     def close(self) -> None:
@@ -1398,7 +1399,7 @@ def merge_pull(**kw):
 
 
 def merge_deposit(world, c, type, url):
-    return world.cards.deposit(c, type, caller=Caller("session", "id-0001"), url=url)[0].id
+    return world.cards.deposits.deposit(c, type, caller=Caller("session", "id-0001"), url=url)[0].id
 
 
 def card_to_merge(world, tmp_path, command="exit 0", type="pr", url=MERGE_URL):

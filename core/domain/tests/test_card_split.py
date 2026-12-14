@@ -741,7 +741,7 @@ def frame(w, card):
     """The card's framing deposited and the Director's Go on it."""
     f = w.tmp / f"framing-{card}.md"
     f.write_text("cadrage")
-    w.cards.deposit(str(card), "framing", [f], DIRECTOR)
+    w.cards.deposits.deposit(str(card), "framing", [f], DIRECTOR)
     w.cards.write(str(card), Decide(decision="framing", option="go", note="", seen=seen_of(w.cards, card)), DIRECTOR)
 
 
@@ -770,7 +770,7 @@ def test_a_sub_card_that_redeposits_its_framing_after_its_go_no_longer_counts(fr
     frame(framed, 3)
     f = framed.tmp / "again.md"
     f.write_text("cadrage revu")
-    framed.cards.deposit("3", "framing", [f], DIRECTOR)
+    framed.cards.deposits.deposit("3", "framing", [f], DIRECTOR)
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
     assert "3 ne l'a pas" in err.why
@@ -789,7 +789,7 @@ def test_a_go_on_a_mother_does_not_tell_her_that_the_gate_of_her_sub_cards_opene
     framed.cards.split("1", pieces("A", "B"))
     f = framed.tmp / "m.md"
     f.write_text("cadrage")
-    framed.cards.deposit("1", "framing", [f], DIRECTOR)
+    framed.cards.deposits.deposit("1", "framing", [f], DIRECTOR)
     framed.cards.write("1", Decide(decision="framing", option="go", note="", seen=seen_of(framed.cards, 1)), DIRECTOR)
     told = [b for b in bodies(framed, "card-1") if b.startswith("Décision")]
     assert told and all("ongoing" not in b for b in told)

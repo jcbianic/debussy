@@ -43,9 +43,9 @@ another brick, an extension):
     cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
     cards.merges.merge("12", 40, caller)           # the pull request of the deposit 40 merged with the recipe its type cites, the Director's (card 471)
     cards.servers.live(); cards.servers.halt()     # the servers that live in the instance, each with its card; all of them told to end (the gateway going down)
-    cards.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
+    cards.deposits.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
     cards.write("12", Decide(decision="validation", option="fix", seen=41), caller)   # in the journal, told to its handler; STALE if a line changed its gate after 41
-    cards.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
+    cards.deposits.deposit("12", "screens", [Path("plan.toml"), Path("a.png")], caller)   # captures: its manifest, its images, tied to the commit of the card's branch
     cards.write("12", Comment(artifact=8, text="Le bandeau déborde."), caller)   # a comment on a capture, told too
     cards.write("12", Review(comments=[ReviewComment(path="a.py", line=3, text="Pourquoi ?")]), caller)   # comments on lines of the diff, told in one message
     cards.write("12", Answer(artifact=7, question="mobile", option="keep"), caller)   # a questionnaire's question answered, told too
@@ -99,7 +99,7 @@ the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by
     routine's state and the cards the due ones open (`routine`, `open_due`), a card's handler started (`start`) and how it is
     addressed (`handler`, `address`, `repositories_brief`).
 `merges.py`: the merge of a card's pull requests (`Merges`, what `Cards.merges` is; card 471): which pull request, which recipe, who, what blocks it, the two lines `merge` of the journal.
-`deposits.py`: what a card's deposits are read back as (`Deposits`, what `Cards.deposits` is; card 515): an artifact's file, its text and its revision, a version of a type as it was deposited, the handoff a green decision closed.
+`deposits.py`: a card's deposits, written and read back (`Deposits`, what `Cards.deposits` is; card 515): a file or a link deposited as a version of a type, by hand or by its recipe, the earlier versions pruned; an artifact's file, its text and its revision, a version of a type as it was deposited, the handoff a green decision closed.
 `servers.py`: the servers of the cards (`Servers`, what `Cards.servers` is; ADR 0097): what Card knows of a server (its type's
     declaration, its last deposit, its folder in the card's worktree, the drift from the deposit, the Director's right, the card
     each one serves), the process being the module Chantier's.

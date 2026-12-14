@@ -122,7 +122,7 @@ def done(world):
     for type, name in (("framing", "a.md"), ("framing", "b.md"), ("demo", "c.gif")):
         f = world.folder.parent / name
         f.write_bytes(b"x")
-        world.cards.deposit(str(n), type, [f], DIRECTOR)
+        world.cards.deposits.deposit(str(n), type, [f], DIRECTOR)
     world.cards.set(str(n), Change.to_state("done"), DIRECTOR)
     return str(n)
 
@@ -149,7 +149,7 @@ def test_the_recap_counts_the_pull_requests_by_address_not_by_deposit(world, don
         "https://github.com/a/b/pull/3/",
         "https://github.com/a/b/pull/3",
     ):
-        world.cards.deposit(done, "pr", caller=DIRECTOR, url=url)
+        world.cards.deposits.deposit(done, "pr", caller=DIRECTOR, url=url)
     assert "pr (3)" in world.cards.recap(done, "Le récap.").text
 
 

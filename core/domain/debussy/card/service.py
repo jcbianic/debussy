@@ -26,10 +26,9 @@ its verbs:
                                 card as its parent for good; the Director's and its handler's alone, once, while it is at its birth state
   measure(key, tree, caller, report, timings)    the card's tree (a `Tree`, read where the tests ran) measured: a line `measured` of its journal, with the named numbers of
                                 the repository's report kept as they are; told to no one (ADR 0072)
-  deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
-                                board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
-  deposits                      what its deposits are read back as (`deposits.py`): an artifact's file, its text, a version as it was deposited, the handoffs
+  deposits                      its deposits, written and read back (`deposits.py`): a file or a link deposited, by hand or by a recipe, the earlier
+                                versions pruned; an artifact's file, its text, a version as it was deposited, the handoffs
   write(key, lines, caller)     a line written to its journal, a type per kind (`lines.py`), every kind through one pipeline: who
                                 may write it, the caller's own card, one transaction, one message. `Write`: a line of a kind its type
                                 declares, told to its handler, or to whom asked when it answers a line (`to`). `Decide`: a decision
@@ -86,7 +85,6 @@ from __future__ import annotations
 
 import builtins
 import os
-import tempfile
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -101,13 +99,12 @@ from debussy.artifact import (
     FORMS,
     Artifact,
     Artifacts,
-    ArtifactView,
     link_kind,
     version_of,
     versions,
 )
 from debussy.card import births as bi
-from debussy.card import boxes, prune, recap
+from debussy.card import boxes, recap
 from debussy.card import branches as bs
 from debussy.card import change as ch
 from debussy.card import clone as cl
@@ -126,7 +123,7 @@ from debussy.card.board import Posting, Routine, Rules, checked_id
 from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
 from debussy.card.deposits import Deposits
-from debussy.card.journal import Words, declared_type
+from debussy.card.journal import Words
 from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
@@ -180,12 +177,9 @@ from debussy.card.views import (
     LinkState,
     NewCard,
     NewRequest,
-    Produced,
     Progress,
-    Pruned,
     Pulled,
     RecapView,
-    RecipeRun,
     Released,
     Requested,
     Review,
@@ -221,7 +215,6 @@ from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check
 from debussy.worksite import Changes, Worksites
 
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
-RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
 
 class _Passed(Exception):
@@ -393,13 +386,22 @@ class Cards:
             NewRequest: self._requested,
             RoutineRun: self._of_routine,
         }  # each birth `create` takes: what it reads first with the lock released, and the entry its rule makes of it
-        self.deposits = Deposits(  # what a card's deposits are read back as, an interface of its own (card 515): the edges' and Plan's
+        self.deposits = Deposits(  # a card's deposits, written and read back, an interface of its own (card 515): the edges' and Plan's
             self._reading,
             self._lock,
             self._artifacts,
+            self._worksite,
+            self._store.transaction,
             need=self._need,
             card=self._store.card,
             words=self._words_of,
+            own=self._own,
+            live=self._live,
+            cycle_for=cycle_for,
+            where=self._where,
+            changes=self._changes_of,
+            write=self._journals.write,
+            clock=self._clock,
         )
         self.reads = BoardReads(
             self._reading,
@@ -1008,215 +1010,18 @@ class Cards:
             raise
         return RecapView.of(c.id, rendered, line, self._reading.names([caller]))
 
-    def prune(self, key: str, caller: Caller = DIRECTOR) -> Pruned:
-        """The files of the card's earlier versions dropped, each type of artifact keeping its last version (`card.prune`: a link has no
-        file, and a deposit the Director commented is kept). Irreversible, so it takes a card finished or archived, and its recap. A line
-        `pruned` of the journal says which, by whom and when; pruning again drops nothing and writes nothing. The files go once the line
-        is written, the lock released. A gesture free of the instance's `[archive] prune`, which only says whether the archivist is told
-        to do it by itself (ADR 0056, D4)."""
-        self._own(key, caller)
-        with self._lock, self._store.transaction():
-            c = self._need(key)
-            journal, held = self._reading.journal(c.id)
-            cycles = self._cycles(c)
-            if c.archived_at is None and not (cycles and cycles.cards.outcome(c.state)):
-                raise refused("NOT_FINISHED", f"carte {c.id} en cours : on n'élague que les artefacts d'une carte finie, ou archivée")
-            if _last_recap(journal) is None:
-                raise refused(
-                    "NO_RECAP", f"carte {c.id} sans récap : il se garde d'abord (`debussy card recap`), l'élagage ne se défait pas"
-                )
-            words = self._words([c], {c.board: cycles} if cycles else {}).get((c.board, c.type), Words())
-            plan = prune.droppable([t for g in j.groups(journal, held, words, {}) for t in g.types])
-            if plan.dropped:
-                text = f"{len(plan.dropped)} fichier{'s' * (len(plan.dropped) > 1)} retiré{'s' * (len(plan.dropped) > 1)}"
-                text += f", {len(plan.kept)} gardé{'s' * (len(plan.kept) > 1)} : commenté{'s' * (len(plan.kept) > 1)}" if plan.kept else ""
-                data = {"lines": ",".join(map(str, plan.dropped))}
-                said = self._journals.write(Entry(d.owner(c.id), self._clock(), caller, "pruned", text, data=data, state=c.state))
-                self._artifacts.prune(f"card:{c.id}", plan.dropped, said.id or 0)
-        self._artifacts.drop(f"card:{c.id}", plan.dropped)
-        return Pruned(card=c.id, dropped=plan.dropped, kept=plan.kept)
-
     def recap_of(self, key: str) -> RecapView | None:
         """The last recap written to the card, its file read now (apart from `get`, which polls: a file); None when it has none. Its file
         gone is not found, as an artifact's is."""
         with self._lock:
             c = self._need(key)
-            line = _last_recap(self._journals.of(d.owner(c.id)))
+            line = recap.last(self._journals.of(d.owner(c.id)))
         if line is None:
             return None
         path = self._media.path(c.id, line.data["file"])
         if not path.is_file():
             raise not_found("RECAP", f"carte {c.id} : le fichier du récap n'est plus là ({path})")
         return RecapView.of(c.id, read_text(path), line, self._reading.names([line.actor]))
-
-    def deposit(
-        self,
-        key: str,
-        type: str,
-        files: Sequence[Path] = (),
-        caller: Caller = DIRECTOR,
-        *,
-        url: str = "",
-        title: str = "",
-        interactive: bool = False,
-        commit: str = "",
-        path: str = "",
-    ) -> list[ArtifactView]:
-        """`files`, or the link `url`, deposited on the card as artifacts of `type`, which its board declares, or which is free (`free:<word>`, ADR 0021 amended, card 340): one version of that type.
-        The type's form says which: a link takes an address (https, `URL_MAX` characters at most) and a title for its line (default:
-        the address), a server (ADR 0097) a `commit` it is ready at and a `path` it opens on, no file, the other forms files. The module Artefact checks them by the form and copies each file into its media (with the
-        lock released, `Artifacts.prepare`), then all are written, a line in the journal and a row in its table each, or none. A deposit
-        replaces nothing; the last version of a type is the one the card shows. `interactive`: the deposit suspends the verdict until it
-        is answered, which its type allows (`interactive` optional or always; an always type is interactive with no flag), or it is
-        refused."""
-        self._own(key, caller)
-        with self._lock:
-            c = self._live(key)
-        if not c.board:
-            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas d'artefact (son board en déclare les types)")
-        a = j.free_type(type, link=bool(url.strip())) or self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-        if (
-            a.recipe and FORMS[a.form].recipe == "produces"
-        ):  # a link that cites a recipe is deposited by hand: the recipe merges what it names (card 471)
-            raise refused(
-                "RECIPE",
-                f"« {a.label} » est produit par sa recette : Debussy la lance et dépose ce qu'elle écrit, il ne se dépose pas à la main",
-            )
-        interactive = self._interactive(a, interactive)
-        walk = a.walkthrough
-        if walk and len(commit.strip()) < 7:
-            raise invalid(
-                "COMMIT",
-                f"« {a.label} » raconte un commit : donnez --commit, au moins 7 caractères (celui de la tête poussée de la branche)",
-            )
-        if FORMS[a.form].deposit == "address" and (files or not url.strip()):
-            raise invalid("ARTIFACT", f"« {a.label} » est un lien : donnez --url, pas --file")
-        if FORMS[a.form].deposit == "files" and (url.strip() or title.strip()):
-            raise invalid("ARTIFACT", f"« {a.label} » se dépose comme un fichier : donnez --file, ni --url ni --title")
-        with self._artifacts.prepare(
-            f"card:{c.id}", declared_type(a), files, url=url, title=title, interactive=interactive, commit="" if walk else commit, path=path
-        ) as ready:
-            if a.plan:
-                self._cross(c, ready)
-            if walk:
-                sha, ready = self._toured(c, ready, commit.strip())
-                return self._put(key, a, ready, caller, {"commit": sha})
-            return self._put(key, a, ready, caller)
-
-    def _toured(self, c: CardEntry, ready: Sequence[tuple[str, Any]], commit: str) -> tuple[str, builtins.list[tuple[str, Any]]]:
-        """A walkthrough prepared for deposit, read against the diff of the card's branch as git says it now, the lock released: `commit` is
-        the branch's last one (refused `COMMIT`: it moved, or nothing is pushed) and each anchor falls in the diff (`lines.told`, refused
-        `DIFF_FILE` or `DIFF_LINE`). Returns the commit read and the deposits with their anchors printed."""
-        with self._lock:
-            journal, held = self._reading.journal(c.id)
-        wants, changes = self._branch(c, journal, held)
-        if changes.branch and not (changes.commit and (commit.startswith(changes.commit) or changes.commit.startswith(commit))):
-            raise refused(
-                "COMMIT",
-                f"carte {c.id} : la branche {changes.branch} est au commit {changes.commit[:12] or '(rien de poussé)'}, pas à {commit}",
-            )
-        gap = self._nothing(wants, changes)
-        told = [(name, replace(x, steps=ln.told(c.id, x.steps, changes.branch, changes.files, gap))) for name, x in ready]
-        return changes.commit, told
-
-    def _cross(self, c: CardEntry, ready: Sequence[tuple[str, Any]]) -> None:
-        """A plan prepared for deposit, crossed with the criteria the card's last framing promises (card 311); a framing that promises none
-        (none yet, or deposited before the contract) leaves nothing to cross. Refused `CONTRACT`, nothing written."""
-        with self._lock:
-            held = self._reading.held(c.id)
-        found = ct.promised(held, self._cycle_for(c.board).cards.type_of(Facts(type=c.type)).artifacts)
-        if found is not None:
-            ct.crossed(found[1], [t for _, deposit in ready for t in deposit.tickets])
-
-    def _put(
-        self, key: str, a: ArtifactTypeView, ready: Sequence[tuple[str, Any]], caller: Caller, made: Mapping[str, str] = {}
-    ) -> builtins.list[ArtifactView]:
-        """What a deposit prepared (`ready`) writes, in one transaction: a line of the journal and a row of the table each, or none. The one
-        write of a deposit, by hand (`deposit`) or by a recipe (`produce`, whose `made` the lines carry)."""
-        added = []
-        with self._lock, self._store.transaction():
-            c = self._live(key)
-            if FORMS[
-                a.form
-            ].boxes:  # `reopen` and `dropped` against the version current under the lock, not the one a send has just changed
-                lines, rows = self._reading.journal(c.id)
-                for name, what in ready:
-                    boxes.rewrites(rows, j.box_given(lines, rows), Artifact(0, "", caller, name, what))
-            for name, what in ready:
-                e = self._journals.write(j.deposit(c.id, self._clock(), caller, name, a.id, c.state, made))
-                assert e.id is not None  # written: placed
-                added.append(self._artifacts.add(f"card:{c.id}", e.id, e.at, e.actor, e.text, what))
-        return j.artifacts([], {x.place: x for x in added}, Words(types=(a,)), self._reading.names([caller]))
-
-    def recipe(self, key: str, type: str, caller: Caller = DIRECTOR) -> RecipeRun:
-        """What to submit to run the recipe of the artifact `type` (ADR 0099): its command with `{out}` replaced by a folder made for this
-        run in the card's worksite, out of the repository's tree (it does not dirty it, and goes with the card), the folder it runs in. The
-        queue is the CLI's to ask: the recipe takes minutes. Refused `RECIPE` on a type with no recipe or a server, which the Director
-        launches; `NO_BOARD`; not found without a worksite or a folder (`RECIPE_CWD`)."""
-        self._own(key, caller)
-        c, a = self._recipe_of(key, type)
-        home, _, folder = self._where(c, a, "RECIPE_CWD")
-        parent = Path(home) / RECIPES
-        parent.mkdir(parents=True, exist_ok=True)
-        out = tempfile.mkdtemp(prefix=f"{a.id}-", dir=parent)
-        return RecipeRun(recipe=a.recipe, label=a.label, argv=[w.replace("{out}", out) for w in a.run], cwd=str(folder), out=out)
-
-    def _recipe_of(self, key: str, type: str) -> tuple[CardEntry, ArtifactTypeView]:
-        """The live card and its artifact type `type`, which has a recipe and is captures or a file, read under the lock."""
-        with self._lock:
-            c = self._live(key)
-            if not c.board:
-                raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, pas de recette (son board en déclare les types)")
-            a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type)
-        if not a.recipe or FORMS[a.form].recipe != "produces":
-            why = "c'est le Directeur qui le lance" if FORMS[a.form].recipe == "serves" else "il n'a pas de recette qui produise"
-            raise refused("RECIPE", f"« {a.label} » : {why}")
-        return c, a
-
-    def produce(self, key: str, type: str, job: int, caller: Caller = DIRECTOR) -> Produced:
-        """What the recipe of `type` wrote, deposited (ADR 0099): a version of the type at the commit Debussy reads of the tree now, with the
-        recipe and the job on its line. Checks, in order, each refused with nothing written: the job is one of the sessions of the card and
-        its delegations and has ended (`JOB`), with 0 (`FAILED`); its command is the recipe's as the board says it now, its `{out}` under the
-        card's recipes and its folder the recipe's (`MOVED`); the tree is read (`TREE`) and clean (`DIRTY`); then the form's checks, which
-        include the manifest's commit (`COMMIT`). Git and the media are read with the lock released."""
-        self._own(key, caller)
-        c, a = self._recipe_of(key, type)
-        _, jobs = self._reading.work(self._reading.reach(c.id).sessions)
-        ran = next((x for x in jobs if x.id == job), None)
-        if ran is None:
-            raise refused("JOB", f"carte {c.id} : pas de job {job} parmi ceux de ses sessions")
-        if not ran.ended:
-            raise refused("JOB", f"le job {job} n'est pas fini : attendez-le")
-        if ran.ending != "ok" or ran.code != 0:
-            raise refused("FAILED", f"le job {job} a échoué ({ran.ending}, code {ran.code}) : rien n'est déposé")
-        home, work, folder = self._where(c, a, "RECIPE_CWD")
-        out = d.recipe_out(a.run, ran.command)
-        if out is None or Path(out).parent != Path(home) / RECIPES or ran.cwd != str(folder):
-            raise refused("MOVED", f"le job {job} n'est pas la recette « {a.label} » telle que le board la dit : relancez-la")
-        found = self._worksite.tree(work)
-        if found is None:
-            raise not_found("TREE", f"{work} : git ne répond pas, rien à déposer")
-        if found.dirty:
-            raise refused("DIRTY", f"{work} a des modifications non commitées : commitez, puis relancez la recette")
-        made = {"recipe": a.recipe, "job": str(job), "commit": found.commit}
-        with self._artifacts.prepare(
-            f"card:{c.id}", declared_type(a), url="", title="", commit=found.commit if FORMS[a.form].shots else "", folder=Path(out)
-        ) as ready:
-            added = self._put(key, a, ready, caller, made)
-            taken = {n for n, _ in ready}
-        with self._lock:
-            version = len({x.deposit.set for x in self._reading.held(c.id).values() if x.deposit.type == a.id})
-        aside = sorted(f.name for f in Path(out).iterdir() if f.name not in taken and f.suffix != ".toml")
-        return Produced(type=a.id, version=version, commit=found.commit, recipe=a.recipe, job=job, artifacts=len(added), ignored=aside)
-
-    def _interactive(self, a: ArtifactTypeView, flag: bool) -> bool:
-        """Whether a deposit of type `a` is interactive: always for an `always` type, when flagged for an `optional` one, and the flag is
-        refused on a type that is never interactive."""
-        if flag and a.interactive == "never":
-            raise invalid(
-                "INTERACTIVE", f"« {a.label} » n'est pas interactif : le board ne le déclare pas (interactive = optional ou always)"
-            )
-        return a.interactive == "always" or flag
 
     def _branch(
         self,
@@ -1892,7 +1697,7 @@ class Cards:
             groups=groups,
             waited=j.waited(journal, w),
             agents=self._intervened(c.id, journal, doing.handler_agent),
-            recapped_at=last.at if (last := _last_recap(journal)) else "",
+            recapped_at=last.at if (last := recap.last(journal)) else "",
             measure=measure,
             signal=j.signal(measure, figures),
             split=self._reading.split_view(split[0], split[1], read.activity, cycles) if split and cycles else None,
@@ -3100,6 +2905,11 @@ class Cards:
         source = self._boards.issue_group(board, group)
         return source, self._gh.issues(source.repository, source.group.state, source.group.assignee, source.group.milestone, fresh)
 
+    def _changes_of(self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact]) -> tuple[Changes, str]:
+        """The diff of the card's branch as git says it now, and what stops it (`_nothing`; empty: nothing). Called with the lock released."""
+        wants, changes = self._branch(c, journal, held)
+        return changes, self._nothing(wants, changes)
+
     def _words_of(self, c: CardEntry) -> Words:
         """What a card's board and its type declare now (`_words`, for one card); none on no board, or one that no longer reads."""
         return self._words([c]).get((c.board, c.type), Words())
@@ -3114,11 +2924,6 @@ class Cards:
 def _last_measured(journal: Sequence[Entry]) -> Entry | None:
     """The last line of a journal that keeps a measure."""
     return next((e for e in reversed(journal) if e.kind == "measured"), None)
-
-
-def _last_recap(journal: Sequence[Entry]) -> Entry | None:
-    """The last line of a journal that keeps a recap: a line `recap` with its file (one without is no recap)."""
-    return next((e for e in reversed(journal) if e.kind == "recap" and e.data.get("file")), None)
 
 
 class _Reader:
