@@ -24,7 +24,7 @@ const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c)
       </p>
     </header>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="walk-failure">{{ failure }}</BaseNotice>
-    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" :reading="i === at ? file : undefined" :flash="i === at ? flash : undefined" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(j, text, files) => emit('amend', j, text, files)" @discard="(j) => emit('discard', j)" @file="(to) => emit('file', to)" @mark="(on) => emit('mark', i, on)" @next="emit('go', i + 1)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)" />
+    <CardWalkthroughStep v-for="(s, i) in walk.steps" :key="i" :step="s" :at="i" :of="walk.steps.length" :open="open(i)" :opened="opened" :commit="walk.commit" :reading="i === at ? file : undefined" :flash="i === at ? flash : undefined" :marking="busy" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(j, text, files) => emit('amend', j, text, files)" @discard="(j) => emit('discard', j)" @file="(to) => emit('file', to)" @mark="(on) => emit('mark', i, on)" @next="emit('go', i + 1)" @toggle="(c) => emit('toggle', i, c)" @unfold="(a, b) => emit('unfold', i, a, b)" />
     <BaseEmpty v-if="!walk.steps.length && busy">{{ t("card.walkthrough.reading") }}</BaseEmpty>
     <BaseEmpty v-else-if="!walk.steps.length">{{ t("card.walkthrough.empty") }}</BaseEmpty>
   </div>

@@ -49,7 +49,12 @@ test("a fresh step carries no mention", async () => {
 
 test("527:C2 a step says its figures: its files and its + and −", async () => {
   const { find } = await mount(WalkthroughStep, props(1));
-  assert.match(find("[data-test=walk-step-figures]")!.textContent!, /2 fichiers\s*\+3\s*−1/);
+  assert.match(find("[data-test=walk-step-figures]")!.textContent!, /2 fichiers · \+3\s*−1/);
+});
+
+test("527:C4 while a validation goes, its buttons are disabled", async () => {
+  const { find } = await mount(WalkthroughStep, { ...props(0), marking: true });
+  assert.equal(find("[data-test=walk-seen]")!.hasAttribute("disabled"), true);
 });
 
 test("527:C3 the files are a numbered list: the number, the path, the + and −, a link to the first anchor of the path", async () => {

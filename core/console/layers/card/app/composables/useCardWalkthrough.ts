@@ -29,7 +29,8 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const files = computed(() => walk.value.steps[at.value]?.files ?? []);
   const file = computed(() => Math.max(files.value.findIndex((f) => f.anchors.includes(within.value.at)), 0));
   /** Scrolls the first anchor of the file `i` of the step read under the bar. */
-  const flash = ref(-1);   // the anchor (of the step read) just gone to, signalled once
+  const flash = ref(-1);   // the anchor just gone to, signalled once: dropped when the step read changes
+  watch(at, () => { flash.value = -1; });
   const goFile = (i: number) => {
     const j = files.value[i]?.anchors[0];
     if (j == null) return;
@@ -50,7 +51,8 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const unfold = (step: number, anchor: number, band: number) => { opened.value = new Set(opened.value).add(`${step}:${anchor}:${band}`); };
   // The steps validated are the card's (ADR 0120 D7): a line of its journal, read back with the card. One act at a time: the button waits while one goes.
   const walking = useAct();
-  const mark = (step: number, on: boolean) => walking.busy.value ? Promise.resolve(false) : walking.run(() => useCardsApi().walk(card(), { artifact: deposit.value!.id, step: step + 1, on }).then(() => read.reread()));
+  const api = useCardsApi();
+  const mark = (step: number, on: boolean) => walking.busy.value ? Promise.resolve(false) : walking.run(() => api.walk(card(), { artifact: deposit.value!.id, step: step + 1, on }).then(() => read.reread()));
   watch([card, type, n], () => { unfolded.value = new Set(); opened.value = new Set(); });
   useCommands(() => cardWalkthroughActs(at.value, count.value, go, () => { const s = walk.value.steps[at.value]; if (s) mark(at.value, !s.validated); }, { at: file.value, of: files.value.length, go: goFile }));
   return { walk, title: computed(() => read.detail.value?.card.title ?? ""), at, file, flash, go, goFile, unfolded, toggle, opened, unfold, mark, marking: walking.busy, failure: walking.failure, busy: read.busy, ...review };

@@ -8,7 +8,7 @@ import type { CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
 const route = useRoute();
-defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; queue?: readonly CardReviewComment[] }>();
+defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
 const hover = ref(0);   // the rank of the file hovered, on either side (0: none)
 const rankOf = (j: number, step: CardWalkStep) => step.files.find((f) => f.anchors.includes(j))!.rank;
 const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; file: [to: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
@@ -26,7 +26,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       <header class="card-walk__head">
         <span class="num" data-test="walk-step-rank">{{ t("card.walkthrough.rank", { at: pad(at + 1), of: pad(of) }) }}</span>
         <h3 data-test="walk-step-title">{{ step.title }}</h3>
-        <span v-if="step.files.length" class="card-walk__tally num" data-test="walk-step-figures">{{ t("card.walkthrough.files", { n: step.files.length }) }} <b class="card-walk__add">+{{ step.added }}</b> <b class="card-walk__del">−{{ step.removed }}</b></span>
+        <span v-if="step.files.length" class="card-walk__tally num" data-test="walk-step-figures">{{ t("card.walkthrough.files", { n: step.files.length }) }} · <b class="card-walk__add">+{{ step.added }}</b> <b class="card-walk__del">−{{ step.removed }}</b></span>
         <BasePill v-if="step.outdated" tone="warn" data-test="walk-outdated">{{ t("card.walkthrough.outdated") }}</BasePill>
         <BasePill v-if="step.validated" tone="ok" data-test="walk-validated">{{ t("card.walkthrough.validated") }}</BasePill>
       </header>
@@ -45,10 +45,10 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
         </li>
       </ol>
       <div class="card-walk__actions" data-test="walk-actions">
-        <button type="button" class="card-walk__seen" :aria-pressed="step.validated" data-test="walk-seen" @click="emit('mark', !step.validated)">
+        <button type="button" class="card-walk__seen" :disabled="marking" :aria-pressed="step.validated" data-test="walk-seen" @click="emit('mark', !step.validated)">
           <UIcon :name="step.validated ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" /> {{ step.validated ? t("card.walkthrough.validated") : t("card.walkthrough.validate") }}
         </button>
-        <button v-if="!step.validated && at < of - 1" type="button" class="card-walk__seen" data-test="walk-seen-next" @click="emit('mark', true); emit('next')">{{ t("card.walkthrough.validateNext") }}</button>
+        <button v-if="!step.validated && at < of - 1" type="button" class="card-walk__seen" :disabled="marking" data-test="walk-seen-next" @click="emit('mark', true); emit('next')">{{ t("card.walkthrough.validateNext") }}</button>
       </div>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">

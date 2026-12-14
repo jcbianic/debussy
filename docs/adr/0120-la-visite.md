@@ -63,7 +63,7 @@ description de PR renvoie à la visite : c'est dans la recette du type et le gab
 contrat avec les agents de chaque instance, donc difficile à défaire.
 
 **D7. La validation d'une étape s'écrit au journal de la carte.** Une ligne `walk` de la vie de la carte (ni gate, ni trace, ni intervention,
-elle ne réveille personne), sous l'empreinte qu'Artefact calcule pour l'étape (`Step.print` : l'étape gardée, sans sa place, ses champs
-vides omis). La dernière ligne d'une empreinte dit si elle est validée ; une étape validée dont une ancre est périmée ne l'est plus à
+elle ne réveille personne), sous l'empreinte qu'Artefact calcule pour l'étape (`Step.print` : l'étape gardée, sans sa place, la légende d'une ancre omise
+quand elle est vide). La dernière ligne d'une empreinte dit si elle est validée ; une étape validée dont une ancre est périmée ne l'est plus à
 l'écran. Seul le Directeur valide, depuis la console ; pas de CLI. Un redépôt identique garde la validation, un texte changé la fait
 tomber. L'agent lit la ligne, pas la péremption : celle-ci demande la diff.
