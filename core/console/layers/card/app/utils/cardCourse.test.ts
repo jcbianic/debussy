@@ -60,7 +60,7 @@ test("no title for an empty group; the pieces to answer keep the board's order, 
   assert.ok(!tail.slice(tail.indexOf("stage:validation")).some((r) => r.startsWith("decision:")), "the decision is the stage's own line");
   const two = COURSE.map((g) => (g.result ? { ...g, decisions: [awaits, { ...awaits, decision: "landing", label: "Atterrissage", pieces: [] }] } : g));
   const many = named(frieze({ course: two } as never));
-  assert.deepEqual(many.slice(many.indexOf("stage:validation"), -4), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "decision:validation", "decision:landing"], "with several decisions, the diamonds close the stage");
+  assert.deepEqual(many.slice(many.indexOf("stage:validation"), -3), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "decision:validation", "decision:landing"], "with several decisions, the diamonds close the stage");
   const merged = frieze().find((r) => r.kind === "stage" && r.stage === "validation") as Extract<CardCourseRow, { kind: "stage" }>;
   assert.deepEqual(merged.decision, { decision: "validation", label: "Validation", status: "awaited", option: "" });
   assert.equal((frieze().find((r) => r.kind === "stage" && r.stage === "build") as Extract<CardCourseRow, { kind: "stage" }>).decision, null, "an ordinary stage keeps its diamond before it");

@@ -130,7 +130,7 @@ test("the Diff line holds the slot of its region, inside its button, and the Jou
 test("↑ and ↓ move the focus along the lines of the list itself, without opening them; only the open line is in the tab order", async () => {
   const { find, findAll } = await mount(Course, PROPS());
   const tabs = () => findAll("[role=tab]") as HTMLButtonElement[];
-  assert.deepEqual(tabs().filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-demo"]);
+  assert.deepEqual(tabs().filter((b) => b.tabIndex === 0).map((b) => b.id), ["card-tab-echange", "card-tab-demo"], "the Échange heads the frieze and is a stop of its own");
   tabs().find((b) => b.id === "card-tab-demo")!.focus();
   const down = new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true });
   let reached = false;
@@ -163,8 +163,9 @@ test("a piece new has a full mark, a piece read a hollow one; a piece not deposi
 test("the head of the column is the slot: « À toi » comes before the course", async () => {
   const { find } = await mount(Course, PROPS(), { head: () => "HEAD" });
   const nav = find("[data-test=card-course]")!;
-  assert.equal(nav.firstElementChild!.tagName, "DIV");
-  assert.equal(nav.firstElementChild!.textContent, "HEAD");
+  const head = nav.querySelector(".card-course__head")!;
+  assert.equal(head.textContent, "HEAD");
+  assert.equal(head.previousElementSibling!.className, "card-course__talk", "the Échange is above it (526)");
   assert.equal(nav.lastElementChild!.tagName, "UL");
 });
 

@@ -176,8 +176,11 @@ const atRest = () => page.evaluate(() => new Promise((r) => requestAnimationFram
 // A card on an artifact is in focus (459): its course is hidden, and « Parcours ▾ » shows it in a popover. A line is reached as the Director reaches it, whichever the mode.
 const goTab = async (tab) => {
   const line = page.locator(`[data-test=card-tab-${tab}]`);
-  if (!(await line.isVisible())) await page.click("[data-test=card-course-toggle]");
-  await line.click();
+  if (!(await line.isVisible())) {
+    if (tab === "echange" && (await page.locator("[data-test=card-bar-talk]").isVisible())) await page.click("[data-test=card-bar-talk]");   // 526: in focus the bar holds the Échange, the popover does not repeat it
+    else await page.click("[data-test=card-course-toggle]");
+  }
+  if (await line.isVisible()) await line.click();
   await page.locator(`[data-test=card-tab-${tab}][aria-selected=true]`).waitFor({ state: "attached" });   // the page has left its mode before the next line is looked for
 };
 const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
@@ -2636,6 +2639,45 @@ test("526 T1 « Échange » is the first control of the bar of the artifacts, fi
       await page.waitForURL(`**/cards/${id}?vue=echange`);
     }
   }
+});
+
+
+test("526 T2 « Échange » heads the course, above « À toi », and is not repeated in the popover of a card in focus; whole at the top of the page at 390 px", EACH, async () => {
+  const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à frise", board: "echange", type: "echange" }) })).json()).id;
+  const note = join(tmp, "echange-t2.md");
+  writeFileSync(note, "# Une note\n\nDu texte.\n");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "piece-a", "--file", note).status, 0);
+  const course = page.locator("[data-test=card-course]");
+  const talk = page.locator("[data-test=card-tab-echange]");
+  const vue = () => new URL(page.url()).searchParams.get("vue");
+  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, name) }); };
+  // C5: at 1440 px, out of focus, « Échange » is the first tab of the course and the only « Échange » drawn.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${BASE}/cards/${id}?vue=journal`);
+  await hydrated();
+  await course.waitFor();
+  assert.equal(await course.evaluate((nav) => nav.querySelector("[role=tab]")?.getAttribute("data-test")), "card-tab-echange");
+  assert.equal(await course.evaluate((nav) => { const t = nav.querySelector("[data-test=card-tab-echange]"), l = nav.querySelector("ul"); return !!(t.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); }), true, "before the list");
+  assert.equal(await page.locator("[data-test=card-course-observability] ~ li [data-test=card-tab-echange]").count(), 0);
+  assert.equal(await page.locator("[data-test=card-bar-talk]").isVisible(), false, "the bar's Échange is hidden out of focus");
+  await shot("card-526-course-1440.png");
+  // In focus, the popover does not repeat it: one « Échange » on the screen, the bar's.
+  await page.goto(`${BASE}/cards/${id}?vue=piece-a`);
+  await hydrated();
+  await page.click("[data-test=card-course-toggle]");
+  assert.equal(await talk.isVisible(), false);
+  assert.equal(await page.locator("[data-test=card-bar-talk]").isVisible(), true);
+  // C4, out of focus: at 390 px, whole at the top of the page, and a click opens the talk.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${BASE}/cards/${id}?vue=journal`);
+  await hydrated();
+  assert.equal(await talk.evaluate((el) => { const r = el.getBoundingClientRect(); return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), true);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  assert.equal(await course.evaluate((el) => el.scrollTop), 0);
+  await shot("card-526-course-390.png");
+  await talk.click();
+  await page.locator("[data-test=card-tab-echange][aria-selected=true]").waitFor();
+  assert.equal(vue(), "echange");
 });
 
 
