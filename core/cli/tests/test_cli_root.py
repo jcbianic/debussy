@@ -127,3 +127,15 @@ def test_a_root_help_in_a_subprocess_loads_no_command_nor_the_domain():
         )
         out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
         assert out.strip() == "[]", argv
+
+
+def test_the_exit_leaves_the_heap_frozen_however_often_main_runs():
+    """The exit freezes what the imports built instead of collecting it (`gc.freeze` at exit, a fifth of a command), once per process."""
+    probe = (
+        "import atexit, gc, sys; from debussy_cli import app; "
+        "atexit.register(lambda: print(gc.get_freeze_count() > 0)); "  # registered first, so it runs last
+        "app.relay.handover = lambda argv: None; app.app = lambda: None; sys.argv = ['debussy']; "
+        "app.main(); n = atexit._ncallbacks(); app.main(); print(atexit._ncallbacks() - n)"
+    )
+    out = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, check=True).stdout
+    assert out.split() == ["0", "True"]  # a second call registers nothing more
