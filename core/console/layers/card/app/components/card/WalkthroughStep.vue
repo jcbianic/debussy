@@ -25,7 +25,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       <header class="card-walk__head">
         <span class="num" data-test="walk-step-rank">{{ t("card.walkthrough.rank", { at: pad(at + 1), of: pad(of) }) }}</span>
         <h3 data-test="walk-step-title">{{ step.title }}</h3>
-        <span v-if="step.files.length" class="card-walk__figures num" data-test="walk-step-figures">{{ t("card.walkthrough.files", { n: step.files.length }) }} <b class="card-walk__add">+{{ step.added }}</b> <b class="card-walk__del">−{{ step.removed }}</b></span>
+        <span v-if="step.files.length" class="card-walk__tally num" data-test="walk-step-figures">{{ t("card.walkthrough.files", { n: step.files.length }) }} <b class="card-walk__add">+{{ step.added }}</b> <b class="card-walk__del">−{{ step.removed }}</b></span>
         <BasePill v-if="step.outdated" tone="warn" data-test="walk-outdated">{{ t("card.walkthrough.outdated") }}</BasePill>
         <BasePill v-if="step.validated" tone="ok" data-test="walk-validated">{{ t("card.walkthrough.validated") }}</BasePill>
       </header>
