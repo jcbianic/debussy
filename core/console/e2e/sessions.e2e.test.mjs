@@ -2712,7 +2712,9 @@ async function blackout(ms) {
 const debussy = (...args) => spawnSync("uv", ["run", "debussy", ...args], { cwd: core, env, encoding: "utf8" });
 /** An agent asked for by its name, as ADR 0076 wants: the system emits its id, and its file carries the name (`extra` is added to it). */
 const agentNamed = (name, extra = "") => {
-  const id = JSON.parse(debussy("agent", "create", "--name", name, "--json").stdout).id;
+  const made = debussy("agent", "create", "--name", name, "--json");
+  assert.equal(made.status, 0, `debussy agent create --name ${name}: exit ${made.status}\nstdout: ${made.stdout}\nstderr: ${made.stderr}`);   // a failure says what the CLI said, not a JSON error
+  const id = JSON.parse(made.stdout).id;
   if (extra) appendFileSync(join(instance, "agents", `${id}.toml`), extra);
   return id;
 };
