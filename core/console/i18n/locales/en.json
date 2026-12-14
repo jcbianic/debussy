@@ -567,6 +567,7 @@
       "newCard": "New card, on any board",
       "publishDraft": "Publish the draft",
       "askEvolution": "Ask for an evolution",
+      "hub": "The lake: populate, empty",
       "curtainPreview": "Preview the loading screen",
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
@@ -822,7 +823,14 @@
       "poweredBy": "powered by Debussy v{version}",
       "listen": "Clair de lune — Debussy",
       "listenWhere": "(Spotify, new tab)",
-      "player": "Clair de lune — Debussy, on Spotify"
+      "player": "Clair de lune — Debussy, on Spotify",
+      "hub": {
+        "title": "The lake: where to go",
+        "signs": "Where to go",
+        "resume": "Resume",
+        "escape": "Esc",
+        "paused": "paused"
+      }
     },
     "owner": {
       "director": "Director"

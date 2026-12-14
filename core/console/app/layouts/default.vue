@@ -120,7 +120,8 @@ const { cards: found, answered } = useCardSearch(typed);
 watch(palette, (shown) => { if (!shown) typed.value = ""; });   // closed: the next opening starts from an empty field
 const overlays = useOverlays();   // what the extensions' layers draw over the page (none, unless an extension is on)
 const evolution = useEvolutionDialog(() => "instance");   // the palette's « Demander une évolution » (ADR 0101), asked from the instance; absent without a board of its own
-const previewing = ref(false);   // the palette's « Voir l'écran de chargement »: the curtain drawn as a preview, the server untouched
+const hubOpen = ref(false);   // the hub (« Le lac : où aller », g l, Appearance's button): the waiting screen over the page, each place to go on a thing of the lake
+watch(() => route.fullPath, () => (hubOpen.value = false));   // a sign followed, or a key that goes elsewhere: the page it reaches is shown
 const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
 const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
@@ -133,7 +134,7 @@ const { bound, run } = useKeymap({
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
     "draft.publish": instanceDraft.command.value,
     "evolution.ask": evolution.available.value ? () => (evolution.open.value = true) : undefined,
-    "curtain.preview": () => (previewing.value = true),
+    hub: () => (hubOpen.value = !hubOpen.value),
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
@@ -147,6 +148,9 @@ const { bound, run } = useKeymap({
 // the template would be a new one each time, drawing the whole sidebar again for nothing.
 const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
 const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
+// Where the sidebar's entries hang on the lake (utils/hub.ts): a board each on the right bank; the steward and the extensions' pages wait on the shore with the foot's links.
+const HUNG: Record<string, Landmark> = { home: "house", plan: "moon", library: "peaks", observability: "boat", organisation: "heron" };
+const hub = computed(() => hubOf(keyedSections.value, footLinks.value, (item, section) => (section.id === "boards" ? "bank" : HUNG[item.id])));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
 const pileKeys = computed(() => ({ prev: bound.value.find((c) => c.id === "thread.prev")?.keys ?? [], next: bound.value.find((c) => c.id === "thread.next")?.keys ?? [] }));   // the arrows' tooltips: the keys bound now
 const paletteKeys = computed(() => commandKbds(bound.value, "palette"));
@@ -167,7 +171,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <AppRailLink :item="footLinks[0]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AppRailLink :item="footLinks[1]!" :path="here" :collapsed="collapsed && !drawer.narrow.value" />
         <AccountLink :current="route.path.startsWith('/account')" :collapsed="collapsed && !drawer.narrow.value" />
-        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" @preview="previewing = true" />
+        <AppAppearance v-model:palette="colours" v-model:style="style" v-model:curtain="curtain" v-model:mode="mode" v-model:language="language" :curtains="curtains" :populated="hubOpen" :reduced="reducedMotion" :palettes="palettes" :styles="styles" :modes="modes" :languages="languages" :collapsed="collapsed && !drawer.narrow.value" @open="loadPulled" @toggle="hubOpen = !hubOpen" />
       </template>
     </AppSidebar>
     <div v-if="drawer.open.value" class="shell__scrim" aria-hidden="true" @click="drawer.open.value = false" />
@@ -209,7 +213,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
       </template>
     </SessionThread>
     <AppPalette v-model:open="palette" v-model:search-term="typed" :commands="bound" :cards="found" :answered="answered" @run="run" @open="(n) => navigateTo(`/cards/${n}`)" />
-    <AppCurtainPreview v-model:open="previewing" />
+    <AppCurtainHub v-model:open="hubOpen" :hub="hub" :kept="kept" :here="crumbs.length > 1 ? crumbs.at(-1)!.label : null" />
     <Transition name="curtain"><AppCurtain v-if="reach.state.value !== 'up'" :state="reach.state.value" :kept="kept" @retry="reach.retry" /></Transition>
     <ClientOnly><component :is="overlay" v-for="(overlay, i) in overlays" :key="i" /></ClientOnly>
   </div>

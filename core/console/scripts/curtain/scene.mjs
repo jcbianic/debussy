@@ -22,13 +22,13 @@ export function curtainScene() {
 
   /* ── sky: night to haze, the halo, the milky way ── */
   const sky = new Layer(), mw = noise2(7, 18), mw2 = noise2(9, 6);
-  const mwDist = (x, y) => { const ax = 0, ay = 30, bx = 480, by = 190, l = hyp(bx - ax, by - ay); return Math.abs((by - ay) * x - (bx - ax) * y + bx * ay - by * ax) / l; };
+  const mwDist = (x, y) => { const ax = 0, ay = 236, bx = 480, by = 40, l = hyp(bx - ax, by - ay); return Math.abs((by - ay) * x - (bx - ax) * y + bx * ay - by * ax) / l; };
   sky.each((x, y) => {
     if (y >= HY) return;
     const vs = sstep(150, HY - 2, y) ** 1.1;
     const d = hyp(x - MX, y - MY);
     const vh = Math.max(clamp(1 - (d - MR) / 46) ** 1.8 * 0.85, clamp(1 - (d - MR - 1) / 7) * 0.95);
-    const vm = 0.34 * Math.exp(-((mwDist(x, y) / 30) ** 2)) * (0.45 + 0.75 * mw(x, y) * mw2(x + 50, y)) * (1 - sstep(170, 260, y));
+    const vm = 0.46 * Math.exp(-((mwDist(x, y) / 30) ** 2)) * (0.45 + 0.75 * mw(x, y) * mw2(x + 50, y)) * (1 - sstep(236, 286, y)) * (0.55 + 0.45 * sstep(120, 200, y));
     const v = Math.max(vs, vh, vm); sky.dset(x, y, 2, Math.round(v * 16) < 3 ? 0 : v);
   });
 
@@ -42,14 +42,14 @@ export function curtainScene() {
     const r = R(), deep = y < 210;
     if (deep && r < 0.55) { if (!sky.get(x, y)) stars.set(x, y, 2); } else stars.set(x, y, r < 0.93 ? 4 : 7);
   }
-  // a few large stars, four-pointed
-  [[58, 44], [150, 22], [356, 58], [430, 120], [98, 150], [196, 92], [318, 22]].forEach(([x, y], i) => {
+  // a few large stars, four-pointed, in the band every window shows (y 140 to 280; a 16:9 window sees y 134 to 404)
+  [[58, 164], [150, 148], [356, 150], [430, 214], [98, 232], [196, 188], [404, 170], [30, 60], [318, 40]].forEach(([x, y], i) => {
     stars.set(x, y, 7); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { stars.set(x + dx, y + dy, 4); if (i % 2 === 0) stars.set(x + 2 * dx, y + 2 * dy, 2); });
   });
   
 
   // twinkles: one layer per star, the flash, shown twice in eight beats; the weak pixel stays in the back layer
-  const flashes = [[22, 70, 3.1], [210, 40, 4.3, 6], [402, 32, 5.7], [128, 104, 3.7], [452, 190, 4.9], [300, 120, 6.1]].map(([x, y, p, core]) => {
+  const flashes = [[22, 196, 3.1], [184, 158, 4.3, 6], [372, 186, 5.7], [118, 176, 3.7], [452, 244, 4.9], [330, 150, 6.1], [70, 262, 4.7]].map(([x, y, p, core]) => {
     const a = new Layer();
     a.set(x, y, core ?? 7); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { a.set(x + dx, y + dy, 4); a.set(x + 2 * dx, y + 2 * dy, 2); });
     stars.set(x, y, 4);
@@ -94,16 +94,16 @@ export function curtainScene() {
   });
   put("drift", clouds);
 
-  /* ── a shooting star, rare ── */
+  /* ── a shooting star, rare, right of the moon ── */
   const sh = new Layer();
-  for (let i = 0; i < 30; i++) { const x = 150 + 2 * i, y = 40 - i; if (i < 3) sh.set(x, y, 6); else if (i < 9) sh.set(x, y, i % 2 ? 6 : 4); else if (i < 18) sh.set(x, y, 4); else if (i % 2 === 0) sh.set(x, y, 2); if (i > 0 && i < 12) sh.set(x + 1, y, i < 5 ? 6 : 4); }
+  for (let i = 0; i < 30; i++) { const x = 330 + 2 * i, y = 152 - i; if (i < 3) sh.set(x, y, 6); else if (i < 9) sh.set(x, y, i % 2 ? 6 : 4); else if (i < 18) sh.set(x, y, 4); else if (i % 2 === 0) sh.set(x, y, 2); if (i > 0 && i < 12) sh.set(x + 1, y, i < 5 ? 6 : 4); }
   put("shoot", sh);
 
-  /* ── land: far mountains in mist, the hill with its woods and cypresses, a house with a lit window, poplars ── */
+  /* ── land: far mountains in mist (a third plane, seen through the gap),  the hill with its woods and cypresses, a house with a lit window, poplars ── */
   const mtn = new Layer(), mist = new Layer(), land = new Layer();
   const mfb = fbm1(3, 60, 4);
-  const mtnTop = (x) => HY - (6 + 16 * mfb(x) * (0.5 + 0.5 * Math.sin(x / 70 + 1)));
-  for (let x = 0; x < W; x++) { const t = Math.round(mtnTop(x)); for (let y = t; y < HY; y++) { mtn.set(x, y, 1); mist.dset(x, y, 2, sstep(t + 2, HY - 1, y) * 0.9); } }
+  const mtnTop = (x) => HY - (8 + 44 * Math.max(0, mfb(x) - 0.25) * 1.5 * Math.exp(-(((x - 290) / 120) ** 2)) + 10 * mfb(x * 2.3));
+  for (let x = 0; x < W; x++) { const t = Math.round(mtnTop(x)); for (let y = t; y < HY; y++) { mtn.set(x, y, 1); mist.dset(x, y, 2, 0.12 + 0.7 * sstep(t + 3, HY - 1, y)); } }
   const hfb = fbm1(11, 18, 3);
   const hill = (x) => Math.max(0, 46 * Math.exp(-(((x - 62) / 64) ** 2)) + 24 * Math.exp(-(((x - 196) / 40) ** 2)) - 3 + 3 * hfb(x));
   for (let x = 0; x < W; x++) { const h = Math.round(hill(x)); for (let y = HY - h; y < HY; y++) land.set(x, y, 3); }
@@ -126,7 +126,7 @@ export function curtainScene() {
 
   /* ── the lake: the shore's glow, long streaks, everything mirrored and broken ── */
   const lake = new Layer();
-  lake.hline(0, W - 1, HY, 2);
+  for (let x = 0; x < W; x++) if ((x * 13) % 7 < 3 || Math.abs(x - MX) < 14) lake.set(x, HY, 2);   // the shore's glow, broken: no rule across the window
   const lr = rng(61);
   for (let y = HY + 1; y < H; y++) {
     const d = y - HY, dens = 0.9 * (1 - d / 150) ** 1.7 + 0.05;
@@ -169,8 +169,8 @@ export function curtainScene() {
   });
   frames(paths, 0.7, 0, paths.length, " fade");
 
-  /* ── the fisherman's boat, rocking, his line catching the moon ── */
-  const boat = new Layer(), B0 = 342, BX = 194;
+  /* ── the fisherman's boat, rocking, his line catching the moon, a lantern at the bow; in the left third, clear of the cartouche and the door ── */
+  const boat = new Layer(), B0 = 332, BX = 128;
   boat.hline(BX, BX + 28, B0, 3); boat.hline(BX + 1, BX + 27, B0 + 1, 3); boat.hline(BX + 3, BX + 25, B0 + 2, 3); boat.hline(BX + 6, BX + 21, B0 + 3, 3);
   boat.set(BX - 1, B0 - 1, 3); boat.set(BX - 2, B0 - 2, 3); boat.set(BX + 29, B0 - 1, 3);
   boat.rect(BX + 13, B0 - 7, 4, 7, 3); boat.rect(BX + 12, B0 - 3, 6, 3, 3); boat.disc(BX + 14.5, B0 - 9, 1.6, 3);
@@ -181,6 +181,7 @@ export function curtainScene() {
   for (let k = 0; k < 6; k++) { const y = B0 + 5 + k; if (k % 2) continue; boat.hline(BX + 3 + k + ((k / 2) % 2), BX + 25 - k, y, 3); }
   boat.hline(BX + 12, BX + 17, B0 + 12, 3);
   for (let x = BX - 8; x < BX + 38; x++) if ((x * 7) % 5 < 2) boat.set(x, B0 + 4, 2);
+  boat.set(BX + 2, B0 - 4, 6); boat.set(BX + 2, B0 - 3, 6); boat.set(BX + 2, B0 + 6, 6); boat.set(BX + 2, B0 + 8, 6);
   put("bob", boat);
   // rings where the line meets the water
   const rings = [3, 6].map((r) => { const l = new Layer(); for (let a = 0; a < 6.3; a += 0.25) l.set(BX + 43 + Math.cos(a) * r, B0 + 2 + Math.sin(a) * r * 0.35, r > 4 ? 2 : 4); return l; });
@@ -196,19 +197,21 @@ export function curtainScene() {
     if (leaf) { const dir = leaf > 0 ? 1 : -1; let px = null, py = null; for (let k = 0; k < Math.abs(leaf); k++) { const t = k / Math.abs(leaf), nx = x0 + dir * k * 0.8 + lean * 2, ny = H - 10 - h * 0.35 - Math.sin(t * Math.PI * 0.9) * h * 0.35 + t * t * 18; if (px !== null) front.line(px, py, nx, ny, 3); px = nx; py = ny; } }
   };
   [[8, 120, 0.25, 1, 0], [14, 96, -0.15, 0, 40], [19, 132, 0.5, 1, 0], [26, 78, 0.9, 0, 0], [5, 88, -0.3, 0, -26], [33, 104, 1.1, 1, 34], [40, 60, 1.6, 0, 0], [46, 70, 1.2, 0, 30], [12, 64, 0.6, 1, 0], [52, 44, 2, 0, 0], [24, 112, 0.2, 0, 50], [60, 36, 1.4, 0, 0]].forEach((a) => reed(...a));
-  // a heron, its back lit by the moon
+  // a heron, its back lit by the moon, in the shallows every window shows
   const heron = new Layer();
-  const hx = 104, hy = H - 22;
+  const hx = 92, hy = 364;
   heron.line(hx, hy, hx - 1, hy + 18, 3); heron.line(hx + 3, hy, hx + 4, hy + 18, 3);
   heron.poly([[hx - 6, hy - 2], [hx + 9, hy - 6], [hx + 12, hy - 2], [hx + 4, hy + 2], [hx - 4, hy + 1]], 3);
   heron.line(hx - 6, hy - 2, hx - 12, hy + 2, 3);
   [[10, -7], [11, -8], [11, -9], [10, -10], [9, -11], [9, -12], [10, -13], [11, -14], [12, -15], [13, -15], [14, -15]].forEach(([dx, dy]) => heron.set(hx + dx, hy + dy, 3));
   heron.rect(hx + 12, hy - 16, 3, 2, 3); heron.line(hx + 15, hy - 15, hx + 22, hy - 13, 3);
   rim(heron, 3, 4, MX, MY);
-  for (let x = 96; x < 116; x += 2) front.set(x, hy + 19, 2);
+  for (let x = hx - 8; x < hx + 12; x += 2) front.set(x, hy + 19, 2);
   for (let i = 0; i < 14; i++) { const x0 = 446 + R() * 34, h = 10 + R() * 24, lean = -(0.4 + R()); let px = x0, py = H - 1; for (let k = 0; k < h; k++) { const nx = x0 + lean * (k / h) ** 2 * h * 0.4, ny = H - 1 - k; front.line(px, py, nx, ny, 3); px = nx; py = ny; } }
   const edge = new Layer();
   front.each((x, y, c) => { if (c !== 3 || y > H - 8) return; const sx = x < MX ? 1 : -1; if (!front.get(x + sx, y) && !heron.get(x + sx, y)) edge.set(x + sx, y, front.get(x, y - 1) && front.get(x - sx, y) ? 4 : 2); });
+  // fireflies along the reeds and the right bank: a pixel of the window's colour, flashing, behind the front, which stays the last line
+  [[40, 318, 2.3], [62, 296, 3.7], [18, 344, 2.9], [416, 306, 3.3], [448, 318, 4.1]].forEach(([x, y, p]) => { const f = new Layer(); f.set(x, y, 6); put("twinkle", f, `;--sk-period:${sec(p)}`); });
   put("", [front, edge, heron]);
   return `${layers.join("\n")}\n`;
 }

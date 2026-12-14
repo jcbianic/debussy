@@ -7,7 +7,7 @@ import Appearance from "./Appearance.vue";
 const props = {
   palette: "strip", style: "strip", mode: "dark", language: "fr", collapsed: false,
   palettes: [{ id: "strip", label: "Strip" }], styles: [{ id: "strip", label: "Strip" }], modes: [{ id: "dark", label: "Sombre" }],
-  curtain: "animated", curtains: [{ id: "animated", label: "Animé" }, { id: "still", label: "Fixe" }, { id: "bare", label: "Sans décor" }],
+  curtain: "animated", populated: false, curtains: [{ id: "animated", label: "Animé" }, { id: "still", label: "Fixe" }, { id: "bare", label: "Sans décor" }],
   languages: [{ id: "fr", label: "Français" }, { id: "en", label: "English" }],
 };
 
@@ -43,10 +43,14 @@ test("the sentence on reduced motion appears only when the system asks for less 
   assert.match(reduced.find("[data-test=appearance-reduced]")!.textContent!, /moins de mouvement/);
 });
 
-test("under the waiting-screen choice, a button previews the curtain: it emits « preview »", async () => {
-  const { find, emitted } = await mount(Appearance, props);
-  const button = find("[data-test=appearance-curtain-preview]")!;
+test("under the waiting-screen choice, the button keeps its word, « Voir l'écran de chargement »; it toggles the hub: aria-pressed says whether it is open, a click emits « toggle »", async () => {
+  const closed = await mount(Appearance, { ...props, populated: false });
+  const button = closed.find("[data-test=appearance-curtain-preview]")!;
   assert.equal(button.textContent!.trim(), "Voir l'écran de chargement");
+  assert.equal(button.getAttribute("aria-pressed"), "false");
   (button as HTMLElement).click();
-  assert.equal(emitted.preview?.length, 1);
+  assert.equal(closed.emitted.toggle?.length, 1);
+  const open = await mount(Appearance, { ...props, populated: true });
+  assert.equal(open.find("[data-test=appearance-curtain-preview]")!.textContent!.trim(), "Voir l'écran de chargement");
+  assert.equal(open.find("[data-test=appearance-curtain-preview]")!.getAttribute("aria-pressed"), "true");
 });

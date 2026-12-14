@@ -49,7 +49,7 @@ export const CONSOLE_COMMANDS = {
   newCard: { label: tk("shell.commands.newCard"), icon: "i-lucide-plus", keys: ["c"] },
   "draft.publish": { label: tk("shell.commands.publishDraft"), icon: "i-lucide-git-pull-request", keys: [] },
   "evolution.ask": { label: tk("shell.commands.askEvolution"), icon: "i-lucide-sprout", keys: [] },
-  "curtain.preview": { label: tk("shell.commands.curtainPreview"), icon: "i-lucide-moon", keys: [] },
+  hub: { label: tk("shell.commands.hub"), icon: "i-lucide-moon", keys: ["g l"] },
   up: { label: tk("shell.commands.up"), icon: "i-lucide-corner-left-up", keys: ["u"] },
   sidebar: { label: tk("shell.commands.sidebar"), icon: "i-lucide-panel-left", keys: ["meta+b"] },
   rail: { label: tk("shell.commands.rail"), icon: "i-lucide-panel-right", keys: ["meta+shift+b"] },

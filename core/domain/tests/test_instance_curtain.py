@@ -50,7 +50,7 @@ def refused(scene):
 def test_the_lake_reads_as_a_scene_and_is_rewritten_as_it_is(scene):
     view = scene(LAKE.read_text())
     assert view.scene == LAKE.read_text()  # the same format in JS and in Python
-    assert view.layers == 19 and view.bytes == len(LAKE.read_bytes())
+    assert view.layers == 25 and view.bytes == len(LAKE.read_bytes())
 
 
 def test_a_blank_line_is_ignored_and_a_scene_is_rewritten_from_what_was_read(scene):
