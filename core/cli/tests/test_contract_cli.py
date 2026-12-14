@@ -34,6 +34,7 @@ CARD = [
     ("card split --id {card} --title S --brief b", 2, "SPLIT_COUNT"),
     ("card archive --id {card} --reason r", 0, "archived 1"),
     ("card pause --id {card} --reason r", 0, "paused 1"),
+    ("card follow --id {card} --on {card}", 2, "SELF_FOLLOW"),  # a card follows another: the one card of the world is not another
     ("card relieve --id {card} --reason r", 3, "WORKING"),
     ("card merge --id {card} --pull 99", 3, "PR"),  # a pull request no deposit of the card names
     ("card resume --id {card}", 0, "resumed 1"),
