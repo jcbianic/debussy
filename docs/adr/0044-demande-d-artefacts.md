@@ -66,3 +66,26 @@ hors `demandable` de l'étape visée, et `ask_steps` ne garde que les étapes qu
 `StepView.demandable`) : la console ne propose que ces types pour l'étape visée et ne porte aucune règle.
 
 **Amendement (2026-11-24, carte 143).** À la création, l'étape visée est implicite : la console ne vise que la première étape demandable après la naissance, sans sélecteur (D3 : les suivantes se demandent au verdict ou par une demande seule) ; le sélecteur d'étape reste au verdict et à la demande seule.
+
+## Amendement (2026-12-14, carte 536) : D1 bis, le souhait
+
+**D1 bis. Un souhait est une demande sans étape.** C'est la même ligne `demand`, avec `for = ""` : pas de nouveau genre de ligne, ni de
+nouveau verbe (`Cards.demand`, `Ask` gagne `anytime` et `note`), ni de nouvelle route. Le Directeur le pose depuis la CLI
+(`card demand --anytime --ask TYPE --note "…"`) ou la passerelle (`POST /cards/{id}/demand`). Il suit D2 (le Directeur seul) et D3
+(dit au handler, avec sa note).
+
+- **Sans étape, toujours facultatif.** `anytime` avec `to` ou un type obligatoire est refusé (`invalid`, `DEMAND`). `--for` est refusé avec
+  `--anytime` côté CLI.
+- **Tout type que le type de carte déclare, à tout état**, y compris en Atterrissage : `demandable` ne régit que ce qui **bloque** (D4,
+  amendement de la carte 17). Le souhait ne le lit pas, et le repli de la carte 17 (« tous les types ») reste supprimé : un souhait ne bloque rien.
+- **Cumulatif.** Pour chaque type, le dernier souhait qui le nomme compte (`Facts.wishes`, la place de la ligne) ; aucun souhait n'en remplace
+  un autre, et aucun ne remplace une demande par état. D1 (« la dernière demande d'une étape remplace la précédente ») ne vaut que pour les étapes.
+- **Aucun gate.** `fold` range le souhait dans `Facts.wishes`, jamais dans `Facts.demands`. `Demanded` ne lit que les demandes par état : aucun
+  gate ne voit un souhait, par construction. Le board décide de ce qui bloque, le Directeur de ce qu'il demande.
+- **Une note d'une ligne**, facultative (280 signes au plus), écrite dans le texte de la ligne (`Note : …`, réduite à une ligne) : le handler la
+  reçoit avec la demande. Elle vaut pour toute demande, avec ou sans étape ; elle n'est pas stockée à part.
+- **L'étagère et le parcours.** Un type facultatif que la ligne d'une demande nomme, avec ou sans étape, prend son étagère (`shelves(…, named)`),
+  donc sa place dans le parcours, sans attendre son premier dépôt. Un dépôt postérieur au souhait le marque déposé ; `pending` compte le souhait non
+  servi, et `spare` garde la pièce à répondre qu'il nomme.
+- **Hors de ce périmètre** : retirer un souhait (pas de verbe), rendre un souhait obligatoire (le cadenas reste dans la demande par étape),
+  redemander une version déposée.
