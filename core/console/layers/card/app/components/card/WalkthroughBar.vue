@@ -11,8 +11,8 @@ const done = computed(() => props.steps.filter((s) => s.validated).length);
 
 <template>
   <div class="card-walk__bar" data-test="walk-bar">
-    <button type="button" :disabled="at <= 0" :aria-label="t('card.walkthrough.previous')" data-test="walk-prev" @click="emit('go', at - 1)"><UIcon name="i-lucide-arrow-left" aria-hidden="true" /></button>
-    <button type="button" :disabled="at >= last" :aria-label="t('card.walkthrough.next')" data-test="walk-next" @click="emit('go', at + 1)"><UIcon name="i-lucide-arrow-right" aria-hidden="true" /></button>
+    <button type="button" class="card-walk__nav" :disabled="at <= 0" :aria-label="t('card.walkthrough.previous')" data-test="walk-prev" @click="emit('go', at - 1)"><UIcon name="i-lucide-arrow-left" aria-hidden="true" /></button>
+    <button type="button" class="card-walk__nav" :disabled="at >= last" :aria-label="t('card.walkthrough.next')" data-test="walk-next" @click="emit('go', at + 1)"><UIcon name="i-lucide-arrow-right" aria-hidden="true" /></button>
     <span class="num" data-test="walk-bar-rank">{{ t("card.walkthrough.bar", { at: at + 1, of: steps.length }) }}</span>
     <b class="card-walk__bar-title" data-test="walk-bar-title">{{ steps[at]?.title }}</b>
     <nav class="card-walk__bar-pills" :aria-label="t('card.walkthrough.stepsNav')">
