@@ -10,7 +10,7 @@
         <ol>
           <li><a href="#types"><span>1</span><span data-t="ar_t1">Type and form</span></a></li>
           <li><a href="#forms"><span>2</span><span data-t="ar_t2">The seven forms</span></a></li>
-          <li><a href="#keys"><span>3</span><span data-t="ar_t3">Keys that change your part</span></a></li>
+          <li><a href="#keys"><span>3</span><span data-t="ar_t3">Keys of a type</span></a></li>
           <li><a href="#uses"><span>4</span><span data-t="ar_t4">Files with a use of their own</span></a></li>
           <li><a href="#free"><span>5</span><span data-t="ar_t5">Free deposits</span></a></li>
           <li><a href="#example"><span>6</span><span data-t="ex_h">Example</span></a></li>
@@ -40,11 +40,16 @@
       </section>
 
       <section class="concept" id="keys" aria-labelledby="keys-h">
-        <h2 id="keys-h" data-t="ar_t3">Keys that change your part</h2>
+        <h2 id="keys-h" data-t="ar_t3">Keys of a type</h2>
         <ul class="facts">
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_optional"><code>optional = true</code>: a card may go without it, and no <code>when</code> may ask for it.</span></li>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_interactive"><code>interactive</code> is <code>never</code> by default. With <code>always</code>, your verdict waits until you answer. A questionnaire is <code>always</code> by default.</span></li>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_description"><code>description</code>: free text of 600 characters at most, which tells the agent what the artifact must hold.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_label"><code>label</code>: the name the console shows. It defaults to the <code>id</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_group"><code>group</code>: the category the console files it under, with the others of that group.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_axes"><code>axes</code> and <code>default</code>, for captures only: the axes a capture takes a value on, up to four, and the configuration the console opens on.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_recipe"><code>recipe</code>: a command the board names once under <code>[[recipes]]</code>. It produces the files of captures or a file, merges the pull request of a link, or serves a server.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_k_skill"><code>skill</code>: the skill that knows how to produce and deposit this type. A type that cites a recipe takes its skill, and declares none.</span></li>
         </ul>
       </section>
 
@@ -68,7 +73,7 @@
 
       <section class="concept" id="example" aria-labelledby="example-h">
         <h2 id="example-h" data-t="ex_h">Example</h2>
-        <p class="body" data-t="ar_e1">The board <code>debussy-product</code>, from the library <code>jcbianic/debussy-templates</code>, declares these types for its cards.</p>
+        <p class="body" data-t="ar_e1">The board <code>debussy-product</code>, from the library <code>jcbianic/debussy-templates</code>, declares these types for its <code>work</code> cards.</p>
         <div class="file">
           <div class="file__bar"><b translate="no">boards/debussy-product.toml</b><span data-t="ar_e_where">extract</span></div>
 <pre tabindex="0" translate="no"><span class="k">[[types.artifacts]]</span>
@@ -99,6 +104,11 @@ form = <span class="s">"captures"</span>
 id = <span class="s">"pr"</span>
 form = <span class="s">"link"</span></pre>
         </div>
+        <p class="body" data-t="ar_c0">Its other card types carry fewer of them:</p>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_c_quick"><code>quick</code>: <code>framing</code>, <code>questions</code>, <code>demo</code>, <code>pr</code>.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="ar_c_large"><code>large</code>: <code>framing</code>, <code>plan</code>, <code>architecture</code>, <code>questions</code>.</span></li>
+        </ul>
         <p class="note" data-t="ar_e2">These ids are this board’s, not Debussy’s. To read a type in full, run <code>debussy board show --id board-id --card-type work</code>, with your board’s id (<code>work</code> is this board’s card type).</p>
       </section>
 

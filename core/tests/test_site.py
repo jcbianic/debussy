@@ -897,3 +897,11 @@ def test_concepts_and_your_boards_file_lead_to_the_artifacts_page_in_both_langua
         span = re.search(rf'<span[^>]*data-t="{key}"[^>]*>(.*?)</span>', pages[path], re.S)
         assert span and link in span.group(1), f"{path}: EN"
         assert link in fr[key], f"{path}: FR"
+
+
+@pytest.mark.proves("528:C3")
+def test_the_artifacts_example_says_which_artifact_types_each_card_type_of_debussy_product_carries(tmp_path):
+    example = re.search(r'<section class="concept" id="example".*?</section>', built(tmp_path)[ARTIFACTS], re.S).group(0)
+    for card_type, kept in (("quick", ["framing", "questions", "demo", "pr"]), ("large", ["framing", "plan", "architecture", "questions"])):
+        item = re.search(rf"<li>.*?<code>{card_type}</code>.*?</li>", example, re.S)
+        assert item and re.findall(r"<code>(\w+)</code>", item.group(0))[1:] == kept
