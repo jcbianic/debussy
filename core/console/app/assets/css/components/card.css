@@ -782,6 +782,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-refusal > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .card-refusal .card-ibtn { width: 20px; height: 20px; }
 @media (prefers-reduced-motion: no-preference) {
-  .card-piece[data-busy] .card-ibtn svg, .card-tray .card-ibtn[data-busy] svg { animation: card-ask-breathe 0.9s ease-in-out infinite; }
+  .card-piece[data-busy] .card-ibtn svg, .card-tray .card-ibtn[data-busy] svg { animation: card-ask-breathe 0.9s ease-in-out 8; }
   @keyframes card-ask-breathe { 50% { opacity: 0.35; } }
 }

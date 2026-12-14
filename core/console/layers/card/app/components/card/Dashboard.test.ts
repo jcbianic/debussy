@@ -676,18 +676,13 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
 
-test("523:C5 « À toi » heads the rail; an entry opens its view and stays ticked until « Ranger »", async () => {
-  const forYou = [{ key: "piece:demo", kind: "piece", tab: "demo", label: "La démo", sub: "nouvelle", done: false }, { key: "handler", kind: "handler", tab: "echange", label: "Message", sub: "x", done: true }];
-  const { find, emitted } = await mount(Dashboard, props({ forYou }));
+test("523:C5 « À toi » (the page's slot) heads the rail; none given, no block", async () => {
+  const { find } = await mount(Dashboard, props(), { "for-you": () => h("i", { "data-test": "card-foryou" }) } as never);
   const column = find("[data-test=card-course]")!;
   assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the rail");
-  assert.equal(column.querySelectorAll("[data-test=card-foryou-item]").length, 2, "its list is visible, with no click");
-  (find("[data-test=card-foryou-item]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.tab, [["demo"]]);
-  (find("[data-test=card-foryou-tidy]") as HTMLButtonElement).click();
-  assert.equal(emitted.tidy?.length, 1);
   const none = await mount(Dashboard, props());
   assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
+  assert.equal(none.find(".card-course__head"), null);
 });
 
 const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
@@ -985,7 +980,7 @@ test("532 a click on a bar tab that « À toi » also lists measures the tab cli
   } finally { window.scrollBy = old; }
 });
 
-test("536 the rail's ask, require and dismiss go up to the page, and asking comes down to the rail", async () => {
+test("536 the rail's ask, require and dismiss go up to the page as one gesture, and asking comes down to the rail", async () => {
   const d = full({ demands: [{ type: "plan", type_label: "Le plan", state: "", state_label: "", required: false, deposited: false, missing: true, always: false, description: "" }], ask_steps: [{ state: "validation", label: "À valider", demandable: ["plan"] }] });
   const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
   const course = d.course.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "architecture", role: "free" }] } : g));
@@ -994,7 +989,7 @@ test("536 the rail's ask, require and dismiss go up to the page, and asking come
   (find("[data-test=card-require-plan]") as HTMLElement).click();
   (find("[data-test=card-tray] button") as HTMLElement).click();
   (find("[data-row='refusal:plan'] button") as HTMLElement).click();
-  assert.deepEqual([emitted.require, emitted.ask, emitted.dismiss], [[["plan", "validation"]], [["architecture"]], [[]]]);
+  assert.deepEqual(emitted.rail, [[{ require: "plan", step: "validation" }], [{ ask: "architecture" }], [{ dismiss: true }]]);
   assert.match(find("[data-row='refusal:plan']")!.textContent!, /Refusé/);
   assert.equal(find("[data-test=card-bar-offered]"), null, "the bar draws no tray");
 });

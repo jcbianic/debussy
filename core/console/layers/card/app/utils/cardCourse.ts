@@ -108,7 +108,6 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: s
     if (all.at(-1)?.key === key) all.at(-1)!.tabs.push(item); else all.push({ key, stage: label, tabs: [item] });
     return all;
   }, []);
-  const shelves = d.groups.flatMap((g) => g.types);
   const at = tabs.findIndex((x) => x.item.tab === tab);
   return { groups, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
 }
@@ -159,3 +158,6 @@ export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demand
   const tray = open ? pieces.flatMap((type) => { const a = shelved.has(type) ? undefined : d.type?.artifacts.find((x) => x.id === type); return a ? [{ tab: type, label: a.label, form: a.form }] : []; }) : [];
   return { lines, tray };
 }
+
+/** What the rail asks of the page (536): a wish for a type, the requirement of a type before a step, or the refusal let go. */
+export type CardRailGesture = { ask: string } | { require: string; step: string } | { dismiss: true };

@@ -10,6 +10,12 @@ const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
+/** What the rail asked: a wish, the requirement of a type before a step (the step's demand, the type moved to required), or its refusal let go. */
+function rail(g: CardRailGesture) {
+  if ("dismiss" in g) wished.value = "";
+  else if ("ask" in g) { wished.value = g.ask; demand(wishBody(g.ask)); }
+  else { wished.value = g.require; demand(requireBody(data.value?.demands ?? [], g.step, g.require)); }
+}
 const wished = ref("");   // the type a gesture of the rail was last asked for: the one whose icon breathes, and under which a refusal is written
 const { decideOpen, consequences, unfoldVerdict, metricsOpen, talking, talked, talk, pausing, relieving, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, deciding, decide, stale, dismissStale, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
 const { who, lines, more, older } = journal;
@@ -49,10 +55,11 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
     <p class="sr-only" aria-live="polite" data-test="card-live">{{ live }}</p>
     <CardDashboard
       v-model:decide-open="decideOpen" v-model:consequences="consequences" v-model:lecture="lecture" v-model:centre="centre" v-model:pair="pair" v-model:joined="joined" v-model:who="who" v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:box="box" v-model:view="view" v-model:dag-last="dagLast" v-model:box-drafts="boxDrafts" :dag-fresh="dagFresh" :detail="data" :timeline="timeline" :cost="cost" :recap="recap" :tab="tab" :now="now" :reading="reading" :shown="shown" :fresh="fresh" :lines="lines" :more="more"
-      :for-you="forYou" :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :asking="{ type: wished, busy: asking.busy.value, failure: asking.failure.value }" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value" :stale="stale"
+      :journal-digest="journal.digest.value" :journal-busy="journal.busy.value" :journal-failure="journal.failure.value" :asking="{ type: wished, busy: asking.busy.value, failure: asking.failure.value }" :deciding="deciding.busy.value" :decide-failure="deciding.failure.value" :stale="stale"
       :proposal="proposal" :prototyping="prototyping.busy.value" :prototype-failure="prototyping.failure.value" :answering="answering.busy.value" :answer-failure="answering.failure.value" :review="feedback.review.value" :feedback-who="reviewer" :replying="replying.busy.value" :reply-failure="replying.failure.value" :relations="relations" :instruments="instruments" :telling="telling.busy.value" :told="telling.failure.value" :links="links.states.value" :links-busy="links.busy.value"
-      @want="wantInstruments" @ask="(type) => { wished = type; demand(wishBody(type)); }" @require="(type, step) => { wished = type; demand(requireBody(data.demands, step, type)); }" @dismiss="wished = ''" @tab="setTab" @tidy="tidy" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @decide="decide" @close-stale="dismissStale" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
+      @want="wantInstruments" @rail="rail" @tab="setTab" @tell="tell" @session="(id) => navigateTo(sessionPath({ id }))" @decide="decide" @close-stale="dismissStale" @answer="answer" @reply="reply" @buffer="feedback.add" @evolve="evolution.open.value = true" @amend-feedback="feedback.amend" @discard-feedback="feedback.discard" @older="older" @links="links.refresh" @frame="frame" @version="showVersion" @send-prototype="sendPrototype" @drop-prototype="dropPrototype"
     >
+      <template v-if="forYou?.length" #for-you><CardForYou :items="forYou" :active="tab" @open="setTab" @tidy="tidy" /></template>
       <template #contract><CardContractRegion :card="id" /></template>
       <template #diff><CardDiffRegion :card="id" /></template>
       <template #diff-tally><CardDiffTallyRegion :card="id" /></template>
