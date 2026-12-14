@@ -120,6 +120,7 @@ from debussy.build import Debussy
 from debussy.card import AgentWork, CardView, RoutineRun
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 
 class Text(BaseModel):
@@ -154,7 +155,7 @@ class Relieve(BaseModel):
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/boards", tags=["boards"])
+    r = APIRouter(route_class=Route, prefix="/boards", tags=["boards"])
 
     @r.get("", response_model=BoardListing)
     def list_boards(who: Who, q: str = "", limit: int = Query(50, ge=0, le=200), offset: int = Query(0, ge=0)) -> BoardListing:
@@ -320,7 +321,7 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
 
 
 def library_router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/library/boards", tags=["library"])
+    r = APIRouter(route_class=Route, prefix="/library/boards", tags=["library"])
 
     @r.get("", response_model=list[BoardOffer])
     def offered_boards() -> list[BoardOffer]:

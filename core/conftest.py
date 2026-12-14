@@ -52,6 +52,7 @@ from debussy.session.claude import READER
 from debussy.session.harnesses import Harnesses
 from debussy.session.remote import Remote
 from debussy.worksite import Worksites
+from debussy_gateway.lanes import in_lane
 
 # The Director's password is hashed 32 times lighter in the tests (about 3 ms, not 100): a hash keeps its cost, which `opens` reads back.
 director.SCRYPT = (2**10, 8, 1)
@@ -204,26 +205,28 @@ class Played:
         self._ledger, self._world = ledger, world
 
     def issues(self, repository: str, state: str, assignee: str = "", milestone: str = "", fresh: bool = False) -> tuple[Issue, ...]:
-        return outside(self._ledger, "GitHub", self._world._issues)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub", self._world._issues, network=True)(repository, state, assignee, milestone, fresh)  # type: ignore[no-any-return]
 
     def pull(self, url: str, fresh: bool = False) -> Pull | None:
-        return outside(self._ledger, "GitHub's pull requests", self._world._pull)(url, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub's pull requests", self._world._pull, network=True)(url, fresh)  # type: ignore[no-any-return]
 
     def pulls(self, repository: str, labels: tuple[str, ...], assignee: str = "", fresh: bool = False) -> tuple[Pull, ...]:
-        return outside(self._ledger, "GitHub's pull request lists", self._world._pulls)(repository, labels, assignee, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub's pull request lists", self._world._pulls, network=True)(repository, labels, assignee, fresh)  # type: ignore[no-any-return]
 
     def merges(self, repository: str, fresh: bool = False) -> dict[int, str]:
-        return outside(self._ledger, "GitHub's merged pull requests", self._world._merges)(repository, fresh)  # type: ignore[no-any-return]
+        return outside(self._ledger, "GitHub's merged pull requests", self._world._merges, network=True)(repository, fresh)  # type: ignore[no-any-return]
 
 
-def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True) -> Any:
+def outside(ledger: Ledger, what: str, f: Any, *, noted: bool = True, network: bool = False) -> Any:
     """`f`, slow and outside the ledger (a process, a file, the network), watched: called with the ledger's lock held, a breach; called
     while `touching()` is open, noted there (`noted=False`: a read of the ledger itself, through another brick, which only the first
-    watch applies to)."""
+    watch applies to). `network`: the network played, which a read in the readers' lane never reaches (`unlaned`)."""
 
     def call(*args: Any, **kwargs: Any) -> Any:
         if held(ledger.lock):
             FAULTS.append(f"{what} called with the ledger's lock held")
+        if network:
+            unlaned(what)
         if noted and TOUCHED:
             TOUCHED[-1].append(what)
         return f(*args, **kwargs)
@@ -248,7 +251,20 @@ def _importing(frame: FrameType | None) -> bool:
     return False
 
 
+# A GET in the readers' lane (`debussy_gateway.lanes`) waits on the ledger alone: a process it started or a connection it made would hold
+# every other read of the gateway up while it waits. Such a GET is read beside the lane, its path in `lanes.OUTSIDE` with its why.
+UNLANED = {"subprocess.Popen", "os.posix_spawn", "os.system", "socket.connect"}
+
+
+def unlaned(what: str) -> None:
+    """A fault when `what` (a process, the network) is reached by a read in the readers' lane."""
+    if path := in_lane.get():
+        FAULTS.append(f"GET {path}, in the readers' lane, reached {what}: it belongs in debussy_gateway.lanes.OUTSIDE")
+
+
 def _audit(event: str, args: tuple[Any, ...]) -> None:
+    if event in UNLANED:
+        unlaned(f"{event} {args[1] if event == 'socket.connect' else args[0]}")
     if TOUCHED and event in AUDITED and not _importing(sys._getframe(1)):
         TOUCHED[-1].append(f"{event} {args[0]}" if args else event)
 
@@ -1008,7 +1024,7 @@ class World:
         return runtime.wire(
             self.ledger,
             s,
-            tags=outside(self.ledger, "Debussy's repository", self._tags),
+            tags=outside(self.ledger, "Debussy's repository", self._tags, network=True),
             clock=self.clock,
             running=self.running,
             alive=lambda pid: self.start_alive,

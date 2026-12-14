@@ -47,6 +47,7 @@ from debussy.session import (
     Verbatim,
 )
 from debussy_gateway.director import Who
+from debussy_gateway.lanes import Route
 
 
 class Say(BaseModel):
@@ -63,7 +64,7 @@ class Why(BaseModel):
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(prefix="/sessions", tags=["sessions"])
+    r = APIRouter(route_class=Route, prefix="/sessions", tags=["sessions"])
 
     @r.get("", response_model=Listing)
     def list_sessions(

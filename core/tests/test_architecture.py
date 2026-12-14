@@ -790,6 +790,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_hub_http.py": 151,
     "gateway/tests/test_instance_draft_gateway.py": 82,
     "gateway/tests/test_journal_gateway.py": 70,
+    "gateway/tests/test_lanes_gateway.py": 146,  # the readers' lane (ADR 0095 D4, amended): its turns, its lease, what goes beside, its guard
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,
     "gateway/tests/test_plan_gateway.py": 129,

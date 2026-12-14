@@ -22,10 +22,11 @@ from fastapi import APIRouter, Query
 
 from debussy.build import Debussy
 from debussy.journal import Digest, Page
+from debussy_gateway.lanes import Route
 
 
 def router(bricks: Callable[[], Debussy]) -> APIRouter:
-    r = APIRouter(tags=["journal"])
+    r = APIRouter(route_class=Route, tags=["journal"])
 
     @r.get("/journal", response_model=Page)
     def journal(
