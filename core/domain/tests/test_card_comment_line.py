@@ -339,3 +339,38 @@ def test_source_numbers_the_lines_as_a_comment_checks_them(card):
     assert card.cards.source("1", str(card.notes)).lines == j.source_lines(TEXT) == ["premier", "second", "", "troisième"]
     assert kind_of(lambda: card.cards.source("1", "999")) == (Kind.NOT_FOUND, "ARTIFACT")
     assert kind_of(lambda: card.cards.source("1", "x")) == (Kind.NOT_FOUND, "ARTIFACT")
+
+
+@pytest.mark.proves("524:C2")
+def test_524_a_line_comment_with_an_excerpt_is_written_and_told_with_its_words(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="  très   largement ", text="trop long"), DIRECTOR)
+    assert card.cards.get("1").journal[-1].text == "notes.md:4 sur « très largement » : trop long"
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    assert entry.data["excerpt"] == "  très   largement "
+    assert "ligne 4 (« troisième ») sur « très largement » : « trop long »" in out.text
+
+
+@pytest.mark.proves("524:C6")
+def test_524_a_deletion_is_told_as_the_words_and_its_text(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="très largement", text="Supprimer “très largement”."), DIRECTOR)
+    assert out.text.endswith("sur « très largement » : « Supprimer “très largement”. »")
+
+
+@pytest.mark.proves("524:C7")
+def test_524_a_comment_without_an_excerpt_keeps_its_text_and_message(card):
+    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="   ", text="trop long"), DIRECTOR)
+    assert card.cards.get("1").journal[-1].text == "notes.md:4 : trop long"
+    entry = [e for e in card.journal.of("card:1") if e.kind == "comment"][-1]
+    assert "excerpt" not in entry.data
+    assert " sur « " not in out.text
+
+
+@pytest.mark.proves("524:C3")
+def test_524_an_excerpt_is_refused_without_a_line_with_a_mark_or_too_long(card):
+    for bad in (
+        Comment(artifact=card.notes, excerpt="mots", text="x"),
+        Comment(artifact=card.notes, line=4, excerpt="mots", mark="adjust"),
+        Comment(artifact=card.notes, line=4, excerpt="m" * 2001, text="x"),
+    ):
+        assert kind_of(lambda bad=bad: card.cards.write("1", bad, DIRECTOR)) == (Kind.INVALID, "COMMENT_EXCERPT")
+    card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="m" * 2000, text="x"), DIRECTOR)
