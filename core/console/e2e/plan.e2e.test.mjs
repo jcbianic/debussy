@@ -36,6 +36,8 @@ before(async () => {
   tmp = mkdtempSync(join(tmpdir(), "debussy-e2e-plan-"));
   instance = join(tmp, "instance");
   mkdirSync(join(instance, "boards"), { recursive: true });
+  mkdirSync(join(instance, "plans"), { recursive: true });
+  writeFileSync(join(instance, "plans", "plan.toml"), 'recruits = ["satie"]\n');   // 539: a recruit of the team (an id the instance does not declare is listed by its id)
   writeFileSync(join(instance, "debussy.toml"), '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.3.0"\nproduct = "acme/demo"\n');
   writeFileSync(join(instance, "boards", `${BOARD}.toml`),
     '[board]\nname = "Le plan"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "draft"\nlabel = "Brouillon"\n[[states]]\nid = "done"\nlabel = "Fini"\nend = "success"\n[[types]]\nid = "carte"\nlabel = "Carte"\n');
@@ -351,4 +353,77 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
       else await p.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
     });
   }
+});
+
+// 539: the conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
+const railWidth = async (p) => (await p.locator("[data-test=page-rail]").boundingBox()).width;
+const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
+
+// The engine reads `plans/plan.toml` into the ledger on its next pass, like the board file: the team is there from then on.
+const teamRead = async () => { for (let i = 0; i < 100 && !(await (await gateway("/plan/recruits")).json()).length; i++) await new Promise((r) => setTimeout(r, 200)); };
+
+test("539:C1 at 1440 px a recruit open: the rail is 480 px and stays open beside the triage and the road, the sidebar folded", EACH, async () => {
+  await teamRead();
+  const before = errors.length;
+  for (const path of ["/plan?recrue=satie", "/plan?vue=route&recrue=satie"]) {
+    await at(1440, path, async (p) => {
+      await p.locator(".page[data-rail-wide]").waitFor();
+      await settled(p);
+      assert.equal(await railWidth(p), 480, path);
+      assert.equal(await folded(p), false, `${path}: the rail is open`);
+      assert.equal(await sidebarFolded(p), true, `${path}: the sidebar is folded`);
+    });
+  }
+  assert.deepEqual(errors.slice(before), []);
+});
+
+test("539:C2 without a recruit, or with one out of the team, the rail is 320 px and the sidebar as it was", EACH, async () => {
+  for (const path of ["/plan", "/plan?recrue=inconnu"]) {
+    await at(1800, path, async (p) => {
+      await p.locator("[data-test=page-rail]").waitFor();
+      await settled(p);
+      assert.equal(await railWidth(p), 320, path);
+      assert.equal(await sidebarFolded(p), false, path);
+    });
+  }
+});
+
+test("539:C3 closing the conversation gives the rail and the sidebar back, and writes no preference; 539:C4 the board's rail stays 320 px", EACH, async () => {
+  await at(1440, "/plan?recrue=satie", async (p) => {
+    await p.locator("section.plan-talk").waitFor();
+    await settled(p);
+    const was = JSON.stringify((await p.context().cookies()).filter((c) => c.name.startsWith("debussy-")).map((c) => [c.name, c.value]).sort());
+    await p.locator("[data-test=talk-head-close]").click();
+    await p.waitForFunction(() => !document.querySelector("section.plan-talk"));
+    await settled(p);
+    assert.equal(await railWidth(p), 320);
+    assert.equal(await sidebarFolded(p), false);
+    await p.goto(`${BASE}/boards/${BOARD}`);
+    await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+    await settled(p);
+    assert.equal(await railWidth(p), 320, "the board's rail");
+    assert.equal(await sidebarFolded(p), false);
+    const now = JSON.stringify((await p.context().cookies()).filter((c) => c.name.startsWith("debussy-")).map((c) => [c.name, c.value]).sort());
+    assert.equal(now, was, "no preference was written");
+  });
+});
+
+test("539:C5 at 1200 px the rail is a gutter, and the Conversation icon opens a 480 px popover held in the window", EACH, async () => {
+  await at(1200, "/plan?recrue=satie", async (p) => {
+    await p.locator("[data-test=aside-fold][aria-expanded=false]").waitFor();
+    await p.locator("[data-test=rail-gutter] button").last().click();
+    await p.locator("[data-test=rail-peek]:popover-open").waitFor();
+    const box = await p.locator("[data-test=rail-peek]").boundingBox();
+    assert.equal(box.width, 480);
+    assert.ok(box.x >= 0 && box.x + box.width <= 1200, JSON.stringify(box));
+  });
+});
+
+test("539:C6 at 1000 px the panel opened on a recruit is min(480px, 90vw)", EACH, async () => {
+  await at(1000, "/plan?recrue=satie", async (p) => {
+    await p.locator("[data-test=aside-open]").click();
+    await p.locator("section.plan-talk").waitFor();
+    await settled(p);
+    assert.equal(await railWidth(p), 480);
+  });
 });

@@ -384,3 +384,98 @@ test("459 a page that passes no focus never carries data-focus, even folded for 
   assert.ok(find(".page[data-folded]"));
   assert.equal(find(".page")!.hasAttribute("data-focus"), false);
 });
+
+// 539: `railWide`, the page's rail is for reading long: 480 px, the sidebar folded for it while it is a column. The shell knows the widths, the page only says why.
+const sidebarFolded_ = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
+
+test("539:C1 rail-wide marks the root from the first render; without it, never", async () => {
+  nuxt.states.clear();
+  const wide = await mount(Page, { railWide: true }, railSlots);
+  assert.equal(wide.find(".page")!.hasAttribute("data-rail-wide"), true);
+  wide.unmount();
+  const plain = await mount(Page, {}, railSlots);
+  assert.equal(plain.find(".page")!.hasAttribute("data-rail-wide"), false);
+  plain.unmount();
+  const none = await mount(Page, { railWide: true }, slots);
+  assert.equal(none.find(".page")!.hasAttribute("data-rail-wide"), false, "no rail, nothing to widen");
+});
+
+test("539:C1 rail-wide folds the sidebar once mounted, and gives it back when it turns false or the page leaves", async () => {
+  nuxt.states.clear();
+  const { set, unmount } = await mount(Page, {}, railSlots);
+  assert.equal(sidebarFolded_(), false);
+  await set({ railWide: true });
+  await settle();
+  assert.equal(sidebarFolded_(), true);
+  await set({ railWide: false });
+  await settle();
+  assert.equal(sidebarFolded_(), false, "given back when the conversation closes");
+  await set({ railWide: true });
+  await settle();
+  assert.equal(sidebarFolded_(), true);
+  unmount();
+  await settle();
+  assert.equal(sidebarFolded_(), false, "given back when the page leaves");
+});
+
+test("539:C1 a page that mounts with rail-wide folds the sidebar after its mount, not in its setup", async () => {
+  nuxt.states.clear();
+  const { unmount } = await mount(Page, { railWide: true }, railSlots);
+  await settle();
+  assert.equal(sidebarFolded_(), true);
+  unmount();
+  await settle();
+});
+
+test("539:C1 under 1100 px rail-wide folds no sidebar", async () => {
+  nuxt.states.clear();
+  nuxt.states.set("aside-narrow", { value: true } as never);
+  const { unmount } = await mount(Page, { railWide: true }, railSlots);
+  await settle();
+  assert.equal(sidebarFolded_(), false);
+  unmount();
+  await settle();
+  nuxt.states.clear();
+});
+
+test("539:C3 the Director's unfold holds while rail-wide keeps its value; off then on within a tick keeps the fold", async () => {
+  nuxt.states.clear();
+  const { set, unmount } = await mount(Page, { railWide: true }, railSlots);
+  await settle();
+  const state = () => nuxt.states.get("sidebar-squeezed")!;
+  assert.equal(state().value, true);
+  state().value = false;   // the Director unfolds the sidebar
+  await settle();
+  assert.equal(state().value, false);
+  await set({ railWide: true });
+  await settle();
+  assert.equal(state().value, false, "rail-wide keeps its value: the unfold stands");
+  await set({ railWide: false });
+  await set({ railWide: true });
+  await settle();
+  assert.equal(nuxt.states.has("aside-folded") ? nuxt.states.get("aside-folded")!.value : false, false, "nothing remembered");
+  unmount();
+  await settle();
+});
+
+test("539 a change of rail-wide fits again with no resize", async () => {
+  roomy(1132);   // 1132 less 56: the 320 px rail leaves 732, the 480 px one 572
+  nuxt.states.clear();
+  const { set } = await mount(Page, { needs: 720 }, railSlots);
+  assert.equal(railFolded(), false, "320 px: room enough");
+  await set({ railWide: true });
+  assert.equal(railFolded(), true, "480 px: the rail folds for room, though nothing was resized");
+  await set({ railWide: false });
+  assert.equal(railFolded(), false);
+});
+
+test("539:C4 css: the rail's width is one variable, 320 px, 480 px with data-rail-wide only; the column, the popover and the panel read it", () => {
+  const css = sheet("page.css");
+  assert.match(rule(css, ".page[data-rail]"), /--sk-rail:\s*320px/);
+  assert.match(rule(css, ".page[data-rail-wide]"), /--sk-rail:\s*480px/);
+  assert.match(rule(css, ".page[data-rail]"), /grid-template-columns:\s*minmax\(0, 1fr\) var\(--sk-rail\)/);
+  assert.match(css, /\.page__peek \{[^}]*width:\s*min\(var\(--sk-rail\), 100vw - 24px\)/, "the popover is held in the window");
+  assert.match(css, /\.page\[data-rail-wide\] \.page__rail \{[^}]*width:\s*min\(var\(--sk-rail\), 90vw\)/, "the panel under 1100 px");
+  assert.match(css, /\.page__rail \{[^}]*width:\s*min\(360px, 90vw\)/, "without the attribute the panel stays as it was");
+  assert.equal((css.match(/480px/g) ?? []).length, 1, "the target lives in one place of the CSS");
+});

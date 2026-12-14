@@ -69,7 +69,8 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 
 /* A page that has a rail: it moves up, and its rail goes right with the title; folded, it becomes a gutter that keeps only its button
    and an icon per section (AppPageRail), and gives its width back to the content; under 1100 px, a panel that slides in from the right. */
-.page[data-rail] { --sk-bleed-r: 0px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0; align-items: start; padding-top: 16px; padding-bottom: var(--sk-fab-clear); }
+.page[data-rail] { --sk-rail: 320px; --sk-bleed-r: 0px; display: grid; grid-template-columns: minmax(0, 1fr) var(--sk-rail); gap: 0; align-items: start; padding-top: 16px; padding-bottom: var(--sk-fab-clear); }
+.page[data-rail-wide] { --sk-rail: 480px; }   /* AppPage `railWide`: a rail for reading long (a conversation); the one place of the number besides utils/rail.ts */
 .page__main { min-width: 0; }
 .page[data-rail] .page__main { padding-right: 24px; }   /* the gap the rail's column used to have: the rule is the rail's own, from the bar to the foot */
 .page__rail { position: sticky; top: var(--sk-bar-h); min-height: calc(100dvh - var(--sk-bar-h)); max-height: calc(100dvh - var(--sk-bar-h)); overflow-y: auto; padding: 0 14px var(--sk-fab-clear); border-left: var(--sk-stroke) solid var(--sk-line); background: var(--sk-ground); }
@@ -92,7 +93,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page__tally { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-warn); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-tint-on); font: 600 10px/16px var(--sk-font-mono); text-align: center; }
 }
 /* The popover: one section alone, opened from the gutter (AppPageRail; in the top layer, so out of the rail's overflow and the sticky header; its place is set by script). */
-.page__peek { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: 320px; padding: 0 14px 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); color: var(--sk-ink); box-shadow: var(--sk-elevation), 0 18px 44px -16px var(--sk-cast); }
+.page__peek { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: min(var(--sk-rail), 100vw - 24px); padding: 0 14px 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); color: var(--sk-ink); box-shadow: var(--sk-elevation), 0 18px 44px -16px var(--sk-cast); }
 .page__peek:popover-open { opacity: 1; translate: 0; transition: opacity .14s cubic-bezier(.2, .8, .2, 1), translate .14s cubic-bezier(.2, .8, .2, 1), overlay .14s allow-discrete, display .14s allow-discrete; }
 @starting-style { .page__peek:popover-open { opacity: 0; translate: 6px 0; } }
 @media (prefers-reduced-motion: reduce) { .page__peek:popover-open { transition: opacity .14s; } @starting-style { .page__peek:popover-open { translate: 0; } } }
@@ -105,6 +106,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 @media (max-width: 1100px) {
   .page[data-rail] { grid-template-columns: minmax(0, 1fr); }
   .page__rail { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(360px, 90vw); max-height: none; border-width: 0 0 0 var(--sk-stroke); border-radius: 0; transform: translateX(102%); visibility: hidden; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s .22s; box-shadow: -12px 0 40px -12px var(--sk-drawer-shadow); }
+  .page[data-rail-wide] .page__rail { width: min(var(--sk-rail), 90vw); }
   .page__rail[data-drawer] { transform: none; visibility: visible; transition: transform .22s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
 }
 

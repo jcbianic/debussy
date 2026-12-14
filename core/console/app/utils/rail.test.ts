@@ -7,3 +7,10 @@ test("a page folds its rail for room when its content would have less than it ne
   assert.equal(railSqueezed(1372, 56, 922), false);   // the sidebar folded: 972 px, room enough
   assert.equal(railSqueezed(800, 56, 0), false);      // a page that needs nothing never folds its rail by itself
 });
+
+test("539:C1 the fold for room counts the wide rail's column", () => {
+  assert.equal(railSqueezed(1136, 56, 720, true), true);     // 1440 px, the sidebar open: 576 px beside the 480 px rail
+  assert.equal(railSqueezed(1372, 56, 720, true), false);    // the sidebar folded: 812 px
+  assert.equal(railSqueezed(1372, 56, 760, true), false);    // a road of 5 columns
+  assert.equal(railSqueezed(1136, 56, 720), false);          // the 320 px rail: 736 px, as before
+});

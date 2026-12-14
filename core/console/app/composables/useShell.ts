@@ -21,14 +21,22 @@ export function sidebarToggle(sidebar: { collapsed: { value: boolean }; squeezed
 }
 
 let wides = 0;
-/** For AppPage's `wide`: the page folds the sidebar for its room while it is mounted. From one page to the next the next one claims before the
- *  previous one leaves (the release waits a tick): the fold is then neither lifted nor made again, so the Director's unfold stands while he stays. */
-export function useSidebarClaim() {
+/** For AppPage's `wide` and `railWide`: the page folds the sidebar for its room while it is mounted and `on` holds (always, by default). From one page to the next the next one claims before the
+ *  previous one leaves (the release waits a tick): the fold is then neither lifted nor made again, so the Director's unfold stands while he stays. The same goes within one page: `on`
+ *  false then true again within a tick keeps the fold, and `on` keeping its value never writes it again. */
+export function useSidebarClaim(on: () => boolean = () => true) {
   const squeezed = useState("sidebar-squeezed", () => false), owner = useState("sidebar-owner", () => 0);
   const me = ++wides;
-  if (owner.value === 0) squeezed.value = true;
-  owner.value = me;
-  onBeforeUnmount(() => { nextTick(() => { if (owner.value === me) { owner.value = 0; squeezed.value = false; } }); });
+  let held = false;
+  const release = () => { held = false; nextTick(() => { if (!held && owner.value === me) { owner.value = 0; squeezed.value = false; } }); };
+  watch(on, (now) => {
+    if (now === held) return;
+    if (!now) return release();
+    held = true;
+    if (owner.value === 0) squeezed.value = true;
+    owner.value = me;
+  }, { immediate: true });
+  onBeforeUnmount(() => { if (held) release(); });
 }
 
 export const useNav = () => ({ open: useState("nav-open", () => false), narrow: useState("nav-narrow", () => false) });
