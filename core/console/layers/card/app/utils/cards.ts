@@ -57,9 +57,9 @@ export function cardDemandMark(demands: readonly CardDemand[], type: string, { t
   return d ? [t("card.demand.asked"), ...demandHow(d, t)].join(" · ") : "";
 }
 const demandHow = (d: CardDemand, t: Tongue["t"]) => [d.required ? t("card.demand.required") : t("card.demand.optional"), d.deposited ? t("card.demand.deposited") : t("card.demand.missing")];
-/** A demand in a line: the type, how, whether deposited, the step, and that the board asks for it anyway. */
+/** A demand in a line: the type, how, whether deposited, the step (a wish has none), and that the board asks for it anyway. */
 export const cardDemandText = (d: CardDemand, { t }: Tongue) =>
-  [d.type_label, ...demandHow(d, t), t("card.demand.forState", { state: d.state_label }), ...(d.always ? [t("card.demand.always")] : [])].join(" · ");
+  [d.type_label, ...demandHow(d, t), ...(d.state_label ? [t("card.demand.forState", { state: d.state_label })] : []), ...(d.always ? [t("card.demand.always")] : [])].join(" · ");
 /** The list of every card, whatever its board: a tab of the Observabilité page. */
 export const CARDS_LIST = "/observability/cards";
 
