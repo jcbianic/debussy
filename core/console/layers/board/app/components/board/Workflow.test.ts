@@ -300,3 +300,21 @@ test("529:C7 the legend says what it takes to leave, and a verdict says which st
   assert.match(find("[data-test=board-flow-verdict-go] title")!.textContent!, /Verdict de cadrage : vous le rendez ici, il ouvre Plan/);
   assert.match(find("[data-test=board-flow-verdict-plan] title")!.textContent!, /Même verdict qu'en En attente du Go/);
 });
+
+test("529:C6 the panel of a state says what it takes to go to the next, and the Director stands where he gives his verdict", async () => {
+  const { find, findAll } = await mount(WorkflowFacts, { flow: DEBUSSY_FLOW, selected: "go", type: "work", director });
+  assert.match(find("[data-test=board-gate]")!.textContent!, /Le cadrage/);
+  const exit = find("[data-test=board-gate-exit][data-opens=plan]")!;
+  assert.match(exit.textContent!, /Pour aller en Plan/);
+  assert.match(exit.textContent!, /par vous/);
+  assert.match(exit.textContent!, /« Verdict de cadrage » verte \(Go\)/);
+  assert.match(find("[data-test=board-flow-who]")!.textContent!, /Verdict de cadrage/);
+  assert.equal(findAll("[data-test=board-gate-exit]").length, 1);
+});
+
+test("the name of a box says what it takes to leave it", async () => {
+  const { find } = await mount(Workflow, debussy());
+  const label = find("[data-test=board-flow-state-go]")!.getAttribute("aria-label")!;
+  assert.match(label, /Pour en sortir vers Plan : /);
+  assert.match(label, /Verdict de cadrage/);
+});

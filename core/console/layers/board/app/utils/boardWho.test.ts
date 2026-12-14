@@ -133,3 +133,10 @@ test("529:H4 a verdict asked again names the state that carries the first one; t
   assert.deepEqual([...flowLit(DEBUSSY_FLOW, "dir", "work")!].sort(), ["go", "plan", "validation"]);
   assert.deepEqual([...flowLit(DEBUSSY_FLOW, "dir", "quick")!].sort(), ["go", "validation"]);
 });
+
+test("529:C6 the Director stands on the state where he gives his verdict, not on the one it opens", () => {
+  const dir = (id: string, type: string) => flowPresence(DEBUSSY_FLOW, DEBUSSY_FLOW.states.find((s) => s.id === id)!, type).find((p) => p.agent === "dir");
+  assert.deepEqual(dir("go", "work")!.verdicts.map((v) => [v.label, v.same]), [["Verdict de cadrage", ""]]);
+  assert.deepEqual(dir("plan", "work")!.verdicts.map((v) => v.same), ["En attente du Go"]);
+  assert.equal(dir("implement", "work"), undefined);
+});
