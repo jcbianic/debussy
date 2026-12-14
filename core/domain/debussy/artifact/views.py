@@ -153,6 +153,7 @@ class AnchorView(View):
     side: str
     line: int
     end: int
+    legend: str = ""
 
 
 class StepContextView(View):
@@ -285,7 +286,7 @@ class ArtifactView(View):
                     print=t.print,
                     why=t.why,
                     attention=t.attention,
-                    anchors=[AnchorView(path=x.path, side=x.side, line=x.line, end=x.end) for x in t.anchors],
+                    anchors=[AnchorView(path=x.path, side=x.side, line=x.line, end=x.end, legend=x.legend) for x in t.anchors],
                     contexts=[StepContextView(lang=c.lang, path=c.path, line=c.line, end=c.end, body=c.body) for c in t.contexts],
                 )
                 for t in d.steps

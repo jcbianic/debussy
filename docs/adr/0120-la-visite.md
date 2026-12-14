@@ -41,6 +41,15 @@ champs.
 > Une étape de clôture (« Points ouverts ») n'a pas d'épilogue : son texte va dans le préambule ou dans le pourquoi de la dernière étape. Un
 > dépôt d'avant se relit depuis son `content`, sans nouveau contrôle.
 
+> *Amendement de la carte 527 (2026-12-14) : la légende d'une ancre.* Une ancre peut porter, sur sa ligne d'ouverture, une légende d'une ligne :
+> ```` ```diff chemin:début[-fin] [old] : légende ````. Le séparateur est ` : ` (avec ses espaces), comme dans `chemin:10-14 : commentaire`
+> au journal (ADR 0053 D2). Un `old` placé avant le séparateur reste le côté. Artefact garde la légende dans `content` (`legend`, omise quand
+> elle est vide) et la rend dans la vue (`AnchorView.legend`). Elle est facultative dans le cœur : l'exiger relève de l'instance (D6). Elle
+> n'ajoute ni refus ni borne, puisque celle du fichier (64 Ko) suffit ; un ` :` sans texte reste une ancre mal écrite. Le corps reste vide :
+> la légende dit, elle ne recopie pas. Une visite déposée avant cet amendement n'avait rien après l'adresse (c'était refusé) : elle se relit
+> à l'identique, sans légende. L'unité reste l'ancre : la console groupe les ancres par chemin et montre sous chaque fichier les légendes
+> de ses ancres.
+
 **D3. Une ancre désigne, elle ne copie pas** (ADR 0053 D2/D4). Elle porte chemin, côté et lignes ; son empreinte (le texte des lignes au
 dépôt) est gardée dans `content`, jamais montrée. Une version par commit, sans rien ajouter.
 

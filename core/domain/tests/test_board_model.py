@@ -2201,6 +2201,7 @@ def test_a_type_that_carries_a_walkthrough_tells_its_grammar_and_one_that_does_n
     told = prompts.card_type(with_it.cards.types[0])
     assert "`visite`" in told and "(une visite)" in told
     assert prompts.WALKTHROUGH in told and f"{STEPS_MAX} étapes" in told
+    assert "légende" in prompts.WALKTHROUGH
     assert prompts.WALKTHROUGH not in prompts.card_type(grammar.parse(minimal(FRAMING)).cards.types[0])
 
 

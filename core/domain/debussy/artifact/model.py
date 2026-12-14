@@ -172,13 +172,15 @@ class Finding:
 @dataclass(frozen=True)
 class Anchor:
     """What a step of a walkthrough designates in the diff, without copying it: a file (`path`), a `side` (`new` or `old`) and the lines
-    `line` to `end`. `text` is its print, the text of those lines when the deposit was made (empty until its owner reads the diff)."""
+    `line` to `end`. `text` is its print, the text of those lines when the deposit was made (empty until its owner reads the diff). `legend` is the one line its author says of it
+    (optional, ADR 0120 amended by card 527; omitted from `_step` when empty)."""
 
     path: str
     side: str
     line: int
     end: int
     text: str = ""
+    legend: str = ""
 
 
 @dataclass(frozen=True)
@@ -465,7 +467,10 @@ def _step(t: Step) -> dict[str, Any]:
         "line": t.line,
         "why": t.why,
         "attention": t.attention,
-        "anchors": [{"path": a.path, "side": a.side, "line": a.line, "end": a.end, "text": a.text} for a in t.anchors],
+        "anchors": [
+            {"path": a.path, "side": a.side, "line": a.line, "end": a.end, "text": a.text, **({"legend": a.legend} if a.legend else {})}
+            for a in t.anchors
+        ],
         "contexts": [{"lang": c.lang, "path": c.path, "line": c.line, "end": c.end, "body": c.body} for c in t.contexts],
     }
 
@@ -507,7 +512,7 @@ def held(type: str, file: str, url: str, token: str, interactive: bool, text: st
                 t["line"],
                 t["why"],
                 t["attention"],
-                tuple(Anchor(a["path"], a["side"], a["line"], a["end"], a["text"]) for a in t["anchors"]),
+                tuple(Anchor(a["path"], a["side"], a["line"], a["end"], a["text"], a.get("legend", "")) for a in t["anchors"]),
                 tuple(Context(c["lang"], c["path"], c["line"], c["end"], c["body"]) for c in t["contexts"]),
             )
             for t in x.get("steps", ())
@@ -573,7 +578,7 @@ STEPS_MAX = 40
 _STEP = re.compile(r"##[ \t]+(.*\S)\s*")
 _OPEN = re.compile(r"(```+|~~~+)(.*)")
 _RANGE = r"(\S+):(\d+)(?:-(\d+))?"
-_ANCHOR = re.compile(rf"diff {_RANGE}( old)?")
+_ANCHOR = re.compile(rf"diff {_RANGE}( old)?(?: : (\S.*))?")
 _CONTEXT = re.compile(rf"(\S+) {_RANGE}")
 _ATTENTION = re.compile(r">[ \t]*\[!WARNING\][ \t]*(.*)")
 
@@ -585,7 +590,7 @@ def _refused(line: int, why: str) -> DomainError:
 def walkthrough(text: str) -> tuple[str, tuple[Step, ...]]:
     """The preamble and the steps of a walkthrough. Each step opens on a level-2 heading outside a fenced block; what comes before the
     first is the preamble (trimmed; a first level-1 heading, the title of the file, is not part of it; a fenced block stays whole). A step holds its **why** (the markdown that is none of the following, required), its **anchors** (one at least; a fenced block
-    `diff <path>:<from>[-<to>] [old]` with no body: it designates lines of the diff, never copies them; side `new` unless `old`), its
+    `diff <path>:<from>[-<to>] [old] [: <legend>]` with no body: it designates lines of the diff, never copies them; side `new` unless `old`), its
     **contexts** (a fenced block `<lang> <path>:<from>[-<to>]` with a body; one with no `path:lines` stays code in the why) and at most
     one **point of attention** (a quote that opens with `> [!WARNING]`). Refused `WALKTHROUGH`, with its line, on the first fault."""
     if len(text.encode()) > WALKTHROUGH_MAX:
@@ -612,13 +617,15 @@ def walkthrough(text: str) -> tuple[str, tuple[Step, ...]]:
             if info.startswith("diff "):
                 a = _ANCHOR.fullmatch(info)
                 if not a:
-                    raise _refused(n, f"une ancre s'écrit `diff chemin:début-fin` (ou `old` après), pas `{info}`")
+                    raise _refused(
+                        n, f"une ancre s'écrit `diff chemin:début-fin` (`old` après, puis `: légende` si on en veut une), pas `{info}`"
+                    )
                 if any(b.strip() for b in body):
                     raise _refused(n, "une ancre n'a pas de corps : elle désigne la diff, elle ne la recopie pas")
                 path, a_from, a_to = a.group(1), int(a.group(2)), int(a.group(3) or a.group(2))
                 if a_from < 1 or a_to < a_from:
                     raise _refused(n, f"les lignes d'une ancre vont de 1 à la fin, dans l'ordre : {a_from}-{a_to}")
-                step["anchors"].append(Anchor(path, "old" if a.group(4) else "new", a_from, a_to))
+                step["anchors"].append(Anchor(path, "old" if a.group(4) else "new", a_from, a_to, legend=a.group(5) or ""))
             elif (c := _CONTEXT.fullmatch(info)) and c.group(1) != "diff":
                 c_from, c_to = int(c.group(3)), int(c.group(4) or c.group(3))
                 if c_from < 1 or c_to < c_from:
