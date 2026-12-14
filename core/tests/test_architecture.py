@@ -819,6 +819,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_cli_root.py": 129,
     "cli/tests/test_contract_cli.py": 260,  # card 531 (T1): + the contract case of `card follow` (every verb has one)
     "cli/tests/test_director_cli.py": 125,
+    "cli/tests/test_help_cli.py": 50,  # card 541 (T0): the strict parse of a help template, and why not the resilient one
     "cli/tests/test_host_cli.py": 67,
     "cli/tests/test_instance_agents_cli.py": 207,
     "cli/tests/test_instance_align_cli.py": 151,

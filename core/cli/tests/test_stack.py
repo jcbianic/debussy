@@ -959,7 +959,7 @@ def test_the_console_sources_are_the_wheels_force_include_and_exist_in_the_check
 
     cli = Path(stack.__file__).parents[1]
     forced = tomllib.loads((cli / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-    shipped = {dest.removeprefix("debussy_cli/console/") for dest in forced.values()}
+    shipped = {dest.removeprefix("debussy_cli/console/") for dest in forced.values() if dest.startswith("debussy_cli/console/")}
     assert shipped == set(stack.SOURCES) | set(stack.LINT_TOOLS)
     assert all((cli.parent / "console" / name).exists() for name in shipped)
     for tool in stack.LINT_TOOLS:  # they stand alone: node's own modules, the Vue compiler, and each other
