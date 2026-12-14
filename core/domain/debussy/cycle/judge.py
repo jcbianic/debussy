@@ -743,12 +743,18 @@ class Cycle:
             raise refused("NO_ARTIFACT", f"la décision « {x.label} » se prend sur {labels} : pas encore déposé")
         return x, o
 
-    def demand(self, f: Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    def demand(
+        self, f: Facts, to: str, required: Sequence[str], optional: Sequence[str], anytime: bool = False
+    ) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
         """What a demand for the card's next step may be, or the refusal says why: the state it aims at (`to`; "" the next state of the
         card type's path), which lies ahead of the card on that path, and the types of artifact it asks (each once), at least one, each
         declared by the card's type and asked required or optional, not both; each one of the state's `demandable` (ADR 0044, D4: a state with
-        none is asked nothing, and declaring some makes it apply demands). Returns the state and the required and optional types."""
+        none is asked nothing, and declaring some makes it apply demands). Returns the state and the required and optional types.
+        `anytime` is a wish (ADR 0044, D1 bis): no step and never required, so it takes any type the card's type declares, wherever the
+        card is, and returns no step; it holds no gate."""
         t = self.type_of(f)
+        if anytime and (to or required):
+            raise invalid("DEMAND", "un souhait est sans étape et facultatif")
         asked = (*dict.fromkeys(required), *dict.fromkeys(optional))
         if not asked:
             raise invalid("DEMAND", "une demande nomme au moins un type d'artefact")
@@ -758,6 +764,8 @@ class Cycle:
             if t.artifact(a) is None:
                 known = ", ".join(y.id for y in t.artifacts) or "aucun"
                 raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {a!r} : {known}")
+        if anytime:
+            return "", (), tuple(dict.fromkeys(optional))
         if to and self.state(to) is None:
             raise invalid("STATE", f"le board « {self.name} » n'a pas d'état {to!r} : {', '.join(x.id for x in self.states)}")
         path = [s.id for s in self.states if self.on_path(t, s.id)]
@@ -782,7 +790,7 @@ class Cycle:
         return () if here is None else tuple(s for s in path[here + 1 :] if s.demandable)
 
     def demands(self, f: Facts) -> list[Wanted]:
-        """The artifact types demanded for the card, state by state in the board's order, each required or not, deposited after the
+        """The artifact types demanded for the card, state by state in the board's order, then its wishes (no state), each required or not, deposited after the
         demand or not, and whether the board asks for it anyway (a condition of the state names it)."""
         t = self.type_of(f)
         found: list[Wanted] = []
@@ -792,6 +800,7 @@ class Cycle:
             always = {c.type for c in s.when if isinstance(c, Deposited)}
             for required, types in ((True, ask.required), (False, ask.optional)):
                 found += [Wanted(s.id, a, required, f.deposits.get(a, 0) > ask.place, a in always) for a in types if t.artifact(a)]
+        found += [Wanted("", a, False, f.deposits.get(a, 0) > place, False) for a, place in f.wishes.items() if t.artifact(a)]
         return found
 
     def writable(self, f: Facts, author: str) -> tuple[JournalKind, ...]:

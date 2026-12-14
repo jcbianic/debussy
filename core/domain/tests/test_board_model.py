@@ -1391,6 +1391,45 @@ def test_a_demand_names_only_the_types_the_step_makes_demandable():
     assert e.value.why == "« framing » ne se demande pas pour l'état « review » : shots, proto"
 
 
+def test_536_c7_cycle_demand_anytime_refuses_a_step_or_a_required_type():
+    cards = grammar.parse(ASKED).cards
+    f = Facts("framing", type="t")
+    for to, required in (("review", []), ("", ["shots"])):
+        with pytest.raises(DomainError) as e:
+            cards.demand(f, to, required, ["proto"], anytime=True)
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
+        assert e.value.why == "un souhait est sans étape et facultatif"
+    with pytest.raises(DomainError) as e:
+        cards.demand(f, "", [], [], anytime=True)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
+    with pytest.raises(DomainError) as e:
+        cards.demand(f, "", [], ["gone"], anytime=True)  # a type the card does not declare
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "ARTIFACT")
+
+
+def test_536_c3_cycle_demand_anytime_takes_a_type_no_state_makes_demandable_and_returns_no_step():
+    cards = grammar.parse(ASKED).cards
+    # `framing` is demandable nowhere from `done`, and a card at `done` has no step ahead: a wish is still taken
+    assert cards.demand(Facts("done", type="t"), "", [], ["framing", "proto", "framing"], anytime=True) == ("", (), ("framing", "proto"))
+
+
+def test_536_c3_a_wish_leaves_every_gate_as_it_was():
+    d = grammar.parse(ASKED)
+    framed = {"framing": 2}
+    plain = Facts("review", framed, type="t")
+    wished = Facts("review", framed, wishes={"shots": 9, "proto": 9}, type="t")
+    assert d.cards.gates(wished) == d.cards.gates(plain)
+    d.cards.admit(wished, "validation")  # `shots` was wished, not demanded: nothing holds the door
+
+
+def test_536_cycle_demands_a_wish_is_wanted_with_no_state_optional_deposited_once_a_deposit_follows_it():
+    cards = grammar.parse(ASKED).cards
+    assert cards.demands(Facts("review", {"shots": 4}, wishes={"shots": 6}, type="t")) == [c.Wanted("", "shots", False, False, False)]
+    assert cards.demands(Facts("review", {"shots": 7}, wishes={"shots": 6, "gone": 6}, type="t")) == [
+        c.Wanted("", "shots", False, True, False)
+    ]  # a type the card does not declare is left out
+
+
 @pytest.mark.parametrize(
     ("value", "where"),
     [
