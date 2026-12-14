@@ -195,7 +195,7 @@ class Context:
 @dataclass(frozen=True)
 class Step:
     """A step of a walkthrough: its `title`, the line (from 1) of its heading, its `why` (markdown), the `attention` it draws (empty:
-    none), the `anchors` that designate its diff and the `contexts` it quotes."""
+    none), the `anchors` that designate its diff (one at least when written) and the `contexts` it quotes."""
 
     title: str
     line: int
@@ -576,7 +576,7 @@ def _refused(line: int, why: str) -> DomainError:
 
 def walkthrough(text: str) -> tuple[str, tuple[Step, ...]]:
     """The preamble and the steps of a walkthrough. Each step opens on a level-2 heading outside a fenced block; what comes before the
-    first is the preamble (trimmed; a first level-1 heading, the title of the file, is not part of it; a fenced block stays whole). A step holds its **why** (the markdown that is none of the following, required), its **anchors** (a fenced block
+    first is the preamble (trimmed; a first level-1 heading, the title of the file, is not part of it; a fenced block stays whole). A step holds its **why** (the markdown that is none of the following, required), its **anchors** (one at least; a fenced block
     `diff <path>:<from>[-<to>] [old]` with no body: it designates lines of the diff, never copies them; side `new` unless `old`), its
     **contexts** (a fenced block `<lang> <path>:<from>[-<to>]` with a body; one with no `path:lines` stays code in the why) and at most
     one **point of attention** (a quote that opens with `> [!WARNING]`). Refused `WALKTHROUGH`, with its line, on the first fault."""
@@ -645,6 +645,11 @@ def walkthrough(text: str) -> tuple[str, tuple[Step, ...]]:
         why = "\n".join(s["why"]).strip()
         if not why:
             raise _refused(s["line"], f"l'étape « {s['title']} » n'a pas de pourquoi")
+        if not s["anchors"]:
+            raise _refused(
+                s["line"],
+                f"l'étape « {s['title']} » ne désigne aucune ligne de la diff : une étape porte au moins une ancre, un bloc `diff chemin:début-fin` sans corps",
+            )
         found.append(Step(s["title"], s["line"], why, s["attention"] or "", tuple(s["anchors"]), tuple(s["contexts"])))
     while before and not before[0].strip():
         before = before[1:]
