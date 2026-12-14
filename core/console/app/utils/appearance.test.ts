@@ -635,3 +635,15 @@ test("the cold-start script puts the cookie's mode on <html data-curtain>, Anima
   assert.equal(run("debussy-palette=contraste"), "animated");
   assert.equal(document.documentElement.dataset.palette, "contraste");
 });
+
+test("a closed pull request is muted, never red, and the rule does not leak onto Reka's closed triggers", () => {
+  const strip = (file: string) => css(file).replace(/\/\*[\s\S]*?\*\//g, "");
+  const board = strip("components/board.css");
+  const base = strip("components/base.css");
+  for (const file of ["board.css", "base.css"]) {
+    assert.doesNotMatch(strip(`components/${file}`), /\[data-state="closed"\]\s*\{[^}]*--sk-bad/, `${file}: closed is not red`);
+  }
+  assert.doesNotMatch(board, /^\[data-state="closed"\]/m, "board.css: no bare closed rule (Reka sets data-state on its triggers)");
+  assert.match(board, /^:is\(\.pull-row__state, \.pill\)\[data-state="closed"\]\s*\{\s*color:\s*var\(--sk-ink3\);/m);
+  assert.match(base, /^\.segmented__icon\[data-state="closed"\]\s*\{\s*color:\s*var\(--sk-ink3\);/m);
+});

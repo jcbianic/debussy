@@ -61,7 +61,7 @@
 [data-state="open"] { color: var(--sk-ok); }
 [data-state="draft"] { color: var(--sk-ink2); }
 [data-state="merged"] { color: var(--sk-violet); }
-[data-state="closed"] { color: var(--sk-bad); }
+:is(.pull-row__state, .pill)[data-state="closed"] { color: var(--sk-ink3); }
 .pull-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 .pull-branches { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sk-sunk); font-size: 12px; }
 .pull-branches dt { color: var(--sk-ink3); }

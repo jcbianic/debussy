@@ -28,7 +28,7 @@
 .segmented__icon { width: 14px; height: 14px; }
 .segmented__icon[data-state="open"] { color: var(--sk-ok); }
 .segmented__icon[data-state="merged"] { color: var(--sk-tint-violet); }
-.segmented__icon[data-state="closed"] { color: var(--sk-bad); }
+.segmented__icon[data-state="closed"] { color: var(--sk-ink3); }
 .segmented [aria-current] .segmented__icon { color: inherit; }
 @keyframes segmented-beat { 50% { opacity: .55; } }
 /* The effort's gauge: five rising bars, `data-on` the full ones. */
