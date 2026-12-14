@@ -108,7 +108,7 @@ async function measure(screen, width, mode) {
     if (mode === "nav") reached = Math.round(await page.evaluate((t) => performance.now() - t, from));
     await settle(Math.max(0, from + WINDOW - await page.evaluate(() => performance.now())) + 100);
     const entries = await read(page);
-    return { score: shiftScore(entries, from, from + WINDOW), sources: shiftSources(entries, from, from + WINDOW, 3), reached };
+    return { score: shiftScore(entries, from, from + WINDOW), sources: shiftSources(entries, from, from + WINDOW, 3), reached, timeline: entries.filter((e) => e.time >= from && e.time < from + WINDOW).map((e) => `+${Math.round(e.time - from)}ms ${e.value.toFixed(3)} ${e.sources.map((x) => `${x.node}(${Math.round(x.dx)},${Math.round(x.dy)})`).join(" ")}`) };
   } finally {
     await context.close();
   }
@@ -124,6 +124,7 @@ for (const width of [1200, 1440]) {
       test(`532 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
         const m = await measure(screen, width, mode);
         rows.push({ screen: key, score: m.score, sources: m.sources });
+        if (m.score > THRESHOLD) t.diagnostic(`${key} timeline\n${m.timeline.join("\n")}`);
         t.diagnostic(`${key} score ${m.score.toFixed(3)}${m.reached === null ? "" : `, reached in ${m.reached} ms`}; ${m.sources.map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
         if (screen === "home" || key in PENDING) return;   // measured, not guarded (the Home: « mesure seulement »; PENDING: a ticket owes it)
         assert.ok(m.score <= THRESHOLD, `${key}: ${m.score.toFixed(3)} > ${THRESHOLD}\n${shiftTable([{ screen: key, score: m.score, sources: m.sources }])}`);

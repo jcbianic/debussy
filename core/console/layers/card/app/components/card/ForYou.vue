@@ -20,7 +20,7 @@ const dealt = computed(() => props.items.length - waiting.value);
     </p>
     <ol class="card-foryou__list">
       <li v-for="(i, n) in items" :key="i.key">
-        <button type="button" class="card-foryou__item" :data-kind="i.kind" :data-done="i.done || undefined" :aria-current="active === i.tab" data-test="card-foryou-item" @click="emit('open', i.tab)">
+        <button type="button" class="card-foryou__item" :data-kind="i.kind" :data-done="i.done || undefined" :aria-current="active === i.tab" :data-tab="i.tab" data-test="card-foryou-item" @click="emit('open', i.tab)">
           <span class="card-foryou__rank num"><UIcon v-if="i.done" name="i-lucide-check" /><template v-else>{{ n + 1 }}</template></span>
           <b>{{ i.label }}</b>
           <small>{{ i.done ? cardForYouDone(i, active, tongue) : i.sub }}</small>

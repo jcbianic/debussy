@@ -44,3 +44,8 @@ test("with no entry, nothing is drawn", async () => {
   assert.equal(find("[data-test=card-foryou-item]"), null);
   assert.equal(find("[data-test=card-foryou]"), null);
 });
+
+test("532 each entry carries `data-tab`, the view it opens", async () => {
+  const { findAll } = await mount(ForYou, { items: LIST, active: "demo" });
+  assert.deepEqual(findAll("[data-test=card-foryou-item]").map((i) => i.getAttribute("data-tab")), ["demo", "questions", "pr"]);
+});
