@@ -19,7 +19,7 @@ const asks = (s: WorkflowState) => s.entry.filter((n) => n.kind === "decision");
 
 /** The state whose box carries the gate of `state` (its exit): the nearest forward source of `state` before it on the path of `type` (`""`: the board); itself when none leads to it (the birth state);
  *  `""` off the path of the type. */
-export function flowHost(flow: BoardFlow, state: string, type: string): string {
+function flowHost(flow: BoardFlow, state: string, type: string): string {
   if (type && !flow.types.find((t) => t.id === type)?.states.includes(state)) return "";
   const order = flow.states.map((s) => s.id);
   const from = flow.edges.filter((e) => e.target === state && !e.back && (!type || e.types.includes(type))).map((e) => order.indexOf(e.source));

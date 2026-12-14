@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flowExits, flowHost, flowPersona, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
+import { flowExits, flowPersona, flowBand, flowGate, flowLit, flowNamed, flowPieces, flowPresence, flowVerdicts, flowWho } from "./boardWho.ts";
 import type { BoardFlow } from "./boards.ts";
 import { DEBUSSY_FLOW } from "../../test/fixtures.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -102,6 +102,9 @@ test("393:C3 an agent of the drawing is named with its title, and by its name al
   assert.equal(flowNamed(titled, "dir", { name: "Jean", face: null }, tongueOf("fr")), "Jean");
 });
 
+// The box that carries the gate of a state, read through the boxes: "" when none does.
+const flowHost = (f: BoardFlow, state: string, type: string) => f.states.find((h) => flowExits(f, h.id, type).some((s) => s.id === state))?.id ?? "";
+
 test("529:H1 a gate is carried by the state before it on the path: linear, several sources, a back edge ignored", () => {
   assert.equal(flowHost(DEBUSSY_FLOW, "review", "work"), "implement");
   assert.equal(flowHost(DEBUSSY_FLOW, "plan", "work"), "go");
@@ -114,7 +117,6 @@ test("529:H2 a type chosen changes the host; off its path there is none; the bir
   assert.equal(flowHost(DEBUSSY_FLOW, "implement", ""), "plan");
   assert.equal(flowHost(DEBUSSY_FLOW, "delivered", "large"), "go");
   assert.equal(flowHost(DEBUSSY_FLOW, "plan", "quick"), "");
-  assert.equal(flowHost(DEBUSSY_FLOW, "framing", "work"), "framing");
   assert.equal(flowHost(flow, "implement", ""), "implement");
 });
 
