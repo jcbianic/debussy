@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { nextTick } from "vue";
 import { mount } from "../../../../../test/mount.ts";
 import { inLanguage } from "../../../../../test/i18n.ts";
-import { AWAITED, CHANGES, DEMO, GROUPS, SOURCE, WAITING } from "../../../test/fixtures.ts";
+import { AWAITED, CHANGES, GROUPS, SOURCE, WAITING } from "../../../test/fixtures.ts";
 import { cardDiffContents } from "../../utils/cardDiffContents.ts";
 import { cardTalkAsks } from "../../utils/cardTalk.ts";
 import ChangeFiles from "./ChangeFiles.vue";

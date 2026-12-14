@@ -172,16 +172,18 @@ async function addProvider(harness) {
 /** Wait until what moves has stopped: the next frame drawn, then every animation and transition that ends (the curtain's scene loops) ended. */
 const atRest = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   .then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));
-// A card's Diff: the frieze draws it only in a result stage (a type with a decision), the address always opens it.
-// A card on an artifact is in focus (459): its course is hidden, and « Parcours ▾ » shows it in a popover. A line is reached as the Director reaches it, whichever the mode.
+// A card's Diff: the bar draws it only in a result stage (a type with a decision), the address always opens it.
+// The bar of the artifacts is drawn in both modes (523): a tab is clicked as the Director clicks it; a piece not yet deposited has no tab, the address opens it.
 const goTab = async (tab) => {
   const line = page.locator(`[data-test=card-tab-${tab}]`);
-  if (!(await line.isVisible())) {
-    if (tab === "echange" && (await page.locator("[data-test=card-bar-talk]").isVisible())) await page.click("[data-test=card-bar-talk]");   // 526: in focus the bar holds the Échange, the popover does not repeat it
-    else await page.click("[data-test=card-course-toggle]");
+  if (await line.count()) {
+    await line.click();
+    await page.locator(`[data-test=card-tab-${tab}][aria-selected=true]`).waitFor({ state: "attached" });   // the page has left its mode before the next tab is looked for
+  } else {
+    const u = new URL(page.url()); u.searchParams.set("vue", tab);
+    await page.goto(u.toString());
+    await hydrated();
   }
-  if (await line.isVisible()) await line.click();
-  await page.locator(`[data-test=card-tab-${tab}][aria-selected=true]`).waitFor({ state: "attached" });   // the page has left its mode before the next line is looked for
 };
 const openDiff = async () => { const u = new URL(page.url()); u.searchParams.set("vue", "diff"); await page.goto(u.toString()); await hydrated(); };
 const row = (name) => page.locator("[data-test=session-row]").filter({ has: page.getByRole("link", { name, exact: true }) });
@@ -2474,7 +2476,7 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   await page.goto(`${BASE}/cards/${one}?vue=framing`);
   await hydrated();
   assert.equal(await focused(), true);
-  assert.equal(await course().isVisible(), false, "the course steps aside");
+  assert.equal(await course().isVisible(), true, "the rail stays: the same in focus and out of it (523)");
   // C4: the Échange keeps its three columns.
   await page.goto(`${BASE}/cards/${one}?vue=echange`);
   await hydrated();
@@ -2483,7 +2485,7 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   // C8: from the Échange, an artifact brings the focus back.
   await goTab("framing");
   await page.waitForFunction(() => document.querySelector(".page[data-rail]")?.hasAttribute("data-focus"));
-  // C7: `f` unfolds, then folds again; Échap closes « Parcours ▾ » and leaves the focus.
+  // C7: `f` unfolds, then folds again.
   await page.keyboard.press("f");
   await page.waitForFunction(() => !document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
   assert.equal(await course().isVisible(), true);
@@ -2495,16 +2497,12 @@ test("459 a card on an artifact is in focus from the first render, `f` unfolds, 
   await page.keyboard.press("f");
   await page.waitForFunction(() => document.querySelector(".page[data-rail]")?.hasAttribute("data-focus"));
   assert.equal(await focused(), true);
-  // C5, C7: « Parcours ▾ » leads to another view and the screen stays in focus; Échap closes it without leaving the focus.
-  await page.click("[data-test=card-course-toggle]");
-  assert.equal(await course().isVisible(), true);
-  await page.keyboard.press("Escape");
-  assert.equal(await course().isVisible(), false);
-  assert.equal(await focused(), true);
+  // C5, C7: a tab of the bar leads to another view and the screen stays in focus, the rail beside it; there is no « Parcours ▾ ».
+  assert.equal(await page.locator("[data-test=card-course-toggle]").count(), 0);
   await goTab("framing");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
   assert.equal(await focused(), true);
-  assert.equal(await course().isVisible(), false);
+  assert.equal(await course().isVisible(), true);
   // C8: another card is in focus, whatever was unfolded on this one.
   await page.keyboard.press("f");
   await page.goto(`${BASE}/cards/${other}?vue=plan`);
@@ -2530,15 +2528,15 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await hydrated();
   // C5: the bar is drawn in focus, one tab per artifact, the open one selected; the position follows ‹ › and the tabs, and the screen stays in focus.
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-bar-tab-framing", "card-bar-tab-plan"]);
-  assert.equal(await page.locator("[data-test=card-bar-tab-framing]").getAttribute("aria-selected"), "true");
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-metrics", "card-tab-echange", "card-tab-journal", "card-tab-timeline"], "the pieces, then the card's own views");
+  assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
   assert.equal(await pos(), "1/2");
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
   await page.click("[data-test=card-bar-next]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "plan");
   assert.equal(await pos(), "2/2");
   assert.equal(await focused(), true);
-  await page.click("[data-test=card-bar-tab-framing]");
+  await page.click("[data-test=card-tab-framing]");
   await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "framing");
   assert.equal(vue(), "framing");
   assert.equal(await focused(), true);
@@ -2559,7 +2557,8 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   // C7: « Déplier » leaves the focus; the course and the rail are back.
   await page.click("[data-test=card-bar-unfold]");
   await page.waitForFunction(() => !document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
-  assert.equal(await bar.isVisible(), false);
+  assert.equal(await bar.isVisible(), true, "the bar is the same out of focus");
+  assert.equal(await page.locator("[data-test=card-bar-unfold]").isVisible(), false, "« Déplier » is the focus's");
   assert.equal(await page.locator("[data-test=card-course]").isVisible(), true);
   // 459:C10 (T3): the page of an artifact is in focus from the server's HTML, draws the bar with its own tab open, and `f` toggles the focus on a note.
   const at = `${BASE}/cards/${id}/artifacts/framing/1`;
@@ -2568,8 +2567,8 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await hydrated();
   assert.equal(await focused(), true);
   assert.equal(await bar.isVisible(), true);
-  assert.equal(await page.locator("[data-test=card-bar-tab-framing]").getAttribute("aria-selected"), "true");
-  await page.click("[data-test=card-bar-tab-plan]");
+  assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
+  await page.click("[data-test=card-tab-plan]");
   await page.waitForURL(`**/cards/${id}/artifacts/plan/1`);
   await hydrated();
   await page.keyboard.press("f");
@@ -2577,109 +2576,6 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await page.keyboard.press("f");
   await page.waitForFunction(() => document.querySelector(".page[data-rail]").hasAttribute("data-focus"));
 });
-
-test("526 T1 « Échange » is the first control of the bar of the artifacts, fixed while the strip scrolls, on the card in focus and on the page of an artifact, at 1440, 900 and 390 px", EACH, async () => {
-  const kinds = Array.from({ length: 14 }, (_, i) => `piece-${String.fromCharCode(97 + i)}`);
-  const type = '[[types]]\nid = "echange"\nstates = ["todo", "done"]\n' + kinds.map((k, i) => `[[types.artifacts]]\nid = "${k}"\nlabel = "Une pièce longue ${i + 1}"\nform = "file"\n`).join("");
-  writeFileSync(join(instance, "boards", "echange.toml"), '[board]\nname = "Echange"\n[[states]]\nid = "todo"\nlabel = "À faire"\n[[states]]\nid = "done"\nlabel = "Fait"\nend = "success"\n' + type);
-  for (let i = 0; i < 100 && (await gateway("/boards/echange")).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
-  const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à pièces", board: "echange", type: "echange" }) })).json()).id;
-  const note = join(tmp, "echange.md");
-  writeFileSync(note, "# Une note\n\nDu texte.\n");
-  for (const kind of kinds) assert.equal(debussy("card", "artifact", "--id", String(id), "--type", kind, "--file", note).status, 0);
-  const [first, last] = [kinds[0], kinds.at(-1)];
-  const bar = page.locator("[data-test=card-artifact-bar]");
-  const talk = page.locator("[data-test=card-bar-talk]");
-  const vue = () => new URL(page.url()).searchParams.get("vue");
-  const whole = async () => talk.evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && (hit === el || el.contains(hit)); });
-  const firstOf = (sel) => bar.evaluate((nav, s) => [...nav.querySelectorAll(s)].find((e) => e.getAttribute("tabindex") !== "-1" && e.offsetParent)?.getAttribute("data-test"), sel);
-  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, name) }); };
-  // C1, C6: at 1440 px, on a piece in focus, « Échange » is the first stop of the bar, left of « Parcours ▾ ».
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${BASE}/cards/${id}?vue=${first}`);
-  await hydrated();
-  await bar.waitFor({ timeout: 8000 }).catch(async (e) => { throw new Error(`no bar at ${page.url()}: ${(await page.locator("body").innerText()).slice(0, 600)}`, { cause: e }); });
-  assert.equal(await firstOf("button, a, [tabindex]"), "card-bar-talk");
-  const [x, course] = [(await talk.boundingBox()).x, (await page.locator("[data-test=card-course-toggle]").boundingBox()).x];
-  assert.ok(x < course, `« Échange » at ${x}px, « Parcours ▾ » at ${course}px`);
-  await shot("card-526-focus-1440.png");
-  // C2: the strip overflows, and « Échange » stays whole and reachable at both ends of it.
-  const tabs = page.locator("[data-test=card-bar-tabs]");
-  assert.equal(await tabs.evaluate((el) => el.scrollWidth > el.clientWidth), true, "the strip overflows");
-  await tabs.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
-  assert.equal(await whole(), true, "scrolled to the end");
-  await page.click(`[data-test=card-bar-tab-${last}]`);
-  await page.waitForFunction((k) => new URL(location.href).searchParams.get("vue") === k, last);
-  assert.equal(await whole(), true, "on the last piece");
-  // C1: a click opens the handler's talk.
-  await talk.click();
-  await page.waitForFunction(() => new URL(location.href).searchParams.get("vue") === "echange");
-  assert.equal(vue(), "echange");
-  assert.equal(await page.locator(".page[data-rail]").getAttribute("data-focus"), null);
-  assert.equal(await page.locator("[data-test=card-tab-echange][aria-selected=true]").count(), 1);
-  // C3: on the page of an artifact, the same, and a click leads to the card's talk.
-  const at = `${BASE}/cards/${id}/artifacts/${first}/1`;
-  await page.goto(at);
-  await hydrated();
-  assert.equal(await firstOf("button, a, [tabindex]"), "card-bar-talk");
-  await shot("card-526-artifact-1440.png");
-  await talk.click();
-  await page.waitForURL(`**/cards/${id}?vue=echange`);
-  // C4, in focus: at 900 and 390 px, whole, at the top of the page, nothing overflowing, on the card and on the page of an artifact.
-  for (const width of [900, 390]) {
-    await page.setViewportSize({ width, height: width === 900 ? 900 : 844 });
-    for (const [name, url] of [["focus", `${BASE}/cards/${id}?vue=${first}`], ["artifact", at]]) {
-      await page.goto(url);
-      await hydrated();
-      assert.equal(await whole(), true, `${name} at ${width}px`);
-      assert.equal(await page.evaluate(() => scrollY), 0);
-      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${name} at ${width}px overflows`);
-      await shot(`card-526-${name}-${width}.png`);
-      await talk.click();
-      await page.waitForURL(`**/cards/${id}?vue=echange`);
-    }
-  }
-});
-
-
-test("526 T2 « Échange » heads the course, above « À toi », and is not repeated in the popover of a card in focus; whole at the top of the page at 390 px", EACH, async () => {
-  const id = (await (await gateway("/cards", { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte à frise", board: "echange", type: "echange" }) })).json()).id;
-  const note = join(tmp, "echange-t2.md");
-  writeFileSync(note, "# Une note\n\nDu texte.\n");
-  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "piece-a", "--file", note).status, 0);
-  const course = page.locator("[data-test=card-course]");
-  const talk = page.locator("[data-test=card-tab-echange]");
-  const vue = () => new URL(page.url()).searchParams.get("vue");
-  const shot = async (name) => { if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, name) }); };
-  // C5: at 1440 px, out of focus, « Échange » is the first tab of the course and the only « Échange » drawn.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${BASE}/cards/${id}?vue=journal`);
-  await hydrated();
-  await course.waitFor();
-  assert.equal(await course.evaluate((nav) => nav.querySelector("[role=tab]")?.getAttribute("data-test")), "card-tab-echange");
-  assert.equal(await course.evaluate((nav) => { const t = nav.querySelector("[data-test=card-tab-echange]"), l = nav.querySelector("ul"); return !!(t.compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING); }), true, "before the list");
-  assert.equal(await page.locator("[data-test=card-course-observability] ~ li [data-test=card-tab-echange]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-bar-talk]").isVisible(), false, "the bar's Échange is hidden out of focus");
-  await shot("card-526-course-1440.png");
-  // In focus, the popover does not repeat it: one « Échange » on the screen, the bar's.
-  await page.goto(`${BASE}/cards/${id}?vue=piece-a`);
-  await hydrated();
-  await page.click("[data-test=card-course-toggle]");
-  assert.equal(await talk.isVisible(), false);
-  assert.equal(await page.locator("[data-test=card-bar-talk]").isVisible(), true);
-  // C4, out of focus: at 390 px, whole at the top of the page, and a click opens the talk.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${BASE}/cards/${id}?vue=journal`);
-  await hydrated();
-  assert.equal(await talk.evaluate((el) => { const r = el.getBoundingClientRect(); return r.x >= 0 && r.y >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), true);
-  assert.equal(await page.evaluate(() => scrollY), 0);
-  assert.equal(await course.evaluate((el) => el.scrollTop), 0);
-  await shot("card-526-course-390.png");
-  await talk.click();
-  await page.locator("[data-test=card-tab-echange][aria-selected=true]").waitFor();
-  assert.equal(vue(), "echange");
-});
-
 
 test("a board without a card type takes no card: it asks its steward for one", EACH, async () => {
   writeFileSync(join(instance, "boards", "nu.toml"), '[board]\nname = "Sans type"\n[[states]]\nid = "todo"\n');
@@ -2859,13 +2755,12 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const filter = (alt) => page.locator(`[data-test=card-versions] img[alt='${alt}']`).evaluate((img) => getComputedStyle(img).filter);
   assert.equal(await filter("schema.svg"), "invert(1) hue-rotate(180deg)");
   assert.equal(await filter("demo.png"), "none");
-  // The course is a frieze in the column at the panel's left: the demo, on which the decision is taken, is the open line and says it awaits the Director's view; no row of chips above the panel.
+  // The pieces are the bar's tabs above the panel: the demo, on which the decision is taken, is the open tab and says it awaits the Director's view; no row of chips above the panel.
   assert.equal(await page.locator("[data-test=card-piece-demo]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-course] [data-test=card-tab-demo] .card-line__tag").getAttribute("data-state"), "awaits");
-  // « À toi » heads the column: the decision awaited is its first entry, which opens the demo; the demo, shown, is read (a hollow mark) and the entry does not move.
+  assert.equal(await page.locator("[data-test=card-artifact-bar] [data-test=card-tab-demo] [data-test=card-bar-awaits]").count(), 1);
+  // « À toi » heads the rail: the decision awaited is its first entry, which opens the demo.
   const first = page.locator("[data-test=card-course] [data-test=card-foryou-item]").first();
   assert.match(await first.innerText(), /Validation/);
-  await page.locator("[data-test=card-course] [data-test=card-tab-demo] .card-line__mark[data-seen=read]").waitFor({ state: "attached" });   // read in the browser, once the page is hydrated
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-verdict-pieces.png") });   // for a demo, not a check
   // The verdict banner is in the flow and opaque, whatever the style: it does not cover the panel (no overlap), and its ground is opaque.
   // Orbite, then Orbite with the extremes of the grammar written as variables on <html>, as the console does for a pulled style.
@@ -2884,17 +2779,18 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await openDiff();
   await page.locator("[data-test=card-changes] [data-test=card-repo-notice]").waitFor();   // its repository says why there is nothing (card 226)
   assert.equal(await page.locator("[data-test=card-change]").count(), 0);
-  // Its Échange: the conversation with its handler, opened from the rail's Conversations fold (the frieze has no line for it), in the panel, and a message told from it appears in the thread.
+  // Its Échange: the conversation with its handler, opened from the rail's Conversations fold, in the panel, and a message told from it appears in the thread.
   assert.equal(await page.locator("[data-test=card-tab-talk]").count(), 0);
   await unfoldRail();
   await page.click("[data-test=rail-agent-card-handler]");
   await page.locator("[data-test=thread]").waitFor();
-  {   // as on every view: the frieze is a column, the panel at its right
+  {   // as on every view: the rail is a column, the bar and the panel at its right
     const course = (await page.locator("[data-test=card-course]").boundingBox());
-    const diff = (await page.locator("[data-test=card-tab-journal]").boundingBox());
+    const bar = (await page.locator("[data-test=card-artifact-bar]").boundingBox());
     const panel = (await page.locator("[data-test=card-panel]").boundingBox());
-    assert.ok(diff.y > course.y, "the frieze runs down its column");
-    assert.ok(panel.x >= course.x + course.width, "the panel is at the right of the frieze");
+    assert.ok(course.width <= 240, "the rail is at most 240 px");
+    assert.ok(bar.x >= course.x + course.width && panel.x >= course.x + course.width, "the bar and the panel are at the right of the rail");
+    assert.ok(panel.y >= bar.y + bar.height, "the panel is under the bar");
   }
   {   // the composer stays whole in the main column: never under the rail, unfolded, folded to its gutter, or a drawer under 1100 px
     const fold = page.locator("[data-test=aside-fold]");
@@ -2947,7 +2843,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   assert.equal(await page.locator("[data-test=chip]").count(), 0, "sent: the chip is gone");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "card-drop-sent.png") });   // for a demo, not a check
   await goTab("demo");
-  await page.locator("[data-test=card-course] [data-test=card-stage-review]", { hasText: "En revue · en cours" }).waitFor({ state: "attached" });   // the stage the card is in, by the first of its states
+  await page.locator("[data-test=card-course] [data-test=card-stage-review]", { hasText: "En revue" }).locator(".card-stage__second", { hasText: "en cours" }).waitFor({ state: "attached" });   // the stage the card is in, by the first of its states
   await page.locator("[data-test=card-decision-since]").waitFor();
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await openFold("Réglages");
@@ -3039,9 +2935,8 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const questions = join(tmp, "questions.toml");
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
-  await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").waitFor({ state: "attached" });   // an open question, read on the next poll
+  await page.locator("[data-test=card-tab-questions] [data-test=card-bar-awaits]").waitFor({ state: "attached" });   // an open question, read on the next poll
   await goTab("questions");
-  assert.equal(await page.locator("[data-test=card-tab-count-questions]").innerText(), "0/1");   // answered over asked
   await page.click("[data-test=card-answer-tri-a]");   // a choice stays on the question; « Récapitulatif » leads on, nothing is sent before it
   await page.click("[data-test=card-next]");
   await page.locator("[data-test=card-recap]").waitFor();
@@ -3049,8 +2944,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await page.locator("[data-test=card-done]").waitFor();   // every question has an answer: read only
   await page.locator("[data-test=card-answered-tri]", { hasText: "jc a répondu : Activité" }).waitFor();
   assert.equal(await page.locator("[data-test=card-send]").count(), 0);
-  assert.equal(await page.locator("[data-test=card-tab-questions] .card-line__tag[data-state=awaits]").count(), 0);
-  await page.locator("[data-test=card-tab-count-questions]", { hasText: "1/1" }).waitFor({ state: "attached" });
+  await page.locator("[data-test=card-tab-questions] [data-test=card-bar-awaits]").waitFor({ state: "detached" });
 });
 
 test("« Autre… » opens its field right below it, with the caret: what is typed enters it, and the text stays when an option is chosen", EACH, async () => {

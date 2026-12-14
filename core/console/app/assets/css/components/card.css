@@ -25,7 +25,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-frieze-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 26px; padding: 3px 8px 3px 0; }
 /* A stage: its pin, then two lines: its name and time, its status (or its end), the state it waits in and « ×n », which wrap rather than end in an ellipsis. */
 .card-stage { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; padding: 3px 6px 4px 0; }
-.card-stage > i { grid-row: 1 / span 2; }
 .card-stage__first { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .card-stage__first b { min-width: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .card-stage__time { flex: none; color: var(--sk-ink2); font-size: 11.5px; }
@@ -34,7 +33,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-stage[data-ended="success"] .card-stage__second > :first-child { color: var(--sk-ok); font-weight: 600; }
 .card-stage[data-ended="failure"] .card-stage__second > :first-child { color: var(--sk-bad); font-weight: 600; }
 .card-stage > i, .card-frieze-decision > i { position: relative; z-index: 1; flex: none; align-self: center; width: 12px; height: 12px; margin-inline: 6px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-docked); }
-.card-stage > i { align-self: start; margin-top: 3px; }
+.card-stage > i { grid-row: 1 / span 2; align-self: start; margin-top: 3px; }
 .card-stage[data-status="visited"] > i { border-color: var(--sk-ok); background: var(--sk-ok); }
 .card-stage[data-status="current"] > i { border-color: var(--sk-accent); background: var(--sk-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-accent) 22%, transparent); }
 .card-stage[data-status="never"] .card-stage__first b { color: var(--sk-ink2); font-weight: 600; }
@@ -62,7 +61,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* The bar of the artifacts (459 T2, 523), in focus and out of it: the head of the content, the pieces then the tools. It does not stick: the walkthrough's bar (card-walk.css) keeps its place under the header. « Revue » and « Déplier » (`__end`) are the focus's. */
 .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }   /* above the card's panel (the dashboard): a rule under it */
-.card-artifact-bar__end { display: none; }
 .page[data-focus] .card-artifact-bar__end { display: flex; }
 /* The artifact's page has one line of header (card 462): in focus the bar of the artifacts (its tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier ») sits in the header's line, between the meta (who, when) and the review's act,
    and the page's row of tools gives up its own Formaté / Source (the bar has it). Out of focus the bar is not drawn and the row keeps it. Under 1100px the line wraps: the bar takes a line of its own. */
@@ -74,7 +72,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main { flex-wrap: wrap; flex: 1 1 100%; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main > .card-artifact-bar { flex: 1 1 100%; flex-wrap: wrap; }
 }
-.card-artifact-bar__end { flex: none; align-items: center; gap: 6px; }
+.card-artifact-bar__end { display: none; flex: none; align-items: center; gap: 6px; }
 .card-artifact-bar__tabs { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .card-artifact-bar__tabs::-webkit-scrollbar { display: none; }
 .card-artifact-bar__stage { flex: none; margin-left: 4px; padding: 0 4px 0 10px; border-left: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 11px; white-space: nowrap; }
