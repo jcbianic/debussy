@@ -436,12 +436,15 @@ def test_an_edit_that_drops_a_declared_recruit_from_the_team_is_refused_naming_t
     assert file_of(world) == text
 
 
-def test_a_state_recruit_changes_neither_the_team_bound_nor_the_birth_brief(world):
+def test_a_state_recruit_changes_neither_the_team_bound_nor_the_birth_brief_but_the_workflow_names_it(world):
     roster(world, "cage")
     bare = with_recruits(STAFFED, ["cage"])
     world.define("b", bare)
     team, workflow, brief = world.boards.team("b"), world.boards.workflow("b"), prompts.brief("b", grammar.parse(bare))
     world.define("b", on_state(bare, "done", ["cage"]))
     assert world.boards.team("b") == team
-    assert world.boards.workflow("b") == workflow
+    assert (
+        world.boards.workflow("b") != workflow
+        and "y interviennent (déclarés) : satie (stage steward), Cage (cage)" in world.boards.workflow("b").text
+    )
     assert prompts.brief("b", grammar.parse(on_state(bare, "done", ["cage"]))) == brief

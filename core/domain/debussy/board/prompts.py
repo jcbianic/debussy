@@ -8,6 +8,8 @@ steward (`task_steward`). In French, as the Director reads them. The board is de
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, FORMS, NODE_QUESTIONS_MAX, NODES_MAX, STEPS_MAX, WALKTHROUGH_MAX
 from debussy.board import grammar
 from debussy.board.definition import (
@@ -21,7 +23,7 @@ from debussy.board.model import (
     IssueGroup,
     criteria,
 )
-from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType
+from debussy.cycle import DIRECTOR_ONLY, SESSION_ONLY, CardType, Demanded, State
 
 QUESTIONNAIRE = (
     "Un questionnaire se dépose comme un fichier TOML : des `[[questions]]`, chacune avec `id` (un mot), `text` (le titre, une ligne),"
@@ -156,9 +158,11 @@ def talk(id: str, d: Definition, clone: str) -> str:
     )
 
 
-def workflow(id: str, d: Definition) -> str:
-    """The board's workflow for a session: its cards' states in order, whence each is entered and what it takes, and its card types."""
-    return "\n".join(_described(id, d))
+def workflow(id: str, d: Definition, names: Mapping[str, str]) -> str:
+    """The board's workflow for a session: its cards' states in order, whence each is entered and what it takes (the Director's verdicts
+    and the demand said), what each produces and who is declared there, and its card types with their handlers. `names`: the agents'
+    names by id (an id without a name is written as it is). The births' briefs say none of it (ADR 0079, D8 ter)."""
+    return "\n".join(_described(id, d, names))
 
 
 def card_type(t: CardType, recipes: tuple[Recipe, ...] = ()) -> str:
@@ -192,8 +196,43 @@ def handover(name: str, said: str) -> str:
     )
 
 
-def _described(id: str, d: Definition) -> list[str]:
-    """The board for a session: its cards' states (whence, what it takes to enter), and its card types."""
+def _agent(names: Mapping[str, str], agent: str, role: str = "") -> str:
+    """An agent as a person reads it: its name and its id (`Nom (id)`, with its `role` after the id), the id alone when it has no name."""
+    name = names.get(agent) or agent
+    return f"{name} ({agent}{', ' + role if role else ''})" if name != agent else (f"{agent} ({role})" if role else agent)
+
+
+def _entered(d: Definition, s: State) -> str:
+    """What it takes to enter a state, in words; with `None` names the text of the births. The Director's verdicts are marked, and what
+    the Director may demand comes apart from what is required."""
+    needs = zip(s.when, d.cards.entry(s.id), strict=False)
+    asked, demand = [], ""
+    for c, n in needs:
+        if isinstance(c, Demanded) and n.demandable:
+            demand = " ; à la demande : " + ", ".join(f"« {x} »" for x in n.demandable)
+            continue
+        asked.append(d.cards.describe(c) + (" (verdict du Directeur)" if n.hand == "director" else ""))
+    return (f" ; il faut {' et '.join(asked)}" if asked else "") + demand
+
+
+def _declared(d: Definition, s: State, names: Mapping[str, str]) -> list[str]:
+    """The lines under a state that say what it produces and who is declared there (a board that declares neither says nothing)."""
+    lines = []
+    if d.produced:
+        pieces = ", ".join(f"« {a.label} »" for a in d.produced.get(s.id, ()))
+        lines.append(f"  on y produit : {pieces or 'aucune pièce déclarée'}")
+    if d.placed or any(x.steward for x in d.cards.states):
+        who = [
+            *([_agent(names, s.steward.agent, "stage steward")] if s.steward else []),
+            *(_agent(names, a) for a in d.placed.get(s.id, ())),
+        ]
+        lines.append(f"  y interviennent (déclarés) : {', '.join(who) or 'personne'}")
+    return lines
+
+
+def _described(id: str, d: Definition, names: Mapping[str, str] | None = None) -> list[str]:
+    """The board for a session: its cards' states (whence, what it takes to enter), and its card types. `names`: given, the workflow's
+    own words (what a state produces, who is declared, the verdicts, the handlers); `None`, the text of the births, as it always was."""
     lines = [f"## Le board « {d.name} » (`{id}`)"]
     if d.description:
         lines += [d.description]
@@ -208,14 +247,17 @@ def _described(id: str, d: Definition) -> list[str]:
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"
         if s.when:
-            line += f" ; il faut {' et '.join(d.cards.describe(c) for c in s.when)}"
+            line += _entered(d, s) if names is not None else f" ; il faut {' et '.join(d.cards.describe(c) for c in s.when)}"
         lines.append(line)
+        if names is not None:
+            lines += _declared(d, s, names)
     if not d.cards.types:
         return [*lines, "", "Pas encore de type de carte : aucune carte ne s'y pose."]
     lines += ["", "Ses types de carte (le premier est celui d'une carte qui n'en nomme pas ; le cadrage peut en changer) :"]
     for x in d.cards.types:
         own = "".join(f" ; {st} depuis {', '.join(w) or 'aucun état'}" for st, w in x.sources)
-        lines.append(f"- `{x.id}` {x.label} : {' → '.join(x.states)}{own}")
+        who = f", handler {_agent(names, x.handler.agent)}" if names is not None and x.handler else ""
+        lines.append(f"- `{x.id}` {x.label}{who} : {' → '.join(x.states)}{own}")
     return lines
 
 
