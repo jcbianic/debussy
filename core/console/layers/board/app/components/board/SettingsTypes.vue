@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // The section Types de carte: a row per type of the active definition, the file's order: its label and id, its path (the states it passes through over the board's), its Handler, its
-// artifacts with the marks of their form (server, captures and their axes, optional, interactive, the recipe it cites, its group), its decisions (the artifacts they are taken on, their options) and its journal kinds, and its line. Each cell is one
+// artifacts (their count, a link to their own section on the tab of this type), its decisions (the artifacts they are taken on, their options) and its journal kinds, and its line. Each cell is one
 // block, so that a stacked row keeps its words together. Values are the view's. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "states" | "types">; places: Record<string, number> | null; linked: boolean }>();
-defineEmits<{ reveal: [line: number] }>();
+defineEmits<{ reveal: [line: number]; artifacts: [type: string] }>();
 const { t } = useI18n();
 // A decision's `on` are the artifact types it is taken on, not states: said by the labels of the type's artifacts.
 const named = (ty: BoardView["types"][number], ids: readonly string[]) => ids.map((i) => { const a = ty.artifacts.find((x) => x.id === i); return a?.label || i; }).join(", ");
@@ -27,20 +27,7 @@ const line = (i: number) => boardLine(props.places, `types[${i}]`);
             <div data-key="types.handler"><NuxtLink v-if="ty.handler" :to="agentPath(ty.handler.agent)" class="board-link">{{ ty.handler.agent_name }}</NuxtLink><span v-else class="board-mute">—</span></div>
           </td>
           <td :data-l="cols.artifacts">
-            <div>
-              <ul v-if="ty.artifacts.length" class="board-list">
-                <li v-for="a in ty.artifacts" :key="a.id">
-                  <span v-if="a.group" class="board-mute" data-key="types.artifacts.group">{{ a.group }} ·</span>
-                  <b data-key="types.artifacts.label">{{ a.label || a.id }}</b> <small class="num" data-key="types.artifacts.id">{{ a.id }}</small>
-                  <span v-if="a.form" class="board-tag" data-key="types.artifacts.form">{{ a.form === "server" ? t("board.settings.types.server") : a.form === "captures" ? t("board.settings.types.captures") : a.form }}</span>
-                  <span v-if="Object.keys(a.axes).length" class="board-tag" data-key="types.artifacts.axes">{{ t("board.settings.types.axes", { n: Object.keys(a.axes).length }, Object.keys(a.axes).length) }}</span>
-                  <span v-if="a.optional" class="board-tag" data-key="types.artifacts.optional">{{ t("board.settings.types.optional") }}</span>
-                  <span v-if="a.interactive" class="board-tag" data-key="types.artifacts.interactive">{{ a.interactive === "optional" ? t("board.settings.types.interactiveOptional") : t("board.settings.types.interactive") }}</span>
-                  <code v-if="a.recipe" data-key="types.artifacts.recipe">{{ a.recipe }}</code>
-                </li>
-              </ul>
-              <span v-else class="board-mute">—</span>
-            </div>
+            <div><button v-if="ty.artifacts.length" type="button" class="board-link" data-test="board-type-artifacts" @click="$emit('artifacts', ty.id)">{{ t("board.settings.types.artifactsCount", { n: ty.artifacts.length }, ty.artifacts.length) }}</button><span v-else class="board-mute">—</span></div>
           </td>
           <td :data-l="cols.decisions">
             <div>

@@ -38,3 +38,9 @@ test("in the header, one line, so a shorter text is already folded: it has the b
   assert.ok(line.find("[data-test=board-description-toggle]"));
   assert.equal(line.find(".board-description")!.getAttribute("data-line"), "true");
 });
+
+test("a `limit` lowers the length from which a description folds; without it the threshold stays 160", async () => {
+  const text = "x".repeat(120);
+  assert.ok((await mount(Description, { text, limit: 90 })).find("[data-test=board-description-toggle]"));
+  assert.equal((await mount(Description, { text })).find("[data-test=board-description-toggle]"), null);
+});

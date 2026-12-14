@@ -35,7 +35,7 @@ export function boardHealth({ file, board, dirty, refused = "", stale = false }:
 
 /** The families of settings the page shows: the file's, in the order of its grammar, then two read across (the posts held, this machine's groups of issues). */
 export type BoardFamilyId =
-  | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
+  | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "artifacts" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
   | "posts" | "groups";
 export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
 export type BoardAlert = { kind: "clone" | "routine"; place: string };
@@ -112,7 +112,8 @@ export const BOARD_FAMILIES = [
   { id: "recipes", tables: ["[[recipes]]"], list: true, icon: "i-lucide-terminal", label: tk("board.settings.family.recipes"), none: tk("board.settings.none.recipes") },
   { id: "states", tables: ["[[states]]"], list: true, icon: "i-lucide-circle-dot", label: tk("board.settings.family.states"), none: tk("board.settings.none.states") },
   { id: "columns", tables: ["[[columns]]"], list: true, icon: "i-lucide-columns-3", label: tk("board.settings.family.columns"), none: tk("board.settings.none.columns") },
-  { id: "types", tables: ["[[types]]", "[[types.artifacts]]", "[[types.decisions]]", "[[types.journal]]"], list: true, icon: "i-lucide-layers", label: tk("board.settings.family.types"), none: tk("board.settings.none.types") },
+  { id: "types", tables: ["[[types]]", "[[types.decisions]]", "[[types.journal]]"], list: true, icon: "i-lucide-layers", label: tk("board.settings.family.types"), none: tk("board.settings.none.types") },
+  { id: "artifacts", tables: ["[[types.artifacts]]"], list: true, icon: "i-lucide-files", label: tk("board.settings.family.artifacts"), none: tk("board.settings.none.artifacts") },
   { id: "activity", tables: ["[activity]"], list: false, icon: "i-lucide-activity", label: tk("board.settings.family.activity"), none: tk("board.settings.none.activity") },
   { id: "watch", tables: ["[watch]"], list: false, icon: "i-lucide-eye", label: tk("board.settings.family.watch"), none: tk("board.settings.none.watch") },
   { id: "split", tables: ["[split]"], list: false, icon: "i-lucide-split", label: tk("board.settings.family.split"), none: tk("board.settings.none.split") },
@@ -134,31 +135,33 @@ const FILE_FAMILIES: ReadonlySet<string> = new Set(BOARD_FAMILIES.filter((f) => 
 
 /** The family of a place of the file (`types[0].artifacts[1]`, `watch.pool`): the one function that cuts the vocabulary of places; null for a place no family shows. */
 function boardFamilyOf(place: string): BoardFamilyId | null {
+  if (/^types\[\d+\]\.artifacts\b/.test(place)) return "artifacts";   // an artifact is declared in its type's table, and shown in its own section
   const head = /^\w+/.exec(place)?.[0] ?? "";
   return FILE_FAMILIES.has(head) ? (head as BoardFamilyId) : null;
 }
 
 // What a problem's first word names, when it is not a family's own (a decision, an artifact or a journal kind is declared in a card type).
-const PROBLEM_HEADS: Record<string, BoardFamilyId> = { decisions: "types", artifacts: "types", journal: "types", handler: "types" };
+const PROBLEM_HEADS: Record<string, BoardFamilyId> = { decisions: "types", journal: "types", handler: "types" };
 
 /** The family a problem of the definition points at (`decisions : …`, `types[1].states[2] : …`, `watch.pool : …`); null when it names none. */
 export function boardProblemFamily(problem: string): BoardFamilyId | null {
-  const head = /^\s*(\w+)/.exec(problem)?.[1] ?? "";
-  return boardFamilyOf(head) ?? PROBLEM_HEADS[head] ?? null;
+  const place = /^\s*([\w.[\]]+)/.exec(problem)?.[1] ?? "";
+  return boardFamilyOf(place) ?? PROBLEM_HEADS[place] ?? null;
 }
 
 /** The line of a place in the file, 0 when it is not declared (the setting then takes its default). */
 export const boardLine = (places: Record<string, number> | null, place: string): number => places?.[place] ?? 0;
 
+const sum = <T>(xs: readonly T[], of: (x: T) => number) => xs.reduce((n, x) => n + of(x), 0);
+
 // What the view says of each list, when the file's places are not known (the read of the file was refused).
 const VIEWED: Record<string, (b: BoardView) => number> = {
-  states: (b) => b.states.length, columns: (b) => b.columns.length, types: (b) => b.types.length, repositories: (b) => b.repositories.length,
+  states: (b) => b.states.length, columns: (b) => b.columns.length, types: (b) => b.types.length, artifacts: (b) => sum(b.types, (t) => t.artifacts.length), repositories: (b) => b.repositories.length,
   recipes: (b) => b.recipes.length, routines: (b) => b.routines.length, presets: (b) => b.presets.length, test: (b) => b.tests.length, targets: (b) => b.targets.length,
   // Not tables: the view serves a value, or none. The activity's values are resolved (the engine's when the file says none), so they are shown only while the definition reads.
   split: (b) => (b.split_parent ? 1 : 0), watch: (b) => (b.watch ? 1 : 0), activity: (b) => (b.problem ? 0 : 1),
 };
 
-const sum = <T>(xs: readonly T[], of: (x: T) => number) => xs.reduce((n, x) => n + of(x), 0);
 const some = (...xs: (BoardSay | false)[]): BoardSay[] => xs.filter((x): x is BoardSay => x !== false);
 const when = (n: number, key: MessageKey) => n > 0 && said(key, n);
 
@@ -172,7 +175,9 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "recipes": return { figure: counted(board.recipes.length, U.recipes), facts: some(when(board.recipes.filter((r) => r.ready > 0).length, F.servers)) };
     case "states": return { figure: counted(board.states.length, U.states), facts: some(when(board.states.filter((s) => s.start).length, F.start), when(board.states.filter((s) => s.end).length, F.ends), when(board.states.filter((s) => s.when).length, F.conditions), when(board.states.filter((s) => s.steward).length, F.stewards)) };
     case "columns": return { figure: counted(board.columns.length, U.columns), facts: some(when(board.columns.filter((c) => c.drain).length, F.drain)) };
-    case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.artifacts.length), F.artifacts), when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
+    case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
+    // The tile counts the artifacts by id (an id shared by two types is one artifact), while `count` counts the tables of the file, as every family does.
+    case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: [] };
     case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: NOTHING }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
     case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: NOTHING }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
     case "split": return { figure: board.split_parent ? { value: board.split_parent } : { value: NOTHING }, facts: [] };
@@ -251,7 +256,7 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
   return BOARD_FAMILIES.filter((def) => !board.post || def.id === "board").map((def): BoardFamily => {
     const id = def.id as BoardFamilyId;
     const inFile = FILE_FAMILIES.has(id);
-    const entries = def.list ? Object.entries(places ?? {}).filter(([p]) => new RegExp(`^${id}\\[\\d+\\]$`).test(p)).map(([, line]) => line) : [];
+    const entries = def.list ? Object.entries(places ?? {}).filter(([p]) => (id === "artifacts" ? /^types\[\d+\]\.artifacts\[\d+\]$/ : new RegExp(`^${id}\\[\\d+\\]$`)).test(p)).map(([, line]) => line) : [];
     const keys = Object.keys(places ?? {}).filter((p) => boardFamilyOf(p) === id);
     const alerts: BoardAlert[] = [];
     if (id === "repositories") for (const c of detail.clones) if (!c.present) alerts.push({ kind: "clone", place: c.repository });

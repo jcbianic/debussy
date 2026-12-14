@@ -1105,6 +1105,7 @@
         "states": "States",
         "columns": "Columns",
         "types": "Card types",
+        "artifacts": "Artifacts",
         "activity": "Activity",
         "watch": "Watch",
         "split": "Split",
@@ -1122,6 +1123,7 @@
         "states": "A board declares at least one state.",
         "columns": "One column per state.",
         "types": "No type: the board takes no card.",
+        "artifacts": "No artifact: no type asks for a deposit.",
         "activity": "The engine's default activity weighting.",
         "watch": "No watch: nobody is told of a card that stopped.",
         "split": "No parent type: a card that is split does not become one.",
@@ -1323,7 +1325,19 @@
         "optional": "optional",
         "interactive": "interactive",
         "interactiveOptional": "interactive: optional",
-        "on": "on {artifacts}"
+        "on": "on {artifacts}",
+        "artifactsCount": "{n} artifact | {n} artifacts"
+      },
+      "artifacts": {
+        "label": "The artifacts of type {type}",
+        "tabs": "Card type",
+        "artifact": "Artifact",
+        "description": "Description",
+        "line": "Line",
+        "count": "{n} artifact | {n} artifacts",
+        "bare": "{n} without description",
+        "noDescription": "No description: whoever deposits it is told nothing.",
+        "none": "No artifact declared"
       },
       "targets": {
         "label": "The board's targets",

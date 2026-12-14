@@ -13,7 +13,7 @@ const PENDING: Record<string, string[]> = {
   "board": ["project", "guide"],
   "states": ["sort", "steward_after", "steward_relieve_after", "recruits", "project_status"],
   "types": ["from"],
-  "types.artifacts": ["description", "skill", "default", "contract", "plan", "findings", "walkthrough", "handoff"],
+  "types.artifacts": ["skill", "default", "contract", "plan", "findings", "walkthrough", "handoff"],
   "types.journal": ["answers"],
   "watch": ["silent"],
   "presets": ["capacity"],
@@ -160,7 +160,7 @@ test("an unreadable board keeps what the ledger knows, with no link into the fil
 test("every section is folded by default, its body still in the page (hidden until found)", async () => {
   const { findAll } = await sections(RICH);
   const folds = findAll(".board-fold");
-  assert.equal(folds.length, 15);
+  assert.equal(folds.length, 16);
   assert.ok(folds.every((f) => f.getAttribute("data-open") === null && f.querySelector(".board-fold__body")!.getAttribute("hidden") === "until-found"));
 });
 
@@ -186,7 +186,7 @@ test("a section opened by hand makes the button say « Tout replier »", async (
 
 test("the tiles are two grids, each under its intertitle: the file's families in the order of its grammar, then those read across", async () => {
   const { find, findAll } = await sections(RICH);
-  assert.deepEqual(findAll("[data-test=board-grid-file] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["board", "repositories", "recipes", "states", "columns", "types", "activity", "watch", "split", "targets", "routines", "presets", "test"]);
+  assert.deepEqual(findAll("[data-test=board-grid-file] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "split", "targets", "routines", "presets", "test"]);
   assert.deepEqual(findAll("[data-test=board-grid-elsewhere] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["posts", "groups"]);
   assert.match(find("[data-test=board-grid-file-title]")!.textContent!, /Le fichier.*dans l'ordre de sa grammaire/);
   assert.match(find("[data-test=board-grid-elsewhere-title]")!.textContent!, /Ailleurs.*lecture croisée/);

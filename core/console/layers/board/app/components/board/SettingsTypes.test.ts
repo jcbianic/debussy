@@ -32,18 +32,14 @@ test("its path is the states it passes through over the board's, and its handler
   assert.equal(row(find, "bug").querySelector("[data-key='types.handler'] a"), null);
 });
 
-test("its artifacts are listed with the marks of their form: server, captures and their axes, optional, interactive, recipe, group", async () => {
-  const { find } = await mounted();
-  const r = row(find, "feature");
-  assert.deepEqual([...r.querySelectorAll("[data-key='types.artifacts.label']")].map(text), ["Spécification", "Démo", "Captures", "Note"]);
-  assert.match(text(r.querySelector("[data-key='types.artifacts.form']")!), /serveur/);
-  assert.match(text(r.querySelectorAll("[data-key='types.artifacts.form']")[1]!), /captures/);
-  assert.match(text(r.querySelector("[data-key='types.artifacts.axes']")!), /1 axe/);
-  assert.match(text(r.querySelector("[data-key='types.artifacts.optional']")!), /facultatif/);
-  assert.match(text(r.querySelector("[data-key='types.artifacts.interactive']")!), /interactif/);
-  assert.match(text(r.querySelector("[data-key='types.artifacts.recipe']")!), /console/);
-  assert.match(text(r.querySelector("[data-key='types.artifacts.group']")!), /Cadrage/);
-  assert.equal(text(r.querySelector("[data-key='types.artifacts.id']")!), "spec");
+test("its artifacts are a count that leads to their section on its tab, a dash when it has none", async () => {
+  const { find, emitted } = await mounted();
+  const button = row(find, "feature").querySelector("[data-test=board-type-artifacts]") as HTMLElement;
+  assert.equal(text(button), "4 artefacts");
+  assert.equal(row(find, "feature").querySelector("[data-key^='types.artifacts']"), null);
+  button.click();
+  assert.deepEqual(emitted.artifacts, [["feature"]]);
+  assert.equal(text(row(find, "bug").querySelectorAll("td")[3]!), "—");
 });
 
 test("its decisions say where they are taken and their options; its journal kinds, who writes them", async () => {
