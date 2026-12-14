@@ -97,13 +97,16 @@ class StagePass:
     def stage(self, board: str, caller: Caller, archivable: int) -> int:
         """Each card that entered a state naming a stage steward is told to it once per entry (born on the first), and a final state that names
         none has the instance's archivist, told at most `archivable` cards; how many it was told. A post switched off is told nothing: what is
-        due stays due (its proof is written at the telling) and is told once it is back on. Nothing when Board has no cards."""
+        due stays due (its proof is written at the telling) and is told once it is back on. Nothing when Board has no cards, and nothing
+        read on a board whose states name no stage steward and have no archivist."""
         cards = self._cards()
         if cards is None:
             return 0
         try:
             rules, cycles = self._rules(board), self._cycles(board)
         except DomainError:
+            return 0
+        if not any(m.state for m in rules.cards.stewards()):  # `rules.cards.stage` is None for every state: none is due
             return 0
         with self._lock:
             off, told = self._store.posts_off(board), self._store.told(board, "stage")

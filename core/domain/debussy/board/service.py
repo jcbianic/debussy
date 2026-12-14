@@ -1714,9 +1714,10 @@ class Boards:
     def _active(self, board: str) -> tuple[str, definition.Definition]:
         """The board's id and its active definition, read from the ledger alone; refused as `rules` is."""
         with self._lock:
-            if self._store.board(d.key(board)) is None and (founding := self._founding(board)):
+            b = self._store.board(d.key(board))
+            if b is None and (founding := self._founding(board)):
                 raise not_found("UNKNOWN", f"le board {board} est encore en création (agent {founding[0].name}) : pas encore de carte")
-            b = self._need(board)
+            b = b or self._need(board)
         return b.id, _read(b)
 
     def workflow(self, board: str) -> WorkflowText:
