@@ -264,7 +264,7 @@ def test_a_walk_is_neither_an_intervention_nor_a_gate_nor_a_word_to_anyone(walke
 
 @pytest.mark.proves("527:C6")
 def test_a_walkthrough_with_legends_and_one_written_the_old_way_are_both_deposited(walked):
-    w, c = walked
+    w, _c = walked
     [a] = w.put(tour("a.py:2 : Ce qui change ici.", "b.py:1-2"))
     assert [x.legend for s in a.steps for x in s.anchors] == ["Ce qui change ici.", ""]
     [b] = w.put(tour("a.py:2", "b.py:1-2"))
