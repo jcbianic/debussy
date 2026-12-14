@@ -77,6 +77,8 @@ const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c
 const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
 /** The pending items whose words are highlighted in the text (`paint`): their unit is no longer tinted as a whole. Without the highlight API, or when the words are not found, none: the unit is tinted, as it was. */
 const cited = ref<ReadonlySet<number>>(new Set());
+/** The words of the open field are highlighted (`draft`): the unit of its range is then no longer tinted as a whole (card 524). */
+const drafted = ref(false);
 const self = Symbol("ArtifactSource");
 /** The range of an item's words in the text drawn: its units' own text (a line apart), where the words are found again (`cardExcerptSpan`), cut at the text nodes that hold them. */
 function locate(c: { line: number; end_line?: number | null; excerpt?: string }): Words | null {
@@ -110,12 +112,15 @@ function paint() {
     (ranges[c.strike ? "strike" : c.mark ?? "comment"] ??= []).push(range);
     found.add(c.index);
   }
+  const draft = composing.value && range.value && excerpt ? locate({ ...range.value, excerpt }) : null;
+  if (draft) ranges.draft = [draft];
   cardHighlightsPublish(self, ranges);
   cited.value = found;
+  drafted.value = !!draft;
 }
 const unpaint = () => cardHighlightsPublish(self, null);
 onMounted(paint);
-watch([queuedHere, () => props.lines, () => props.formatted, () => props.revision], paint, { flush: "post" });
+watch([queuedHere, () => props.lines, () => props.formatted, () => props.revision, range, composing], paint, { flush: "post" });
 onBeforeUnmount(unpaint);
 /** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
 let hovered: number | null = null;
@@ -332,7 +337,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     </header>
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x)" :noted="annotated(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x) && !drafted" :noted="annotated(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <span v-if="picked && askAt === x.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
             <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
@@ -355,7 +360,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
           <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
           <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
         </div>
-        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u)" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u) && !drafted" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
           <span v-if="picked && askAt === x.u.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
             <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>

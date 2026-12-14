@@ -897,3 +897,16 @@ test("415:B1 two texts of one version highlight their words side by side: one's 
     assert.equal(registry.has("card-excerpt-comment"), false);
   });
 });
+
+// 524:C1, the words being commented are highlighted while the field is open, and the block is no longer tinted.
+test("524:C1 « Commenter » on some words highlights those words alone: no line is tinted", async () => {
+  await withHighlights(async (registry) => {
+    const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
+    await select(textIn(cellOf(findAll, "7"), "deux"), 0, textIn(cellOf(findAll, "7"), "deux"), 4);
+    await click(ask(find));
+    await settled();
+    assert.ok(find("[data-test=source-composer]"));
+    assert.deepEqual(registry.get("card-excerpt-draft")!.ranges.map((r) => r.toString()), ["deux"]);
+    assert.equal(findAll("[data-range]").length, 0, "the block has no tint");
+  });
+});
