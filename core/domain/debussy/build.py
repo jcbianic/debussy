@@ -381,6 +381,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         extensions=lambda: extensions.report,
         upstream=upstream,
         draft=draft,
+        mark=ledger.mark,
     )  # the line is wired below
     cards = card.wire(
         ledger,

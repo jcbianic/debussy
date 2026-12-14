@@ -100,6 +100,7 @@ from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, ArtifactsFirst, Instance, artifacts_first, read
+from debussy.kernel.sqlite import Settled
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.kernel.views import View
 from debussy.library import Upstream
@@ -172,8 +173,11 @@ class Keeper:
         draft: Worktree | None = None,
         watch: Watch | None = None,
         carded: Callable[[], bool] = lambda: False,
+        mark: Callable[[], str],
     ):
-        """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads."""
+        """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads;
+        `mark`: where the ledger stands (`Ledger.mark`), which `sweep` reads to run again only once it moved."""
+        self._settled = Settled(mark)  # what `sweep` decides on is the ledger's alone (ADR 0087, D7)
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
         self._repo, self._lib, self._carded = watch, upstream, carded
@@ -229,7 +233,10 @@ class Keeper:
 
     def sweep(self) -> int:
         """The instance's pass over its rewordings: a rewording's session leaves the living ones once its run ended, done, failed or
-        stopped (it stays read in Observabilité with its cost). How many were archived."""
+        stopped (it stays read in Observabilité with its cost). How many were archived. A run's end is written by Session's pass: while
+        nothing was written since it last ran whole, it does nothing (an archive refused raises out of it, and it runs again)."""
+        if (at := self._settled.due()) is None:
+            return 0
         sessions, assignments = self._need_bricks()
         held = assignments.list(thread=rewording.THREAD, named=False).assignments
         archived = 0
@@ -237,6 +244,7 @@ class Keeper:
             if not s.live and s.status != "held":
                 sessions.archive(s.id, engine("instance"), "reformulation finie")
                 archived += 1
+        self._settled.ran(at)
         return archived
 
     def _need_bricks(self) -> tuple[Sessions, Assignments]:

@@ -65,7 +65,8 @@ l'activité de chaque carte au repos : 70 ms de CPU toutes les 2 s sur une insta
 Elle garde maintenant le repère (`Ledger.mark`, lu avant ses lectures) de son dernier tour qu'aucun refus n'a touché (`Settled`,
 `kernel/sqlite.py`) ; tant que le repère n'a pas bougé, elle ne lit que lui. Un commit qui tombe pendant un tour fait bouger le repère
 au-delà de celui qu'elle garde : le tour suivant relit. Un tour qui a agi (un handler lancé, un message dit) a écrit : il est suivi d'un
-tour de plus, qui ne trouve rien et se règle.
+tour de plus, qui ne trouve rien et se règle. La passe des reformulations (`Keeper.sweep`), qui archive la session d'une
+reformulation dont le run a fini, suit la même règle : la fin d'un run est écrite par la passe de Session, avant elle.
 
 *Un refus défait le réglage.* Ce que le ledger ne dit pas peut refuser un acte : la pause de Debussy (le fichier `runtime/PAUSE`), le
 fichier d'un agent qui ne se lit pas. Un lancement ou un message refusé (une `DomainError`, un réveil qui répond non) laisse le tour
