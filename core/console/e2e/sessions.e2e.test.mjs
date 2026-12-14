@@ -396,6 +396,27 @@ test("the console's assets travel compressed as the browser accepts, and are kep
   }
 });
 
+test("a page fetches no page it only links to, until the pointer comes to the link", EACH, async () => {
+  assert.doesNotMatch(await (await fetch(`${BASE}/agents`, { headers: { cookie } })).text(), /rel="prefetch"/, "the first bytes prefetch nothing");
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await context.addCookies([{ name: cookie.split("=")[0], value: cookie.split("=").slice(1).join("="), url: BASE, httpOnly: true }]);
+  const visit = await context.newPage();
+  // The routes whose page the browser fetched, but the one shown (already loaded: no import left): a route's loader names its page's chunk
+  // first, whatever the shape the bundler gives the import around it. Were none named, the hover below would find none: red, never green.
+  const fetched = () => visit.evaluate(() => {
+    const files = new Set(performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname.split("/").pop()));
+    return window.useNuxtApp().$router.getRoutes().filter((r) => files.has(String(r.components?.default).match(/[\w-]+\.js\b/)?.[0])).map((r) => r.path);
+  });
+  await visit.goto(`${BASE}/agents`);
+  await visit.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
+  await visit.waitForLoadState("networkidle");
+  assert.deepEqual(await fetched(), [], "the sidebar links to every page, and none was fetched");
+  await visit.hover("[data-test=nav-plan]");
+  for (let i = 0; i < 50 && !(await fetched()).includes("/plan"); i++) await visit.waitForTimeout(100);
+  assert.deepEqual(await fetched(), ["/plan"], "the page under the pointer is fetched before the click");
+  await context.close();
+});
+
 test("the door with no gateway behind it: the scene says it does not answer, never a form, and « Réessayer » opens the door once it does", EACH, async () => {
   const context = await browser.newContext();
   const visit = await context.newPage();
