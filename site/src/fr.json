@@ -483,5 +483,5 @@
   "ar_c0": "Ses autres types de carte en portent moins~:",
   "ar_c_quick": "<code>quick</code>~: <code>framing</code>, <code>questions</code>, <code>demo</code>, <code>pr</code>.",
   "ar_c_large": "<code>large</code>~: <code>framing</code>, <code>plan</code>, <code>architecture</code>, <code>questions</code>.",
-  "ar_e2": "Ces <code>id</code> sont ceux de ce board, pas ceux de Debussy. Pour lire un type en entier, lancez <code>debussy board show --id board-id --card-type work</code>, avec l’id de votre board (<code>work</code> est le type de carte de ce board)."
+  "ar_e2": "Ces <code>id</code> sont ceux de ce board, pas ceux de Debussy. Pour lire un type en entier, lancez <code>debussy board show --id board-id --card-type work</code>, avec l’id de votre board (<code>work</code> est l’un des types de carte de ce board)."
 }
