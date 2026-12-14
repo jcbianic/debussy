@@ -884,3 +884,15 @@ def test_each_sentence_of_the_artifacts_page_is_traced_to_its_source(tmp_path):
         assert key in rows, key
         if rows[key].rstrip().endswith("| tenue |"):
             assert re.search(r"\.py:|ADR|Gloss\.|debussy-product", rows[key]), key
+
+
+# Card 528 (T2): the two pages that spoke of forms now lead to the Artifacts page, in both languages.
+@pytest.mark.proves("528:C5")
+def test_concepts_and_your_boards_file_lead_to_the_artifacts_page_in_both_languages(tmp_path):
+    pages = built(tmp_path)
+    fr = json.loads((REPO_ROOT / "site/src/fr.json").read_text(encoding="utf-8"))
+    link = 'href="../artifacts/index.html#forms"'
+    for path, key in ((CONCEPTS, "d_form4"), ("docs/board-file/index.html", "bf_s6")):
+        span = re.search(rf'<span[^>]*data-t="{key}"[^>]*>(.*?)</span>', pages[path], re.S)
+        assert span and link in span.group(1), f"{path}: EN"
+        assert link in fr[key], f"{path}: FR"
