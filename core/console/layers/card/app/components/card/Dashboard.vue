@@ -24,6 +24,7 @@ const props = defineProps<{
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
   deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
+  asking?: { type: string; busy: boolean; failure: string };   // the gesture of the rail awaited or refused (536)
   forYou?: readonly CardForYouEntry[];   // « À toi », which the page reads from the browser
 }>();
 const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
@@ -39,7 +40,7 @@ const view = defineModel<CardTextView>("view", { default: "formatted" });   // F
 // The party whose conversation is joined from the star (its key; null: none): the page holds it.
 const joined = defineModel<string | null>("joined", { default: null });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; closeStale: []; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ ask: [type: string]; require: [type: string, step: string]; dismiss: []; want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; closeStale: []; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; tidy: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
 // What the talk tab must keep while another tab is open: the replay's time, the ring unfolded and the pill chosen in it (CardTalk).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const pair = defineModel<string | null>("pair", { default: null });
@@ -72,7 +73,7 @@ watch(() => props.detail.card.id, () => { early.value = false; });
 const stage = ref(cardStageChoice(props.detail, props.tab));
 watch(() => props.detail.card.id, () => { stage.value = cardStageChoice(props.detail, props.tab); });
 watch(() => props.tab, (to) => { const own = cardStageOf(props.detail, to); if (own) stage.value = own; });
-/** The open view has its tab in the bar (a piece of the stage chosen, or a tool): the panel is named by it; else, a piece of another stage, an expected one folded, it names itself. */
+/** The open view has its tab in the bar (a piece of the stage chosen, or a tool): the panel is named by it; else, a piece of another stage, it names itself. */
 const named = computed(() => props.tab !== CARD_TALK_TAB && (tools.value.includes(props.tab) || cardArtifactBar(props.detail, props.tab, stage.value).groups.some((g) => g.tabs.some((x) => x.tab === props.tab))));
 function chooseStage(to: string) {
   stage.value = to;
@@ -117,13 +118,12 @@ onBeforeUnmount(() => clearTimeout(forgetting));
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <!-- The one rail, in focus and out of it: « À toi », the stages, the decisions. -->
-      <CardCourse :detail="detail" :stage="stage" @stage="chooseStage">
+      <CardCourse :detail="detail" :stage="stage" :tab="tab" :asking="asking" @stage="chooseStage" @tab="(to) => emit('tab', to)" @ask="(type) => emit('ask', type)" @require="(type, step) => emit('require', type, step)" @dismiss="emit('dismiss')">
         <template v-if="forYou?.length" #head><CardForYou :items="forYou" :active="tab" @open="(t) => emit('tab', t)" @tidy="emit('tidy')" /></template>
       </CardCourse>
       <div class="card-main">
       <!-- The bar of the artifacts, above the panel in both modes, not in it (the panel is the tabpanel its tabs name): the pieces, then the card's own views. The page puts « Revue N » and « Déplier » in `bar-end`. -->
       <CardArtifactBar :detail="detail" :tab="tab" :stage="stage" :tools="tools" @tab="(to) => emit('tab', to)">
-        <template v-if="$slots.ask" #ask="a"><slot name="ask" v-bind="a" /></template>
         <template #tools="slot">
           <span class="card-artifact-bar__sep" role="presentation" />
           <button

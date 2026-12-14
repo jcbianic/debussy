@@ -128,25 +128,16 @@ test("523:C1 for a stage the bar names no stage: only that stage's pieces, no Di
   assert.equal(findAll("[data-test=card-bar-stage]").length, 0);
 });
 
-test("523:C4 « +N attendues » shows the expected pieces, dotted; « Rien de déposé à X » when the stage has none", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactBar, staged("validation"));
-  const more = find("[data-test=card-bar-expected]") as HTMLButtonElement;
-  assert.match(more.textContent!, /\+1 attendue/);
-  assert.equal(more.getAttribute("aria-pressed"), "false");
-  assert.ok(!find("[data-test=card-tab-plan]"), "folded");
-  more.click();
-  await new Promise((r) => setTimeout(r));
-  assert.equal(more.getAttribute("aria-pressed"), "true");
-  const plan = find("[data-test=card-tab-plan]") as HTMLElement;
-  assert.equal(plan.getAttribute("data-expected"), "true");
-  plan.click();
-  assert.deepEqual(emitted.tab!.at(-1), ["plan"]);
+test("536 the bar holds the stage's deposited pieces and the tools: no « +N attendues », no hand, no tray; « Rien de déposé à X » when the stage has none", async () => {
+  const { find, findAll } = await mount(ArtifactBar, staged("validation"));
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-demo", "card-tab-pr"], "a piece expected is the rail's line, not a tab");
+  for (const gone of ["card-bar-expected", "card-bar-offered", "card-ask"]) assert.equal(find(`[data-test=${gone}]`), null, gone);
+  assert.equal(find("[data-test=card-artifact-bar] .card-wish"), null);
   const none = await mount(ArtifactBar, staged("build"));
   assert.match(none.find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
   assert.equal(none.findAll("[role=tab]").length, 0);
   assert.equal(findAll("[data-test=card-bar-none]").length, 0, "a stage with pieces does not say it");
 });
-
 test("a demand on a piece stays marked on its tab", async () => {
   const { find } = await mount(ArtifactBar, { detail: { ...(detail as object), demands: [{ type: "pr", missing: true, required: false }] }, tab: "demo" });
   assert.ok(find("#card-tab-pr .card-tab__ask"));
@@ -197,41 +188,4 @@ test("526 a click on « Échange » says the talk tab", async () => {
   const { find, emitted } = await mount(ArtifactBar, props("demo"));
   (find("[data-test=card-bar-talk]") as HTMLElement).click();
   assert.deepEqual(emitted.tab, [["echange"]]);
-});
-
-// 536 T2: a wish is asked from the bar, on the stage chosen: the page's `ask` slot is drawn beside an expected tab and, for the tray, after « +N attendues ».
-const wishing = (extra: Record<string, unknown> = {}, tab = "demo", stage = "validation") => {
-  const d = staged(stage, tab).detail as unknown as Record<string, unknown>;
-  const course = (d.course as typeof COURSE).map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "architecture", role: "free" }, { type: "report", role: "free" }] } : g));
-  const type = { artifacts: [{ id: "architecture", label: "L'architecture", form: "file" }, { id: "report", label: "Le rapport", form: "link" }] };
-  return { detail: { ...d, course, type, card: { id: 5, archived_at: null }, ...extra }, tab, stage };
-};
-const ask = { ask: ((a: { type: string; label: string; icon: string }) => h("i", { class: "wish", "data-type": a.type, "data-label": a.label, "data-icon": a.icon })) as never };
-const open = async (m: Awaited<ReturnType<typeof mount>>) => { (m.find("[data-test=card-bar-expected]") as HTMLElement).click(); await new Promise((r) => setTimeout(r)); };
-
-test("536:C1 each expected tab carries the hand, no deposited tab does; an archived card has neither hand nor tray", async () => {
-  const m = await mount(ArtifactBar, wishing(), ask);
-  assert.equal(m.findAll(".wish").length, 2, "the tray, before the tabs are unfolded");
-  await open(m);
-  const tabs = m.findAll("[role=tab]");
-  assert.equal(tabs.filter((t) => t.querySelector(".wish")).length, 0, "nothing is inside a tab: a button is never in a tab");
-  assert.deepEqual(tabs.filter((t) => t.nextElementSibling?.matches(".wish")).map((t) => t.id), ["card-tab-plan"], "the expected one, next to its tab; the deposited ones carry none");
-  assert.deepEqual(m.findAll("[data-test=card-bar-tabs] > .wish").map((w) => [w.getAttribute("data-type"), w.getAttribute("data-icon")]), [["plan", "i-lucide-hand-helping"]]);
-  const archived = await mount(ArtifactBar, wishing({ card: { id: 5, archived_at: "2026-12-01T10:00:00Z" } }), ask);
-  await open(archived);
-  assert.equal(archived.findAll(".wish").length, 0);
-  assert.equal(archived.find("[data-test=card-bar-offered]"), null);
-  assert.equal((await mount(ArtifactBar, wishing())).findAll("[data-test=card-bar-offered]").length, 0, "without what asks (no slot), no tray");
-});
-
-test("536:C3 the tray offers the types the stage places and the card holds no shelf for, with the icon of their form", async () => {
-  const m = await mount(ArtifactBar, wishing(), ask);
-  assert.deepEqual([...m.find("[data-test=card-bar-offered]")!.querySelectorAll(".wish")].map((w) => [w.getAttribute("data-type"), w.getAttribute("data-label"), w.getAttribute("data-icon")]), [["architecture", "L'architecture", "i-lucide-file"], ["report", "Le rapport", "i-lucide-link"]]);
-});
-
-test("536:C2 an expected tab that was wished says « demandé · facultatif · manquant »", async () => {
-  const demands = [{ type: "plan", missing: true, required: false, deposited: false }];
-  const m = await mount(ArtifactBar, wishing({ demands }), ask);
-  await open(m);
-  assert.equal(m.find("#card-tab-plan .card-tab__ask")!.getAttribute("aria-label"), "demandé · facultatif · manquant");
 });
