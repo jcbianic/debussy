@@ -206,7 +206,10 @@ def test_archiving_the_followed_card_tells_a_last_message_and_its_return_one_mor
     pair_of.cards.set(str(b), Change.following(str(a)))
     pair_of.cards.set(str(a), Change.archived())
     (text,) = told(pair_of, b)
-    assert text == f"La carte {a} « Une carte » a été archivée, à l'état {pair_of.cards.get(str(a)).card.state or '-'} : `debussy card show --id {a}`."
+    assert (
+        text
+        == f"La carte {a} « Une carte » a été archivée, à l'état {pair_of.cards.get(str(a)).card.state or '-'} : `debussy card show --id {a}`."
+    )
     pair_of.cards.set(str(a), Change.archived(on=False))
     assert len(told(pair_of, b)) == 2 and "est sortie des archives" in told(pair_of, b)[1]
     pair_of.sweep()
