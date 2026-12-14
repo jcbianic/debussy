@@ -817,9 +817,9 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_checkout.py": 696,
     "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 129,
-    "cli/tests/test_contract_cli.py": 260,  # card 531 (T1): + the contract case of `card follow` (every verb has one)
+    "cli/tests/test_contract_cli.py": 261,  # card 541 (T1): `help` is proved in test_help_cli.py
     "cli/tests/test_director_cli.py": 125,
-    "cli/tests/test_help_cli.py": 50,  # card 541 (T0): the strict parse of a help template, and why not the resilient one
+    "cli/tests/test_help_cli.py": 191,  # card 541 (T1): the index, the topic card, --json, the refusal, and the four guards that bite
     "cli/tests/test_host_cli.py": 67,
     "cli/tests/test_instance_agents_cli.py": 207,
     "cli/tests/test_instance_align_cli.py": 151,
@@ -1923,11 +1923,22 @@ def test_the_git_arguments_guard_bites():
     assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")}, GIT_ARGS)  # the module itself does
 
 
+def told_by_data() -> dict[str, str]:
+    """The texts the CLI tells an agent that are data, not Python (`help.toml`, card 541): the guard reads them as it reads strings."""
+    return {str(p.relative_to(CORE)): p.read_text(encoding="utf-8") for p in CLI.glob("*.toml")}
+
+
 def test_the_core_tells_no_agent_a_git_command():
     told = {f: sorted(c) for f, text in outside_the_git_module().items() if (c := git_told_in(text))}
+    told |= {f: sorted(c) for f, text in told_by_data().items() if (c := set(GIT_TOLD.findall(text)))}
     assert not told, "the core names a git command (ADR 0063: git is the agents', who know it; an instruction goes in a template): " + str(
         told
     )
+
+
+def test_the_git_guard_reads_the_help_topics():
+    assert told_by_data(), "help.toml is read by the guard"
+    assert GIT_TOLD.findall('run = "git worktree add x"') == ["git worktree"]
 
 
 def test_the_git_guard_bites():

@@ -1,7 +1,9 @@
-"""`debussy help` (card 541): T0, the proof of how a help template is read, before anything is built on it."""
+"""`debussy help` (card 541): how a template is read (T0), the index, the topic card and the guards (T1)."""
 
 from __future__ import annotations
 
+import json
+import re
 import shlex
 
 import pytest
@@ -9,7 +11,9 @@ import typer.main
 from typer import _click
 from typer.core import TyperGroup
 
-from debussy_cli.app import app
+from debussy.session import Start, Tell
+from debussy_cli import help as helps
+from debussy_cli.app import TABLE, app
 
 
 def misparsed(run: str, *, resilient: bool = False) -> str:
@@ -48,3 +52,140 @@ def test_a_resilient_parse_swallows_the_unknown_option_which_is_why_the_guard_pa
     # must not use it, or a renamed option would go unseen.
     assert misparsed("debussy card show --idd 1", resilient=True) == ""
     assert misparsed("debussy card show --idd 1") != ""
+
+
+# ---- T1: the index, the topic `card`, the guards
+
+
+# What the root holds that no topic teaches yet: a name leaves the list when a topic's `run` uses it (T2 shrinks it).
+REFERENCE_ONLY = {
+    "start": "the instance's own, not an agent's gesture",
+    "stop": "the instance's own, not an agent's gesture",
+    "init": "the instance's own, not an agent's gesture",
+    "update": "the instance's own, not an agent's gesture",
+    "test": "T2: topic test",
+    "session": "reference, read with -h",
+    "assignment": "reference, read with -h",
+    "agent": "T2: topic delegate",
+    "skills": "reference, read with -h",
+    "library": "reference, read with -h",
+    "board": "T2: topic board",
+    "plan": "reference, read with -h",
+    "host": "reference, read with -h",
+    "journal": "reference, read with -h",
+    "run": "T2: topic test",
+    "instance": "reference, read with -h",
+    "account": "reference, read with -h",
+    "runner": "reference, read with -h",
+    "director": "reference, read with -h",
+    "timing": "reference, read with -h",
+    "whoami": "named by the index's YOU block",
+    "help": "this very command",
+}
+
+
+def unreadable(topics) -> list[str]:
+    """The templates that do not read as a command of this CLI (`misparsed`), by topic."""
+    return [f"{t.name}: {g.run}: {why}" for t in topics for g in t.gestures if (why := misparsed(helps.fill(g.run, "1", "x")))]
+
+
+def uncovered(root, topics, reference_only) -> list[str]:
+    """The names of the root that no template's `run` uses and that are not reference only."""
+    used = {g.run.split()[1] for t in topics for g in t.gestures}
+    return sorted(set(root) - used - set(reference_only))
+
+
+def prose(topics) -> list[str]:
+    return [x for t in topics for x in (t.title, t.summary, *(g.does for g in t.gestures))]
+
+
+def handler_of_a_card(world, cli):
+    world.add_board("auto", "draft", name="Auto")
+    cli("card", "create", "--title", "Une carte", "--board", "auto")
+    return {"DEBUSSY_SESSION_ID": world.sessions.tell(Tell(name="orch", text="x", start=Start(owner="card:1"))).session}
+
+
+@pytest.mark.proves("541:C1")
+def test_the_index_names_no_session_outside_one_and_the_card_and_board_inside_one(world, cli):
+    out = cli("help")
+    assert out.exit_code == 0 and "No session declared" in out.output
+    assert "card" in out.output and "debussy help <topic>" in out.output
+    mine = handler_of_a_card(world, cli)
+    inside = cli("help", env=mine).output
+    assert "No session declared" not in inside
+    assert "card      1 « Une carte »" in inside and "board     auto « Auto »" in inside
+
+
+def test_a_session_the_ledger_does_not_know_is_said_not_refused(cli):
+    out = cli("help", env={"DEBUSSY_SESSION_ID": "ghost"})
+    assert out.exit_code == 0 and "ghost" in out.output and "not in the ledger" in out.output
+
+
+@pytest.mark.proves("541:C2")
+def test_the_topic_card_gives_each_gesture_a_sentence_and_a_command_on_the_card_of_the_session(world, cli):
+    outside = cli("help", "card").output
+    assert "debussy card show --id <n>" in outside
+    mine = handler_of_a_card(world, cli)
+    inside = cli("help", "card", env=mine).output
+    assert "debussy card show --id 1" in inside and "<n>" not in inside
+    assert "debussy card state --id 1 --to <state>" in inside
+    for g in helps.topics()["card"].gestures:
+        assert g.does in " ".join(inside.split())
+
+
+@pytest.mark.proves("541:C5")
+def test_what_is_no_topic_is_refused_with_the_closest_and_the_topics(cli):
+    out = cli("help", "nope")
+    assert out.exit_code == 2
+    assert "NO_HELP" in out.output and "'nope'" in out.output and "Topics: card" in out.output
+    close = cli("help", "cardd").output
+    assert "Closest:" in close and "card" in close.split("Closest:")[1].split("Topics:")[0]
+    assert cli("help", "card", "show").exit_code == 2  # a command's page comes with T4
+
+
+@pytest.mark.proves("541:C6")
+def test_the_index_and_the_topic_answer_in_json(world, cli):
+    index = json.loads(cli("help", "--json").output)
+    assert index["kind"] == "index" and index["you"] is None
+    assert [t["name"] for t in index["topics"]] == ["card"]
+    mine = handler_of_a_card(world, cli)
+    assert json.loads(cli("help", "--json", env=mine).output)["you"]["card"] == 1
+    topic = json.loads(cli("help", "card", "--json", env=mine).output)
+    assert topic["kind"] == "topic" and topic["topic"] == "card"
+    first = topic["gestures"][0]
+    assert first["command"] == "debussy card show --id <n>" and first["example"] == "debussy card show --id 1"
+
+
+def test_the_help_is_a_root_verb_that_loads_lazily():
+    assert "help" in TABLE and not TABLE["help"].noun
+
+
+@pytest.mark.proves("541:C1")
+def test_a_page_holds_in_40_lines_of_80_columns(world, cli):
+    mine = handler_of_a_card(world, cli)
+    for args, env in [(("help",), None), (("help",), mine), (("help", "card"), None), (("help", "card"), mine)]:
+        lines = cli(*args, env=env).output.splitlines()
+        assert len(lines) <= 40 and max(map(len, lines)) <= 80, args
+
+
+def test_every_template_reads_as_a_command_of_the_cli():
+    assert unreadable(helps.topics().values()) == []
+
+
+def test_the_root_is_covered_by_the_topics_or_reference_only():
+    assert uncovered([*TABLE, "whoami", "help"], helps.topics().values(), REFERENCE_ONLY) == []
+    assert set(REFERENCE_ONLY) <= {*TABLE, "whoami", "help"}, "a name left the root: drop it from REFERENCE_ONLY"
+
+
+def test_the_prose_of_a_topic_never_cites_debussy():
+    assert [x for x in prose(helps.topics().values()) if re.search(r"\bdebussy\b", x, re.I)] == []
+
+
+@pytest.mark.proves("541:C7")
+@pytest.mark.proves("541:C8")
+def test_the_help_guards_bite():
+    renamed = helps.Topic("t", "t", "s", (), (), (helps.Gesture("g", "does", "debussy card show --idd {card}"),))
+    assert unreadable([renamed]) != []
+    assert uncovered([*TABLE, "newcomer"], helps.topics().values(), REFERENCE_ONLY) == ["newcomer"]
+    cites = helps.Topic("t", "t", "run debussy now", (), (), ())
+    assert [x for x in prose([cites]) if re.search(r"\bdebussy\b", x, re.I)] != []

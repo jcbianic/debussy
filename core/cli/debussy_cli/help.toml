@@ -1,0 +1,34 @@
+# The topics `debussy help` teaches (card 541). A gesture's `run` is its template: `{card}` and `{board}` become the card and the board of the
+# session that asks (`<n>` and `<board>` outside one). The prose never says `debussy`; a guard reads each `run` with the CLI's own parser.
+
+[[topic]]
+name = "card"
+title = "move a card forward"
+summary = "A card is a piece of work to deliver, addressed by its number: a brief, a board, a type, a state, a journal and artifacts. Its handler moves it; the Director decides."
+words = ["card", "handler", "journal", "progress", "gate"]
+see = []
+
+[[topic.gesture]]
+name = "Read it"
+does = "brief, state, gates and what holds them, journal"
+run = "debussy card show --id {card}"
+
+[[topic.gesture]]
+name = "Say where it is"
+does = "one line; the last one is shown on the board"
+run = "debussy card progress --id {card} <text>"
+
+[[topic.gesture]]
+name = "Write to its journal"
+does = "a kind its type declares: the card's page lists them"
+run = "debussy card write --id {card} --kind <kind> <text>"
+
+[[topic.gesture]]
+name = "Move it"
+does = "only once the next state's gate is open"
+run = "debussy card state --id {card} --to <state>"
+
+[[topic.gesture]]
+name = "Declare its branch"
+does = "where its diff is read"
+run = "debussy card branch --id {card} --head <branch>"

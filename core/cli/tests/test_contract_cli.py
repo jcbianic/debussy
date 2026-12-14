@@ -216,6 +216,7 @@ PROVED_ELSEWHERE = {
     "test": "test_checkout.py",
     "update": "test_update_installed.py",
     "run": "test_run_cli.py",
+    "help": "test_help_cli.py",
 }
 
 

@@ -18,6 +18,7 @@
     debussy account …     the Claude Code account the sessions run under: show, login, logout (account.py)
     debussy runner …      a Director's machine as a runner: join a Hub, serve its orders, list the runners (runner.py, ADR 0106)
     debussy director …    the Director's login, which the console's door asks: password (director.py, ADR 0027)
+    debussy help …        what to run, by intent: an index, then a topic (help.py)
     debussy whoami        the declared session (DEBUSSY_SESSION_ID); 2 when none is declared
 
 The root is lazy (LazyGroup): TABLE names each command, its module and its short help, in the order `debussy -h` lists them, and a
@@ -76,6 +77,11 @@ TABLE: dict[str, Entry] = {
         "instance",
         "init",
         "Create an instance: its debussy.toml, a pyproject.toml that pins this Debussy, and the default library with its steward.",
+    ),
+    "help": _verb(
+        "help",
+        "help_command",
+        "What to run, by intent: the index, or the page of a topic (`debussy help card`): each gesture in a sentence and a command to copy, on the card and the board of your session when you are in one. Exit 2 when the words are no topic, with the closest.",
     ),
     "test": _verb(
         "checkout",
