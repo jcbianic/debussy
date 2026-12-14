@@ -808,7 +808,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 111,
-    "cli/tests/test_card_cli.py": 2199,  # card 536 (T1): + the three tests of `card demand --anytime --note` (the wish) and of its line in `card show`
+    "cli/tests/test_card_cli.py": 2201,  # card 536 (T1): + the three tests of `card demand --anytime --note` (the wish) and of its line in `card show`
     "cli/tests/test_card_clone_cli.py": 147,  # card 472 (T1): + the group off circuit: its block, its json key, its action line, the words of a GitHub that does not answer
     "cli/tests/test_card_recap_cli.py": 49,
     "cli/tests/test_card_recipe_cli.py": 109,
@@ -849,7 +849,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
     "gateway/tests/test_board_gateway.py": 551,
-    "gateway/tests/test_card_gateway.py": 1116,  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
+    "gateway/tests/test_card_gateway.py": 1117,  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 62,
     "gateway/tests/test_cli_gateway.py": 222,
     "gateway/tests/test_cli_launcher.py": 372,
