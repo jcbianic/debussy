@@ -715,7 +715,7 @@ class Cards:
         elif not self._store.unfollow(c.id, other):
             return None
         text = f"suit la carte {other}" if change.on else f"ne suit plus la carte {other}"
-        return _Made(self._clock(), "follow", text, {"card": other, "on": change.on})
+        return _Made(self._clock(), "follow", text, {"card": str(other), "on": "yes" if change.on else "no"})
 
     def _tells(self, c: CardEntry, text: str, caller: Caller) -> None:
         """What follows a change, told to the card's handler; nothing to say, nothing told."""
