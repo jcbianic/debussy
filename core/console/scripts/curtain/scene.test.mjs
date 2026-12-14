@@ -19,7 +19,7 @@ test("the delivered file is the generator's output", () => {
 });
 
 test("every layer sits on whole pixels of the world", () => {
-  assert.equal(layers.length, 19);
+  assert.equal(layers.length, 25);
   for (const { viewBox, style } of layers) {
     for (const n of viewBox.split(" ")) assert.match(n, /^\d+$/, viewBox);
     for (const k of ["--sk-x", "--sk-y", "--sk-w", "--sk-h"]) assert.match(props(style)[k], /^\d+$/, style);
@@ -28,7 +28,7 @@ test("every layer sits on whole pixels of the world", () => {
 
 test("the seam with the stylesheet: the layers, their modifiers and their properties", () => {
   for (const mod of ["rise", "drift", "shoot", "bob"]) assert.equal(count(mod).length, 1, mod);
-  assert.equal(count("twinkle").length, 6);
+  assert.equal(count("twinkle").length, 12);   // seven stars, five fireflies
   for (const l of count("twinkle")) assert.ok(props(l.style)["--sk-period"], l.style);
   assert.equal(count("frame").length, 6);
   for (const l of count("frame")) assert.ok(props(l.style)["--sk-period"] && props(l.style)["--sk-at"], l.style);
@@ -48,7 +48,7 @@ test("every line is one of the forms of ADR 0114", () => {
   const MOD = "(?: curtain__layer--(?:rise|fade|frame|rest|twinkle|drift|shoot|bob))*";
   const line = new RegExp(`^<svg class="curtain__layer${MOD}" viewBox="\\d+ \\d+ \\d+ \\d+" style="--sk-x:\\d+;--sk-y:\\d+;--sk-w:\\d+;--sk-h:\\d+(?:;--sk-period:[\\d.]+s)?(?:;--sk-at:[\\d.]+s)?" aria-hidden="true">(?:${path})*</svg>$`);
   const lines = scene.split("\n").filter(Boolean);
-  assert.equal(lines.length, 19);
+  assert.equal(lines.length, 25);
   for (const l of lines) assert.match(l, line, l.slice(0, 120));
 });
 
@@ -68,20 +68,21 @@ test("the drawing stays within its weight", () => {
   assert.ok(zipped <= 38_000, `${zipped} bytes gzipped`);
 });
 
-// The drawing is pinned: these are the paths of the lake redrawn by card 383 (moon, reflection, foreground, clouds, sky). Card 317 renamed
-// the vocabulary without moving a pixel; card 383 moved them on purpose, so the hash is renewed with every deliberate touch-up.
-const PATHS_SHA256 = "c8a145184d59e43accd1ea3072944120738772b72e6b71ff582c4846391e3303";
+// The drawing is pinned: these are the paths of the lake redrawn by card 383 (moon, reflection, foreground, clouds, sky), then brought
+// into the band a window shows (the lake v2: the milky way, the stars, the far peaks, the boat, the heron, the fireflies). Card 317 renamed
+// the vocabulary without moving a pixel; card 383 and the lake v2 moved them on purpose, so the hash is renewed with every deliberate touch-up.
+const PATHS_SHA256 = "9137830c5ee9d4e440ea2e287b0eefe10cb199560fe0844537be1f76d9ee30ef";
 
-test("the drawing is pinned: the paths, in order, are those of the lake of card 383", () => {
+test("the drawing is pinned: the paths, in order, are those of the lake v2", () => {
   const paths = scene.match(/<path [^>]*\/>/g);
-  assert.equal(paths.length, 89);
+  assert.equal(paths.length, 96);
   assert.equal(createHash("sha256").update(paths.join("\n")).digest("hex"), PATHS_SHA256);
 });
 
 test("the layers of each motion are counted", () => {
   assert.deepEqual(
     Object.fromEntries(["rise", "drift", "bob", "shoot", "twinkle", "frame", "rest", "fade"].map((m) => [m, count(m).length])),
-    { rise: 1, drift: 1, bob: 1, shoot: 1, twinkle: 6, frame: 6, rest: 1, fade: 4 },
+    { rise: 1, drift: 1, bob: 1, shoot: 1, twinkle: 12, frame: 6, rest: 1, fade: 4 },
   );
 });
 
