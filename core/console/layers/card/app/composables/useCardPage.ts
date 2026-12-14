@@ -22,7 +22,7 @@ export function useCardPage(id: Ref<string>) {
   const opens = (news: CardNews) => (data.value ? cardOpening(data.value, news) : CARD_JOURNAL_TAB);   // the first entry of « À toi », from the same news as its first list (useCardForYou)
   const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? opens({ talk: false, pieces: [] })));
   watch(id, () => { opening.value = null; direct = false; });
-  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = opens(cardOpeningNews(direct, { opened: seen.opened.value, arrived: seen.arrived.value })); });
+  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = opens(cardOpeningNews(!!direct, { opened: seen.opened.value, arrived: seen.arrived.value })); });
   watch(tab, (t) => { talking.value = t === CARD_TALK_TAB; }, { immediate: true });
   /** Opens a tab; the address keeps it. */
   const setTab = (t: string) => {
