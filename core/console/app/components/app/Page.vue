@@ -26,6 +26,7 @@ const emit = defineEmits<{ arrived: [] }>();
 const { t } = useI18n();
 const railName = computed(() => props.railLabel ?? t("shell.rail.details"));
 const slots = useSlots();
+const kept = props.move && slots.rail ? useAside().squeezed.value : undefined;   // a page that arrives by `move` (a walk, ‹ ›) keeps the fold of the one it replaces: read before the claim clears it
 const aside = slots.rail ? useAsideClaim(props.focus === undefined ? props.needs : 0) : null;   // `focus` wins over `needs`: then the room is not guessed
 const mounted = ref(false);   // the layout is drawn before the page's setup runs: `railWide` folds the sidebar once mounted, so the payload never contradicts what the server drew
 // `wide`: the page's room is taken from the sidebar, folded while it is shown, never remembered. `railWide`: the same, while the rail is a column (under 1100 px it is a panel).
@@ -46,7 +47,8 @@ const fit = () => {
 };
 watch(() => props.needs, () => { if (props.needs) tight = null; fit(); });
 watch(() => props.railWide, () => { tight = null; fit(); });   // the column's width changed, the root's did not: no resize to wait for
-if (aside && props.focus !== undefined) aside.squeezed.value = props.focus;   // after the claim, which clears it
+if (aside && kept !== undefined) aside.squeezed.value = kept;   // `move`: the fold of the previous page, not the `focus` of this one; the `watch` below applies the changes that follow
+else if (aside && props.focus !== undefined) aside.squeezed.value = props.focus;   // after the claim, which clears it
 else if (aside && props.needs) tight = aside.squeezed.value;   // what the claim guessed from the window's width is the last fit: a `needs` that leaves gives the rail back
 watch(() => props.focus, (f) => { if (aside) aside.squeezed.value = f ?? false; });
 const card = props.head === "card";   // a header that stays a card: never compact, never stuck, it scrolls away with the page's top

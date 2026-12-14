@@ -530,3 +530,33 @@ test("532 a sidebar folded for the page's room (`wide`) is a folded sidebar for 
   await mount(Page, { needs: 1000 }, railSlots);   // 1432: 1032 beside the rail
   assert.equal(railFolded(), false);
 });
+
+// 532 T3b: a walk (‹ ›) keeps the rail's fold: the page that arrives by `move` takes the fold of the one it replaces, whatever its own `focus` says at the start.
+const folding = (squeezed: boolean) => { nuxt.states.clear(); nuxt.states.set("aside-squeezed", ref(squeezed)); };
+
+test("532 a page that arrives by move keeps the fold of the page it replaces, whatever its focus", async () => {
+  folding(true);
+  await mount(Page, { move: "forward", focus: false }, railSlots);
+  assert.equal(railFolded(), true, "the previous card was in focus: this one, opening on the Échange, keeps the gutter");
+  folding(false);
+  await mount(Page, { move: "back", focus: true }, railSlots);
+  assert.equal(railFolded(), false, "the previous card had its rail: this one, opening on an artifact, keeps it");
+});
+
+test("532 without a move the request sets the fold back, as before", async () => {
+  folding(true);
+  await mount(Page, { focus: false }, railSlots);
+  assert.equal(railFolded(), false);
+  folding(false);
+  await mount(Page, { focus: true }, railSlots);
+  assert.equal(railFolded(), true);
+});
+
+test("532 a focus that changes during a page that arrived by move applies", async () => {
+  folding(true);
+  const { set } = await mount(Page, { move: "forward", focus: false }, railSlots);
+  await set({ focus: true });
+  assert.equal(railFolded(), true);
+  await set({ focus: false });
+  assert.equal(railFolded(), false);
+});
