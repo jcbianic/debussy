@@ -13,9 +13,9 @@ test("the frieze draws the course in order: the pieces to answer under « Intera
   assert.deepEqual(named(frieze()), [
     "stage:framing", "heading:interactive", "piece:questions", "decision:framing", "piece:framing", "stage:build",
     "stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr",
-    "heading:observability", "tool:echange", "tool:journal", "tool:timeline",
+    "heading:observability", "tool:journal", "tool:timeline",
   ]);
-  assert.deepEqual(frieze().filter((r) => r.kind === "piece" || r.kind === "tool").map((r) => [r.tab, r.section]).filter(([, s]) => s), [["questions", "interactive"], ["echange", "observability"], ["journal", "observability"], ["timeline", "observability"]]);
+  assert.deepEqual(frieze().filter((r) => r.kind === "piece" || r.kind === "tool").map((r) => [r.tab, r.section]).filter(([, s]) => s), [["questions", "interactive"], ["journal", "observability"], ["timeline", "observability"]]);
 });
 
 test("the free pieces of the stage before a decision (the plan, the architecture) are drawn under that decision, after the piece it judges; the group to answer opens the stage", () => {
@@ -34,13 +34,13 @@ test("a type with no decision (large, quick) and a card on no board draw each pi
   assert.deepEqual(rows.slice(0, 3), ["stage:framing", "piece:framing", "piece:questions"]);
   assert.equal(new Set(rows).size, rows.length, "no duplicate line");
   assert.ok(!rows.includes("heading:interactive"));
-  assert.deepEqual(named(frieze({ course: [] })), ["heading:undeclared", "piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(named(frieze({ course: [] })), ["heading:undeclared", "piece:framing", "piece:questions", "piece:demo", "piece:pr", "heading:observability", "tool:journal", "tool:timeline"]);
 });
 
 test("340:C9 a type deposited that the course does not place is still a line, before the foot; a card with no course has the deposited types, then the foot", () => {
   const other = { ...PR, type: "notes", label: "Les notes" };
-  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-7), ["piece:pr", "heading:undeclared", "piece:notes", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
-  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["heading:undeclared", "piece:framing", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
+  assert.deepEqual(named(frieze({ groups: [{ label: "", types: [...SHELVES, other] }] })).slice(-6), ["piece:pr", "heading:undeclared", "piece:notes", "heading:observability", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(named(frieze({ course: [], groups: [{ label: "", types: [FRAMING, { ...other, count: 0, versions: [] }] }] })), ["heading:undeclared", "piece:framing", "heading:observability", "tool:journal", "tool:timeline"]);   // nothing deposited, nothing to open
 });
 
 test("340:C9 no title « Hors déclaration » when every type deposited is placed by the course", () => {
@@ -56,7 +56,7 @@ test("no title for an empty group; the pieces to answer keep the board's order, 
   assert.deepEqual(rows.slice(1, 5), ["heading:interactive", "piece:prototype", "piece:questions", "decision:framing"]);
   const validation = COURSE.map((g) => (g.result ? { ...g, decisions: [{ ...awaits, pieces: [{ type: "demo", role: "judged" }, { type: "prototype", role: "answer" }] }] } : g));
   const tail = named(frieze({ course: validation, groups: [{ label: "", types: [...SHELVES, proto] }] } as never));
-  assert.deepEqual(tail.slice(tail.indexOf("stage:validation")), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "heading:interactive", "piece:prototype", "heading:observability", "tool:echange", "tool:journal", "tool:timeline"]);
+  assert.deepEqual(tail.slice(tail.indexOf("stage:validation")), ["stage:validation", "piece:demo", "tool:diff", "tool:metrics", "piece:pr", "heading:interactive", "piece:prototype", "heading:observability", "tool:journal", "tool:timeline"]);
   assert.ok(!tail.slice(tail.indexOf("stage:validation")).some((r) => r.startsWith("decision:")), "the decision is the stage's own line");
   const two = COURSE.map((g) => (g.result ? { ...g, decisions: [awaits, { ...awaits, decision: "landing", label: "Atterrissage", pieces: [] }] } : g));
   const many = named(frieze({ course: two } as never));
