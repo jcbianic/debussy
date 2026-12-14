@@ -8,10 +8,10 @@ import pytest
 from debussy.artifact import (
     BACKGROUND_MAX,
     CONTEXT_MAX,
+    FORMS,
     Artifact,
     ArtifactType,
     ArtifactView,
-    FORMS,
     applicable,
     link_kind,
     shelves,
