@@ -115,7 +115,7 @@ const cast: BoardFlow = {
 };
 const cast$ = (more = {}) => props({ flow: cast, type: "work", ...more });
 
-test("the Director's mark sits on the gate his verdict opens, dimmed and naming the first on a gate that asks it again; none where there is no verdict", async () => {
+test("without edges each gate stays on its own box: the Director's mark there, dimmed and naming the first on a gate that asks it again; none where there is no verdict", async () => {
   const { find, findAll } = await mount(Workflow, cast$());
   assert.deepEqual(findAll("[data-test^=board-flow-verdict-]").map((g) => [g.getAttribute("data-test"), g.hasAttribute("data-same")]), [["board-flow-verdict-plan", false], ["board-flow-verdict-implement", true]]);
   assert.match(find("[data-test=board-flow-verdict-plan]")!.textContent!, /Verdict de cadrage/);
@@ -273,10 +273,10 @@ test("529:C3 the pieces are on the state where they are given: Le cadrage on Cad
   const on = (state: string) => findAll(`[data-test^=board-flow-piece-${state}-]`);
   assert.deepEqual(opens(on("framing")), ["go"]);
   assert.match(on("framing")[0]!.querySelector("title")!.textContent!, /Le cadrage/);
-  assert.ok(opens(on("implement")).includes("review"));
-  assert.ok(opens(on("validation")).includes("landing"));
-  assert.match(on("implement").find((e) => e.getAttribute("data-opens") === "review")!.querySelector("title")!.textContent!, /La PR/);
-  assert.match(on("validation").find((e) => e.getAttribute("data-opens") === "landing")!.querySelector("title")!.textContent!, /La PR/);
+  assert.deepEqual(opens(on("implement")), ["review"]);
+  assert.deepEqual(opens(on("validation")), ["landing"]);
+  assert.match(on("implement")[0]!.querySelector("title")!.textContent!, /La PR/);
+  assert.match(on("validation")[0]!.querySelector("title")!.textContent!, /La PR/);
 });
 
 test("529:C4 with quick, « Verdict de cadrage » on En attente du Go opens Implémentation", async () => {
@@ -317,4 +317,27 @@ test("the name of a box says what it takes to leave it", async () => {
   const label = find("[data-test=board-flow-state-go]")!.getAttribute("aria-label")!;
   assert.match(label, /Pour en sortir vers Plan : /);
   assert.match(label, /Verdict de cadrage/);
+});
+
+const at = (e: Element) => (e.getAttribute("transform")!.match(/translate\(([-\d.]+),([-\d.]+)\)/)!.slice(1).map(Number) as [number, number]);
+
+test("529:C8 the tab straddles the bottom edge like the discs, and leaves the id of the state readable", async () => {
+  const { find } = await mount(Workflow, debussy());
+  const tab = at(find("[data-test=board-flow-verdict-go]")!), disc = at(find("[data-test^=board-flow-piece-framing-]")!);
+  assert.equal(tab[1] + 10, disc[1], "the tab is centred on the edge, as the discs are");
+  assert.ok(tab[1] >= 38, "it starts under the line of the id (y 37)");
+});
+
+test("529:C9 the exit never runs over the faces of who stands on the state, whatever the type", async () => {
+  const crowd = { ...DEBUSSY_FLOW, states: DEBUSSY_FLOW.states.map((s) => (s.id === "go" || s.id === "plan" ? { ...s, recruits: ["a", "b", "c"] } : s)) };
+  for (const type of ["work", ""]) {
+    const { findAll } = await mount(Workflow, props({ flow: crowd, type }));
+    for (const id of ["go", "plan"]) {
+      const faces = findAll(`[data-test^=board-flow-face-${id}-]`).map((f) => at(f)[0] - 13);
+      assert.ok(faces.length > 0);
+      const marks = [...findAll(`[data-test=board-flow-verdict-${id}]`).map((e) => at(e)[0] + Number(e.querySelector("rect")?.getAttribute("width") ?? 20)), ...findAll(`[data-test^=board-flow-piece-${id}-]`).map((e) => at(e)[0] + 9.5)];
+      assert.ok(marks.length > 0);
+      assert.ok(Math.max(...marks) <= Math.min(...faces), `${id}/${type}: exit ends at ${Math.max(...marks)}, faces start at ${Math.min(...faces)}`);
+    }
+  }
 });

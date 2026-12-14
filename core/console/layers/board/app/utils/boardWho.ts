@@ -17,12 +17,13 @@ export type FlowBand = { board: { agent: string; posts: ("steward" | "watch")[] 
 
 const asks = (s: WorkflowState) => s.entry.filter((n) => n.kind === "decision");
 
-/** The state whose box carries the gate of `state` (its exit): the nearest forward source of `state` before it on the path of `type` (`""`: the board); itself when none leads to it (the birth state);
+/** The state whose box carries the gate of `state` (its exit): the nearest forward source of `state` strictly before it on the path of `type` (`""`: the order of the board); itself when none leads to it (the birth state);
  *  `""` off the path of the type. */
 function flowHost(flow: BoardFlow, state: string, type: string): string {
   if (type && !flow.types.find((t) => t.id === type)?.states.includes(state)) return "";
-  const order = flow.states.map((s) => s.id);
-  const from = flow.edges.filter((e) => e.target === state && !e.back && (!type || e.types.includes(type))).map((e) => order.indexOf(e.source));
+  const order = type ? flow.types.find((t) => t.id === type)?.states ?? [] : flow.states.map((s) => s.id);
+  const at = order.indexOf(state);
+  const from = flow.edges.filter((e) => e.target === state && !e.back && (!type || e.types.includes(type))).map((e) => order.indexOf(e.source)).filter((i) => i >= 0 && i < at);
   return from.length ? order[Math.max(...from)]! : state;
 }
 

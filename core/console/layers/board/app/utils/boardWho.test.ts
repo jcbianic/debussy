@@ -140,3 +140,13 @@ test("529:C6 the Director stands on the state where he gives his verdict, not on
   assert.deepEqual(dir("plan", "work")!.verdicts.map((v) => v.same), ["En attente du Go"]);
   assert.equal(dir("implement", "work"), undefined);
 });
+
+test("529:H5 the host is before the state: a forward edge from a later state is no host; with a type, the order is its path", () => {
+  const e = (source: string, target: string, types: string[] = []) => ({ source, target, types, back: false });
+  const f: BoardFlow = { ...flow, states: ["a", "b", "c"].map((id) => st(id, { entry: [need("artifact", "X")], types: ["work"] })), edges: [e("c", "a"), e("a", "b", ["work"]), e("c", "b", ["work"])], types: [{ id: "work", label: "work", states: ["a", "b", "c"], handler: "", verdicts: [] }] };
+  assert.equal(flowHost(f, "b", ""), "a");
+  assert.equal(flowHost(f, "b", "work"), "a");
+  const path: BoardFlow = { ...f, states: f.states, edges: [e("a", "b", ["work"]), e("a", "c", ["work"]), e("b", "c", ["x"])], types: [{ ...f.types[0]!, states: ["a", "c", "b"] }] };
+  assert.equal(flowHost(path, "b", "work"), "a");
+  assert.equal(flowHost(path, "c", "work"), "a");
+});
