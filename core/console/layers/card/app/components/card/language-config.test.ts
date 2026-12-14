@@ -45,14 +45,14 @@ test("the rail names its stages' status, its end and its decisions' in English",
   const decision = (status: string) => ({ decision: "go", label: "Go", status, option: "", option_label: "Yes", green: true, before: "b", opens: "b", pieces: [{ type: "demo", role: "judged" }] });
   const course = [stage("Frame", "visited"), stage("Build", "current", { decisions: [decision("awaited")] }), stage("Ship", "never", { result: true, decisions: [{ ...decision("upcoming"), decision: "ship", label: "Ship it", pieces: [] }] })];
   await inLanguage("en", async () => {
-    const { find } = await mount(Course, { detail: detail({ course, outcome: "" }) });
+    const { find } = await mount(Course, { detail: detail({ course: course as never, outcome: "" }) });
     assert.equal(find("[data-test=card-course]")!.getAttribute("aria-label"), "The card's course");
     assert.equal(text(find, "[data-test=card-stage-Frame] .card-stage__second"), "gone through");
     assert.equal(text(find, "[data-test=card-stage-Build] .card-stage__second"), "in progress");
     assert.equal(text(find, "[data-test=card-stage-Ship] .card-stage__second"), "never reached");
     assert.match(text(find, "[data-test=card-frieze-go]"), /Go\s*awaits your decision/);
     assert.equal(text(find, "[data-test=card-frieze-ship]"), "Ship itto come");
-    const done = await mount(Course, { detail: detail({ course: course.map((g) => (g.status === "current" ? g : g)), outcome: "success" }) });
+    const done = await mount(Course, { detail: detail({ course: course as never, outcome: "success" }) });
     assert.equal(text(done.find, "[data-test=card-stage-Build] .card-stage__second"), "finished, succeeded");
   });
 });
