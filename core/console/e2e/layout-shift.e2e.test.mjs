@@ -15,7 +15,6 @@ const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
 /** What is measured and not guarded yet: `screen@width/mode` → the ticket of card 532 that fixes it. It only shrinks; empty, it is deleted. */
 const PENDING = {
-  "board@1200/direct": "T2", "board@1440/direct": "T2", "board@1200/nav": "T2",
   "card-echange@1200/nav": "T3a", "card-echange@1440/nav": "T3a", "card-artifact@1200/nav": "T3a", "card-artifact@1440/nav": "T3a",
 };
 
@@ -133,3 +132,30 @@ test("532 every PENDING measure is above the threshold: the list only shrinks", 
     assert.ok(row.score > THRESHOLD, `${key} is under ${THRESHOLD} (${row.score.toFixed(3)}): ${PENDING[key]} has done its work, remove it from PENDING`);
   }
 });
+
+// Criterion 2: the board's rail has the width it keeps from the first draw: the same just after the page is there and 2 s later, loaded directly and reached by a click.
+for (const mode of ["direct", "nav"]) {
+  test(`532 criterion 2: the board's rail does not change its width after the first draw (1200, ${mode})`, { timeout: 120_000 }, async () => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
+    try {
+      await instance.signIn(context);
+      const page = await context.newPage();
+      const rail = () => page.locator("[data-test=page-rail]").evaluate((el) => el.getBoundingClientRect().width);
+      if (mode === "direct") {
+        await page.goto(`${instance.url}/`);
+        await hydrated(page);
+        await page.goto(`${instance.url}${SCREENS.board.path()}`);
+      } else {
+        await page.goto(`${instance.url}/`);
+        await hydrated(page);
+        await page.locator(SCREENS.board.from.click()).first().evaluate((el) => el.click());
+      }
+      await page.locator("[data-test=page-rail]").waitFor();
+      const first = await rail();
+      await settle(2000);
+      assert.equal(await rail(), first, "the rail changed its width after its first draw");
+    } finally {
+      await context.close();
+    }
+  });
+}
