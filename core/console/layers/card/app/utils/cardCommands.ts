@@ -24,7 +24,10 @@ const CARD_TEXT_STRIKE = { id: "card.text.strike", label: tk("card.commands.text
 /** The focus of the open artifact (`f`): the card's page gives it its act, and so does an artifact's page where it draws no viewer. */
 const CARD_FOCUS = { id: "card.focus", label: tk("card.commands.focus"), icon: "i-lucide-maximize", keys: ["f"] } as const;
 
-/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the focus of the open artifact (f), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
+/** The Zone mode of the captures' viewer (`z`, card 184) and of a prototype's frame (card 460, a file not pruned away): given an act only where the button can be used (card 542): by the captures region, on the card's tab and the artifact's page, and by the artifact's page for a prototype. */
+export const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
+
+/** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the focus of the open artifact (f), the Zone mode of the captures (z), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.diff.next", label: tk("card.commands.diffNext"), icon: "i-lucide-chevron-down", keys: ["j"] },
   { id: "card.diff.previous", label: tk("card.commands.diffPrevious"), icon: "i-lucide-chevron-up", keys: ["k"] },
@@ -47,6 +50,7 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
   { id: "card.pause", label: tk("card.commands.pause"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
   CARD_QUESTION_CONTEXT,
   CARD_TEXT_STRIKE,
+  CARD_VIEWER_ZONE,
   CARD_DAG_BACK,
   CARD_DAG_NEXT,
   ...CARD_DAG_MOVES,
@@ -54,9 +58,6 @@ export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
 
 /** Full screen for the viewer of an artifact's page (`f`; card 79): on the card's page `f` is the focus (`card.focus`), the artifact's page being one click away. */
 const CARD_VIEWER_FULL = { id: "card.viewer.full", label: tk("card.commands.viewerFull"), icon: "i-lucide-maximize", keys: ["f"] } as const;
-
-/** The Zone mode of the captures' viewer (`z`, card 184) and of a prototype's frame (card 460, a file not pruned away): given an act only there, and on the artifact's page alone, like full screen. */
-const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
 
 /** The commands of an artifact's page (a questionnaire, a dag, a viewer): the same `c`, which creates no card there, those of the dag, full screen and the Zone mode. */
 export const CARD_ARTIFACT_COMMANDS: PageCommands = { page: tk("card.artifact"), list: [CARD_QUESTION_CONTEXT, CARD_DAG_BACK, CARD_DAG_NEXT, ...CARD_DAG_MOVES, CARD_TEXT_STRIKE, CARD_VIEWER_FULL, CARD_FOCUS, CARD_VIEWER_ZONE] };

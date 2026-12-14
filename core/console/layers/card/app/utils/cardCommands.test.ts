@@ -83,11 +83,10 @@ test("`n` is a command of the page, to the next « À toi » entry, given only w
   assert.equal(n, 1);
 });
 
-test("« Mode Zone » is z on the artifact page only, where f is, with no other command on that key", () => {
+test("« Mode Zone » is z on the artifact page and on the card (its captures region gives the act), with no other command on that key", () => {
   const zone = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.zone");
   assert.deepEqual([zone?.label, zone?.keys], ["card.commands.viewerZone", ["z"]]);
-  assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.zone"), false);
-  assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
+    assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
 });
 
 test("v reads the file in the Diff: declared on the card, given an act only with the diff's acts, and the step apart", () => {
@@ -169,4 +168,9 @@ test("the column's commands have an act only where there is a card to go to", ()
   const acts = cardColumnActs({ previous: () => seen.push(-1), next: () => seen.push(1) });
   acts["card.column.next"]!(); acts["card.column.previous"]!();
   assert.deepEqual(seen, [1, -1]);
+});
+
+test("542 card.viewer.zone is on the card on z, and no other command of the card takes z", () => {
+  assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.viewer.zone")?.keys, ["z"]);
+  assert.deepEqual(CARD_COMMANDS.list.filter((c) => c.keys.includes("z")).map((c) => c.id), ["card.viewer.zone"]);
 });

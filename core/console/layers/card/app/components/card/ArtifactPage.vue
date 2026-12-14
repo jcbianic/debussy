@@ -80,7 +80,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :shelf="upto" :card="card" :pending="review?.items ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
+      <CardCapturesRegion v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :card="String(card)" :shelf="upto" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <slot v-else-if="shelf.form === 'server'" name="server" :quote="quoteServer" />
       <template v-else-if="shelf.form === 'prototype' && deposit">

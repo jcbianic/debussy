@@ -18,8 +18,8 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 
-const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[] }>(), { pending: () => [] });
-const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; amend: [index: number, text: string]; discard: [index: number] }>();
+const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[]; zoneKbds?: readonly string[] }>(), { pending: () => [], zoneKbds: () => [] });   // `zoneKbds`: the keys the console gives the Zone mode where it acts (none: none is drawn)
+const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; amend: [index: number, text: string]; discard: [index: number]; zoneable: [on: boolean] }>();
 
 type Mode = "side" | "sweep" | "commits";
 const sides = computed(() => [{ id: "before" as const, label: t("card.captures.before"), tone: "before" }, { id: "after" as const, label: t("card.captures.after"), tone: "after" }]);
@@ -169,6 +169,8 @@ const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).
 const hot = ref<number | null>(null);
 const zoneable = computed(() => shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
+watch(zoneable, (on) => emit("zoneable", on), { immediate: true });   // the region gives `z` only while the button can be used
+const zoneKey = computed(() => (zoneable.value ? props.zoneKbds.join("+") : ""));
 const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
 const zd = cardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
   entries: () => entries.value, pending: () => props.pending,
@@ -223,7 +225,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
       <template v-if="current && keys.length">
         <BaseSegmented v-if="versions.length > 1" :model-value="String(current.n)" :options="versions.map((v) => ({ id: String(v.n), label: versionLabel(v) }))" :label="t('card.captures.versionLabel')" @update:model-value="version = Number($event)" />
         <BaseSegmented v-model="mode" :options="modes" :label="t('card.captures.mode')" />
-        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>{{ t("card.zone.key") }}</kbd></UButton>
+        <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoneOn" :disabled="!zoneable" :title="zoneable ? t('card.zone.buttonTitle') : offer.clip ? t('card.zone.clipWhy') : shown === 'sweep' ? t('card.zone.buttonWhy') : t('card.captures.notDeposited')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <template v-if="zoneable"><kbd v-for="k in zoneKbds" :key="k">{{ k }}</kbd></template></UButton>
         <span v-if="offer.clip" class="card-captures__why" data-test="card-clip-why">{{ t("card.captures.sweepClipShort") }}</span>
         <span v-else-if="shown === 'sweep'" class="card-captures__why" data-test="card-zone-why">{{ t("card.zone.sweepShort") }}</span>
         <span v-else-if="zoneOn" class="card-captures__why" data-test="card-zone-hint">{{ t("card.zone.mode") }}</span>
@@ -318,7 +320,7 @@ watch([zoneOn, shown, version, against, side], settleZone);
           <UButton size="sm" color="neutral" variant="outline" :label="t('card.captures.buffer')" :disabled="!writable" data-test="card-buffer-add" @click="buffer()" />
         </div>
         <p class="card-feedback__then" data-test="card-then">{{ t("card.captures.then") }}</p>
-        <CardCaptureZoneList :zones="listed" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
+        <CardCaptureZoneList :zones="listed" :zone-key="zoneKey || undefined" :hot="hot" :src="src" @show="showEntry" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
       </section>
       </template>
       <CardCaptureSeen v-else :rows="rows" :tally="tally" :zones="pending.filter((i) => i.zone).length" :items="seenZones" @go="go" @zone="showSeen">

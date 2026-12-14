@@ -76,3 +76,10 @@ test("a thumbnail and the number open the capture on the zone", async () => {
   assert.deepEqual(emitted.show, [[zones[1]], [zones[0]]]);
   assert.equal(rows[2]!.querySelector("[data-test=zone-thumb]"), null, "a draft has no thumbnail yet");
 });
+
+test("542:C6 the empty list names the key only when it is given one", async () => {
+  const bare = await mount(CaptureZoneList, { zones: [], hot: null });
+  assert.doesNotMatch(bare.find("[data-test=zone-list-none]")!.textContent!, /\(z\)|\(/);
+  const keyed = await mount(CaptureZoneList, { zones: [], hot: null, zoneKey: "X" });
+  assert.match(keyed.find("[data-test=zone-list-none]")!.textContent!, /Zone \(X\)/);
+});
