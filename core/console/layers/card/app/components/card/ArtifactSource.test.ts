@@ -943,7 +943,7 @@ test("524:C9 a selection on the first occurrence, or a strike, carries its rank 
   await click(find("[data-test=source-strike-sel]"));
   await select(text, 11, text, 15);
   await click(find("[data-test=source-strike-sel]"));
-  assert.deepEqual(emitted.comment.map((c) => [(c[0] as { excerpt: string }).excerpt, (c[0] as { nth?: number }).nth]), [["très", undefined], ["très", 2]]);
+  assert.deepEqual(emitted.comment!.map((c) => [(c[0] as { excerpt: string }).excerpt, (c[0] as { nth?: number }).nth]), [["très", undefined], ["très", 2]]);
 });
 
 test("524:C8 a thread sent with its words has them underlined, at its occurrence; one written before the rank says none and is the first", async () => {
@@ -974,9 +974,9 @@ test("524:C10 a selection from one block to the next is one comment on its lines
     await settled();
     find("[data-test=source-composer]")!.dispatchEvent(new Event("submit", { cancelable: true }));
     await settled();
-    assert.equal(emitted.comment.length, 1);
-    const { excerpt } = emitted.comment[0]![0] as { excerpt: string };
-    assert.deepEqual(emitted.comment[0]![0], { artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Lien ?", excerpt });
+    assert.equal(emitted.comment!.length, 1);
+    const { excerpt } = emitted.comment![0]![0] as { excerpt: string };
+    assert.deepEqual(emitted.comment![0]![0], { artifact: 5, line: 3, end_line: 7, quote: "Un para", text: "Lien ?", excerpt });
     const deposit = depositWith([thread({ line: 3, end_line: 7, anchor: "Un para", excerpt })]);
     const after = await mount(ArtifactSource, of({ lines: SEL, formatted: true, deposit }));
     await settled();
