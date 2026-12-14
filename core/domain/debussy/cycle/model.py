@@ -163,6 +163,7 @@ class Facts:
     deposits: dict[str, int] = field(default_factory=dict)
     decisions: dict[str, tuple[str, int]] = field(default_factory=dict)
     demands: dict[str, Demand] = field(default_factory=dict)  # the last demand for each state, by the state (`Demanded`)
+    wishes: dict[str, int] = field(default_factory=dict)  # for each type, the place of the last wish that names it (no step, no gate)
     type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
     interactive_at: int = (
@@ -195,15 +196,19 @@ class Journaled(Protocol):
     def data(self) -> Mapping[str, str]: ...
 
 
-def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand], int, int]:
+def fold(
+    lines: Iterable[Journaled],
+) -> tuple[dict[str, int], dict[str, tuple[str, int]], dict[str, Demand], int, int, dict[str, int]]:
     """What a board reads of a journal, in its order: the place of the last deposit of each type of artifact (a line of kind `artifact`,
     its data's `type`), the last decision taken of each (a line of kind `decision`: its data's `decision`, `option`), with its place,
     and the last demand for each state (a line of kind `demand`: its data's `for`, and `required` and `optional`, each a list of
-    types separated by spaces), and the place of the last clean measure (a line of kind `measured` whose data's `dirty` is not `"1"`), and the place of the last `state` line. A line
-    not yet placed in the journal is left out. They are `Facts.deposits`, `Facts.decisions`, `Facts.demands`, `Facts.tested` and `Facts.moved`."""
+    types separated by spaces), and the place of the last clean measure (a line of kind `measured` whose data's `dirty` is not `"1"`), and the place of the last `state` line, and the place of the last wish for each type (a line of kind `demand` whose `for` is empty: it
+    is no demand for a state, it is never in the demands). A line not yet placed in the journal is left out. They are `Facts.deposits`,
+    `Facts.decisions`, `Facts.demands`, `Facts.tested`, `Facts.moved` and `Facts.wishes`."""
     deposits: dict[str, int] = {}
     decisions: dict[str, tuple[str, int]] = {}
     demands: dict[str, Demand] = {}
+    wishes: dict[str, int] = {}
     tested = 0
     moved = 0
     for e in lines:
@@ -213,13 +218,16 @@ def fold(lines: Iterable[Journaled]) -> tuple[dict[str, int], dict[str, tuple[st
             deposits[e.data["type"]] = e.id
         elif e.kind == "decision":
             decisions[e.data["decision"]] = (e.data["option"], e.id)
+        elif e.kind == "demand" and not e.data["for"]:
+            for t in (*e.data["required"].split(), *e.data["optional"].split()):
+                wishes[t] = e.id
         elif e.kind == "demand":
             demands[e.data["for"]] = Demand(e.id, tuple(e.data["required"].split()), tuple(e.data["optional"].split()))
         elif e.kind == "measured" and e.data.get("dirty") != "1":
             tested = e.id
         elif e.kind == "state":
             moved = e.id
-    return deposits, decisions, demands, tested, moved
+    return deposits, decisions, demands, tested, moved, wishes
 
 
 # ------------------------------------------------------------------------------------------------------------------ the board

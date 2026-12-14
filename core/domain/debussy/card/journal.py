@@ -852,7 +852,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
     line answers which, and what suspends a verdict, from what its deposits hold (`held`, their rows by place)."""
     found = list(lines)
-    deposits, decisions, demands, tested, moved = fold(found)
+    deposits, decisions, demands, tested, moved, wishes = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
     return Facts(
@@ -861,6 +861,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
         deposits=deposits,
         decisions=decisions,
         demands=demands,
+        wishes=wishes,
         lines=placed,
         interactive_at=at,
         unresolved=open_,
@@ -879,7 +880,7 @@ def awaits(
     found: list[tuple[str, ...]] = []
     now: tuple[str, ...] = ()
     state = ""
-    deposits, decisions, demands, tested, moved = fold(())
+    deposits, decisions, demands, tested, moved, _ = fold(())
     placed: list[Line] = []
     seen: list[Entry] = []
     at = 0  # the place of the last interactive deposit or answer so far
@@ -888,7 +889,7 @@ def awaits(
         state = e.text if e.kind == "state" else state
         if e.id is not None:
             if e.kind in ("artifact", "decision", "demand", "measured", "state"):  # the only kinds `fold` reads: no fold for the others
-                d, c, m, t, mv = fold((e,))
+                d, c, m, t, mv, _ = fold((e,))
                 tested = t or tested
                 moved = mv or moved
                 deposits.update(d)
