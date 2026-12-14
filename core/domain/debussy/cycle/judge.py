@@ -41,7 +41,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 
 
 class ArtifactGate(NamedTuple):
-    """A gate of a type's path that asks one of its artifacts (`Cycle.gated`): the state and its label, and by what."""
+    """A gate of a type's path that asks one of its artifacts (`Cycle._gated`): the state and its label, and by what."""
 
     state: str
     label: str
@@ -203,7 +203,7 @@ class Cycle:
         last, under « Autres artefacts »; when no entry asks for any, nothing is staged and the board's order stays."""
         path = [s for s in self.states if self.on_path(t, s.id)]
         ids = [s.id for s in path]
-        gated = self.gated(t)
+        gated = self._gated(t)
 
         def stage(a: ArtifactType) -> int | None:
             i = next((ids.index(g.state) for g in gated[a.id] if g.by != "demand"), None)
@@ -216,7 +216,7 @@ class Cycle:
         rank = {a.id: (0, at[a.id] or 0) if at.get(a.id) is not None else (2 if a.id in at else 1, 0) for a in t.artifacts}
         return tuple(sorted(filed, key=lambda a: rank[a.id]))
 
-    def gated(self, t: CardType) -> dict[str, tuple[ArtifactGate, ...]]:
+    def _gated(self, t: CardType) -> dict[str, tuple[ArtifactGate, ...]]:
         """Every artifact of `t`, by id, with the gates of `t`'s path that ask it, in the board's order (per state: its `when` in order,
         then its `demandable`); empty: nothing asks it. A decision asks the artifacts it is taken on (`Decision.on`)."""
         found: dict[str, list[ArtifactGate]] = {a.id: [] for a in t.artifacts}

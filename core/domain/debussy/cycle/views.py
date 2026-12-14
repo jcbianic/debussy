@@ -299,7 +299,7 @@ class CardTypeView(View):
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
         o = t.handler
         ranks = {a.id: i for i, a in enumerate(t.artifacts)}
-        gated = x.gated(t)
+        gated = x._gated(t)
         return cls(
             id=t.id,
             label=t.label,
