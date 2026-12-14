@@ -330,4 +330,8 @@ def test_536_wishes_add_up_a_second_wish_does_not_replace_the_first(world_):
     world_.cards.write(c, Ask(to="review", required=["shots"]))  # a demand for a step, beside the wishes
     got = {(x.state, x.type) for x in world_.cards.get(c).demands}
     assert got == {("", "demo"), ("", "framing"), ("review", "shots")}
-    assert {x.id: x.asked for x in world_.cards.get(c).activity.deposited} == {"demo": "optional", "framing": "optional", "shots": "required"}
+    assert {x.id: x.asked for x in world_.cards.get(c).activity.deposited} == {
+        "demo": "optional",
+        "framing": "optional",
+        "shots": "required",
+    }
