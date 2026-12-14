@@ -352,7 +352,9 @@ def test_524_a_line_comment_with_an_excerpt_is_written_and_told_with_its_words(c
 
 @pytest.mark.proves("524:C6")
 def test_524_a_deletion_is_told_as_the_words_and_its_text(card):
-    out = card.cards.write("1", Comment(artifact=card.notes, line=4, excerpt="très largement", text="Supprimer “très largement”."), DIRECTOR)
+    out = card.cards.write(
+        "1", Comment(artifact=card.notes, line=4, excerpt="très largement", text="Supprimer “très largement”."), DIRECTOR
+    )
     assert out.text.endswith("sur « très largement » : « Supprimer “très largement”. »")
 
 

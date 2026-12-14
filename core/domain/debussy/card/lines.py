@@ -179,7 +179,9 @@ def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
         if r.box and (r.mark or r.line or r.end_line or not r.text.strip()):
             raise invalid("COMMENT", "le commentaire d'une boîte est un texte : ni appréciation, ni ligne")
         if r.excerpt.strip() and (not r.line or r.mark or len(r.excerpt) > ANCHOR_MAX):
-            raise invalid("COMMENT_EXCERPT", f"les mots d'un commentaire : sur une ligne, sans appréciation, {ANCHOR_MAX} caractères au plus")
+            raise invalid(
+                "COMMENT_EXCERPT", f"les mots d'un commentaire : sur une ligne, sans appréciation, {ANCHOR_MAX} caractères au plus"
+            )
         if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
             raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
     marked = [(r.artifact, r.line) for r in batch if r.mark]  # line 0: the capture, one key and config at one commit

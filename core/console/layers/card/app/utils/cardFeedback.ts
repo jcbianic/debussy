@@ -104,7 +104,7 @@ export function cardZones(shots: readonly ZoneShot[], pending: readonly CardFeed
 export const cardFeedbackIsBare = (i: { text?: string; files?: readonly File[]; attached?: readonly string[] }): boolean => !i.text?.trim() && !i.files?.length && !i.attached?.length;
 
 /** The longest excerpt the brick keeps (`ANCHOR_MAX`): a longer one is not sent, the comment falls back on its line. */
-export const CARD_EXCERPT_MAX = 2000;
+const CARD_EXCERPT_MAX = 2000;
 
 /** The words an item is on when it is sent: its excerpt, if it is not blank, no longer than `CARD_EXCERPT_MAX` and carries no mark (the brick refuses a mark with words: a mark judges the line). */
 const cardFeedbackWords = (item: Pick<CardFeedbackItem, "excerpt" | "mark">): string | undefined =>
@@ -134,9 +134,10 @@ export function cardFeedbackWhere(item: Pick<CardFeedbackItem, "zone" | "side" |
 /** What the handler will read of each item given: where it was made and the words that go (`cardFeedbackComment`; a bare mark has none, its word stands there). */
 export const cardFeedbackReading = (items: readonly CardFeedbackItem[], tongue: Tongue): { anchor: string; text: string }[] =>
   items.map((i) => {
+    const { t } = tongue;
     const { text, excerpt } = cardFeedbackComment(i, tongue);
     const says = text || tongue.label(CARD_FEEDBACK_KINDS[i.mark ?? "comment"]);
-    return { anchor: cardFeedbackWhere(i, tongue), text: excerpt ? `${tongue.t("card.feedback.on", { what: excerpt.split(/\s+/).filter(Boolean).join(" ") })} · ${says}` : says };
+    return { anchor: cardFeedbackWhere(i, tongue), text: excerpt ? `${t("card.feedback.on", { what: excerpt.split(/\s+/).filter(Boolean).join(" ") })} · ${says}` : says };
   });
 
 /** The buffer with `item` added. A place (a capture, or a line of a text) holds one mark in a batch (the service refuses two): a new mark takes the place of the one the buffer
