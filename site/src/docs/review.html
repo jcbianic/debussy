@@ -1,0 +1,109 @@
+  <div class="dochead">
+    <h1 data-t="doc_review">Review and decide</h1>
+    <p class="dochead__lede" data-t="rv_lede">This page follows one card from the agent’s first question to its pull request, through each place where you answer or decide.</p>
+  </div>
+
+  <div class="doc">
+    <nav class="toc" data-ta="aria-label:toc_label" aria-label="On this page">
+      <div class="toc__in">
+        <p class="label" data-t="toc_h">On this page</p>
+        <ol>
+          <li><a href="#waiting"><span>1</span><span data-t="rv_t1">Where it waits</span></a></li>
+          <li><a href="#answer"><span>2</span><span data-t="rv_t2">Answer</span></a></li>
+          <li><a href="#decide"><span>3</span><span data-t="rv_t3">Decide</span></a></li>
+          <li><a href="#ask"><span>4</span><span data-t="rv_t4">Ask ahead</span></a></li>
+          <li><a href="#marks"><span>5</span><span data-t="rv_t5">Mark</span></a></li>
+          <li><a href="#diff"><span>6</span><span data-t="rv_t6">Review the diff</span></a></li>
+          <li><a href="#tell"><span>7</span><span data-t="rv_t7">Tell the agent</span></a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="doc__body">
+      <div class="intro">
+        <p data-t="rv_intro1">You are the <b>Director</b>, the person who decides. The thread: card 41, <i>Paginate /events</i>, on the board <i>API</i>, where cards move from state to state (each state is one step of the work). The card’s <b>handler</b>, the agent that moves it forward, has deposited a framing, its note on how it will do the work, and a questionnaire. Both are <a href="../concepts/index.html#artifact">artifacts</a>, what an agent leaves on a card for you to read.</p>
+        <p data-t="rv_intro2">Each event on the card is a numbered line of its <b>journal</b>, which only grows. The <a href="../get-started/index.html#step-3">console</a> is the web page Debussy serves.</p>
+      </div>
+
+      <section class="concept" id="waiting" aria-labelledby="waiting-h">
+        <h2 id="waiting-h" data-t="rv_h1">Where things wait for you</h2>
+        <p class="body" data-t="rv_w1">In the console, <b>Home</b> lists them under <b>To deal with</b>, board by board, the longest wait first. A card asks you something: its button reads <b>Answer</b>. A card waits for your decision: it reads <b>Decide</b>.</p>
+      </section>
+
+      <section class="concept" id="answer" aria-labelledby="answer-h">
+        <h2 id="answer-h" data-t="rv_h2">Answer a questionnaire</h2>
+        <div class="q">
+          <p class="q__from" data-t="rv_q_from">The handler asks</p>
+          <p class="q__t" data-t="q_t">Paginate /events: cursor or offset?</p>
+          <p class="q__why" data-t="q_why">Events keep arriving while a client reads them.</p>
+          <div class="q__opts">
+            <div class="q__opt q__opt--rec"><span data-t="q_o1">Cursor</span><small data-t="rv_adv">Advised</small></div>
+            <div class="q__opt" data-t="q_o2">Offset</div>
+            <div class="q__opt" data-t="q_o3">Both</div>
+          </div>
+        </div>
+        <p class="ex" data-t="ex_illus">Illustrative example, drawn for this page.</p>
+        <p class="body" data-t="rv_a1">When the agent recommends an option, the console marks it <b>Advised</b>, with its reason. Pick one, <b>Add a note</b> if you want, or write your own under <b>Other…</b>, then <b>Send the answers</b>.</p>
+        <p class="body" data-t="rv_a2">An answer moves no card. The handler reads it and goes on.</p>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="rv_a4">Each send reaches the handler, which starts a run to act on it, and that run spends your code agent’s quota. A card you freeze (<b>Freeze the card</b>) keeps the message until you unfreeze it, and on a paused or full board the run waits its turn.</span></p>
+      </section>
+
+      <section class="concept" id="decide" aria-labelledby="decide-h">
+        <h2 id="decide-h" data-t="rv_h3">Make a decision</h2>
+        <p class="body" data-t="rv_d1">Your board’s file declares the decisions a card waits for, each with its options. Say the board <i>API</i> declares one on the framing:</p>
+        <div class="file">
+          <div class="file__bar"><b translate="no">boards/api.toml</b><span data-t="rv_d_where">extract · two states and a decision of the card type</span></div>
+<pre tabindex="0" translate="no"><span class="k">[[states]]</span>
+id = <span class="s">"build"</span>
+when = [{ decision = <span class="s">"framing"</span> }]
+
+<span class="k">[[states]]</span>
+id = <span class="s">"validation"</span>
+demandable = [<span class="s">"demo"</span>, <span class="s">"screens"</span>]
+
+<span class="k">[[types.decisions]]</span>
+id = <span class="s">"framing"</span>
+label = <span class="s" data-t="rv_d_l">"Framing verdict"</span>
+on = [<span class="s">"framing"</span>]
+options = [
+  { id = <span class="s">"go"</span>, label = <span class="s">"Go"</span>, <span class="h">green = true</span> },
+  { id = <span class="s">"revise"</span>, label = <span class="s" data-t="rv_d_l2">"Revise the framing"</span>, note = true },
+]</pre>
+        </div>
+        <p class="body" data-t="rv_d1b">On the card’s page, a band at the foot lists the decision, with a field for your note and one button per option. <b>Consequences</b> says what each option does. If an option asks for a note, an empty field stops it and says <b>Note required</b>.</p>
+        <p class="body" data-t="rv_d2"><code>on</code> names the artifact the decision judges. <code>green</code> marks the option that lets the card go on: choose <i>Go</i> and the state <code>build</code>, whose <code>when</code> lists this decision, opens to the handler. Another option moves nothing. The handler reads your note and acts on it, in a run that spends quota too, and the decision is asked again after its next deposit.</p>
+        <p class="body" data-t="rv_d3">If, since you read the card, a line has been added to its journal (a declared artifact deposited, an answer, a decision, a request for artifacts, a move), the console refuses your verdict. A line above the band says who did what and when, with <b>STALE</b>, <b>nothing sent</b> and <b>note kept</b>. Read it, then decide again. A progress line or a comment does not count.</p>
+        <div class="rule">
+          <b data-t="rv_rule_h">Verdicts are refused to agents</b>
+          <p data-t="rv_rule">The verdict buttons are yours. A session, the conversation Debussy holds with an agent, that records a verdict from the command line (<code>card decide</code>) is refused (<code>DIRECTOR_ONLY</code>), and your code agent’s CLI, where it supports one, gets a rule that denies it. That stops an agent that does it by mistake, and not one set on getting round it: agents run as your user and can write the board’s file (ADR 0018).</p>
+        </div>
+      </section>
+
+      <section class="concept" id="ask" aria-labelledby="ask-h">
+        <h2 id="ask-h" data-t="rv_h4">Ask for artifacts ahead of a step</h2>
+        <p class="body" data-t="rv_k1">Before a step, you can ask for what you want to see there, such as a demo for <code>validation</code>. A required one keeps the card out of that step until it is deposited after your request. An optional one blocks nothing.</p>
+        <p class="note" data-t="rv_k2">In the console, choose <b>Ask for artifacts</b> on the card’s rail, or use the same form in the verdict band. For each type the step makes demandable, a click asks for it as optional, and the padlock makes it required. The state must list each type in its <code>demandable</code>. Agents cannot ask.</p>
+      </section>
+
+      <section class="concept" id="marks" aria-labelledby="marks-h">
+        <h2 id="marks-h" data-t="rv_h5">Mark captures</h2>
+        <p class="body" data-t="rv_m1">Say the demo comes as captures (screenshots). Mark each <b>Looks right</b> or <b>Needs adjusting</b>, with or without a comment. In the side-by-side view, <b>Zone</b> points at a place: drag for a rectangle or click for a point, then say what is wrong. A video takes no zone.</p>
+        <p class="body" data-t="rv_m3">A mark moves no card and opens no step. The decision is still yours to make.</p>
+        <p class="body" data-t="rv_m4">Your marks and comments wait in a buffer until <b>Finish your review</b> sends them in one message. When they touch an artifact that a waiting decision judges you get a button <b>Send and</b> followed by the option, here <b>Send and revise the framing</b>, and <b>Send only</b>. The first also takes that option, with the review as its note.</p>
+      </section>
+
+      <section class="concept" id="diff" aria-labelledby="diff-h">
+        <h2 id="diff-h" data-t="rv_h6">Review the diff</h2>
+        <p class="body" data-t="rv_r1">The agent pushed its branch and deposited the link to its pull request. The <b>Diff</b> tab compares that branch with its base, reading git when you open it. Click the + of a line (<b>Comment on this line</b>), write, then <b>Add to review</b>.</p>
+        <p class="body" data-t="rv_r2">Your comments wait under <b>Pending</b>, with their count. <b>Send the batch</b> sends them to the handler in one message. Nothing moves.</p>
+      </section>
+
+      <section class="concept" id="tell" aria-labelledby="tell-h">
+        <h2 id="tell-h" data-t="rv_h7">Tell the card’s agent something</h2>
+        <p class="body" data-t="rv_t_n">In the card’s <b>Talk</b> tab, <b>Tell the handler</b>. The message goes to the card’s handler. If the card has none yet and its board gives it one, the first message starts it. A frozen card keeps the message until you unfreeze it.</p>
+      </section>
+      <span class="sr-only" role="status" id="copy-status"></span>
+
+      {{PAGER}}
+    </div>
+  </div>

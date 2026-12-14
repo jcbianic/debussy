@@ -1,6 +1,6 @@
 /* The doc pages: doc bar, page head, "on this page", concept sections, examples, pager. Ported from the prototype: @media and vw. */
 /* ============ Docs ============ */
-/* The doc bar: the two pages, in reading order. The number says the order; the page read is marked by the ink and a 2 px accent rule. */
+/* The doc bar: the doc pages, in reading order; it scrolls sideways when they outgrow the screen. The number says the order; the page read is marked by the ink and a 2 px accent rule. */
 .docbar { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 55%, var(--ground)); }
 .docbar ol { display: flex; gap: 32px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .docbar a { display: flex; align-items: center; gap: 10px; min-height: 48px; color: var(--ink2); font-size: 13.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
@@ -144,3 +144,4 @@
 
 /* Docs header: in the flow above the doc bar (the home page's floats over its sky); 360 px: the language switch no longer covers the first tab. */
 .top { position: relative; }
+

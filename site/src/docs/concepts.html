@@ -18,18 +18,18 @@
 
     <div class="doc__body">
       <div class="intro">
-        <p data-t="c_intro1">You are the <b>Director</b>: you own the intent and you take the decisions. Debussy runs for an <b>instance</b>, a repository of its own that holds your boards and your agents.</p>
-        <p data-t="c_intro2">The instance moves one <b>Product</b> forward: the repository your agents work on and deliver to.</p>
+        <p data-t="c_intro1">You are the <b>Director</b>: the person who decides. Debussy runs for an <b>instance</b>, a git repository of its own that holds your boards and your agents as files.</p>
+        <p data-t="c_intro2">Each instance serves one <b>Product</b>: the repository of code your agents work on. Debussy itself writes nothing there; the agents change it with git, as you would.</p>
       </div>
 
       <section class="concept" id="agent" aria-labelledby="agent-h">
         <h2 id="agent-h"><span data-t="c_agent">Agent</span><a class="anchor" href="#agent" data-ta="aria-label:anchor_agent" aria-label="Link to Agent">#</a></h2>
-        <p class="concept__def" data-t="a_def">An agent is an identity your instance declares, in a file of its own. The file gives its instructions, its permissions, its model and its effort.</p>
+        <p class="concept__def" data-t="a_def">An agent is a file of your instance: its instructions, the tools it may use, its model and how hard that model thinks. When it works, Debussy runs your code agent with those settings. It is not a process that keeps running.</p>
 
         <h3 data-t="a_posts_h">The posts it holds</h3>
         <ul class="facts">
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post1">The <b>handler</b> of a card type: it moves each card of that type forward.</span></li>
-          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post2">The <b>steward</b> of a board: it watches over the board and writes its file.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="a_post2">The <b>steward</b> of a board: it writes the board’s file from your brief, then looks after it. You can edit the file too.</span></li>
         </ul>
 
         <h3 data-t="a_mem_h">What it remembers</h3>
@@ -83,12 +83,12 @@
               <ul class="card__arts"><li data-t="k_ex_a1">framing</li><li data-t="k_ex_a2">questions</li></ul></div>
             <div class="card__row"><span data-t="k_ex_jr">Journal</span>
               <ol class="journal">
-                <li><time>09:12</time><span data-t="k_ex_j1">architect · framing filed</span></li>
-                <li><time>09:14</time><span data-t="k_ex_j2">architect · moved to Plan</span></li>
-                <li class="y"><time>09:31</time><span data-t="k_ex_j3">architect · question for you</span></li>
+                <li><time>09:12</time><span data-t="k_ex_j1">handler · framing filed</span></li>
+                <li><time>09:14</time><span data-t="k_ex_j2">handler · moved to Plan</span></li>
+                <li class="y"><time>09:31</time><span data-t="k_ex_j3">handler · question for you</span></li>
               </ol></div>
             <div class="q">
-              <p class="q__from" data-t="q_from">The architect asks</p>
+              <p class="q__from" data-t="q_from">The handler asks</p>
               <p class="q__t" data-t="q_t">Paginate /events: cursor or offset?</p>
               <p class="q__why" data-t="q_why">Events keep arriving while a client reads them.</p>
               <div class="q__opts">
@@ -114,14 +114,14 @@
         </ul>
 
         <h3 data-t="d_lives_h">How it lives</h3>
-        <p class="body" data-t="d_lives">It is never rewritten: a new deposit is a new version, the previous one stays readable. A decision closes the version it judged.</p>
+        <p class="body" data-t="d_lives">A deposit is never rewritten: a new one makes a new version and the previous one stays readable, unless you prune a finished card. Your decision is tied to the version it judged: a later deposit asks you again.</p>
 
         <h3 class="concept__do" data-t="d_do_h">What you do with it</h3>
-        <p class="body" data-t="d_do">You read it and answer its questionnaires. You mark a passage <i>Looks right</i> or <i>Needs adjusting</i>, which moves no card. You take the decision that judges it. You demand artifacts for a step ahead, each required or optional.</p>
+        <p class="body" data-t="d_do">You read it and answer its questionnaires. You mark a capture <i>Looks right</i> or <i>Needs adjusting</i>: the mark moves no card. You take the decision that judges it. Before a step, you can ask for an artifact it does not require, a demo for instance: the card then waits for it.</p>
 
         <h3 data-t="ex_h">Example</h3>
         <div class="file">
-          <div class="file__bar"><b translate="no">boards/self.toml</b><span data-t="d_ex_where">extract · your board’s file</span></div>
+          <div class="file__bar"><b translate="no">boards/&lt;id&gt;.toml</b><span data-t="d_ex_where">extract · your board’s file</span></div>
 <pre tabindex="0" translate="no"><span class="k">[[types.artifacts]]</span>
 id = <span class="s">"framing"</span>
 label = <span class="s" data-t="d_ex_l1">"The framing"</span>
@@ -152,11 +152,11 @@ label = <span class="s" data-t="d_ex_l2">"The PR"</span>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do3">The <b>card types</b> it takes, and the agent that moves each type forward.</span></li>
           <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="b_do4">Its <b>steward</b>: the agent that watches over the board and keeps its file.</span></li>
         </ul>
-        <p class="note" data-t="b_keep">Edit the file and the board changes. A file edited into a mistake leaves the board as it was.</p>
+        <p class="note" data-t="b_keep">Edit the file and the board changes at Debussy’s next pass. A file with a mistake is refused, and the board keeps its last valid definition.</p>
 
         <h3 data-t="ex_h">Example</h3>
         <div class="file">
-          <div class="file__bar"><b translate="no">boards/self.toml</b><span data-t="b_ex_where">extract · in your instance’s repository</span></div>
+          <div class="file__bar"><b translate="no">boards/&lt;id&gt;.toml</b><span data-t="b_ex_where">extract · in your instance’s repository</span></div>
 <pre tabindex="0" translate="no"><span class="k">[board]</span>
 name = <span class="s" data-t="b_ex_name">"Self-improvement"</span>
 steward = { agents = <span class="s">"board-steward"</span>, brief = <span class="s">"""…"""</span> }
@@ -189,7 +189,7 @@ when = [<span class="h">{ decision = "validation" }</span>, { artifact = <span c
 id = <span class="s">"work"</span>
 handler = { agents = <span class="s">"card-handler"</span>, brief = <span class="s">"""…"""</span> }</pre>
         </div>
-        <p class="note" data-t="b_ex_read"><code>when</code> lists what a card needs to enter a state. A <code>decision</code> is a decision point: there, the card waits for you. <code>demanded</code> holds what you asked to see first.</p>
+        <p class="note" data-t="b_ex_read"><code>from</code> lists where a card may come from. <code>when</code> lists what it needs to enter, and all of it must hold. A <code>decision</code> is a decision point: there, the card waits for you. <code>demanded</code> holds what you asked to see first.</p>
       </section>
 
       {{PAGER}}

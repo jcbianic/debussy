@@ -1,0 +1,98 @@
+  <div class="dochead">
+    <h1 data-t="doc_day_to_day">Day to day</h1>
+    <p class="dochead__lede" data-t="dd_lede">Once your instance runs: what it spends, what to do when a run fails, where your data lives.</p>
+  </div>
+
+  <div class="doc">
+    <nav class="toc" data-ta="aria-label:toc_label" aria-label="On this page">
+      <div class="toc__in">
+        <p class="label" data-t="toc_h">On this page</p>
+        <ol>
+          <li><a href="#quota"><span>1</span><span data-t="dd_h1">The quota</span></a></li>
+          <li><a href="#at-once"><span>2</span><span data-t="dd_h2">Runs at once</span></a></li>
+          <li><a href="#wrong"><span>3</span><span data-t="dd_h3">When a run fails</span></a></li>
+          <li><a href="#routines"><span>4</span><span data-t="dd_h4">Routines</span></a></li>
+          <li><a href="#update"><span>5</span><span data-t="dd_h5">Update</span></a></li>
+          <li><a href="#directors"><span>6</span><span data-t="dd_h6">Several Directors</span></a></li>
+          <li><a href="#where"><span>7</span><span data-t="dd_h7">Your data</span></a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="doc__body">
+      <div class="intro">
+        <p data-t="dd_intro1">Your <b>instance</b> is a repository of its own, beside your <b>Product</b>, the one your agents work on. It holds your boards, where your <b>cards</b>, the pieces of work, move from step to step. You are its <b>Director</b>, the person who decides. Each time an agent works, a <b>run</b> of your code agent’s CLI spends your quota. The thread here is card 41, <i>Paginate /events</i>, on the board <i>API</i>.</p>
+      </div>
+
+      <section class="concept" id="quota" aria-labelledby="quota-h">
+        <h2 id="quota-h" data-t="dd_h1">The quota</h2>
+        <p class="body" data-t="dd_q1">Runs use your code agent’s account, connected for this instance alone, from the <b>Account</b> page. With the default code agent, the provider limits use over two windows, five hours and seven days. Debussy reads them from the runs or, past 30 minutes, from a small probe run that spends a little.</p>
+        <p class="body" data-t="dd_q2">You choose a <b>pace</b>. <b>Burn it all</b>, the default, holds nothing back. <b>Follow the target</b> keeps room for your own use, which counts in the same windows. It follows one window and compares your use with the share an even spend would have used by now, plus a margin of 5 points. Two hours into five, an even spend is 40%: above 45%, new runs on this machine wait.</p>
+        <p class="body" data-t="dd_q3">In the console, open the quota card at the top of every page, then <b>Consumption mode</b>.</p>
+        <ul class="facts">
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="dd_q4">The pace is checked before a run starts, so it never cuts one under way. A held run keeps its message.</span></li>
+          <li><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span data-t="dd_q5">A window the provider refuses holds every new run on this machine until it resets, whatever the pace.</span></li>
+        </ul>
+        <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="dd_q7">The pace judges only a reading under 30 minutes old. Without one it holds nothing back, but a refused window still holds.</span></p>
+      </section>
+
+      <section class="concept" id="at-once" aria-labelledby="at-once-h">
+        <h2 id="at-once-h" data-t="dd_h2">Runs at once</h2>
+        <p class="body" data-t="dd_c1">The machine runs at most 4 runs at once, its cap, unless you change it. You can add a budget in dollars over a sliding day, week or month, counted from the cost the CLI reports per run, not your bill. Past either, a run waits its turn. Lowering them stops nothing under way.</p>
+        <p class="body" data-t="dd_c2">In the console, the <b>Sessions</b> page has the cap (<b>One session more at once</b>, <b>One session fewer at once</b>) and the budget, with its period, under <b>Ceilings</b>. A board’s capacity is how many of its cards work at once: <b>Board capacity</b> on its page, where <b>Pause the board</b> starts none until <b>Resume the board</b>.</p>
+      </section>
+
+      <section class="concept" id="wrong" aria-labelledby="wrong-h">
+        <h2 id="wrong-h" data-t="dd_h3">When a run fails</h2>
+        <p class="body" data-t="dd_w1">A run cut by the quota resumes when the window reopens. One cut by the machine’s sleep resumes a minute later, three times in a row at most.</p>
+        <p class="body" data-t="dd_w2">Any other failure ends the run, and the card counts under <b>Failed</b> on <b>Home</b>. Debussy does not resume it. If the board’s file has a <code>[watch]</code>, the steward it names, an agent, is told once the card stands still past <code>stalled</code>, and can relaunch it.</p>
+        <p class="body" data-t="dd_w3">On <b>Home</b>, a failed card offers <b>Relaunch</b>, in its menu, which asks its handler to go on. Before it, <b>Tell the handler</b> in the card’s <b>Talk</b> tab says what to fix first. The <b>Conversations</b> section of the card’s rail lists its sessions, and the <b>Sessions</b> page shows what each did.</p>
+        <p class="body" data-t="dd_w4">In the console, <b>Is it running?</b> on <b>Home</b> names what holds things back: sessions, machine, quota or queue, the line of long commands such as test suites.</p>
+      </section>
+
+      <section class="concept" id="routines" aria-labelledby="routines-h">
+        <h2 id="routines-h" data-t="dd_h4">Routines</h2>
+        <p class="body" data-t="dd_r1">A routine opens a card on a schedule, declared in <a href="../board-file/index.html">a board’s file</a>. With <code>quota = "ok"</code> it waits until every window is under 75%, with <code>"warn"</code> under 90%.</p>
+        <h3 data-t="ex_h">Example</h3>
+        <div class="file">
+          <div class="file__bar"><b translate="no">boards/k7m2qx.toml</b><span data-t="dd_r_ex_where">extract · the board API</span></div>
+<pre tabindex="0" translate="no"><span class="k">[[routines]]</span>
+id = <span class="s">"nightly-deps"</span>
+every = <span class="s">"1d"</span>
+title = <span class="s" data-t="dd_r_ex_t">"Update the dependencies"</span>
+<span class="k">[routines.when]</span>
+quota = <span class="s">"ok"</span></pre>
+        </div>
+        <p class="body" data-t="dd_r2">On the board’s page, under <b>Routines</b>, <b>Switch off</b> holds it on this machine and changes no file, and <b>Switch back on</b> frees it. <b>Run now</b> opens its card past the quota and the pause.</p>
+      </section>
+
+      <section class="concept" id="update" aria-labelledby="update-h">
+        <h2 id="update-h" data-t="dd_h5">Update</h2>
+        <p class="body" data-t="dd_u0">The <b>Instance</b> page says whether Debussy is behind, and <b>Check now</b> reads the published versions again. Choose <b>Update Debussy</b>, then <b>Confirm the update and the restart</b>.</p>
+        <p class="body" data-t="dd_u1">From a terminal, <code>check</code> lists newer versions, <code>notes</code> says what they ask of your instance, such as a file form to change (the console shows no notes), and <code>apply</code> moves your pin, the version of Debussy your <code>pyproject.toml</code> names. With a remote, it pushes a pull request and merges it itself, through <code>gh</code>. From a checkout of Debussy it is refused.</p>
+        <div class="cmd">
+          <pre translate="no" tabindex="0" id="dd-update"><span class="cmd__p" aria-hidden="true">$ </span><code>debussy update check</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>debussy update notes</code>
+<span class="cmd__p" aria-hidden="true">$ </span><code>debussy update apply</code></pre>
+          <button class="cmd__copy" type="button" data-copy="dd-update"><span data-t="copy">Copy</span></button>
+        </div>
+        <p class="body" data-t="dd_u2">The running <code>debussy start</code> prepares the new version beside the old, copies the ledger, the database of your cards, into <code>backups/</code>, and restarts in about a second. A failed step leaves the old version running. Nothing restores that copy yet.</p>
+      </section>
+
+      <section class="concept" id="directors" aria-labelledby="directors-h">
+        <h2 id="directors-h" data-t="dd_h6">Several Directors</h2>
+        <p class="body" data-t="dd_d1">On the <b>Instance</b> page, <b>Invite a Director</b> asks for a login and a display name and gives a link, good once for a day, where the person you invite sets their password. <b>Revoke</b> closes a login. A session is refused both.</p>
+        <p class="body" data-t="dd_d2">The console listens on 127.0.0.1. For a colleague, set <code>[listen] address</code> in <code>debussy.toml</code> to a private address, then <b>Restart</b> on the <b>Instance</b> page. A public one is refused. It speaks plain HTTP, so keep it to a network you trust.</p>
+        <p class="body" data-t="dd_d3">Directors are peers, with no admin, and any of them can invite or revoke another. Revoking closes a login at once, but the last active one is refused.</p>
+      </section>
+
+      <section class="concept" id="where" aria-labelledby="where-h">
+        <h2 id="where-h" data-t="dd_h7">Your data</h2>
+        <p class="body" data-t="dd_l1">The repository holds <code>debussy.toml</code>, boards, agents and your pin. Your code agent’s login and transcripts, and <code>.env.local</code>, sit at its root, ignored by git. The rest is in <code>~/.local/state/debussy/&lt;id&gt;</code>, the <code>id</code> of <code>[instance]</code>: the ledger with cards and journals, deposited files, the agents’ working clones in <code>cards/</code>, logins and logs. Git does not see it, so back it up yourself, with Debussy stopped.</p>
+        <p class="note" data-t="dd_l2">If you edit boards or agents by hand, <code>debussy instance reload</code> takes them up with no restart.</p>
+      </section>
+      <span class="sr-only" role="status" id="copy-status"></span>
+
+      {{PAGER}}
+    </div>
+  </div>

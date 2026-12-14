@@ -563,9 +563,10 @@ def test_an_existing_instance_is_cloned_from_its_own_repository_never_the_produc
 
 
 def test_step_6_says_where_the_question_arrives(tmp_path):
+    """The console's Home lists what waits for the Director under « To deal with » (`awaiting` of its catalogues)."""
     fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
-    assert "Yours" in built(tmp_path)[GET_STARTED]
-    assert "À vous" in fr["g6do"]
+    assert "To deal with" in built(tmp_path)[GET_STARTED]
+    assert "À traiter" in fr["g6do"]
 
 
 @pytest.mark.proves("324:C8")
@@ -678,3 +679,152 @@ def test_check_film_refuses_a_file_over_its_weight(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "MEDIA_MAX_BYTES", 1000)
     with pytest.raises(AssertionError, match="at most"):
         build.check_film(page, fr, script, media_copy(tmp_path))
+
+
+# The doc pages after the first two: each page's keys are traced in its own section of traceabilite.md.
+TRACED = {
+    "docs/review/index.html": "Docs · Relire et décider",
+    "docs/board-file/index.html": "Docs · Le fichier du board",
+    "docs/agents/index.html": "Docs · Vos agents",
+    "docs/day-to-day/index.html": "Docs · Au quotidien",
+    "docs/limits/index.html": "Docs · Limites et confiance",
+}
+
+
+@pytest.mark.parametrize("path", sorted(TRACED))
+def test_every_key_of_a_later_page_is_cited_in_its_section_of_the_traceability(tmp_path, path):
+    keys = build.page_keys(built(tmp_path)[path])
+    trace = (REPO_ROOT / "site" / "traceabilite.md").read_text(encoding="utf-8")
+    section = re.search(rf"^## {re.escape(TRACED[path])}\n(.*?)(?=^## |\Z)", trace, re.S | re.M)
+    assert section, f"traceabilite.md has no section « {TRACED[path]} »"
+    missing = sorted(k for k in keys if f"`{k}`" not in section.group(1))
+    assert not missing, f"keys not cited in traceabilite.md: {missing}"
+
+
+def test_every_doc_page_is_traced():
+    assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS[2:]}
+
+
+# The buttons, verdicts and pages of the console that the doc pages tell the Director to use, in both languages: each must be a label of the console.
+CONSOLE_LABELS = {
+    "docs/review/index.html": [
+        ("To deal with", "À traiter"),
+        ("Answer", "Répondre"),
+        ("Decide", "Trancher"),
+        ("Freeze the card", "Geler la carte"),
+        ("Consequences", "Conséquences"),
+        ("Note required", "Note requise"),
+        ("nothing sent", "rien envoyé"),
+        ("note kept", "note gardée"),
+        ("Ask for artifacts", "Demander des artefacts"),
+        ("Tell the handler", "Dire au handler"),
+        ("Talk", "Échange"),
+    ],
+    "docs/board-file/index.html": [
+        ("Boards", "Boards"),
+        ("New board", "Nouveau board"),
+        ("Name", "Nom"),
+        ("What it must do", "Ce qu'il doit faire"),
+        ("Ask", "Demander"),
+        ("View", "Vue"),
+        ("File", "Fichier"),
+        ("Save", "Enregistrer"),
+        ("The file does not read", "Le fichier ne se lit pas"),
+        ("Ask it for a change", "Lui demander un changement"),
+        ("Publish", "Publier"),
+        ("Switch off", "Couper"),
+        ("Routines", "Routines"),
+    ],
+    "docs/agents/index.html": [
+        ("Library", "Bibliothèque"),
+        ("Agents", "Agents"),
+        ("Plug in a source", "Brancher une source"),
+        ("Pull the agent", "Tirer l'agent"),
+        ("Cast a persona on it", "Lui associer une persona"),
+        ("Change persona", "Changer de persona"),
+        ("Edit the instructions", "Modifier les instructions"),
+        ("Learn from its missions", "Apprendre de ses missions"),
+        ("The missions to read again", "Les missions à relire"),
+        ("How many", "Combien"),
+        ("Open", "Ouvrir"),
+        ("Costs", "Coûts"),
+        ("Missions", "Missions"),
+        ("Versions", "Versions"),
+        ("Documents", "Documents"),
+        ("Account", "Compte"),
+    ],
+    "docs/day-to-day/index.html": [
+        ("Account", "Compte"),
+        ("Consumption mode", "Mode de consommation"),
+        ("Burn it all", "Tout brûler"),
+        ("Follow the target", "Suivre la cible"),
+        ("One session more at once", "Une session de plus à la fois"),
+        ("One session fewer at once", "Une session de moins à la fois"),
+        ("Ceilings", "Plafonds"),
+        ("Board capacity", "Capacité du board"),
+        ("Pause the board", "Mettre le board en pause"),
+        ("Resume the board", "Reprendre le board"),
+        ("Relaunch", "Relancer"),
+        ("Conversations", "Conversations"),
+        ("Sessions", "Sessions"),
+        ("Switch off", "Couper"),
+        ("Switch back on", "Réactiver"),
+        ("Run now", "Lancer maintenant"),
+        ("Check now", "Vérifier maintenant"),
+        ("Update Debussy", "Mettre à jour Debussy"),
+        ("Confirm the update and the restart", "Confirmer la mise à jour et le redémarrage"),
+        ("Invite a Director", "Inviter un Directeur"),
+        ("Revoke", "Révoquer"),
+        ("Restart", "Redémarrer"),
+        ("Instance", "Instance"),
+    ],
+    "docs/limits/index.html": [
+        ("Instance", "Instance"),
+        ("Invite a Director", "Inviter un Directeur"),
+        ("Burn it all", "Tout brûler"),
+        ("Follow the target", "Suivre la cible"),
+        ("Consumption mode", "Mode de consommation"),
+        ("Switch off", "Couper"),
+    ],
+}
+
+
+def console_labels(lang: str) -> list[str]:
+    """Every string the console says in a language: its own locale files and those of each layer."""
+    console = REPO_ROOT / "core" / "console"
+    values: list[str] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, str):
+            values.append(node.replace("\u2019", "'").replace("\u00a0", " ").replace("\u202f", " "))
+
+    for path in [console / "i18n" / "locales" / f"{lang}.json", *sorted((console / "layers").glob(f"*/i18n/locales/{lang}.json"))]:
+        walk(json.loads(path.read_text(encoding="utf-8")))
+    return values
+
+
+def said_by_console(label: str, values: list[str]) -> bool:
+    label = label.replace("\u2019", "'")
+    return any(v.rstrip(".") == label or v.startswith((label + ":", label + " :", label + " ·", label + " (")) for v in values)
+
+
+@pytest.mark.parametrize("path", sorted(CONSOLE_LABELS))
+def test_each_console_button_a_doc_page_names_is_a_label_of_the_console_in_both_languages(tmp_path, path):
+    pages = built(tmp_path)
+    keys = build.page_keys(pages[path])
+    fr = json.loads((SRC / "fr.json").read_text(encoding="utf-8"))
+    english, french = pages[path], " ".join(fr[k] for k in keys if k in fr)
+    en_values, fr_values = console_labels("en"), console_labels("fr")
+    for en, fr_label in CONSOLE_LABELS[path]:
+        assert f"<b>{en}</b>" in english, f"{path}: <b>{en}</b> is not on the page"
+        assert f"<b>{fr_label}</b>" in french.replace("\u2019", "'"), f"{path}: <b>{fr_label}</b> is not in its French"
+        assert said_by_console(en, en_values), f"{path}: the console has no « {en} »"
+        assert said_by_console(fr_label, fr_values), f"{path}: the console has no « {fr_label} » in French"
+
+
+def test_the_review_page_tells_what_the_console_shows_of_a_stale_verdict_not_a_cli_exit_code(tmp_path):
+    html = built(tmp_path)["docs/review/index.html"]
+    assert "STALE" in html and "exit code" not in html and "--seen" not in html and "card show" not in html

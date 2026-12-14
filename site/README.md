@@ -4,7 +4,7 @@ The public page of Debussy, served by GitHub Pages at <https://debussy.sh/> (wor
 push to `main` or by hand). English and French on one page.
 
 - **Build**: `python3 -I site/src/build.py` from the repository root (Python 3 alone, no dependency) writes `site/_site/`:
-  `index.html`, `404.html`, `docs/concepts/index.html`, `docs/get-started/index.html`, `og.png`, and the film's six files in `media/`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
+  `index.html`, `404.html`, one `docs/<slug>/index.html` per line of `DOCS`, `og.png`, and the film's six files in `media/`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
   (`?lang=fr` or `#fr` forces French, `?shot=3` freezes the film in the middle of its third shot).
 - **Pages and policy**: the build reasons in pages (`Page`: output path, html, policy). `POLICY` in `build.py` says once what each
   page may and must contain (install command, share tags, agent's name, absolute-path links); the guards read it. A new page is a
