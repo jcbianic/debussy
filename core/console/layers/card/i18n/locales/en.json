@@ -1200,6 +1200,7 @@
         "strike": "Deletion"
       },
       "atLine": "L{line}",
+      "on": "on “{what}”",
       "reason": "Add a reason",
       "strikeSays": "Delete “{what}”.",
       "goTo": "See where this feedback was made"
