@@ -1,11 +1,11 @@
-"""Build Debussy's site into a folder that GitHub Pages serves as is: index.html, 404.html, the doc pages, the blog, og.png and media/.
+"""Build Debussy's site into a folder that GitHub Pages serves as is: index.html, 404.html, the doc pages, og.png and media/.
 
 Each page is one self-contained file (font, icons, logo, CSS, script inlined): it loads nothing from the network and opens from disk.
 index.html  = head.html, a <style> of base.css + hero.css + seq.css + sections.css, body-1.html, body-2.html, then its script: the French
               dictionary (fr.json, only the keys the page uses), lang.js, copy.js and script.js, in one closure (see page_script).
 A page is a Page (path, html, policy): POLICY says once what each page may and must contain, check(page) reads it, and
 check_site(pages, fr) reads the pages together (links, anchors, the dictionary). A new page is a new line of POLICY.
-docs/, blog/ = a fragment each (docs/<slug>.html, blog/<slug>.html) inside docs/frame.html: DOCS and POSTS list them (see framed).
+docs/       = a fragment each (docs/<slug>.html) inside docs/frame.html: DOCS lists them (see framed). The blog is a draft: site/drafts/.
 404.html    = 404.html, with base.css and hero.css; GitHub Pages serves it for any missing address under the site.
 og.png      = the share image (1200 x 630), drawn from og.html and committed; copied as is (see site/README.md).
 media/      = the film of the console the home page plays, in MEDIA, made by site/tools/video/ and committed; copied as is (see check_film).
@@ -50,7 +50,6 @@ PROMPT = f"""Set up Debussy on this machine for me. Speak to me in the language 
 DESCRIPTION = ("Control what matters. The rest runs itself: your code agents do the work and wait for your verdict at the steps you chose. "
                "Open source, Apache-2.0.")
 OG_ALT = "Debussy: control what matters. The rest runs itself."
-BLOG_DESCRIPTION = "Notes from building Debussy: the decisions behind it, why I took them, and what changed my mind."
 # The scene alone weighs 98 KB: the page is one file that asks for nothing, and may weigh this much.
 MAX_BYTES = 350 * 1024
 
@@ -256,7 +255,6 @@ POLICY = {
     "docs/agents/index.html": Policy(translated=True, max_words=1000),
     "docs/day-to-day/index.html": Policy(translated=True, max_words=1000),
     "docs/limits/index.html": Policy(translated=True, max_words=1000),
-    "blog/index.html": Policy(translated=True),
 }
 
 
@@ -278,22 +276,6 @@ DOCS = [
     Doc("day-to-day", "Day to day", "Once your instance runs: the quota your agents spend, how many runs go at once, what to do when a run fails, updates, other Directors and where your data lives."),
     Doc("limits", "Limits and trust", "What Debussy costs you, what its agents may do on your machine, what leaves it, and where each of its rules stops."),
 ]
-
-
-@dataclass(frozen=True)
-class Post:
-    slug: str
-    date: str         # YYYY-MM-DD, the day it is published
-    title: str        # EN; the French is the key blog_<slug> of fr.json
-    description: str  # EN; the French is the key blog_<slug>_meta
-
-
-# The blog's posts, newest first: the blog's index lists them in this order. A new post is a new line here, a fragment
-# blog/<slug>.html, its French keys and a section of traceabilite.md; its policy follows from this list (POST_POLICY).
-POSTS = [
-    Post("core-no-git", "2026-12-14", "Eleven places where the engine ran git", "Why Debussy’s core runs git in one module only, what stayed there, what came back, and what it changes for you."),
-]
-POST_POLICY = Policy(translated=True, max_words=1200)
 
 
 def page_keys(html: str) -> set[str]:
@@ -356,7 +338,7 @@ def pager(slug: str) -> str:
 
 
 def framed(path: str, title: str, key: str, description: str, main: str, fr: dict, current: str | None, policy: Policy) -> Page:
-    """A page in the common frame (header, doc bar, footer), with base, sections and docs CSS: a doc page or a page of the blog.
+    """A page in the common frame (header, doc bar, footer), with base, sections and docs CSS: a doc page.
     `key` names its French title and description (key + "_tab", key + "_meta"); `current` is the doc the bar marks, if any."""
     root = "../" * path.count("/")
     base = "../" if path.startswith("docs/") else root + "docs/"
@@ -376,29 +358,6 @@ def doc_html(slug: str, fr: dict) -> Page:
     path = f"docs/{slug}/index.html"
     main = read(f"docs/{slug}.html").replace("{{PAGER}}", pager(slug))
     return framed(path, doc.title, doc_key(slug), doc.description, main, fr, slug, POLICY[path])
-
-
-def blog_back() -> str:
-    arrow = '<svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg>'
-    return ('<nav class="pager" data-ta="aria-label:pager_label" aria-label="Next page"><a class="next" href="../index.html">'
-            f'<small data-t="pg_home">Back to</small><b><span data-t="nav_blog">Blog</span>{arrow}</b></a></nav>')
-
-
-def post_html(post: Post, fr: dict) -> Page:
-    """A post: the fragment blog/<slug>.html in the frame, its date and author above its title, the way back to the blog at its end."""
-    main = read(f"blog/{post.slug}.html").replace("{{DATE}}", post.date).replace("{{PAGER}}", blog_back())
-    return framed(f"blog/{post.slug}/index.html", post.title, f"blog_{post.slug.replace('-', '_')}", post.description, main, fr, None,
-                  POST_POLICY)
-
-
-def blog_html(fr: dict) -> Page:
-    """The blog's index: its posts, newest first, each by its date, its title and its description (the keys the post itself says)."""
-    items = "".join(
-        f'<li class="post"><time datetime="{p.date}" translate="no">{p.date}</time>'
-        f'<a href="{p.slug}/index.html" data-t="blog_{p.slug.replace("-", "_")}">{p.title}</a>'
-        f'<p data-t="blog_{p.slug.replace("-", "_")}_meta">{p.description}</p></li>\n        ' for p in POSTS)
-    main = read("blog/index.html").replace("{{POSTS}}", items)
-    return framed("blog/index.html", "Blog", "blog", BLOG_DESCRIPTION, main, fr, None, POLICY["blog/index.html"])
 
 
 # ============ Guards ============
@@ -622,7 +581,7 @@ def check_og(png: bytes) -> None:
 
 def build(out: Path) -> None:
     fr = json.loads(read("fr.json"))
-    pages = [index_html(fr), not_found_html()] + [doc_html(d.slug, fr) for d in DOCS] + [blog_html(fr)] + [post_html(p, fr) for p in POSTS]
+    pages = [index_html(fr), not_found_html()] + [doc_html(d.slug, fr) for d in DOCS]
     for page in pages:
         check(page)
     check_site(pages, fr)

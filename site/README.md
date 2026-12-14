@@ -4,8 +4,7 @@ The public page of Debussy, served by GitHub Pages at <https://debussy.sh/> (wor
 push to `main` or by hand). English and French on one page.
 
 - **Build**: `python3 -I site/src/build.py` from the repository root (Python 3 alone, no dependency) writes `site/_site/`:
-  `index.html`, `404.html`, one `docs/<slug>/index.html` per line of `DOCS`, `blog/index.html` and one `blog/<slug>/index.html` per line of
-  `POSTS`, `og.png`, and the film's six files in `media/`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
+  `index.html`, `404.html`, one `docs/<slug>/index.html` per line of `DOCS`, `og.png`, and the film's six files in `media/`. Each page is one self-contained file: open `site/_site/index.html` from disk to preview it
   (`?lang=fr` or `#fr` forces French, `?shot=3` freezes the film in the middle of its third shot).
 - **Pages and policy**: the build reasons in pages (`Page`: output path, html, policy). `POLICY` in `build.py` says once what each
   page may and must contain (install command, share tags, agent's name, absolute-path links); the guards read it. A new page is a
@@ -18,11 +17,7 @@ push to `main` or by hand). English and French on one page.
   policy (`translated`, `max_words`) makes the build refuse a text with no `data-t` or `translate="no"` ancestor, a label with no
   `data-ta`, a word the glossary retires (ticket, task, workflow, pipeline, kanban, role, orchestrator, worker, in both languages,
   on the text and the French values, not on attributes) and more than 1 000 English words in `<main>`.
-- **Blog**: `POSTS` in `build.py` lists the posts, newest first (slug, date, English title and description); `blog/index.html` lists
-  them. Each post is a fragment `src/blog/<slug>.html` (its `<main>`, with `{{DATE}}` and `{{PAGER}}`, the way back to the list) in the
-  same `frame.html` as the doc pages, whose links start from `{{ROOT}}`, the way back to the site's root. A post's French keys are
-  `blog_<slug>`, `blog_<slug>_tab`, `blog_<slug>_meta` and its own; its policy is `POST_POLICY` (1 200 words); it has its section of
-  `traceabilite.md`, « Blog · <slug> ».
+- **Blog**: held back by the Director (PR 1358). It is neither built nor linked: its index, its post `core-no-git`, their French keys and CSS wait in `drafts/blog/`, which `build.py` never reads (see `drafts/README.md` to publish).
 - **One language for the whole site**: the French of the pages is in `src/fr.json` (`~` is the narrow no-break space), except the few passing strings the scripts say through `Lang.say({en, fr})`
   (the copy labels of `copy.js`, play and pause in `script.js`): the build does not check those, nor the retired words in them. The build injects into
   each page only the keys it uses, and fails on a key with no French text or a French text no page uses. `src/lang.js` is the one

@@ -321,7 +321,6 @@ task, workflow, pipeline, kanban, role, orchestrator, worker et leurs formes FR)
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Au quotidien » (même clé) | sans objet |
 | `doc_limits` | Limits and trust / Limites et confiance | Voir la section « Docs · Limites et confiance » (même clé) | sans objet |
 | `doc_review` | Review and decide / Relire et décider | Voir la section « Docs · Relire et décider » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 
 ## Docs · Prise en main
 
@@ -405,7 +404,6 @@ Debussy (l'agent demande, avec ses options et sa recommandation ; la décision r
 | `doc_day_to_day` | Day to day / Au quotidien | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_limits` | Limits and trust / Limites et confiance | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `doc_review` | Review and decide / Relire et décider | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `pg_next` | Next / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
 
 ## Docs · Relire et décider
@@ -475,7 +473,6 @@ La page « Review and decide » (passe R1) : une carte suivie de sa première qu
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pager_label2` | Other pages / Autres pages | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `pg_next` | Next / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -562,7 +559,6 @@ La page « Your board’s file » (passe R1) : lire et modifier le fichier d’u
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pager_label2` | Other pages / Autres pages | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `pg_next` | Next / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -641,7 +637,6 @@ La page « Your agents » (passe R1) : ce qu’est le fichier d’un agent, ce q
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pager_label2` | Other pages / Autres pages | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `pg_next` | Next / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -710,7 +705,6 @@ La page « Day to day » (passe R1) : le coût, le quota, les pannes et les gest
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pager_label2` | Other pages / Autres pages | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `pg_next` | Next / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
@@ -790,7 +784,6 @@ La page « Limits and trust » (passe R1) : ce que Debussy garantit, ce qu’il 
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pager_label2` | Other pages / Autres pages | Voir la section « Docs · Prise en main » (même clé) | sans objet |
 | `pg_home` | Back to / Retour à | Voir la section « Docs · Prise en main » (même clé) | sans objet |
@@ -801,6 +794,8 @@ La page « Limits and trust » (passe R1) : ce que Debussy garantit, ce qu’il 
 | `toc_label` | On this page / Sur cette page | Voir la section « Docs · Concepts » (même clé) | sans objet |
 
 ## Blog
+
+**Brouillon non publié** (décision du Directeur, PR 1358) : le blog n’est ni construit ni lié ; ses sources sont dans `site/drafts/blog/`. Les lignes ci-dessous sont gardées pour une publication future, et aucun test ne les exige.
 
 La page qui liste les billets (passe R1), du plus récent au plus ancien ; chaque billet a sa section « Blog · <slug> ».
 
@@ -829,11 +824,12 @@ La page qui liste les billets (passe R1), du plus récent au plus ancien ; chaqu
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `skip` | Skip to content / Aller au contenu | Voir la section « Docs · Concepts » (même clé) | sans objet |
 
 ## Blog · core-no-git
+
+**Brouillon non publié** (décision du Directeur, PR 1358) : source `site/drafts/blog/core-no-git.html`, clés françaises `site/drafts/blog/fr.json`. Le billet n’est ni construit ni lié.
 
 Le premier billet du blog (passe R1), écrit d’après l’ADR 0063 ; à relire par son auteur avant publication.
 
@@ -892,7 +888,6 @@ Le premier billet du blog (passe R1), écrit d’après l’ADR 0063 ; à relire
 | `foot` | Apache-2.0. The name Debussy is not covered by the license. / Apache-2.0. Le nom Debussy n’est pas couvert par la licence. | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `foot_nav` | Site / Site | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `lang_label` | Language / Langue | Voir la section « Docs · Concepts » (même clé) | sans objet |
-| `nav_blog` | Blog / Blog | Voir la section « Avant de lui faire confiance (passe R1) » (même clé) | sans objet |
 | `nav_docs` | Docs / Docs | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pager_label` | Next page / Page suivante | Voir la section « Docs · Concepts » (même clé) | sans objet |
 | `pg_home` | Back to / Retour à | Voir la section « Docs · Prise en main » (même clé) | sans objet |
