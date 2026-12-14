@@ -62,7 +62,7 @@ button.quota-card { cursor: pointer; }
 .quota-pop__pace { display: grid; gap: 8px; }
 .quota-pop__pace-title { margin: 0; color: var(--sk-ink3); font-size: 12px; }
 .quota-pop__choice { display: flex; gap: 4px; padding: 2px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-sunk); }
-.quota-pop__option { flex: 1 1 0; padding: 3px 8px; border: 0; border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font: 600 12px/18px var(--sk-font); cursor: pointer; }
+.quota-pop__option { flex: 1 1 0; padding: 3px 8px; border: 0; border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); font: 600 12px/18px var(--sk-font-ui); cursor: pointer; }
 .quota-pop__option[aria-pressed="true"] { background: var(--sk-raised); color: var(--sk-ink); box-shadow: 0 0 0 1px var(--sk-line2); }
 .quota-pop__pace-state { margin: 0; color: var(--sk-ink2); font-size: 12px; text-wrap: balance; }
 .quota-pop__pace-state[data-held] { color: var(--sk-warn); }
@@ -173,4 +173,4 @@ button.quota-card { cursor: pointer; }
 .provider__foot .foot__fail { flex: 1 1 100%; }
 .found { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border: 1px solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); }
 .found__line { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
-.picker__found { grid-column: 2; color: var(--sk-muted); font-size: 12.5px; }
+.picker__found { grid-column: 2; color: var(--sk-ink3); font-size: 12.5px; }

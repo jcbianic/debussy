@@ -89,7 +89,7 @@ html { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .page[data-folded] .page__gutter .page__close[data-active] { background: var(--sk-raised); color: var(--sk-accent); box-shadow: inset -2px 0 0 var(--sk-accent); }   /* the stroke on the popover's side */
   .page__dot { position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--sk-accent); box-shadow: 0 0 0 2px var(--sk-docked); }
   .page__dot[data-kind="awaits"] { background: var(--sk-human); }
-  .page__tally { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-warn); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-ink); font: 600 10px/16px var(--sk-font-mono); text-align: center; }
+  .page__tally { position: absolute; top: 0; right: 0; min-width: 16px; padding: 0 4px; border-radius: var(--sk-round); background: var(--sk-warn); box-shadow: 0 0 0 2px var(--sk-docked); color: var(--sk-tint-on); font: 600 10px/16px var(--sk-font-mono); text-align: center; }
 }
 /* The popover: one section alone, opened from the gutter (AppPageRail; in the top layer, so out of the rail's overflow and the sticky header; its place is set by script). */
 .page__peek { position: fixed; inset: auto; margin: 0; box-sizing: border-box; width: 320px; padding: 0 14px 12px; overflow-y: auto; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-float); color: var(--sk-ink); box-shadow: var(--sk-elevation), 0 18px 44px -16px var(--sk-cast); }

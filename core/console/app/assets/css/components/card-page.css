@@ -47,7 +47,7 @@
 .card-note[data-focus] { background: color-mix(in oklab, var(--sk-note) 10%, var(--sk-raised)); border-color: var(--sk-note); }
 .card-note:not([data-sendable]) { opacity: .75; }
 .card-note__head { display: flex; align-items: center; gap: 6px; }
-.card-note__n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-note); color: var(--sk-bg); font: 600 11px/1 var(--sk-font-ui); }
+.card-note__n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-note); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
 .card-note__kind { color: var(--sk-note); font-weight: 600; font-size: 12px; }
 .card-note__at { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sk-accent); font: 600 11px/1.4 var(--sk-font-mono); cursor: pointer; }
 .card-note__at:hover { text-decoration: underline; }
