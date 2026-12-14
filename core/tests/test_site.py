@@ -731,34 +731,83 @@ def test_the_home_page_and_every_framed_page_lead_to_the_blog(tmp_path):
 # The buttons, verdicts and pages of the console that the doc pages tell the Director to use, in both languages: each must be a label of the console.
 CONSOLE_LABELS = {
     "docs/review/index.html": [
-        ("To deal with", "À traiter"), ("Answer", "Répondre"), ("Decide", "Trancher"), ("Freeze the card", "Geler la carte"),
-        ("Consequences", "Conséquences"), ("Note required", "Note requise"), ("nothing sent", "rien envoyé"), ("note kept", "note gardée"),
-        ("Ask for artifacts", "Demander des artefacts"), ("Tell the handler", "Dire au handler"), ("Talk", "Échange"),
+        ("To deal with", "À traiter"),
+        ("Answer", "Répondre"),
+        ("Decide", "Trancher"),
+        ("Freeze the card", "Geler la carte"),
+        ("Consequences", "Conséquences"),
+        ("Note required", "Note requise"),
+        ("nothing sent", "rien envoyé"),
+        ("note kept", "note gardée"),
+        ("Ask for artifacts", "Demander des artefacts"),
+        ("Tell the handler", "Dire au handler"),
+        ("Talk", "Échange"),
     ],
     "docs/board-file/index.html": [
-        ("Boards", "Boards"), ("New board", "Nouveau board"), ("Name", "Nom"), ("What it must do", "Ce qu'il doit faire"), ("Ask", "Demander"),
-        ("View", "Vue"), ("File", "Fichier"), ("Save", "Enregistrer"), ("The file does not read", "Le fichier ne se lit pas"),
-        ("Ask it for a change", "Lui demander un changement"), ("Publish", "Publier"), ("Switch off", "Couper"), ("Routines", "Routines"),
+        ("Boards", "Boards"),
+        ("New board", "Nouveau board"),
+        ("Name", "Nom"),
+        ("What it must do", "Ce qu'il doit faire"),
+        ("Ask", "Demander"),
+        ("View", "Vue"),
+        ("File", "Fichier"),
+        ("Save", "Enregistrer"),
+        ("The file does not read", "Le fichier ne se lit pas"),
+        ("Ask it for a change", "Lui demander un changement"),
+        ("Publish", "Publier"),
+        ("Switch off", "Couper"),
+        ("Routines", "Routines"),
     ],
     "docs/agents/index.html": [
-        ("Library", "Bibliothèque"), ("Agents", "Agents"), ("Plug in a source", "Brancher une source"), ("Pull the agent", "Tirer l'agent"),
-        ("Cast a persona on it", "Lui associer une persona"), ("Change persona", "Changer de persona"),
-        ("Edit the instructions", "Modifier les instructions"), ("Learn from its missions", "Apprendre de ses missions"),
-        ("The missions to read again", "Les missions à relire"), ("How many", "Combien"), ("Open", "Ouvrir"), ("Costs", "Coûts"),
-        ("Missions", "Missions"), ("Versions", "Versions"), ("Documents", "Documents"), ("Account", "Compte"),
+        ("Library", "Bibliothèque"),
+        ("Agents", "Agents"),
+        ("Plug in a source", "Brancher une source"),
+        ("Pull the agent", "Tirer l'agent"),
+        ("Cast a persona on it", "Lui associer une persona"),
+        ("Change persona", "Changer de persona"),
+        ("Edit the instructions", "Modifier les instructions"),
+        ("Learn from its missions", "Apprendre de ses missions"),
+        ("The missions to read again", "Les missions à relire"),
+        ("How many", "Combien"),
+        ("Open", "Ouvrir"),
+        ("Costs", "Coûts"),
+        ("Missions", "Missions"),
+        ("Versions", "Versions"),
+        ("Documents", "Documents"),
+        ("Account", "Compte"),
     ],
     "docs/day-to-day/index.html": [
-        ("Account", "Compte"), ("Consumption mode", "Mode de consommation"), ("Burn it all", "Tout brûler"), ("Follow the target", "Suivre la cible"),
-        ("One session more at once", "Une session de plus à la fois"), ("One session fewer at once", "Une session de moins à la fois"),
-        ("Ceilings", "Plafonds"), ("Board capacity", "Capacité du board"), ("Pause the board", "Mettre le board en pause"),
-        ("Resume the board", "Reprendre le board"), ("Relaunch", "Relancer"), ("Conversations", "Conversations"), ("Sessions", "Sessions"),
-        ("Switch off", "Couper"), ("Switch back on", "Réactiver"), ("Run now", "Lancer maintenant"), ("Check now", "Vérifier maintenant"),
-        ("Update Debussy", "Mettre à jour Debussy"), ("Confirm the update and the restart", "Confirmer la mise à jour et le redémarrage"),
-        ("Invite a Director", "Inviter un Directeur"), ("Revoke", "Révoquer"), ("Restart", "Redémarrer"), ("Instance", "Instance"),
+        ("Account", "Compte"),
+        ("Consumption mode", "Mode de consommation"),
+        ("Burn it all", "Tout brûler"),
+        ("Follow the target", "Suivre la cible"),
+        ("One session more at once", "Une session de plus à la fois"),
+        ("One session fewer at once", "Une session de moins à la fois"),
+        ("Ceilings", "Plafonds"),
+        ("Board capacity", "Capacité du board"),
+        ("Pause the board", "Mettre le board en pause"),
+        ("Resume the board", "Reprendre le board"),
+        ("Relaunch", "Relancer"),
+        ("Conversations", "Conversations"),
+        ("Sessions", "Sessions"),
+        ("Switch off", "Couper"),
+        ("Switch back on", "Réactiver"),
+        ("Run now", "Lancer maintenant"),
+        ("Check now", "Vérifier maintenant"),
+        ("Update Debussy", "Mettre à jour Debussy"),
+        ("Confirm the update and the restart", "Confirmer la mise à jour et le redémarrage"),
+        ("Invite a Director", "Inviter un Directeur"),
+        ("Revoke", "Révoquer"),
+        ("Restart", "Redémarrer"),
+        ("Instance", "Instance"),
     ],
     "docs/limits/index.html": [
-        ("Instance", "Instance"), ("Invite a Director", "Inviter un Directeur"), ("Burn it all", "Tout brûler"),
-        ("Follow the target", "Suivre la cible"), ("Consumption mode", "Mode de consommation"), ("Switch off", "Couper"),
+        ("Instance", "Instance"),
+        ("Invite a Director", "Inviter un Directeur"),
+        ("Burn it all", "Tout brûler"),
+        ("Follow the target", "Suivre la cible"),
+        ("Consumption mode", "Mode de consommation"),
+        ("Switch off", "Couper"),
     ],
 }
 
@@ -773,7 +822,7 @@ def console_labels(lang: str) -> list[str]:
             for v in node.values():
                 walk(v)
         elif isinstance(node, str):
-            values.append(node.replace("’", "'").replace("\u00a0", " ").replace("\u202f", " "))
+            values.append(node.replace("\u2019", "'").replace("\u00a0", " ").replace("\u202f", " "))
 
     for path in [console / "i18n" / "locales" / f"{lang}.json", *sorted((console / "layers").glob(f"*/i18n/locales/{lang}.json"))]:
         walk(json.loads(path.read_text(encoding="utf-8")))
@@ -781,7 +830,7 @@ def console_labels(lang: str) -> list[str]:
 
 
 def said_by_console(label: str, values: list[str]) -> bool:
-    label = label.replace("’", "'")
+    label = label.replace("\u2019", "'")
     return any(v.rstrip(".") == label or v.startswith((label + ":", label + " :", label + " ·", label + " (")) for v in values)
 
 
@@ -794,7 +843,7 @@ def test_each_console_button_a_doc_page_names_is_a_label_of_the_console_in_both_
     en_values, fr_values = console_labels("en"), console_labels("fr")
     for en, fr_label in CONSOLE_LABELS[path]:
         assert f"<b>{en}</b>" in english, f"{path}: <b>{en}</b> is not on the page"
-        assert f"<b>{fr_label}</b>" in french.replace("’", "'"), f"{path}: <b>{fr_label}</b> is not in its French"
+        assert f"<b>{fr_label}</b>" in french.replace("\u2019", "'"), f"{path}: <b>{fr_label}</b> is not in its French"
         assert said_by_console(en, en_values), f"{path}: the console has no « {en} »"
         assert said_by_console(fr_label, fr_values), f"{path}: the console has no « {fr_label} » in French"
 
