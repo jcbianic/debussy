@@ -61,6 +61,10 @@
         Director's theme is his alone to change (exit 3 from a session); an archived card takes one
     debussy card archive --id N [--reason R] [--json]
         out of the default lists and off its board, kept with its journal, which says who and why; its state no longer changes
+    debussy card follow --id N --on M [--off] [--json]
+        card N follows card M (card 531): its handler is told, once, each passage of M (`La carte M « … » est passée de X à Y`), and its
+        archiving; a message, never a barrier. Its own handler may subscribe it, the Director any card; exit 2 for a card that follows itself
+        or an unknown one; `--off` ends it. `card show` says `follows M` and `followed by N`, the journal says who subscribed it
     debussy card pause --id N [--reason R] [--json]
         put the card aside (the Director's alone, exit 3 from a session): Debussy starts and tells nothing for it, what is told meanwhile is
         kept and told in one message when it resumes; a run under way finishes, and a message sent straight to its session still wakes it
@@ -552,6 +556,8 @@ def show(id: Id = "", as_json: Json = False) -> None:
             lines.append(f"asked from {named(c.asked_from, c.asked_from_name)}")
         if c.archived_at:
             lines.append(f"archived {c.archived_at}")
+        if d.follows or d.followed_by:
+            lines.append("  ".join(x for x in (f"follows {' '.join(map(str, d.follows))}" if d.follows else "", f"followed by {' '.join(map(str, d.followed_by))}" if d.followed_by else "") if x))
         if d.targets:
             lines.append(target_line(d))
         if d.split:
@@ -1073,6 +1079,24 @@ def archive(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the 
         debussy.cards.set(_needed(id), Change.archived(reason=reason), caller_of(debussy)),
         as_json,
         lambda c: f"archived {c.id} « {c.title} »",
+    )
+
+
+@app.command()
+@guarded
+def follow(
+    id: Id = "",
+    on: Annotated[int, typer.Option("--on", help="The card to follow, by its number.")] = 0,
+    off: Annotated[bool, typer.Option("--off", help="Stop following it.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Follow another card: your handler is told each passage of it, once. A message, never a barrier; `--off` ends it."""
+    debussy = wiring.debussy()
+    other = _wanted(on, "--on")
+    output(
+        debussy.cards.set(_needed(id), Change.following(str(other), on=not off), caller_of(debussy)),
+        as_json,
+        lambda c: f"{c.id} no longer follows {other}" if off else f"{c.id} follows {other}",
     )
 
 

@@ -67,3 +67,12 @@ Un board qui déclarait `[[types.journal]] id = "merge"` est maintenant refusé 
 
 Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `fusion-manuelle`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
 '''
+
+[[note]]
+version = "0.3.0-nightly.4"
+title = "Le genre de journal `follow` est réservé au core (carte 531)"
+text = '''
+Un board qui déclarait `[[types.journal]] id = "follow"` est maintenant refusé : `follow` est le genre que le core écrit quand une carte en suit une autre (`debussy card follow`).
+
+Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `suivi`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''

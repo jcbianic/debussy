@@ -109,7 +109,7 @@ def test_the_handler_of_a_card_or_the_director_subscribes_it_and_the_journal_say
     assert pair_of.cards.get(str(b)).follows == [a] and pair_of.cards.get(str(a)).followed_by == [b, c]
     (mine,) = [e for e in pair_of.cards.get(str(b)).journal if e.kind == "follow"]
     (his,) = [e for e in pair_of.cards.get(str(c)).journal if e.kind == "follow"]
-    assert (mine.actor, his.actor) == (f"session:{pair_of.cards.get(str(b)).handler.id}", "director")
+    assert (mine.actor, his.actor) == (pair_of.cards.get(str(b)).handler.id, "director")
     assert str(a) in mine.text
 
 
@@ -143,7 +143,7 @@ def test_off_stops_the_messages_and_the_journal_keeps_both_lines_with_their_auth
     pair_of.cards.set(str(b), Change.following(str(a), on=False), DIRECTOR)
     pair_of.cards.set(str(b), Change.following(str(a), on=False), DIRECTOR)
     lines = [e for e in pair_of.cards.get(str(b)).journal if e.kind == "follow"]
-    assert [e.actor.split(":")[0] for e in lines] == ["session", "director"]
+    assert [e.actor for e in lines] == [me.ref, "director"]
     assert pair_of.cards.get(str(b)).follows == []
     pair_of.cards.set(str(a), Change.to_state("build"))
     assert said(pair_of, b) == []

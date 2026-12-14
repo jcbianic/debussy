@@ -261,6 +261,17 @@ SCHEMA_V30 = """
     CREATE INDEX cards_pull ON cards(pull) WHERE pull != '';
 """
 
+# Who follows whom (card 531): `told` is the position of the followed card at the last message, or at the subscription (its state, when it
+# entered it, when it was archived), the proof a message was told.
+SCHEMA_V31 = """
+    CREATE TABLE card_follow (
+      follower INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      followed INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      told TEXT NOT NULL,
+      PRIMARY KEY (follower, followed));
+    CREATE INDEX card_follow_followed ON card_follow(followed);
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -564,14 +575,43 @@ class CardStore:
         return {int(r[0]): tuple(json.loads(r[1])) for r in self._db.execute(sql, (kind, json.dumps(list(cards))))}
 
     def set_told(self, card: int, kind: str, key: tuple[str, ...] | None) -> None:
-        """The card marked told what `kind` says at `key`, or, None, no more (a card told its turn is no more told it waits)."""
-        if key is None:
+        """The card marked told what `kind` says at `key`, or, None, no more (a card told its turn is no more told it waits). A `follow`
+        proof is the subscription's own: its key is the followed card and its position, and a subscription gone is not brought back."""
+        if kind == "follow":
+            assert key is not None
+            self._db.execute("UPDATE card_follow SET told=? WHERE follower=? AND followed=?", (json.dumps(list(key[1:])), card, int(key[0])))
+        elif key is None:
             self._db.execute("DELETE FROM card_told WHERE card_id=? AND kind=?", (card, kind))
         else:
             self._db.execute(
                 "INSERT INTO card_told (card_id, kind, key) VALUES (?, ?, ?) ON CONFLICT(card_id, kind) DO UPDATE SET key=excluded.key",
                 (card, kind, json.dumps(list(key))),
             )
+
+    def follow(self, follower: int, followed: int, told: tuple[str, str, str]) -> bool:
+        """The card subscribed to another, told up to `told`; False: it already was."""
+        sql = "INSERT INTO card_follow (follower, followed, told) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
+        return self._db.execute(sql, (follower, followed, json.dumps(list(told)))).rowcount > 0
+
+    def unfollow(self, follower: int, followed: int) -> bool:
+        """The subscription ended; False: there was none."""
+        return self._db.execute("DELETE FROM card_follow WHERE follower=? AND followed=?", (follower, followed)).rowcount > 0
+
+    def follows(self, card: int) -> tuple[list[int], list[int]]:
+        """The cards `card` follows, and those that follow it, by number."""
+        mine = self._db.execute("SELECT followed FROM card_follow WHERE follower=? ORDER BY followed", (card,))
+        theirs = self._db.execute("SELECT follower FROM card_follow WHERE followed=? ORDER BY follower", (card,))
+        return [int(r[0]) for r in mine], [int(r[0]) for r in theirs]
+
+    def followers(self, of: Iterable[int] | None = None) -> list[tuple[CardEntry, CardEntry, tuple[str, str, str]]]:
+        """Each subscription (those to the cards `of`, all when None) as (follower, followed, told), by follower then followed: one join."""
+        sql = (
+            "SELECT f.told, a.*, b.id AS b_id FROM card_follow f JOIN cards a ON a.id = f.follower JOIN cards b ON b.id = f.followed"
+            " WHERE (?1 IS NULL OR f.followed IN (SELECT value FROM json_each(?1))) ORDER BY f.follower, f.followed"
+        )
+        rows = self._db.execute(sql, (None if of is None else json.dumps(list(of)),)).fetchall()
+        followed = self.cards(r["b_id"] for r in rows)
+        return [(_card(r), followed[r["b_id"]], _position(r["told"])) for r in rows]
 
     def paused(self, cards: Iterable[int]) -> dict[int, tuple[str, str]]:
         """Of `cards`, those put aside by the Director: since when, and why."""
@@ -603,6 +643,9 @@ class CardStore:
         ids = json.dumps(gone)
         for table in ("card_told", "card_pause"):
             self._db.execute(f"DELETE FROM {table} WHERE card_id IN (SELECT value FROM json_each(?))", (ids,))
+        self._db.execute(
+            "DELETE FROM card_follow WHERE follower IN (SELECT value FROM json_each(?)) OR followed IN (SELECT value FROM json_each(?))", (ids, ids)
+        )
         self._db.execute("DELETE FROM cards WHERE board=?", (board,))
         return gone
 
@@ -618,6 +661,11 @@ class CardStore:
             " WHERE id IN (SELECT value FROM json_each(?))"
         )
         return {r[0]: (r[1], r[2], r[3], bool(r[4])) for r in self._db.execute(sql, (json.dumps(sorted(set(ids))),))}
+
+
+def _position(text: str) -> tuple[str, str, str]:
+    state, at, archived = json.loads(text)
+    return state, at, archived
 
 
 def _card(r: sqlite3.Row) -> CardEntry:

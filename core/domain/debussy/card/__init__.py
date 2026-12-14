@@ -37,6 +37,7 @@ another brick, an extension):
     cards.set("12", Change.to_state("building"), caller)    # one field of its record changed, the journal says who and why: its state, a word its board admits (any, on no board);
     cards.set("12", Change.to_type("fix")); cards.set("12", Change.titled("Le tableau"))    # its type, one whose path holds its state; its title, one line;
     cards.set("12", Change.archived(reason="en double"), caller)    # archived: out of the lists and off its board, kept (`on=False`: back, at its state);
+    cards.set("12", Change.following("7"))   # card 12 follows card 7: its handler is told each passage of 7, once (`on=False`: no more, card 531)
     cards.set("12", Change.aside(reason="le temps de réfléchir"))   # put aside by the Director alone, soft (`on=False`: back by its number, ADR 0059)
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
@@ -72,7 +73,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V30               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V31               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -154,6 +155,7 @@ from debussy.card.store import (
     SCHEMA_V28,
     SCHEMA_V29,
     SCHEMA_V30,
+    SCHEMA_V31,
 )
 from debussy.card.views import (
     AgentWork,
@@ -310,6 +312,7 @@ __all__ = [
     "SCHEMA_V28",
     "SCHEMA_V29",
     "SCHEMA_V30",
+    "SCHEMA_V31",
     "TARGET_PROOF",
     "TRACKABLE",
     "WORD",

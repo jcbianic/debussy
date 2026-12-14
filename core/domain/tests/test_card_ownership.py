@@ -146,6 +146,8 @@ CHANGES = {
     "back in the lists": Change.archived(on=False),
     "aside": Change.aside(),
     "back at work": Change.aside(on=False),
+    "follow": Change.following("2"),
+    "unfollow": Change.following("2", on=False),
 }
 
 # A line of each kind `Cards.write` takes: `test_every_kind_of_line_is_among_the_writes` wants them all.
@@ -233,7 +235,7 @@ def test_a_write_on_its_own_card_is_not_refused_as_not_its_own_whatever_else_it_
     assert not held_to_its_card(two, "1", session_of(two, 1), verb)
 
 
-@pytest.mark.parametrize("verb", ["progress", "set archived", "set back in the lists", "tell", "relaunch"])
+@pytest.mark.parametrize("verb", ["progress", "set archived", "set back in the lists", "set follow", "tell", "relaunch"])
 def test_a_write_on_its_own_card_succeeds(two, verb):
     WRITES[verb](two, "1", session_of(two, 1))
 

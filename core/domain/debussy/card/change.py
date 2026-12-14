@@ -6,6 +6,7 @@
     Change.themed("La conversation")    its theme, one short line (ADR 0111); empty: none
     Change.archived(reason="en double") out of the lists and off its board; `on=False`: back
     Change.aside(reason="plus tard")    put aside, the Director's alone (ADR 0059); `on=False`: back at work
+    Change.following("7")               follows card 7, told each of its passages (card 531); `on=False`: no more
 
 What a change says of itself is held here, before the ledger is read: `permitted(change, caller)`, who may ask it (aside is the
 Director's alone, `model.director_only`), and `checked(change)`, its value as it is kept (a well-formed word, a title of one line, a
@@ -20,19 +21,19 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from debussy.card.board import checked_state
-from debussy.card.model import LINE_MAX, director_only
+from debussy.card.model import LINE_MAX, director_only, key
 from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 
-Field = Literal["state", "type", "title", "theme", "archived", "aside"]
+Field = Literal["state", "type", "title", "theme", "archived", "aside", "following"]
 THEME_MAX = 40  # a theme is a name, not a sentence
 
 
 @dataclass(frozen=True)
 class Change:
     """One field of a card's record and what it becomes: `to` for a word or a title, `on` for a flag, `reason` for the journal. Built
-    by its six constructors, one per field, never by hand."""
+    by its seven constructors, one per field, never by hand."""
 
     field: Field
     to: str = ""
@@ -62,6 +63,10 @@ class Change:
     @classmethod
     def aside(cls, *, on: bool = True, reason: str = "") -> Change:
         return cls("aside", on=on, reason=reason)
+
+    @classmethod
+    def following(cls, card: str, *, on: bool = True) -> Change:
+        return cls("following", card, on=on)
 
 
 def permitted(change: Change, caller: Caller) -> None:
@@ -95,6 +100,8 @@ def checked(change: Change) -> Change:
         return replace(change, to=checked_title(change.to, required=True))
     if change.field == "theme":
         return replace(change, to=checked_theme(change.to))
+    if change.field == "following":
+        return replace(change, to=str(key(change.to)))
     if change.field == "archived":
         return replace(change, reason=change.reason.strip())
     why = change.reason.strip() if change.on else ""
