@@ -20,8 +20,8 @@ export function cardFeedbackRead(raw: string | null): CardFeedbackItem[] {
     const list: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(list)) return [];
     const kept = list.filter((c): c is CardFeedbackItem => cardIsRecord(c) && Number.isInteger(c.artifact) && typeof c.text === "string" && typeof c.type === "string" && Number.isInteger(c.version) && (c.line == null || (Number.isInteger(c.line) && (c.line as number) >= 1)) && (c.end_line == null || (Number.isInteger(c.end_line) && (c.end_line as number) >= ((c.line as number | undefined) ?? 1))) && (c.zone == null || cardZoneValid(c.zone)) && (c.frame == null || (c.zone != null && cardFrameValid(c.frame))));
-    return kept.map(({ validated, excerpt, strike, ...c }: CardFeedbackItem & { validated?: boolean }) => {
-      const whole: CardFeedbackItem = { ...c, ...(typeof excerpt === "string" && excerpt ? { excerpt } : {}), ...(strike === true ? { strike } : {}) };   // an excerpt that is no text, a strike that is not `true`, are dropped
+    return kept.map(({ validated, excerpt, nth, strike, ...c }: CardFeedbackItem & { validated?: boolean }) => {
+      const whole: CardFeedbackItem = { ...c, ...(typeof excerpt === "string" && excerpt ? { excerpt } : {}), ...(Number.isInteger(nth) && (nth as number) >= 1 ? { nth } : {}), ...(strike === true ? { strike } : {}) };   // an excerpt that is no text, a rank that is not a whole number from 1, a strike that is not `true`, are dropped
       return validated && !whole.mark ? { ...whole, mark: "conform" as const } : whole;
     });
   } catch {
@@ -112,9 +112,9 @@ const cardFeedbackWords = (item: Pick<CardFeedbackItem, "excerpt" | "mark">): st
 
 /** What the Director's item says when it is sent, in the console's language: the one rule `toComment` (what goes) and « Ce que <handler> lira » (what is shown) both follow. A strike proposes to delete what it quotes
  *  (`excerpt`, else the first line quoted) and says `Supprimer “…”.` then its reason, if any; any other item says its text. It is a comment: the domain knows no deletion. */
-export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strike" | "excerpt" | "quote">, { t }: Tongue): { text: string; excerpt?: string } {
+export function cardFeedbackComment(item: Pick<CardFeedbackItem, "text" | "strike" | "excerpt" | "nth" | "quote" | "mark">, { t }: Tongue): { text: string; excerpt?: string; nth?: number } {
   const excerpt = cardFeedbackWords(item);
-  const words = excerpt ? { excerpt } : {};
+  const words = excerpt ? { excerpt, ...(item.nth !== undefined && item.nth > 1 ? { nth: item.nth } : {}) } : {};   // the rank goes with its words, past the first occurrence
   if (!item.strike) return { text: item.text, ...words };
   const says = t("card.feedback.strikeSays", { what: item.excerpt ?? item.quote ?? "" });
   return { text: item.text.trim() ? `${says} ${item.text.trim()}` : says, ...words };

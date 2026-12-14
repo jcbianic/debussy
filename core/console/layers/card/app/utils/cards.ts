@@ -92,7 +92,7 @@ export type CardMark = "conform" | "adjust";
 export type CardZone = Schemas["Zone"];
 /** The size of a prototype's frame when a zone was drawn on it, in CSS pixels (card 460): the box the zone's proportions are those of. */
 export type CardFrame = Schemas["Frame"];
-export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; frame?: CardFrame; excerpt?: string; files?: File[] };
+export type CardComment = { artifact: number; text: string; mark?: CardMark; line?: number; end_line?: number; box?: string; zone?: CardZone; frame?: CardFrame; excerpt?: string; nth?: number; files?: File[] };
 
 /** The tab of a card's page that holds its journal (the others are its types of artifact, by their id). */
 export const CARD_JOURNAL_TAB = "journal";
