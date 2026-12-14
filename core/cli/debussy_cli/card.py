@@ -1531,7 +1531,8 @@ def comment(
             req = Comments(comments=TypeAdapter(list[Comment]).validate_json(read_text(batch)))
         except ValidationError as e:
             raise invalid(
-                "BATCH", f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, excerpt, box, zone, frame}} : {e.errors()[0]['msg']}"
+                "BATCH",
+                f"--batch : une liste JSON de {{artifact, text, mark, line, end_line, excerpt, box, zone, frame}} : {e.errors()[0]['msg']}",
             ) from None
     else:
         try:
