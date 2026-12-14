@@ -15,11 +15,14 @@ export function useCardPage(id: Ref<string>) {
   const shownPiece = ref<{ type: string; version: number } | null>(null);   // the piece the reading shows and its version, read once shown: set below, from the tab and its version
   const seen = useCardSeen(() => id.value, () => (data.value ? data.value.handler?.runs ?? 0 : undefined), () => talking.value, { pieces: () => pieces.value, shown: () => shownPiece.value });
   // The tab it opens on is fixed once what was read is known: a verdict taken, or a message read, must not move the page off its tab.
+  // Loaded directly (the page the server drew is hydrating) it keeps the tab the server chose (card 532): what only the browser knows, a message not read, a piece new, goes into « À toi » and does not change the tab under the Director's eyes.
+  // A card reached from the console (not hydrating), and a card after it, take their news before they are drawn.
+  let direct = import.meta.client && useNuxtApp().isHydrating;
   const opening = ref<string | null>(null);
   const opens = (news: CardNews) => (data.value ? cardOpening(data.value, news) : CARD_JOURNAL_TAB);   // the first entry of « À toi », from the same news as its first list (useCardForYou)
   const tab = computed(() => cardTab(route.query.vue, data.value?.groups ?? [], opening.value ?? opens({ talk: false, pieces: [] })));
-  watch(id, () => { opening.value = null; });
-  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = opens({ talk: seen.opened.value, pieces: seen.arrived.value }); });
+  watch(id, () => { opening.value = null; direct = false; });
+  watch(seen.taken, (t) => { if (t && opening.value === null) opening.value = opens(direct ? { talk: false, pieces: [] } : { talk: seen.opened.value, pieces: seen.arrived.value }); });
   watch(tab, (t) => { talking.value = t === CARD_TALK_TAB; }, { immediate: true });
   /** Opens a tab; the address keeps it. */
   const setTab = (t: string) => {

@@ -14,16 +14,14 @@ import { watch, read, markLeaving, withoutArrivalFold, shiftScore, shiftSources,
 const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
 /** What is measured and not guarded yet: `screen@width/mode` → the ticket of card 532 that fixes it. It only shrinks; empty, it is deleted. */
-const PENDING = {
-  // Measured by T3a: one shift, ~60 ms after the click, the sidebar folding for the card's room (`wide`, useSidebarClaim) as the page arrives (shell__col −236 px); not H6/H7. See the card's report.
-  "card-echange@1200/nav": "T3a", "card-echange@1440/nav": "T3a", "card-artifact@1200/nav": "T3a", "card-artifact@1440/nav": "T3a",
-};
+const PENDING = {};   // empty since T3a: the last ticket merged deletes it, with the test below
 
 const BOARD = "shiftb";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
 const TOML = `[board]
 name = "Les décalages"
 ${["a", "b", "c", "d", "e"].map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n${s === "b" ? 'when = { decision = "validation" }\n' : ""}`).join("")}[[types]]
 id = "work"
+handler = "card-handler"
 [[types.artifacts]]
 id = "plan"
 label = "Plan"
@@ -70,9 +68,19 @@ before(async () => {
   writeFileSync(plan, PLAN);
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
   browser = await chromium.launch();
+  for (const id of [withPlan, third]) for (let i = 0; i < 150 && await handlerRuns(id) < 1; i++) await settle(200);   // the handler of each has said something: a message not read, which a card opens on (card 459, cardOpening)
 }, { timeout: 900_000 });
 after(stopAll);
 
+/** How many times a card's handler has run (the page's own read of the card). */
+async function handlerRuns(id) {
+  const context = await browser.newContext();
+  try {
+    await instance.signIn(context);
+    const read = await context.request.get(`${instance.url}/api/cards/${id}`);
+    return read.ok() ? Number((await read.json()).handler?.runs ?? 0) : 0;
+  } finally { await context.close(); }
+}
 const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const settle = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -247,6 +255,41 @@ for (const width of [1440, 1200]) {
           assert.ok(Math.abs(jump) <= 2, `${tab}: the page jumped by ${jump} px`);
         }
       }
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+// H6: a card opened on no tab of the address opens on the one the server drew; if the browser then picks another (a message not read, the « vu » of the browser), the content changes with no gesture.
+// The tab shown is logged from the first mutation of the page on (`window.__opened`): the sequence must be one tab, from the first draw to 2 s later.
+for (const mode of ["direct", "nav"]) {
+  test(`532 H6: a card whose handler spoke keeps the tab it opens on (${mode})`, { timeout: 120_000 }, async (t) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      await instance.signIn(context);
+      await context.addInitScript(() => {
+        window.__opened = [];
+        const log = () => {
+          const talk = !!document.querySelector(".card-split[data-talk]");
+          const has = !!document.querySelector(".card-split");
+          if (has && window.__opened.at(-1) !== talk) window.__opened.push(talk);
+        };
+        new MutationObserver(log).observe(document, { subtree: true, childList: true, attributes: true });
+      });
+      const page = await context.newPage();
+      await page.goto(`${instance.url}${mode === "direct" ? "/" : SCREENS.board.path()}`);
+      await hydrated(page);
+      if (mode === "direct") { await page.evaluate(() => { window.__opened = []; }); await page.goto(`${instance.url}/cards/${withPlan}`); }
+      else { await page.locator("a.cardtile__title:has-text(\"Une carte avec un plan\")").first().evaluate((el) => el.click()); }
+      await page.locator("[data-test=card-panel]").waitFor();
+      await settle(2000);
+      const opened = await page.evaluate(() => window.__opened);
+      const runs = await handlerRuns(withPlan);
+      t.diagnostic(`${mode}: the handler has run ${runs} time(s); the card shows « Échange » (true) or an artifact (false): ${JSON.stringify(opened)}`);
+      assert.ok(Number(runs) >= 1, "the fixture is not at rest: the handler has not spoken, so the card has no message to read");
+      assert.ok(opened.length <= 1, `the tab changed after the first draw: ${JSON.stringify(opened)}`);
+      if (mode === "direct") assert.ok(await page.locator("[data-test=card-foryou-item][data-tab=echange]").count(), "the message not read is not in « À toi »: it was lost with the tab kept");
     } finally {
       await context.close();
     }
