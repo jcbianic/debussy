@@ -273,7 +273,7 @@
   "bf_s3": "<code>from</code> liste les états d’où une carte peut venir, tous s’il est absent. Ainsi, une carte à reprendre peut revenir à <code>build</code>.",
   "bf_s4": "<code>when</code> dit ce qu’il faut à une carte pour entrer~; dans une liste, toutes les conditions doivent être remplies. Un déplacement refusé dit ce qui manque.",
   "bf_s5": "<code>handler</code> est l’agent qui fait le travail de chaque carte~: un agent de votre instance, ou un template de Debussy comme <code>card-handler</code>, qui tourne nu, avec tous les outils, tant que vous ne l’avez pas tiré avec <code>debussy instance agents pull --template card-handler</code>. La vérification refuse tout autre nom.",
-  "bf_s6": "Les <code>[[types.artifacts]]</code> sont ce que le handler dépose pour que vous le lisiez, un fichier par défaut ou un lien avec <code>form = \"link\"</code> (les autres formes dans <a href=\"../artifacts/index.html#forms\">Artifacts</a>).",
+  "bf_s6": "Les <code>[[types.artifacts]]</code> sont ce que le handler dépose pour que vous le lisiez, un fichier par défaut ou un lien avec <code>form = \"link\"</code> (les autres formes dans <a href=\"../artifacts/index.html#forms\">Artefacts</a>).",
   "bf_s7": "Les <code>[[types.decisions]]</code> sont à vous seul, et Debussy refuse celle d’un agent. Une option <code>green</code> fait entrer la carte dans l’état dont le <code>when</code> nomme la décision. Les autres options ne déplacent rien. Avec <code>note</code>, vous ajoutez une note, et le handler dépose à nouveau ou ramène la carte en arrière.",
   "bf_forms_h": "Les formes de <code>when</code>",
   "bf_f1": "<code>{ artifact = \"pr\" }</code>~: un artefact de ce type a été déposé.",
@@ -459,7 +459,7 @@
   "ar_prototype_do": "Vous l’essayez dans un cadre isolé, puis vous répondez ou tracez une zone dessus.",
   "ar_dag_in": "L’agent dépose des boîtes reliées par ce que chacune attend, chacune avec ses questions.",
   "ar_dag_do": "Vous répondez boîte par boîte. Elle est toujours interactive~: votre verdict attend chaque boîte.",
-  "ar_server_in": "L’agent dépose un commit et un chemin~: « prêt à regarder ».",
+  "ar_server_in": "L’agent dépose un commit, et peut-être un chemin~: « prêt à regarder ».",
   "ar_server_do": "Vous lancez l’application depuis la carte, vous la regardez, puis vous l’arrêtez.",
   "ar_decide": "Pour trancher une fois lu, voyez <a href=\"../review/index.html#decide\">Relire et décider</a>.",
   "ar_k_optional": "<code>optional = true</code>~: une carte peut s’en passer, et aucun <code>when</code> ne peut l’exiger.",
@@ -475,5 +475,5 @@
   "ar_f1": "Un agent peut déposer un fichier ou un lien sous <code>free:</code> suivi d’un mot, sur toute carte d’un board, même si votre board ne l’a jamais déclaré. Il n’est jamais interactif et n’ouvre aucune porte~: aucun <code>when</code> ni aucune décision ne le compte.",
   "ar_e1": "Le board <code>debussy-product</code>, de la bibliothèque <code>jcbianic/debussy-templates</code>, déclare ces types pour ses cartes.",
   "ar_e_where": "extrait",
-  "ar_e2": "Ces <code>id</code> sont ceux de ce board, pas ceux de Debussy. Pour lire un type en entier, lancez <code>debussy board show --id k7m2qx --card-type change</code>."
+  "ar_e2": "Ces <code>id</code> sont ceux de ce board, pas ceux de Debussy. Pour lire un type en entier, lancez <code>debussy board show --id board-id --card-type work</code>, avec l’id de votre board (<code>work</code> est le type de carte de ce board)."
 }

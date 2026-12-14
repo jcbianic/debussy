@@ -846,7 +846,8 @@ def test_the_artifacts_page_follows_your_boards_file_in_the_bar_the_pager_and_th
         r'href="[^"]*artifacts/index.html[^"]*"[^>]*aria-current="page"|aria-current="page"[^>]*href="[^"]*artifacts/index.html',
         pages[ARTIFACTS],
     )
-    assert "artifacts/index.html" in pages["index.html"] or "artifacts/index.html" in pages[CONCEPTS]
+    foot = re.search(r"<footer.*?</footer>", pages[ARTIFACTS], re.S)
+    assert foot and "artifacts/index.html" in foot.group(0)
 
 
 @pytest.mark.proves("528:C2")

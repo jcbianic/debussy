@@ -34,7 +34,7 @@
           <li id="form-captures"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>captures</code></b> <span data-t="ar_captures_in">The agent deposits a manifest and its images or clips, before and after, taken at one commit.</span> <span data-t="ar_captures_do">You browse them and mark each <i>conform</i> or <i>adjust</i>. A mark moves nothing. <a href="../review/index.html#marks">How</a>.</span></span></li>
           <li id="form-prototype"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>prototype</code></b> <span data-t="ar_prototype_in">The agent deposits one self-contained HTML page.</span> <span data-t="ar_prototype_do">You try it in an isolated frame, then answer or trace a zone on it.</span></span></li>
           <li id="form-dag"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>dag</code></b> <span data-t="ar_dag_in">The agent deposits boxes joined by what each one needs, each with its questions.</span> <span data-t="ar_dag_do">You answer box by box. It is always interactive: your verdict waits for every box.</span></span></li>
-          <li id="form-server"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>server</code></b> <span data-t="ar_server_in">The agent deposits a commit and a path: “ready to look at”.</span> <span data-t="ar_server_do">You start the application from the card, look at it, then stop it.</span></span></li>
+          <li id="form-server"><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg><span><b translate="no"><code>server</code></b> <span data-t="ar_server_in">The agent deposits a commit, and maybe a path: “ready to look at”.</span> <span data-t="ar_server_do">You start the application from the card, look at it, then stop it.</span></span></li>
         </ul>
         <p class="body" data-t="ar_decide">To decide once you have read, see <a href="../review/index.html#decide">Review and decide</a>.</p>
       </section>
@@ -80,6 +80,10 @@ id = <span class="s">"plan"</span>
 optional = true
 
 <span class="k">[[types.artifacts]]</span>
+id = <span class="s">"architecture"</span>
+optional = true
+
+<span class="k">[[types.artifacts]]</span>
 id = <span class="s">"questions"</span>
 form = <span class="s">"questionnaire"</span>
 
@@ -95,7 +99,7 @@ form = <span class="s">"captures"</span>
 id = <span class="s">"pr"</span>
 form = <span class="s">"link"</span></pre>
         </div>
-        <p class="note" data-t="ar_e2">These ids are this board’s, not Debussy’s. To read a type in full, run <code>debussy board show --id k7m2qx --card-type change</code>.</p>
+        <p class="note" data-t="ar_e2">These ids are this board’s, not Debussy’s. To read a type in full, run <code>debussy board show --id board-id --card-type work</code>, with your board’s id (<code>work</code> is this board’s card type).</p>
       </section>
 
       {{PAGER}}
