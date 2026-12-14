@@ -375,7 +375,7 @@ class CycleRules:
         if a is None:
             known = ", ".join(y.id for y in t.artifacts) or "aucun"
             raise invalid("ARTIFACT", f"le type « {t.label} » n'a pas de type d'artefact {artifact!r} : {known}")
-        return ArtifactTypeView.of(a)
+        return ArtifactTypeView.of(a, index=[y.id for y in t.artifacts].index(a.id), gates=self._cycle.gated(t)[a.id])
 
 
 @dataclass(frozen=True)

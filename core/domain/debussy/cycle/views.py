@@ -112,6 +112,16 @@ class ColumnView(View):
         return cls(id=c.id, label=c.label, states=list(c.states), drain=c.drain)
 
 
+class ArtifactGateView(View):
+    """A gate of a type's path that asks an artifact: the state and its label, and by what (deposit, verdict or demand; a verdict names its decision)."""
+
+    state: str
+    label: str
+    by: str
+    decision: str = ""
+    decision_label: str = ""
+
+
 class ArtifactTypeView(View):
     id: str
     label: str
@@ -133,10 +143,14 @@ class ArtifactTypeView(View):
     findings: bool = False  # file: its markdown is the review, whose `[Rn: Cn]` markers are findings (card 309)
     walkthrough: bool = False  # file: its markdown is the walkthrough, read as steps (card 457)
     handoff: bool = False  # file, link or captures: the handoff of the card's type, what the team that follows receives (card 424)
+    index: int = 0  # its rank among its type's `[[types.artifacts]]` in the file (the served order is `staged`'s)
+    gates: list[ArtifactGateView] = []  # the gates of its type's path that ask it; empty: nothing does
 
     @classmethod
-    def of(cls, a: ArtifactType) -> ArtifactTypeView:
+    def of(cls, a: ArtifactType, index: int = 0, gates: Sequence[judge.ArtifactGate] = ()) -> ArtifactTypeView:
         return cls(
+            index=index,
+            gates=[ArtifactGateView(**g._asdict()) for g in gates],
             id=a.id,
             label=a.label,
             group=a.group,
@@ -284,13 +298,15 @@ class CardTypeView(View):
     @classmethod
     def of(cls, t: d.CardType, x: judge.Cycle) -> CardTypeView:
         o = t.handler
+        ranks = {a.id: i for i, a in enumerate(t.artifacts)}
+        gated = x.gated(t)
         return cls(
             id=t.id,
             label=t.label,
             states=list(t.states) or [s.id for s in x.states],
             birth=x.birth(t),
             sources={s: list(w) for s, w in t.sources},
-            artifacts=[ArtifactTypeView.of(a) for a in x.staged(t)],
+            artifacts=[ArtifactTypeView.of(a, ranks[a.id], gated[a.id]) for a in x.staged(t)],
             decisions=[DecisionView.of(y) for y in t.decisions],
             journal=[JournalKindView.of(k) for k in t.journal],
             handler=PostView.of(o) if o else None,
