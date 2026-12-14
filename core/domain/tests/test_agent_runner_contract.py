@@ -436,4 +436,5 @@ def test_every_harness_wired_plays_the_contract(tmp_path):
     from debussy.session import wire
 
     sessions = wire(open_ledger(":memory:"), Settings(home=None, runtime=tmp_path))
-    assert {h.harness for h in sessions.harnesses()} <= set(PLAYS.values())  # a third harness fails here until it plays the contract
+    # by the name of the harness: a third harness fails here until it plays the contract; a second adapter of a harness already named is not seen
+    assert {h.harness for h in sessions.harnesses()} <= set(PLAYS.values())

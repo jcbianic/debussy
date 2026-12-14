@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import functools
 import importlib
+import importlib.util
 import inspect
 import os
 import re
@@ -2241,6 +2242,8 @@ def taken_by(source: str) -> set[str]:
     for n in nodes:
         if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module and n.module.split(".")[0] in ("debussy", "debussy_gateway"):
             taken |= {f"{n.module}.{a.name}" for a in n.names}
+        elif isinstance(n, ast.Import):  # `import debussy.card as c`: the module is taken, whatever the alias
+            taken |= {a.name for a in n.names if a.name.split(".")[0] in ("debussy", "debussy_gateway") and "." in a.name}
         elif isinstance(n, ast.Attribute) and id(n) not in inner and (chain := _chain(n, {})):
             taken.add(".".join([HANDED, *chain[:2]]))
     return taken
@@ -2293,7 +2296,7 @@ def test_every_name_the_core_offers_exists(world):
 
 @pytest.mark.proves("515:C2")
 def test_the_offered_part_guard_bites():
-    outside = "from debussy.card import Cards\n\ndebussy.cards.archive(1)\n"
+    outside = "from debussy.card import Cards\nimport debussy.kernel.work as w\n\ndebussy.cards.archive(1)\n"
     inside = "from debussy.session import Tell\ndebussy.cards.create(1)\nself.debussy.boards.get(1).board.name\nbricks().settings.runtime\n"
     offered = {
         "debussy.session.Tell",
@@ -2301,7 +2304,11 @@ def test_the_offered_part_guard_bites():
         f"{HANDED}.boards.get",
         f"{HANDED}.settings.runtime",
     }
-    assert taken_by(outside) - offered == {"debussy.card.Cards", f"{HANDED}.cards.archive"}
+    assert taken_by(outside) - offered == {
+        "debussy.card.Cards",
+        "debussy.kernel.work",
+        f"{HANDED}.cards.archive",
+    }
     assert taken_by(inside) == offered
 
 
