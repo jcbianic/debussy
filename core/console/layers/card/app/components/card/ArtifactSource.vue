@@ -6,8 +6,8 @@
 // field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
 // number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
-// « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » near the end of the selection,
-// in the last unit it touches, opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
+// « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » under the end of the selection,
+// a child of the root (not of a unit: no row's CSS moves it), opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
 // gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente »: those are at the rail, a card each, and the unit keeps their tint and, at its end, their number (`review.numbers`); hovering a unit lights its card
@@ -174,8 +174,6 @@ watch(picked, (p) => {
   if (p) { range.value = { line: p.line, end_line: p.end_line }; fromPick = true; }
   else if (fromPick && !composing.value) { range.value = null; fromPick = false; }
 });
-/** The unit the button sits in: the one that holds the last line picked. */
-const askAt = computed(() => (picked.value ? units.value[cardUnitAt(units.value, picked.value.end_line)]?.from ?? null : null));
 const askLabel = computed(() => {
   const p = picked.value;
   return !p ? "" : p.end_line > p.line ? t("card.review.commentLines", { from: p.line, to: p.end_line }) : t("card.diff.commentLine", { line: p.line });
@@ -362,10 +360,6 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x) && !drafted" :noted="annotated(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
-          <span v-if="picked && askAt === x.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
-            <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
-            <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
-          </span>
           <template v-if="shown(x.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" />
           </template>
@@ -385,10 +379,6 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
         </div>
         <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u) && !drafted" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
-          <span v-if="picked && askAt === x.u.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
-            <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
-            <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
-          </span>
           <template v-if="shown(x.u.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" />
           </template>
@@ -400,5 +390,9 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <p v-for="(c, j) in old" :key="`o${j}`" class="card-thread card-thread__span" data-test="source-note-old">{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }} — {{ c.text }}</p>
       <p v-for="c in lost" :key="`l${c.index}`" class="card-thread card-thread__span" data-test="source-note-lost">{{ t("card.review.pending") }} — {{ c.text }}</p>
     </div>
+    <span v-if="picked" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
+      <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
+      <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
+    </span>
   </section>
 </template>

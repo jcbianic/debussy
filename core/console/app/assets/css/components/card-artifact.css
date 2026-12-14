@@ -322,7 +322,7 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 /* The Formatted view's annotation (card 462 T2): a passage annotated carries a rule in the sheet's left margin, its colour the state's, and no tint on the block
    (only `data-range`, the selection's, keeps one). The rule is a shadow of the row, in the margin (a shadow takes no room: the row's box, its
    width and its text never move when a mark comes or goes); a first shadow in the sheet's colour leaves the gap between the rule and the text, and the row stays
-   unpositioned (the selection's button is placed against the root, not the row), with no vertical padding or border, so the blocks' margins still merge.
+   unpositioned (the selection's bar is a child of the root, so no row positions it), with no vertical padding or border, so the blocks' margins still merge.
    The cascade's order is the priority: sent, waiting, 👍, 👎, struck. `data-focus` thickens it. */
 .source__table--md .source__row:is([data-noted], [data-pending], [data-mark], [data-proposal], [data-strike]) { --sk-trait: var(--sk-warn); box-shadow: -11px 0 0 0 var(--sk-float), -14px 0 0 0 var(--sk-trait); }
 .source__table--md .source__row:is([data-proposal="conform"], [data-mark="conform"]) { --sk-trait: var(--sk-ok); }

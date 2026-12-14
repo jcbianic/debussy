@@ -295,6 +295,15 @@ test("415:C10 the rail asking for an item brings its unit up, and a band that ho
 
 // Selecting text: a button « Commenter » near the end of the selection, in both views.
 const ask = (find: (s: string) => Element | null) => find("[data-test=source-ask]") as HTMLButtonElement | null;
+/** The bar is a direct child of the root, outside the table: whatever the CSS of a row, it is placed in the root's box (card 537). */
+const assertBarOnRoot = (find: (s: string) => Element | null, button: Element) => {
+  const bar = button.closest(".source__bar") as HTMLElement;
+  assert.ok(bar, "the buttons sit in the bar");
+  assert.ok(bar.parentElement === find("[data-test=source]"), "the bar is a child of the root");
+  assert.equal(find(".source__table")!.contains(bar), false, "the bar is outside the table");
+  assert.match(bar.style.left, /^-?\d+(\.\d+)?px$/);
+  assert.match(bar.style.top, /^-?\d+(\.\d+)?px$/);
+};
 const SEL = ["# Cadrage", "", "Un para", "graphe.", "", "- un", "- deux", "- trois"];
 const cellOf = (findAll: (s: string) => Element[], from: string) => findAll("[data-view=formatted] [data-test=source-row]").find((b) => b.getAttribute("data-from") === from)!;
 
@@ -308,7 +317,7 @@ test("a selection from the middle of a paragraph to a list item offers « Commen
   assert.equal(button.getAttribute("aria-label"), "Commenter les lignes 3 à 7");
   assert.equal(find("[data-test=source-composer]"), null, "a selection alone opens nothing");
   assert.equal(cellOf(findAll, "3").hasAttribute("data-range"), true);
-  assert.equal(cellOf(findAll, "7").contains(button), true, "the button sits in the last block touched");
+  assertBarOnRoot(find, button);
   await click(button);
   assert.ok(find("[data-test=source-composer]"));
   assert.equal(cellOf(findAll, "7").nextElementSibling!.contains(find("[data-test=source-composer]")), true);
@@ -326,6 +335,7 @@ test("the next block taken at offset 0 by a triple-click is not taken", async ()
 test("in the Source view the selection of lines 2 to 4 gives line 2, end_line 4", async () => {
   const { find, findAll, emitted } = await mount(ArtifactSource, of({ lines: ["a", "bb", "cc", "dd", "e"] }));
   await select(textIn(rows(findAll)[1]!, "bb"), 0, textIn(rows(findAll)[3]!, "dd"), 2);
+  assertBarOnRoot(find, ask(find)!);
   await click(ask(find));
   await write(find, "Trois lignes.");
   assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 2, end_line: 4, quote: "bb", text: "Trois lignes.", excerpt: "bb\ncc\ndd" }]]);
