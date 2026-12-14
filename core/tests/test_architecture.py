@@ -2058,14 +2058,14 @@ def test_the_harness_guard_bites():
 # Card 518: what a form allows is what its entry of `artifact.FORMS` says (`Form`), and a rule outside Artefact asks that, never the
 # form's name: a rule that compares a name is a rule another form cannot have, and a new form would be an edit of every such place.
 # The guard reads three ways of naming a form as a text of its own: an operand of a comparison, the value given to `form=`, and the keys
-# of a literal dict that holds two forms or more. A docstring, and a lone constant, are left.
+# of a literal dict, tuple, list or set that holds two forms or more. A docstring, and a lone constant, are left.
 FORM_NAMED = {
     "domain/debussy/board/prompts.py": "what Board tells its agent of each form is about the card around it, which Artefact may not say (`APART`)",
 }
 
 
 def forms_named_in(source: str, keys: set[str]) -> list[int]:
-    """The lines of `source` that name a form as a text of its own, by a comparison, `form=` or a dict of forms (a docstring aside)."""
+    """The lines of `source` that name a form as a text of its own, by a comparison, `form=`, a dict of forms or a tuple, list or set of them (a docstring aside)."""
     if not any(k in source for k in keys):
         return []
     tree = ast.parse(source)
@@ -2089,6 +2089,8 @@ def forms_named_in(source: str, keys: set[str]) -> list[int]:
             found |= {o.lineno for o in operands(n.value) if named(o)}
         elif isinstance(n, ast.Dict) and sum(named(k) for k in n.keys if k) >= 2:
             found |= {k.lineno for k in n.keys if k and named(k)}
+        elif isinstance(n, (ast.Tuple, ast.List, ast.Set)) and sum(named(e) for e in n.elts) >= 2:  # a list of forms, bound then compared
+            found |= {e.lineno for e in n.elts if named(e)}
     return sorted(found)
 
 
@@ -2114,6 +2116,8 @@ def test_no_form_is_named_outside_artifact():
 def test_the_form_guard_bites():
     source = '"""file"""\nif a.form == "link" or b in ("dag", "x"):\n    t = {"captures": 1, "server": 2}\nv = V(form="file" if u else "link")\nw = {"file": kept}\nkind = "server"\n'
     assert forms_named_in(source, {"file", "link", "dag", "captures", "server"}) == [2, 3, 4]
+    listed = 'RECIPE_FORMS = ("server", "captures")\nok = form in RECIPE_FORMS\nP = {"file", "link"}\nQ = ["dag"]\n'
+    assert forms_named_in(listed, {"file", "link", "dag", "captures", "server"}) == [1, 3]
 
 
 # ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
