@@ -49,8 +49,14 @@ export default defineNuxtConfig({
   runtimeConfig: { coreUrl: "http://127.0.0.1:3151" },   // NUXT_CORE_URL sets it when the console runs: a build serves any gateway
   routeRules: { "/": { ssr: false } },
   spaLoadingTemplate: curtainTemplate,
-  experimental: { spaLoadingTemplateLocation: "body" },
-  hooks: { "build:before": writeCurtainTemplate },
+  // Nothing is fetched on speculation: a link loads its page when the pointer or the focus comes to it, not as soon as it is seen (the
+  // sidebar links to every page, so each load would fetch and evaluate them all), and the first bytes carry no `<link rel=prefetch>` of
+  // the chunks a page might import one day.
+  experimental: { spaLoadingTemplateLocation: "body", defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
+  hooks: {
+    "build:before": writeCurtainTemplate,
+    "build:manifest": (manifest) => { for (const chunk of Object.values(manifest)) chunk.prefetch = false; },
+  },
   // Où le build est écrit : .output par défaut ; à côté (.output-next) quand une mise à jour construit la prochaine console pendant que
   // celle-ci sert, puis la met à sa place (core/cli/debussy_cli/stack.py, next_console_steps et switch_console).
   // The assets are compressed once, at the build (brotli at its best, and gzip), and served so to a browser that accepts it: entry.css
