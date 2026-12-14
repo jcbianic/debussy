@@ -834,8 +834,9 @@ test("523:C6 each tool opens its view in one click: Diff, Métriques, Contrat, �
   assert.equal(none.find("#card-tab-contract"), null, "no grid, no Contrat");
 });
 
-test("523:C1 css: the bar of the artifacts is shown in focus and out of it and does not stick, « Revue » and « Déplier » are the focus's; the walkthrough's bar keeps its place under the header", () => {
-  assert.match(rule(".card-artifact-bar").join(""), /display: flex/);
+test("523:C1 css: the card\'s bar of the artifacts is shown in focus and out of it, the artifact page\'s in focus only, and it does not stick, « Revue » and « Déplier » are the focus's; the walkthrough's bar keeps its place under the header", () => {
+  assert.match(rule(".card-artifact-bar").join(""), /display: none/, "drawn nowhere by default: the artifact's page out of focus has no bar");
+  assert.match(rule(".page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar").join(""), /display: flex/, "the card's own (`.card-main`) in both modes, the artifact's header's in focus");
   assert.match(rule(".card-artifact-bar__end").join(""), /display: none/);
   assert.match(rule(".page[data-focus] .card-artifact-bar__end").join(""), /display: flex/);
   assert.doesNotMatch(cardCss.split("}").filter((r) => /\.card-artifact-bar/.test(r.split("{")[0]!)).join("}"), /sticky/);

@@ -63,8 +63,9 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 /* The course's rail, beside the open view: 220 px, the same in focus and out of it (523). The bar of the artifacts and the panel are one column, `.card-main`; under 900 px the rail is above it. */
 .card-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .card-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-/* The bar of the artifacts (459 T2, 523), in focus and out of it: the head of the content, the pieces then the tools. It does not stick: the walkthrough's bar (card-walk.css) keeps its place under the header. « Revue » and « Déplier » (`__end`) are the focus's. */
-.card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }   /* above the card's panel (the dashboard): a rule under it */
+/* The bar of the artifacts (459 T2, 523): the head of the content, the pieces then the tools. On the card's page (`.card-main`) it is drawn in focus and out of it; on the artifact's page, in the header, in focus only. It does not stick: the walkthrough's bar (card-walk.css) keeps its place under the header. « Revue » and « Déplier » (`__end`) are the focus's. */
+.card-artifact-bar { display: none; }
+.page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }   /* above the card's panel (the dashboard): a rule under it */
 .page[data-focus] .card-artifact-bar__end { display: flex; }
 /* The artifact's page has one line of header (card 462): in focus the bar of the artifacts (its tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier ») sits in the header's line, between the meta (who, when) and the review's act,
    and the page's row of tools gives up its own Formaté / Source (the bar has it). Out of focus the bar is not drawn and the row keeps it. Under 1100px the line wraps: the bar takes a line of its own. */
