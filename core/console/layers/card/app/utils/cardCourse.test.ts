@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardArtifactBar, cardArtifactTarget, cardArtifactStep, cardCourseRail, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
-import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
+import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardRailRow } from "./cardCourse.ts";
 
 const frieze = (more = {}) => cardCourseRows({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
