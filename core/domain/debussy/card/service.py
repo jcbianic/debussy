@@ -671,15 +671,20 @@ class Cards:
     def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving
         stays, with its reason. Its assignments and their sessions stay its own and run on; its servers (ADR 0097) are stopped once
-        the archiving is made, the lock released. Back: in the lists and on its board, at the state it was archived at (a stray if
+        the archiving is made, the lock released; its followers are told of the archiving and of the return (card 531). Back: in the lists and on its board, at the state it was archived at (a stray if
         its board no longer declares it), its state free to change again; a card not archived is left as it is."""
         if change.on == (c.archived_at is not None):
             return None
         at = self._clock()
         self._store.archive(c.id, at if change.on else None, at)
         if not change.on:
-            return _Made(at, "unarchived", change.reason)
-        return _Made(at, "archived", change.reason, then=lambda now: self._worksite.stop(str(now.id), why="archive"))
+            return _Made(at, "unarchived", change.reason, then=lambda now: self._pass.follows(now.id, caller))
+
+        def then(now: CardEntry) -> None:
+            self._worksite.stop(str(now.id), why="archive")
+            self._pass.follows(now.id, caller)  # its followers are told last, once the servers are stopped
+
+        return _Made(at, "archived", change.reason, then=then)
 
     def _aside(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Put aside by the Director (ADR 0059): no run starts for the card and Card tells its handler nothing until it is back (what

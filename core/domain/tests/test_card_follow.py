@@ -190,3 +190,51 @@ def test_purging_a_board_drops_the_subscriptions_of_its_cards_both_ways(pair_of)
     pair_of.cards.set(str(a), Change.following(str(c)))
     pair_of.cards._store.purge(PLAIN)
     assert pair_of.cards._store.follows(b) == ([], []) and pair_of.cards._store.follows(c) == ([], [])
+
+
+# ---------------------------------------------------------------------------------------------------- what is not a passage (T2)
+
+
+def told(w, card):
+    return [m.body for m in w.sessions.get(f"card-{card}").messages if "archivée" in m.body or "sortie des archives" in m.body]
+
+
+@pytest.mark.parametrize("board", [PLAIN, ""])
+def test_archiving_the_followed_card_tells_a_last_message_and_its_return_one_more(pair_of, board):
+    a = pair_of.cards.create(NewCard(title="Une carte", board=board)).id
+    b = new(pair_of)
+    pair_of.cards.set(str(b), Change.following(str(a)))
+    pair_of.cards.set(str(a), Change.archived())
+    (text,) = told(pair_of, b)
+    assert text == f"La carte {a} « Une carte » a été archivée, à l'état {pair_of.cards.get(str(a)).card.state or '-'} : `debussy card show --id {a}`."
+    pair_of.cards.set(str(a), Change.archived(on=False))
+    assert len(told(pair_of, b)) == 2 and "est sortie des archives" in told(pair_of, b)[1]
+    pair_of.sweep()
+    assert len(told(pair_of, b)) == 2
+
+
+def test_passages_while_the_follower_is_put_aside_are_told_once_at_its_resumption_from_the_first_to_the_last(pair_of):
+    a, b = new(pair_of), new(pair_of)
+    pair_of.cards.set(str(b), Change.following(str(a)))
+    pair_of.cards.set(str(b), Change.aside())
+    pair_of.cards.set(str(a), Change.to_state("build"))
+    pair_of.cards.set(str(a), Change.to_state("done"))
+    pair_of.cards.set(str(b), Change.aside(on=False))
+    pair_of.sweep()
+    (text,) = said(pair_of, b)
+    assert " de framing à done " in text
+    pair_of.sweep()
+    assert len(said(pair_of, b)) == 1
+
+
+def test_a_message_the_pause_refused_is_told_by_the_next_sweep_once(pair_of):
+    a, b = new(pair_of), new(pair_of)
+    pair_of.cards.set(str(b), Change.following(str(a)))
+    pair_of.paused = True
+    pair_of.cards.set(str(a), Change.to_state("build"))
+    assert said(pair_of, b) == []
+    pair_of.paused = False
+    pair_of.sweep()
+    pair_of.sweep()
+    (text,) = said(pair_of, b)
+    assert " de framing à build " in text

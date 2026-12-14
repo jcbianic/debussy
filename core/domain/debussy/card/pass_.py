@@ -243,7 +243,7 @@ class Pass:
         """The engine's pass: on each board with cards or routines, in the order of their names, the oldest cards that wait are started
         where the board has a place, each as the handler its rules give it (a refusal, the pause, leaves the card in line for the
         next pass); then each routine that is due opens its card (ADR 0041); then what is owed is told (`announce`, `wakes`,
-        `reunions`, `owings`); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
+        `reunions`, `owings`, and the subscriptions); the stewards are told by Board's pass, after this one (card 410). A board gone or unreadable is passed
         over: its cards wait for it. Idempotent."""
         started: builtins.list[int] = []
         with self._lock:
@@ -260,6 +260,7 @@ class Pass:
             self.reunions(board, engine("sweep"))
             busy = {*turns.active, *turns.waiting}
             self.owings(board, cycles, [c for id, c in cards.items() if id not in busy], engine("sweep"))
+        self.follows(None, engine("sweep"))  # once, off any board: the followed card may have none (card 531)
         return Released(started=started)
 
     def announce(self, board: str, caller: Caller) -> None:
