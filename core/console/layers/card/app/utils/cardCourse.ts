@@ -88,12 +88,12 @@ export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): bool
 /** A tab of the bar of the artifacts: the piece's name and whether it waits for the Director (`awaits`, the dot). The Diff has no label of its own: the bar says it. */
 export type CardArtifactTab = { tab: string; label: string; awaits: boolean };
 /** What the bar of the artifacts draws (459): the artifacts of the course, in its order, under the stage each belongs to (`key` and `stage`, its name; `key: ""`: a deposit the course does not place); the open tab's place (`at`, from 1, none outside the list)
- *  among `count`, and its neighbours. With a stage chosen (523 E2), `expected` holds the pieces that stage waits for and that are not deposited. */
-export type CardArtifactBar = { groups: { key: string; stage: string; tabs: CardArtifactTab[] }[]; expected: { tab: string; label: string }[]; at: number | null; count: number; prev: string | null; next: string | null };
+ *  among `count`, and its neighbours. With a stage chosen (523 E2), `expected` holds the pieces that stage waits for and that are not deposited, and `offered` (536) those it places that the card holds no shelf for, named by its type: the tray a wish is asked from. */
+export type CardArtifactBar = { groups: { key: string; stage: string; tabs: CardArtifactTab[] }[]; expected: { tab: string; label: string }[]; offered: { tab: string; label: string; form: string }[]; at: number | null; count: number; prev: string | null; next: string | null };
 
 /** The course drawn as a band: the pieces of the course for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage of the rail that holds each piece
  *  (stages are told apart by their key, not their name), the Diff in the result stage. Given a `stage` (its key), the groups are that stage's and the strays, the Diff apart, and `expected` is what the stage waits for. `at`, `count`, `prev` and `next` stay on every piece. */
-export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: string, stage?: string): CardArtifactBar {
+export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "type">>, tab: string, stage?: string): CardArtifactBar {
   const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ key: r.stage, label: r.label, at, pieces: r.pieces }] : []));
   const result = d.course.find((g) => g.result)?.stage;
   const place = (type: string) => stages.find((g) => g.pieces.includes(type));
@@ -110,8 +110,9 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: s
   }, []);
   const shelves = d.groups.flatMap((g) => g.types);
   const expected = stage === undefined ? [] : (stages.find((g) => g.key === stage)?.pieces ?? []).flatMap((type) => { const s = shelves.find((x) => x.type === type); return s && s.versions.length === 0 ? [{ tab: type, label: s.label }] : []; });
+  const offered = stage === undefined ? [] : (stages.find((g) => g.key === stage)?.pieces ?? []).flatMap((type) => { const a = shelves.some((x) => x.type === type) ? undefined : d.type?.artifacts.find((x) => x.id === type); return a ? [{ tab: type, label: a.label, form: a.form }] : []; });
   const at = tabs.findIndex((x) => x.item.tab === tab);
-  return { groups, expected, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
+  return { groups, expected, offered, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
 }
 
 /** The stage of the rail (its key) that holds the piece `tab`, none for a tool, the Diff or a piece the course does not place. */

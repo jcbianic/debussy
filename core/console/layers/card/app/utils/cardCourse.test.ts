@@ -207,3 +207,24 @@ test("523:C7 cardCourseRail: at an end the stage says the outcome, and its time 
   const alone = COURSE.map((g) => (g.result ? { ...g, seconds: 90, steps: [{ ...step("landing", "current"), seconds: 90 }] } : g));
   assert.equal(stageRow(rail({ course: alone, outcome: "success" }), "validation").seconds, 0, "an end that is a stage of its own has no time");
 });
+
+// 536 T2: what a stage places and the card holds no shelf for is offered on a tray (a wish asks for it); a wished type has a shelf (T1) and is expected.
+const OFFERED = (extra: string[] = []) => {
+  const arch = { id: "architecture", label: "L'architecture", form: "file" }, report = { id: "report", label: "Le rapport", form: "link" };
+  const course = COURSE.map((g) => (g.stage === "build" ? { ...g, pieces: [{ type: "architecture", role: "free" }, { type: "report", role: "free" }] } : g));
+  const wished = extra.map((type) => ({ ...PR, type, label: type, form: "file", count: 0, versions: [], awaited: false }));
+  return { course, groups: [{ label: "", types: [...SHELVES, ...wished] }], type: { artifacts: [arch, report] } } as never;
+};
+
+test("536 cardArtifactBar: offered holds the chosen stage's types with no shelf, named by the card type", () => {
+  const bar = cardArtifactBar(OFFERED(), "framing", "build");
+  assert.deepEqual(bar.offered, [{ tab: "architecture", label: "L'architecture", form: "file" }, { tab: "report", label: "Le rapport", form: "link" }]);
+  assert.deepEqual(cardArtifactBar(OFFERED(), "framing", "framing").offered, [], "another stage offers none of them");
+  assert.deepEqual(cardArtifactBar(OFFERED(), "framing").offered, [], "without a stage, nothing is offered");
+});
+
+test("536 cardArtifactBar: a wished type leaves offered for expected", () => {
+  const bar = cardArtifactBar(OFFERED(["architecture"]), "framing", "build");
+  assert.deepEqual(bar.offered.map((o) => o.tab), ["report"]);
+  assert.deepEqual(bar.expected.map((o) => o.tab), ["architecture"]);
+});
