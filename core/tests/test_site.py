@@ -842,7 +842,10 @@ def test_the_artifacts_page_follows_your_boards_file_in_the_bar_the_pager_and_th
     slugs = [d.slug for d in build.DOCS]
     assert slugs.index("artifacts") == slugs.index("board-file") + 1
     assert 'class="next" href="../artifacts/index.html"' in pages["docs/board-file/index.html"]
-    assert re.search(r'href="[^"]*artifacts/index.html[^"]*"[^>]*aria-current="page"|aria-current="page"[^>]*href="[^"]*artifacts/index.html', pages[ARTIFACTS])
+    assert re.search(
+        r'href="[^"]*artifacts/index.html[^"]*"[^>]*aria-current="page"|aria-current="page"[^>]*href="[^"]*artifacts/index.html',
+        pages[ARTIFACTS],
+    )
     assert "artifacts/index.html" in pages["index.html"] or "artifacts/index.html" in pages[CONCEPTS]
 
 
