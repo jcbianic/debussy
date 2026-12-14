@@ -143,7 +143,7 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Parti
 
 /** The stage of the rail (its key) that holds the piece `tab`, none for a tool, the Diff or a piece the course does not place. */
 export function cardStageOf(d: Pick<CardDetail, "course">, tab: string): string {
-  return cardCourseRail({ course: d.course, outcome: "" }).find((r) => r.kind === "stage" && r.pieces.includes(tab))?.stage ?? "";
+  return cardCourseRail({ course: d.course, outcome: "" }).flatMap((r) => (r.kind === "stage" && r.pieces.includes(tab) ? [r.stage] : []))[0] ?? "";
 }
 
 /** The stage the bar shows when a card is opened on `tab`: the one that holds the piece open, else the one the card is in, else the first. */
