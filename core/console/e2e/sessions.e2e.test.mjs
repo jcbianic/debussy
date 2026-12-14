@@ -173,7 +173,7 @@ async function addProvider(harness) {
 const atRest = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   .then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));
 // A card's Diff: the bar draws it only in a result stage (a type with a decision), the address always opens it.
-// The bar of the artifacts is drawn in both modes (523): a tab is clicked as the Director clicks it; a piece not yet deposited has no tab, the address opens it.
+// The bar of the artifacts is drawn in both modes (523): a tab is clicked as the Director clicks it; the bar holds the pieces of the stage chosen in the rail (E2), so a piece of another stage, or not yet deposited, has no tab there: the address opens it.
 const goTab = async (tab) => {
   const line = page.locator(`[data-test=card-tab-${tab}]`);
   if (await line.count()) {
