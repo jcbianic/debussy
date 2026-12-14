@@ -228,3 +228,29 @@ def test_what_a_steward_awaits_in_conversation_counts_for_no_card(world):
     assert stage(world).awaits is True
     assert world.cards.reads.counts() == before and world.cards.reads.awaiting().cards == []
     assert world.cards.get(c).activity.word != "asks"
+
+
+def test_a_board_s_rules_and_its_cycles_read_its_row_once(world):
+    world.add_board("plain", "todo", "done")
+    for read in (world.boards.rules, world.boards.cycles):
+        with world.ledger.metered() as took:
+            read("plain")
+        assert took.statements == 1  # before, the row was read twice: once to see whether it was still being founded
+
+
+@pytest.mark.parametrize("cards", [0, 5])
+def test_board_s_pass_reads_no_card_of_boards_whose_states_name_no_stage_steward(world, cards):
+    def reads(n):
+        for i in range(n):
+            world.add_board(f"plain{i}", "todo", "done")
+            for _ in range(cards):
+                world.cards.create(NewCard(title="Une carte", board=f"plain{i}"))
+        world.boards.sweep()
+        with world.ledger.metered() as took:
+            world.boards.sweep()
+        return took.statements
+
+    one = reads(1)
+    # Each board more costs its row, read by each step that reads its rules and cycles (stage, watch, targets, routines), and nothing
+    # of its cards: before, its stage read every card it holds, then its row was read twice each time (36 statements).
+    assert reads(3) - one <= 2 * 14
