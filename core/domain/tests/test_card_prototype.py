@@ -1,5 +1,5 @@
 """A prototype, the form of an artifact: one HTML page, checked at its deposit and kept as it is, which the gateway serves apart
-(`Cards.artifact` says its form). Through `Cards`, on an in-memory ledger."""
+(`Cards.deposits.artifact` says its form). Through `Cards`, on an in-memory ledger."""
 
 import pytest
 
@@ -50,11 +50,11 @@ def test_an_html_page_is_a_prototype_and_the_card_says_its_form(card, tmp_path):
     page = tmp_path / "variantes.html"
     page.write_text(PAGE, encoding="utf-8")
     deposited = card.cards.deposit("1", "maquette", [page], HANDLER)[0]
-    assert card.cards.artifact("1", str(deposited.id)).form == "prototype"
+    assert card.cards.deposits.artifact("1", str(deposited.id)).form == "prototype"
     note = tmp_path / "notes.txt"
     note.write_text("x")
     other = card.cards.deposit("1", "notes", [note], HANDLER)[0]
-    assert card.cards.artifact("1", str(other.id)).form == "file"
+    assert card.cards.deposits.artifact("1", str(other.id)).form == "file"
 
 
 def test_a_prototype_is_refused_with_why_and_nothing_is_kept(card, tmp_path):
@@ -86,4 +86,4 @@ def test_an_artifact_whose_type_the_board_no_longer_declares_is_a_file(card, tmp
     card.define("self", BOARD.replace('[[types.artifacts]]\nid = "maquette"\nlabel = "La maquette"\nform = "prototype"\n', ""))
     with pytest.raises(DomainError):
         card.cards.deposit("1", "maquette", [page], HANDLER)  # the type is gone, as the test means
-    assert card.cards.artifact("1", str(deposited.id)).form == "file"
+    assert card.cards.deposits.artifact("1", str(deposited.id)).form == "file"

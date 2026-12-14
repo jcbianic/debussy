@@ -12,7 +12,6 @@ its verbs:
                                   NewRequest  a request for an evolution, a card of the instance's own board (ADR 0101)
                                   RoutineRun  a routine's card opened now, whatever holds it back: the caller's
   armable(board, group)         the issues of one of a board's groups, read on GitHub now, each with the card armed from it
-  deposited(key, type)          the last version of a type of artifact as it was deposited: the text of each file, a link's address (card 55)
   get(key)                      a card, archived or not: its journal, its assignments' sessions and its handler's, its artifacts and
                                 decisions, and on a board the states it may be moved to and the decisions it awaits
   list(board=, state=, query=, archived=)  the cards not archived (by default), newest first, a page of them and how many match
@@ -30,7 +29,7 @@ its verbs:
   deposit(key, type, file, caller, url=, title=)   a file, or a link (an https address, a pull request) deposited on the card, of a type its
                                 board declares: a file is kept in the media, a link's address stays in its journal line
   links(key)                    what GitHub says now of the links deposited on the card, read on demand, never by `get`
-  artifact(key, n)              where the file of the artifact at line `n` of its journal is kept
+  deposits                      what its deposits are read back as (`deposits.py`): an artifact's file, its text, a version as it was deposited, the handoffs
   write(key, lines, caller)     a line written to its journal, a type per kind (`lines.py`), every kind through one pipeline: who
                                 may write it, the caller's own card, one transaction, one message. `Write`: a line of a kind its type
                                 declares, told to its handler, or to whom asked when it answers a line (`to`). `Decide`: a decision
@@ -101,12 +100,9 @@ from debussy.agent import Relief as AgentRelief
 from debussy.artifact import (
     FORMS,
     Artifact,
-    ArtifactFile,
     Artifacts,
-    ArtifactSource,
     ArtifactView,
     link_kind,
-    revised,
     version_of,
     versions,
 )
@@ -121,7 +117,6 @@ from debussy.card import journal as j
 from debussy.card import lines as ln
 from debussy.card import measure as ms
 from debussy.card import model as d
-from debussy.card import proposals as pr
 from debussy.card import reading as rd
 from debussy.card import relations as rel
 from debussy.card import timeline as tl
@@ -130,6 +125,7 @@ from debussy.card.board import Board as Boards
 from debussy.card.board import Posting, Routine, Rules, checked_id
 from debussy.card.board import Source as IssueSource
 from debussy.card.change import Change
+from debussy.card.deposits import Deposits
 from debussy.card.journal import Words, declared_type
 from debussy.card.merges import Merges
 from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Reply
@@ -176,12 +172,9 @@ from debussy.card.views import (
     Decide,
     Decided,
     DelegationStep,
-    Deposited,
-    DepositedFile,
     FoundCard,
     FoundCards,
     GapView,
-    Handoff,
     IssueView,
     JournalLine,
     LinkState,
@@ -228,7 +221,6 @@ from debussy.session import Attachment, Sessions, SessionView, Told, Tree, check
 from debussy.worksite import Changes, Worksites
 
 RECAP_MAX = 50_000  # a recap, a file: a few pages at most
-REVISION_LINES_MAX = 5_000  # a text longer than this, either version, is served without its revision: a line diff is quadratic at worst
 RECIPES = "recipes"  # where a recipe's `{out}` folders are made, in the card's worksite home (ADR 0099)
 
 
@@ -401,6 +393,14 @@ class Cards:
             NewRequest: self._requested,
             RoutineRun: self._of_routine,
         }  # each birth `create` takes: what it reads first with the lock released, and the entry its rule makes of it
+        self.deposits = Deposits(  # what a card's deposits are read back as, an interface of its own (card 515): the edges' and Plan's
+            self._reading,
+            self._lock,
+            self._artifacts,
+            need=self._need,
+            card=self._store.card,
+            words=self._words_of,
+        )
         self.reads = BoardReads(
             self._reading,
             self._store,
@@ -1218,47 +1218,6 @@ class Cards:
             )
         return a.interactive == "always" or flag
 
-    def source(self, key: str, n: str) -> ArtifactSource:
-        """The text of the file of the artifact at line `n` of the card's journal, line by line (what a comment's `line` counts), read
-        with the lock released. Only a file of the form `file` has one, and only a text. With it, `revision`: that text compared with the
-        same file of the version just before (`previous`), None when there is none, or it is pruned or no text."""
-        lines, card, back = self._source(key, int(n) if n.isdigit() else -1)
-        before = self._lines_before(card, back)
-        if before and max(len(before[1]), len(lines)) > REVISION_LINES_MAX:
-            before = None
-        return ArtifactSource(lines=lines, revision=None if before is None else revised(before[1], lines, before[0]))
-
-    def _source(self, key: str, n: int) -> tuple[list[str], int, tuple[int, Artifact] | None]:
-        """The lines of artifact `n`, its card, and the artifact of the version just before it with that version's number (`previous`).
-        The journal's seals are read under the lock, as `deposited` does, the file with it released."""
-        with self._lock:
-            c = self._need(key)
-            journal, held = self._reading.journal(c.id)
-            a = held.get(n)
-            words = self._words([c]).get((c.board, c.type), Words())
-            back = None if a is None else pr.previous(a, held.values(), j.seals(journal, words))
-        if a is None:
-            raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n}")
-        dep = a.deposit
-        if dep.url or dep.shot or not FORMS[self._form(c, dep.type)].text:
-            raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas un fichier de texte, il n'a pas de ligne à commenter")
-        f = self.artifact(key, str(n))  # a pruned file, a file gone: not found
-        try:
-            lines = j.source_lines(Path(f.path).read_text(encoding="utf-8"))
-        except UnicodeDecodeError:
-            raise invalid("COMMENT_FORM", f"carte {c.id} : l'artefact {n} n'est pas du texte") from None
-        return lines, c.id, back
-
-    def _lines_before(self, card: int, back: tuple[int, Artifact] | None) -> tuple[int, list[str]] | None:
-        """The lines of the artifact `back` (a version and its file), None when it is no more there or not a text."""
-        if back is None or back[1].pruned or not back[1].deposit.file:
-            return None
-        path = self._artifacts.path(f"card:{card}", back[1])
-        try:
-            return back[0], j.source_lines(path.read_text(encoding="utf-8"))
-        except OSError, UnicodeDecodeError:
-            return None
-
     def _branch(
         self,
         c: CardEntry,
@@ -1422,7 +1381,7 @@ class Cards:
 
     def _sources_of(self, key: str, line: Comments | Decide) -> dict[int, Sequence[str]]:
         """What a send of comments reads first, the lock released: the lines of each file commented at a line (`source`)."""
-        return {r.artifact: self._source(key, r.artifact)[0] for r in line.comments if r.line}
+        return {r.artifact: self.deposits._source(key, r.artifact)[0] for r in line.comments if r.line}
 
     def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]) -> _Penned:
         """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
@@ -1578,7 +1537,7 @@ class Cards:
         """What a send of comments makes (`ln.remark`: judged on the card as it is, its files kept) and what each says, then where its
         files are; nothing is written: the caller puts the lines, with what else is written with them."""
         journal, held = self._reading.journal(c.id)
-        words = self._words([c]).get((c.board, c.type), Words())
+        words = self._words_of(c)
         made: list[ln.Remark] = []
         spoken: list[str] = []
         for r in comments:
@@ -1591,7 +1550,7 @@ class Cards:
                     r,
                     a,
                     sources.get(r.artifact, ()),
-                    partial(self._form, c),
+                    partial(self._reading.form, c),
                     names,
                     j.recalled(a, r.line, journal, held, words) if r.mark else None,
                     lambda x: version_of(x, held.values(), j.seals(journal, words)),
@@ -2087,22 +2046,6 @@ class Cards:
             heads.append(w.head)
         return cards, heads
 
-    def artifact(self, key: str, n: str) -> ArtifactFile:
-        """Where the file of the artifact at line `n` of the card's journal is kept, and the name it was deposited with."""
-        with self._lock:
-            c = self._need(key)
-            a = self._reading.held(c.id).get(int(n)) if n.isdigit() else None
-        if a is None:
-            raise not_found("ARTIFACT", f"carte {c.id} : pas d'artefact {n!r}")
-        if a.pruned:
-            raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} a été retiré par l'élagage")
-        if not a.deposit.file:
-            raise not_found("ARTIFACT", f"carte {c.id} : l'artefact {n} est un lien, pas un fichier")
-        path = self._artifacts.path(f"card:{c.id}", a)
-        if not path.is_file():
-            raise not_found("ARTIFACT", f"carte {c.id} : le fichier de l'artefact {n} n'est plus là ({path})")
-        return ArtifactFile(path=str(path), name=a.name, form=self._form(c, a.deposit.type))
-
     def tree(self, key: str) -> Tree:
         """The card's tree: its handler's family, with the sessions of its delegations drawn under the current session of the
         assignment that owns each (a delegation is owned by an assignment, in no session's tree). A read of the ledger alone."""
@@ -2116,76 +2059,6 @@ class Cards:
         current = {a.key: a.current.id for a in reach.assignments if a.current is not None}
         under = {s.id: current[a.parent] for a in reach.assignments if a.depth and a.parent in current for s in a.sessions}
         return self._sessions.tree(handler.id, under=under)
-
-    def handoffs(self, ids: Iterable[int]) -> builtins.list[Handoff]:
-        """The handoff of each of these cards whose type declares one: its type, its label, and `version`, the number of the last version a
-        green decision closed (0: none yet; a version still waiting for its verdict does not count). A card that is gone, or whose type
-        declares none, is left out. Read from the ledger alone, in one pass under the lock."""
-        out: builtins.list[Handoff] = []
-        with self._lock:
-            for n in ids:
-                c = self._store.card(n)
-                if c is None:
-                    continue
-                words = self._words([c]).get((c.board, c.type), Words())
-                kind = next((t for t in words.types if t.handoff), None)
-                if kind is None:
-                    continue
-                journal, held = self._reading.journal(c.id)
-                by = {e.id: e for e in journal}
-                found = versions([a for a in held.values() if a.deposit.type == kind.id], j.seals(journal, words)).get(kind.id, [])
-                green = [i for i, v in enumerate(found, 1) if v.closed and j.chosen(by[v.closed]).green]
-                out.append(Handoff(card=c.id, type=kind.id, label=kind.label, version=green[-1] if green else 0))
-        return out
-
-    def deposited(self, key: str, type: str, version: int = 0) -> Deposited:
-        """The version `version` of the type `type` as it was deposited (0: the last): the text of each of its files (a capture: where it is kept). A link has
-        no last version: each of its addresses is one, and all of them are given, a line each (`versions`). The rows are read under the lock, the files with it released. Nothing deposited, or a file gone (pruned, removed
-        by hand), is not found."""
-        with self._lock:
-            c = self._need(key)
-            journal, held = self._reading.journal(c.id)
-            words = self._words([c]).get((c.board, c.type), Words())
-        if version < 0:
-            raise invalid("VERSION", f"la version se compte à partir de 1 (0 : la dernière), pas {version}")
-        found = versions([a for a in held.values() if a.deposit.type == type], j.seals(journal, words)).get(type, [])
-        if not found:
-            raise not_found("ARTIFACT", f"carte {c.id} : rien n'est déposé sous le type {type!r}")
-        if version and version > len(found):
-            raise not_found("ARTIFACT", f"carte {c.id} : pas de version {version} sous le type {type!r} ({len(found)} en tout)")
-        form = self._form(c, type)
-        files = []
-        for a in (
-            [v.artifacts[-1] for v in found]
-            if FORMS[form].deposit == "address" and not version
-            else found[(version or len(found)) - 1].artifacts
-        ):
-            if not a.deposit.file:
-                files.append(DepositedFile(name=a.name, url=a.deposit.url))
-                continue
-            path = self._artifacts.path(f"card:{c.id}", a)
-            if a.pruned or not path.is_file():
-                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} n'est plus là (élagué ou retiré)")
-            if FORMS[form].shots:
-                files.append(DepositedFile(name=a.name, path=str(path)))
-                continue
-            try:
-                files.append(DepositedFile(name=a.name, text=path.read_text(encoding="utf-8")))
-            except UnicodeDecodeError:
-                files.append(DepositedFile(name=a.name, path=str(path)))  # not text: where it is kept
-            except OSError as e:
-                raise not_found("ARTIFACT", f"carte {c.id} : le fichier {a.name} ne se lit pas ({e.strerror})") from None
-        return Deposited(card=c.id, type=type, label=words.artifacts.get(type, type), form=form, version=version or len(found), files=files)
-
-    def _form(self, c: CardEntry, artifact: str) -> str:
-        """The form of an artifact's type on the card's board; for a type it does not declare (a free deposit, or a type removed), the form
-        its deposits say (`journal.undeclared_form`)."""
-        try:
-            return self._cycle_for(c.board).cards.artifact(Facts(type=c.type), artifact).form if c.board else "file"
-        except DomainError:
-            with self._lock:
-                held = self._reading.held(c.id)
-            return j.undeclared_form(a for a in held.values() if a.deposit.type == artifact)
 
     def list(
         self,
@@ -3226,6 +3099,10 @@ class Cards:
         the module Git, by the group's filters (`github`), with the lock released: refused when GitHub does not answer."""
         source = self._boards.issue_group(board, group)
         return source, self._gh.issues(source.repository, source.group.state, source.group.assignee, source.group.milestone, fresh)
+
+    def _words_of(self, c: CardEntry) -> Words:
+        """What a card's board and its type declare now (`_words`, for one card); none on no board, or one that no longer reads."""
+        return self._words([c]).get((c.board, c.type), Words())
 
     def _need(self, key: str) -> CardEntry:
         c = self._store.card(d.key(key))

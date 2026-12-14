@@ -215,7 +215,7 @@ class Plan:
         """`blockers` with the handoff of each one's card: its type and the version a green decision closed. One batch of Card's, the ledger alone."""
         if self._cards is None or not any(b.card for b in blockers):
             return blockers
-        found = {h.card: h for h in self._cards.handoffs([b.card for b in blockers if b.card])}
+        found = {h.card: h for h in self._cards.deposits.handoffs([b.card for b in blockers if b.card])}
         return [
             b.model_copy(update={"handoff_type": h.type, "handoff": h.version}) if (h := found.get(b.card or 0)) else b for b in blockers
         ]

@@ -1,4 +1,4 @@
-"""A comment on a line of a file deposited on a card (`Comment.line`): written with its anchor, checked on the text as `Cards.source`
+"""A comment on a line of a file deposited on a card (`Comment.line`): written with its anchor, checked on the text as `Cards.deposits.source`
 numbers it, all or none, told once. Through `Cards`, on an in-memory ledger."""
 
 from dataclasses import replace
@@ -204,7 +204,7 @@ def test_a_prototype_a_questionnaire_and_a_link_take_no_line_comment(card, tmp_p
             Kind.INVALID,
             "COMMENT_FORM",
         )
-        assert kind_of(lambda n=n: card.cards.source("1", str(n))) == (Kind.INVALID, "COMMENT_FORM")
+        assert kind_of(lambda n=n: card.cards.deposits.source("1", str(n))) == (Kind.INVALID, "COMMENT_FORM")
 
 
 def test_a_binary_file_has_no_lines(card, tmp_path):
@@ -330,7 +330,7 @@ def test_a_pruned_artifact_refuses(card, tmp_path):
     card.cards.set("1", Change.to_state("done"))
     card.cards.recap("1", "Le récap.")
     card.cards.prune("1", DIRECTOR)
-    assert kind_of(lambda: card.cards.source("1", str(card.notes))) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: card.cards.deposits.source("1", str(card.notes))) == (Kind.NOT_FOUND, "ARTIFACT")
     assert kind_of(lambda: card.cards.write("1", Comment(artifact=card.notes, line=1, text="a"), DIRECTOR)) == (
         Kind.NOT_FOUND,
         "ARTIFACT",
@@ -338,9 +338,9 @@ def test_a_pruned_artifact_refuses(card, tmp_path):
 
 
 def test_source_numbers_the_lines_as_a_comment_checks_them(card):
-    assert card.cards.source("1", str(card.notes)).lines == j.source_lines(TEXT) == ["premier", "second", "", "troisième"]
-    assert kind_of(lambda: card.cards.source("1", "999")) == (Kind.NOT_FOUND, "ARTIFACT")
-    assert kind_of(lambda: card.cards.source("1", "x")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert card.cards.deposits.source("1", str(card.notes)).lines == j.source_lines(TEXT) == ["premier", "second", "", "troisième"]
+    assert kind_of(lambda: card.cards.deposits.source("1", "999")) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert kind_of(lambda: card.cards.deposits.source("1", "x")) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
 @pytest.mark.proves("524:C2")

@@ -70,7 +70,7 @@ def test_an_undeclared_type_without_the_prefix_is_refused_as_today(landing, file
 def test_a_free_file_is_deposited_and_its_line_carries_the_free_type(landing, file):
     a = landing.cards.deposit("1", "free:note-de-route", [file], HANDLER)[0]
     assert a.type == "free:note-de-route"
-    assert landing.cards.deposited("1", "free:note-de-route").files[0].text == "une note"
+    assert landing.cards.deposits.deposited("1", "free:note-de-route").files[0].text == "une note"
 
 
 @pytest.mark.proves("340:C3")
@@ -78,7 +78,7 @@ def test_a_free_link_is_deposited_and_read_back_as_a_link(landing):
     landing.cards.deposit("1", "free:lien", caller=HANDLER, url=PR)
     shelf = next(t for g in landing.cards.get("1").groups for t in g.types if t.type == "free:lien")
     assert shelf.form == "link"
-    d = landing.cards.deposited("1", "free:lien")
+    d = landing.cards.deposits.deposited("1", "free:lien")
     assert (d.form, [f.url for f in d.files]) == ("link", [PR])
 
 
@@ -103,7 +103,7 @@ def test_a_free_type_needs_a_word(landing, file, type):
 def test_two_free_deposits_of_a_word_are_two_versions(landing, file):
     landing.cards.deposit("1", "free:note", [file], HANDLER)
     landing.cards.deposit("1", "free:note", [file], HANDLER)
-    assert landing.cards.deposited("1", "free:note").version == 2
+    assert landing.cards.deposits.deposited("1", "free:note").version == 2
 
 
 @pytest.mark.proves("340:C6")

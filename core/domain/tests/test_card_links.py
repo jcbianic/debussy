@@ -123,7 +123,7 @@ def test_a_title_is_one_line(landing):
 
 def test_a_link_is_no_file_to_fetch(landing):
     a = landing.cards.deposit("1", "pr", caller=HANDLER, url=PR)[0]
-    assert refused(lambda: landing.cards.artifact("1", str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
+    assert refused(lambda: landing.cards.deposits.artifact("1", str(a.id))) == (Kind.NOT_FOUND, "ARTIFACT")
 
 
 def test_every_link_says_its_source_and_a_pull_request_its_state_read_on_demand_for_each_address(landing):
@@ -170,7 +170,7 @@ def test_the_same_address_deposited_twice_is_one_element_of_deposited_and_each_a
     landing.cards.deposit("1", "pr", caller=HANDLER, url=PR, title="Un")
     landing.cards.deposit("1", "pr", caller=HANDLER, url=other, title="Deux")
     landing.cards.deposit("1", "pr", caller=HANDLER, url=PR + "/", title="Un, revu")
-    got = landing.cards.deposited("1", "pr")
+    got = landing.cards.deposits.deposited("1", "pr")
     assert [(f.name, f.url) for f in got.files] == [("Un, revu", PR), ("Deux", other)]
 
 

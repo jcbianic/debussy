@@ -114,7 +114,7 @@ ADAPTERS = {
         "stewards",
     },  # stewards: holds the BoardStore and the ledger's lock of the stewards' passes (card 410)
     "plan": {"files", "service", "store"},  # files reads the plan's file (plans/plan.toml); model, cut, definition and views are pure
-    "card": {"service", "store", "pass_", "servers", "reading", "reads", "merges"},
+    "card": {"service", "store", "pass_", "servers", "reading", "reads", "merges", "deposits"},
     "host": {"service", "store", "probe"},
     "queue": {"service", "store", "runner", "_supervise", "fake"},
     "account": {"service", "store", "claude", "provider", "vibe", "quota"},  # provider: the port, as session's runner
