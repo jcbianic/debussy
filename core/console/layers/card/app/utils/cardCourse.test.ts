@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactBar, cardArtifactTarget, cardArtifactStep, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
+import { cardArtifactBar, cardArtifactTarget, cardArtifactStep, cardCourseRail, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step, COURSE_TAKEN as taken } from "../../test/fixtures.ts";
-import type { CardCourseRow } from "./cardCourse.ts";
+import type { CardCourseRow, CardRailRow } from "./cardCourse.ts";
 
 const frieze = (more = {}) => cardCourseRows({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
 
@@ -142,7 +142,7 @@ test("459 cardArtifactBar: the artifacts in the order of the frieze, grouped by 
   const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
   const bar = cardArtifactBar(d, "framing");
   assert.deepEqual(bar.groups.flatMap((g) => g.tabs.map((t) => t.tab)), ["questions", "framing", "demo", "diff", "pr"]);
-  assert.deepEqual(bar.groups.map((g) => [g.stage, g.tabs.map((t) => t.tab)]), [["Construction", ["questions", "framing"]], ["À valider", ["demo", "diff", "pr"]]], "the stage of each piece is the course's, the Diff is the result stage's");
+  assert.deepEqual(bar.groups.map((g) => [g.stage, g.tabs.map((t) => t.tab)]), [["Cadrage", ["questions", "framing"]], ["À valider", ["demo", "diff", "pr"]]], "the stage of each piece is the one above its diamond, the Diff is the result stage's");
   assert.equal(bar.groups[0]!.tabs[1]!.label, "Le cadrage");
   for (const tab of ["echange", "journal", "metrics", "timeline", "contract"]) assert.ok(!bar.groups.some((g) => g.tabs.some((t) => t.tab === tab)), tab);
 });
@@ -174,4 +174,52 @@ test("459 cardArtifactTarget: the artifact's page on its latest version, else th
   assert.equal(cardArtifactTarget(d, "diff"), "/cards/7?vue=diff");
   assert.equal(cardArtifactTarget(d, "pr"), "/cards/7?vue=pr", "a link has no page");
   assert.equal(cardArtifactTarget(d, "nope"), "/cards/7?vue=nope");
+});
+
+// 523 E1: the rail draws the course alone, in two rules: a diamond stands before the stage it opens, or after the line of its stage when it stands inside it; the pieces of a decision belong to the stage above its diamond.
+const rail = (more = {}) => cardCourseRail({ course: COURSE, outcome: "", ...more } as never);
+const railNamed = (rows: CardRailRow[]) => rows.map((r) => `${r.kind}:${r.kind === "stage" ? r.stage : r.decision}`);
+const stageRow = (rows: CardRailRow[], id: string) => rows.find((r) => r.kind === "stage" && r.stage === id) as Extract<CardRailRow, { kind: "stage" }>;
+
+test("523:C3 cardCourseRail: a decision stands before the stage it opens, after its stage's line when it stands inside it", () => {
+  assert.deepEqual(railNamed(rail()), ["stage:framing", "decision:framing", "stage:build", "stage:validation", "decision:validation"]);
+  const rows = rail();
+  assert.deepEqual(rows.filter((r) => r.kind === "decision").map((r) => [r.decision, r.status, r.option]), [["framing", "taken", "Go"], ["validation", "awaited", ""]]);
+  assert.deepEqual(railNamed(rail({ course: [] })), [], "a card on no board has no rail");
+});
+
+test("cardCourseRail: a decision's pieces belong to the stage above its diamond; a stage keeps its own", () => {
+  const rows = rail();
+  assert.deepEqual(stageRow(rows, "framing").pieces, ["questions", "framing"], "the questionnaire and the framing: under the stage the diamond closes, not the one it opens");
+  assert.deepEqual(stageRow(rows, "build").pieces, []);
+  assert.deepEqual(stageRow(rows, "validation").pieces, ["demo", "pr"], "the piece judged, then the stage's own");
+  const plan = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }] } : g));
+  assert.deepEqual(stageRow(rail({ course: plan }), "framing").pieces, ["questions", "framing", "plan"]);
+  const first = COURSE.filter((g) => g.stage !== "framing");
+  assert.deepEqual(stageRow(rail({ course: first }), "build").pieces, ["questions", "framing"], "a diamond with no stage above it belongs to the first stage");
+});
+
+const back = (more = {}) => ({ ...step("implement", "visited"), visits: [{ entered: "2026-11-08T09:00:00Z", left: "2026-11-08T10:00:00Z" }, { entered: "2026-11-08T11:00:00Z", left: "2026-11-08T12:00:00Z" }], seconds: 7_200, ...more });
+
+test("523:C2 cardCourseRail: a stage carries its seconds and its states visited more than once", () => {
+  const course = COURSE.map((g) => (g.stage === "build" ? { ...g, seconds: 25_500, steps: [step("plan", "visited"), back({ label: "Implémentation" }), step("review", "visited")] } : g));
+  const build = stageRow(rail({ course }), "build");
+  assert.equal(build.seconds, 25_500);
+  assert.deepEqual(build.again, [{ label: "Implémentation", visits: 2 }]);
+  assert.deepEqual(stageRow(rail(), "framing").again, [], "a state visited once is not said");
+  const landing = COURSE.map((g) => (g.result ? { ...g, steps: [step("validation", "visited"), step("landing", "current")] } : g));
+  assert.deepEqual([stageRow(rail({ course: landing }), "validation").waiting, stageRow(rail(), "validation").waiting], ["landing", ""], "the sub-state the card waits in, when it is not the stage's first");
+});
+
+test("523:C7 cardCourseRail: at an end the stage says the outcome, and its time stops at the end", () => {
+  const course = COURSE.map((g) => (g.result ? { ...g, seconds: 250_000, steps: [step("validation", "visited"), { ...step("landing", "current"), seconds: 248_000 }] } : g));
+  const ended = rail({ course, outcome: "success" });
+  assert.equal(stageRow(ended, "validation").ended, "success");
+  assert.equal(stageRow(ended, "validation").seconds, 2_000, "the time in the state where the card stands runs since the end: it is not counted");
+  assert.equal(stageRow(ended, "framing").ended, "", "only the stage the card is in");
+  const going = rail({ course, outcome: "" });
+  assert.deepEqual([stageRow(going, "validation").ended, stageRow(going, "validation").seconds], ["", 250_000]);
+  assert.equal(stageRow(rail({ course, outcome: "failure" }), "validation").ended, "failure");
+  const alone = COURSE.map((g) => (g.result ? { ...g, seconds: 90, steps: [{ ...step("landing", "current"), seconds: 90 }] } : g));
+  assert.equal(stageRow(rail({ course: alone, outcome: "success" }), "validation").seconds, 0, "an end that is a stage of its own has no time");
 });

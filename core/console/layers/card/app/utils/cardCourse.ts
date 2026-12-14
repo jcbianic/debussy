@@ -75,6 +75,41 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups"> & Partia
   return [...body, { kind: "heading", key: "heading:observability", section: "observability", future: false }, tool(CARD_JOURNAL_TAB, true), tool(CARD_TIMELINE_TAB, true)];
 }
 
+/** A line of the rail (523): what the course draws once the pieces and the tools have left it, a stage or a decision. `ended`: the end of the card, on the stage it is in; `seconds`: the stage's time, without the time since that end;
+ *  `again`: the states visited more than once; `pieces`: the types the stage holds, in the order of the course. */
+export type CardRailRow =
+  | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; ended: "" | "success" | "failure"; seconds: number; waiting: string; again: { label: string; visits: number }[]; pieces: string[] }
+  | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string };
+
+/** The rail of a card's course: its stages and its decisions, in two rules. A decision stands before the stage it opens (its `before` is that stage's first state), or after the line of its stage when it stands inside it (the result stage);
+ *  the pieces of a decision belong to the stage drawn above its diamond (the first, when none is), the pieces of a stage stay in it. At an end, the stage the card is in says it and does not count the time since. */
+export function cardCourseRail(d: Pick<CardDetail, "course" | "outcome">): CardRailRow[] {
+  const ended = d.outcome === "success" || d.outcome === "failure" ? d.outcome : "";
+  const before = (g: CardStage, x: CardStage["decisions"][number]) => g.steps[0]?.state === x.before;
+  const rows: CardRailRow[] = [];
+  const asked = new Map<string, string[]>(), own = new Map<string, string[]>();   // the pieces of the decisions above a stage, then its own, by its key
+  const hold = (into: Map<string, string[]>, key: string, pieces: readonly { type: string }[]) => into.set(key, [...(into.get(key) ?? []), ...pieces.map((p) => p.type)]);
+  const diamond = (x: CardStage["decisions"][number]): CardRailRow => ({ kind: "decision", key: `decision:${x.decision}`, decision: x.decision, label: x.label, status: x.status, option: x.option_label });
+  const ordered = (x: CardStage["decisions"][number]) => [...x.pieces.filter((p) => p.role === "answer"), ...x.pieces.filter((p) => p.role !== "answer")];
+  d.course.forEach((g, n) => {
+    const key = `stage:${g.stage}`;
+    const above = n === 0 ? key : `stage:${d.course[n - 1]!.stage}`;
+    const current = g.steps.find((s) => s.status === "current");
+    const here = g.status === "current" && ended ? ended : "";
+    const stage: CardRailRow = {
+      kind: "stage", key, stage: g.stage, label: g.label, status: g.status, ended: here, seconds: Math.max(0, g.seconds - (here ? current?.seconds ?? 0 : 0)),
+      waiting: current && g.steps.length > 1 && current.state !== g.steps[0]!.state ? current.label : "",
+      again: g.steps.filter((s) => s.visits.length > 1).map((s) => ({ label: s.label, visits: s.visits.length })), pieces: [],
+    };
+    const first = g.decisions.filter((x) => before(g, x)), inside = g.decisions.filter((x) => !before(g, x));
+    first.forEach((x) => hold(asked, above, ordered(x)));
+    inside.forEach((x) => hold(asked, key, ordered(x)));
+    hold(own, key, g.pieces);
+    rows.push(...first.map(diamond), stage, ...inside.map(diamond));
+  });
+  return rows.map((r) => (r.kind === "stage" ? { ...r, pieces: [...new Set([...(asked.get(r.key) ?? []), ...(own.get(r.key) ?? [])])] } : r));
+}
+
 /** Whether the open `tab` is an artifact, which puts the card in focus (459): the Diff, or a shelf that holds at least one version. The card's own views (the Échange, the Journal, the Timeline, the Metrics, the Contract) and a piece still expected are not. */
 export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): boolean {
   return tab === CARD_DIFF_TAB || d.groups.some((g) => g.types.some((s) => s.type === tab && s.versions.length > 0));
@@ -87,10 +122,13 @@ export type CardArtifactBar = { groups: { stage: string; tabs: CardArtifactTab[]
 
 /** The course drawn as a band: the lines of the frieze for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage the course places each piece in, the Diff in the result stage. */
 export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract">>, tab: string): CardArtifactBar {
-  const stages = new Map(d.course.flatMap((g) => [...g.pieces, ...g.decisions.flatMap((x) => x.pieces)].map((p) => [p.type, g.label] as const)));
+  const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ label: r.label, at, pieces: r.pieces }] : []));
+  const place = (type: string) => stages.find((g) => g.pieces.includes(type));
   const result = d.course.find((g) => g.result)?.label ?? "";
-  const tabs = cardCourseRows(d).flatMap((r) => (r.kind === "piece" || r.kind === "tool") && cardIsArtifact(d, r.tab)
-    ? [{ stage: r.kind === "tool" ? result : stages.get(r.tab) ?? "", item: { tab: r.tab, label: r.kind === "piece" ? r.label : "", awaits: r.kind === "piece" && r.state === "awaits" } }] : []);
+  const resultAt = stages.find((g) => g.label === result)?.at ?? -1;
+  const found = cardCourseRows(d).flatMap((r) => (r.kind === "piece" || r.kind === "tool") && cardIsArtifact(d, r.tab)
+    ? [{ stage: r.kind === "tool" ? result : place(r.tab)?.label ?? "", at: r.kind === "tool" ? resultAt : place(r.tab)?.at ?? Infinity, item: { tab: r.tab, label: r.kind === "piece" ? r.label : "", awaits: r.kind === "piece" && r.state === "awaits" } }] : []);
+  const tabs = found.map((x, i) => ({ ...x, i })).sort((a, b) => a.at - b.at || a.i - b.i);   // grouped by the stage of the rail, in its order; the course's own order inside
   const groups = tabs.reduce<CardArtifactBar["groups"]>((all, { stage, item }) => {
     if (all.at(-1)?.stage === stage) all.at(-1)!.tabs.push(item); else all.push({ stage, tabs: [item] });
     return all;
