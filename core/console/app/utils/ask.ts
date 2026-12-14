@@ -20,3 +20,6 @@ export function askBody(form: AskForm): AskBody | null {
 export function askForm(body: AskBody): AskForm {
   return { to: body.to ?? "", picks: { ...Object.fromEntries((body.optional ?? []).map((t) => [t, "optional" as const])), ...Object.fromEntries((body.required ?? []).map((t) => [t, "required" as const])) } };
 }
+
+/** The gateway's wish for one type (ADR 0044, D1 bis): no step, never required, with the Director's note, a line, to the handler. */
+export const wishBody = (type: string, note: string): AskBody => ({ anytime: true, optional: [type], note });
