@@ -166,7 +166,7 @@ for (const mode of ["direct", "nav"]) {
   });
 }
 
-// Criterion 5: on a board left open, a card that becomes « à vous » moves no tile already drawn: the pills announce it, the columns keep their order; a reload pins it.
+// Criterion 5: on a board left open, a card that becomes « à vous » moves no tile already drawn (2 px): the pills announce it, the columns keep their order, the tile keeps its height; a reload pins it.
 test("532:C5 a card that becomes due while the board is open moves no tile; a reload pins it", { timeout: 120_000 }, async (t) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
@@ -179,22 +179,23 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
     await hydrated(page);
     await page.locator("[data-test=board-card]").first().waitFor();
     assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "a card is already pinned: the fixture is not at rest");
-    const boxes = () => page.locator("[data-test=board-card]").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [el.querySelector("a.cardtile__title")?.getAttribute("href"), r.x, r.y, r.height]; }));
+    const boxes = () => page.locator("[data-test=board-card]").evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [el.querySelector("a.cardtile__title")?.getAttribute("href"), r.x, r.y, r.height, [...el.children].map((c) => `${c.className.split(" ")[0] || c.tagName}:${Math.round(c.getBoundingClientRect().height)}:${c.textContent.trim().replace(/\s+/g, " ").slice(0, 90)}`).join(" | ")]; }));
     const before = await boxes();
+    const due = before.findIndex(([name]) => name === `/cards/${withoutPlan}`);
+    assert.ok(due >= 0 && due < before.length - 1, `the card that becomes due must have a tile below it, or the test proves nothing (index ${due} of ${before.length})`);
     const demo = join(instance.instance, "..", "depot", "demo.md");
     writeFileSync(demo, "# La démo\n");
     const deposited = await page.evaluate(() => performance.now());
-    assert.equal(instance.debussy("card", "artifact", "--id", String(third), "--type", "demo", "--file", demo).status, 0, "the demo is not deposited");
+    assert.equal(instance.debussy("card", "artifact", "--id", String(withoutPlan), "--type", "demo", "--file", demo).status, 0, "the demo is not deposited");
     await page.locator("[data-test=board-to-decide]").waitFor({ timeout: 60_000 });   // the pill announces the card, read again by the page itself
     await settle(1500);
     const after = await boxes();
     assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "the card was pinned while the page was open");
     assert.deepEqual(after.map(([n]) => n), before.map(([n]) => n), "the tiles changed");
-    // A tile is pushed only by what its own predecessors in the column gain (the card that became due shows its verdict: that is its state, not a jump); the fixture keeps its cards in one column.
-    let grown = 0;
-    for (const [i, [name, x, y, h]] of before.entries()) {
-      assert.ok(Math.abs(after[i][1] - x) <= 2 && Math.abs(after[i][2] - (y + grown)) <= 2, `${name} moved from ${x},${y} to ${after[i][1]},${after[i][2]} (expected y ${y + grown})`);
-      grown += after[i][3] - h;
+    // No tile already drawn moves by more than 2 px, with no allowance for what the tiles above gained: the card that becomes due has tiles below it, which must not slide.
+    for (const [i, [name, x, y, h, parts]] of before.entries()) {
+      t.diagnostic(`${name}: ${x},${y} h${h} → ${after[i][1]},${after[i][2]} h${after[i][3]}\n  before ${parts}\n  after  ${after[i][4]}`);
+      assert.ok(Math.abs(after[i][1] - x) <= 2 && Math.abs(after[i][2] - y) <= 2, `${name} moved from ${x},${y} to ${after[i][1]},${after[i][2]}`);
     }
     const entries = await read(page);
     const score = shiftScore(entries, deposited, Infinity);
