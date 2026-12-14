@@ -11,7 +11,7 @@ import Settings from "./Settings.vue";
 // Names in the grammar are those of the tables without their brackets (`types.artifacts`); a key's `data-key` is `<table>.<key>`.
 const PENDING: Record<string, string[]> = {
   "board": ["project", "guide"],
-  "states": ["sort", "steward_after", "steward_relieve_after", "recruits", "project_status"],
+  "states": ["sort", "steward_after", "steward_relieve_after", "recruits", "produces", "project_status"],
   "types": ["from"],
   "types.artifacts": ["skill", "default", "contract", "plan", "findings", "walkthrough", "handoff"],
   "types.journal": ["answers"],

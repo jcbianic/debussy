@@ -1086,7 +1086,7 @@ def test_the_handler_is_told_which_states_are_end_states():
     d = grammar.parse(
         minimal(TYPE, states='[[states]]\nid = "a"\n[[states]]\nid = "done"\nend = "success"\n[[states]]\nid = "x"\nend = "failure"\n')
     )
-    text = prompts.workflow("b", d)
+    text = prompts.workflow("b", d, {})
     assert (
         "- `done` done (une carte y a fini, réussie)" in text
         and "- `x` x (une carte y a fini, échouée)" in text
