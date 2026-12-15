@@ -45,6 +45,13 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const stateLines = computed(() => cards.data.value?.state_lines ?? {});
   /** The cards of the board that wait for the Director, by number: their place in the board's capacity is drawn with a ring. */
   const awaiting = computed(() => (owed.data.value?.cards ?? []).map((a) => a.card.id));
+  /** What waits for the Director as the first answer said it, kept while the page is open (card 532: what is drawn does not move without the Director's gesture); the pills and rings above follow the live read, and announce the new ones. Another board pins again. */
+  let frozen: { board: string; cards: number[] } | null = null;
+  const pinned = computed(() => {
+    const read = owed.data.value;
+    if (read && frozen?.board !== id.value) frozen = { board: id.value, cards: read.cards.map((a) => a.card.id) };
+    return frozen?.board === id.value ? frozen.cards : [];
+  });
   /** The board's tally of what waits for the Director (none: nothing waits), the header's pill. */
   const toDecide = computed<BoardAwaitingTally | null>(() => owed.data.value?.boards[id.value] ?? null);
   /** The card that has awaited a verdict longest, which the brick names (the one the header's pill leads to). */
@@ -113,7 +120,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

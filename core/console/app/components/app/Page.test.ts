@@ -1,7 +1,7 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { h } from "vue";
+import { h, ref } from "vue";
 import { mount } from "../../../test/mount.ts";
 import { nuxt } from "../../../test/nuxt.ts";
 import { settle } from "../../../test/composable.ts";
@@ -478,4 +478,85 @@ test("539:C4 css: the rail's width is one variable, 320 px, 480 px with data-rai
   assert.match(css, /\.page\[data-rail-wide\] \.page__rail \{[^}]*width:\s*min\(var\(--sk-rail\), 90vw\)/, "the panel under 1100 px");
   assert.match(css, /\.page__rail \{[^}]*width:\s*min\(360px, 90vw\)/, "without the attribute the panel stays as it was");
   assert.equal((css.match(/480px/g) ?? []).length, 1, "the target lives in one place of the CSS");
+});
+
+// 532: the window's width, told by the shell in a cookie, decides the fold for room from the page's creation (the server's draw too), before any measure.
+const windowWas = (width: number | null, collapsed = false) => {
+  nuxt.states.clear();
+  if (width) nuxt.states.set("cookie:debussy-width", ref(width));
+  nuxt.states.set("cookie:debussy-sidebar-collapsed", ref(collapsed));
+};
+
+test("532 with the window's width known, the rail is a gutter at the first draw, before any measure", async () => {
+  windowWas(1200);
+  const { find } = await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), true);
+  assert.ok(find(".page[data-folded]"));
+});
+
+test("532 with the window's width unknown, the first draw is what it was: unfolded", async () => {
+  windowWas(null);
+  await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), false);
+});
+
+test("532 the measure corrects a wrong guess", async () => {
+  windowWas(1200);
+  roomy(2000);
+  await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), false);
+});
+
+test("532 focus wins over the guess", async () => {
+  windowWas(1200);
+  await mount(Page, { needs: 1156, focus: false }, railSlots);
+  assert.equal(railFolded(), false);
+});
+
+test("532 a page folded for room by its guess gives the rail back when its need leaves", async () => {
+  windowWas(1200);
+  const { set } = await mount(Page, { needs: 1156 }, railSlots);
+  assert.equal(railFolded(), true);
+  await set({ needs: undefined });
+  assert.equal(railFolded(), false);
+});
+
+test("532 a sidebar folded for the page's room (`wide`) is a folded sidebar for the guess", async () => {
+  windowWas(1200);
+  nuxt.states.set("sidebar-squeezed", ref(true));
+  await mount(Page, { needs: 1000 }, railSlots);   // 1132 px of page: 732 beside the rail, room enough for 700 not for 1000
+  assert.equal(railFolded(), true);
+  nuxt.states.set("cookie:debussy-width", ref(1500));
+  await mount(Page, { needs: 1000 }, railSlots);   // 1432: 1032 beside the rail
+  assert.equal(railFolded(), false);
+});
+
+// 532 T3b: a walk (‹ ›) keeps the rail's fold: the page that arrives by `move` takes the fold of the one it replaces, whatever its own `focus` says at the start.
+const folding = (squeezed: boolean) => { nuxt.states.clear(); nuxt.states.set("aside-squeezed", ref(squeezed)); };
+
+test("532 a page that arrives by move keeps the fold of the page it replaces, whatever its focus", async () => {
+  folding(true);
+  await mount(Page, { move: "forward", focus: false }, railSlots);
+  assert.equal(railFolded(), true, "the previous card was in focus: this one, opening on the Échange, keeps the gutter");
+  folding(false);
+  await mount(Page, { move: "back", focus: true }, railSlots);
+  assert.equal(railFolded(), false, "the previous card had its rail: this one, opening on an artifact, keeps it");
+});
+
+test("532 without a move the request sets the fold back, as before", async () => {
+  folding(true);
+  await mount(Page, { focus: false }, railSlots);
+  assert.equal(railFolded(), false);
+  folding(false);
+  await mount(Page, { focus: true }, railSlots);
+  assert.equal(railFolded(), true);
+});
+
+test("532 a focus that changes during a page that arrived by move applies", async () => {
+  folding(true);
+  const { set } = await mount(Page, { move: "forward", focus: false }, railSlots);
+  await set({ focus: true });
+  assert.equal(railFolded(), true);
+  await set({ focus: false });
+  assert.equal(railFolded(), false);
 });

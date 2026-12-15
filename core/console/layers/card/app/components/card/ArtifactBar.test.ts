@@ -40,19 +40,33 @@ test("459 a click on a tab, and ‹ ›, say the tab asked; ‹ and › are off 
   assert.equal(find("[data-test=card-bar-pos]")!.textContent!.replace(/\s+/g, ""), "–/5");
 });
 
-test("459 the open tab is brought into view when the bar mounts and each time the tab changes", async () => {
-  const seen: string[] = [];
+test("459 the open tab is brought into view in the strip, at the mount and each time the tab changes; the window does not scroll for it (532)", async () => {
   const proto = Element.prototype as { scrollIntoView?: unknown };
   const before = proto.scrollIntoView;
-  proto.scrollIntoView = function (this: Element, o: unknown) { seen.push(`${this.getAttribute("data-test")}:${JSON.stringify(o)}`); };
+  let page = 0;
+  proto.scrollIntoView = () => { page += 1; };   // what would scroll the window as well as the strip
+  const rect = (el: HTMLElement, left: number, width: number) => { el.getBoundingClientRect = () => ({ left, right: left + width, width, top: 0, bottom: 0, height: 0, x: left, y: 0 }) as DOMRect; };
   try {
-    const { set } = await mount(ArtifactBar, props("demo"));
-    assert.deepEqual(seen, ['card-tab-demo:{"inline":"nearest","block":"nearest"}']);
+    const { find, set } = await mount(ArtifactBar, props("demo"));
+    const strip = find("[data-test=card-bar-tabs]") as HTMLElement;
+    rect(strip, 100, 300);   // the strip shows 100…400
+    rect(find("[data-test=card-tab-pr]") as HTMLElement, 450, 80);   // the next tab is past its right edge
+    strip.scrollLeft = 0;
     await set({ tab: "pr" });
     await new Promise((r) => setTimeout(r));
-    assert.equal(seen.length, 2);
-    assert.match(seen[1]!, /card-tab-pr/);
+    assert.equal(strip.scrollLeft, 130, "the strip brings the open tab to its right edge (450 + 80 − 400)");
+    rect(find("[data-test=card-tab-diff]") as HTMLElement, 20, 80);   // the previous one is past its left edge
+    await set({ tab: "diff" });
+    await new Promise((r) => setTimeout(r));
+    assert.equal(strip.scrollLeft, 50, "and to its left edge when the tab is before it (130 + 20 − 100)");
+    assert.equal(page, 0, "the window is never scrolled by the bar");
   } finally { proto.scrollIntoView = before; }
+});
+
+test("532 each tab of the bar carries `data-tab`, which the dashboard reads to keep the clicked one under the pointer", async () => {
+  const { findAll } = await mount(ArtifactBar, props("demo"));
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.getAttribute("data-tab")), ["questions", "framing", "demo", "diff", "pr"]);
+  assert.equal((await mount(ArtifactBar, props("demo"))).find("[data-test=card-bar-talk]")!.getAttribute("data-tab"), "echange", "the Échange button too: it is the tab of the talk");
 });
 
 test("459 « Revue N » and « Déplier » end the bar, from the page's slot; only the Échange leads it", async () => {

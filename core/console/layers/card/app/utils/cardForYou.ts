@@ -47,6 +47,9 @@ function waits(d: CardWaitsOn, news: CardNews): Wait[] {
   return now;
 }
 
+/** What the browser knows of a card when its page opens (card 532, H6): a card loaded `direct`ly keeps the tab the server drew, so it knows nothing (what is unread goes into « À toi » and the tab does not move under the Director's eyes); a card reached from the console takes its news. */
+export const cardOpeningNews = (direct: boolean, seen: { opened: boolean; arrived: readonly string[] }): CardNews => (direct ? { talk: false, pieces: [] } : { talk: seen.opened, pieces: seen.arrived });
+
 /** The tab a card's page opens on: the view of the first entry of « À toi » (see `waits`), else the type deposited last, else the talk with the handler: never the journal (reached by its own tab). */
 export function cardOpening(d: CardWaitsOn, news: CardNews): string {
   const first = waits(d, news)[0];

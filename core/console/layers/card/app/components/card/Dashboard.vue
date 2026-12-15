@@ -89,10 +89,31 @@ const TOOLS: Record<string, { icon: string; label: MessageKey }> = {
 };
 const tools = computed(() => [CARD_DIFF_TAB, CARD_METRICS_TAB, ...(props.detail.contract ? [CARD_CONTRACT_TAB] : []), CARD_JOURNAL_TAB, CARD_TIMELINE_TAB]);
 const count = (tab: string) => (tab === CARD_JOURNAL_TAB ? props.detail.journal.length : tab === CARD_METRICS_TAB ? props.detail.measure?.rows.length ?? null : tab === CARD_CONTRACT_TAB ? props.detail.contract?.criteria ?? null : null);
+// The tab clicked stays under the pointer (card 532): the page changes its geometry with the tab (the rail, the bar), so the click's place is noted, and once the tab has changed the window is
+// scrolled by the gap to the element clicked, measured again (or, if the change replaced it, the element of that tab that is drawn). A tab changed with no click (keys, the address) moves nothing.
+const dash = ref<HTMLElement | null>(null);
+let clicked: { tab: string; top: number; el: Element } | null = null;
+let forgetting: ReturnType<typeof setTimeout> | undefined;   // a click that no tab change follows within 2 s is no longer the one that moved the page
+const note = (e: MouseEvent) => {
+  const el = (e.target as Element | null)?.closest?.("[data-tab]");
+  clicked = el && el.getAttribute("data-tab") !== props.tab ? { tab: el.getAttribute("data-tab")!, top: el.getBoundingClientRect().top, el } : null;
+  clearTimeout(forgetting);
+  forgetting = setTimeout(() => { clicked = null; }, 2000);
+};
+watch(() => props.tab, (tab) => {
+  const from = clicked;
+  clicked = null;
+  if (!from || from.tab !== tab) return;
+  // the element clicked, if it is still in the page and drawn; else (the change replaced it) the one of that tab that is drawn
+  const el = from.el.isConnected && from.el.getClientRects().length ? from.el : [...(dash.value?.querySelectorAll<HTMLElement>(`[data-tab="${CSS.escape(tab)}"]`) ?? [])].find((x) => x.getClientRects().length);
+  const gap = el ? el.getBoundingClientRect().top - from.top : 0;
+  if (gap) window.scrollBy(0, gap);
+}, { flush: "post" });
+onBeforeUnmount(() => clearTimeout(forgetting));
 </script>
 
 <template>
-  <div class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
+  <div ref="dash" class="card-dash" data-test="card-dashboard" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true" @click.capture="note">
     <BaseClamp v-if="recap" data-test="card-recap-clamp"><CardRecapText :recap="recap" /></BaseClamp>
     <div class="card-split" :data-talk="tab === CARD_TALK_TAB || undefined" data-fill="true">
       <!-- The one rail, in focus and out of it: « À toi », the stages, the decisions. -->

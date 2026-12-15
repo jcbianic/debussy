@@ -20,8 +20,14 @@ const shown = computed(() => [...bar.value.groups.flatMap((g) => g.tabs.map((x) 
 const entry = computed(() => (shown.value.includes(props.tab) ? props.tab : shown.value[0] ?? ""));
 const stop = (x: string) => entry.value === x;
 const onKey = (e: KeyboardEvent) => cardRoveFocus(e, ["ArrowLeft", "ArrowRight"]);
-/** The open tab, brought into view in the strip: at the mount and when the tab changes. */
-const show = () => tabs.value?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+/** The open tab, brought into view in the strip: at the mount and when the tab changes. The strip alone scrolls: `scrollIntoView` would scroll the window too, under the Director's pointer (card 532). */
+const show = () => {
+  const strip = tabs.value, tab = strip?.querySelector<HTMLElement>("[aria-selected=true]");
+  if (!strip || !tab) return;
+  const at = strip.getBoundingClientRect(), it = tab.getBoundingClientRect();
+  if (it.right > at.right) strip.scrollLeft += it.right - at.right;
+  else if (it.left < at.left) strip.scrollLeft -= at.left - it.left;
+};
 onMounted(show);
 watch(() => props.tab, show, { flush: "post" });
 </script>
@@ -29,7 +35,7 @@ watch(() => props.tab, show, { flush: "post" });
 <template>
   <nav class="card-artifact-bar" :aria-label="stage === undefined ? t('card.bar.label') : t('card.bar.stageTabs', { stage: named })" data-test="card-artifact-bar">
     <div class="card-artifact-bar__lead">
-      <UButton :label="t('card.tabs.talk')" :title="t('card.tabs.talkTitle')" icon="i-lucide-messages-square" size="xs" color="neutral" :variant="tab === CARD_TALK_TAB ? 'solid' : 'outline'" :aria-pressed="tab === CARD_TALK_TAB" data-test="card-bar-talk" @click="emit('tab', CARD_TALK_TAB)" />
+      <UButton :label="t('card.tabs.talk')" :title="t('card.tabs.talkTitle')" icon="i-lucide-messages-square" size="xs" color="neutral" :variant="tab === CARD_TALK_TAB ? 'solid' : 'outline'" :aria-pressed="tab === CARD_TALK_TAB" data-test="card-bar-talk" :data-tab="CARD_TALK_TAB" @click="emit('tab', CARD_TALK_TAB)" />
       <SessionLink v-if="detail.handler" :session="detail.handler" class="card-artifact-bar__session" data-test="card-course-session" />
       <small v-else class="card-artifact-bar__session" data-test="card-course-no-session">{{ t("card.course.noSession") }}</small>
     </div>
@@ -38,12 +44,12 @@ watch(() => props.tab, show, { flush: "post" });
         <span v-if="g.stage && stage === undefined" class="card-artifact-bar__stage" role="presentation" data-test="card-bar-stage">{{ g.stage }}</span>
         <button
           v-for="x in g.tabs" :id="`card-tab-${x.tab}`" :key="x.tab" type="button" role="tab" class="card-artifact-bar__tab" :aria-selected="tab === x.tab" :tabindex="stop(x.tab) ? 0 : -1"
-          :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)"
+          :data-tab="x.tab" :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)"
         >{{ x.label || t("card.tabs.diff") }}<span v-if="cardDemandMark(detail.demands ?? [], x.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :title="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :data-missing="detail.demands?.some((d) => d.type === x.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span><i v-if="x.awaits" class="card-artifact-bar__dot" aria-hidden="true" /><span v-if="x.awaits" class="sr-only" data-test="card-bar-awaits">{{ t("card.bar.awaits") }}</span></button>
       </template>
       <span v-if="stage !== undefined && !bar.groups.some((g) => g.key)" class="card-artifact-bar__none" data-test="card-bar-none">{{ t("card.bar.none", { stage: named }) }}</span>
       <template v-if="more">
-        <button v-for="x in bar.expected" :id="`card-tab-${x.tab}`" :key="x.tab" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--expected" :aria-selected="tab === x.tab" :tabindex="stop(x.tab) ? 0 : -1" data-expected="true" :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)">{{ x.label }}</button>
+        <button v-for="x in bar.expected" :id="`card-tab-${x.tab}`" :key="x.tab" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--expected" :aria-selected="tab === x.tab" :tabindex="stop(x.tab) ? 0 : -1" data-expected="true" :data-tab="x.tab" :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)">{{ x.label }}</button>
       </template>
       <button v-if="bar.expected.length" type="button" class="card-artifact-bar__more" :aria-pressed="more" :title="more ? t('card.bar.hideExpected') : undefined" data-test="card-bar-expected" @click="more = !more">{{ t("card.bar.expected", { n: bar.expected.length }, bar.expected.length) }}</button>
       <slot name="tools" :stop="stop" />

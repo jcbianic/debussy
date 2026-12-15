@@ -12,8 +12,7 @@
 // definition is and who holds a post of it, its cards' journal (their lines, all of them or those written at one of its states), folded: read and drawn once opened, or in its tab. « Supprimer » (a board of its own, never a post's), in its
 // actions beside « Configurer » and as a command of the palette, asks for the board's name before it deletes it with its cards. A board whose definition no longer reads is still opened: why, in place of its cards,
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
-// components present. In the browser it is drawn at once, before its reads answer: its name and its mark from the sidebar's list, then
-// what each read brings as it comes (the server waits for them all, so the first page arrives whole).
+// components present. It is drawn whole, the browser's draw too: the page waits for the reads that make its geometry (the board, its team, its columns' marks), the server for the journal and the delivered ones as well (card 532).
 import { BOARD_COMMANDS } from "../../../utils/boards";
 import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
@@ -31,8 +30,9 @@ const agent = ref(boardAgent(route.query));
 const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
+provide(TILE_STEADY, ref(true));   // its tiles gain no block and change no message kind while the page is open: the pills announce, the next arrival draws (card 532)
 const b = useBoard(id, search, agent);
-const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
+const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);   // a board with no repository has no clone tab
 const tab = computed(() => boardTab(route.query, cloned.value));
 const cloneAlert = useCardCloneAlert(id, cloned);   // read at each mount in the browser (the dot of the Clone tab), even when the clone is not shown
@@ -170,7 +170,9 @@ useCommands(() => boardActs({
   axis: tab.value === "delivered" && shape.value === "network" ? () => chooseAxis(!axis.value) : undefined,
   remove: data.value && !boardIsPost(data.value.board) ? () => { removal.open.value = true; } : undefined,
 }));
-if (import.meta.server) await Promise.all([b.ready, journal.ready, recruited.ready, veille.ready, delivered.settled]);
+// What draws the page's geometry (the board, its team's faces, the columns' marks) is awaited before the first draw, the browser's too: a navigation keeps the page it leaves, under Suspense, until this one is whole, so nothing arrives after the rail (card 532). The journal and what is delivered sit behind a tab or a fold: the server alone waits for them.
+await Promise.all([b.ready, recruited.ready, veille.ready]);
+if (import.meta.server) await Promise.all([journal.ready, delivered.settled]);
 useHead({ title: computed(() => `${shown.value?.name ?? id.value}`) });
 useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its crumb says its name
 </script>
@@ -223,7 +225,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
-      <BaseColumns :owed="awaiting" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
+      <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #mark="{ card }">
           <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />

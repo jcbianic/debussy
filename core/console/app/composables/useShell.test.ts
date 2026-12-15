@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";
-import { asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim } from "./useShell.ts";
+import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim } from "./useShell.ts";
+import { nuxt } from "../../test/nuxt.ts";
+import { mountComposable, startEach, tick, settle } from "../../test/composable.ts";
+
+startEach(import.meta.url);
 
 const sidebar = (collapsed: boolean, squeezed: boolean) => ({ collapsed: ref(collapsed), squeezed: ref(squeezed) });
 
@@ -28,13 +32,10 @@ test("the button unfolds a sidebar the Director folded, and folds an open one: t
 });
 
 test("a page that asks for the room has the sidebar folded from the layout's own render, before the page's setup ran, whatever the width", async () => {
-  const { start, stop, mountComposable } = await import("../../test/composable.ts");
-  start();
   const { result, unmount } = await mountComposable(() => useSidebar(() => true));
   assert.equal(result.folded.value, true, "folded as the server draws it: the route says it, no page's setup is waited for");
   assert.equal(result.collapsed.value, false, "the Director's choice is not touched");
   await unmount();
-  stop();
 });
 
 test("459 asideFocus toggles the fold for focus and never writes the fold the shell remembers", () => {
@@ -59,8 +60,6 @@ test("459 asideShow is a request the rail answers: it names the section, and ask
 });
 
 test("539 a conditional claim takes the fold when it turns true and releases it a tick after it turns false, unless taken again", async () => {
-  const { start, stop, mountComposable, settle, nuxt } = await import("../../test/composable.ts");
-  start();
   const folded = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
   const on = ref(false);
   const { unmount } = await mountComposable(() => useSidebarClaim(() => on.value));
@@ -81,5 +80,24 @@ test("539 a conditional claim takes the fold when it turns true and releases it 
   on.value = false; await settle();
   assert.equal(folded(), false, "released a tick after it turns false");
   await unmount();
-  stop();
+});
+
+// 532: the layout tells the window's width in a cookie, so that the next draw (the server's too) knows the room before it measures anything.
+test("532 the window's width is written at the mount, once a burst of resizes has settled, and no longer once the layout is gone", async () => {
+  const was = window.innerWidth;
+  const set = (w: number) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); window.dispatchEvent(new Event("resize")); };
+  try {
+    set(1200);
+    const { unmount } = await mountComposable(() => useWindowWidth());
+    const written = () => nuxt.states.get("cookie:debussy-width")?.value;
+    assert.equal(written(), 1200);
+    set(1300); set(1440);
+    assert.equal(written(), 1200, "a resize in motion writes nothing yet");
+    await tick(250);
+    assert.equal(written(), 1440, "the width it came to rest at");
+    set(1500);
+    await unmount();
+    await tick(250);
+    assert.equal(written(), 1440, "the layout is gone: nothing is written");
+  } finally { Object.defineProperty(window, "innerWidth", { configurable: true, value: was }); }
 });

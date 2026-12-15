@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
 import { h, ref } from "vue";
-import { QUOTA_RESET, tileMiss } from "../../utils/tile.ts";
+import { QUOTA_RESET, TILE_STEADY, tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
 import { inLanguage, tongueOf } from "../../../test/i18n.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -88,7 +88,7 @@ test("a card that awaits only a line waiting for the Director's answer shows tha
   const { find } = await mount(CardTile, props(placed({ word: "asks" }, { waiting: [line] })));
   assert.equal(text(find("[data-test=question-text]")), "Une page ou deux ?");
   assert.match(text(find("[data-test=question-who]"))!, /Schubert/);
-  assert.equal(find("[data-test=board-card-message]"), null);
+  assert.ok(!find("[data-test=board-card-message]"));
   assert.equal(text(find("[data-test=board-card-band] b")), "Réponse attendue");
   assert.equal(find("[data-test=board-answer]"), null, "the reply is made in place");
 });
@@ -133,7 +133,7 @@ test("a card at work says its last progress, and its skeleton its time, its cost
 test("a card without sessions shows « — », never « $0.00 », and a stray shows the state no column names", async () => {
   const { find } = await mount(CardTile, props(placed(), { stray: true, state: "gone" }));
   assert.deepEqual(parts(find("[data-test=board-card-skeleton]")), ["n° 12", "gone", "3 h", "—", "—"]);
-  assert.equal(find("[data-test=board-card-message]"), null);   // a quiet card on a board without handler says nothing
+  assert.ok(!find("[data-test=board-card-message]"));   // a quiet card on a board without handler says nothing
   assert.equal(text(find("[data-test=board-card-band] b")), "À la main");
 });
 
@@ -156,7 +156,7 @@ test("a card shows what was deposited, with how many files, even one, and nothin
 
 test("a card with nothing deposited and nothing asked has no row of pills, and says nothing in its place", async () => {
   const { find } = await mount(CardTile, props(placed()));
-  assert.equal(find("[data-test=board-card-deposits]"), null);
+  assert.ok(!find("[data-test=board-card-deposits]"));
   assert.equal(find("[data-none]"), null);
   assert.doesNotMatch(text(find("[data-test=board-card]")) ?? "", /aucun dépôt/);
 });
@@ -254,8 +254,8 @@ test("a parent card is a compact meta tile at home: her title, her sub-cards' ba
   assert.equal(text(find("[data-test=split-count]")), "1/3");
   assert.equal(find("[data-test=split-count]")!.getAttribute("aria-label"), "1 terminée sur 3");
   assert.equal(find("[data-test=split-count]")!.getAttribute("title"), "1 terminée sur 3");
-  assert.equal(find("[data-test=board-card-message]"), null);
-  assert.equal(find("[data-test=board-card-deposits]"), null);
+  assert.ok(!find("[data-test=board-card-message]"));
+  assert.ok(!find("[data-test=board-card-deposits]"));
   assert.equal(find(".cardtile__foot") === null, true);   // her title is the link: no foot repeats the band above
 });
 
@@ -288,7 +288,7 @@ test("a card whose job is in line says « En file », and its job's mark says ho
   const mark = find("[data-test=board-card-job]")!;
   assert.deepEqual(parts(mark), ["Job 12", "en file 3 min"]);
   assert.equal(mark.querySelector("a")!.getAttribute("href"), "/observability/queue?job=12");
-  assert.equal(find("[data-test=board-card-message]"), null);   // the mark says the wait, the message shows the progress
+  assert.ok(!find("[data-test=board-card-message]"));   // the mark says the wait, the message shows the progress
   assert.equal(text(find(".cardtile__cell")), "Ouvrir");
   assert.equal(find("[data-test=board-relaunch]"), null);
 });
@@ -594,4 +594,41 @@ test("470:C5 the page's mark ends the agent's line; without an agent, the band; 
   assert.equal(folded.find("[data-test=mark]")!.parentElement!.getAttribute("data-test"), "board-card-signals");
   const none = await mount(CardTile, props(placed(), { faces: { handler: HANDLER, others: [], more: [] } }));
   assert.equal(none.find("[data-test=mark]"), null);
+});
+
+// 532:C5 a tile drawn without a message or a line of deposits does not gain them while the page is open (the page says `steady`): they come with the next arrival, so the tiles below do not slide.
+const due = (): [PlacedCard, PlacedCard] => {
+  const at = { handler: "id-12", handler_name: "card-12" };
+  const before = placed({ word: "running", ...at });
+  const after = placed({ word: "awaits", ...at, deposited: [{ id: "demo", label: "La démo", count: 1, asked: "" }] }, { awaited: [FRAMING] });
+  return [before, after];
+};
+test("532:C5 a steady tile keeps without the message and the deposits its card gains while the page is open", async () => {
+  const [before, after] = due();
+  const { find, set } = await mount(CardTile, props(before), undefined, [[TILE_STEADY, ref(true)]]);
+  assert.ok(!find("[data-test=board-card-message]"));
+  await set({ placed: after });
+  assert.equal(find("[data-test=board-card]")!.getAttribute("data-activity"), "awaits", "what the card is doing still says it");
+  assert.ok(!find("[data-test=board-card-message]"), "no message added");
+  assert.ok(!find("[data-test=board-card-deposits]"), "no line of deposits added");
+});
+test("532:C5 a tile that is not steady, or that arrives with them, draws them", async () => {
+  const [before, after] = due();
+  const free = await mount(CardTile, props(before));
+  await free.set({ placed: after });
+  assert.ok(free.find("[data-test=board-card-message]"), "not steady: the message comes");
+  assert.ok(free.find("[data-test=board-card-deposits]"), "not steady: the deposits come");
+  const arriving = await mount(CardTile, props(after), undefined, [[TILE_STEADY, ref(true)]]);
+  assert.ok(arriving.find("[data-test=board-card-message]") && arriving.find("[data-test=board-card-deposits]"), "drawn with them at the arrival: steady keeps them");
+});
+test("532:C5 a steady tile's message stays live, whatever its kind, on one line whose full text is in its title", async () => {
+  const text = (find: (s: string) => Element | null) => find("[data-test=board-card-message]")?.textContent?.replace(/\s+/g, " ").trim();
+  const { find, set } = await mount(CardTile, props(placed({ word: "paused", paused_reason: "le quota" })), undefined, [[TILE_STEADY, ref(true)]]);
+  const said = text(find)!;
+  assert.equal(find("[data-test=board-card]")!.hasAttribute("data-steady"), true, "the tile says it holds its height");
+  await set({ placed: placed({ word: "awaits" }, { awaited: [FRAMING] }) });
+  assert.notEqual(text(find), said, "the message follows the card, with no reload");
+  assert.equal(find("[data-test=board-card-message]")!.getAttribute("title")?.replace(/\s+/g, " ").trim(), text(find), "the whole text stays readable");
+  const free = await mount(CardTile, props(placed({ word: "paused" })));
+  assert.equal(free.find("[data-test=board-card]")!.hasAttribute("data-steady"), false, "a page that does not say steady keeps its tiles as they were");
 });

@@ -9,12 +9,12 @@ startEach(import.meta.url);
 const cards = (capacity: number, paused = false) => ({ board: "b1", columns: [], strays: [], splits: [{ parent: 7, title: "Mère", cards: [], done: 0, total: 2, waiting: 0, columns: [] }], total: 0, open: 0, turns: { capacity, active: [1], queue: [2], paused } });
 const wait = (card: number, reason = "start") => ({ card, title: "T", reason, rank: 0, since: "", late: false });
 const owes = (id: number, word: string) => ({ card: { id, board: "b1", title: `Carte ${id}` }, word, since: "2026-11-19T10:00:00Z", late: false, why: "" });
-const open = async (capacity = 1) => {
+const open = async (capacity = 1, due: ReturnType<typeof owes>[] = []) => {
   gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/cards/board/b1", cards(capacity));
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [] as ReturnType<typeof wait>[], paused: false });
-  gateway.on("GET /api/cards/awaiting", { cards: [] as ReturnType<typeof owes>[], boards: {} });
+  gateway.on("GET /api/cards/awaiting", { cards: due, boards: {} });
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   return mountComposable(() => useBoard(ref("b1")));
 };
@@ -321,5 +321,48 @@ test("a refused look stays open and says why", async () => {
   result.editLook();
   assert.equal(await result.describe(), false);
   assert.deepEqual([result.looking.value, result.describing.failure.value], [true, "une icône inconnue"]);
+  await unmount();
+});
+
+test("532 the cards pinned are those of the first answer: a card that becomes due is counted by the pills, not pinned", async () => {
+  const { result, unmount } = await open(1, [owes(9, "asks")]);
+  await result.ready;
+  assert.deepEqual(result.pinned.value, [9]);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits")], boards: {} });
+  await result.refresh();
+  assert.deepEqual(result.awaiting.value, [9, 5]);   // the pills and the rings follow
+  assert.deepEqual(result.pinned.value, [9]);   // the columns do not move
+  await unmount();
+});
+
+test("532 another board pins again", async () => {
+  gateway.on("GET /api/boards/b2", { board: { id: "b2" }, definition: "" });
+  gateway.on("GET /api/cards/board/b2", cards(1));
+  gateway.on("GET /api/cards/board/b2/waiting", { board: "b2", cards: [], paused: false });
+  gateway.on("GET /api/cards/board/b2/stats", { board: "b2", running: 0 });
+  const id = ref("b1");
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks")], boards: {} });
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
+  gateway.on("GET /api/cards/board/b1", cards(1));
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
+  gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
+  const { result, unmount } = await mountComposable(() => useBoard(id));
+  await result.ready;
+  assert.deepEqual(result.pinned.value, [9]);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(4, "awaits")], boards: {} });
+  id.value = "b2";
+  await settle();
+  assert.deepEqual(result.pinned.value, [4]);
+  await unmount();
+});
+
+test("532 an empty first answer pins nothing, and what comes later stays out", async () => {
+  const { result, unmount } = await open();
+  await result.ready;
+  assert.deepEqual(result.pinned.value, []);
+  gateway.on("GET /api/cards/awaiting", { cards: [owes(5, "awaits")], boards: {} });
+  await result.refresh();
+  assert.deepEqual(result.pinned.value, []);
   await unmount();
 });
