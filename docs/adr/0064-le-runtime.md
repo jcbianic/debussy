@@ -146,3 +146,31 @@ l'instance, à lire par l'agent steward avant et après la montée (`Runtime.not
   et dit sur stderr ce qui manque (`partial`), avec le code 0.
 - **La règle** (AGENTS.md) : une pull request qui fait refuser ce qu'une version publiée lisait écrit sa note, et son refus renvoie à
   `debussy update notes`.
+
+## Amendement du 2026-12-15 — `debussy start` attend léger : le guetteur
+
+Une fois tout levé, `debussy start` ne faisait plus que regarder, toutes les demi-secondes, ses services et trois fichiers (`RESTART`,
+`UPDATE`, `PUBLISH`), en gardant chargées toutes les briques importées pour démarrer : ~70 Mo résidents pour la vie de l'instance.
+
+- **Il devient le guetteur** (`debussy_cli/_wait.py`) dès que rien n'est à faire : un `exec` du même processus (même pid, que
+  `debussy.pid` et `debussy stop` connaissent, même terminal, les services restent ses enfants) vers un programme de la seule bibliothèque
+  standard, qui n'importe rien de Debussy : ~13 Mo.
+- **Le guetteur arrête tout lui-même**, comme `start` l'aurait fait et avec ses mots, qu'il reçoit tout faits : sur un arrêt (Ctrl-C,
+  `debussy stop`, un terminal fermé : 0) et sur un service qui s'arrête (1). Un arrêt ne recharge donc rien.
+- **Une demande relance `start`** dans le même processus, les services remis en main (`DEBUSSY_START_ADOPT`, retiré de l'environnement
+  avant tout lancement) : redémarrer, mettre à jour ou publier demande Debussy entier, et coûte le temps de le recharger (~0,7 s). Le
+  guetteur s'éveille quand un fichier de demande *bouge* par rapport à ce que `start` a vu (`stat`), jamais parce qu'il est là : une
+  demande que `start` n'a pas pu prendre ne le réveille pas en boucle. Les fichiers du cycle sont nommés par le cycle seul
+  (`Cycle.requests`).
+- **Les arrêts sont bloqués pendant chaque `exec`**, dans les deux sens, et débloqués là où ils sont traités : un Ctrl-C pendant la
+  relance attend, il n'est ni perdu ni fatal (un processus tué là laisserait ses services orphelins).
+- **Un `start` relancé reprend les services là où ils tournent** : la remise en main porte leur site (adresses, ports et leur origine,
+  porte des runners), jugé quand ils ont démarré, et c'est contre lui qu'un redémarrage juge la définition relue, comme sans guetteur.
+  Une définition relue qui demande d'écouter là où il ne faut pas (ADR 0107 : toutes les interfaces, une adresse publique…) est refusée,
+  dite, et les services redémarrent sur le site qui tournait, jamais sur l'adresse refusée.
+- **Un `start` relancé relit la définition** sur le même runtime, comme un redémarrage la relit. Si elle ne se lit plus, il n'a pas
+  d'ancienne définition sur laquelle redémarrer : Debussy continue tel quel, un redémarrage ou une mise à jour demandés échouent et le
+  disent, une publication attend qu'un geste la redemande.
+- **La remise en main a une version** : les paquets peuvent changer sous un `start` qui tourne (une mise à jour qui échoue après sa
+  synchronisation, un checkout tiré). Un `start` qui ne la lit pas ne la prend pas : il arrête tout ce qu'elle nomme, retire le fichier
+  de pid, le dit, et sort sur 1 ; `debussy start` relance tout.

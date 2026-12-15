@@ -85,8 +85,12 @@ class FakeStack:
         if self.fail:
             raise stack.StartError(self.fail)
 
-    def wait(self, until=lambda: False):
+    def adopt(self, handed):
+        self.calls.append(("adopt", handed["pids"]))
+
+    def wait(self, until=lambda: False, watch=None):
         self.calls.append(("wait",))
+        self.watch = watch
         if self.waits:
             return self.waits.pop(0)(until)
         return self.died

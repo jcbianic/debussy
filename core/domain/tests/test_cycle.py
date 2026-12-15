@@ -28,6 +28,15 @@ def test_nothing_asked_nothing_taken(cycle):
     assert cycle.phase().state == "nothing"
 
 
+def test_a_request_is_one_of_the_files_requests_names_there_while_asked_and_gone_once_taken(cycle):
+    restart, update = cycle.requests()
+    for kind, file in (("restart", restart), ("update", update)):
+        cycle._ask(kind)
+        assert file.is_file() and cycle.phase().state == "asked"
+        cycle.take()
+        assert not file.exists() and cycle.phase().state == "going"
+
+
 def test_a_restart_goes_asked_going_done(cycle):
     assert cycle._ask("restart") == "t1"
     assert cycle.phase() == Phase(state="asked", kind="restart", asked_at="t1")

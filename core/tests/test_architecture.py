@@ -741,8 +741,8 @@ INTERFACE = {
     # card 235 (T3): - Cycle.ask: private, the runtime alone asks (restart, update). 16 -> 15 verbs
     "runtime": (
         13,
-        17,
-    ),  # perf (files in the mark): + Runtime.stamp: where the restart and update cycle's files stand, by `stat` alone, which the instance's stamp holds so that the console reads the phase again when the gateway's mark moves rather than every 2 s (ADR 0087, amended); the cycle names its files, the runtime alone asks it (`Cycle._stamp`); card 455 (T1): + UpdateNotes and Runtime.notes: what the versions between two ask of the instance, from the package's notes.toml; card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
+        18,
+    ),  # perf (the waiter): + Cycle.requests: the files a restart or an update asked is, which the waiter of `debussy start` (the standard library alone, importing no brick) watches in its stead to run it again; perf (files in the mark): + Runtime.stamp: where the restart and update cycle's files stand, by `stat` alone, which the instance's stamp holds so that the console reads the phase again when the gateway's mark moves rather than every 2 s (ADR 0087, amended); the cycle names its files, the runtime alone asks it (`Cycle._stamp`); card 455 (T1): + UpdateNotes and Runtime.notes: what the versions between two ask of the instance, from the package's notes.toml; card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
     # counted since the honest pins, a measurement corrected, not growth: + 4: ArtifactType's `answered` and `reference`, `Deposit.every_question`, `Question.option`
     "artifact": (
         34,
@@ -797,7 +797,7 @@ INTERFACE = {
 # file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned here, one pin a file so that two cards rarely meet on a
 # line. A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
 EDGE_TESTS: dict[str, int] = {
-    "cli/tests/cli_harness.py": 200,
+    "cli/tests/cli_harness.py": 204,  # FakeStack.adopt, and the watch `wait` is handed: the start the waiter runs again
     "cli/tests/test_account_cli.py": 170,  # card 463 (T1): the CLI path of the bug: login then quota probes again (C2)
     "cli/tests/test_account_vibe_cli.py": 120,
     "cli/tests/test_account_vibe_quota_cli.py": 52,
@@ -837,6 +837,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_session_transcript_cli.py": 57,
     "cli/tests/test_site_commands.py": 58,
     "cli/tests/test_skill_cli.py": 196,
+    "cli/tests/test_start_waiter.py": 352,  # `debussy start` waits light: the waiter, the hand-over and back, the start it runs again; a restart through the waiter refuses what the direct one refuses (ADR 0107), both paths run; a hand-over of another version
     "cli/tests/test_stack.py": 1210,
     "cli/tests/test_timing_cli.py": 217,
     "cli/tests/test_update_installed.py": 243,

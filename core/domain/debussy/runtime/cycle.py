@@ -16,6 +16,8 @@ else names them. Its interface, the verbs of both halves and one read:
     cycle.settle(debussy)             everything is up again, on that version of Debussy: the cycle taken is done (it went through
                                       unless a step failed); a restart asked of a `start` that was gone is dropped. Returns the kind
                                       of the cycle that went through, None when none was taken or a step failed
+    cycle.requests()                  the files a request is (`<runtime>/RESTART`, `<runtime>/UPDATE`): what the waiter of `debussy
+                                      start`, which imports nothing of Debussy, watches to run the start again
     cycle.phase()                     Phase: nothing | asked (requested, not taken yet) | going (taken, not settled: an update stays
                                       going until settled) | done | failed, with its kind and times. A request is the newest thing: it
                                       shows as asked over an earlier record, which a `start` killed half-way would leave going for good
@@ -110,6 +112,10 @@ class Cycle:
             went = r.kind if r.ok is not False else None
         self._request("restart").unlink(missing_ok=True)
         return went
+
+    def requests(self) -> tuple[Path, Path]:
+        """The files whose presence makes `phase` say asked: each is written by a request, and removed by `take`."""
+        return self._request("restart"), self._request("update")
 
     def phase(self) -> Phase:
         if (kind := self._asked()) is not None:
