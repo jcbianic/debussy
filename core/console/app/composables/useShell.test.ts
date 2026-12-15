@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { useWindowWidth, asideFocus, asideShow, type useAside, sidebarFolded, sidebarToggle, useSidebar, useSidebarClaim } from "./useShell.ts";
 import { nuxt } from "../../test/nuxt.ts";
-import { mountComposable, startEach, tick } from "../../test/composable.ts";
+import { mountComposable, startEach, tick, settle } from "../../test/composable.ts";
 
 startEach(import.meta.url);
 
@@ -60,8 +60,6 @@ test("459 asideShow is a request the rail answers: it names the section, and ask
 });
 
 test("539 a conditional claim takes the fold when it turns true and releases it a tick after it turns false, unless taken again", async () => {
-  const { start, stop, mountComposable, settle, nuxt } = await import("../../test/composable.ts");
-  start();
   const folded = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
   const on = ref(false);
   const { unmount } = await mountComposable(() => useSidebarClaim(() => on.value));
@@ -82,7 +80,6 @@ test("539 a conditional claim takes the fold when it turns true and releases it 
   on.value = false; await settle();
   assert.equal(folded(), false, "released a tick after it turns false");
   await unmount();
-  stop();
 });
 
 // 532: the layout tells the window's width in a cookie, so that the next draw (the server's too) knows the room before it measures anything.
