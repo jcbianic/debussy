@@ -8,6 +8,10 @@ import pytest
 from conftest import BOARD, git
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
+from debussy.kernel.instance import FILE, read
+from debussy.kernel.settings import Settings
+
+TOML = '[instance]\nid = "demo"\nname = "Démo"\nversion = "0.1.0"\nproduct = "acme/app"\n'
 
 
 def follows(version):
@@ -98,3 +102,20 @@ def test_a_request_left_over_by_a_direct_publication_changes_no_outcome(drafted_
     keeper._draft.ask()  # a stale request: what an older version left on the disk
     assert keeper.publish_asked(follows) is None
     assert keeper.draft().outcome == done and not keeper.draft().asked
+
+
+def test_a_request_an_instance_without_a_draft_cannot_take_is_removed_and_said_once(world, tmp_path):
+    """A `<runtime>/PUBLISH` left where the instance keeps no draft (its folder no repository's root): nobody can publish it, and the loop of
+    `debussy start`, which wakes while the file is there, would build Debussy again and again for it. It is removed, and refused once."""
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / FILE).write_text(TOML)
+    runtime = tmp_path / "state"
+    runtime.mkdir()
+    (runtime / "PUBLISH").write_text("")
+    keeper = world.keeper(Settings(home=None, runtime=runtime, instance=read(folder)))
+    assert not keeper.draft().armed
+    with pytest.raises(DomainError) as e:
+        keeper.publish_asked(follows)
+    assert e.value.code == "NO_DRAFT" and not (runtime / "PUBLISH").exists()
+    assert keeper.publish_asked(follows) is None  # said once: nothing is asked any more
