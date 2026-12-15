@@ -165,7 +165,7 @@ def test_what_is_no_topic_is_refused_with_the_closest_and_the_topics(cli):
     assert "NO_HELP" in out.output and "'nope'" in out.output and "Topics: " + " · ".join(SIX) in out.output
     close = cli("help", "cardd").output
     assert "Closest:" in close and "card" in close.split("Closest:")[1].split("Topics:")[0]
-    assert cli("help", "card", "show").exit_code == 2  # a command's page comes with T4
+    assert cli("help", "card", "nope").exit_code == 2
 
 
 @pytest.mark.proves("541:C6")
@@ -277,3 +277,52 @@ def test_without_a_glossary_a_word_exits_1_and_a_topic_still_answers(cli, monkey
     gone = cli("help", "assignment")
     assert gone.exit_code == 1 and "GLOSSARY" in gone.output
     assert cli("help", "card").exit_code == 0 and cli("help").exit_code == 0
+
+
+# ---- T4: a command, the page of `-h` without its frames when the output is redirected
+
+
+@pytest.mark.proves("541:C3")
+def test_a_command_redirected_has_no_frames_and_every_option_with_its_help(cli):
+    out = cli("help", "card", "artifact").output
+    assert not set("╭│╰─") & set(out)
+    assert "Usage: debussy card artifact" in out
+    for option in ("--id", "--type", "--file", "--url", "--interactive", "--show", "--version", "--json"):
+        assert option in out
+    assert "A card: its number." in " ".join(out.split())
+
+
+@pytest.mark.proves("541:C3")
+def test_a_command_on_a_terminal_says_what_dash_h_says(cli, monkeypatch):
+    monkeypatch.setattr(helps, "is_terminal", lambda: True)
+    env = {"COLUMNS": "80"}  # rich draws to the width of the terminal
+    assert cli("help", "card", "artifact", env=env).output == cli("card", "artifact", "-h", env=env).output
+
+
+@pytest.mark.proves("541:C6")
+def test_a_command_answers_in_json(cli):
+    page = json.loads(cli("help", "card", "artifact", "--json").output)
+    assert page["kind"] == "command" and page["command"] == "debussy card artifact"
+    assert {"names": ["--show"], "help": page["options"][[o["names"] for o in page["options"]].index(["--show"])]["help"]} in page[
+        "options"
+    ]
+    assert "Deposit files" in page["help"] and not set("╭│╰") & set(page["help"])
+
+
+def test_a_group_lists_its_commands_and_a_path_that_stops_short_is_refused(cli):
+    group = cli("help", "board")  # the topic wins over the command of the same name
+    assert group.exit_code == 0 and "READ A BOARD" not in group.output
+    shown = cli("help", "board", "show")
+    assert shown.exit_code == 0 and "Usage: debussy board show" in shown.output
+    assert "Commands:" in cli("help", "instance", "agents").output
+    assert cli("help", "board", "nope").exit_code == 2
+    assert cli("help", "card", "show", "extra").exit_code == 2
+
+
+def test_a_name_that_is_a_topic_a_word_and_a_command_ends_on_its_two_other_forms(cli):
+    page = cli("help", "card").output
+    assert page.index("also: word Card") < page.index("also: command debussy card -h")
+    assert page.rstrip().endswith("also: command debussy card -h")
+    word = cli("help", "session").output
+    assert word.rstrip().endswith("also: command debussy session -h") and "also: word" not in word
+    assert "also:" not in cli("help", "artifacts").output

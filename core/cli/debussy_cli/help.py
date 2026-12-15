@@ -8,12 +8,15 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import sys
 import textwrap
 import tomllib
 from pathlib import Path
 from typing import Annotated, Any, NamedTuple
 
 import typer
+import typer.main
+from typer import _click
 
 from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy_cli import wiring
@@ -132,6 +135,42 @@ def confused_with(entry: Entry, glossary: list[Entry]) -> list[Entry]:
     return [e for e in named if e is not None]
 
 
+def is_terminal() -> bool:
+    return sys.stdout.isatty()
+
+
+def command_at(words: list[str]) -> tuple[_click.Command, _click.Context] | None:
+    """The command a path of words names, with its context, as `-h` finds it (the lazy root loads only the nouns walked); None when a word
+    is none of its group's, or the path goes on past a command."""
+    from debussy_cli.app import app
+
+    command = typer.main.get_command(app)
+    ctx = _click.Context(command, info_name="debussy", **command.context_settings)
+    for word in words:
+        get = getattr(command, "get_command", None)  # only a group has one
+        if get is None or (sub := get(ctx, word)) is None:
+            return None
+        command = sub
+        ctx = _click.Context(command, info_name=word, parent=ctx, **command.context_settings)
+    return command, ctx
+
+
+def plain_help(command: _click.Command, ctx: _click.Context) -> str:
+    """What `-h` says, in the click formatter, with no frame: the same usage, description, options and commands as text."""
+    formatter = ctx.make_formatter()
+    _click.Command.format_help(command, ctx, formatter)
+    return formatter.getvalue().rstrip()
+
+
+def command_json(command: _click.Command, ctx: _click.Context) -> dict[str, Any]:
+    options = [
+        {"names": [*p.opts, *p.secondary_opts], "help": getattr(p, "help", None) or ""}
+        for p in command.params
+        if p.param_type_name == "option"
+    ]
+    return {"kind": "command", "command": ctx.command_path, "options": options, "help": plain_help(command, ctx)}
+
+
 def fill(run: str, card: str, board: str) -> str:
     """A template on a card and a board (`str.replace`, so that no brace of a command is read)."""
     return run.replace("{card}", card).replace("{board}", board)
@@ -181,7 +220,7 @@ def index_text(you: You | None, all_topics: dict[str, Topic]) -> str:
     return "\n".join(out)
 
 
-def word_text(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic]) -> str:
+def word_text(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic], root: list[str]) -> str:
     out = [f"{e.word.upper()}  (glossary)", _wrap(plain(e.definition))]
     if e.avoid:
         out.append(_wrap("Avoid: " + ", ".join(e.avoid)))
@@ -190,25 +229,30 @@ def word_text(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic]) -> 
         out += [_wrap(f"{c.word}: {first_sentence(c.definition)}") for c in confused]
     if cited := [t.name for t in all_topics.values() if e.word.lower() in t.words]:
         out += ["", "TOPICS  " + " · ".join(cited)]
+    if also := also_lines(e.word.lower(), None, root, word=False):
+        out += ["", *also]
     return "\n".join(out)
 
 
-def also_lines(name: str, glossary: list[Entry] | None) -> list[str]:
-    """The other forms of a name a page does not show: its word, with its definition (read in one go), after the form that won."""
-    word = next((e for e in glossary or [] if e.word.lower() == name), None)
-    if word is None:
-        return []
-    return [textwrap.fill(f"also: word {word.word} — {plain(word.definition)}", WIDTH, subsequent_indent="      ")]
+def also_lines(name: str, glossary: list[Entry] | None, root: list[str], *, word: bool = True) -> list[str]:
+    """The other forms of a name that a page does not show, after the form that won: its word, with its definition (read in one go),
+    then its command at the root, read with `-h`."""
+    lines: list[str] = []
+    if word and (entry := next((e for e in glossary or [] if e.word.lower() == name), None)):
+        lines.append(textwrap.fill(f"also: word {entry.word} — {plain(entry.definition)}", WIDTH, subsequent_indent="      "))
+    if name in root:
+        lines.append(f"also: command debussy {name} -h")
+    return lines
 
 
-def topic_text(t: Topic, you: You | None, glossary: list[Entry] | None = None) -> str:
+def topic_text(t: Topic, you: You | None, glossary: list[Entry] | None, root: list[str]) -> str:
     card, board = _ids(you)
     out = [f"{t.name.upper()}  {t.title}", _wrap(t.summary)]
     for g in t.gestures:
         out += ["", _wrap(f"{g.name}: {g.does}"), f"  {fill(g.run, card, board)}"]
     if t.words:
         out += ["", _wrap("WORDS  " + " · ".join(t.words))]
-    if also := also_lines(t.name, glossary):
+    if also := also_lines(t.name, glossary, root):
         out += ["", *also]
     return "\n".join(out)
 
@@ -225,7 +269,7 @@ def refusal(asked: str, all_topics: dict[str, Topic], root: list[str], glossary:
     return invalid("NO_HELP", "\n".join(lines))
 
 
-def topic_json(you: You | None, t: Topic, glossary: list[Entry] | None) -> dict[str, Any]:
+def topic_json(you: You | None, t: Topic, glossary: list[Entry] | None, root: list[str]) -> dict[str, Any]:
     card, board = _ids(you)
     return {
         "kind": "topic",
@@ -238,7 +282,7 @@ def topic_json(you: You | None, t: Topic, glossary: list[Entry] | None) -> dict[
         ],
         "words": list(t.words),
         "see_also": list(t.see),
-        "also": also_lines(t.name, glossary),
+        "also": also_lines(t.name, glossary, root),
     }
 
 
@@ -265,10 +309,11 @@ def help_command(
     ] = None,
     json_: Annotated[bool, typer.Option("--json", help="The page as JSON.")] = False,
 ) -> None:
-    """What to run, by intent: the index, a topic's page (`debussy help card`: each gesture in a sentence and a command to copy, on the card and the board of your session), or a word of the glossary, as written, with what it is not to be confused with. Exit 2 when the words are none of these, with the closest; 1 when the glossary is missing."""
+    """What to run, by intent: the index, a topic's page (`debussy help card`: each gesture in a sentence and a command to copy, on the card and the board of your session), a word of the glossary as written with what it is not to be confused with, or a command's page as `-h` gives it. Exit 2 when the words are none of these, with the closest; 1 when the glossary is missing."""
     from debussy_cli.app import TABLE
 
     all_topics = topics()
+    root = [*TABLE, "whoami", "help"]
     you = who()
     if not words:
         typer.echo(json.dumps(index_json(you, all_topics), indent=2) if json_ else index_text(you, all_topics))
@@ -280,12 +325,21 @@ def help_command(
         glossary = None
     if len(words) == 1 and asked in all_topics:
         t = all_topics[asked]
-        typer.echo(json.dumps(topic_json(you, t, glossary), indent=2) if json_ else topic_text(t, you, glossary))
+        typer.echo(json.dumps(topic_json(you, t, glossary, root), indent=2) if json_ else topic_text(t, you, glossary, root))
         return
-    if glossary is None:
-        glossary_path()  # says GLOSSARY, exit 1
-    assert glossary is not None
-    if word := next((e for e in glossary if e.word.lower() == asked), None):
-        typer.echo(json.dumps(word_json(word, glossary, all_topics), indent=2) if json_ else word_text(word, glossary, all_topics))
+    if glossary is not None and (word := next((e for e in glossary if e.word.lower() == asked), None)):
+        typer.echo(json.dumps(word_json(word, glossary, all_topics), indent=2) if json_ else word_text(word, glossary, all_topics, root))
         return
-    raise refusal(asked, all_topics, [*TABLE, "whoami", "help"], glossary)
+    if glossary is None and len(words) == 1:
+        glossary_path()  # a word may be asked and the glossary is not here: GLOSSARY, exit 1
+    if found := command_at(asked.split()):
+        command, ctx = found
+        if json_:
+            typer.echo(json.dumps(command_json(command, ctx), indent=2))
+        elif is_terminal():
+            command.format_help(ctx, ctx.make_formatter())  # rich draws it, to the terminal, as -h does
+            typer.echo()
+        else:
+            typer.echo(plain_help(command, ctx))
+        return
+    raise refusal(asked, all_topics, root, glossary or [])

@@ -81,7 +81,7 @@ TABLE: dict[str, Entry] = {
     "help": _verb(
         "help",
         "help_command",
-        "What to run, by intent: the index, or the page of a topic (`debussy help card`): each gesture in a sentence and a command to copy, on the card and the board of your session when you are in one. Exit 2 when the words are no topic, with the closest.",
+        "What to run, by intent: the index, a topic's page (`debussy help card`: each gesture in a sentence and a command to copy, on the card and the board of your session), a word of the glossary as written with what it is not to be confused with, or a command's page as `-h` gives it. Exit 2 when the words are none of these, with the closest; 1 when the glossary is missing.",
     ),
     "test": _verb(
         "checkout",
