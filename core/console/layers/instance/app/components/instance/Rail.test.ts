@@ -11,7 +11,7 @@ const about: About = {
 
 test("the repository, the engine and the state, the long paths short and whole on hover", async () => {
   const update = { by: "tag", channel: "stable", running: "0.1.0", latest: "0.1.0", behind: [], up_to_date: true, source: "origin/v5", checked_at: "2026-11-08T11:59:30Z" };
-  const { find } = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, now: Date.parse("2026-11-08T12:00:00Z") });
+  const { find } = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, clock: () => Date.parse("2026-11-08T12:00:00Z") });
   assert.match(find("[data-test=rail-repo]")!.textContent!, /Iddemo[\s\S]*…\/src\/demo/);
   assert.equal(find("[data-test=rail-repo] [title]")!.getAttribute("title"), "/home/me/src/demo");
   assert.match(find("[data-test=rail-engine]")!.textContent!, /Debussy0\.1\.0\+4853a38[\s\S]*Tournecheckout[\s\S]*Suitorigin\/v5[\s\S]*Vérifiéà l'instant/);
@@ -19,7 +19,7 @@ test("the repository, the engine and the state, the long paths short and whole o
 });
 
 test("bare, installed, not checked: only what is known", async () => {
-  const { find } = await mount(Rail, { about: { ...about, instance: null, checkout: null, commit: null, runtime: null }, upkeep: null, update: null, now: 0 });
+  const { find } = await mount(Rail, { about: { ...about, instance: null, checkout: null, commit: null, runtime: null }, upkeep: null, update: null, clock: () => 0 });
   assert.equal(find("[data-test=rail-repo]"), null);
   assert.doesNotMatch(find("[data-test=rail-engine]")!.textContent!, /Checkout|Suit/);
   assert.match(find("[data-test=rail-state]")!.textContent!, /Pausenon/);
@@ -30,7 +30,7 @@ const repo = (o: Partial<InstanceRepository> = {}): InstanceRepository => ({
   state: "tracked", folder: "/home/me/src/demo", commit: "7afe0e8", branch: "main", upstream: "origin/main", behind: 0, ahead: 0, modified: 0, incoming: [], command: "", gap: "",
   fetched_at: "2026-11-09T11:56:00Z", checked_at: "2026-11-09T11:56:00Z", failed: false, read_at: "", ...o,
 });
-const rail = (r: InstanceRepository | null) => mount(Rail, { about, upkeep: null, update: null, repository: r, now: NOW });
+const rail = (r: InstanceRepository | null) => mount(Rail, { about, upkeep: null, update: null, repository: r, clock: () => NOW });
 const squash = (el: Element | null) => el!.textContent!.replace(/\s+/g, "");
 
 test("343:C2 an up-to-date repository says À jour and its commit", async () => {

@@ -4,12 +4,12 @@
 // went and why when it failed; it is then closed.
 import type { Phase, Transition } from "../../utils/instance";
 
-const props = defineProps<{ transition: Transition; phase: Phase | null; now: number }>();
+const props = defineProps<{ transition: Transition; phase: Phase | null; clock: () => number }>();
 defineEmits<{ dismiss: [] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { ago } = useFormat();
-const outcome = computed(() => (props.transition.phase === "back" ? instanceLastRestart(props.phase, (iso) => ago(iso, props.now), tongue.value) : null));
+const outcome = computed<ReturnType<typeof instanceLastRestart> | null>((before) => keepSame(before, props.transition.phase === "back" ? instanceLastRestart(props.phase, (iso) => ago(iso, props.clock()), tongue.value) : null));   // from the page's clock, drawn again when it changes
 const steps = computed(() => instanceTransitionSteps(props.transition, props.phase, tongue.value));
 </script>
 

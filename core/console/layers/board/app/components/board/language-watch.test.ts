@@ -22,7 +22,7 @@ const flat = (el: Element): string => { const out: string[] = []; const walk = (
 const text = (find: (s: string) => Element | null, s: string) => flat(find(s)!);
 
 test("the Veille says in English its task steward, its watched states and its guard, the cards agreeing at 0, 1 and 2", async () => {
-  const props = (n: number, more = {}) => ({ board: board(), stewards: [entry("watch", { in_charge: n, status: "running" }), entry("stage:b")], states: [{ id: "a", label: "A" }, { id: "b", label: "B" }], routines: [], now: NOW, watch: null, recruits: [], atWork: null, busy: false, failure: "", ...more });
+  const props = (n: number, more = {}) => ({ board: board(), stewards: [entry("watch", { in_charge: n, status: "running" }), entry("stage:b")], states: [{ id: "a", label: "A" }, { id: "b", label: "B" }], routines: [], watch: null, recruits: [], atWork: null, busy: false, failure: "", ...more });
   await inLanguage("en", async () => {
     const said = async (n: number) => text((await mount(Stewards, props(n))).find, "[data-test=board-stewards-task]");
     assert.deepEqual([await said(0), await said(1), await said(2)], ["Task Steward 0 cards in charge · threshold 15 min", "Task Steward 1 card in charge · threshold 15 min", "Task Steward 2 cards in charge · threshold 15 min"]);
@@ -43,7 +43,7 @@ test("the Veille says in English its task steward, its watched states and its gu
 test("a steward's panel is in English: its title, its status, its rule and its queue, the brick's brief as it is", async () => {
   const card = (n: number, told: boolean) => ({ card: n, title: `Carte ${n}`, since: "2026-11-19T09:36:00Z", at: "2026-11-19T10:04:00Z", told, kept_by: "" });
   const task = entry("watch", { status: "running", cards: [card(57, false)] as never, next_card: 57, next_at: "2026-11-19T10:04:00Z" });
-  const base = { open: true, view: "activity", message: "", reason: "", relievedKeeper: "", board: { id: "flux", name: "Flux" }, entry: task, routine: undefined, states: [], keeper: "", target: undefined, session: null, run: null, chat: null, draft: false, now: NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null };
+  const base = { open: true, view: "activity", message: "", reason: "", relievedKeeper: "", board: { id: "flux", name: "Flux" }, entry: task, routine: undefined, states: [], keeper: "", target: undefined, session: null, run: null, chat: null, draft: false, clock: () => NOW, busy: false, failure: "", saying: false, sayFailure: "", asking: "", relief: null };
   await inLanguage("en", async () => {
     const panel = await mount(StewardsPanel, base);
     assert.equal(panel.find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");

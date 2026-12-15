@@ -20,7 +20,7 @@ const task = (more: Partial<BoardStewardState> = {}) => ({
 const stage = (more: Partial<BoardStewardState> = {}) => task({ id: "stage:landing", kind: "stage", state: "landing", stalled: 0, pool: 0, post: { function: "lander", ...holder("lander") }, agents: [], keepers: [], status: "unborn", in_charge: 0, cost_usd: 0, cards: [], next_card: 0, next_at: "", handled: [], reliefs: [], reliefs_out: 0, ...more });
 const base = {
   open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), states: [{ id: "staging", label: "Staging" }, { id: "landing", label: "Atterrissage" }], keeper: "",
-  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, now: NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
+  target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, clock: () => NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
 // The conversation of the keeper's session stays mounted behind the activity (hidden): its session is read on the fake gateway.
 async function mount(...args: Parameters<typeof mountPanel>) {

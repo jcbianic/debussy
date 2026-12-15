@@ -10,7 +10,7 @@ import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } f
 const props = defineProps<{
   board: { id: string; name: string }; entry: BoardStewardState | undefined; face?: { id: string; name: string; has_face: boolean }; states: { id: string; label: string }[];
   keeper: string; target: BoardKeeper | undefined; session: { id: string; name: string } | null; live: { session: string; signature: string } | null;
-  now: number; busy: boolean; failure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
+  clock: () => number; busy: boolean; failure: string; asking: "" | "relieve" | "suspend" | "resume"; relief: BoardRelief | null;
 }>();
 const open = defineModel<boolean>("open", { required: true });
 const view = defineModel<BoardStewardsView>("view", { required: true });
@@ -33,8 +33,8 @@ const context = computed(() => {
   if (!m.value) return "";
   return m.value.kind === "task" ? t("board.panel.taskContext", { board: props.board.name }) : t("board.panel.stageContext", { state: stateLabel.value });
 });
-const queue = computed(() => (m.value ? boardQueue(m.value, props.keeper, props.now, label, tongue.value) : { current: [], upcoming: [], handled: [] }));
-const card = computed(() => (m.value && props.target ? boardQueue(m.value, props.target.name, props.now, label, tongue.value).current[0] : undefined));
+const queue = computed(() => (m.value ? boardQueue(m.value, props.keeper, props.clock(), label, tongue.value) : { current: [], upcoming: [], handled: [] }));
+const card = computed(() => (m.value && props.target ? boardQueue(m.value, props.target.name, props.clock(), label, tongue.value).current[0] : undefined));
 const who = computed(() => {
   const e = m.value;
   if (!e) return { name: "", sub: "" };
@@ -53,7 +53,7 @@ const views = computed(() => [
 <template>
   <USlideover v-model:open="open" :title="title" :description="context" :ui="{ content: 'stewards-panel', body: view === 'talk' && m ? 'stewards-panel__body stewards-panel__body--talk' : 'stewards-panel__body' }">
     <template v-if="m" #actions>
-      <BoardStewardMenu :entry="m" :keeper="target" :refusal="boardReliefRefusal(m, target, now, tongue)" @relieve="$emit('confirming', 'relieve')" @suspend="$emit('confirming', 'suspend')" @resume="$emit('confirming', 'resume')" @ask="$emit('ask')" />
+      <BoardStewardMenu :entry="m" :keeper="target" :refusal="boardReliefRefusal(m, target, clock(), tongue)" @relieve="$emit('confirming', 'relieve')" @suspend="$emit('confirming', 'suspend')" @resume="$emit('confirming', 'resume')" @ask="$emit('ask')" />
     </template>
     <template v-if="m" #body>
       <header class="steward-head">
@@ -64,7 +64,7 @@ const views = computed(() => [
         </div>
         <p class="steward-state">
           <BasePill :data-status="m.status" data-test="stewards-status"><span class="steward-dot" :data-status="m.status" />{{ boardStewardStatus(m.status, tongue) }}</BasePill>
-          <span data-test="steward-since">{{ boardSinceText(m, now, tongue) }}</span>
+          <span data-test="steward-since">{{ boardSinceText(m, clock(), tongue) }}</span>
         </p>
         <BaseSegmented :model-value="view" :options="views" :label="t('board.panel.viewLabel')" data-test="steward-view" @update:model-value="pick" />
       </header>
@@ -73,20 +73,20 @@ const views = computed(() => [
       <template v-if="view !== 'talk'">
         <section class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.now') }}<template v-if="m.kind === 'task' && target"> · {{ target.name }}</template></span></p>
-          <SessionNowRegion v-slot="{ run }" :session="live?.session ?? ''" :signature="live?.signature ?? ''" :now="now">
-            <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="run" :board="board.id" :now="now" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
+          <SessionNowRegion v-slot="{ run }" :session="live?.session ?? ''" :signature="live?.signature ?? ''" :now="clock()">
+            <BoardStewardNow :entry="m" :keeper="target" :card="card" :run="run" :board="board.id" :now="clock()" :relief="relief" @resume="$emit('confirming', 'resume')" @relieve="$emit('confirming', 'relieve')" />
           </SessionNowRegion>
         </section>
         <section v-if="m.kind === 'stage'" class="steward-sec" data-test="steward-reliefs">
           <p class="steward-section"><span class="steward-label">{{ t('board.reliefs.title') }}</span><small class="num">{{ m.reliefs.length }}</small></p>
-          <BoardStewardReliefs :reliefs="m.reliefs" :reliefs-out="m.reliefs_out" :agents="m.agents" :states="states" :now="now" />
+          <BoardStewardReliefs :reliefs="m.reliefs" :reliefs-out="m.reliefs_out" :agents="m.agents" :states="states" :now="clock()" />
         </section>
         <section v-if="m.kind === 'task' && m.keepers.length" class="steward-sec">
           <p class="steward-section"><span class="steward-label">{{ t('board.panel.keepersLabel') }}</span><small>{{ t('board.panel.keepersHint') }}</small></p>
-          <BoardStewardKeepers :entry="m" :chosen="keeper" :target="target?.name ?? ''" :now="now" @choose="$emit('choose', $event)" />
+          <BoardStewardKeepers :entry="m" :chosen="keeper" :target="target?.name ?? ''" :now="clock()" @choose="$emit('choose', $event)" />
         </section>
         <BoardStewardLine :board="board.id" :queue="queue" :keeper="keeper" :held="m.status === 'off'" :kind="m.kind" @unfilter="$emit('choose', keeper)" />
-        <BoardStewardRule :entry="m" :state-label="stateLabel" :now="now" @ask="$emit('ask')" />
+        <BoardStewardRule :entry="m" :state-label="stateLabel" :now="clock()" @ask="$emit('ask')" />
       </template>
     </template>
     <template v-if="m && view !== 'talk'" #footer>
@@ -96,6 +96,6 @@ const views = computed(() => [
       <p v-if="failure && !asking" class="stewards-panel__note" role="alert">{{ failure }}</p>
     </template>
   </USlideover>
-  <BoardStewardConfirm v-if="m" v-model:reason="reason" v-model:keeper="relievedKeeper" :kind="asking" :entry="m" :state-label="stateLabel" :now="now" :busy="busy" :failure="failure"
+  <BoardStewardConfirm v-if="m" v-model:reason="reason" v-model:keeper="relievedKeeper" :kind="asking" :entry="m" :state-label="stateLabel" :clock="clock" :busy="busy" :failure="failure"
                        @close="$emit('dismiss')" @confirm="asking === 'relieve' ? $emit('relieve') : $emit('switch', m.id, asking === 'resume')" />
 </template>

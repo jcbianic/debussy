@@ -54,7 +54,7 @@ test("a routine says in English when it runs, what holds it and when it last ope
   const waiting = { routine: declared, on: true, card: 12, last_at: "2026-11-10T10:00:00Z", next_at: "2026-11-10T10:30:00Z", held: "waiting", why: "" };
   const off = { routine: { ...declared, id: "vite", label: "Vite" }, on: false, card: 0, last_at: "", next_at: "", held: "quota", why: "le quota dépasse « ok »" };
   await inLanguage("en", async () => {
-    const { find } = await mount(Routines, { board: "flux", routines: [waiting, off], now, busy: false, failure: "" });
+    const { find } = await mount(Routines, { board: "flux", routines: [waiting, off], clock: () => now, busy: false, failure: "" });
     const r = "[data-test=board-routine-hygiene]";
     assert.equal(text(find, `${r} [data-test=board-routine-every]`), "every 2 h · Asks: 2 free places");
     assert.equal(find(`${r} [data-test=board-routine-held]`), null);
@@ -88,7 +88,7 @@ test("the rail says its definition and its delay in English", async () => {
 test("what waits on a board is grouped in English, the rank and the date as the page says them", async () => {
   await inLanguage("en", async () => {
     const fold = boardWaitingFold({ paused: false, cards: [{ card: 7, title: "Une carte", reason: "capacity", rank: 2, since: "2026-11-10T10:00:00Z", late: false }] } as never, false, tongueOf("en"));
-    const { find } = await mount(Line, { board: "flux", fold, now: Date.parse("2026-11-10T13:05:00Z") });
+    const { find } = await mount(Line, { board: "flux", fold, clock: () => Date.parse("2026-11-10T13:05:00Z") });
     assert.match(text(find, "[data-test=board-line]"), /Held by the machine · 1\s*Board full\s*no\. 2\s*Une carte\s*for 3 h 05/);
   });
 });

@@ -42,7 +42,7 @@ afterEach(() => { session = IDLE; delete (globalThis as Record<string, unknown>)
 // The fixture card carries an open questionnaire in its groups: these tests have none unless they say so.
 const detail = (more: Parameters<typeof card>[0] = {}) => card({ groups: [], ...more });
 const handler = { id: "id-1", name: "card-42", status: "idle", runs: 0, pending: 0 } as never;
-const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), now: NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
+const props = (more = {}) => ({ detail: detail({ waiting: [WAITING], handler }), clock: () => NOW, telling: false, told: "", replying: false, replyFailure: "", message: "", files: [], ...more });
 const send = (find: (s: string) => Element | null) => find("[data-test=card-tell]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, cancelable: true }));
 
 test("without a conversation, the asks and the field are there (no handler)", async () => {
@@ -168,7 +168,7 @@ test("the thread follows its tail: a new ask, or one answered, asks it to stay a
   const { set } = await mount(TalkAsks, props());
   await settle();
   const before = follows;
-  await set({ now: NOW + 60_000 });
+  await set({ clock: () => NOW + 60_000 });
   await settle();
   assert.equal(follows, before, "the clock moving is not a new ask");
   await set({ detail: detail({ waiting: [WAITING, { ...WAITING, id: 20 }], handler }) });
@@ -216,7 +216,7 @@ test("a new detail whose handler has a message more pending reads the thread aga
   const { set } = await mount(TalkAsks, props());
   const reads = () => gateway.to("GET /api/sessions/id-1").length;
   const first = reads();
-  await set({ detail: detail({ waiting: [WAITING], handler }), now: NOW + 1000 });
+  await set({ detail: detail({ waiting: [WAITING], handler }), clock: () => NOW + 1000 });
   await settle();
   assert.equal(reads(), first, "the same marks, no read");
   await set({ detail: detail({ waiting: [WAITING], handler: { ...(handler as object), pending: 1 } as never }) });

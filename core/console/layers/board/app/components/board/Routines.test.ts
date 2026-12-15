@@ -7,7 +7,7 @@ const NOW = Date.parse("2026-11-10T10:18:00Z");
 const declared = { id: "hygiene", label: "Hygiène d'architecture", every: 30, title: "T", type: "", brief: "", quota: "ok", places: 1, empty: false };
 const waiting = { routine: declared, on: true, card: 12, last_at: "2026-11-10T10:00:00Z", next_at: "2026-11-10T10:30:00Z", held: "waiting", why: "prochaine à 2026-11-10T10:30:00Z" };
 const never = { routine: { ...declared, id: "vite", label: "Vite", quota: "", places: 0 }, on: false, card: 0, last_at: "", next_at: "", held: "off", why: "coupée sur cette machine" };
-const props = (more = {}) => ({ board: "flux", routines: [waiting, never], now: NOW, busy: false, failure: "", ...more });
+const props = (more = {}) => ({ board: "flux", routines: [waiting, never], clock: () => NOW, busy: false, failure: "", ...more });
 const text = (find: (s: string) => Element | null, s: string) => find(s)!.textContent!.replace(/\s+/g, " ").trim();
 
 test("470:C3 a routine's head opens it; its line, its interval, its last card, Lancer and Couper as before", async () => {

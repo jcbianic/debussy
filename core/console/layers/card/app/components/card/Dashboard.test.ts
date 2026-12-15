@@ -27,7 +27,7 @@ afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
-const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, reading: { texts: {} }, lines: [], ...more });
+const props = (more = {}) => ({ detail: answered(), tab: "demo", clock: () => NOW, reading: { texts: {} }, lines: [], ...more });
 
 test("a card's page draws its course, its tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
   const { find } = await mount(Dashboard, props());

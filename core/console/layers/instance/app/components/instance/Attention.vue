@@ -3,10 +3,12 @@
 // restart everything (restart, update) are confirmed by a second click. Nothing to do: it says so. Their sentences are the console's (utils/attention.ts), worded from the kind.
 import type { Attention, AttentionAct } from "../../utils/instance";
 
-defineProps<{ items: readonly Attention[]; busy: AttentionAct | ""; now: number }>();
+const props = defineProps<{ items: readonly Attention[]; busy: AttentionAct | ""; clock: () => number }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { zone } = useFormat();
+/** Each item's words, from the page's clock: a tick redraws only an item whose words it changed. */
+const words = computed<ReturnType<typeof attentionWords>[]>((before) => keepSame(before, props.items.map((a) => attentionWords(a, tongue.value, zone.value, props.clock()))));
 const emit = defineEmits<{ act: [act: AttentionAct]; copy: [text: string] }>();
 const confirming = ref<string | null>(null);
 function press(a: Attention) {
@@ -25,8 +27,8 @@ function press(a: Attention) {
     </header>
     <p v-if="!items.length" class="instance-attention__none" data-test="attention-none">{{ t("instance.attention.none") }}</p>
     <ul v-else>
-      <li v-for="a in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
-        <div class="instance-attention__text"><b>{{ attentionWords(a, tongue, zone, now).title }}</b><span v-if="attentionWords(a, tongue, zone, now).detail">{{ attentionWords(a, tongue, zone, now).detail }}</span></div>
+      <li v-for="(a, i) in items" :key="a.kind" class="instance-attention__row" :data-tone="a.tone" :data-test="`attention-${a.kind}`">
+        <div class="instance-attention__text"><b>{{ words[i]!.title }}</b><span v-if="words[i]!.detail">{{ words[i]!.detail }}</span></div>
         <ul v-if="attentionAgents(a).length" class="instance-attention__agents">
           <li v-for="x in attentionAgents(a)" :key="x.id"><NuxtLink :to="`/agents/${encodeURIComponent(x.id)}`" data-test="attention-agent">{{ x.name }}</NuxtLink><BaseRole :title="x.title" :description="x.description" /></li>
         </ul>

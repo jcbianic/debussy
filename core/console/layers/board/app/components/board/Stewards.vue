@@ -12,7 +12,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 const props = defineProps<{
-  board: BoardView; stewards: BoardStewardState[]; states: { id: string; label: string }[]; now: number;
+  board: BoardView; stewards: BoardStewardState[]; states: { id: string; label: string }[];
   watch: BoardWatch | null; recruits: readonly BoardRecruit[]; atWork: readonly string[] | null;
 }>();
 defineEmits<{ open: [key: string, by?: string]; ghost: [] }>();

@@ -5,7 +5,7 @@
 // that failed fades the pill (`data-stale`) and says why in the popover, nothing red: the figures are those of the last that worked.
 import type { InstanceRepository } from "../../utils/instance";
 
-const props = defineProps<{ repository: InstanceRepository | null; now: number; checking: boolean; failure: string }>();
+const props = defineProps<{ repository: InstanceRepository | null; clock: () => number; checking: boolean; failure: string }>();
 const emit = defineEmits<{ check: []; copy: [command: string] }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -34,13 +34,13 @@ const name = computed(() => props.repository!.folder.split("/").filter(Boolean).
         <template v-if="repository.incoming.length">
           <p class="instance-pop__hint">{{ t("instance.repository.incoming") }}</p>
           <ul class="instance-incoming" data-test="repository-incoming">
-            <li v-for="c in repository.incoming" :key="c.commit"><code class="mono">{{ c.commit }}</code><span class="instance-incoming__subject" :title="c.subject">{{ c.subject }}</span><span class="instance-pop__hint">{{ ago(c.when, now) }}</span></li>
+            <li v-for="c in repository.incoming" :key="c.commit"><code class="mono">{{ c.commit }}</code><span class="instance-incoming__subject" :title="c.subject">{{ c.subject }}</span><span class="instance-pop__hint">{{ ago(c.when, clock()) }}</span></li>
           </ul>
         </template>
         <p v-if="repository.ahead" class="instance-pop__text" data-test="repository-here">{{ t("instance.repository.aheadHere", { n: repository.ahead }) }}</p>
         <p v-if="repository.modified" class="instance-pop__text" data-test="repository-modified">{{ t("instance.repository.modified", { n: repository.modified }) }}</p>
-        <p class="instance-pop__hint" data-test="repository-checked">{{ repository.fetched_at ? t("instance.repository.checked", { ago: ago(repository.fetched_at, now) }) : t("instance.repository.never") }}</p>
-        <BaseNotice v-if="repository.failed" tone="info" icon="i-lucide-cloud-off" data-test="repository-failed">{{ t("instance.repository.failed", { ago: ago(repository.checked_at, now) }) }}</BaseNotice>
+        <p class="instance-pop__hint" data-test="repository-checked">{{ repository.fetched_at ? t("instance.repository.checked", { ago: ago(repository.fetched_at, clock()) }) : t("instance.repository.never") }}</p>
+        <BaseNotice v-if="repository.failed" tone="info" icon="i-lucide-cloud-off" data-test="repository-failed">{{ t("instance.repository.failed", { ago: ago(repository.checked_at, clock()) }) }}</BaseNotice>
         <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
         <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="checking" :label="checking ? t('instance.repository.checking') : t('instance.repository.check')" data-test="repository-check" @click="emit('check')" />
         <div v-if="repository.command" class="instance-attention__login">

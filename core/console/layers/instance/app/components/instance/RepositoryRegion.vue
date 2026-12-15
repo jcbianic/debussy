@@ -3,6 +3,7 @@
 // Instance page's rail reads the same key), checks it on demand and copies the command the gateway gives, as it came. It takes nothing, binds no key.
 const { repository, check, checking, failure } = useInstanceRepository();
 const now = useNow();
+const clock = () => now.value;   // the pill words its times in its popover: the header is not drawn again every second
 const { t } = useI18n();
 const toast = useToast();
 async function copy(command: string) {
@@ -12,5 +13,5 @@ async function copy(command: string) {
 </script>
 
 <template>
-  <InstanceRepositoryPill :repository="repository" :now="now" :checking="checking" :failure="failure" @check="check" @copy="copy" />
+  <InstanceRepositoryPill :repository="repository" :clock="clock" :checking="checking" :failure="failure" @check="check" @copy="copy" />
 </template>

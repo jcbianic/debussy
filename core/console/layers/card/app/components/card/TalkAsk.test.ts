@@ -14,7 +14,7 @@ const done = cardTalkAsks({
     journalLine(17, { at: "2026-11-09T10:09:00Z", actor: "director", actor_name: "Directeur", kind: "answer", label: "Réponse du Directeur", text: "Une seule.", to: 14 }),
   ],
 }, null)[0]!;
-const props = (more = {}) => ({ ask: pending!, target: false, now: NOW, ...more });
+const props = (more = {}) => ({ ask: pending!, target: false, clock: () => NOW, ...more });
 
 test("an ask that waits is a bubble of its author with the human accent: what it says, and since when it waits", async () => {
   const { find } = await mount(TalkAsk, props());

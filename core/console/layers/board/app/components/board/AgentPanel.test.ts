@@ -9,7 +9,7 @@ startEach(import.meta.url);
 
 const recruit = { agent: "ravel", agent_name: "Ravel", posts: ["Board Steward"], working: true, has_face: false, cards: 0, reliefs: 0 } as BoardRecruit;
 const work: BoardAgentWork = { board: "flux", agent: "ravel", cards: [], sessions: [], elsewhere: 0 };
-const talk = { title: "Conversation · Ravel", conversations: [], session: null, selected: "", fresh: false, now: 0, persona: null, agentTo: "/agents/ravel" };
+const talk = { title: "Conversation · Ravel", conversations: [], session: null, selected: "", fresh: false, clock: () => 0, persona: null, agentTo: "/agents/ravel" };
 const mount = async (...args: Parameters<typeof mountPanel>) => { const m = await mountPanel(...args); await settle(); return m; };
 const base = { open: true, tab: "work", recruit, presence: "working", work, board: "flux", cardTo: () => "", sessionTo: () => "", ...talk };
 

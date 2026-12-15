@@ -14,6 +14,7 @@ const { about, ready: aboutReady } = useInstance();
 const { upkeep, transition, restarting, restartFailure } = upkept;
 await Promise.all([e.ready, upkept.ready, steward.ready, aboutReady]);
 const now = useNow();
+const clock = () => now.value;   // the transition words its times from it, a getter that does not change
 const settings = computed(() => Object.fromEntries((useAppConfig().extensionNav ?? []).filter((n) => n.settings).map((n) => [n.extension, n.settings!])));   // where each extension's settings are, as its layer declares
 onMounted(() => { void e.refresh(); });
 const restart = computed(() => instanceExtensionsRestart(upkeep.value, tongue.value));
@@ -31,7 +32,7 @@ const restart = computed(() => instanceExtensionsRestart(upkeep.value, tongue.va
     <BaseNotice v-if="!about?.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
     <div v-else class="instance-page">
       <i18n-t keypath="instance.extension.intro" tag="p" class="instance-extensions__intro"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t>
-      <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :now="now" @dismiss="upkept.dismiss" />
+      <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :clock="clock" @dismiss="upkept.dismiss" />
       <BaseNotice v-if="restartFailure" tone="bad" icon="i-lucide-circle-alert">{{ restartFailure }}</BaseNotice>
       <div v-if="restart && !transition" class="notice" data-tone="warn" role="status" data-test="extensions-restart-needed">
         <UIcon name="i-lucide-rotate-cw" class="icon-m" />

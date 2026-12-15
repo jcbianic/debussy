@@ -4,7 +4,7 @@
 // it emits `confirm`; the brick's refusal is shown in its own words, and what was typed stays. Presenter: the page holds the reason and the act.
 import type { BoardKeeper, BoardStewardState } from "../../utils/boardStewards";
 
-const props = defineProps<{ kind: "" | "relieve" | "suspend" | "resume"; entry: BoardStewardState; stateLabel: string; now: number; busy: boolean; failure: string }>();
+const props = defineProps<{ kind: "" | "relieve" | "suspend" | "resume"; entry: BoardStewardState; stateLabel: string; clock: () => number; busy: boolean; failure: string }>();
 const reason = defineModel<string>("reason", { required: true });
 const keeperName = defineModel<string>("keeper", { required: true });
 const emit = defineEmits<{ close: []; confirm: [] }>();
@@ -14,7 +14,7 @@ const open = computed({ get: () => !!props.kind, set: (v: boolean) => { if (!v) 
 const keeper = computed<BoardKeeper | undefined>(() => props.entry.keepers.find((k) => k.name === keeperName.value) ?? props.entry.keepers[0]);
 const kept = computed(() => (keeper.value ? boardKeptText(keeper.value, tongue.value) : ""));
 const held = computed(() => boardHeldCards(props.entry));
-const due = computed(() => boardDueSoon(props.entry, props.now));
+const due = computed(() => boardDueSoon(props.entry, props.clock()));
 const former = computed(() => props.entry.agents.find((a) => a.name === keeper.value?.name)?.current?.name ?? "");
 const title = computed(() => {
   if (props.kind === "relieve") return t("board.confirm.relieveTitle", { who: props.entry.kind === "task" ? keeper.value?.name ?? "" : props.entry.post.agent });

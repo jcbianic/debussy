@@ -15,13 +15,13 @@ const FAMILY = {
 } as unknown as Tree;
 
 test("alone in its tree, a session is drawn flat and the view says so", async () => {
-  const { find } = await mount(TreeView, { tree: FLAT, now: Date.parse(T(30)) });
+  const { find } = await mount(TreeView, { tree: FLAT, clock: () => Date.parse(T(30)) });
   assert.ok(find("[data-test=sequence]"));
   assert.ok(find("[data-test=tree-empty]"));
 });
 
 test("a family is drawn, a click on a message opens its link word for word, and Escape closes the sheet", async () => {
-  const { find, findAll } = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)) });
+  const { find, findAll } = await mount(TreeView, { tree: FAMILY, clock: () => Date.parse(T(30)) });
   assert.equal(find("[data-test=tree-empty]"), null);
   assert.equal(findAll("[data-test=column]").length, 3, "the Director's, the lead's and the sub-session's");
   assert.match(find("[data-test=link-panel]")!.textContent!, /partie A/);
@@ -34,14 +34,14 @@ test("a family is drawn, a click on a message opens its link word for word, and 
 });
 
 test("drawn inline, the tree says so: its link stays under the sequence, no sheet over the page", async () => {
-  const { find } = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)), inline: true });
+  const { find } = await mount(TreeView, { tree: FAMILY, clock: () => Date.parse(T(30)), inline: true });
   assert.equal(find("[data-test=tree]")!.getAttribute("data-inline"), "true");
-  const page = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)) });
+  const page = await mount(TreeView, { tree: FAMILY, clock: () => Date.parse(T(30)) });
   assert.equal(page.find("[data-test=tree]")!.getAttribute("data-inline"), null);
 });
 
 test("a click on a sub-session's column asks to inspect it, the Director's column does nothing, and the inspector takes the link's place until Escape", async () => {
-  const { find, findAll, emitted } = await mount(TreeView, { tree: FAMILY, now: Date.parse(T(30)), inspected: "ia" }, { inspector: () => h("aside", { "data-test": "inspect-slot" }, "ia") });
+  const { find, findAll, emitted } = await mount(TreeView, { tree: FAMILY, clock: () => Date.parse(T(30)), inspected: "ia" }, { inspector: () => h("aside", { "data-test": "inspect-slot" }, "ia") });
   const click = (el: Element) => el.dispatchEvent(new Event("click", { bubbles: true }));
   const columns = findAll("[data-test=column]");
   click(columns[0]!);
@@ -61,14 +61,14 @@ const TWO = {
 } as unknown as Tree;
 
 test("the pair chosen is the page's to hold: it is shown when given, 0 when not, and a click or a step tells the page", async () => {
-  const alone = await mount(TreeView, { tree: TWO, now: Date.parse(T(30)) });
+  const alone = await mount(TreeView, { tree: TWO, clock: () => Date.parse(T(30)) });
   assert.match(alone.find("[data-test=link-panel]")!.textContent!, /partie A/, "no pair given: the first, as the session's page always showed");
-  const given = await mount(TreeView, { tree: TWO, now: Date.parse(T(30)), pair: 1 });
+  const given = await mount(TreeView, { tree: TWO, clock: () => Date.parse(T(30)), pair: 1 });
   assert.match(given.find("[data-test=link-panel]")!.textContent!, /partie B/);
   const arrows = given.findAll("[data-test=arrow]");
   arrows[0]!.dispatchEvent(new Event("click", { bubbles: true }));
   await nextTick();
   assert.deepEqual(given.emitted["update:pair"]?.at(-1), [0], "the page is told which pair was clicked");
-  const none = await mount(TreeView, { tree: TWO, now: Date.parse(T(30)), pair: null });
+  const none = await mount(TreeView, { tree: TWO, clock: () => Date.parse(T(30)), pair: null });
   assert.equal(none.find("[data-test=link-panel]"), null, "null: none is chosen");
 });

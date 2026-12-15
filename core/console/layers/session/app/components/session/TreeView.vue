@@ -5,7 +5,7 @@
 import type { Tree } from "../../utils/sessionTree";
 const { zone } = useFormat();
 
-const props = defineProps<{ tree: Tree; now: number; inline?: boolean; inspected?: string | null }>();
+const props = defineProps<{ tree: Tree; clock: () => number; inline?: boolean; inspected?: string | null }>();   // `clock`: the page's getter, read in the computeds (a tick redraws the tree, not the page that holds it)
 const emit = defineEmits<{ enter: [session: string]; leave: [] }>();
 const tongue = useTongue();
 const el = ref<HTMLElement | null>(null);
@@ -20,14 +20,14 @@ watch(el, (e) => {
 onBeforeUnmount(() => sizer?.disconnect());
 
 const pairs = computed(() => buildPairs(props.tree));
-const layout = computed(() => sequence(props.tree, pairs.value, zone.value, props.now, sequenceWidth(width.value) || undefined, tongue.value));
+const layout = computed(() => sequence(props.tree, pairs.value, zone.value, props.clock(), sequenceWidth(width.value) || undefined, tongue.value));
 const shown = computed(() => props.tree.sessions.length > 1);
 const narrow = computed(() => width.value < BESIDE_MIN);
 /** The link chosen, by its index among `pairs` (null: none): the page may hold it (`v-model:pair`), else it is the first one, as ever. */
 const pair = defineModel<number | null>("pair", { default: 0 });
 const item = ref<string | null>(null);
 const sheet = ref(false);
-const panel = computed(() => (pair.value === null ? null : pairView(props.tree, pairs.value, pair.value, zone.value, props.now, tongue.value)));
+const panel = computed(() => (pair.value === null ? null : pairView(props.tree, pairs.value, pair.value, zone.value, props.clock(), tongue.value)));
 const select = (p: number, id: string) => { pair.value = p; item.value = id; sheet.value = true; if (props.inspected) emit("leave"); };
 const close = () => { sheet.value = false; emit("leave"); };
 const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };

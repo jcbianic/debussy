@@ -11,7 +11,7 @@ const repo = (o: Partial<InstanceRepository> = {}): InstanceRepository => ({
 });
 const incoming = [{ commit: "a1b2c3d", subject: "Carte 340 : agent X", when: "2026-11-09T10:00:00Z" }];
 const behind = repo({ gap: "behind", behind: 1, incoming, command: "git -C /home/me/medicis pull --ff-only" });
-const props = (r: InstanceRepository | null, o: Record<string, unknown> = {}) => ({ repository: r, now: NOW, checking: false, failure: "", ...o });
+const props = (r: InstanceRepository | null, o: Record<string, unknown> = {}) => ({ repository: r, clock: () => NOW, checking: false, failure: "", ...o });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 
 test("343:C1 the pill shows ↓1 and its popover lists the commit to pull", async () => {

@@ -8,7 +8,7 @@ const routine = (id: string, held: string, more = {}) => ({
   routine: { id, label: `Routine ${id}`, every: 30, title: "T", type: "", brief: "", quota: "", places: 0, empty: false },
   on: held !== "off", card: 12, last_at: "2026-11-10T10:00:00Z", next_at: "2026-11-10T10:30:00Z", held, why: `why ${held}`, ...more,
 });
-const props = (more = {}) => ({ board: "flux", routines: [routine("a", "waiting"), routine("b", "running")], now: NOW, busy: false, failure: "", ...more });
+const props = (more = {}) => ({ board: "flux", routines: [routine("a", "waiting"), routine("b", "running")], clock: () => NOW, busy: false, failure: "", ...more });
 const fold = "[data-test=board-page-routines]";
 const count = (find: (s: string) => Element | null) => find(`${fold} .fold__head b.num`);
 

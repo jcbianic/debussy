@@ -4,10 +4,13 @@
 // where it stands against it; a gap wears its figure on the fold's head, so that it stays seen with the fold closed.
 import type { About, InstanceRepository, UpdateCheck, Upkeep } from "../../utils/instance";
 
-defineProps<{ about: About; upkeep: Upkeep | null; update: UpdateCheck | null; repository: InstanceRepository | null; now: number }>();
+const props = defineProps<{ about: About; upkeep: Upkeep | null; update: UpdateCheck | null; repository: InstanceRepository | null; clock: () => number }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const { ago } = useFormat();
+// The ages it says, from the page's clock in computeds: a tick redraws the rail only when one changes.
+const checked = computed(() => (props.update ? ago(props.update.checked_at, props.clock()) : ""));
+const fetched = computed(() => (props.repository?.fetched_at ? ago(props.repository.fetched_at, props.clock()) : t("instance.repository.never")));
 </script>
 
 <template>
@@ -25,7 +28,7 @@ const { ago } = useFormat();
         <dd v-else-if="repository.state === 'tracked'" class="mono">{{ repository.upstream }}</dd>
         <template v-if="repository.state === 'tracked'"><dt>{{ t("instance.repository.position") }}</dt><dd :data-tone="repositoryTone(repository) ?? undefined">{{ repositoryPosition(repository, tongue) }}</dd></template>
         <template v-if="repository.modified"><dt>{{ t("instance.repository.modifiedLabel") }}</dt><dd>{{ t("instance.repository.files", { n: repository.modified }) }}</dd></template>
-        <dt>{{ t("instance.repository.checkedLabel") }}</dt><dd>{{ repository.fetched_at ? ago(repository.fetched_at, now) : t("instance.repository.never") }}</dd>
+        <dt>{{ t("instance.repository.checkedLabel") }}</dt><dd>{{ fetched }}</dd>
       </template>
     </dl>
   </BaseFold>
@@ -34,7 +37,7 @@ const { ago } = useFormat();
       <dt>{{ ENGINE_NAME }}</dt><dd class="mono">{{ debussyVersion(about, update) }}</dd>
       <dt>{{ t("instance.rail.runs") }}</dt><dd>{{ instanceEngine(about, tongue) }}</dd>
       <template v-if="about.checkout"><dt>{{ t("instance.rail.checkout") }}</dt><dd><InstancePath :path="about.checkout" /></dd></template>
-      <template v-if="update"><dt>{{ t("instance.rail.follows") }}</dt><dd><InstancePath :path="update.source" /></dd><dt>{{ t("instance.rail.channel") }}</dt><dd>{{ update.channel }}</dd><dt>{{ t("instance.rail.checked") }}</dt><dd>{{ ago(update.checked_at, now) }}</dd></template>
+      <template v-if="update"><dt>{{ t("instance.rail.follows") }}</dt><dd><InstancePath :path="update.source" /></dd><dt>{{ t("instance.rail.channel") }}</dt><dd>{{ update.channel }}</dd><dt>{{ t("instance.rail.checked") }}</dt><dd>{{ checked }}</dd></template>
     </dl>
   </BaseFold>
   <BaseFold name="instance-rail-state" :title="t('instance.rail.state')" icon="i-lucide-database">

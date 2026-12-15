@@ -24,10 +24,10 @@ const session = { id: "s1", name: "alpha", title: "", status: "running", pending
 
 test("the sessions, the rail, the steward's panel and pill say their words in English", async () => {
   await inLanguage("en", async () => {
-    const s = await mount(Sessions, { sessions: [session], busy: false, failure: "", now: NOW, modelValue: "" });
+    const s = await mount(Sessions, { sessions: [session], busy: false, failure: "", clock: () => NOW, modelValue: "" });
     assert.match(text(s.find("[data-test=instance-session-row]")), /alpha · 1 h ago · \+2 waiting/);
-    assert.equal(text((await mount(Sessions, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" })).find("h2")), "The instance's sessions");
-    const rail = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, now: NOW });
+    assert.equal(text((await mount(Sessions, { sessions: [], busy: false, failure: "", clock: () => NOW, modelValue: "" })).find("h2")), "The instance's sessions");
+    const rail = await mount(Rail, { about, upkeep: { paused: true, attention: [] }, update, clock: () => NOW });
     assert.match(text(rail.find("[data-test=rail-engine]")), /Runsinstalled, pinned to v0\.2\.0.*Followspypi.*Channelstable.*Checked5 min ago/);
     assert.match(text(rail.find("[data-test=rail-state]")), /Pauseyes: nothing new starts/);
     const pop = await mount(StewardPanel, { sessions: [], busy: false, failure: "", now: NOW, modelValue: "" });
