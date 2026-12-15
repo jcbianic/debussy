@@ -216,6 +216,7 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
     app.main()
     assert (seen["host"], seen["port"]) == ("127.0.0.1", 4123)
     assert seen["timeout_graceful_shutdown"] == 1, "a console's /changes never ends: the stop does not wait for it"
+    assert seen["access_log"] is False, "a line a request in gateway.log, which nobody reads, grows it without end"
     c = TestClient(seen["app"])  # type: ignore[arg-type]
     assert c.get("/limits").status_code == 401
     key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors.key()
