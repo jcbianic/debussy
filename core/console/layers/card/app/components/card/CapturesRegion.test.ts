@@ -3,7 +3,7 @@ import { computed, defineComponent, h, ref, Suspense } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { KEYBOARD } from "../../../../../app/composables/useKeymap.ts";
+import { provideKeyboard } from "../../../../../app/composables/useKeymap.ts";
 import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import { CAPTURES, detail } from "../../../test/fixtures.ts";
 import Region from "./CapturesRegion.vue";
@@ -68,7 +68,8 @@ test("changing the card puts the mode off", async () => {
 test("the keys of the Zone mode follow the console's keyboard as it changes, the keyboard being the layout's and not the harness's empty one", async () => {
   serve();
   const bound = ref<{ id: string; keys: string[] }[]>([]);
-  const { find, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES }, undefined, [[KEYBOARD, { bound: computed(() => bound.value), catalogue: computed(() => []) }]]);
+  const Layout = defineComponent({ setup() { provideKeyboard({ bound: computed(() => bound.value) as never, catalogue: computed(() => []) }); return () => h(CapturesRegion, { card: "16", shelf: CAPTURES }); } });
+  const { find, unmount } = await mount(Layout);
   await settle();
   assert.equal(find("[data-test=card-zone] kbd"), null);
   bound.value = [{ id: "card.viewer.zone", keys: ["z"] }];   // the layout binds the page's commands once it is mounted: the region's keys are read again, in the scheduler, where no instance is current
