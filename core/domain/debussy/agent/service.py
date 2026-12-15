@@ -870,15 +870,12 @@ class Assignments:
         """Every agent the instance declares, or an assignment plays, by id: the instance's declaration (a file that does not read says why), with how many assignments have it and what they cost.
         Files are read, the lock is not held for it."""
         with self._lock:
-            held = self._store.listed(archived=None)
+            held = self._store.by_role()
         posts = list(self._posts())
         named = self._referents(posts)
-        known = self._organisation({*(x.entry.role for x in held), *named.values()})
-        by: dict[str, list[Listed]] = {}
-        for x in held:
-            by.setdefault(x.entry.role, []).append(x)
+        known = self._organisation({*held, *named.values()})
         return AgentListing(
-            agents=[known.view(id, len(by.get(id, [])), sum(x.cost_usd for x in by.get(id, []))) for id in known.declared],
+            agents=[known.view(id, *held.get(id, (0, 0.0))) for id in known.declared],
             departments=[DepartmentView(department=name, agents=ids) for name, ids in d.departments(known.department, known.names)],
             places=Place.places([p.model_copy(update={"agent": named[p.agent]}) for p in posts], list(self._recruits()), self._labels),
         )
