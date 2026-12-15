@@ -187,7 +187,9 @@ dernières réponses que l'onglet a gardées de ses clés, relues aussitôt derr
 première réponse d'une clé le figerait alors sur le passé : ce que le Directeur a lu (ADR 0102), l'onglet ou la version sur lesquels
 une carte s'ouvre, la page d'une liste que son total ramène dans l'adresse. Un tel lecteur passe `fresh` : il ne se dessine que de ce
 qu'il a lu, comme avant, et tous les lecteurs d'une même clé le disent. Une extension publiée qui ne le passe pas voit sa page revue
-dessinée plus tôt et relue aussitôt ; si elle fige une première réponse, elle passe `fresh`.
+dessinée plus tôt et relue aussitôt ; si elle fige une première réponse, elle passe `fresh`. Après un acte de l'onglet (une écriture
+par `useGateway` qui a réussi), une réponse gardée d'avant lui dit l'état que l'acte a changé : la clé laissée avant le dernier acte est
+relue avant d'être dessinée, si bien qu'une carte qu'on vient d'archiver ne reparaît pas un instant sur son board.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre
