@@ -286,6 +286,14 @@ class Assignments:
         req = req.model_copy(update={"birth": self._referred(req.birth)})
         role, launch = self._born_of(req.name.strip(), req.birth)
         kept = self._keeping(role)
+        # the line to `debussy help` is no brief: a blank text still needs one
+        if (
+            role is not None
+            and req.birth is not None
+            and not req.files
+            and not any(((role.brief or "").strip(), kept.removesuffix(identity.HELP).strip(), req.birth.brief.strip()))
+        ):
+            checked_text(req.text)
         with self._lock, self._store.transaction():
             a = self._resolve(req.name.strip(), req.birth, role, caller, launch, kept)
         told = self._speak(a, req.text.strip(), caller, req.files)
@@ -2140,7 +2148,7 @@ class Assignments:
         else:
             keepers.pop(role.id, None)
         told = identity.owning(role.id, {role.id: role, **keepers}) if keepers else ""
-        return "\n\n".join(x for x in (told, self._edited(role.id) if role.owns else "") if x)
+        return "\n\n".join(x for x in (told, self._edited(role.id) if role.owns else "", identity.HELP) if x)
 
     def _launch(self, role: Agent | None, birth: Birth | None) -> Kit | None:
         """Read before the lock (files): the kit a birth gives its assignment, kept as the fallback of one that keeps no agent

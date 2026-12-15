@@ -2483,7 +2483,7 @@ def test_the_migration_guard_bites():
 # template's, never the core's (card 456). What a refusal says (read
 # by whoever was refused) and a docstring are not told to an agent: they are not read.
 
-COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|plan|card|run|instance|test)\b(?: [a-z][a-z-]*)?")
+COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|plan|card|run|instance|test|help)\b(?: [a-z][a-z-]*)?")
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
 
 IN_RUN = {
@@ -2495,8 +2495,9 @@ IN_RUN = {
     "agent/learning.py": {"debussy agent show"},  # the learning's brief points to the agent it studies
     "agent/model.py": {"debussy session show"},  # the ending of a delegation points to its session
     "agent/identity.py": {
-        "debussy agent documents"
-    },  # the first message points to the documents the team keeps, one line instead of the list (ticket 420)
+        "debussy agent documents",
+        "debussy help",
+    },  # the first message points to the documents the team keeps, one line instead of the list (ticket 420), and to `debussy help` (card 541)
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed: a format, drawn from the code
     "board/prompts.py": {
         "debussy board show",  # where a steward reads its board

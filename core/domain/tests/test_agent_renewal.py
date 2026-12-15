@@ -11,6 +11,7 @@ from debussy.kernel.instance import Relief as ReliefRules
 from debussy.session import Kit, LaunchTerms
 
 OPUS = Kit(agent="lead", model="opus")  # the agent's file, as a kit
+HELP = "Si tu hésites sur la commande à lancer : `debussy help`.\n\n"  # the first line of every brief
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.")
 
 
@@ -41,7 +42,7 @@ def test_past_the_instance_s_threshold_the_same_assignment_starts_a_new_session_
     assert (a.assignment.key, a.assignment.sessions, a.assignment.current.id) == ("assignment:1", 2, second.session)
     assert [s.archived for s in a.sessions] == [False, True]  # the former one archived, the assignment not
     prompt = world.agent.launches[-1][0].prompt
-    assert prompt.startswith("Tu mènes le ticket 7.") and "Étape 1 faite." in prompt and prompt.endswith("Continue.")
+    assert prompt.startswith(HELP + "Tu mènes le ticket 7.") and "Étape 1 faite." in prompt and prompt.endswith("Continue.")
     assert world.assignments.owned_by(["ticket:7"])["ticket:7"].assignments[0].sessions == 2  # still one assignment for its owner
 
 
@@ -51,14 +52,14 @@ def test_a_relief_s_first_message_has_the_brief_as_its_preamble_and_the_successi
     second = tell(world.assignments, "Continue.")
 
     m = world.sessions.get(second.session).messages[0]
-    assert m.preamble == "Tu mènes le ticket 7." and m.text.startswith("Tu prends la suite")
+    assert m.preamble == HELP + "Tu mènes le ticket 7." and m.text.startswith("Tu prends la suite")
 
 
 def test_a_birth_with_no_text_has_the_brief_as_its_preamble_and_an_empty_text(world):
     told = world.assignments.tell(AssignmentTell(birth=LEAD))
 
     m = world.sessions.get(told.session).messages[0]
-    assert (m.preamble, m.text) == ("Tu mènes le ticket 7.", "")
+    assert (m.preamble, m.text) == (HELP + "Tu mènes le ticket 7.", "")
 
 
 def test_below_its_threshold_the_session_is_resumed(world):
@@ -99,7 +100,7 @@ def test_the_pass_gives_a_message_that_waited_on_a_full_session_to_a_new_one_of_
 
 def test_the_terms_of_an_assignment_s_sessions_are_its_threshold_and_its_brief_and_nothing_for_another_owner(world):
     tell(world.assignments, "Commence.")
-    assert world.assignments.terms("assignment:1", "lead") == LaunchTerms(at=0.7, instructions="Tu mènes le ticket 7.", kit=OPUS)
+    assert world.assignments.terms("assignment:1", "lead") == LaunchTerms(at=0.7, instructions=HELP + "Tu mènes le ticket 7.", kit=OPUS)
     assert world.assignments.terms("ticket:7", "lead") is None and world.assignments.terms("assignment:99", "lead") is None
     assert world.assignments.terms("assignment:1", "other") is None  # a sub-session's role is not the assignment's
 
@@ -121,7 +122,7 @@ def test_a_relief_past_its_threshold_starts_no_session_it_is_due_and_what_it_is_
     a = world.assignments.get("keeper-9").assignment
     assert (held.outcome, held.session, a.sessions, a.due) == ("held", first.session, 1, True)
     assert world.assignments.terms("assignment:1", "keeper") == LaunchTerms(
-        at=0.7, instructions="Tu veilles le ticket 9.", hold=True, kit=Kit(agent="keeper")
+        at=0.7, instructions=HELP + "Tu veilles le ticket 9.", hold=True, kit=Kit(agent="keeper")
     )
     assert world.assignments.owned_by(["ticket:9"])["ticket:9"].assignments[0].due
 
@@ -156,7 +157,7 @@ def test_a_relief_is_relieved_by_a_new_assignment_of_its_name_told_its_handover_
     old, new = world.assignments.get("assignment:1"), world.assignments.get("keeper-9")
     assert old.assignment.archived and old.sessions[0].archived_reason == "relevée"
     assert (new.assignment.key, new.assignment.current.id, told.outcome) == ("assignment:2", told.session, "started")
-    assert world.agent.launches[-1][0].prompt == "Tu veilles le ticket 9.\n\n---\n\nLa passation.\n\n---\n\nEt ensuite ?"
+    assert world.agent.launches[-1][0].prompt == HELP + "Tu veilles le ticket 9.\n\n---\n\nLa passation.\n\n---\n\nEt ensuite ?"
 
 
 def test_a_relief_while_paused_is_refused_and_no_assignment_is_born(world):
