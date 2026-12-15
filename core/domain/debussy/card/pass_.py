@@ -85,7 +85,7 @@ class Pass:
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
             aside = self._store.paused(c.id for c in live)
-        reach = self._agents.reach([f"card:{c.id}" for c in live], MAX_DELEGATION_DEPTH)
+        reach = self._agents.reach([f"card:{c.id}" for c in live], MAX_DELEGATION_DEPTH, labelled=False)  # who works: no label shown
         turns = self.turns(
             self._boards.capacity(board), self._boards.paused(board), cycles, live, reach, aside, {o: x.below() for o, x in reach.items()}
         )

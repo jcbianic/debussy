@@ -302,7 +302,7 @@ class Reading:
             group = [c for c in population if c.id in live]
             rest = [c for c in population if c.id not in live]
             if rest and (whole or capacity or halted):
-                reach = {**reach, **self._agents.reach([d.owner(c.id) for c in rest], MAX_DELEGATION_DEPTH)}
+                reach = {**reach, **self._agents.reach([d.owner(c.id) for c in rest], MAX_DELEGATION_DEPTH, labelled=False)}
                 group = list(population)
             turns = counted(group, reach, capacity, halted)
         turn = {c.id: turns.rank(c.id) for c in cards if c.id in live}
