@@ -380,7 +380,7 @@
 .columns__strays p { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .columns__strays h2 { margin: 0 0 4px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
 
-.cardtile { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
+.cardtile { content-visibility: auto; contain-intrinsic-size: auto 260px; position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; overflow: clip; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13.5px; cursor: grab; }
 .cardtile:active { cursor: grabbing; }
 .cardtile__band { display: flex; align-items: center; gap: 7px; min-height: 30px; margin: -10px -12px 0; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--sk-line); color: var(--sk-ink2); font-size: 12px; }
 .cardtile__band b { font: 600 11px var(--sk-font-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -473,7 +473,7 @@ a.cardtile__deposit:focus-visible, .cardtile__face:focus-visible, .cardtile__who
 .cardtile__cell[data-kind="asks"] { background: color-mix(in oklab, var(--sk-info) 13%, transparent); color: var(--sk-info); }
 .cardtile__cell[data-kind="relaunch"] { background: color-mix(in oklab, var(--sk-accent) 13%, transparent); color: var(--sk-accent); }
 
-.cardtile[data-folded] { padding: 4px 4px 4px 10px; }
+.cardtile[data-folded] { contain-intrinsic-size: auto 36px; padding: 4px 4px 4px 10px; }
 .cardtile__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 .cardtile__row .cardtile__title { display: block; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
 .cardtile[data-folded]:is([data-activity="asks"], [data-activity="awaits"]) .cardtile__title { font-weight: 700; }
