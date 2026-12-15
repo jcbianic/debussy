@@ -25,7 +25,7 @@ const CARD_TEXT_STRIKE = { id: "card.text.strike", label: tk("card.commands.text
 const CARD_FOCUS = { id: "card.focus", label: tk("card.commands.focus"), icon: "i-lucide-maximize", keys: ["f"] } as const;
 
 /** The Zone mode of the captures' viewer (`z`, card 184) and of a prototype's frame (card 460, a file not pruned away): given an act only where the button can be used (card 542): by the captures region, on the card's tab and the artifact's page, and by the artifact's page for a prototype. */
-export const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
+const CARD_VIEWER_ZONE = { id: "card.viewer.zone", label: tk("card.commands.viewerZone"), icon: "i-lucide-square-dashed", keys: ["z"] } as const;
 
 /** The card's commands (ADR 0031): the next file (j) and the previous one (k) of the Diff tab, the next hunk (J) and the previous one (K), the next comment (m) and the previous one (M), the file read (v), the focus of the open artifact (f), the Zone mode of the captures (z), pausing the card, the wider contexts of its questionnaire or of the box open (c), and back to the DAG, next box ready. The page declares them in its meta and gives them their acts. */
 export const CARD_COMMANDS: PageCommands = { page: tk("card.one"), list: [
