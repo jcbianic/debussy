@@ -193,6 +193,10 @@ test("a demand is told with its step, and that the board asks for the type too (
   assert.equal(cardDemandText(demand("shots", { type_label: "Le cadrage", deposited: true, missing: false, always: true }), FR_TONGUE), "Le cadrage · obligatoire · déposé · pour À valider · dépôt après la demande exigé aussi par le board");
 });
 
+test("536 cardDemandText: a wish names no step", () => {
+  assert.equal(cardDemandText(demand("shots", { type_label: "Les captures", required: false, state: "", state_label: "" }), FR_TONGUE), "Les captures · facultatif · manquant");
+});
+
 test("a board's icon is drawn as Lucide's", () => {
   assert.equal(cardBoardIcon("rocket"), "i-lucide-rocket");
 });

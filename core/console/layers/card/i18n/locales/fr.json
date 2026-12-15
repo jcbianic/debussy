@@ -421,6 +421,12 @@
       "badge": "Question en attente"
     },
     "course": {
+      "ask": "Demander « {label} »",
+      "require": "Exiger « {label} » avant « {step} »",
+      "tray": "Demander un artefact de plus : {stage}",
+      "trayLead": "un artefact de plus",
+      "dismiss": "Fermer",
+      "tag": { "expected": "attendue", "optional": "facultative", "deposited": "déposée", "asked": "demandée", "required": "exigée" },
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
@@ -913,8 +919,6 @@
       "reviewTitle": "Ouvrir la revue",
       "unfold": "Déplier",
       "none": "Rien de déposé à {stage}",
-      "expected": "+{n} attendue | +{n} attendues",
-      "hideExpected": "Replier les pièces attendues",
       "stageTabs": "Pièces de l'étape {stage}, puis les outils",
       "unfoldTitle": "Déplier le rail (f)"
     },

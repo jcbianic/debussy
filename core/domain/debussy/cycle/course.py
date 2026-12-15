@@ -76,9 +76,9 @@ def shape(cycle: judge.Cycle, t: CardType) -> list[StageShape]:
 
 def spare(stages: list[StageShape], t: CardType, facts: Facts) -> None:
     """Take out of the course, in place, the pieces this card goes without (ADR 0025, D4 ter): a piece to `answer` before a decision that
-    has no deposit, whose decision is green and fresh (`model.green`) and that no demand names. A revision, or a new deposit of what the
+    has no deposit, whose decision is green and fresh (`model.green`) and that no demand or wish names. A revision, or a new deposit of what the
     decision judges, makes it come back."""
-    asked = {a for demand in facts.demands.values() for a in (*demand.required, *demand.optional)}
+    asked = {a for demand in facts.demands.values() for a in (*demand.required, *demand.optional)} | set(facts.wishes)
     for stage in stages:
         for slot in stage.decisions:
             x = next((x for x in t.decisions if x.id == slot.decision.id), None)

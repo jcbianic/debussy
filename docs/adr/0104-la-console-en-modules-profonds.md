@@ -4,7 +4,7 @@
 (ticket 00, 2026-12-01) ; `narrow-interface` et `WIDE` restent à T2 ; D1 amendé par la carte 304 (2026-12-02) : la coque lit le code en
 couleur ; D1 amendé par la carte 317 (2026-12-03) : la coque porte l'écran d'attente de l'instance ; T6 : construit par la carte 332, en
 deux régions ; D1 amendé par la carte 446 (2026-12-10) : la part de la coque offerte aux extensions est épinglée ; D1 amendé par la carte 459 (2026-12-11) : `AppPage` gagne `focus`, le mode
-d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture ; D1 amendé par la carte 523 (2026-12-14), qui remplace l'amendement de la carte 522 : en focus, la carte garde son parcours, le même qu'hors focus ; D1 amendé par la carte 539 (2026-12-14) : `AppPage` gagne `railWide` ; D1 amendé par la carte 532 (2026-12-14) : `needs` décide au premier rendu, et une page arrivée par `move` garde le pli de la précédente. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
+d'une page ; D2 amendé par la carte 476 (2026-12-12) : une couche peut offrir une lecture ; D1 amendé par la carte 523 (2026-12-14), qui remplace l'amendement de la carte 522 : en focus, la carte garde son parcours, le même qu'hors focus ; D1 amendé par la carte 539 (2026-12-14) : `AppPage` gagne `railWide` ; D1 amendé par la carte 532 (2026-12-14) : `needs` décide au premier rendu, et une page arrivée par `move` garde le pli de la précédente; D1 amendé par la carte 536 (2026-12-14) : le rail porte aussi les pièces de chaque étape, là où le Directeur les demande. Amende l'ADR 0014 D6 et la règle *Orchestrators and presenters in the console* d'AGENTS.md ; ne touche ni au clavier
 (ADR 0031), ni aux extensions (ADR 0057), ni à la langue (ADR 0082), ni aux relectures (ADR 0087).
 
 ## Le contexte
@@ -163,6 +163,18 @@ Trois voies sont écartées :
   focus reste en focus jusqu'au geste suivant.
 
 Les tests `532 …` de `Page.test.ts` et `rail.test.ts` tiennent ces deux règles.
+
+*Amendement de la carte 536 (2026-12-14) : le rail porte aussi les pièces de chaque étape, là où le Directeur les demande.* La coque et sa part épinglée ne changent pas. L'amendement de la carte 523 tient pour le reste : un rail de 220 px, le même dans les deux modes, « À toi », les étapes et les décisions, les outils dans la barre des artefacts.
+
+- **Sous chaque étape, ses pièces, une ligne chacune**, dans l'ordre que donne `cardCourseRail` (règle 2 de la carte 523) : déposée, attendue ou facultative, demandée ou exigée. Un clic sur la ligne ouvre la pièce.
+- **Les gestes de la demande sont sur la ligne.** Sur une ligne sans dépôt, la main enregistre un souhait d'un clic (ADR 0044, D1 bis). Une ligne demandée et non exigée offre le cadenas : il l'exige pour la première étape à venir qui la rend demandable (`ask_steps`), et seulement s'il en existe une. Un refus s'écrit sous la ligne.
+- **Après les lignes d'une étape, le plateau** offre les types qu'elle place et dont la carte n'a pas d'étagère, une icône par forme et son nom au survol et au focus. Une fois souhaité, le type quitte le plateau et prend sa ligne.
+- **Carte archivée** : ni main, ni cadenas, ni plateau.
+- **Une seule fonction pure, `cardRailPieces`**, dit pour une étape ses lignes, leurs gestes et son plateau. `Course.vue` la dessine et émet ; la page écrit.
+- **La barre des artefacts garde les pièces déposées de l'étape choisie et les outils.** Elle perd « +N attendues » et ses onglets pointillés : le rail dit maintenant ce qui manque, à sa place. Ce qui manque ne se dit qu'à un seul endroit.
+- **Le rail cesse d'être une `tablist`**, car une `tablist` ne porte pas les boutons des lignes, des gestes et du plateau. Une étape devient un bouton pressé (`aria-pressed`) qui choisit l'étape de la barre. ↑ et ↓ vont toujours d'étape en étape (carte 523). Les lignes et leurs gestes se prennent à Tab, et le plateau, une barre d'outils, se parcourt avec ← et →.
+
+Pourquoi : on demande là où l'artefact prend place, et la barre ne disait pas ce qui manque. Au verdict de la carte 536, le Directeur a jugé le prototype meilleur. Le prix : une pièce déposée se lit deux fois, en ligne au rail et en onglet dans la barre, comme en focus avant la carte 523. Le test `536:T3 the rail draws under each stage its pieces, then its tray; the stages are pressed buttons, not tabs` (`Course.test.ts`) le tient.
 
 **D2. Une brique déclare une interface ; le reste lui est privé, même quand Nuxt l'auto-importe.** `layers/<brique>/interface.json` liste
 les noms qu'une autre couche a le droit d'employer : les adresses de la brique (`cardPath`…), les régions qu'elle offre

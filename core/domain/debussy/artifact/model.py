@@ -394,11 +394,12 @@ class Declared(Protocol):
 
 
 def shelves(
-    held: Iterable[Artifact], seals: Mapping[int, Collection[str]], declared: Sequence[Declared]
+    held: Iterable[Artifact], seals: Mapping[int, Collection[str]], declared: Sequence[Declared], named: Collection[str] = ()
 ) -> dict[str, list[tuple[str, list[Version]]]]:
     """What an owner holds, by category (its type's `group`, in the order it first comes; empty: none) and type (the order `declared`
     gives; a type no longer declared after, in the order it came), each type with its `versions`: every type declared, even with
-    nothing deposited, but an optional one, which comes with its first deposit; a category left with no type is omitted."""
+    nothing deposited, but an optional one, which comes with its first deposit or once its owner names it (`named`); a category left with
+    no type is omitted."""
     found = sorted(held, key=lambda a: a.place)
     shelved = versions(found, seals)
     known = {t.id: t for t in declared}
@@ -407,7 +408,7 @@ def shelves(
     out: dict[str, list[tuple[str, list[Version]]]] = {}
     for t in seen:
         a = known.get(t)
-        if a and a.optional and not shelved.get(t):
+        if a and a.optional and not shelved.get(t) and t not in named:
             continue
         out.setdefault(a.group if a else "", []).append((t, shelved.get(t, [])))
     return out

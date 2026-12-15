@@ -128,25 +128,16 @@ test("523:C1 for a stage the bar names no stage: only that stage's pieces, no Di
   assert.equal(findAll("[data-test=card-bar-stage]").length, 0);
 });
 
-test("523:C4 « +N attendues » shows the expected pieces, dotted; « Rien de déposé à X » when the stage has none", async () => {
-  const { find, findAll, emitted } = await mount(ArtifactBar, staged("validation"));
-  const more = find("[data-test=card-bar-expected]") as HTMLButtonElement;
-  assert.match(more.textContent!, /\+1 attendue/);
-  assert.equal(more.getAttribute("aria-pressed"), "false");
-  assert.ok(!find("[data-test=card-tab-plan]"), "folded");
-  more.click();
-  await new Promise((r) => setTimeout(r));
-  assert.equal(more.getAttribute("aria-pressed"), "true");
-  const plan = find("[data-test=card-tab-plan]") as HTMLElement;
-  assert.equal(plan.getAttribute("data-expected"), "true");
-  plan.click();
-  assert.deepEqual(emitted.tab!.at(-1), ["plan"]);
+test("536 the bar holds the stage's deposited pieces and the tools: no « +N attendues », no hand, no tray; « Rien de déposé à X » when the stage has none", async () => {
+  const { find, findAll } = await mount(ArtifactBar, staged("validation"));
+  assert.deepEqual(findAll("[role=tab]").map((t) => t.id), ["card-tab-demo", "card-tab-pr"], "a piece expected is the rail's line, not a tab");
+  for (const gone of ["card-bar-expected", "card-bar-offered", "card-ask"]) assert.equal(find(`[data-test=${gone}]`), null, gone);
+  assert.equal(find("[data-test=card-artifact-bar] .card-wish"), null);
   const none = await mount(ArtifactBar, staged("build"));
   assert.match(none.find("[data-test=card-bar-none]")!.textContent!, /Rien de déposé à Construction/);
   assert.equal(none.findAll("[role=tab]").length, 0);
   assert.equal(findAll("[data-test=card-bar-none]").length, 0, "a stage with pieces does not say it");
 });
-
 test("a demand on a piece stays marked on its tab", async () => {
   const { find } = await mount(ArtifactBar, { detail: { ...(detail as object), demands: [{ type: "pr", missing: true, required: false }] }, tab: "demo" });
   assert.ok(find("#card-tab-pr .card-tab__ask"));

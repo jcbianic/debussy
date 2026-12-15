@@ -202,7 +202,7 @@ test("523:C6 the Diff is among the tools, with its tally, whatever the stage", a
   assert.equal(find("[data-test=card-tab-diff]")!.getAttribute("aria-selected"), "true");
 });
 
-const chosen = (find: (s: string) => Element | null) => (find("[data-test=card-course] [role=tab][aria-selected=true]")?.getAttribute("data-row") ?? "").replace("stage:", "");
+const chosen = (find: (s: string) => Element | null) => (find("[data-test=card-course] [data-stage][aria-pressed=true]")?.getAttribute("data-test") ?? "").replace("card-stage-", "");
 const pieces = (findAll: (s: string) => Element[]) => findAll("[data-test=card-bar-tabs] [role=tab]").map((t) => t.id.replace("card-tab-", "")).filter((x) => !["diff", "metrics", "contract", "echange", "journal", "timeline"].includes(x));
 
 test("the timeline's tab draws the journal told as time once it is read, and says it is being read until then", async () => {
@@ -676,18 +676,13 @@ test("a contact beyond the handler of a delegation under the centre, clicked in 
   assert.deepEqual(emitted["update:centre"], [["d1"]]);
 });
 
-test("523:C5 « À toi » heads the rail; an entry opens its view and stays ticked until « Ranger »", async () => {
-  const forYou = [{ key: "piece:demo", kind: "piece", tab: "demo", label: "La démo", sub: "nouvelle", done: false }, { key: "handler", kind: "handler", tab: "echange", label: "Message", sub: "x", done: true }];
-  const { find, emitted } = await mount(Dashboard, props({ forYou }));
+test("523:C5 « À toi » (the page's slot) heads the rail; none given, no block", async () => {
+  const { find } = await mount(Dashboard, props(), { "for-you": () => h("i", { "data-test": "card-foryou" }) } as never);
   const column = find("[data-test=card-course]")!;
   assert.equal(column.firstElementChild!.querySelector("[data-test=card-foryou]") !== null, true, "first in the rail");
-  assert.equal(column.querySelectorAll("[data-test=card-foryou-item]").length, 2, "its list is visible, with no click");
-  (find("[data-test=card-foryou-item]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.tab, [["demo"]]);
-  (find("[data-test=card-foryou-tidy]") as HTMLButtonElement).click();
-  assert.equal(emitted.tidy?.length, 1);
   const none = await mount(Dashboard, props());
   assert.equal(none.find("[data-test=card-foryou]"), null, "no entry, no block");
+  assert.equal(none.find(".card-course__head"), null);
 });
 
 const withRun = () => { const r = star(); r.parties.find((p) => p.key === "assignment:2")!.runs = [{ session: "s2", n: 1, status: "done", started_at: relationsFixture.T(3), ended_at: relationsFixture.T(4) }] as never; return r; };
@@ -968,8 +963,7 @@ test("532 a click on a bar tab that « À toi » also lists measures the tab cli
   const old = window.scrollBy;
   window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
   try {
-    const forYou = [{ key: "handler", kind: "handler", tab: "questions", label: "Message", sub: "x", done: false }];
-    const { find, set } = await mount(Dashboard, props({ tab: "demo", forYou }));
+    const { find, set } = await mount(Dashboard, props({ tab: "demo" }), { "for-you": () => h("button", { "data-test": "card-foryou-item", "data-tab": "questions" }) } as never);
     const drawn = () => [{}] as unknown as DOMRectList;
     const entry = find("[data-test=card-foryou-item]") as HTMLElement;
     entry.getBoundingClientRect = () => ({ top: 50 }) as DOMRect;
@@ -983,4 +977,18 @@ test("532 a click on a bar tab that « À toi » also lists measures the tab cli
     await settle();
     assert.deepEqual(scrolled, [40], "the tab clicked, not the entry of « À toi »");
   } finally { window.scrollBy = old; }
+});
+
+test("536 the rail's ask, require and dismiss go up to the page as one gesture, and asking comes down to the rail", async () => {
+  const d = full({ demands: [{ type: "plan", type_label: "Le plan", state: "", state_label: "", required: false, deposited: false, missing: true, always: false, description: "" }], ask_steps: [{ state: "validation", label: "À valider", demandable: ["plan"] }] });
+  const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
+  const course = d.course.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "architecture", role: "free" }] } : g));
+  const wish = { ...d, course, groups: [{ label: "", types: [...SHELVES, plan] }], type: { artifacts: [{ id: "architecture", label: "L'architecture", form: "file" }] } };
+  const { find, emitted } = await mount(Dashboard, props({ detail: wish, asking: { type: "plan", busy: false, failure: "Refusé." } }));
+  (find("[data-test=card-require-plan]") as HTMLElement).click();
+  (find("[data-test=card-tray] button") as HTMLElement).click();
+  (find("[data-row='refusal:plan'] button") as HTMLElement).click();
+  assert.deepEqual(emitted.rail, [[{ require: "plan", step: "validation" }], [{ ask: "architecture" }], [{ dismiss: true }]]);
+  assert.match(find("[data-row='refusal:plan']")!.textContent!, /Refusé/);
+  assert.equal(find("[data-test=card-bar-offered]"), null, "the bar draws no tray");
 });

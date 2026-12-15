@@ -2172,3 +2172,30 @@ def test_follow_off_and_show_say_both_ends(world, cli):
     r = cli("card", "follow", "--id", "2", "--on", "1", "--off")
     assert r.exit_code == 0 and r.output.strip() == "2 no longer follows 1"
     assert "follows" not in cli("card", "show", "--id", "2").output
+
+
+def test_536_card_demand_anytime_reads_each_ask_optional_and_writes_the_note(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "Un souhait", "--board", "auto")
+    r = cli("card", "demand", "--id", "1", "--anytime", "--ask", "demo", "--ask", "pr:optional", "--note", "  côte à côte\n svp ")
+    assert r.exit_code == 0 and r.output.startswith("demanded ")
+    assert "sans étape : « La démo » (facultatif), « La PR » (facultatif)\nNote : côte à côte svp" in r.output
+    assert cli("card", "demand", "--id", "1", "--note", "x", "--ask", "demo").exit_code == 0  # a note on a demand for a step is kept too
+    assert cli("card", "demand", "--id", "1", "--anytime", "--note", "seule").exit_code == 2  # a note goes with an --ask
+
+
+@pytest.mark.proves("536:C7")
+def test_536_c7_card_demand_anytime_for_a_step_is_refused(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "Un souhait", "--board", "auto")
+    assert cli("card", "demand", "--id", "1", "--anytime", "--ask", "demo", "--for", "delivered").exit_code == 2
+    assert cli("card", "demand", "--id", "1", "--anytime", "--ask", "demo:required").exit_code == 2
+    assert "demand" not in cli("card", "show", "--id", "1").output
+
+
+@pytest.mark.proves("536:C2")
+def test_536_c2_card_show_writes_a_wish_as_demand_anytime(world, tmp_path, cli):
+    world.define("auto", AUTO)
+    cli("card", "create", "--title", "Un souhait", "--board", "auto")
+    cli("card", "demand", "--id", "1", "--anytime", "--ask", "demo")
+    assert "demand anytime: La démo optional, missing" in cli("card", "show", "--id", "1").output

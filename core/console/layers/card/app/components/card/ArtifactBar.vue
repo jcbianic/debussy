@@ -1,21 +1,19 @@
 <script setup lang="ts">
 // The bar of the artifacts, at the head of the content in focus and out of it (523): a tab per artifact, under the stage it belongs to, a dot (and its words) on what waits for the Director's answer, `n / N` with ‹ and ›, and the tab
-// open kept in view when the tabs overflow. With a `stage` (the one chosen in the rail) the bar holds that stage's pieces and the stray ones, names no stage, and keeps « +N attendues » (the pieces expected, dotted) apart.
+// open kept in view when the tabs overflow. With a `stage` (the one chosen in the rail) the bar holds that stage's deposited pieces and the stray ones, and names no stage; what a stage expects, or could still take, is the rail's (536).
 // « Échange » (526) leads it, fixed, outside the strip that scrolls, with a link to the handler's session: the talk is always one click away, the leftmost control (it is no tab). What the page alone knows arrives by slots: `tools` (the card's own views, the Diff among them, in the same tablist, after the pieces; `tools` names them, for the tab order),
 // `end` (« Revue N », « Déplier », in focus only). ← and → move the focus along the tabs, a button's own Enter or click opens.
 import { type CardDetail, CARD_TALK_TAB } from "../../utils/cards.ts";
 
-const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler">>; tab: string; stage?: string; tools?: readonly string[] }>(), { tools: () => [], stage: undefined });
+const props = withDefaults(defineProps<{ detail: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "contract" | "demands" | "handler">>; tab: string; stage?: string; tools?: readonly string[]}>(), { tools: () => [], stage: undefined });
 const emit = defineEmits<{ tab: [tab: string] }>();
 const { t } = useI18n();
 const bar = computed(() => cardArtifactBar(props.detail, props.tab, props.stage));
 const named = computed(() => props.detail.course.find((g) => g.stage === props.stage)?.label ?? "");
-const more = ref(false);   // the expected pieces, shown
-watch(() => props.stage, () => { more.value = false; });
 const tongue = useTongue();
 const tabs = useTemplateRef<HTMLElement>("tabs");
-/** The tabs drawn, in order: the pieces of the bar, the expected ones once shown, then the tools. */
-const shown = computed(() => [...bar.value.groups.flatMap((g) => g.tabs.map((x) => x.tab)), ...(more.value ? bar.value.expected.map((x) => x.tab) : []), ...props.tools]);
+/** The tabs drawn, in order: the pieces of the bar, then the tools. */
+const shown = computed(() => [...bar.value.groups.flatMap((g) => g.tabs.map((x) => x.tab)), ...props.tools]);
 /** The one tab in the tab order: the open one when it is drawn, else the first drawn (a piece, else a tool): the open piece may be another stage's, and the bar then holds none of it. */
 const entry = computed(() => (shown.value.includes(props.tab) ? props.tab : shown.value[0] ?? ""));
 const stop = (x: string) => entry.value === x;
@@ -48,10 +46,6 @@ watch(() => props.tab, show, { flush: "post" });
         >{{ x.label || t("card.tabs.diff") }}<span v-if="cardDemandMark(detail.demands ?? [], x.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :title="cardDemandMark(detail.demands ?? [], x.tab, tongue)" :data-missing="detail.demands?.some((d) => d.type === x.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span><i v-if="x.awaits" class="card-artifact-bar__dot" aria-hidden="true" /><span v-if="x.awaits" class="sr-only" data-test="card-bar-awaits">{{ t("card.bar.awaits") }}</span></button>
       </template>
       <span v-if="stage !== undefined && !bar.groups.some((g) => g.key)" class="card-artifact-bar__none" data-test="card-bar-none">{{ t("card.bar.none", { stage: named }) }}</span>
-      <template v-if="more">
-        <button v-for="x in bar.expected" :id="`card-tab-${x.tab}`" :key="x.tab" type="button" role="tab" class="card-artifact-bar__tab card-artifact-bar__tab--expected" :aria-selected="tab === x.tab" :tabindex="stop(x.tab) ? 0 : -1" data-expected="true" :data-tab="x.tab" :data-test="`card-tab-${x.tab}`" @click="emit('tab', x.tab)">{{ x.label }}</button>
-      </template>
-      <button v-if="bar.expected.length" type="button" class="card-artifact-bar__more" :aria-pressed="more" :title="more ? t('card.bar.hideExpected') : undefined" data-test="card-bar-expected" @click="more = !more">{{ t("card.bar.expected", { n: bar.expected.length }, bar.expected.length) }}</button>
       <slot name="tools" :stop="stop" />
     </div>
     <div class="card-artifact-bar__pos num" role="group" :aria-label="t('card.bar.position')">

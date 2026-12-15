@@ -88,11 +88,11 @@ export function cardIsArtifact(d: Pick<CardDetail, "groups">, tab: string): bool
 /** A tab of the bar of the artifacts: the piece's name and whether it waits for the Director (`awaits`, the dot). The Diff has no label of its own: the bar says it. */
 export type CardArtifactTab = { tab: string; label: string; awaits: boolean };
 /** What the bar of the artifacts draws (459): the artifacts of the course, in its order, under the stage each belongs to (`key` and `stage`, its name; `key: ""`: a deposit the course does not place); the open tab's place (`at`, from 1, none outside the list)
- *  among `count`, and its neighbours. With a stage chosen (523 E2), `expected` holds the pieces that stage waits for and that are not deposited. */
-export type CardArtifactBar = { groups: { key: string; stage: string; tabs: CardArtifactTab[] }[]; expected: { tab: string; label: string }[]; at: number | null; count: number; prev: string | null; next: string | null };
+ *  among `count`, and its neighbours. With a stage chosen (523 E2), the groups are that stage's. What the stage expects, or could still take, is the rail's (`cardRailPieces`). */
+export type CardArtifactBar = { groups: { key: string; stage: string; tabs: CardArtifactTab[] }[]; at: number | null; count: number; prev: string | null; next: string | null };
 
 /** The course drawn as a band: the pieces of the course for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage of the rail that holds each piece
- *  (stages are told apart by their key, not their name), the Diff in the result stage. Given a `stage` (its key), the groups are that stage's and the strays, the Diff apart, and `expected` is what the stage waits for. `at`, `count`, `prev` and `next` stay on every piece. */
+ *  (stages are told apart by their key, not their name), the Diff in the result stage. Given a `stage` (its key), the groups are that stage's and the strays, the Diff apart. `at`, `count`, `prev` and `next` stay on every piece. */
 export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: string, stage?: string): CardArtifactBar {
   const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ key: r.stage, label: r.label, at, pieces: r.pieces }] : []));
   const result = d.course.find((g) => g.result)?.stage;
@@ -108,10 +108,8 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: s
     if (all.at(-1)?.key === key) all.at(-1)!.tabs.push(item); else all.push({ key, stage: label, tabs: [item] });
     return all;
   }, []);
-  const shelves = d.groups.flatMap((g) => g.types);
-  const expected = stage === undefined ? [] : (stages.find((g) => g.key === stage)?.pieces ?? []).flatMap((type) => { const s = shelves.find((x) => x.type === type); return s && s.versions.length === 0 ? [{ tab: type, label: s.label }] : []; });
   const at = tabs.findIndex((x) => x.item.tab === tab);
-  return { groups, expected, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
+  return { groups, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
 }
 
 /** The stage of the rail (its key) that holds the piece `tab`, none for a tool, the Diff or a piece the course does not place. */
@@ -137,3 +135,29 @@ export function cardArtifactTarget(d: Pick<CardDetail, "card" | "groups">, tab: 
   const last = shelf?.versions.at(-1);
   return shelf && last && cardArtifactHasPage(shelf) ? cardArtifactPath(d.card, tab, last.n) : cardTabPath(d.card, tab);
 }
+
+/** A piece of a stage in the rail, as a line (536): `asked`, how the Director asked for it while nothing is deposited; `ask`, whether the hand is offered (an open card, nothing deposited, not asked); `require`, the step ahead the lock aims at (the first that makes the type demandable), once asked and not yet required. */
+export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null };
+/** A type a stage places that the card holds no shelf for, named and formed by the card's type: what the tray offers. */
+export type CardRailTray = { tab: string; label: string; form: string };
+
+/** What the rail draws under a stage (`pieces`, its row's): the lines of the pieces `cardCourseRows` draws, with the gestures each allows, then the tray of the types it places and the card has no shelf for. A card archived is read and no longer asked.
+ *  The state, the label and the version are the course's (`cardCourseRows`), the rule is not written again. */
+export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demands" | "ask_steps" | "type" | "card">, pieces: readonly string[]): { lines: CardRailLine[]; tray: CardRailTray[] } {
+  const rows = cardCourseRows(d).flatMap((r) => (r.kind === "piece" ? [r] : []));
+  const open = !d.card.archived_at;
+  const lines = pieces.flatMap((type) => {
+    const r = rows.find((x) => x.tab === type);
+    if (!r) return [];
+    const of = r.version > 0 ? [] : d.demands.filter((x) => x.type === type);
+    const asked = of.some((x) => x.required) ? "required" : of.length ? "optional" : "";
+    const step = asked === "optional" && open ? d.ask_steps.find((s) => s.demandable.includes(type)) : undefined;
+    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null } satisfies CardRailLine];
+  });
+  const shelved = new Set(d.groups.flatMap((g) => g.types.map((s) => s.type)));
+  const tray = open ? pieces.flatMap((type) => { const a = shelved.has(type) ? undefined : d.type?.artifacts.find((x) => x.id === type); return a ? [{ tab: type, label: a.label, form: a.form }] : []; }) : [];
+  return { lines, tray };
+}
+
+/** What the rail asks of the page (536): a wish for a type, the requirement of a type before a step, or the refusal let go. */
+export type CardRailGesture = { ask: string } | { require: string; step: string } | { dismiss: true };

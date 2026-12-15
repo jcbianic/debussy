@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardArtifactBar, cardArtifactTarget, cardArtifactStep, cardCourseRail, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
+import { cardArtifactBar, cardRailPieces, cardArtifactTarget, cardArtifactStep, cardCourseRail, cardCourseRows, cardIsArtifact } from "./cardCourse.ts";
 import { DEMO, FRAMING, PR, QUESTIONS, COURSE, SHELVES, COURSE_AWAITS as awaits, courseStep as step } from "../../test/fixtures.ts";
 import type { CardCourseRow, CardRailRow } from "./cardCourse.ts";
 
@@ -122,7 +122,7 @@ test("459 cardArtifactBar: from a view that is not an artifact there is no posit
   assert.deepEqual(bar.groups.at(-1), { key: "", stage: "", tabs: [{ tab: "free:note", label: "Une note", awaits: false }] });
 });
 
-test("523:C4 cardArtifactBar for a stage: its deposited pieces and the stray ones, the Diff aside, its expected pieces apart; n / N stays across all", () => {
+test("523:C4 cardArtifactBar for a stage: its deposited pieces and the stray ones, the Diff aside; n / N stays across all", () => {
   const stray = { ...PR, type: "free:note", label: "Une note" };
   const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
   const course = COURSE.map((g) => (g.stage === "validation" ? { ...g, pieces: [...g.pieces, { type: "plan", role: "free" }] } : g));
@@ -131,9 +131,7 @@ test("523:C4 cardArtifactBar for a stage: its deposited pieces and the stray one
   assert.deepEqual(tabs("framing"), ["questions", "framing", "free:note"], "the stage's pieces, then the stray ones");
   assert.deepEqual(tabs("validation"), ["demo", "pr", "free:note"], "the Diff is not among them");
   assert.deepEqual(tabs("build"), ["free:note"], "a stage with no piece keeps the stray ones");
-  assert.deepEqual(cardArtifactBar(d, "demo", "validation").expected.map((t) => t.tab), ["plan"], "what the stage expects and has not got");
-  assert.deepEqual(cardArtifactBar(d, "demo", "framing").expected, []);
-  assert.deepEqual(cardArtifactBar(d, "demo").expected, [], "without a stage, nothing is apart");
+  assert.equal("expected" in cardArtifactBar(d, "demo", "validation"), false, "what a stage expects is the rail's lines, not the bar's");
   const all = cardArtifactBar(d, "demo", "framing"), whole = cardArtifactBar(d, "demo");
   assert.deepEqual([all.at, all.count, all.prev, all.next], [whole.at, whole.count, whole.prev, whole.next], "n / N, [ and ] count on every piece");
   assert.deepEqual(cardArtifactBar(d, "demo").groups.flatMap((g) => g.tabs.map((t) => t.tab)).includes("diff"), true, "without a stage, the Diff stays in the result stage");
@@ -206,4 +204,61 @@ test("523:C7 cardCourseRail: at an end the stage says the outcome, and its time 
   assert.equal(stageRow(rail({ course, outcome: "failure" }), "validation").ended, "failure");
   const alone = COURSE.map((g) => (g.result ? { ...g, seconds: 90, steps: [{ ...step("landing", "current"), seconds: 90 }] } : g));
   assert.equal(stageRow(rail({ course: alone, outcome: "success" }), "validation").seconds, 0, "an end that is a stage of its own has no time");
+});
+
+
+// 536 T3: the rail draws, under each stage, its pieces (the lines) and what it could still take (the tray); the hand and the lock are said here, drawn by the Course.
+const STEPS = [{ state: "build", label: "Construction", demandable: ["architecture"] }, { state: "validation", label: "À valider", demandable: ["architecture", "plan"] }];
+const WISHING = (more = {}) => {
+  const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
+  const course = COURSE.map((g) => (g.stage === "framing" ? { ...g, pieces: [{ type: "plan", role: "free" }, { type: "architecture", role: "free" }, { type: "report", role: "free" }] } : g));
+  const artifacts = [{ id: "architecture", label: "L'architecture", form: "file" }, { id: "report", label: "Le rapport", form: "link" }, { id: "plan", label: "Le plan", form: "file" }];
+  return { course, groups: [{ label: "", types: [...SHELVES, plan] }], demands: [], ask_steps: STEPS, type: { artifacts }, card: { archived_at: null }, ...more } as never;
+};
+const framingPieces = (d: never) => cardCourseRail({ course: (d as { course: never }).course, outcome: "" }).flatMap((r) => (r.kind === "stage" && r.stage === "framing" ? [r.pieces] : []))[0]!;
+
+test("536:C1 cardRailPieces: a stage's lines are its shelved pieces in the rail's order; the hand on each one not deposited and not asked, on none deposited", () => {
+  const d = WISHING();
+  const { lines } = cardRailPieces(d, framingPieces(d));
+  assert.deepEqual(lines.map((l) => [l.tab, l.label, l.state, l.ask]), [["questions", "Questions", "awaits", false], ["framing", "Le cadrage", "decided", false], ["plan", "Le plan", "optional", true]]);
+  assert.deepEqual(lines.map((l) => [l.asked, l.require]), [["", null], ["", null], ["", null]]);
+});
+
+test("536:C3 cardRailPieces: the tray holds the types the stage places with no shelf, named and formed by the card type; a wished type leaves it for a line", () => {
+  const d = WISHING();
+  assert.deepEqual(cardRailPieces(d, framingPieces(d)).tray, [{ tab: "architecture", label: "L'architecture", form: "file" }, { tab: "report", label: "Le rapport", form: "link" }]);
+  const wished = WISHING({ groups: [{ label: "", types: [...SHELVES, { ...PR, type: "plan", label: "Le plan", count: 0, versions: [] }, { ...PR, type: "architecture", label: "L'architecture", count: 0, versions: [] }] }] });
+  const out = cardRailPieces(wished, framingPieces(wished));
+  assert.deepEqual(out.tray.map((x) => x.tab), ["report"]);
+  assert.deepEqual(out.lines.map((l) => l.tab), ["questions", "framing", "plan", "architecture"]);
+  assert.deepEqual(cardRailPieces(d, ["framing"]).tray, [], "a stage that places only shelved pieces has no tray");
+});
+
+const ASKED = (type: string, required: boolean, more = {}) => ({ type, type_label: type, state: required ? "build" : "", state_label: "", required, deposited: false, missing: true, always: false, description: "", ...more });
+
+test("536 cardRailPieces: a line asked says optional, then required; the lock aims at the first step ahead that makes it demandable, none when no step does", () => {
+  const wished = (demands: unknown[]) => WISHING({ demands, groups: [{ label: "", types: [...SHELVES, { ...PR, type: "plan", label: "Le plan", count: 0, versions: [] }, { ...PR, type: "architecture", label: "L'architecture", count: 0, versions: [] }] }] });
+  const line = (d: never, tab: string) => cardRailPieces(d, framingPieces(d)).lines.find((l) => l.tab === tab)!;
+  const optional = wished([ASKED("architecture", false), ASKED("plan", false)]);
+  assert.deepEqual([line(optional, "architecture").asked, line(optional, "architecture").ask, line(optional, "architecture").require], ["optional", false, { state: "build", label: "Construction" }]);
+  assert.deepEqual(line(optional, "plan").require, { state: "validation", label: "À valider" }, "the first step ahead that takes it");
+  const none = wished([ASKED("architecture", false)]);
+  assert.equal(cardRailPieces({ ...(none as object), ask_steps: [{ state: "build", label: "Construction", demandable: [] }] } as never, framingPieces(none)).lines.find((l) => l.tab === "architecture")!.require, null);
+  const required = wished([ASKED("architecture", true)]);
+  assert.deepEqual([line(required, "architecture").asked, line(required, "architecture").require], ["required", null], "nothing more to offer once required");
+});
+
+test("536:C6 cardRailPieces: a deposit after the wish makes the line deposited, with no gesture", () => {
+  const d = WISHING({ demands: [ASKED("framing", false, { deposited: true, missing: false })] });
+  const framing = cardRailPieces(d, framingPieces(d)).lines.find((l) => l.tab === "framing")!;
+  assert.deepEqual([framing.asked, framing.ask, framing.require], ["", false, null]);
+});
+
+test("536:C1 cardRailPieces: an archived card has its lines, and no hand, no lock, no tray", () => {
+  const d = WISHING({ card: { archived_at: "2026-12-01T00:00:00Z" }, demands: [ASKED("plan", false)], groups: [{ label: "", types: [...SHELVES, { ...PR, type: "plan", label: "Le plan", count: 0, versions: [] }, { ...PR, type: "architecture", label: "L'architecture", count: 0, versions: [] }] }] });
+  const out = cardRailPieces(d, framingPieces(d));
+  assert.equal(out.lines.length, 4);
+  assert.deepEqual(out.lines.map((l) => [l.ask, l.require]), [[false, null], [false, null], [false, null], [false, null]]);
+  assert.equal(out.lines.find((l) => l.tab === "plan")!.asked, "optional", "what was asked is still said");
+  assert.deepEqual(out.tray, []);
 });

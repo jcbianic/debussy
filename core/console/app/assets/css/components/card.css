@@ -24,10 +24,10 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-course li { position: relative; }
 .card-frieze-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 26px; padding: 3px 8px 3px 0; }
 /* A stage: its pin, then two lines: its name and time, its status (or its end), the state it waits in and « ×n », which wrap rather than end in an ellipsis. */
-.card-stage { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; padding: 3px 6px 4px 0; border-radius: 6px; cursor: pointer; }
-/* a stage is a tab (E2): the one chosen is tinted, the focus is drawn */
+.card-stage { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; width: 100%; padding: 3px 6px 4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* a stage is a pressed button (E2, 536): the one chosen is tinted, the focus is drawn */
 .card-stage:hover { background: var(--sk-sunk); }
-.card-stage[aria-selected="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); }
+.card-stage[aria-pressed="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); }
 .card-stage:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .card-stage__first { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .card-stage__first b { min-width: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
@@ -89,10 +89,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__tab:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .card-artifact-bar__tab[aria-selected="true"] { border-color: var(--sk-accent); background: var(--sk-raised); color: var(--sk-ink); }
 .card-artifact-bar__sep { flex: none; width: 1px; height: 20px; margin: 0 6px 0 auto; background: var(--sk-line); }   /* the pieces stay at the start, the card's own views go to the end */
-.card-artifact-bar__tab--expected { border-style: dashed; border-color: var(--sk-line); color: var(--sk-ink2); }   /* expected, not deposited: dotted like what is to come */
-.card-artifact-bar__more { flex: none; height: 28px; padding: 0 8px; border: 1px dashed var(--sk-line); border-radius: 6px; background: transparent; color: var(--sk-ink2); font-size: 12px; cursor: pointer; }
-.card-artifact-bar__more[aria-pressed="true"] { border-style: solid; color: var(--sk-ink); }
-.card-artifact-bar__more:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .card-artifact-bar__none { flex: none; padding: 0 8px; color: var(--sk-ink2); font-size: 12.5px; }
 .card-artifact-bar__tab--tool { gap: 6px; padding: 0 8px; color: var(--sk-ink3); font-size: 12.5px; }
 .card-artifact-bar__tab--tool[aria-selected="true"] { color: var(--sk-ink); }
@@ -738,3 +734,55 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-version-chip__pending { min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .card-outline a[data-pending] { padding-right: 28px; }
 .card-outline__pending { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* The pieces of a stage in the rail, and what is asked from them (536): a line a piece (a mark, its name, a tag), the hand or the lock in place of the tag on the pointer or the focus, the tray of the types the stage could still take, a refusal under what was asked.
+   The hand never sits over the tag, and never widens the line: a touch screen has no pointer to wait for, so it shows the hand after the tag. */
+.card-piece { display: flex; align-items: center; }
+.card-piece .card-line { flex: 1 1 auto; min-width: 0; }
+.card-line { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr) auto; grid-template-areas: "mark name . tag"; align-items: center; gap: 0 8px; width: calc(100% - 26px); min-height: 26px; margin-left: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink2); font: inherit; text-align: left; cursor: pointer; }
+.card-line:hover { background: var(--sk-surface); }
+.card-line[aria-current="true"] { border-color: var(--sk-accent); background: var(--sk-raised); }
+.card-line[aria-current="true"] .card-line__name { font-weight: 600; }
+.card-line:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.card-piece[data-future] .card-line { border-style: dashed; border-color: var(--sk-line); }
+.card-line__mark { grid-area: mark; justify-self: center; width: 9px; height: 9px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-ink3); }
+.card-line__mark[data-state="expected"], .card-line__mark[data-state="optional"] { background: none; }
+.card-line__mark[data-state="optional"] { border-style: dashed; }
+.card-line__mark[data-state="decided"] { border-color: var(--sk-ok); background: var(--sk-ok); }
+.card-line__mark[data-state="awaits"] { border-color: var(--sk-human); background: var(--sk-human); }
+.card-line__name { grid-area: name; overflow: hidden; color: var(--sk-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; white-space: nowrap; }
+.card-line__tag[data-ask] { background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
+.card-line__tag :is(svg, .iconify) { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
+.card-piece__tools { position: absolute; top: 50%; right: 6px; display: flex; gap: 2px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 0.12s ease-out; }
+.card-piece:hover .card-piece__tools, .card-piece:focus-within .card-piece__tools, .card-piece[data-busy] .card-piece__tools { opacity: 1; pointer-events: auto; }
+.card-piece:hover .card-line__tag, .card-piece:focus-within .card-line__tag, .card-piece[data-busy] .card-line__tag { visibility: hidden; }
+.card-piece:not(:has(.card-piece__tools)):hover .card-line__tag, .card-piece:not(:has(.card-piece__tools)):focus-within .card-line__tag { visibility: visible; }
+@media (hover: none) {
+  .card-piece__tools { position: static; margin-left: 2px; opacity: 1; pointer-events: auto; transform: none; }
+  .card-piece .card-line__tag { visibility: visible !important; }
+}
+.card-ibtn { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--sk-ink2); cursor: pointer; }
+.card-ibtn :is(svg, .iconify) { width: 15px; height: 15px; }
+.card-ibtn:hover { border-color: var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink); }
+.card-ibtn:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.card-ibtn[aria-disabled="true"] { cursor: default; opacity: 0.55; }
+/* The tooltip of an icon, at once: a title waits. */
+.card-ibtn[data-tip] { position: relative; }
+.card-ibtn[data-tip]:hover::after, .card-ibtn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; padding: 3px 8px; border-radius: 6px; background: var(--sk-ink); color: var(--sk-ground); font-size: 11.5px; font-weight: 500; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.card-tray-row { display: flex; align-items: center; min-height: 28px; }
+.card-tray { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: 26px; padding: 1px 4px; }
+.card-tray__lead { position: absolute; top: 50%; left: 10px; z-index: 1; display: grid; place-items: center; width: 12px; height: 12px; border: 1.5px dashed var(--sk-ink3); border-radius: 50%; background: var(--sk-docked); color: var(--sk-ink3); transform: translateY(-50%); }
+.card-tray__lead :is(svg, .iconify) { width: 8px; height: 8px; }
+.card-tray .card-ibtn { color: var(--sk-ink3); }
+.card-tray .card-ibtn:hover, .card-tray .card-ibtn:focus-visible { border-color: color-mix(in oklab, var(--sk-human) 40%, transparent); background: var(--sk-human-bg); color: var(--sk-human); }
+.card-tray__say { min-width: 0; margin-left: 4px; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.card-refusal { display: flex; align-items: flex-start; gap: 6px; margin: 2px 0 4px 26px; padding: 6px 8px; border: 1px solid color-mix(in oklab, var(--sk-bad) 35%, transparent); border-radius: 10px; background: color-mix(in oklab, var(--sk-bad) 9%, transparent); color: var(--sk-ink); font-size: 12px; }
+.card-refusal > :first-child { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--sk-bad); }
+.card-refusal > :first-child :is(svg, .iconify) { width: 14px; height: 14px; }
+.card-refusal > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.card-refusal .card-ibtn { width: 20px; height: 20px; }
+@media (prefers-reduced-motion: no-preference) {
+  .card-piece[data-busy] .card-ibtn :is(svg, .iconify), .card-tray .card-ibtn[data-busy] :is(svg, .iconify) { animation: card-ask-breathe 0.9s ease-in-out 8; }
+  @keyframes card-ask-breathe { 50% { opacity: 0.35; } }
+}

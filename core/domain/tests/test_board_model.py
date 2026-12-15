@@ -1282,8 +1282,8 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
         Said(7, "decision", {"decision": "framing", "option": "go"}),
         Said(8, "decision", {"decision": "landing", "option": "fix"}),
     ]
-    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0, 0)
-    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0, 0)  # any iterable, once
+    assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0, 0, {})
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0, 0, {})  # any iterable, once
 
 
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
@@ -1293,8 +1293,9 @@ def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_t
         {},
         0,
         0,
+        {},
     )
-    assert fold([]) == ({}, {}, {}, 0, 0)
+    assert fold([]) == ({}, {}, {}, 0, 0, {})
 
 
 # ---- the demand: what the Director asks for the entry into a state (card 54)
@@ -1319,8 +1320,20 @@ def test_a_demand_is_a_line_the_board_folds_by_the_state_it_aims_at_the_last_of_
         Said(6, "demand", {"for": "validation", "required": "shots proto", "optional": ""}),
         Said(None, "demand", {"for": "done", "required": "shots", "optional": ""}),  # not placed yet
     ]
-    _, _, demands, _, _ = fold(lines)
+    _, _, demands, _, _, _ = fold(lines)
     assert demands == {"review": c.Demand(4, (), ("proto",)), "validation": c.Demand(6, ("shots", "proto"), ())}
+
+
+def test_536_fold_a_demand_with_no_step_adds_to_the_wishes_type_by_type_and_never_to_the_demands():
+    lines = [
+        Said(3, "demand", {"for": "", "required": "", "optional": "proto"}),
+        Said(4, "demand", {"for": "", "required": "", "optional": "shots"}),
+        Said(6, "demand", {"for": "", "required": "", "optional": "proto framing"}),
+        Said(7, "demand", {"for": "validation", "required": "shots", "optional": ""}),
+    ]
+    _, _, demands, _, _, wishes = fold(lines)
+    assert wishes == {"proto": 6, "shots": 4, "framing": 6}
+    assert demands == {"validation": c.Demand(7, ("shots",), ())}
 
 
 def test_a_state_asks_for_what_was_demanded_for_it_and_that_alone():
@@ -1376,6 +1389,48 @@ def test_a_demand_names_only_the_types_the_step_makes_demandable():
         c.demand(Facts("framing", type="t"), "review", ["shots"], ["framing"])  # declared by the type, not demandable for `review`
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
     assert e.value.why == "« framing » ne se demande pas pour l'état « review » : shots, proto"
+
+
+@pytest.mark.proves("536:C7")
+def test_536_c7_cycle_demand_anytime_refuses_a_step_or_a_required_type():
+    cards = grammar.parse(ASKED).cards
+    f = Facts("framing", type="t")
+    for to, required in (("review", []), ("", ["shots"])):
+        with pytest.raises(DomainError) as e:
+            cards.demand(f, to, required, ["proto"], anytime=True)
+        assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
+        assert e.value.why == "un souhait est sans étape et facultatif"
+    with pytest.raises(DomainError) as e:
+        cards.demand(f, "", [], [], anytime=True)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
+    with pytest.raises(DomainError) as e:
+        cards.demand(f, "", [], ["gone"], anytime=True)  # a type the card does not declare
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "ARTIFACT")
+
+
+@pytest.mark.proves("536:C3")
+def test_536_c3_cycle_demand_anytime_takes_a_type_no_state_makes_demandable_and_returns_no_step():
+    cards = grammar.parse(ASKED).cards
+    # `framing` is demandable nowhere from `done`, and a card at `done` has no step ahead: a wish is still taken
+    assert cards.demand(Facts("done", type="t"), "", [], ["framing", "proto", "framing"], anytime=True) == ("", (), ("framing", "proto"))
+
+
+@pytest.mark.proves("536:C3")
+def test_536_c3_a_wish_leaves_every_gate_as_it_was():
+    d = grammar.parse(ASKED)
+    framed = {"framing": 2}
+    plain = Facts("review", framed, type="t")
+    wished = Facts("review", framed, wishes={"shots": 9, "proto": 9}, type="t")
+    assert d.cards.gates(wished) == d.cards.gates(plain)
+    d.cards.admit(wished, "validation")  # `shots` was wished, not demanded: nothing holds the door
+
+
+def test_536_cycle_demands_a_wish_is_wanted_with_no_state_optional_deposited_once_a_deposit_follows_it():
+    cards = grammar.parse(ASKED).cards
+    assert cards.demands(Facts("review", {"shots": 4}, wishes={"shots": 6}, type="t")) == [c.Wanted("", "shots", False, False, False)]
+    assert cards.demands(Facts("review", {"shots": 7}, wishes={"shots": 6, "gone": 6}, type="t")) == [
+        c.Wanted("", "shots", False, True, False)
+    ]  # a type the card does not declare is left out
 
 
 @pytest.mark.parametrize(

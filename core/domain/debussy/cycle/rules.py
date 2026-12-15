@@ -267,10 +267,10 @@ class CycleRules:
         q = self._cycle.type_of(facts).question()
         return q.id if q else ""
 
-    def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str]) -> Asked:
-        """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`judge.Cycle.demand`)."""
-        state, need, wish = self._cycle.demand(facts, to, required, optional)
-        label = next(s.label for s in self._cycle.states if s.id == state)
+    def demand(self, facts: d.Facts, to: str, required: Sequence[str], optional: Sequence[str], anytime: bool = False) -> Asked:
+        """A demand the card may be given for its next step (`to`: "" the next one of its path), or refused (`judge.Cycle.demand`); a wish (`anytime`) has no step and no label."""
+        state, need, wish = self._cycle.demand(facts, to, required, optional, anytime)
+        label = next((s.label for s in self._cycle.states if s.id == state), "")
         t = self._cycle.type_of(facts)
         briefs = [b for x in (*need, *wish) if (a := t.artifact(x)) is not None and (b := d.brief(a))]
         return Asked(state=state, label=label, required=list(need), optional=list(wish), briefs=briefs)
@@ -286,7 +286,7 @@ class CycleRules:
         ahead = {s.id for s in self._cycle.ask_steps(facts)}
         found: dict[str, Literal["required", "optional"]] = {}
         for w in self._cycle.demands(facts):
-            if w.state in ahead and not w.deposited and (w.required or w.type not in found):
+            if (w.state in ahead or w.state == "") and not w.deposited and (w.required or w.type not in found):
                 found[w.type] = "required" if w.required else "optional"
         return found
 
@@ -298,7 +298,7 @@ class CycleRules:
         return [
             DemandedView(
                 state=w.state,
-                state_label=labels[w.state],
+                state_label=labels.get(w.state, ""),
                 type=w.type,
                 type_label=types.get(w.type, w.type),
                 required=w.required,

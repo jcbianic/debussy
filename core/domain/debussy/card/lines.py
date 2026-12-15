@@ -123,11 +123,15 @@ def checked[L: Writes[object]](line: L, caller: Caller) -> L:
     return line
 
 
-def demand_text(step: str, required: Sequence[str], optional: Sequence[str], labels: Mapping[str, str], briefs: Sequence[str]) -> str:
-    """What a demand's line says: the step it aims at (its label), each type of artifact asked in the board's words, required or
-    optional, then the brief of each."""
+def demand_text(
+    step: str, required: Sequence[str], optional: Sequence[str], labels: Mapping[str, str], briefs: Sequence[str], note: str = ""
+) -> str:
+    """What a demand's line says: the step it aims at (its label; "sans étape" for a wish), each type of artifact asked in the board's
+    words, required or optional, the Director's note on one line when there is one, then the brief of each."""
     words = [f"« {labels[a]} » (obligatoire)" for a in required] + [f"« {labels[a]} » (facultatif)" for a in optional]
-    return "\n".join([f"pour « {step} » : {', '.join(words)}", *briefs])
+    aim = f"pour « {step} »" if step else "sans étape"
+    said = " ".join(note.split())
+    return "\n".join([f"{aim} : {', '.join(words)}", *([f"Note : {said}"] if said else []), *briefs])
 
 
 def demand_told(text: str) -> str:
