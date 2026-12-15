@@ -375,6 +375,14 @@ class AssignmentStore:
         received = self._db.execute(f"SELECT o.role, COUNT(*) {join} WHERE x.role = ? GROUP BY o.role", (role,))
         return {r[0]: r[1] for r in given}, {r[0]: r[1] for r in received}
 
+    def by_role(self) -> dict[str, tuple[int, float]]:
+        """Every role an assignment has, archived ones included, with how many have it and what their own sessions cost: one grouping in
+        SQL, a row a role, no assignment nor session loaded."""
+        rows = self._db.execute(
+            f"SELECT a.role, COUNT(*), SUM((SELECT COALESCE(SUM(s.cost_usd), 0) FROM sessions s WHERE {_OWN})) FROM assignments a GROUP BY a.role"
+        )
+        return {r[0]: (int(r[1]), float(r[2] or 0)) for r in rows}
+
     def born(self, role: str) -> list[tuple[str, str]]:
         """The distinct `(agent, args)` an agent's assignments kept at their birth, in the order the first of each was born: what versions
         are numbered from (`model.numbering`), read by SQL grouping with no session and no assignment loaded."""
