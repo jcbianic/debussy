@@ -819,7 +819,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_cli_root.py": 129,
     "cli/tests/test_contract_cli.py": 261,  # card 541 (T1): `help` is proved in test_help_cli.py
     "cli/tests/test_director_cli.py": 125,
-    "cli/tests/test_help_cli.py": 351,  # card 541 (review 1): per-entry reasons, the root read from the group, the three gestures; (T4) the page of a command, framed on a terminal and plain redirected, its JSON, the also lines
+    "cli/tests/test_help_cli.py": 356,  # card 541 (review 1): per-entry reasons, the root read from the group, the three gestures; (T4) the page of a command, framed on a terminal and plain redirected, its JSON, the also lines; a name that is topic and command is suggested once
     "cli/tests/test_host_cli.py": 67,
     "cli/tests/test_instance_agents_cli.py": 207,
     "cli/tests/test_instance_align_cli.py": 151,
