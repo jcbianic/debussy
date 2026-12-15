@@ -52,7 +52,7 @@ run = "debussy card artifact --id {card} --type <type> --url <https-address>"
 
 [[topic.gesture]]
 name = "Deposit captures"
-does = "for a demo: the manifest and the images it names, one --file each, at the commit they show"
+does = "for a demo: the manifest and the images it names, repeat --file for each, at the commit they show"
 run = "debussy card artifact --id {card} --type <type> --file <file> --commit <sha>"
 
 [[topic.gesture]]
