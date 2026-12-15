@@ -6,11 +6,12 @@ import type { CardShelf } from "../../utils/cards";
 const props = defineProps<{ card: string; shelf: CardShelf }>();
 const full = defineModel<boolean>("full", { default: false });
 const zoning = defineModel<boolean>("zoning", { default: false });
+const keyboard = useKeyboard();   // read here, in setup: where the server renders a computed, no instance is current, and inject gives nothing
 const feedback = useCardFeedback(() => props.card);
 const zoneable = ref(false);
 useCommands(() => ({ "card.viewer.zone": zoneable.value ? () => { zoning.value = !zoning.value; } : undefined }));
-const zoneKbds = computed(() => commandKbds(useKeyboard().bound.value, "card.viewer.zone"));
-watch(() => props.card, () => { zoning.value = false; });
+const zoneKbds = computed(() => commandKbds(keyboard.bound.value, "card.viewer.zone"));
+watch([() => props.card, () => props.shelf.type], () => { zoning.value = false; });
 </script>
 
 <template>

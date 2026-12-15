@@ -86,7 +86,7 @@ test("`n` is a command of the page, to the next « À toi » entry, given only w
 test("« Mode Zone » is z on the artifact page and on the card (its captures region gives the act), with no other command on that key", () => {
   const zone = CARD_ARTIFACT_COMMANDS.list.find((c) => c.id === "card.viewer.zone");
   assert.deepEqual([zone?.label, zone?.keys], ["card.commands.viewerZone", ["z"]]);
-    assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
+  assert.equal(CARD_ARTIFACT_COMMANDS.list.flatMap((c) => c.keys).filter((k) => k === "z").length, 1);
 });
 
 test("v reads the file in the Diff: declared on the card, given an act only with the diff's acts, and the step apart", () => {

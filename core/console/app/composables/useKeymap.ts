@@ -6,7 +6,7 @@ import type { InjectionKey } from "vue";
 
 type Acts = Readonly<Record<string, (() => void) | undefined>>;
 interface Keyboard { bound: ComputedRef<BoundCommand[]>; catalogue: ComputedRef<CatalogueEntry[]> }
-const KEYBOARD: InjectionKey<Keyboard> = Symbol("keyboard");
+export const KEYBOARD: InjectionKey<Keyboard> = Symbol("keyboard");
 
 /** The palette, open or not: ⌘K or ? opens it, ⌘K closes it. */
 export const usePalette = () => useState("palette-open", () => false);

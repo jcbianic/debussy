@@ -1,8 +1,9 @@
 // The captures region (ADR 0104 D3; card 542): it reads the buffer itself, holds the Zone mode and gives `card.viewer.zone` only while Zone is usable.
-import { defineComponent, h, Suspense } from "vue";
+import { computed, defineComponent, h, ref, Suspense } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
+import { KEYBOARD } from "../../../../../app/composables/useKeymap.ts";
 import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import { CAPTURES, detail } from "../../../test/fixtures.ts";
 import Region from "./CapturesRegion.vue";
@@ -59,6 +60,31 @@ test("changing the card puts the mode off", async () => {
   await settle();
   assert.equal(pressed(find), "true");
   await set({ card: "17" });
+  await settle();
+  assert.equal(pressed(find), "false");
+  unmount();
+});
+
+test("the keys of the Zone mode follow the console's keyboard as it changes, the keyboard being the layout's and not the harness's empty one", async () => {
+  serve();
+  const bound = ref<{ id: string; keys: string[] }[]>([]);
+  const { find, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES }, undefined, [[KEYBOARD, { bound: computed(() => bound.value), catalogue: computed(() => []) }]]);
+  await settle();
+  assert.equal(find("[data-test=card-zone] kbd"), null);
+  bound.value = [{ id: "card.viewer.zone", keys: ["z"] }];   // the layout binds the page's commands once it is mounted: the region's keys are read again, in the scheduler, where no instance is current
+  await settle();
+  assert.equal(find("[data-test=card-zone] kbd")?.textContent, "Z");
+  unmount();
+});
+
+test("changing the shelf's type puts the mode off", async () => {
+  serve();
+  const { find, set, unmount } = await mount(CapturesRegion, { card: "16", shelf: CAPTURES });
+  await settle();
+  acts()["card.viewer.zone"]!();
+  await settle();
+  assert.equal(pressed(find), "true");
+  await set({ shelf: { ...CAPTURES, type: "other" } });
   await settle();
   assert.equal(pressed(find), "false");
   unmount();

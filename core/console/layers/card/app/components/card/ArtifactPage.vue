@@ -25,7 +25,8 @@ const dagLast = defineModel<string>("dagLast", { default: "" });   // the box th
 const box = defineModel<string>("box", { default: "" });
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen: the page holds it, `f` toggles it
 const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode of the captures and of a prototype's frame: the page holds it, `z` toggles it
-const zoneKbds = computed(() => commandKbds(useKeyboard().bound.value, "card.viewer.zone"));   // the keys the console gives the Zone mode, read only
+const keyboard = useKeyboard();   // in setup: a computed read on the server has no instance, and inject gives nothing
+const zoneKbds = computed(() => commandKbds(keyboard.bound.value, "card.viewer.zone"));   // the keys the console gives the Zone mode, read only
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
