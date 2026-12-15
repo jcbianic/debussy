@@ -69,7 +69,7 @@ class Debussy:
     runners: runners.Runners  # the register of the places where runs happen, the Hub's own among them (ADR 0106)
     account: account.Accounts
     settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
-    mark: Callable[[], str]  # where the ledger stands (`Ledger.mark`): what the gateway watches to tell the console it changed (ADR 0087)
+    mark: Callable[[bool], str | None]  # `Ledger.mark`, waiting for its lock or not: what the gateway watches (ADR 0087)
     metered: Callable[
         [], AbstractContextManager[LedgerTime]
     ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)

@@ -96,9 +96,9 @@ def test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays(tmp_
     # open, every 2 s, at rest.
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path), "DEBUSSY_CLAUDE": "/nonexistent/claude"}))
     d.sweep()  # the first keeps what it found: its cursor, the machine's sample of the slot
-    before = d.mark()
+    before = d.mark(True)
     if d.sweep()["host"] == host.Sampled():  # the same slot of 5 minutes: the machine sampled nothing new
-        assert d.mark() == before
+        assert d.mark(True) == before
 
 
 def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_the_agent_brick(tmp_path):

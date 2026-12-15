@@ -44,7 +44,7 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast, overload
 
 from debussy.kernel.caller import Party
 from debussy.kernel.errors import refused
@@ -110,25 +110,28 @@ class _Lock:
             self._drop()
 
     @contextlib.contextmanager
-    def real(self) -> Iterator[None]:
-        """The take of the real lock, timed, whatever the scope."""
-        self._take()
+    def real(self, wait: bool = True) -> Iterator[bool]:
+        """The take of the real lock, timed, whatever the scope. `wait=False`: taken only if no other thread holds it; whether it was."""
+        if not self._take(wait):
+            yield False
+            return
         try:
-            yield
+            yield True
         finally:
             self._drop()
 
-    def _take(self) -> bool:
+    def _take(self, wait: bool = True) -> bool:
         mine = self._mine
         depth = getattr(mine, "depth", 0)
-        mine.depth = depth + 1
         if depth:
+            mine.depth = depth + 1
             return self._raw.acquire()
         asked = time.perf_counter()
         meters = self._meters.get()
-        got = self._raw.acquire()
-        mine.took = (meters, asked, time.perf_counter())
-        return got
+        if not self._raw.acquire(wait):
+            return False
+        mine.depth, mine.took = 1, (meters, asked, time.perf_counter())
+        return True
 
     def _drop(self) -> None:
         mine = self._mine
@@ -294,12 +297,17 @@ class Ledger:
         with self.lock.real():
             return int(self._writer.execute("PRAGMA user_version").fetchone()[0])
 
-    def mark(self) -> str:
+    @overload
+    def mark(self, wait: Literal[True] = True) -> str: ...
+    @overload
+    def mark(self, wait: bool) -> str | None: ...
+    def mark(self, wait: bool = True) -> str | None:
         """Where the file stands: a mark that moves at every commit to it, this connection's (the rows it changed) or another
         process's (`PRAGMA data_version`), and stays while nothing is written. What the gateway watches to tell the console that the
-        ledger changed (ADR 0087); it says nothing of what changed. A transaction this connection rolls back may move it too."""
-        with self.lock.real():
-            return f"{self._writer.execute('PRAGMA data_version').fetchone()[0]}.{self._writer.total_changes}"
+        ledger changed (ADR 0087); it says nothing of what changed. A transaction this connection rolls back may move it too.
+        `wait=False`: None at once, rather than wait, while another thread holds the lock (the pass, a write): what an event loop asks."""
+        with self.lock.real(wait) as taken:
+            return f"{self._writer.execute('PRAGMA data_version').fetchone()[0]}.{self._writer.total_changes}" if taken else None
 
     @property
     def latest(self) -> int:

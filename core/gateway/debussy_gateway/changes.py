@@ -26,15 +26,18 @@ MARK = "X-Debussy-Mark"  # the header of a GET's answer that says the mark it wa
 class Watch:
     """Where the ledger stands, and a wait for it to move."""
 
-    def __init__(self, mark: Callable[[], str]):
+    def __init__(self, mark: Callable[[bool], str | None]):
+        """`mark`: where the ledger stands (`Ledger.mark`), waiting for the ledger's lock or None at once while it is held."""
         self._mark = mark
         self._start = secrets.token_hex(4)
         self.now = ""
         self._moved = asyncio.Event()
 
     async def read(self) -> None:
-        """Reads the mark (with the ledger's lock, in a thread) and wakes whoever waits when it moved."""
-        mark = f"{self._start}:{await asyncio.to_thread(self._mark)}"
+        """Reads the mark and wakes whoever waits when it moved: in the loop, a few microseconds, when the ledger's lock is free; in a
+        thread, which waits for it, while it is held (the pass, a write) and at the first read, which opens the ledger."""
+        found = self._mark(False) if self.now else None
+        mark = f"{self._start}:{found or await asyncio.to_thread(self._mark, True)}"
         if mark != self.now:
             self.now, moved, self._moved = mark, self._moved, asyncio.Event()
             moved.set()

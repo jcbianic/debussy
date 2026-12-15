@@ -1,6 +1,7 @@
 """`/changes` (ADR 0087): the console is told when the ledger moved, by a stream, and what moved is not said."""
 
 import asyncio
+import threading
 
 from debussy.card import NewCard
 from debussy.kernel import director as kernel
@@ -16,11 +17,30 @@ def test_the_watch_moves_when_the_ledger_has_a_commit_and_stays_when_nothing_is_
         assert first and not await watch.moved(0.05), "nothing written: it stays"
         world.cards.create(NewCard(title="Une carte", board="b"))
         waiting = asyncio.create_task(watch.moved(5))
+        await asyncio.sleep(0)  # it waits already, as a stream does: the read below, in the loop, awaits nothing
         await watch.read()
         assert await waiting and watch.now != first
 
     world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
     asyncio.run(run())
+
+
+def test_the_watch_reads_the_mark_in_the_loop_while_the_lock_is_free_and_waits_for_it_in_a_thread_while_it_is_held():
+    held, asked = [False], []
+
+    def mark(wait: bool) -> str | None:
+        asked.append(("waits" if wait else "at once", "loop" if threading.current_thread() is threading.main_thread() else "thread"))
+        return None if held[0] and not wait else "1.0"
+
+    async def run() -> None:
+        watch = Watch(mark)
+        await watch.read()  # the first opens the ledger
+        await watch.read()
+        held[0] = True
+        await watch.read()
+
+    asyncio.run(run())
+    assert asked == [("waits", "thread"), ("at once", "loop"), ("at once", "loop"), ("waits", "thread")]
 
 
 def test_a_watch_born_of_another_start_is_another_mark_on_the_same_ledger(world):
