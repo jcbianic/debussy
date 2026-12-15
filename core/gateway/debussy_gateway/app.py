@@ -313,8 +313,10 @@ def serve(app: FastAPI, **config: Any) -> None:
 def main() -> None:  # `python -m debussy_gateway.app`
     directors = Settings.from_env().directors
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
-    # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway
-    serve(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
+    # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway. No
+    # access log: a line a request (a console's polling, about two a second per tab) in gateway.log, which nothing reads and nothing
+    # bounds; the relevé counts the routes (`debussy timing top`)
+    serve(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1, access_log=False)
 
 
 if __name__ == "__main__":
