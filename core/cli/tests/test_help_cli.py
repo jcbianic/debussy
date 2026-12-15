@@ -349,3 +349,8 @@ def test_a_name_that_is_a_topic_a_word_and_a_command_ends_on_its_two_other_forms
     word = cli("help", "session").output
     assert word.rstrip().endswith("also: command debussy session -h") and "also: word" not in word
     assert "also:" not in cli("help", "artifacts").output
+
+
+def test_a_name_that_is_topic_and_command_is_closest_once(cli):
+    near = cli("help", "nope").output.split("Closest:")[1].split("Topics:")[0].split()
+    assert near and len(near) == len(set(near))

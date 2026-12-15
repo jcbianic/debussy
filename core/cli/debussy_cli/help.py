@@ -267,7 +267,7 @@ def topic_text(t: Topic, you: You | None, glossary: list[Entry] | None, root: li
 
 
 def closest(asked: str, all_topics: dict[str, Topic], root: list[str], glossary: list[Entry]) -> list[str]:
-    return difflib.get_close_matches(asked, [*all_topics, *(e.word.lower() for e in glossary), *root], n=3, cutoff=0.4)
+    return difflib.get_close_matches(asked, list(dict.fromkeys([*all_topics, *(e.word.lower() for e in glossary), *root])), n=3, cutoff=0.4)
 
 
 def refusal(asked: str, all_topics: dict[str, Topic], root: list[str], glossary: list[Entry]) -> DomainError:
