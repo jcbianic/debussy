@@ -5,9 +5,9 @@ import type { AskReply } from "../../utils/receipt";
 
 const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string;
-  now?: number; folds?: TileFolds; splits?: CardSplit[]; board?: string; watched?: Record<number, TileWatch>; agents?: Record<string, TileAgent>;
+  clock?: () => number; folds?: TileFolds; splits?: CardSplit[]; board?: string; watched?: Record<number, TileWatch>; agents?: Record<string, TileAgent>;
   presence?: { working: string; quiet: string }; owed?: number[]; stateTo?: (state: string) => string; depositTo?: (card: { board: string; id: number }, type: string) => string;
-}>(), { now: 0, folds: () => ({ dense: false, splits: {}, cards: {} }), splits: () => [], board: "", watched: () => ({}), owed: () => [], agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined });
+}>(), { clock: () => 0, folds: () => ({ dense: false, splits: {}, cards: {} }), splits: () => [], board: "", watched: () => ({}), owed: () => [], agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined });
 const { t } = useI18n();
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
@@ -41,7 +41,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
       <slot v-if="col.states.some((s) => s.start)" name="start" />
       <section v-if="pinnedOf(col).length" class="columns__pinned" data-test="board-pinned">
         <h3 class="columns__pinned-head">{{ t('shell.columns.pinned') }}</h3>
-        <BaseCardTile v-for="p in pinnedOf(col)" :key="p.card.id" :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)"
+        <BaseCardTile v-for="p in pinnedOf(col)" :key="p.card.id" :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :clock="clock" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)"
                       :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
       </section>
@@ -49,7 +49,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
         <template #default="{ placed: p }">
           <p v-if="isOwed(p)" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: 1 }) }}</p>
           <BaseCardTile v-else :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
-                        :now="now" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
+                        :clock="clock" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)" :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                         @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
         </template>
       </BaseSplitGroup>
@@ -60,7 +60,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
           <span v-else-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
           <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
         </div>
-        <BaseCardTile v-for="p in s.cards.filter((c) => !isOwed(c))" :key="p.card.id" :placed="p" :state="s.label" :now="now" :busy="busy" :folded="isFolded(p, s.fold)"
+        <BaseCardTile v-for="p in s.cards.filter((c) => !isOwed(c))" :key="p.card.id" :placed="p" :state="s.label" :clock="clock" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
         <p v-if="pinnedIn(s) > 0" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: pinnedIn(s) }) }}</p>
@@ -72,7 +72,7 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
   <section v-if="strays.length" class="columns__strays" data-test="board-strays">
     <h2>{{ $t('shell.columns.strays') }}</h2>
     <p>{{ $t('shell.columns.straysText') }}</p>
-    <BaseCardTile v-for="p in straysFirst" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :now="now" :busy="busy" :folded="isFolded(p)"
+    <BaseCardTile v-for="p in straysFirst" :key="p.card.id" :placed="p" :state="p.card.state || $t('shell.columns.noState')" stray :clock="clock" :busy="busy" :folded="isFolded(p)"
                   :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                   @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
   </section>

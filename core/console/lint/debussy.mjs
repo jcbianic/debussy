@@ -53,7 +53,7 @@ export const foldSyntax = [{ selector: "VElement[rawName='BaseFold'] > VStartTag
   message: "a fold's name is a literal (ADR 0086): write name=\"<layer>-<place>-<what>\", never :name" }];
 
 // A presenter drawn by the server and hydrated by the browser reads the time it is given: the clock moves between the two.
-const CLOCK = "a component draws the page's time: take `now` (useNow, in the page) as a prop, never `Date.now()`, which moves between the server's render and the browser's";
+const CLOCK = "a component draws the page's time from the page's clock: take it as a prop, best the getter `clock` (the page's `() => now.value`, of useNow) read in computeds, so a tick that changes no word draws nothing; never `Date.now()`, which moves between the server's render and the browser's";
 export const presenterSyntax = [
   ...foldSyntax,
   { selector: EFFECT_CALL, message: PRESENT },

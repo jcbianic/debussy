@@ -14,7 +14,7 @@ const behind: UpdateCheck = {
 };
 const alert: Attention = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], names: [], window: "", until: "", ledger: 75, reads: 74, command: "" };
 const props = (o: Record<string, unknown> = {}) => ({
-  about: dev, update: behind, upkeep: { ledger: 74, reads: 74, attention: [] }, now: NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
+  about: dev, update: behind, upkeep: { ledger: 74, reads: 74, attention: [] }, clock: () => NOW, checking: false, checkError: "", applying: false, applyError: "", ...o,
 });
 const text = (el: Element | null) => el!.textContent!.replace(/\s+/g, " ").trim();
 

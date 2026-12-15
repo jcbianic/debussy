@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import type { PlacedActivity, PlacedCard, TileAgent } from "../../utils/tile.ts";
-import { h, ref } from "vue";
+import { h, nextTick, ref } from "vue";
 import { QUOTA_RESET, TILE_STEADY, tileMiss } from "../../utils/tile.ts";
 import CardTile from "./CardTile.vue";
 import { inLanguage, tongueOf } from "../../../test/i18n.ts";
@@ -28,7 +28,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   ...more,
 });
 const props = (p: PlacedCard, more = {}) => ({
-  placed: p, state: "Cadrage", now: NOW, busy: false, folded: false, to: `/boards/${p.card.board}/cards/${p.card.id}`, cardHandlerTo: `/sessions/${p.activity.handler}`, ...more,
+  placed: p, state: "Cadrage", clock: () => NOW, busy: false, folded: false, to: `/boards/${p.card.board}/cards/${p.card.id}`, cardHandlerTo: `/sessions/${p.activity.handler}`, ...more,
 });
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
 const parts = (el: Element | null) => [...(el?.children ?? [])].map((c) => text(c)).filter(Boolean);
@@ -550,11 +550,24 @@ test("the handler's own question shows its author too, and no receipt", async ()
 });
 
 test("an answer given draws its receipt in place of the question, « Non reçue » once the 5 minutes passed; retell is relayed", async () => {
-  const { find, emitted } = await mount(CardTile, props(placed({ word: "handed" }, { answered: [receipt()] }), { now: NOW + 1000 }));
+  const { find, emitted } = await mount(CardTile, props(placed({ word: "handed" }, { answered: [receipt()] }), { clock: () => NOW + 1000 }));
   assert.equal(find("[data-test=question-who]"), null);
   assert.equal(find("[data-test=receipt]")!.getAttribute("data-k"), "lost");
   (find("[data-test=receipt-retell]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.retell, [[12, 5]]);
+});
+
+test("a tile with a receipt rests: a tick draws nothing again until the receipt's lost_at comes, then its « Non reçue »", async () => {
+  const at = ref(NOW - 2000);
+  const { find, updates } = await mount(CardTile, props(placed({ word: "handed" }, { answered: [receipt()] }), { clock: () => at.value }));
+  assert.equal(find("[data-test=receipt]")!.getAttribute("data-k"), "sent");
+  updates();
+  at.value += 1000;
+  await nextTick();
+  assert.deepEqual(updates(), {});
+  at.value += 1000;   // its lost_at, 12:00, comes
+  await nextTick();
+  assert.equal(find("[data-test=receipt]")!.getAttribute("data-k"), "lost");
 });
 
 test("a card with figures out of range is marked with an icon and its count, unfolded as folded; one in range carries no mark", async () => {

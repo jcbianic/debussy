@@ -5,7 +5,7 @@
 // each held on its own session page, and the journal of its cards (every card's lines); the rail keeps the repository, the engine and the state. A restart or an update is
 // followed on the page.
 import type { AttentionAct } from "../../utils/instance";
-import type { JournalLine } from "~/utils/journal";
+import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance") }] });
 const { ready, about, error, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
@@ -25,6 +25,9 @@ const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: N
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");   // the header's window: a conflict opens it, a failed publication asks again from here
+const clock = () => now.value;   // the clock the journal reads its times from, a getter that does not change: it draws again only when a time it says does
+const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);   // functions of the page: an arrow of its template is a new prop at each render, and every line of the journal is drawn again
+const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Number(journalOwner(l).ref), f.name);
 const stamp = useInstanceIconStamp();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -97,9 +100,9 @@ async function copy(text: string) {
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>
-            <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :now="now" :owner-to="ownerTo" />
-            <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :now="now" @day="goTo" />
-            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :now="now" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="(l) => cardArtifactUrl(Number(journalOwner(l).ref), l.id)" :attachment-to="(l, f) => cardFileUrl(Number(journalOwner(l).ref), f.name)"
+            <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :clock="clock" :owner-to="ownerTo" />
+            <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
+            <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="fileTo" :attachment-to="attachmentTo"
                          :empty="kinds.length ? t('instance.incidentsEmpty') : t('instance.empty')" @older="older">
               <template #filters><BaseJournalKinds v-model="kinds" /></template>
             </BaseJournal>
