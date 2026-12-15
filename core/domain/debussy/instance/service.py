@@ -56,7 +56,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         alone; REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`. A gesture of the Director asks it by itself (`Worktree.record`)
     publish_asked(follow)
                         the publisher's: the publication asked, done (published, the root aligned, `follow` asks the update and never waits),
-                        how it went kept in `draft().outcome`; None when nothing was asked
+                        how it went kept in `draft().outcome`; None when nothing was asked; REFUSED `NO_DRAFT` once for a request where the
+                        instance keeps no draft, which is removed
     publish(caller, follow)
                         the draft published, as a pull request merged in a squash, then the root aligned (`align`): the Director's alone;
                         REFUSED `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `CONFLICT` (the draft stays, untouched), `DRAFT_BUSY`
@@ -81,6 +82,7 @@ from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Bi
 from debussy.board import Orphan
 from debussy.instance import align as aligning
 from debussy.instance import curtain, equip, palette, rename, rewording, setup, style, updating
+from debussy.instance import draft as drafts
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -587,10 +589,13 @@ class Keeper:
 
     def publish_asked(self, follow: Callable[[str], Literal["asked", "moved"]]) -> Outcome | None:
         """The publication a gesture of the Director asked, done by the one publisher (the loop of `debussy start`): published, the root aligned
-        (`follow` asks the update, it never waits for it), and how it went kept for `draft().outcome`. None when nothing was asked."""
-        if (
-            self._draft is None or not self._draft.take() or not self._draft.waiting()
-        ):  # a request with nothing behind it changes no outcome
+        (`follow` asks the update, it never waits for it), and how it went kept for `draft().outcome`. None when nothing was asked. REFUSED
+        `NO_DRAFT`, once, for a request the instance cannot take (it keeps no draft): removed, else the publisher wakes for it on every turn."""
+        if self._draft is None:
+            if self._folder is not None and drafts.take(self._folder):
+                raise refused("NO_DRAFT", "une publication était demandée, mais l'instance n'a pas de brouillon : la demande est retirée")
+            return None
+        if not self._draft.take() or not self._draft.waiting():  # a request with nothing behind it changes no outcome
             return None
         self._draft.keep(Outcome(state="publishing"))
         return self._draft.keep(self._published(follow))
