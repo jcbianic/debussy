@@ -2169,7 +2169,8 @@ class Cards:
                 every = self._store.listed(
                     board=board, state=state, query=query, archived=False, ids=ids, asked_from=asked_from, routine=routine, by=by
                 )
-                every = [c for c in every if self._is_open(c)]
+                read: dict[str, Cycles | None] = {}  # each board's cycles once, not each card's
+                every = [c for c in every if self._is_open(c, read)]
                 total, found, whole = len(every), every[offset : offset + limit if limit else None], every
             else:
                 found = self._store.listed(
@@ -2190,7 +2191,6 @@ class Cards:
             names, boards = self._reading.names(c.requester for c in found), self._reading.board_names([*(c.board for c in found), board])
         learned, asked = self._reading.learned(found), self._reading.asked(found)
         shown = CardListing(cards=[self._reading.card(c, names, boards, learned, asked) for c in found], total=total)
-        measured: dict[str, Entry] = {}
         if board:
             shown.board_name, shown.state_label = boards[board], label
         if activity:
@@ -2203,11 +2203,11 @@ class Cards:
                             board=board, state=state, query=query, archived=archived, ids=ids, asked_from=asked_from, routine=routine, by=by
                         )
                     )
-            outs, measured = self._reading.outs(whole)
+            outs = self._reading.outs(whole)
             shown.outs = {c.id: outs[c.id] for c in found if outs.get(c.id)}  # only those out: the page names them whatever their activity
             shown.out = sum(1 for n in outs.values() if n)
             shown.has_out = shown.out > 0
-            shown.activity = self._activities(found, measured)
+            shown.activity = self._activities(found)
         return shown
 
     def search(self, text: str, limit: int = 8) -> FoundCards:
@@ -2235,19 +2235,21 @@ class Cards:
             ]
         )
 
-    def _activities(self, found: Sequence[CardEntry], measured: Mapping[str, Entry] | None = None) -> dict[int, CardActivity]:
-        """What each of `found` is doing, by number: the board's reading of its cards, one per board (`measured`: their last measures, if read)."""
-        by_board: dict[str, list[int]] = {}
+    def _activities(self, found: Sequence[CardEntry]) -> dict[int, CardActivity]:
+        """What each of `found` is doing, by number: the one reading of activity (`Reading.activity`), board by board, of these cards
+        alone; their rank is counted on their board's line all the same, so each says what its board says (`on_board`). A board that
+        does not read, or goes while it is read, gives its cards no activity: the others' are listed all the same."""
+        by_board: dict[str, list[CardEntry]] = {}
         for c in found:
             if c.board and not c.archived_at:
-                by_board.setdefault(c.board, []).append(c.id)
+                by_board.setdefault(c.board, []).append(c)
         doing: dict[int, CardActivity] = {}
-        for board, ids in by_board.items():
-            try:
-                on = self._reading.board(board, only=ids, receipts=True, measured=measured)
-            except DomainError:
-                continue
-            doing |= {p.card.id: p.activity for p in [*(p for col in on.columns for s in col.states for p in s.cards), *on.strays]}
+        with self._agents.naming():  # the agents' names on one `stat` of their files, whatever the number of boards
+            for board, cards in by_board.items():
+                try:
+                    doing |= self._reading.activity(board, self._cycle_for(board), cards).activity
+                except DomainError:
+                    continue
         return doing
 
     def armable(self, board: str, group: str = "", fresh: bool = False) -> ArmableIssues:
@@ -3062,14 +3064,18 @@ class Cards:
     def _view(self, c: CardEntry) -> CardView:
         return self._reading.card(c, self._reading.names([c.requester]))
 
-    def _is_open(self, c: CardEntry) -> bool:
-        """Whether a card is open: not archived, and not at an end state of its board (one that does not read counts as open)."""
+    def _is_open(self, c: CardEntry, read: dict[str, Cycles | None] | None = None) -> bool:
+        """Whether a card is open: not archived, and not at an end state of its board (one that does not read counts as open). `read`:
+        the boards' cycles already read, by board, which it fills: a list asks it of many cards."""
         if c.archived_at is not None:
             return False
-        try:
-            return not self._cycle_for(c.board).cards.outcome(c.state)
-        except DomainError:
-            return True
+        read = {} if read is None else read
+        if c.board not in read:
+            try:
+                read[c.board] = self._cycle_for(c.board)
+            except DomainError:
+                read[c.board] = None
+        return (cycles := read[c.board]) is None or not cycles.cards.outcome(c.state)
 
     def _open_card(self, id: int) -> bool:
         c = self._store.card(id)

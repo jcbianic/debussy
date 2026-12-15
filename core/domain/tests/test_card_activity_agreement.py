@@ -6,6 +6,7 @@ import pytest
 
 from debussy.board import SetCapacity
 from debussy.card import Ask, Change, NewCard, Split, SubCard
+from debussy.kernel.errors import not_found
 
 BOARD = """
 [board]
@@ -247,3 +248,76 @@ def test_a_card_with_a_demand_pending_shows_it_the_same_on_its_page_its_board_an
     assert placed(world.cards.reads.on_board("asked"))[c].activity == on_page
     assert placed(world.cards.reads.on_board("asked", query="Attend"))[c].activity == on_page
     assert world.cards.list(board="asked", ids=[c], activity=True).activity[c] == on_page
+
+
+def test_a_listing_reads_the_work_of_its_page_alone_on_a_board_that_tracks_no_figure(agree, monkeypatch):
+    for title in ("Alpha", "Beta", "Gamma", "Delta"):
+        new(agree, title)
+    asked: list[str] = []
+    reach = agree.assignments.reach
+
+    def reached(owners, *args, **kwargs):
+        owners = list(owners)
+        asked.extend(owners)
+        return reach(owners, *args, **kwargs)
+
+    monkeypatch.setattr(agree.assignments, "reach", reached)
+    [page] = agree.cards.list(board="agree", limit=1, activity=True).cards
+    # the page's activity is its own card's (the line counted on the board's cards, whose work is read only when a capacity or a pause
+    # may hold the card), and a board without targets has no figure out: the work of the other cards is not read (before: all of it,
+    # for the board's header and for the figures out of range, ~130 ms of /cards at five times the bench)
+    assert set(asked) == {f"card:{page.id}"}
+
+
+def test_the_open_cards_are_listed_on_as_many_statements_for_ten_cards_as_for_one(world):
+    def statements(n: int) -> int:
+        w = type(world)()
+        w.define("agree", BOARD)
+        for i in range(n):
+            new(w, f"Carte {i}")
+        with w.ledger.metered() as took:
+            assert w.cards.list(open=True, activity=True).total == n
+        w.close()
+        return int(took.statements)
+
+    # each board's cycles read once, not each card's (before: 4756 statements at five times the bench)
+    assert statements(1) == statements(10)
+
+
+def test_a_listing_gives_a_drawn_split_s_mother_and_sub_cards_the_activity_of_their_page(world):
+    world.define("cut", SPLIT)
+    world.boards.set_capacity("cut", SetCapacity(value=1))
+    mother = world.cards.create(NewCard(title="Mère", board="cut")).id
+    made = [m.id for m in world.cards.split(str(mother), Split(cards=[SubCard(title="Un"), SubCard(title="Deux")]))]
+    other = world.cards.create(NewCard(title="Autre", board="cut")).id
+    listed = world.cards.list(board="cut", activity=True).activity
+    # the board places a drawn split's cards in its groups, not at their states: a listing that kept the board's placed cards gave them
+    # no activity; it reads theirs as it reads any other's
+    assert sorted(listed) == sorted([mother, *made, other])
+    for c in (mother, *made, other):
+        assert listed[c] == world.cards.get(str(c)).activity
+
+
+def test_a_board_that_goes_while_a_listing_reads_it_leaves_the_activity_of_the_other_boards_cards(agree, monkeypatch):
+    agree.define("gone", BOARD.replace("Accord", "Parti"))
+    kept = new(agree, "Gardée")
+    lost = agree.cards.create(NewCard(title="Perdue", board="gone", type="work")).id
+    holding = agree.boards.holding
+
+    def deleted(board):
+        if board == "gone":  # deleted between the read of its cycles and the rest of its reading
+            raise not_found("UNKNOWN", f"pas de board {board!r}")
+        return holding(board)
+
+    monkeypatch.setattr(agree.boards, "holding", deleted)
+    listed = agree.cards.list(activity=True)
+    assert {c.id for c in listed.cards} >= {kept, lost}
+    assert kept in listed.activity and lost not in listed.activity
+
+
+def test_the_cards_of_a_board_that_no_longer_reads_are_listed_open(agree):
+    a, b = new(agree, "Alpha"), new(agree, "Beta")
+    agree.ledger.db.execute("UPDATE boards SET definition = '[board' WHERE id = 'agree'")  # its file broken, as the ledger kept it
+    agree.ledger.db.commit()
+    listed = agree.cards.list(open=True, activity=True)
+    assert {c.id for c in listed.cards} == {a, b} and listed.activity == {}

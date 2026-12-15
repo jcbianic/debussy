@@ -1,7 +1,7 @@
 """reading: `Reading`, what `Cards` and `BoardReads` read a board with, under both and private to the brick (card 469).
 
   activity(board, cycles, cards, *, whole, population)   the one read of the activity of cards (card 234): the page, the list and the board say the same
-  board(board, query, only, agent, live, receipts, measured)   a board's cards not archived, placed at their state (`BoardReads.on_board`)
+  board(board, query, only, agent, live, receipts)             a board's cards not archived, placed at their state (`BoardReads.on_board`)
   facts, families, figures, journal, held, phases, awaits   what a card's journal and deposits say, and what the board's cycles make of it
   card, names, board_names, learned, asked   a card seen as the console shows it, and the names it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
@@ -491,14 +491,13 @@ class Reading:
         agent: str = "",
         live: bool = False,
         receipts: bool = False,
-        measured: Mapping[str, Entry] | None = None,
         lot: str = "",
     ) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
         with self._agents.naming():  # one board: its tables are asked of by its id, not read whole
-            return self._read_boards([board], query, only, agent, live, receipts, measured, lot=lot)[0][board]
+            return self._read_boards([board], query, only, agent, live, receipts, lot=lot)[0][board]
 
     def surveying(self, boards: int) -> AbstractContextManager[None]:
         """Board's survey (`Boards.surveying`) when `boards` are read, none for one: its tables are asked of by its id, and a loop of reads
@@ -520,7 +519,6 @@ class Reading:
         agent: str,
         live: bool,
         receipts: bool,
-        measured: Mapping[str, Entry] | None,
         *,
         lenient: bool = False,
         lot: str = "",
@@ -567,7 +565,7 @@ class Reading:
         reads = self.activities(
             [_Slice(b, cycles[b], [*found[b], *drawn[b].beyond], every[b]) for b in boards], whole=True
         )  # once, a split drawn or not
-        placed = self._placed([_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)], receipts, measured)
+        placed = self._placed([_Part(b, cycles[b], found[b], r) for b, r in zip(boards, reads, strict=True)], receipts)
         shown: dict[str, CardsOnBoard] = {}
         for b, read in zip(boards, reads, strict=True):
             shown[b] = self._on_board(
@@ -730,19 +728,17 @@ class Reading:
         done, total, waiting = d.split_counts((x.outcome, x.word) for x in cards)
         return CardSplit(parent=mother.id, title=mother.title, cards=cards, done=done, total=total, waiting=waiting)
 
-    def _placed(self, parts: Sequence[_Part], receipts: bool = False, measured: Mapping[str, Entry] | None = None) -> dict[int, PlacedCard]:
+    def _placed(self, parts: Sequence[_Part], receipts: bool = False) -> dict[int, PlacedCard]:
         """The cards found on each board of `parts`, each placed with what it is doing now (its activity, read: the one reading of it),
         what it awaits and where it may go, read from the ledger alone, for every board at once. `receipts`: also where the answers told
-        to whoever asked stand (`_receipts`), which reads the agents and the sessions. `measured`: the last `measured` line of these cards'
-        journals when the caller has read them already (`_outs`), so that a list reads them once."""
+        to whoever asked stand (`_receipts`), which reads the agents and the sessions."""
         everyone = [(c, p) for p in parts for c in p.found]
         with self._lock:
             owners = [d.owner(c.id) for c, _ in everyone]
             titles = self._journals.last(owners, j.TITLED)
             # one read for every card; a board that tracks no figure reads none
-            if measured is None:
-                tracked = [d.owner(c.id) for c, p in everyone if (t := p.cycles.cards.targets) is not None and t.usual]
-                measured = self._journals.last(tracked, ("measured",)) if tracked else {}
+            tracked = [d.owner(c.id) for c, p in everyone if (t := p.cycles.cards.targets) is not None and t.usual]
+            measured = self._journals.last(tracked, ("measured",)) if tracked else {}
             ends = self._ends([(c, p.cycles) for c, p in everyone])
         now = self._clock()
         asking = {w.id for c, p in everyone for w in _for_the_director(p.read.asked[c.id])}
@@ -783,28 +779,29 @@ class Reading:
         lines = self._journals.of_each([d.owner(c.id) for c, _ in done], ["state"])
         return {c.id: tl.ended_at(lines.get(d.owner(c.id), ()), y.cards.outcome) for c, y in done}
 
-    def outs(self, cards: Sequence[CardEntry]) -> tuple[dict[int, int], dict[str, Entry]]:
-        """The figures out of range of each of `cards` that sits on a board that reads (an archived card, one off a board, a board that
-        tracks nothing: none), as its tile counts them (`_out`), and the last `measured` lines read to count them: all the lines in one
-        read whatever the number of cards and of boards, and their costs in another. The ledger alone."""
+    def outs(self, cards: Sequence[CardEntry]) -> dict[int, int]:
+        """The figures out of range of each of `cards` that sits on a board that reads and tracks some (an archived card, one off a
+        board, a board without targets: none), as its tile counts them (`_out`): the last `measured` lines in one read whatever the
+        number of cards and of boards, and their costs in another. The ledger alone."""
         live = [c for c in cards if c.board and not c.archived_at]
         boards: dict[str, Cycles] = {}
         for b in {c.board for c in live}:
             try:
-                if (cycles := self._cycle_for(b)).cards.targets is not None:  # a board with only `[targets.usual]` tracks figures too
-                    boards[b] = cycles
+                t = (cycles := self._cycle_for(b)).cards.targets
             except DomainError:
                 continue
+            if t is not None and (t or t.usual):  # `[targets.usual]` alone tracks figures too; no target, no figure out: costs unread
+                boards[b] = cycles
         reading = [c for c in live if c.board in boards]
         if not reading:
-            return {}, {}
+            return {}
         with self._lock:
             measured = self._journals.last(
                 [d.owner(c.id) for c in reading if (t := boards[c.board].cards.targets) is not None and t.usual], ("measured",)
             )
             ends = self._ends([(c, boards[c.board]) for c in reading])
         costs, now = self.costs(reading), self._clock()
-        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now, ends) for c in reading}, measured
+        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now, ends) for c in reading}
 
     def _receipts(self, parts: Sequence[_Part], now: str) -> dict[int, builtins.list[AnswerReceipt]]:
         """Where the answers told to whoever asked stand (`model.receipt`), for the cards in progress among the cards found that hold one (a
