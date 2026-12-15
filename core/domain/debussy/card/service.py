@@ -287,9 +287,8 @@ Awake = Callable[
 
 
 class Cards:
-    AWAITING_AGE_S = (
-        15.0  # how long `awaiting` may say again what it said while the ledger has not moved (the console polls at 30 s at most)
-    )
+    AWAITING_AGE_S = 15.0  # how long `awaiting` may say again what it said, and `waiting`, `lines` and `awaiting` share a board's
+    # reading in progress, while the ledger has not moved (the console polls at 30 s at most)
     ENDED_SHOWN = (
         10  # the cards of each end state a board's page draws, the first of the state's order; the cards in progress are all drawn
     )
