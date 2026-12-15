@@ -18,6 +18,6 @@ export function useBoardAgentWork(board: MaybeRefOrGetter<string>, agent: MaybeR
     }
     return flying!.answer;
   };
-  const read = usePolledRead<BoardAgentWork | null>(() => `board-agent-work-${toValue(board)}-${toValue(agent)}`, fetch, { during: () => !!toValue(agent) });
+  const read = usePolledRead<BoardAgentWork | null, null>(() => `board-agent-work-${toValue(board)}-${toValue(agent)}`, fetch, { during: () => !!toValue(agent), default: () => null });   // null, not read, while none is chosen
   return { work: read.data, refresh: read.refresh, ready: read.ready };
 }

@@ -76,22 +76,40 @@ test("`when` decides on each tick, from the data as it stands", async () => {
   await unmount();
 });
 
-test("`during` holds the timer only while it is true, and reads once again when it becomes true", async () => {
+test("a reader not shown reads nothing, its first read included: `during` holds the timer only while it is true, and reads at once when it becomes true", async () => {
   gateway.on("GET /api/a", { n: 1 });
   const shown = ref(false);
-  const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000, during: () => shown.value }));
-  assert.equal(gateway.to("GET /api/a").length, 1, "read once, as any read");
+  const { result, unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000, during: () => shown.value }));
   await tick(3000);
-  assert.equal(gateway.to("GET /api/a").length, 1, "not polled while it is false");
+  assert.deepEqual([gateway.to("GET /api/a").length, result.data.value], [0, undefined], "the Home's reads on another page: none, on the server neither");
   shown.value = true;
   await tick(0);
-  assert.equal(gateway.to("GET /api/a").length, 2, "read at once when it becomes true");
+  assert.deepEqual([gateway.to("GET /api/a").length, result.data.value], [1, { n: 1 }], "read at once when it becomes true");
   await tick(1000);
-  assert.equal(gateway.to("GET /api/a").length, 3, "then polled");
+  assert.equal(gateway.to("GET /api/a").length, 2, "then polled");
   shown.value = false;
   await tick(0);
   await tick(3000);
-  assert.equal(gateway.to("GET /api/a").length, 3, "and no longer once it is false again");
+  assert.equal(gateway.to("GET /api/a").length, 2, "and no longer once it is false again");
+  await unmount();
+});
+
+test("a reader shown at setup reads at once; one shown later whose read failed reads its new key at once all the same", async () => {
+  gateway.on("GET /api/x", () => { throw gateway.failure(500, "panne"); });
+  gateway.on("GET /api/y", { id: "y" });
+  const shown = ref(true);
+  const id = ref("x");
+  const at = await mountComposable(() => usePolledRead("at-once", () => $fetch("/api/y"), { ms: 1000, during: () => shown.value }));
+  assert.equal(gateway.to("GET /api/y").length, 1, "shown at setup: read as any read");
+  await at.unmount();
+  shown.value = false;
+  const { result, unmount } = await mountComposable(() => usePolledRead(() => id.value, () => $fetch(`/api/${id.value}`), { ms: 1000, during: () => shown.value }));
+  shown.value = true;
+  await tick(0);
+  assert.ok(result.error.value, "read once shown, and failed: nothing held for the key");
+  id.value = "y";
+  await tick(0);
+  assert.deepEqual([gateway.to("GET /api/y").length, result.data.value], [2, { id: "y" }], "its new key read at once, not at the timer's next tick");
   await unmount();
 });
 
