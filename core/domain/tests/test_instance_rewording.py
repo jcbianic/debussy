@@ -48,7 +48,7 @@ def test_a_reword_is_an_assignment_owned_by_its_surface_told_the_draft_the_word_
 
 def test_the_brief_names_no_command_and_a_surface_with_no_pointer_says_none(world):
     body = brief_of(world, ask(world, surface="free-form", about=""))
-    assert "debussy " not in body and "free-form" in body
+    assert "debussy " not in body.replace("`debussy help`", "") and "free-form" in body
 
 
 def test_each_call_is_a_new_assignment_and_a_new_session(world):

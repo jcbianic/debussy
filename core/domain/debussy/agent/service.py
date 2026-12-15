@@ -291,7 +291,7 @@ class Assignments:
             role is not None
             and req.birth is not None
             and not req.files
-            and not any(((role.brief or "").strip(), kept.removesuffix(identity.HELP).strip(), req.birth.brief.strip()))
+            and not any(((role.brief or "").strip(), kept, req.birth.brief.strip()))
         ):
             checked_text(req.text)
         with self._lock, self._store.transaction():
@@ -2148,7 +2148,7 @@ class Assignments:
         else:
             keepers.pop(role.id, None)
         told = identity.owning(role.id, {role.id: role, **keepers}) if keepers else ""
-        return "\n\n".join(x for x in (told, self._edited(role.id) if role.owns else "", identity.HELP) if x)
+        return "\n\n".join(x for x in (told, self._edited(role.id) if role.owns else "") if x)
 
     def _launch(self, role: Agent | None, birth: Birth | None) -> Kit | None:
         """Read before the lock (files): the kit a birth gives its assignment, kept as the fallback of one that keeps no agent
@@ -2229,7 +2229,7 @@ class Assignments:
             model=role.model or "",
             effort=role.effort or "",
             cwd=birth.cwd,
-            brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip()) if x),
+            brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip(), identity.HELP) if x),
             kit=launch.model_dump_json() if launch is not None else "",
             agent=role.kept(),
             threshold=birth.threshold,

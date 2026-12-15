@@ -39,8 +39,11 @@ def upkept(world, folder, tmp_path, clock=None, **kw):
     return Upkeep(world.sessions, world.assignments, s.instance, here, s.runtime, boards=world.boards, **kw)
 
 
+HELP = "\n\nSi tu hésites sur la commande à lancer : `debussy help`."  # what the core ends every brief on
+
+
 def prompts(world):
-    return [launch.prompt for launch, _ in world.agent.launches]
+    return [launch.prompt.replace(HELP, "") for launch, _ in world.agent.launches]
 
 
 def test_bare_there_is_nothing_to_keep(world):

@@ -42,7 +42,9 @@ def test_a_session_delegates_to_an_agent_under_its_own_born_owned_by_its_assignm
     assert (d.role, d.owner, d.owner_name, d.requester, d.cwd) == ("satie", owner.key, "ravel-7", ravel.ref, "/w")
     s = line.sessions.get(told.session)
     assert (s.session.owner, s.session.role) == (d.key, "satie")
-    assert s.messages[0].body == "Relis la PR 12.\n\n---\n\nDis-moi ce qui manque."
+    assert (
+        s.messages[0].body == "Relis la PR 12.\n\nSi tu hésites sur la commande à lancer : `debussy help`.\n\n---\n\nDis-moi ce qui manque."
+    )
 
 
 def test_it_delegates_down_a_chain_and_by_a_name_it_speaks_to_the_same_delegation_again(line):

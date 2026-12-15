@@ -19,6 +19,8 @@ from debussy.schema import MIGRATIONS, open_ledger
 from debussy.session import FakeAgent, Kit, Sessions, Start, Tell, Told
 from debussy.session.claude import ClaudeLocal
 
+HELP = "Si tu hésites sur la commande à lancer : `debussy help`."
+
 
 def before_the_rekey(path):
     """The ledger as the migration under test leaves it: opened to the entry before the rekey, which rewrites the keys of what it cites."""
@@ -60,9 +62,7 @@ def test_an_agent_is_born_then_its_first_session_started_owned_by_it_bearing_its
         "high",
         "/w",
     )
-    assert (
-        s.messages[0].body == "Si tu hésites sur la commande à lancer : `debussy help`.\n\n" + "Tu mènes le ticket 7.\n\n---\n\nCommence."
-    )
+    assert s.messages[0].body == f"Tu mènes le ticket 7.\n\n{HELP}\n\n---\n\nCommence."
     a = world.assignments.get("lead-7")
     assert (a.assignment.key, a.assignment.owner, a.assignment.owner_name, a.assignment.requester, a.assignment.sessions) == (
         "assignment:1",
@@ -102,9 +102,7 @@ def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launc
         effort="low",
     )
     assert world.agent.launches[-1][0].args == ()
-    assert (
-        world.sessions.get("lead-7").messages[0].body == "Si tu hésites sur la commande à lancer : `debussy help`.\n\n---\n\ngo"
-    )  # what it is goes in its role, not in its first message
+    assert world.sessions.get("lead-7").messages[0].body == f"{HELP}\n\n---\n\ngo"  # what it is goes in its role, not in its first message
 
 
 def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world):
@@ -204,10 +202,7 @@ def test_the_next_messages_go_to_its_current_session_by_its_name_or_its_key(worl
 
 def test_the_brief_alone_may_start_it_and_a_message_says_something_after(world):
     told = tell(world, "lead-7", "", LEAD)
-    assert (
-        world.sessions.get(told.session).messages[0].body
-        == "Si tu hésites sur la commande à lancer : `debussy help`.\n\n" + "Tu mènes le ticket 7."
-    )
+    assert world.sessions.get(told.session).messages[0].body == f"Tu mènes le ticket 7.\n\n{HELP}"
     assert kind_of(lambda: tell(world, "lead-7", "  ")) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: tell(world, "rien", "", Birth(role="lead", owner="ticket:8"))) == (Kind.INVALID, "TEXT")
 
@@ -254,10 +249,7 @@ def test_an_agent_born_without_a_session_starts_one_at_its_first_message(world):
     assert world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7")).id == keeper.id  # there already: the same one
     assert world.sessions.list().total == 0
     told = tell(world, "keeper", "Debout.")
-    assert (
-        world.sessions.get(told.session).messages[0].body
-        == "Si tu hésites sur la commande à lancer : `debussy help`.\n\n" + "Veille.\n\n---\n\nDebout."
-    )
+    assert world.sessions.get(told.session).messages[0].body == f"Veille.\n\n{HELP}\n\n---\n\nDebout."
 
 
 def test_a_sub_agent_is_owned_by_an_agent_named_by_its_key_or_its_name_and_shown_by_its_name(world):
