@@ -12,6 +12,7 @@
 // A card's tile draws its faces with `tileFaces`: its handler as the agent `agents` gives for it (by the id its activity names), then every other participant (at work or at rest),
 // with the page's words of presence (`presence`); an agent off the team is linked to its session. A click on a face emits `agent`. A deposit's pill leads where `depositTo` says.
 // The tiles read their times from the page's clock (`clock`, a getter that never changes): a tick redraws only a tile whose words it changed.
+// A card's faces and its deposit's link stay the same while it reads the same: a read that changed one card (`keepSame` keeps the others) redraws its tile alone.
 import type { CardColumn, PlacedCard, TileAgent, TileFaces, TileFolds, TileWatch } from "../../utils/tile";
 import type { CardSplit } from "../../utils/split";
 import type { AskReply } from "../../utils/receipt";
@@ -34,15 +35,26 @@ const pinnedOf = (col: CardColumn) => drawing(col).pinned;
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
 const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
-/** The order the quota cut the cards on the page in (a card's place in line for it), counted over every card drawn. */
-const turns = computed(() => quotaTurns([...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]));
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; foldSplit: [parent: number, to: boolean]; keeper: [card: number, by: string]; decide: [card: number]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
 const isFolded = (p: PlacedCard, byState = false) => tileFolded(props.folds, p.card, byState);
 /** Whether the state of a halo's card is folded by its board by default, and the state's name when the column has several. */
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
-/** A card's faces: its handler, quiet where no session of the card runs, then the agents at work on it. */
-const facesOf = (p: PlacedCard): TileFaces => tileFaces(p.activity, props.agents, props.presence, props.sessionTo);
-const depositOf = (p: PlacedCard) => (props.depositTo ? (type: string) => props.depositTo!(p.card, type) : undefined);
+/** Every card drawn on the page, its columns' then the strays. */
+const drawn = computed(() => [...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]);
+/** Every tile's faces, by its card (its handler, quiet where no session of the card runs, then the agents at work on it), kept as they were
+ *  where they say the same: a read that changed one card gives the others the same faces. */
+const faces = computed<Record<number, TileFaces>>((before) => keepSame(before, Object.fromEntries(drawn.value.map((p) => [p.card.id, tileFaces(p.activity, props.agents, props.presence, props.sessionTo)]))));
+const facesOf = (p: PlacedCard): TileFaces | undefined => faces.value[p.card.id];
+const deposits = new WeakMap<object, (type: string) => string>();   // a card's way to its deposits, one function per card as read: the same prop while it is
+const depositOf = (p: PlacedCard) => {
+  if (!props.depositTo) return undefined;
+  const { card } = p;
+  let to = deposits.get(card);
+  if (!to) { to = (type: string) => props.depositTo!(card, type); deposits.set(card, to); }
+  return to;
+};
+/** The order the quota cut the cards on the page in (a card's place in line for it), counted over every card drawn. */
+const turns = computed(() => quotaTurns(drawn.value));
 const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p.activity.handler) : "");
 </script>
 
