@@ -96,7 +96,8 @@ const journalOpen = ref(false);   // the rail's journal, folded: up to 500 lines
 const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, kinds: () => kinds.value, poll: true, shown: () => tab.value === "journal" || journalOpen.value });
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
-const clock = () => now.value;   // the clock the long lists read their times from, a getter that does not change: they draw again only when a time they say does
+const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
+const today = computed(() => journalUtcDay(now.value));   // the day the glance says, which moves once a day
 // The drain of the columns that ask for it, read once when the board opens (the stays replay every journal): none when no column asks.
 /** The Gates of its cards (544): which are receivable, which are held and by what; the core judged, the rail counts cards. */
 const gates = computed(() => boardGates(boardGateCards(columns.value, strays.value)));
@@ -221,7 +222,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
     <template v-if="tab === 'journal'">
-      <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :clock="clock" :owner-to="ownerTo" />
+      <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
       <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
       <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="`board:${id}`" :digest="digest" :line-to="lineTo" :file-to="fileTo" :attachment-to="attachmentTo"
                    :empty="kinds.length ? $t('board.page.incidentsEmpty') : $t('board.page.journalEmpty')" @older="older">
@@ -281,18 +282,18 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     </template>
     <template #rail>
       <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
-        <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
+        <BoardLine :board="data.board.id" :fold="waiting" :clock="clock" />
       </BaseFold>
       <BaseFold v-if="!data.board.problem && gates.total" name="board-page-gates" :title="$t('board.page.gates')" icon="i-lucide-gavel" :count="gates.total">
         <BoardGates :gates="gates" @open="decide" />
       </BaseFold>
-      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="run" @switch="switchRoutine" />
+      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="run" @switch="switchRoutine" />
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
         <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
       </BaseFold>
       <BoardQualityRegion v-if="!data.board.problem" :board="data.board.id" />
-      <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :now="now" :watch="veille.watch.value" :recruits="recruited.recruits.value" :at-work="atWork"
+      <BoardStewards :board="data.board" :stewards="veille.stewards.value" :states="data.board.states" :watch="veille.watch.value" :recruits="recruited.recruits.value" :at-work="atWork"
                      @open="openPost" @ghost="askGuard" />
       <BoardRail :detail="data" />
       <BaseFold v-if="tab !== 'journal'" v-model:open="journalOpen" name="board-page-journal" :title="$t('board.page.journal')" icon="i-lucide-scroll-text">
@@ -307,14 +308,14 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                  :evolution="evolution" @pick="talk.pick" @begin="talk.begin" @close="talk.close" @retitled="b.refresh"
                  @ask-evolution="evolving.begin" @pick-evolution="evolving.pick" @asked="ask" @leave="evolving.leave" />
     <BoardStewardsPanel v-model:open="veille.open.value" v-model:view="veille.view.value" v-model:reason="veille.reason.value" v-model:relieved-keeper="veille.relieveName.value" :board="data.board" :entry="veille.current.value" :face="veille.current.value ? boardFaceOf(recruited.recruits.value, boardStewardAgent(veille.current.value)) : undefined" :states="data.board.states"
-                       :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :now="now"
+                       :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :clock="clock"
                        :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @switch="veille.switchSteward" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
-    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="run" @switch="switchRoutine" />
+    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :clock="clock" :busy="routining.busy.value" :failure="routining.failure.value" @run="run" @switch="switchRoutine" />
     <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
                      :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
                      :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="tellRecruit"
-                     :selected="recruited.selected.value" :fresh="recruited.fresh.value" :now="now"
+                     :selected="recruited.selected.value" :fresh="recruited.fresh.value" :clock="clock"
                      :speech="$t('board.page.talkSpeech')" :start="$t('board.page.talkStart')"
                      @pick="recruited.pick" @begin="recruited.begin" @retitled="recruited.reload" />
   </AppPage>

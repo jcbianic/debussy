@@ -86,15 +86,12 @@ export function tileSpan(start: string, end: string | null, now: number, { t }: 
   return unit === 3600 ? t("shell.time.hours", { n }) : t("shell.time.days", { n });
 }
 
-/** The instant, at or before `now`, since which a span begun at `start` is worded as it is at `now` (by tileSpan, and by `ago`): its words
- *  move only when its count in its unit does, so a time worded from this instant is worded again only when its words change. 0 for a
- *  start that cannot be read, whose words never move. */
 export function spanAt(start: string, now: number): number {
   const from = Date.parse(start);
   if (Number.isNaN(from)) return 0;
   const s = Math.max(0, Math.round((now - from) / 1000));
   const unit = spanUnit(s);
-  return unit === 1 ? now : from + (Math.floor(s / unit) * unit - 0.5) * 1000;   // the first instant Math.round(… / 1000) reaches that count
+  return unit === 1 ? now : from + (Math.floor(s / unit) * unit - 0.5) * 1000;
 }
 
 export const tileSince = (a: PlacedActivity, now: number, tongue: Tongue) => {
@@ -126,9 +123,6 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
 }
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
-/** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the barrier that holds
- * it, what it waits for (a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say.
- * The clock is read only for the progress' age: what reads the message again on its ticks does so only for a card that has one. */
 export function tileMessage(p: PlacedCard, clock: () => number, tongue: Tongue, quota: { reset: string; zone: string; turn: number } = { reset: "", zone: localZone(), turn: 0 }): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
@@ -147,7 +141,7 @@ export function tileMessage(p: PlacedCard, clock: () => number, tongue: Tongue, 
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
   if (a.word === "handed") return say("kept", t("shell.tile.say.handed"));
   const wait = tileWait(a, tongue);
-  if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
+  if (wait) return say("quiet", wait);
   if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, clock(), tongue) }));
   const awaited = tileAwaitedText(p, tongue);
   return awaited ? say("quiet", awaited) : null;

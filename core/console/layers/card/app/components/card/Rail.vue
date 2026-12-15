@@ -11,11 +11,11 @@ const tongue = useTongue();
 const props = withDefaults(
   defineProps<{
     detail: CardDetail; busy: boolean; failure: string; writing?: boolean; wrote?: string; asking?: boolean; askFailure?: string;
-    now?: number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
+    clock?: () => number; links?: Readonly<Record<number, CardLinkState>>; cost?: CardCost | null; timeline?: CardTimelineView | null;
     pending?: number;
     unread?: boolean; evolve?: boolean; talking?: boolean; talkFailure?: string; talked?: string; relieving?: boolean; relieveFailure?: string;
   }>(),
-  { pending: 0, unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", now: 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
+  { pending: 0, unread: false, evolve: false, writing: false, wrote: "", asking: false, askFailure: "", clock: () => 0, links: () => ({}), cost: null, timeline: null, talking: false, talkFailure: "", talked: "", relieving: false, relieveFailure: "" },
 );
 const line = defineModel<CardWrite>("line", { default: () => ({ kind: "", text: "" }) });
 const metricsOpen = defineModel<boolean>("metrics", { default: false });
@@ -49,7 +49,7 @@ function submitType() { if (retype.value) { emit("type", retype.value); retype.v
 </script>
 
 <template>
-  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge" :flag="summaryFlag"><CardRailSummary :detail="detail" :links="links" :now="now" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
+  <BaseFold name="card-rail-summary" :title="t('card.rail.summary')" icon="i-lucide-gauge" :flag="summaryFlag"><CardRailSummary :detail="detail" :links="links" :clock="clock" @open="(tab) => emit('open', tab)" @decide="emit('decide')" /></BaseFold>
   <BaseFold v-if="detail.split" name="card-rail-split" :title="t('card.split.title')" icon="i-lucide-split" :count="detail.split.total"><CardRailSplit :split="detail.split" :card="card.id" /></BaseFold>
   <BaseFold v-if="card.brief || card.brief_files.length" name="card-rail-brief" :title="t('card.dash.description')" icon="i-lucide-align-left">
     <BaseClamp class="card-brief" data-test="card-brief">

@@ -15,7 +15,7 @@ import type { Voice } from "~/utils/persona";
 const { t } = useI18n();
 const tongue = useTongue();
 const props = defineProps<{
-  detail: CardDetail; tab: string; now: number; reading: Readonly<{ texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>> }>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
+  detail: CardDetail; tab: string; clock: () => number; reading: Readonly<{ texts: Readonly<Record<number, string>>; sources?: Readonly<Record<number, CardSource>> }>; shown?: number; fresh?: readonly number[]; timeline?: CardTimelineView | null; cost?: CardCost | null; recap?: CardRecap | null; relations?: CardRelationsRead | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>;
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
@@ -23,7 +23,6 @@ const props = defineProps<{
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   asking?: { type: string; busy: boolean; failure: string };
 }>();
-const clock = () => props.now;   // the clock the journal reads its times from, a getter that does not change: it draws again only when a time it says does
 // The journal's links, functions of the dashboard: an arrow of its template is a new prop at each render, and every line is drawn again.
 const fileTo = (l: JournalLine) => cardArtifactUrl(props.detail.card.id, l.id);
 const attachmentTo = (_l: JournalLine, f: JournalAttachment) => cardFileUrl(props.detail.card.id, f.name);
@@ -144,7 +143,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
         </template>
         <CardTalk
           v-else-if="tab === CARD_TALK_TAB" v-model:lecture="talkView" v-model:pair="pair" v-model:centre="centreName" v-model:joined="joined"
-          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :now="now" :relations="relations" :instruments="instruments"
+          v-model:message="message" v-model:files="files" v-model:answer-drafts="answerDrafts" v-model:contexts="contexts" v-model:at="at" v-model:open="unfolded" v-model:pill="pill" :detail="detail" :clock="clock" :relations="relations" :instruments="instruments"
           :telling="telling" :told="told" :replying="replying" :reply-failure="replyFailure" :answering="answering" :answer-failure="answerFailure" @answer="(a) => emit('answer', a)" @reply="(r) => emit('reply', r)" @want="(p) => emit('want', p)" @session="(k) => emit('session', k)" @tab="(to) => emit('tab', to)" @tell="emit('tell')"
         />
         <template v-else-if="tab === CARD_DIFF_TAB">

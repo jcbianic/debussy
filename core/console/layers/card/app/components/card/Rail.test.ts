@@ -5,8 +5,8 @@ import type { CardDetail } from "../../utils/cards.ts";
 import { detail as fixture } from "../../../test/fixtures.ts";
 import Rail from "./Rail.vue";
 import Dashboard from "./Dashboard.vue";
-const RAIL_NAMES = [["askFailure", "asking", "busy", "cost", "detail", "evolve", "failure", "line", "links", "metrics", "now", "pending", "relieveFailure", "relieving", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["archive", "decide", "demand", "evolve", "open", "relieve", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
-const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "asking", "box", "boxDrafts", "centre", "contexts", "cost", "dagFresh", "dagLast", "detail", "feedbackWho", "files", "fresh", "instruments", "joined", "journalBusy", "journalDigest", "journalFailure", "lecture", "lines", "links", "linksBusy", "message", "more", "now", "pair", "proposal", "prototypeFailure", "prototyping", "reading", "recap", "relations", "replyFailure", "replying", "review", "shown", "tab", "telling", "timeline", "told", "view", "who"], ["amendFeedback", "answer", "buffer", "discardFeedback", "dropPrototype", "frame", "links", "older", "rail", "reply", "sendPrototype", "session", "tab", "tell", "update:answerDrafts", "update:box", "update:boxDrafts", "update:centre", "update:contexts", "update:dagLast", "update:files", "update:joined", "update:lecture", "update:message", "update:pair", "update:view", "update:who", "version", "want"]];
+const RAIL_NAMES = [["askFailure", "asking", "busy", "clock", "cost", "detail", "evolve", "failure", "line", "links", "metrics", "pending", "relieveFailure", "relieving", "talkFailure", "talked", "talking", "timeline", "unread", "writing", "wrote"], ["archive", "decide", "demand", "evolve", "open", "relieve", "talk", "type", "unarchive", "update:line", "update:metrics", "write"]];
+const DASHBOARD_NAMES = [["answerDrafts", "answerFailure", "answering", "asking", "box", "boxDrafts", "centre", "clock", "contexts", "cost", "dagFresh", "dagLast", "detail", "feedbackWho", "files", "fresh", "instruments", "joined", "journalBusy", "journalDigest", "journalFailure", "lecture", "lines", "links", "linksBusy", "message", "more", "pair", "proposal", "prototypeFailure", "prototyping", "reading", "recap", "relations", "replyFailure", "replying", "review", "shown", "tab", "telling", "timeline", "told", "view", "who"], ["amendFeedback", "answer", "buffer", "discardFeedback", "dropPrototype", "frame", "links", "older", "rail", "reply", "sendPrototype", "session", "tab", "tell", "update:answerDrafts", "update:box", "update:boxDrafts", "update:centre", "update:contexts", "update:dagLast", "update:files", "update:joined", "update:lecture", "update:message", "update:pair", "update:view", "update:who", "version", "want"]];
 
 
 const detail = (archived_at: string | null, board = ""): CardDetail => ({
@@ -255,7 +255,7 @@ test("the link of the figures asks the page to open the Metrics tab", async () =
 test("the rail and the Metrics tab read a figure in the same words and the same state", async () => {
   const d = figured(outRange) as unknown as Record<"detail" | "timeline" | "cost", never>;
   const rail = await mount(Rail, d);
-  const tab = await mount(Dashboard, { detail: d.detail, tab: "metrics", now: 0, texts: {}, lines: [], timeline: d.timeline, cost: d.cost });
+  const tab = await mount(Dashboard, { detail: d.detail, tab: "metrics", clock: () => 0, texts: {}, lines: [], timeline: d.timeline, cost: d.cost });
   const read = (m: Element) => [m.getAttribute("aria-label"), m.getAttribute("data-state"), m.textContent!.replace(/\s+/g, " ").trim()];
   const railed = rail.findAll("[data-test=card-rail-metrics] [data-test=measure-module]").map(read);
   const tabbed = tab.findAll("[data-test=figures-section] [data-test=measure-module]").filter((m) => m.getAttribute("data-state") === "out").map(read);

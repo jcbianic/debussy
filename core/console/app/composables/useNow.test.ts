@@ -44,6 +44,7 @@ test("a hidden page stops the time; shown again, it is set at once", async (t) =
 /** The names a component's template reads for the time: `now` drawn there redraws the whole component at each tick. */
 const templateReadsNow = (path: string) => /\bnow\b/.test(readFileSync(new URL(path, import.meta.url), "utf8").split("<template>").slice(1).join("<template>"));
 
-test("the layout reads no clock in its template: its header takes the getter, so a tick redraws neither the layout nor its header", () => {
-  assert.equal(templateReadsNow("../layouts/default.vue"), false);
+test("the layout and the board, instance and card pages read no clock in their templates: they hand the getter, so a tick redraws none of them", () => {
+  const pages = ["../layouts/default.vue", "../../layers/board/app/pages/boards/[id]/index.vue", "../../layers/instance/app/pages/instance/index.vue", "../../layers/card/app/pages/cards/[id]/index.vue"];
+  assert.deepEqual(pages.filter(templateReadsNow), []);
 });

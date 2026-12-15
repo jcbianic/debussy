@@ -185,11 +185,11 @@ says why for each entry, and only shrinks.
   that read the same key draw one answer, and the payload says it. `debussy/one-read`, `useRead.test.ts`.
 - **The console rests when nothing changes.** A state that lasts is drawn still and an animation plays a bounded number of times (the
   curtain's scene alone loops); a hidden tab reads and ticks nothing, and a read that answers the same draws nothing again (`whileShown`,
-  `keepSame` in `app/utils/polling.ts`). The long lists (`BaseColumns` and its tiles, `BaseJournal`, `BaseJournalToday`, `BaseJournalRhythm`)
-  and the layout's header read the page's clock through its getter (`clock`, the page's `() => now.value`) in computeds, so a tick of
-  `useNow` that changes no word draws them not again; a presenter drawn only while open (a popover, a panel) may take `now`. Stylelint,
-  `usePolledRead.test.ts`, `useNow.test.ts` (the layout's template reads no `now`), the rests of `Columns.test.ts`, `Journal.test.ts` and
-  `CardTile.test.ts`.
+  `keepSame` in `app/utils/polling.ts`). The long lists (`BaseColumns` and its tiles, `BaseJournal`, `BaseJournalToday`, `BaseJournalRhythm`),
+  the layout's header and the presenters the board, instance and card pages draw themselves (not their regions) read the page's clock
+  through its getter (`clock`, the page's `() => now.value`) in computeds, so a tick of `useNow` that changes no word draws them not
+  again; a presenter drawn only while open (a popover, a panel) may take `now`. Stylelint, `usePolledRead.test.ts`, `useNow.test.ts` (the templates of the layout and of those
+  three pages read no `now`), the rests of `Columns.test.ts`, `Journal.test.ts` and `CardTile.test.ts`.
 - **Exit codes** of the CLI: 0 done; 1 not found (or what it needs is missing: the instance, the checkout), and `debussy start|stop`
   failing; 2 invalid, fixing the request fixes it; 3 refused by the current state or the caller's rights. A brick raises a `DomainError`
   of that kind (`kernel/errors.py`), which `EXIT` (`cli/…/common.py`) and `STATUS` (`gateway/…/app.py`) alone translate.

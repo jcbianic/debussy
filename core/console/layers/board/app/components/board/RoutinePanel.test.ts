@@ -11,7 +11,7 @@ const routine = (more = {}) => ({
   on: true, card: 51, last_at: "2026-11-19T04:12:00Z", next_at: "2026-11-19T10:12:00Z", held: "waiting", why: "", ...more,
 });
 const states = [{ id: "todo", label: "À faire", end: "" }];
-const base = { open: true, board: { id: "flux", name: "Flux" }, routine: routine(), now: Date.parse("2026-11-19T10:00:00Z"), busy: false, failure: "", states };
+const base = { open: true, board: { id: "flux", name: "Flux" }, routine: routine(), clock: () => Date.parse("2026-11-19T10:00:00Z"), busy: false, failure: "", states };
 
 test("its title is the routine's label, its context the board's; no head, its acts are emitted", async () => {
   const { find, emitted } = await mount(RoutinePanel, base);

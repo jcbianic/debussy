@@ -25,7 +25,8 @@ const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: N
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");   // the header's window: a conflict opens it, a failed publication asks again from here
-const clock = () => now.value;   // the clock the journal reads its times from, a getter that does not change: it draws again only when a time it says does
+const clock = () => now.value;   // the page's clock for what it draws, a getter that does not change: each presenter draws again only when a time it says does
+const today = computed(() => journalUtcDay(now.value));   // the day the glance says, which moves once a day
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);   // functions of the page: an arrow of its template is a new prop at each render, and every line of the journal is drawn again
 const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Number(journalOwner(l).ref), f.name);
 const stamp = useInstanceIconStamp();
@@ -72,12 +73,12 @@ async function copy(text: string) {
     <template v-else-if="about">
       <div class="instance-page">
         <InstanceSetupRegion mode="instance" />
-        <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :update="upkeep?.update ?? null" :now="now"
+        <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :update="upkeep?.update ?? null" :clock="clock"
                             @dismiss="upkept.dismiss" @draft="instanceDraft.open.value = true" @publish="instanceDraft.publish" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
           <BaseNotice v-for="f in [restartFailure, applyFailure, iconFailure, instanceDraft.failure.value].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
-          <InstanceAttention :now="now" :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" @copy="copy" />
+          <InstanceAttention :clock="clock" :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" @copy="copy" />
         </template>
         <div class="instance-panels">
           <InstanceDefinitionPanel v-if="about.instance" :running="about.instance" :defined="upkeep?.defined ?? null" :changes="upkeep?.changes ?? []"
@@ -86,10 +87,10 @@ async function copy(text: string) {
           <InstanceDirectorAvatar v-if="avatar.persona.value" :persona="avatar.persona.value" :stamp="avatar.stamp.value" :sending="avatar.sending.value"
                                   :removing="avatar.removing.value" :failure="avatar.sendFailure.value || avatar.removeFailure.value"
                                   @send="avatar.send" @remove="avatar.remove" />
-          <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :now="now"
+          <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :clock="clock"
                                 :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" apply-error=""
                                 :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
-          <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
+          <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :clock="clock"
                             :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />
           <BaseAskEvolutionDialog v-if="about.instance" v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                                   :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
@@ -100,7 +101,7 @@ async function copy(text: string) {
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>
-            <BaseJournalToday v-if="digest" :digest="digest" :day="journalUtcDay(now)" :clock="clock" :owner-to="ownerTo" />
+            <BaseJournalToday v-if="digest" :digest="digest" :day="today" :clock="clock" :owner-to="ownerTo" />
             <BaseJournalRhythm v-if="digest" v-model:open="rhythmOpen" :digest="digest" :clock="clock" @day="goTo" />
             <BaseJournal v-model:who="who" :lines="lines" :more="more" :busy="journal.busy.value" :failure="journal.failure.value" :clock="clock" :scope="'*'" :digest="digest" :line-to="journalLink" :file-to="fileTo" :attachment-to="attachmentTo"
                          :empty="kinds.length ? t('instance.incidentsEmpty') : t('instance.empty')" @older="older">
@@ -112,7 +113,7 @@ async function copy(text: string) {
     </template>
 
     <template v-if="about" #rail>
-      <InstanceRail :about="about" :upkeep="upkeep ?? null" :update="update" :repository="repository" :now="now" />
+      <InstanceRail :about="about" :upkeep="upkeep ?? null" :update="update" :repository="repository" :clock="clock" />
     </template>
   </AppPage>
 </template>

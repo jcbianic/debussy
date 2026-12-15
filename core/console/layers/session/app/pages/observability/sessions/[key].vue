@@ -20,6 +20,7 @@ const { ready, data, trace, error, now, draft, files, live, chat, persona, sendi
 const railBusy = computed(() => stopping.busy.value || archiving.busy.value);
 const railFailure = computed(() => stopping.failure.value || archiving.failure.value);
 // The tree's view draws the sequence and the chosen link; it measures itself and exposes how many links there are, and how to step.
+const clock = () => now.value;   // the tree's clock, a getter: it words its times itself
 const treeView = ref<{ pairs: unknown[]; step: (by: number) => void } | null>(null);
 // A sub-session chosen in the tree is inspected beside it: read as a session of its own (the same read as the page's while none is chosen).
 const inspected = ref<string | null>(null);
@@ -56,7 +57,7 @@ useHead({ title: computed(() => name.value) });
         </template>
       </SessionChat>
     </SessionVerbatimRegion>
-    <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :now="now" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
+    <SessionTreeView v-else-if="tree" ref="treeView" :tree="tree" :clock="clock" :inspected="inspected" @enter="inspected = $event" @leave="inspected = null">
       <template #inspector>
         <SessionInspect v-if="inspecting.chat.value && inspecting.data.value?.session.id === inspected" :id="inspected!" :name="inspecting.data.value.session.label || inspecting.data.value.session.name" :chat="inspecting.chat.value" :now="now" @close="inspected = null" />
       </template>
