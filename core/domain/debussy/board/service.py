@@ -1645,8 +1645,8 @@ class Boards:
         its lock, no file and no agent read: what the console's Home polls (card 205), which `list` is not."""
         with self._lock:
             found = [b for b in self._store.listed() if not poste.takes_model(b.definition) and not _is_self(b.definition)]
-            halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
-        return [WorkingBoard(id=b.id, name=b.name, paused=halted[b.id], problem=_problem(b.definition)) for b in found]
+            halted = self._store.boards_paused()  # every board's pause in one read: as many statements for ten boards as for one
+        return [WorkingBoard(id=b.id, name=b.name, paused=b.id in halted, problem=_problem(b.definition)) for b in found]
 
     def conversations(self) -> builtins.list[BoardConversation]:
         """The conversations of every working board (`working`) with its steward and with its recruits, archived ones too, newest first

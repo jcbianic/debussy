@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR
 from debussy.kernel.errors import DomainError, Kind
 from debussy.plan import Cut, NewIdea, PlanChange, wire
@@ -79,3 +80,23 @@ def test_the_plan_reads_alike_whatever_the_number_of_boards(tmp_path):
     two = _statements(World(cap=40, folder=tmp_path / "two"), 2)
     five = _statements(World(cap=40, folder=tmp_path / "five"), 5)
     assert two == five
+
+
+@pytest.mark.parametrize(
+    "cut", [Cut(), Cut(columns="horizon", rows="board", scope="all"), Cut(boards=("b0",))], ids=["default", "by-board", "on-a-board"]
+)
+def test_the_plan_reads_the_boards_names_from_the_ledger_whatever_their_number_and_their_cards(world, cut: Cut):
+    def statements(n: int) -> int:
+        w = type(world)()
+        for i in range(n):
+            w.add_board(f"b{i}", "todo", "done")
+            for t in ("A", "B", "C"):
+                w.cards.create(NewCard(title=t, board=f"b{i}"))
+        with w.ledger.metered() as took:
+            w.plans.read(cut)
+        w.close()
+        return int(took.statements)
+
+    # the boards' ids and names, which a cut is checked against and its rows are named by, are Board's: no card is read (before: every
+    # working board's reading of its cards in progress, 179 statements for the bench's nine boards, ~80 ms a read of the sidebar's badge)
+    assert statements(1) == statements(10)
