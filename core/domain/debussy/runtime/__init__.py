@@ -13,6 +13,7 @@ instance's module):
                                             # to the newest of its channel), from the package's notes.toml (notes.py); `partial` says what is not readable
     runtime.phase(); runtime.restart(); runtime.update(version)
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
+    runtime.stamp()                         # where the cycle's files stand, by `stat` alone: what the instance's stamp holds of them
     runtime.repin(folder, lock, version=None)
                                             # an installed Debussy's update, first step: the pin moved to `version` (default: the newest its
                                             # channel offers) in the `pyproject.toml` of `folder` (the draft's), its lock made by `lock(folder)`;

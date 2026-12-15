@@ -19,6 +19,8 @@ else names them. Its interface, the verbs of both halves and one read:
     cycle.phase()                     Phase: nothing | asked (requested, not taken yet) | going (taken, not settled: an update stays
                                       going until settled) | done | failed, with its kind and times. A request is the newest thing: it
                                       shows as asked over an earlier record, which a `start` killed half-way would leave going for good
+    cycle._stamp()                    where its three files stand, by `stat` alone: it moves whenever `phase` may (private, only the
+                                      runtime asks: `Runtime.stamp`)
 
 A restart asked of a `start` that is not running stays asked. The files and the record's format are those of the former code, which a
 runtime may hold across an update: what an update adds (its target, its stage, its pin) comes after, with a default, and the former
@@ -33,6 +35,7 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from debussy.kernel.clock import now
+from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.views import View
 
 Kind = Literal["restart", "update"]
@@ -127,6 +130,9 @@ class Cycle:
         )
 
     # ------------------------------------------------------------------------------------------------------------------ internals
+
+    def _stamp(self) -> str:
+        return stat_stamp([self._request("update"), self._request("restart"), self._runtime / RESTARTED])
 
     def _request(self, kind: Kind) -> Path:
         return self._runtime / (RESTART if kind == "restart" else UPDATE)

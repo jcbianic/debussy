@@ -36,6 +36,6 @@ export const usePlanApi = (gateway = useGateway()) => ({   // with the Director'
   /** A message from the Director to a recruit about the plan (read-only), in the conversation `aim` names, a new one, or by default the newest not archived. */
   tell: (agent: string, text: string, aim: PlanTalkAim = {}) =>
     gateway<PlanTold>(`/api/plan/recruits/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...aim } }),
-  /** The boards, with the types of card each knows: where an intake may be armed. Reads the boards' files, so not on every tick. */
+  /** The boards, with the types of card each knows: where an intake may be armed. Reads the boards' files, which the gateway's mark stamps. */
   boards: () => gateway<Pick<Schemas["BoardListing"], "boards">>("/api/boards", { query: { limit: 200 } }),
 });
