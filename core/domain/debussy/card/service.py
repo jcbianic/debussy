@@ -3235,22 +3235,15 @@ class _Reader:
             }
         return j.lines(entries, cards, c._reading.names(e.actor for e in entries), c._words(cards.values()), held)
 
-    def waits(self, owners: Iterable[str] | Every, since: str, until: str) -> builtins.list[Wait]:
+    def waits(self, owners: Iterable[str] | Every, since: str, until: str, moved: Iterable[str]) -> builtins.list[Wait]:
         """The Director's waits on these cards (`ALL`: every card) that overlap [`since`, `until`) or are open now, the one definition of
         them: the decisions the timeline counts, framing included (`timeline.waits`, replayed as `Cards.timeline` does), and the lines
         of a kind the Director may answer, from the line to its answer (open until it has one). A card is read only when it has a line in
-        the window or is not archived (it may wait now). An archived card's waits end when it was archived."""
+        the window (`moved`, the digest's) or is not archived (it may wait now). An archived card's waits end when it was archived."""
         c, at = self._cards, self._cards._clock()
         with c._lock:
-            around = c._journals.lines(
-                owners=None if isinstance(owners, Every) else owners,
-                owner_kinds=["card"] if isinstance(owners, Every) else (),
-                since=since,
-                until=until,
-                limit=1 << 30,
-            )[0]
             live = {d.owner(x.id) for x in c._store.listed(archived=False)}
-            wanted = {e.owner for e in around} | (live if isinstance(owners, Every) else live & set(owners))
+            wanted = set(moved) | (live if isinstance(owners, Every) else live & set(owners))
             cards = c._store.cards(int(o.removeprefix("card:")) for o in sorted(wanted))
             owners = [d.owner(n) for n in cards]
             journals, deposits = c._journals.of_each(owners), c._artifacts.of_each(owners)  # every card's at once, not one by one
