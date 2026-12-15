@@ -12,15 +12,21 @@ type Cause = "initial" | "refresh:hook" | "refresh:manual" | "watch";
 /** How many answers the tab keeps of the keys no reader holds any longer: a page holds twenty to forty keys, so the last page or two. */
 const KEPT = 64;
 
+/** The acts this tab made (a write through useGateway that succeeded): an answer kept from before the last one says the state the act
+ *  changed, so a page seen again after it is read before it is drawn (the card archived must not show on its board for a moment). */
+let acts = 0;
+/** Said by useGateway once a write of this tab succeeded. */
+export function acted() { acts += 1; }
+
 /** Nuxt's `getCachedData` for every read: on the server, a key already read in this request answers what it answered (one request, one
  *  answer per key, whoever asks); in the browser, the payload while it hydrates, then, to a new reader that reads at once (`now`), the
  *  key's last answer if the tab kept it and that read did not fail: a page seen again draws at once, and the key is read again behind it,
  *  whose answer wins, a failure included. A reader that does not read at once is given no answer it would not read again, nor is one that
- *  draws only what it read (`fresh`, useRead); a refresh reads. */
-function sameInRequest(key: string, app: NuxtApp, ctx: { cause: Cause }, server: boolean, now: boolean): unknown {
+ *  draws only what it read (`fresh`, useRead), nor a key left before the tab's last act (`stale`); a refresh reads. */
+function sameInRequest(key: string, app: NuxtApp, ctx: { cause: Cause }, server: boolean, now: boolean, stale: (key: string) => boolean): unknown {
   if (server && ctx.cause === "initial") return app.payload.data[key];
   if (app.isHydrating) return app.payload.data[key];
-  if (now && ctx.cause === "initial" && app.payload.data[key] !== undefined && !app.payload._errors[key]) {
+  if (now && ctx.cause === "initial" && app.payload.data[key] !== undefined && !app.payload._errors[key] && !stale(key)) {
     queueMicrotask(() => { const read = app._asyncData[key]; if (read?._deps) void read.execute(); });   // once Nuxt holds the key's read
     return app.payload.data[key];
   }
@@ -33,10 +39,11 @@ function sameInRequest(key: string, app: NuxtApp, ctx: { cause: Cause }, server:
  *  (the boards from four), and Nuxt's own `cancel` would drop the read under way and send it again for each, so that a page's render read
  *  each such key two to four times and waited for the last. In the browser the newest ask wins (`cancel`): a watch, or the refresh after
  *  an act, supersedes a read under way, whose answer may say the state before the act. */
-export function readRule(server: boolean = import.meta.server, kept: number = KEPT) {
-  const gone = new Set<string>();   // the keys no reader holds, whose answers the tab keeps: the oldest left first
-  const getCachedData = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, true);
-  const getCachedDataFresh = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, false);
+export function readRule(server: boolean = import.meta.server, kept: number = KEPT, done: () => number = () => acts) {
+  const gone = new Map<string, number>();   // the keys no reader holds, whose answers the tab keeps, with the acts made when each was left: the oldest left first
+  const stale = (key: string) => (gone.get(key) ?? done()) < done();
+  const getCachedData = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, true, stale);
+  const getCachedDataFresh = (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server, false, stale);
   return {
     getCachedData,
     getCachedDataFresh,
@@ -51,8 +58,8 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
       if (app._asyncData[key]?._deps) return;   // another reader holds it, or a new one already
       Reflect.deleteProperty(app._asyncData, key);   // plain objects, by key
       gone.delete(key);
-      gone.add(key);
-      for (const old of [...gone].slice(0, Math.max(0, gone.size - kept))) {
+      gone.set(key, done());
+      for (const old of [...gone.keys()].slice(0, Math.max(0, gone.size - kept))) {
         gone.delete(old);
         if (!app._asyncData[old]) for (const answers of [app.payload.data, app.payload._errors]) Reflect.deleteProperty(answers, old);
       }

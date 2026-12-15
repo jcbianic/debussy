@@ -80,3 +80,14 @@ test("in the browser, a key read again since it was left keeps its answer when i
   rule.left(tab, "b");
   assert.deepEqual(tab.payload.data, { a: 1, b: 2 });
 });
+
+test("in the browser, a key left before the tab's last act is read before it is drawn: the card just archived does not show on its board", () => {
+  let acts = 0;
+  const tab = app({ data: { a: 1, b: 2 }, reads: { a: 0, b: 0 } });
+  const rule = readRule(false, 8, () => acts);
+  rule.left(tab, "a");
+  acts += 1;   // the tab archived a card
+  rule.left(tab, "b");
+  assert.equal(rule.getCachedData("a", tab, { cause: "initial" }), undefined, "left before the act: read");
+  assert.equal(rule.getCachedData("b", tab, { cause: "initial" }), 2, "left after it: drawn at once, read behind");
+});
