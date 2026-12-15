@@ -101,3 +101,36 @@ repère aussi, ni le refus de la porte ni une route ouverte répondue sans badge
 son rendu quand toutes ses lectures ont dit le même, aucun sinon (le ledger a bougé pendant le rendu, ou une lecture n'a pas dit de
 repère), et le navigateur fait partir de ce repère ce qu'il sait du ledger : une première marque égale ne réveille rien, une autre
 réveille comme avant. Une page que le navigateur rend seul (l'Accueil) n'a pas de repère : sa première marque réveille comme avant.
+
+## Amendement du 2026-12-15 : le repère tient aussi les fichiers de l'instance que l'enveloppe de la console lit
+
+L'enveloppe de la console (l'en-tête, la barre latérale) lit sur chaque page trois routes qui lisent des fichiers, pas le ledger : la
+liste des boards (`/boards`, dont les fichiers du dossier qui ne sont pas encore un board), l'entretien de l'instance (`/instance/upkeep`)
+et son brouillon (`/instance/draft`) ; la page Planification lit encore la liste des boards pour elle. Rien ne disait qu'ils avaient
+bougé : ils gardaient leur période (D4), et chaque onglet ouvert les relisait toutes les 2 s, au repos. Mesuré sur une instance de 600
+cartes, un onglet sur `/agents` : de 110 à 112 lectures par minute, dont 90 de ces trois routes, et 12 ms de CPU par seconde à la
+passerelle pour l'onglet (médiane de trois tours) ; 26 à 28 lectures et 4 ms après. Dans une instance qui est un dépôt et tient un
+brouillon, chaque lecture de l'entretien lançait 9 processus git (le brouillon remis sur sa base), chaque lecture du brouillon 2 (son
+`git log`) : 391 processus git par minute pour un onglet ouvert, 27 après.
+
+**D2, élargie.** Le repère que la passerelle surveille (`Debussy.mark`) est celui du ledger suivi d'un tampon des fichiers de
+l'instance que l'enveloppe lit (`Keeper.stamp`, que `build.py` y ajoute : `marking`) : les fichiers `*.toml` de la racine
+(`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), les entrées des dossiers de la définition (`boards/`, `agents/`), les
+personas, dont les équipes montrent les noms (`Personas.stamp`, que la bibliothèque tient déjà), la pause, les fichiers du cycle de
+redémarrage et de mise à jour (`Runtime.stamp`), et du brouillon ses deux fichiers sous le runtime et son arbre de travail : sa `HEAD`,
+la réf de sa branche, celle de la branche par défaut du distant (la base de ce qui attend) et les réfs empaquetées, que le module Git
+seul lit (`git.stamp`, ADR 0063). Le tampon se lit par `stat` seul, jamais un processus : le nom, l'inode, l'heure et la taille de
+chaque fichier, de 100 à 250 µs de CPU par lecture sur ces instances (la seconde valeur quand l'instance est un dépôt au brouillon armé),
+une par seconde pour toutes les consoles ouvertes (et une par seconde à la porte des runners, qui surveille le même repère). Une
+lecture de ces routes ne le fait pas bouger, sans quoi chacune réveillerait la suivante : un brouillon remis là où il est déjà ne
+réécrit pas la réf de sa branche, un `fetch` qui n'apporte rien ne réécrit pas celle du distant, et le tampon lit le fichier d'une réf,
+jamais son dossier, dont un verrou change l'heure. Les étapes de la passe gardent le repère du ledger seul (D7) : ce qu'elles décident
+ne lit pas ces fichiers.
+
+**D4, précisée.** Une lecture de fichiers que le repère tamponne ne dit pas `outside: true` : elle se relit quand le repère bouge, comme
+une lecture du ledger (D3). Ce sont les routes que `MARKED` nomme (core/tests/test_polled.py), chacune avec ce qu'elle lit et ce que le
+tampon n'en tient pas. Ce qui lui échappe se relit au plus tard 30 s après (D3), au lieu de 2 s : ce que les boucles de la passerelle
+gardent en mémoire (la dernière vérification des mises à jour, la veille du dépôt de l'instance), les copies de la bibliothèque
+auxquelles l'attention compare les personas et les avatars (que leur mise à jour, sous le runtime, déplace), et ce qu'un geste écrit dans le
+brouillon avant de le committer. `test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing` tient les deux
+sens : chaque fichier que ces lectures lisent fait bouger le repère, et les lire encore ne le fait pas bouger.

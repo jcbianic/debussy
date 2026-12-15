@@ -10,6 +10,8 @@ and its restart and update asked of the `debussy start` that runs.
                           tags): the last check, or one now when `fresh` or none is known
     last()                the last check that answered, or None: nothing here touches the network
     phase()               where the restart and update cycle is (`cycle.Phase`)
+    stamp()               where the cycle's files stand, by `stat` alone: what the instance's stamp holds of them, so that the console
+                          reads the phase again when it may have moved (ADR 0087, amended)
     restart()             ask the `debussy start` that runs to restart
     update(version=None, agreed=False)
                           ask it to update Debussy and restart on the new code: its pin moved to `version`, one its channel offers above the running one (BAD_VERSION), by
@@ -180,6 +182,9 @@ class Runtime:
 
     def phase(self) -> Phase:
         return self._cycle.phase()
+
+    def stamp(self) -> str:
+        return self._cycle._stamp()
 
     def restart(self) -> Restart:
         return Restart(asked_at=self._cycle._ask("restart"))

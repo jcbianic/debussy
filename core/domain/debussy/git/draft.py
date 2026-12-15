@@ -10,6 +10,7 @@ D3 amended, card 331). Debussy's own gesture, not an agent's; its callers are `d
     dirty(folder)                        the files written and not yet recorded: a gesture is under way, and a publication would erase them
     removed(folder)                      the paths the worktree deletes from where it was made, committed or not
     busy(folder)                         whether a rebase or a merge is under way in the worktree (an agent resolves it there)
+    stamp(folder)                        where the worktree stands, by `stat` alone, no process: what moves the gateway's mark (ADR 0087)
     publish(folder, branch, title, body, gh)
                                          the branch pushed (it is Debussy's alone: `--force-with-lease`), its pull request opened or the open
                                          one taken up, merged as a squash, the worktree put back on `origin/<default>`: `Published`. It
@@ -23,6 +24,7 @@ from pathlib import Path
 from debussy.git._process import git
 from debussy.git.github import Gh, merge_pull, open_pull
 from debussy.kernel.errors import refused
+from debussy.kernel.stamp import stat_stamp
 
 PUSH = 60.0  # a push is the network
 
@@ -67,6 +69,32 @@ def busy(folder: Path) -> bool:
         if r.ok and (path if path.is_absolute() else folder / path).exists():
             return True
     return False
+
+
+def stamp(folder: Path) -> str:
+    """Where a worktree stands, read without a process: its HEAD, its branch's ref, the ref of the remote's default branch (`pending`'s base,
+    which `refs/remotes/origin/HEAD` names) and the packed refs, each by its inode, time and size (a ref's file, never its folder, which a
+    lock moves). A commit, a reset that moves the branch, a checkout, a rebase's step, a fetch that moves the remote's default move it; a
+    reset to where it already is, a `status`, a `log` or a fetch that brings nothing move nothing. '' when `folder` is no worktree."""
+    gitdir = folder / pointer.removeprefix("gitdir:").strip() if (pointer := _text(folder / ".git")) else folder / ".git"
+    if (head := _text(gitdir / "HEAD")) is None:
+        return ""
+    common = gitdir / shared if (shared := _text(gitdir / "commondir")) else gitdir  # a linked worktree's refs are its repository's
+    refs = [gitdir / "HEAD", common / "packed-refs"]
+    if head.startswith("ref:"):  # on a branch; detached (a rebase's steps), HEAD itself holds the commit
+        refs.append(common / head.removeprefix("ref:").strip())
+    if (base := _text(common / "refs" / "remotes" / "origin" / "HEAD") or "").startswith("ref:"):
+        refs.append(common / base.removeprefix("ref:").strip())
+    return stat_stamp(refs)
+
+
+def _text(path: Path) -> str | None:
+    """A small file of git's, read as bytes (cheaper than a text file's open): None when it is not there, or is a folder."""
+    try:
+        with open(path, "rb") as f:
+            return f.read().decode().strip()
+    except OSError:
+        return None
 
 
 def dirty(folder: Path) -> list[str]:

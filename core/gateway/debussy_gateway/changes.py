@@ -4,8 +4,9 @@ something new rather than every 2 s.
     GET /changes    text/event-stream: an event `data: <mark>` as soon as the mark is known, then one each time it moves, and a
                     comment every `beat` seconds while it stays, which keeps the connection open through the console's relay
 
-What changed is not said: the console reads again what it shows. `Watch` holds where the ledger stands (`Ledger.mark`, prefixed by this
-gateway's start, so that a restart is a change), read every `every` seconds by one loop (`run`) for every console open on the gateway.
+What changed is not said: the console reads again what it shows. `Watch` holds where the ledger and the instance's files the console's
+shell reads stand (`Debussy.mark`, ADR 0087 amended), prefixed by this gateway's start, so that a restart is a change, read every `every`
+seconds by one loop (`run`) for every console open on the gateway.
 Every GET's answer says the mark the watch held when it came in (`MARK`, app.py's `Timed`): the console's server keeps the one of its
 render, and the console's feed starts from it."""
 
@@ -24,17 +25,18 @@ MARK = "X-Debussy-Mark"  # the header of a GET's answer that says the mark it wa
 
 
 class Watch:
-    """Where the ledger stands, and a wait for it to move."""
+    """Where the ledger and the instance's files the console's shell reads stand (`Debussy.mark`), and a wait for it to move."""
 
     def __init__(self, mark: Callable[[bool], str | None]):
-        """`mark`: where the ledger stands (`Ledger.mark`), waiting for the ledger's lock or None at once while it is held."""
+        """`mark`: where the ledger and the instance's files stand (`Debussy.mark`), waiting for the ledger's lock or None at once while
+        it is held."""
         self._mark = mark
         self._start = secrets.token_hex(4)
         self.now = ""
         self._moved = asyncio.Event()
 
     async def read(self) -> None:
-        """Reads the mark and wakes whoever waits when it moved: in the loop, a few microseconds, when the ledger's lock is free; in a
+        """Reads the mark and wakes whoever waits when it moved: in the loop, 100 to 250 microseconds, when the ledger's lock is free; in a
         thread, which waits for it, while it is held (the pass, a write) and at the first read, which opens the ledger."""
         found = self._mark(False) if self.now else None
         mark = f"{self._start}:{found or await asyncio.to_thread(self._mark, True)}"
@@ -47,7 +49,7 @@ class Watch:
             try:
                 await self.read()
             except Exception:
-                logging.getLogger("debussy.gateway").exception("the ledger's mark could not be read")
+                logging.getLogger("debussy.gateway").exception("the mark could not be read")
             await asyncio.sleep(every)
 
     async def moved(self, timeout: float) -> bool:

@@ -16,6 +16,7 @@ usual.py     the usual range of a figure, Hampel over the values the caller hand
 draft.py     where a brick writes the instance's definition: the port `Draft` and `InPlace`, its adapter for a folder with no repository of its own (card 331)
 work.py      the environment of the work launched for an agent: no context of the instance, its launcher first on the PATH (ADR 0075)
 process.py   whether a group of processes still runs, its zombies aside: what stops a job or a server waits for (`runs`)
+stamp.py     where some files stand, by `stat` alone: what a module adds to the ledger's mark for the files the console reads (`stat_stamp`)
 
 `director.py`: the Directors' logins, in the instance's runtime, readable by their user alone (ADR 0027, 0107).
 `dotenv.py`: the one reader and writer of a `.env` file's variable, as Vibe reads it (the last line that sets it wins, quotes

@@ -26,7 +26,7 @@ from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
 from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, post_of
-from debussy.build import Debussy, card_history, card_jobs, waking
+from debussy.build import Debussy, card_history, card_jobs, marking, waking
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
 from debussy.git import Issue, Pull, Tree
@@ -834,7 +834,7 @@ class World:
             runners=Runners(ledger, self.folder.parent / "runtime" / "runners"),
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=bare,
-            mark=ledger.mark,
+            mark=marking(ledger.mark, self.instance.stamp),  # as `build.py` hands it: the instance's files with the ledger
             metered=ledger.metered,
             reading=ledger.reading,
             extensions=Extensions(),
@@ -1039,6 +1039,7 @@ class World:
     def debussy_for(self, settings):
         """`Debussy` on the world's bricks, for the instance `settings` define, its extensions loaded as `build` does."""
         extensions = Extensions()
+        keeper = self.keeper(settings, lambda: extensions.report)
         d = Debussy(
             sessions=self.sessions,
             assignments=self.assignments,
@@ -1050,12 +1051,12 @@ class World:
             journal=self.journal,
             host=self.host,
             queue=self.queue,
-            instance=self.keeper(settings, lambda: extensions.report),
+            instance=keeper,
             runtime=self.runtime_for(settings),
             runners=self.debussy.runners,
             account=cast(account.Accounts, Later(lambda: self.accounts)),
             settings=settings,
-            mark=self.ledger.mark,
+            mark=marking(self.ledger.mark, keeper.stamp),
             metered=self.ledger.metered,
             reading=self.ledger.reading,
             extensions=extensions,

@@ -1,8 +1,9 @@
 """What the console polls is cheap (AGENTS.md): a read it does again and again touches no file, starts no process and calls none of the
 World's adapters (the runner, the boards' files, GitHub, the machine). The reads are the console's own: every route a polling
 composable reaches (`usePolledRead`, `usePolling`) is read from its source, so a new one is held the day it is written, and each is asked
-of the gateway once warm, inside `touching()` (core/conftest.py). Those that touch something today are named, with why: the list only
-shrinks."""
+of the gateway once warm, inside `touching()` (core/conftest.py). Those that touch something today are named, with why: the lists only
+shrink. A read of files the gateway's mark stamps (`MARKED`) is read again when the mark moves, as a read of the ledger (ADR 0087,
+amended); one that touches what nothing stamps (`TOUCHING`) keeps its period."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from conftest import BOARD, touching, write_agent
+from conftest import BOARD, git, touching, write_agent
 from debussy.agent import AssignmentTell, Birth
 from debussy.card import NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -25,7 +26,6 @@ CONSOLE = Path(__file__).resolve().parents[1] / "console"
 # The polled reads that touch the outside today, and why: a debt to pay, or a read made for it. A read listed that no longer touches
 # anything leaves the list.
 TOUCHING = {
-    "/boards": "the files of the folder that are no board yet (`unloaded`): to become a read of its own, done when its page shows",
     "/sessions/{}/trace": "what its runs did, read from their streams: the console reads it only while a run goes",
     "/host": "the machine read now (ADR 0019): /proc, every 10 s",
     "/queue/jobs/{}/output": "what a job wrote, read from its file by its end, bounded to 1 MiB: every 2 s while the pane is open on a running job, else when the job is chosen or its state changes",
@@ -37,8 +37,14 @@ TOUCHING = {
     "/runners": "each runner's last beat, read from its small file under <runtime>/runners (a beat is kept in a file and moves no mark: ADR 0106): every 10 s while the Observabilité page is shown",
     "/instance/repository": "the instance's folder read by git, no fetch and no lock (one status, a log when behind): every 60 s while a page is shown",
     "/account": "the account of a provider, whose CLI is a process (`claude auth status`): read every 3 s, 2 minutes at most, only while a Claude Code sign-in adopted from the machine is waited for and the tab is shown",
-    "/instance/upkeep": "debussy.toml against the definition Debussy runs with, and the restart's record: two small files",
-    "/instance/draft": "what waits in the instance's draft and how the last publication went: the draft's gestures (a git log of its worktree) and two small files under <runtime>",
+}
+
+# The polled reads of files the gateway's mark stamps (`Keeper.stamp`, held by the test below it): read again when the mark moves, not on
+# a period, and why; what a read touches that the stamp does not hold is read again at the latest every 30 s (ADR 0087, D3).
+MARKED = {
+    "/boards": "the boards' folder (`unloaded`, its entries stamped), its teams' agents and their names: `agents/` (its entries), `cast.toml` and the personas (`Personas.stamp`), stamped; `library.toml`, `debussy.toml` (root files, stamped) and the core's templates (fixed while it runs)",
+    "/instance/upkeep": "the root's files (`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), `agents/`, the personas, the restart's and the update's files, the pause, the draft's worktree (its refs and its base's), all stamped; not stamped, read again within 30 s (2 s before): what the gateway's loops keep in memory (the last update check, the repository's watch), the library's copies under <runtime> the personas and avatars are compared to (moved by their update), the draft's files written and not yet committed (a gesture under way)",
+    "/instance/draft": "the draft's two files under <runtime> and its gestures, a git log of its worktree only once the mark moved (its HEAD, its branch's ref and the remote's default branch, `pending`'s base, stamped by the module Git)",
 }
 
 # Those of them whose read touches something only when the instance keeps a draft, or a delegation of a card works: the world of the test below has none.
@@ -147,7 +153,7 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
         "agents": "card-handler",
     }
     polled = polled_routes()
-    assert len(polled) >= 15 and set(TOUCHING) <= polled, sorted(set(TOUCHING) - polled)
+    assert len(polled) >= 15 and {*TOUCHING, *MARKED} <= polled, sorted({*TOUCHING, *MARKED} - polled)
     touched = {}
     for route in sorted(polled):
         url = re.sub(r"/(\w+)/\{\}", lambda m: f"/{m.group(1)}/{ids[m.group(1)]}", route)
@@ -160,8 +166,8 @@ def test_what_the_console_polls_touches_nothing_outside_the_ledger(world, demo, 
     with touching() as t:
         demo.get("/account/quota", params={"harness": "vibe"})
     assert sorted(set(t)) == [], "the quota of Mistral Vibe is read from the ledger alone (no request to Mistral)"
-    assert {r: t for r, t in touched.items() if t and r not in TOUCHING} == {}
-    assert [r for r in TOUCHING if not touched[r] and r not in ARMED] == [], "no longer touches anything: leaves TOUCHING"
+    assert {r: t for r, t in touched.items() if t and r not in TOUCHING and r not in MARKED} == {}
+    assert [r for r in [*TOUCHING, *MARKED] if not touched[r] and r not in ARMED] == [], "no longer touches anything: leaves its list"
 
 
 def test_the_draft_s_read_touches_the_outside_once_the_instance_keeps_a_draft(drafted_repo):
@@ -172,7 +178,45 @@ def test_the_draft_s_read_touches_the_outside_once_the_instance_keeps_a_draft(dr
         assert client.get("/instance/draft").json()["count"] == 1
         with touching() as t:
             client.get("/instance/draft")
-    assert sorted(set(t)) != [], "no longer touches anything: leaves TOUCHING"
+    assert sorted(set(t)) != [], "no longer touches anything: leaves MARKED"
+
+
+def test_what_a_marked_read_reads_moves_the_mark_and_the_reads_themselves_move_nothing(drafted_repo):
+    """`MARKED` holds: each file its reads read moves `Debussy.mark`, what the gateway watches (ADR 0087, amended), and reading them again
+    and again moves nothing, or each read would wake the next one. The instance is a repository with its draft, as a real one is."""
+    r = drafted_repo
+    d = r.world.debussy_for(r.settings)
+    with TestClient(create_app(d, sweep_every=0, update_every=0, watch_every=0)) as client:
+        assert all(client.get(url).status_code == 200 for url in MARKED)  # the first read makes the draft's worktree
+        settled = d.mark(True)
+        assert all(client.get(url).status_code == 200 for url in MARKED)  # what the first made, the next ones leave as it is
+        assert d.mark(True) == settled
+        moves = {
+            "debussy.toml": lambda: (r.root / "debussy.toml").write_text((r.root / "debussy.toml").read_text() + "# x\n"),
+            "a file of the boards' folder": lambda: (r.root / "boards" / "brouillon.toml").write_text(""),
+            "an agent's file": lambda: (r.root / "agents").mkdir() or (r.root / "agents" / "ravel.toml").write_text('title = "Ravel"\n'),
+            "a persona added": lambda: (
+                (r.root / "personas").mkdir() or (r.root / "personas" / "farrenc.toml").write_text('name = "Farrenc"\n')
+            ),
+            "a cast line": lambda: (r.root / "cast.toml").write_text('ravel = "farrenc"\n'),
+            "a persona renamed": lambda: (r.root / "personas" / "farrenc.toml").write_text('name = "Louise"\n'),
+            "library.toml": lambda: (r.root / "library.toml").write_text("[[source]]\n"),
+            "mcp.toml": lambda: (r.root / "mcp.toml").write_text(""),
+            "the pause": lambda: (r.state / "PAUSE").touch(),
+            "a restart asked": d.runtime.restart,
+            "its record": lambda: (r.state / "RESTARTED").write_text("{}"),
+            "a gesture in the draft": lambda: git(r.draft, "commit", "-q", "--allow-empty", "-m", "geste"),
+            "a fetch that moves the remote's default": lambda: git(
+                r.root, "update-ref", "refs/remotes/origin/main", git(r.root, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "x").strip()
+            ),
+            "a publication asked": lambda: d.instance.ask_publication(DIRECTOR),
+            "its outcome": lambda: (r.state / "PUBLISHED").write_text("{}"),
+        }
+        for what, move in moves.items():
+            before = d.mark(True)
+            move()
+            assert d.mark(True) != before, what
+        assert client.get("/instance/draft").json()["count"] == 1
 
 
 def test_the_polled_reads_are_read_from_the_consoles_source():
@@ -204,8 +248,9 @@ export const useThingsApi = (gateway = useGateway()) => ({
 
 
 def test_a_polled_read_outside_the_ledger_says_so_and_only_it_does():
-    """A read of the ledger is read again when the gateway says the ledger moved (ADR 0087); nothing says a file, a stream or the
-    machine moved: a read of a route `TOUCHING` names keeps its period, `outside: true`, and no other read says it."""
+    """A read of the ledger, or of the files the gateway's mark stamps (`MARKED`), is read again when the gateway says the mark moved
+    (ADR 0087, amended); nothing says another file, a stream or the machine moved: a read of a route `TOUCHING` names keeps its period,
+    `outside: true`, and no other read says it."""
     layers = CONSOLE / "layers"
     routes = api_routes({f.stem: f.read_text() for f in layers.glob("*/app/composables/use*Api.ts")})
     files = [f for f in [*layers.rglob("*.ts"), *layers.rglob("*.vue")] if ".test." not in f.name and "node_modules" not in f.parts]

@@ -22,6 +22,7 @@ from debussy.kernel.period import BUCKET_S, PERIODS, SPAN_S, STEP, checked_perio
 from debussy.kernel.process import PROC, _state_in, runs
 from debussy.kernel.settings import Settings, checkout
 from debussy.kernel.sqlite import PAIRS, Ledger, Settled, _statements, pairs
+from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.text import TITLE_MAX, duration, opening_title
 
 
@@ -828,3 +829,22 @@ def test_a_view_builds_its_validator_and_serializer_on_first_use():
     assert Probe.model_validate({"n": 1}).model_dump() == {"n": 1, "label": ""}
     assert Probe.__pydantic_complete__
     assert Probe.model_json_schema(mode="serialization")["required"] == ["n", "label"]  # every field said, as before
+
+
+def test_a_stamp_moves_with_a_file_or_an_entry_and_one_entry_that_does_not_stat_blinds_it_to_none_other(tmp_path):
+    """What the gateway's mark adds of the instance's files (ADR 0087, amended): an entry that does not stat (a dangling link, a file
+    gone while the folder was read) says so, and the folder's other entries still move the stamp."""
+    folder, file = tmp_path / "boards", tmp_path / "debussy.toml"
+    folder.mkdir()
+    (folder / "lost.toml").symlink_to(tmp_path / "nowhere")
+    before = stat_stamp([file], [folder])
+    assert stat_stamp([file], [folder]) == before and len(before) == 12
+    file.write_text("x")
+    assert stat_stamp([file], [folder]) != before
+    before = stat_stamp([file], [folder])
+    (folder / "x.toml").write_text("")
+    assert stat_stamp([file], [folder]) != before
+    before = stat_stamp([file], [folder])
+    (folder / "x.toml").write_text("[board]")
+    assert stat_stamp([file], [folder]) != before
+    assert stat_stamp([file], [folder], known=("cast", 1)) != stat_stamp([file], [folder], known=("cast", 2))

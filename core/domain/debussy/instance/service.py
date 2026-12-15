@@ -10,6 +10,10 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
                         Director (`attention`, computed from all of it and the last update check: nothing here touches the network)
     curtain()           the scene of the waiting screen the instance declares (`curtain`), read at each ask, checked and rewritten (curtain.py)
     repository(fresh)   where the instance's folder stands against its followed branch (repository.py); `fresh` fetches first
+    stamp()             where the instance's files `state`, `draft` and the boards' list read stand, by `stat` alone, no process: the root's
+                        `*.toml` (`debussy.toml`, `library.toml`, `cast.toml`, `mcp.toml`), the definition's folders (their entries), the
+                        personas, the pause, the runtime's cycle, the draft; what `build.py` adds to the ledger's mark, so that the console reads
+                        them again when they move, as it does a read of the ledger (ADR 0087, amended)
     icon()              the file of the instance's icon (`icon` in its definition), inside its folder
     favicon()           the favicon drawn from that icon (an SVG: the icon on a white tile)
     set_icon(content)   the Director's new icon, from the console: written over the declared one when of the same kind, else beside
@@ -80,7 +84,7 @@ from debussy.instance import curtain, equip, palette, rename, rewording, setup, 
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
-from debussy.instance.align import Aligned
+from debussy.instance.align import DEFINITION, Aligned
 from debussy.instance.attention import attention
 from debussy.instance.copied import Copied
 from debussy.instance.curtain import CurtainView
@@ -101,6 +105,7 @@ from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, ArtifactsFirst, Instance, artifacts_first, read
 from debussy.kernel.sqlite import Settled
+from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.kernel.views import View
 from debussy.library import Upstream
@@ -174,14 +179,16 @@ class Keeper:
         watch: Watch | None = None,
         carded: Callable[[], bool] = lambda: False,
         mark: Callable[[], str],
+        pause: Path | None = None,
     ):
         """`folder`: the runtime's folder, where the instance's state is kept; `runtime`: the Debussy that runs here, which it reads;
-        `mark`: where the ledger stands (`Ledger.mark`), which `sweep` reads to run again only once it moved."""
+        `mark`: where the ledger stands (`Ledger.mark`), which `sweep` reads to run again only once it moved; `pause`: the file whose presence
+        pauses Debussy (`Settings.pause`), which `stamp` holds."""
         self._settled = Settled(mark)  # what `sweep` decides on is the ledger's alone (ADR 0087, D7)
         self.definition, self._runtime, self._upkeep, self._extensions = definition, runtime, upkeep, extensions
         self._folder, self._claude_dir, self._vibe_dir, self._draft = folder, claude_dir, vibe_dir, draft
         self._repo, self._lib, self._carded = watch, upstream, carded
-        self._sessions, self._assignments = sessions, assignments
+        self._sessions, self._assignments, self._pause = sessions, assignments, pause
         here = definition.folder if definition else None
         self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
         self._palettes = self._styles = None
@@ -306,6 +313,15 @@ class Keeper:
         request = updating.read(self._folder) if self._folder is not None else None
         followed = updating.progress(request, self._draft.outcome() if self._draft is not None else None, st.phase, runs.debussy, taker)
         return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads, "update": followed})
+
+    def stamp(self) -> str:
+        here = self.definition.folder if self.definition else None
+        root = (
+            sorted(here.glob("*.toml")) if here else []
+        )  # the root's files of the definition: debussy.toml, library.toml, cast.toml, mcp.toml
+        cast = self._lib.personas.stamp() if self._lib is not None else ()  # the cast and the personas, whose names the teams show
+        own = stat_stamp([*root, *([self._pause] if self._pause else [])], [here / d for d in DEFINITION] if here else [], cast)
+        return own + self._runtime.stamp() + (self._draft.stamp() if self._draft is not None else "")
 
     def repository(self, fresh: bool = False) -> InstanceRepository:
         """Where the instance's folder stands against the branch it follows: a local reading each time; `fresh` fetches first, at most once
