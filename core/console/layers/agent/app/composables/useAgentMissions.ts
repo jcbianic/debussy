@@ -19,7 +19,7 @@ export function useAgentMissions(id: Ref<string>, shown: Ref<boolean>, version?:
       held.read = wanted;
       return api.agentAssignments(id.value, { among: "own", limit: at.value.size, offset: (at.value.page - 1) * at.value.size, ...(version?.value ? { version: version.value } : {}) });
     },
-    { watch: version ? [shown, at, version] : [shown, at] },
+    { watch: version ? [shown, at, version] : [shown, at], fresh: true },   // its total brings the address's page back (useListPage): never a kept one's
   );
   held.data = asyncData.data as Ref<AgentAssignments | null | undefined>;
   const bounds = list.bound(() => (shown.value && asyncData.data.value ? asyncData.data.value.total : undefined));

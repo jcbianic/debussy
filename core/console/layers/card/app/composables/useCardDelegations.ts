@@ -3,7 +3,7 @@ import type { Delegation } from "../utils/cardDelegations";
 
 export function useCardDelegations(card: () => string) {
   const api = useCardsApi();
-  const { data: detail } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
+  const { data: detail } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card], fresh: true });
   const moved = computed(() => {
     const d = detail.value;
     return d ? JSON.stringify([d.handler ? [d.handler.id, d.handler.status, d.handler.runs] : null, d.activity.at_work.map((a) => a.session)]) : "";

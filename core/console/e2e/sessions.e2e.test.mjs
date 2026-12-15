@@ -856,6 +856,27 @@ test("creating a session lands on its page and the answer comes", EACH, async ()
   assert.match(await page.locator("nav[aria-label=\"Fil d'Ariane\"]").innerText(), /Observabilité\s+Sessions\s+Demo/);
 });
 
+test("a page left lets its reads go and keeps their answers: seen again, it draws them at once and reads them again behind", EACH, async () => {
+  const id = new URL(page.url()).pathname.split("/").pop();
+  const before = errors.length;
+  await hydrated();
+  await page.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions"));
+  await page.waitForURL((u) => u.pathname === "/observability/sessions");
+  // its read (Nuxt's entry, which holds the page it drew) is let go, its answer kept
+  await page.waitForFunction((k) => !(k in window.useNuxtApp()._asyncData) && window.useNuxtApp().payload.data[k] !== undefined, `session-${id}`);
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const reads = `**/api/sessions/${id}**`;   // its detail and its trace, held until the page has drawn
+  await page.route(reads, async (r) => { await held; await r.continue(); });
+  await page.goBack();
+  await said("Réponse à : bonjour la session").waitFor({ timeout: 5000 });
+  assert.equal(await page.evaluate((k) => window.useNuxtApp()._asyncData[k].status.value, `session-${id}`), "pending", "its read again is under way");
+  release();
+  await page.waitForFunction((k) => window.useNuxtApp()._asyncData[k].status.value === "success", `session-${id}`);
+  await page.unroute(reads);
+  assert.deepEqual(errors.slice(before), []);
+});
+
 test("a session's page has two tabs in its header: the conversation, and the tree, flat and saying so while there is no sub-session", EACH, async () => {
   assert.equal(await tab("Conversation").getAttribute("aria-pressed"), "true");
   assert.equal(await tab("Arbre").innerText(), "Arbre");
@@ -4724,6 +4745,34 @@ test("the images of a demo open in a viewer: a step to the next, zoomed, closed 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, "viewer-4-back.png") });
   await page.click("[data-test=card-viewer-close]");
   await page.locator("[data-test=card-image-open]").first().waitFor();
+});
+
+test("a card seen again after its handler deposited meanwhile is read afresh: the Director's verdict on what the page shows goes through", EACH, async () => {
+  writeFileSync(join(instance, "boards", "livraison.toml"), LIVRAISON);
+  for (let i = 0; i < 100 && (await gateway(`/boards/livraison`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une carte vue de nouveau", board: "livraison" }) })).json();
+  const demo = join(tmp, "demo-revue.png");
+  writeFileSync(demo, PIXEL);
+  await page.goto(`${BASE}/boards/livraison/cards/${id}`);
+  await hydrated();
+  await page.locator("[data-test=card-state]").waitFor({ state: "attached" });
+  assert.equal(await page.locator("[data-test=card-option-validation-ok]").count(), 0, "nothing awaited yet");
+  const before = errors.length;
+  await page.evaluate(() => window.useNuxtApp().$router.push("/observability/sessions"));
+  await page.waitForURL((u) => u.pathname === "/observability/sessions");
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "demo", "--file", demo).status, 0);   // its handler deposits while the Director is away
+  await page.goBack();   // the page seen again: the card's own read is never drawn from the answer kept of the page left (ADR 0102's `seen` is fixed on it)
+  await page.waitForURL((u) => u.pathname.endsWith(`/cards/${id}`));
+  await page.locator("[data-test=card-option-validation-ok]").waitFor();
+  await page.click("[data-test=card-option-validation-ok]");
+  let decisions = [];
+  for (let i = 0; i < 50 && !decisions.length; i++) {
+    decisions = (await (await gateway(`/cards/${id}`)).json()).decisions ?? [];
+    if (!decisions.length) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(decisions.at(-1)?.option, "ok", "decided at once");
+  assert.equal(await page.locator("[data-test=card-stale]").count(), 0, "no refusal STALE: what the page showed is what the Director read");
+  assert.deepEqual(errors.slice(before), []);
 });
 
 test("the version shown takes the window's height: its body alone scrolls from 700 px tall and 901 wide; under it the page does, and the Échange stays as it was", EACH, async () => {

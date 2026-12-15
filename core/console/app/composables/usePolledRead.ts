@@ -10,11 +10,11 @@ export function settledReads(): Promise<void> {
 export function usePolledRead<T, D = undefined>(
   key: MaybeRefOrGetter<string>,
   fetch: () => Promise<T>,
-  o: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; default?: () => D } = {},
+  o: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; fresh?: boolean; default?: () => D } = {},
 ) {
   const held: { data?: Ref<T | D | undefined> } = {};   // the key's data as it stands, once useRead gave it
   const shown = () => !o.during || o.during();
-  const asyncData = useRead(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), { watch: o.watch, default: o.default, immediate: shown() });
+  const asyncData = useRead(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), { watch: o.watch, default: o.default, immediate: shown(), fresh: o.fresh });
   const { data, error, refresh } = asyncData;
   held.data = data as Ref<T | D | undefined>;
   // Nuxt reads a key that changes at once for a reader that read at once at setup, or when the old key held data: a reader hidden at
