@@ -126,11 +126,16 @@ export function ago(iso: string | null | undefined, now: number, { t }: Tongue):
   const at = Date.parse(iso ?? "");
   if (Number.isNaN(at)) return "—";
   const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return t("shell.time.now");
-  if (s < 3600) return t("shell.time.agoMinutes", { n: Math.floor(s / 60) });
-  if (s < 86_400) return t("shell.time.agoHours", { n: Math.floor(s / 3600) });
-  return t("shell.time.agoDays", { n: Math.floor(s / 86_400) });
+  const unit = spanUnit(s);
+  const n = Math.floor(s / unit);
+  if (unit === 1) return t("shell.time.now");
+  if (unit === 60) return t("shell.time.agoMinutes", { n });
+  return unit === 3600 ? t("shell.time.agoHours", { n }) : t("shell.time.agoDays", { n });
 }
+
+/** The unit, in seconds, a span of `s` whole seconds is worded in, by `ago` and by a tile's `tileSpan`: the second under a minute, then the
+ *  minute under an hour, the hour under a day, the day. */
+export const spanUnit = (s: number): number => (s < 60 ? 1 : s < 3600 ? 60 : s < 86_400 ? 3600 : 86_400);
 
 /** A long path, short: its last two segments behind « … » (the whole path is read on hover, and copied). */
 export function shortPath(path: string | null | undefined): string {
