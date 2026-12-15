@@ -71,6 +71,7 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 // and whom the console runs for: the brand, the tab's title and its favicon are the instance's (Debussy's when it runs bare).
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
+const clock = () => now.value;   // the header's clock, a getter that does not change: what it says of time is worded where it is drawn, and the layout is not drawn again every second
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");   // the header's « Publier (N) »: what waits in the instance's draft, and the publication it asks
 const { restart: restartInstance } = useInstanceUpkeep();   // the pill's « Redémarrer »: what the alignment says only a restart applies
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
@@ -143,8 +144,8 @@ const { bound, run } = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
-// What the sidebar and the header draw of the keymap, made when it moves: the layout is drawn again every second (`now`), and a list made in
-// the template would be a new one each time, drawing the whole sidebar again for nothing.
+// What the sidebar and the header draw of the keymap, made when it moves: a list made in the template would be a new one at each render of
+// the layout, drawing the whole sidebar again for nothing.
 const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));
 const footLinks = computed(() => navWithKeys([instanceLink.value, extensionsNav.value], bound.value));
 const foldKeys = computed(() => commandKbds(bound.value, "sidebar"));
@@ -177,13 +178,13 @@ await settledReads();   // what the header and the sidebar draw is read before t
         <template #tools>
           <SessionCapacityPill :capacity="capacity ?? null" :ceilings="ceilings.ceilings.value ?? null" :busy="ceilings.busy.value" :error="ceilings.failure.value" @set="ceilings.set" @reset="ceilings.reset" />
           <HostCard :host="host ?? null" />
-          <AccountQuotaCard :providers="providers ?? []" :quota="quota" :vibe="vibeQuota" :now="now" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
+          <AccountQuotaCard :providers="providers ?? []" :quota="quota" :vibe="vibeQuota" :clock="clock" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
           <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
-                              :failure="steward.startFailure.value" :now="now" @start="steward.start" />
+                              :failure="steward.startFailure.value" :clock="clock" @start="steward.start" />
           <InstanceDraftPill v-model:open="instanceDraft.open.value" :draft="instanceDraft.draft.value ?? null" :state="instanceDraft.state.value" :force="instanceDraft.force.value" :publishing="instanceDraft.publishing.value" :failure="instanceDraft.failure.value"
                              @publish="instanceDraft.publish" @restart="restartInstance" />
           <InstanceRepositoryRegion />
-          <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"
+          <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :clock="clock" :checking="checking" :check-error="failure" :applying="applying"
                               :apply-error="applyFailure" @check="check" @apply="apply" />
         </template>
       </AppHeader>
@@ -194,7 +195,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
     <BaseAskEvolutionDialog v-model:open="evolution.open.value" v-model:message="evolution.message.value" v-model:files="evolution.files.value" from="instance" :from-name="displayName(about)" :target="evolution.target.value"
                             :busy="evolution.busy.value" :failure="evolution.failure.value" @asked="evolution.submit" />
     <HomeDemand v-model:open="demand.open.value" v-model:form="demand.form.value" :choices="demand.choices.value" :boards="demand.boards.value" :agents="demand.agents.value" :busy="demand.busy.value" :error="demand.failure.value" @submit="demand.submit" />
-    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? (pile.left.value ? t('shell.home.threads.pile.end.rest') : t('shell.home.threads.pile.end.empty')) : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :now="now" :persona="thread.persona.value ?? null">
+    <SessionThread v-model:open="pile.open.value" :title="pile.end.value ? (pile.left.value ? t('shell.home.threads.pile.end.rest') : t('shell.home.threads.pile.end.empty')) : panelled?.title ?? ''" :session="panelled?.session ?? ''" :chat="thread.chat.value" :error="!!thread.error.value" :clock="clock" :persona="thread.persona.value ?? null">
       <template v-if="pile.place.value" #nav>
         <HomeThreadPile :place="pile.place.value" :title="panelled?.title ?? ''" :keys="pileKeys" @step="pile.step" />
       </template>

@@ -8,7 +8,7 @@ const win = (kind: string, used: number, status = "allowed") => ({ kind, used, r
 const NONE = { email: "", seen: "", seen_at: null, differs: false };
 const ACCOUNT = { logged_in: true, email: "jean@example.org", organization: "", plan: "max", provider: "", method: "", expires_at: "", expected: NONE, login: null };
 const BOTH = [{ harness: "claude", name: "Claude Code", added: true }, { harness: "vibe", name: "Mistral Vibe", added: true }];
-const base = { providers: BOTH, account: null, leaving: false, failure: "", get now() { return Date.now(); } };   // the page's time, the test's clock when it mounts
+const base = { providers: BOTH, account: null, leaving: false, failure: "", clock: () => Date.now() };   // the page's clock: the test's
 const OTHER = { email: "jean@example.org", seen: "marie@example.org", seen_at: "2026-11-09T09:00:00Z", differs: true };
 
 test("it shows each window's share, tinted by its level, and is a button, not a link", async () => {

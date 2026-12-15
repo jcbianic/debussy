@@ -12,7 +12,7 @@ const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
   waiting_now: [{ owner: "card:42", owner_name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }],
   ...more,
 });
-const props = (more: Record<string, unknown> = {}) => ({ digest: DIGEST(), day: DAY, now: Date.parse("2026-11-09T11:10:00Z"), ownerTo: (o: string) => `/c/${o}`, ...more });
+const props = (more: Record<string, unknown> = {}) => ({ digest: DIGEST(), day: DAY, clock: () => Date.parse("2026-11-09T11:10:00Z"), ownerTo: (o: string) => `/c/${o}`, ...more });
 const box = (find: (s: string) => Element | null, name: string) => find(`[data-test=journal-today-${name}]`) as HTMLElement;
 
 test("the four boxes count who moved, the verdicts (green and sent back), who was delivered or closed, and who waits for the Director", async () => {

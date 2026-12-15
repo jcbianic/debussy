@@ -36,7 +36,7 @@ test("the quota, its card and its popover say their words in English", async () 
     assert.equal(text(full.find("[data-test=quota-measure]")), "Measure now");
     assert.match(text(full.find("[data-test=account-quota]")), /The probe failed: boom/);
     assert.equal(text((await mount(Quota, { quota: null, busy: false, failure: "" })).find("[data-test=quota-seen]")), "The quota cannot be read: the gateway is not answering.");
-    const card = await mount(QuotaCard, { providers: [{ harness: "claude", name: "Claude Code", added: true }], quota: quota(OTHER), account: null, leaving: false, failure: "" });
+    const card = await mount(QuotaCard, { providers: [{ harness: "claude", name: "Claude Code", added: true }], quota: quota(OTHER), account: null, leaving: false, failure: "", clock: () => Date.now() });
     assert.equal(text(card.find("[data-test=quota-card-other]")), "other account");
     assert.match(card.find("[data-test=quota-card]")!.getAttribute("title")!, /Claude Code is connected to marie@example.org/);
     assert.equal(text(card.find("[data-test=quota-card] small")), "7 d");

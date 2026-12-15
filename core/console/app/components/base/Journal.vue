@@ -9,7 +9,7 @@
 // `filters`; older lines are asked for (`older`) while `more`. Nothing here writes.
 import type { JournalDigest, JournalEpisode, JournalAttachment, JournalLine, JournalWho } from "~/utils/journal";
 
-const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
+const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; clock: () => number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
   owner: true, digest: undefined, lineTo: undefined, fileTo: undefined, attachmentTo: undefined, more: false, busy: false, failure: "", empty: undefined,
 });
 const { t } = useI18n();
@@ -20,7 +20,9 @@ defineEmits<{ older: [] }>();
 const WHO = computed<{ id: JournalWho; label: string }[]>(() => [{ id: "all", label: t("shell.journal.who.all") }, { id: "director", label: t("shell.journal.who.director") }]);
 const waitsOf = computed(() => (props.digest ? journalWaits(props.digest) : new Map()));
 const maxHour = computed(() => Math.max(0, ...(props.digest?.days.flatMap((x) => x.hours) ?? [])));
-const days = computed(() => journalDays(props.lines, props.now, zone.value, tongue.value).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e, tongue.value), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
+/** The page's clock held still within the reader's day: the days' names (« Aujourd'hui », « Hier ») move with the day alone, so a tick draws no day again. */
+const dayNow = computed((before?: number) => { const n = props.clock(); return before !== undefined && dayOf(before, zone.value) === dayOf(n, zone.value) ? before : n; });
+const days = computed(() => journalDays(props.lines, dayNow.value, zone.value, tongue.value).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e, tongue.value), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
 const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
 const opened = reactive(new Set<number>());   // the folds open, by their episode
 const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
@@ -30,7 +32,11 @@ const toggleAll = () => { const close = allOpen.value; for (const x of folded.va
 /** What an owner is called, in words: a card by its number and title, anything else by its name. */
 const ownerText = (l: JournalLine) => (journalOwner(l).kind === "card" ? t("shell.journal.cardOwner", { ref: journalOwner(l).ref, name: l.owner_name }) : l.owner_name || journalOwner(l).ref);
 /** How long a wait lasted or has lasted: to now while it is open. */
-const waited = (w: { start: string; end: string; open: boolean }) => journalDuration(((w.open ? props.now : Date.parse(w.end)) - Date.parse(w.start)) / 1000, tongue.value);
+const waited = (w: { start: string; end: string; open: boolean }) => journalDuration(((w.open ? props.clock() : Date.parse(w.end)) - Date.parse(w.start)) / 1000, tongue.value);
+/** A wait's key among the journal's: what its duration is worked out from. */
+const waitKey = (w: { start: string; end: string; open: boolean }) => `${w.start}/${w.open ? "" : w.end}`;
+/** The waits' durations from the clock, by their key: a tick draws again only the episode whose words it changed. */
+const waitTexts = computed<Record<string, string>>((before) => keepSame(before, Object.fromEntries(days.value.flatMap((d) => d.episodes.flatMap((x) => x.waits)).map((w) => [waitKey(w), waited(w)]))));
 const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
 </script>
 
@@ -64,7 +70,7 @@ const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
               </template>
             </template>
           </ol>
-          <p v-for="w in waits" :key="w.start" class="journal-wait" :data-open="w.open || undefined" data-test="journal-wait"><UIcon name="i-lucide-clock" />{{ w.open ? t('shell.journal.waitOpen') : t('shell.journal.waitPast') }} {{ waited(w) }}<template v-if="w.what.length"> · {{ w.what.join(", ") }}</template></p>
+          <p v-for="w in waits" :key="w.start" class="journal-wait" :data-open="w.open || undefined" data-test="journal-wait"><UIcon name="i-lucide-clock" />{{ w.open ? t('shell.journal.waitOpen') : t('shell.journal.waitPast') }} {{ waitTexts[waitKey(w)] }}<template v-if="w.what.length"> · {{ w.what.join(", ") }}</template></p>
           <div v-if="fold.summary" class="journal-fold" data-test="journal-fold">
             <button type="button" class="journal-fold__toggle" :aria-expanded="opened.has(e.id)" @click="toggle(e)">
               <UIcon :name="opened.has(e.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" /><span class="journal-fold__summary"><template v-for="(part, i) in fold.parts" :key="part"><template v-if="i"> · </template><span class="journal-fold__part">{{ part }}</span></template></span>

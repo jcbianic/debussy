@@ -1,4 +1,5 @@
-// Mounts a presenter in the test DOM: its props in; what it draws, and the events it emits, out. Its props stay reactive (`set`).
+// Mounts a presenter in the test DOM: its props in; what it draws, the events it emits and the components it draws again (`updates`)
+// out. Its props stay reactive (`set`).
 // What a test leaves mounted is unmounted once it ends: every file's tests run in one process (`pnpm test`), where a presenter left
 // mounted would be drawn again at each change of language (`inLanguage`) by every test after it, some thousands of them by the end.
 import { afterEach } from "node:test";
@@ -24,6 +25,8 @@ export async function mount(component: Component, props: Record<string, unknown>
   const el = document.createElement("div");
   document.body.append(el);
   const app = createApp({ render: () => h(component, { ...listeners, ...state }, slots as never) });
+  const updates = new Map<string, number>();   // the components drawn again since the mount, by name: what a tick at rest must leave empty
+  app.mixin({ beforeUpdate(this: { $options: { __name?: string; name?: string } }) { const name = this.$options.__name ?? this.$options.name ?? "?"; updates.set(name, (updates.get(name) ?? 0) + 1); } });
   forgetMissingKeys();
   app.use(i18n);   // $t, useI18n and <i18n-t>, in French
   for (const [key, value] of provided) app.provide(key as symbol, value);
@@ -40,5 +43,7 @@ export async function mount(component: Component, props: Record<string, unknown>
     find: (selector: string) => el.querySelector(selector),
     findAll: (selector: string) => [...el.querySelectorAll(selector)],
     set: async (more: Record<string, unknown>) => { Object.assign(state, more); await nextTick(); },
+    /** The components drawn again since the mount (or the last call), by name, and forgets them. */
+    updates: () => { const drawn = Object.fromEntries(updates); updates.clear(); return drawn; },
   };
 }

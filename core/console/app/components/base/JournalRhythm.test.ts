@@ -15,7 +15,7 @@ const DIGEST: JournalDigest = {
 const NOW = Date.parse("2026-11-09T15:00:00Z");
 
 test("a row per day, the newest first, each with its 24 cells, its volume and its facts", async () => {
-  const { findAll } = await mount(JournalRhythm, { digest: DIGEST, now: NOW });
+  const { findAll } = await mount(JournalRhythm, { digest: DIGEST, clock: () => NOW });
   const rows = findAll("[data-test=journal-rhythm-day]");
   assert.deepEqual(rows.map((r) => r.getAttribute("data-day")), ["2026-11-09", "2026-11-08"]);
   assert.match(rows[0]!.textContent!, /Aujourd'hui/);
@@ -25,7 +25,7 @@ test("a row per day, the newest first, each with its 24 cells, its volume and it
 });
 
 test("a cell is darker with more lines, against the busiest hour of the window; an empty hour is plain", async () => {
-  const { findAll } = await mount(JournalRhythm, { digest: DIGEST, now: NOW });
+  const { findAll } = await mount(JournalRhythm, { digest: DIGEST, clock: () => NOW });
   const cells = findAll("[data-test=journal-rhythm-day]")[0]!.querySelectorAll(".journal-heat i");
   const level = (h: number) => Number(cells[h]!.getAttribute("data-level") ?? 0);
   assert.equal(level(9), 4);
@@ -34,7 +34,7 @@ test("a cell is darker with more lines, against the busiest hour of the window; 
 });
 
 test("a click on a day says which, and a day without a line cannot be asked for", async () => {
-  const { findAll, emitted } = await mount(JournalRhythm, { digest: DIGEST, now: NOW });
+  const { findAll, emitted } = await mount(JournalRhythm, { digest: DIGEST, clock: () => NOW });
   const rows = findAll("[data-test=journal-rhythm-day]") as HTMLButtonElement[];
   rows[0]!.click();
   assert.deepEqual(emitted.day, [["2026-11-09"]]);
@@ -44,7 +44,7 @@ test("a click on a day says which, and a day without a line cannot be asked for"
 });
 
 test("it folds under its title, open unless the page says otherwise (`open`)", async () => {
-  const { find, set } = await mount(JournalRhythm, { digest: DIGEST, now: NOW, open: false });
+  const { find, set } = await mount(JournalRhythm, { digest: DIGEST, clock: () => NOW, open: false });
   assert.equal(find(".fold__head")!.getAttribute("aria-expanded"), "false");
   await set({ open: true });
   assert.equal(find(".fold__head")!.getAttribute("aria-expanded"), "true");

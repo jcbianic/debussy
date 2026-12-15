@@ -13,7 +13,7 @@ import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardForYouEntry } from "../../utils/cardForYou";
 import type { CardPrototypeMessage } from "../../utils/cardPrototype";
 import type { CardTimelineView } from "../../utils/cardTimeline";
-import type { JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
+import type { JournalAttachment, JournalDigest, JournalLine, JournalWho } from "~/utils/journal";
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
@@ -27,6 +27,10 @@ const props = defineProps<{
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   forYou?: readonly CardForYouEntry[]; newPieces?: readonly string[];   // « À toi » and the pieces new, which the page reads from the browser
 }>();
+const clock = () => props.now;   // the clock the journal reads its times from, a getter that does not change: it draws again only when a time it says does
+// The journal's links, functions of the dashboard: an arrow of its template is a new prop at each render, and every line is drawn again.
+const fileTo = (l: JournalLine) => cardArtifactUrl(props.detail.card.id, l.id);
+const attachmentTo = (_l: JournalLine, f: JournalAttachment) => cardFileUrl(props.detail.card.id, f.name);
 const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
 const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
 const who = defineModel<JournalWho>("who", { default: "all" });
@@ -176,7 +180,7 @@ watch(() => props.detail.card.id, close);
           <header class="card-panel__head">
             <h2>{{ t("card.tabs.journal") }}</h2>
           </header>
-          <BaseJournal v-model:who="who" :lines="lines" :now="now" :scope="`card:${detail.card.id}`" :owner="false" :file-to="(l) => cardArtifactUrl(detail.card.id, l.id)" :attachment-to="(l, f) => cardFileUrl(detail.card.id, f.name)" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
+          <BaseJournal v-model:who="who" :lines="lines" :clock="clock" :scope="`card:${detail.card.id}`" :owner="false" :file-to="fileTo" :attachment-to="attachmentTo" :digest="journalDigest" :more="more" :busy="journalBusy" :failure="journalFailure" @older="emit('older')" />
         </template>
       </section>
     </div>
