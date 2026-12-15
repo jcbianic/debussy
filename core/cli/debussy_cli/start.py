@@ -11,24 +11,30 @@ starting it, refuses to serve the console where it must not (`stack.listen_refus
 off loopback, ADR 0107; 1, before anything is launched, the same for the door of the runners, `[runners] listen`, which also gets its certificate here and says its fingerprint), and ends on a block: the version, the instance, the login and the one address to open, the console's. It starts for an instance: where it finds none, it offers to create one here (`debussy instance init`), on a
 terminal only, and never in Debussy's checkout; in a folder that holds files, the answer it assumes is no. It says first which
 Debussy runs, for which instance. --init-only stops after the ledger. A restart asked from the console or by the instance's session (`debussy
-instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (a definition that
-does not read keeps the former one; its state stays where it is), applies the migrations, and starts them again. An update asked
+instance restart`, `debussy.instance`) stops the gateway and the console, reads the instance's definition again (its state stays where
+it is; one that asks the console or the runners' door to listen where they must not keeps the site that runs), applies the migrations, and
+starts them again; a definition that does not read fails the restart, said, and Debussy runs on as it was (`_resume`; asked before
+the waiting began, the former definition is kept). An update asked
 (`debussy update apply` while it runs, the console's « Mettre à jour ») prepares the new code while they run (`_update`): a checkout is
 pulled and its packages synced; an installed Debussy has the ledger copied and its packages synced to the pin a merged pull request moved
 (ADR 0064 D4 amended, D6; `Runtime.follow`: it writes no pin); both build the next console beside the one that serves. Then it stops them, switches to
 the new console and runs this command again on the new code: down a second or so, the migrations applied as any start does. The cycle
 says each stage (`Cycle.advance`) for the console. A step that fails stops nothing: Debussy keeps running as it was, and says the way out.
 An installed Debussy builds its console in the instance's state (`stack.stage_console`). A second `start` on the same runtime is
-refused. What runs is said by `stack.py`."""
+refused. What runs is said by `stack.py`. Once everything is up and nothing is asked, this process becomes the waiter (`_wait.py`, the
+standard library alone, ADR 0064 amended): it stops everything itself on a stop or a service that ended, and runs `start` again when a
+restart, an update or a publication is asked; that start adopts the services on the site they run on (`_resume`) and goes on where the
+waiting was."""
 
 from __future__ import annotations
 
 import signal
-from contextlib import suppress
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import typer
 
@@ -69,6 +75,8 @@ def start(
     ] = None,
 ) -> None:
     """Start everything: the ledger and its migrations, then the gateway and the console, until Ctrl-C or `debussy stop`."""
+    if (handed := stack.adopted()) is not None:  # the waiter ran this start again: the services run, something is asked
+        return _resume(handed, dev=dev, console=not no_console, verbose=verbose, fixed=(gateway_port, console_port, listen))
     brand.banner()
     settings = wiring.settings()
     if settings.instance is None:
@@ -93,22 +101,72 @@ def start(
     typer.echo(_ledger_line(ledger, verbose))
     if init_only:
         return
-    # `debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
-    # would outlive a start that dies any other way
+    with _stops_as_ctrl_c():
+        st = wiring.stack(s)
+        why = _serve(s, st, settings, dev=dev, rebuild=rebuild, console=not no_console)
+        _again_and_again(why, s, st, settings, dev=dev, console=not no_console, verbose=verbose, fixed=(gateway_port, console_port, listen))
+
+
+def _resume(handed: dict[str, Any], *, dev: bool, console: bool, verbose: bool, fixed: tuple[int | None, int | None, str | None]) -> None:
+    """A start the waiter ran again (`stack.adopted`): a watched file moved while the services ran. The services adopted on the site they
+    run on, judged when they started (a restart judges the definition it reads against it, as `_again_and_again` does), the definition
+    read again as a restart reads it, then the waiting of `start` where it was. On a definition that does not read, Debussy runs on as it
+    was: a restart or an update asked fails, said; a publication waits for a gesture that asks it again. A hand-over of another version
+    (the packages changed under the running start) is not taken: everything is stopped, said (1)."""
+    if handed.get("version") != stack.HAND_OVER:
+        why = "the waiting was handed over by another version of debussy start, which this one cannot take; everything is stopped"
+        raise typer.Exit(stack.let_go(handed, f"START: {why}: `debussy start` starts it again"))
+    s = stack.Site.handed(handed["site"])
+    try:
+        settings = _reread(wiring.settings().env, s)
+    except DomainError as e:
+        cycle = Cycle(s.runtime)
+        if kind := cycle.take():
+            _failed(cycle, str(e))
+        typer.echo(f"{(kind or 'publish').upper()}: {e}; Debussy runs on as it was", err=True)
+        stack.hand_back(handed)  # the files as they stand now: the waiter wakes on a request made again
+        return
+    with _stops_as_ctrl_c():
+        st = wiring.stack(s)
+        st.adopt(handed)
+        why = _watch(s, st, settings, console=console, dev=dev)
+        _again_and_again(why, s, st, settings, dev=dev, console=console, verbose=verbose, fixed=fixed)
+
+
+@contextmanager
+def _stops_as_ctrl_c() -> Iterator[None]:
+    """`debussy stop` (SIGTERM, and systemd) and a closed terminal (SIGHUP) stop it as Ctrl-C does: the services, in their own sessions,
+    would outlive a start that dies any other way."""
     previous = {n: signal.signal(n, _as_ctrl_c) for n in (signal.SIGTERM, signal.SIGHUP)}
     try:
-        st = wiring.stack(s)
-        while why := _serve(s, st, settings, dev=dev, rebuild=rebuild, console=not no_console):
-            if why == "update":
-                Cycle(s.runtime).advance("switching")
-                stack.switch_console(s)
-                wiring.reexec()
-            settings, s = _restarted(_again(settings, s, verbose), settings, s, (gateway_port, console_port, listen), dev)
-            typer.echo(_ports_line(s))
-            rebuild = False
+        yield
     finally:
         for n, h in previous.items():
             signal.signal(n, h)
+
+
+def _again_and_again(
+    why: str,
+    s: stack.Site,
+    st: stack.Stack,
+    settings: Settings,
+    *,
+    dev: bool,
+    console: bool,
+    verbose: bool,
+    fixed: tuple[int | None, int | None, str | None],
+) -> None:
+    """Until neither a restart nor an update is asked: the definition read again and everything started again, the Director's key made,
+    or read, before each start of the gateway; an update prepared (the next console built aside) is switched to, and its new code run
+    in this process."""
+    while why:
+        if why == "update":
+            Cycle(s.runtime).advance("switching")
+            stack.switch_console(s)
+            wiring.reexec()
+        settings, s = _restarted(_again(settings, s, verbose), settings, s, fixed, dev)
+        typer.echo(_ports_line(s))
+        why = _serve(s, st, settings, dev=dev, rebuild=False, console=console)
 
 
 def _site(settings: Settings, gateway: int | None, console: int | None, listen: str | None = None) -> stack.Site:
@@ -209,11 +267,10 @@ def _ledger_line(ledger: LedgerState, verbose: bool) -> str:
 
 
 def _again(settings: Settings, s: stack.Site, verbose: bool) -> Settings:
-    """For a restart: the instance's definition read again, its state where it was (a changed id does not move it), the ledger migrated.
-    A definition that does not read any more keeps the former one, and says why."""
-    env = {**settings.env, "DEBUSSY_RUNTIME": str(s.runtime)} | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {})
+    """For a restart: the instance's definition read again (`_reread`), the ledger migrated. A definition that does not read any more
+    keeps the former one, and says why."""
     try:
-        again = Settings.from_env(env)
+        again = _reread(settings.env, s)
     except DomainError as e:
         typer.echo(f"RESTART: {e}; restarting with the former definition", err=True)
         Cycle(s.runtime).fail(str(e))
@@ -221,6 +278,11 @@ def _again(settings: Settings, s: stack.Site, verbose: bool) -> Settings:
     ledger = init_ledger(again)
     typer.echo(_ledger_line(ledger, verbose))
     return again
+
+
+def _reread(env: Mapping[str, str], s: stack.Site) -> Settings:
+    """The instance's definition read again where Debussy runs: its folder and its state where they are (a changed id does not move it)."""
+    return Settings.from_env({**env, "DEBUSSY_RUNTIME": str(s.runtime)} | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {}))
 
 
 def _an_instance(settings: Settings) -> Settings:
@@ -277,14 +339,23 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         typer.echo(f"START: {e}", err=True)
         raise typer.Exit(1) from None
     stack.mark_up(s)
-    cycle = Cycle(s.runtime)
-    went = cycle.settle(debussy_version())
+    # what was taken is done once everything is up again; how it went is kept, for the console
+    went = Cycle(s.runtime).settle(debussy_version())
     typer.echo(preflight.door(settings, s, console=console))
     if went == "update":
         _verify()
+    return _watch(s, st, settings, console=console, dev=dev)
+
+
+def _watch(s: stack.Site, st: stack.Stack, settings: Settings, *, console: bool, dev: bool) -> str:
+    """The waiting of `_serve` once everything is up: until Ctrl-C (""), a restart asked ("restart") or an update asked and prepared
+    ("update"); a publication asked is done on the way. While nothing is asked this process becomes the waiter (`stack.Watch`), which
+    stops everything itself, or runs `start` again (`_resume`) when a request's file moves."""
+    cycle = Cycle(s.runtime)
+    watch = stack.Watch((*cycle.requests(), _publication(s)), s, lambda died: _ended(s, died))
     try:
         while True:
-            died = st.wait(until=lambda: cycle.phase().state == "asked" or _publication_asked(s))
+            died = st.wait(until=lambda: cycle.phase().state == "asked" or _publication_asked(s), watch=watch)
             if died == stack.RESTART:
                 if _publication_asked(s):
                     _publish(settings)  # the one publisher: the Director's gestures, one at a time, whoever wrote them
@@ -301,15 +372,25 @@ def _serve(s: stack.Site, st: stack.Stack, settings: Settings, *, dev: bool, reb
         typer.echo("restarting: the instance's definition is read again")
         return "restart"
     if died:
-        typer.echo(f"START: {died} stopped; everything is stopped (logs in {s.logs})", err=True)
+        typer.echo(_ended(s, died), err=True)
         raise typer.Exit(1)
-    typer.echo("stopped")
+    typer.echo(_ended(s, ""))
     return ""
 
 
+def _ended(s: stack.Site, died: str) -> str:
+    """What is said once everything is stopped: after a stop asked (""), or after the service `died` ended. The waiter says it too."""
+    return f"START: {died} stopped; everything is stopped (logs in {s.logs})" if died else "stopped"
+
+
+def _publication(s: stack.Site) -> Path:
+    """The file by which a gesture of the Director asks a publication: `<runtime>/PUBLISH`."""
+    return s.runtime / "PUBLISH"
+
+
 def _publication_asked(s: stack.Site) -> bool:
-    """Whether a gesture of the Director asked a publication (`<runtime>/PUBLISH`): read from the file, never the ledger."""
-    return (s.runtime / "PUBLISH").exists()
+    """Whether a gesture of the Director asked a publication (`_publication`): read from the file, never the ledger."""
+    return _publication(s).exists()
 
 
 def _publish(settings: Settings) -> None:

@@ -11,7 +11,9 @@ The gateway is given `DEBUSSY_START_PID`, this process's pid: the loop of `debus
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
-clock and the probe are injected, so the tests run it on fakes and once on a real process.
+clock and the probe are injected, so the tests run it on fakes and once on a real process. Given a `Watch`, `wait` hands the waiting over to
+the waiter (`_wait.py`, the standard library alone) once nothing is to be done; the start the waiter runs again when a watched file moves
+(`adopted`) takes the services back (`Stack.adopt`).
 
 The console reads the gateway's address when it runs (`NUXT_CORE_URL`), so a build serves any gateway: a marker in the build says
 which sources it was made from, and a build from other sources (`sources_key`: after a pull, a change, a new version) is redone,
@@ -42,7 +44,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +62,10 @@ from debussy.kernel.instance import (
     port,
 )
 from debussy.kernel.settings import Settings, console_dir
+from debussy_cli._wait import HAND_OVER as HAND_OVER  # the version of the hand-over `start` takes
+from debussy_cli._wait import STOPS, Child, become, down, look
+from debussy_cli._wait import adopted as adopted  # `start` asks it first: did the waiter wake it
+from debussy_cli._wait import let_go as let_go  # what `start` does with a hand-over of another version
 
 MARKER = ".built-from"
 SERVED = ".output"
@@ -161,6 +167,18 @@ class Site:
             s.home, s.runtime, gateway, console, folder, gateway_from, console_from, tuple(layers.values()), listen, listen_from, *door
         )
         return replace(site, layer_names=tuple(layers))
+
+    def plain(self) -> dict[str, Any]:
+        """The site as the hand-over carries it, in JSON (`handed` reads it back): its paths as text."""
+        values = {f.name: getattr(self, f.name) for f in fields(self)}
+        return {k: str(v) if isinstance(v, Path) else [str(x) for x in v] if isinstance(v, tuple) else v for k, v in values.items()}
+
+    @classmethod
+    def handed(cls, d: Mapping[str, Any]) -> Site:
+        """The site a hand-over carries (`plain`): where the services the waiter hands back run, as they were judged when they started."""
+        home, instance = (None if d[k] is None else Path(d[k]) for k in ("home", "instance"))
+        paths = {"home": home, "runtime": Path(d["runtime"]), "instance": instance, "layers": tuple(map(Path, d["layers"]))}
+        return cls(**{**d, **paths, "layer_names": tuple(d["layer_names"])})
 
     @property
     def console_dir(self) -> Path:
@@ -557,6 +575,24 @@ def occupant(port: int, proc: Path = Path("/proc"), *, ask: Ask = _ask) -> tuple
     return None
 
 
+def hand_back(handed: Mapping[str, Any]) -> None:
+    """The waiting handed back to the waiter, as it was handed over (`adopted`) but for where the watched files stand: now, so that
+    what is asked waits for its file to move again."""
+    become({**handed, "seen": look(handed["watch"])})
+
+
+@dataclass(frozen=True)
+class Watch:
+    """What `Stack.wait` hands the waiter with the services once nothing is to be done: the files whose change asks for the full start
+    (what `until` reads), the site the services run on (its runtime's pid file, removed when the waiter stops everything; the start it
+    wakes adopts them there), and what is said once everything is stopped: `said("")` after a stop asked, `said(name)` after that service
+    ended."""
+
+    files: tuple[Path, ...]
+    site: Site
+    said: Callable[[str], str]
+
+
 class Stack:
     def __init__(
         self,
@@ -571,12 +607,18 @@ class Stack:
         sleep: Callable[[float], None] = time.sleep,
         kill: Callable[[int, int], None] = os.killpg,
         say: Callable[[str], None] = lambda _: None,
+        hand_over: Callable[[dict[str, Any]], None] = become,
     ):
         self._logs = Path(logs)
         self._popen, self._run, self._probe, self._which = popen, run, probe, which
         self._occupant = occupant
         self._clock, self._sleep, self._kill, self._say = clock, sleep, kill, say
-        self._procs: dict[str, subprocess.Popen[bytes]] = {}
+        self._hand_over = hand_over
+        self._procs: dict[str, subprocess.Popen[bytes] | Child] = {}
+
+    def adopt(self, handed: Mapping[str, Any]) -> None:
+        """Take back the services the waiter hands over (`adopted`): still children of this process, known by their pids."""
+        self._procs = {name: Child(int(pid)) for name, pid in handed["pids"].items()}
 
     def run(self, steps: list[Command], *, logged: bool = True) -> None:
         """Run each step in order; the first that fails stops the rest. Its output goes to `logs/<name>.log`, or to the terminal
@@ -649,34 +691,41 @@ class Stack:
             self.down()
             raise
 
-    def wait(self, until: Callable[[], bool] = lambda: False) -> str | None:
-        """Block until a service exits (its name), `until` says to stop (RESTART), or the user interrupts (None)."""
+    def wait(self, until: Callable[[], bool] = lambda: False, watch: Watch | None = None) -> str | None:
+        """Block until a service exits (its name), `until` says to stop (RESTART), or the user interrupts (None). With `watch`, once
+        nothing is to be done, this process becomes the waiter (`hand_over`): it never returns, the waiter stops everything itself or
+        runs the start again when a watched file moves from where it stood before `until` was asked."""
         try:
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, STOPS)  # a stop held across the waiter's exec back is taken here
+            files = [str(f) for f in watch.files] if watch else []
             while True:
+                seen = look(files)  # before `until` is asked: a file that moves after it wakes the waiter
                 for name, proc in self._procs.items():
                     if proc.poll() is not None:
                         return name
                 if until():
                     return RESTART
+                if watch is not None:
+                    self._hand_over(
+                        {
+                            "pids": {name: proc.pid for name, proc in self._procs.items()},
+                            "watch": files,
+                            "seen": seen,
+                            "site": watch.site.plain(),
+                            "pidfile": str(watch.site.runtime / PIDFILE),
+                            "said": {name: watch.said(name) for name in ("", *self._procs)},
+                            "every": 0.5,
+                        }
+                    )
                 self._sleep(0.5)
         except KeyboardInterrupt:
             return None
 
     def down(self, grace: float = 5.0) -> None:
-        """Stop every service: SIGTERM to its process group, SIGKILL for what is still there after `grace` seconds."""
-        for proc in self._procs.values():
-            self._signal(proc, signal.SIGTERM)
-        deadline = self._clock() + grace
-        for proc in self._procs.values():
-            while proc.poll() is None and self._clock() < deadline:
-                self._sleep(0.1)
-            if proc.poll() is None:
-                self._signal(proc, signal.SIGKILL)
+        """Stop every service: SIGTERM to its process group, SIGKILL for what is still there after `grace` seconds (`_wait.down`, which
+        the waiter stops them with too)."""
+        down(self._procs.values(), kill=self._kill, clock=self._clock, sleep=self._sleep, grace=grace)
         self._procs.clear()
-
-    def _signal(self, proc: subprocess.Popen[bytes], sig: int) -> None:
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            self._kill(proc.pid, sig)
 
     def _need(self, c: Command) -> None:
         exe = c.argv[0]

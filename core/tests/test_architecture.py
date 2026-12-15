@@ -680,7 +680,7 @@ INTERFACE = {
     ),
     "runtime": (
         13,
-        17,
+        19,
     ),
     "artifact": (
         38,
@@ -726,7 +726,7 @@ INTERFACE = {
 # Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned, one pin a file so that two changes rarely meet on a line.
 # A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
 EDGE_TESTS: dict[str, int] = {
-    "cli/tests/cli_harness.py": 200,
+    "cli/tests/cli_harness.py": 204,
     "cli/tests/test_account_cli.py": 170,
     "cli/tests/test_account_vibe_cli.py": 120,
     "cli/tests/test_account_vibe_quota_cli.py": 52,
@@ -767,9 +767,10 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_session_transcript_cli.py": 57,
     "cli/tests/test_site_commands.py": 103,
     "cli/tests/test_skill_cli.py": 196,
-    "cli/tests/test_stack.py": 1180,
-    "cli/tests/test_timing_cli.py": 217,
-    "cli/tests/test_update_installed.py": 248,
+    "cli/tests/test_start_waiter.py": 352,
+    "cli/tests/test_stack.py": 1211,
+    "cli/tests/test_timing_cli.py": 220,
+    "cli/tests/test_update_installed.py": 249,
     "cli/tests/test_update_notes_cli.py": 25,
     "gateway/tests/gateway_harness.py": 118,
     "gateway/tests/test_account_gateway.py": 108,

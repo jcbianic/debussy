@@ -4,6 +4,7 @@
     session.py   `debussy session tell|show|list|stop|archive|sweep`
     start.py     `debussy start`: the ledger, then the gateway and the console together (stack.py: where and what it runs); `debussy stop`.
                  It writes the commands the CLI has, `commands()`, into `<runtime>/cli-commands.json`: the domain judges the commands cited
+    _wait.py     what `debussy start` becomes while everything is up and nothing is asked: the waiter, the standard library alone
     checkout.py  `debussy update` (pull, sync, the console's build) and `debussy test` (every check before pushing)
     common.py    what every noun shares: the exit codes (one mapping from a `DomainError`'s kind), printing, the derived caller
     wiring.py    where the CLI gets Debussy, the settings and the stack (tests replace them)
