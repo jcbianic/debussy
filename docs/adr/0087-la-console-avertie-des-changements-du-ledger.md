@@ -87,3 +87,17 @@ prochaine écriture : la revue le tient. `test_the_card_pass_at_rest_reads_the_l
 `test_the_card_pass_acts_on_the_next_pass_after_a_commit_by_another_connection` tiennent le saut ; un lancement, un message au handler
 et un réveil refusés sans rien écrire (`test_card_pass_at_rest.py`) tiennent le refus. La pause, elle, inscrit son refus au ledger, ce
 qui fait bouger le repère : ses propres tests ne tiennent pas la règle.
+
+## Amendement du 2026-12-15 : la première marque ne réveille rien quand le ledger n'a pas bougé depuis le rendu
+
+À chaque chargement d'une page rendue par le serveur, la première marque du flux réveillait toutes les lectures du ledger de la page :
+une lecture faite avant que le flux s'ouvre a pu manquer un mouvement, et rien ne le dirait avant la lecture de 30 s (D3). Mesuré sur une
+instance de 600 cartes : de 4 à 9 lectures refaites environ 2 s après chaque chargement, pour rien quand le ledger n'avait pas bougé.
+
+**D2, précisée.** Chaque réponse à un GET dit le repère que la passerelle tenait quand la requête est arrivée (`X-Debussy-Mark`, celui
+que `/changes` envoie) : lu avant la lecture, un mouvement pendant la lecture le laisse plus ancien que ce qu'elle a lu, jamais plus
+récent. Seul un appelant que la porte a reconnu (un badge, ou pas de Directeurs) l'entend : `/changes` est derrière la porte, son
+repère aussi, ni le refus de la porte ni une route ouverte répondue sans badge ne le disent. Le serveur de la console garde celui de
+son rendu quand toutes ses lectures ont dit le même, aucun sinon (le ledger a bougé pendant le rendu, ou une lecture n'a pas dit de
+repère), et le navigateur fait partir de ce repère ce qu'il sait du ledger : une première marque égale ne réveille rien, une autre
+réveille comme avant. Une page que le navigateur rend seul (l'Accueil) n'a pas de repère : sa première marque réveille comme avant.

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changed, changing, keepSame, ledgerFeed, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
+import { changed, changing, keepSame, ledgerFeed, renderMark, sharedTimers, whileShown, type Clock, type Page } from "./polling.ts";
 
 function fake() {
   const started: number[] = [];
@@ -186,6 +186,29 @@ test("the feed wakes its listeners when the mark moves, and at the first mark it
   leave();
   feed.said("b:1.1");
   assert.equal(woken, 3, "a listener gone hears nothing");
+});
+
+test("a render is read at the mark all its reads said, or at none once two differ", () => {
+  assert.equal(["a:1", "a:1", "a:1"].reduce<string | null>(renderMark, null), "a:1");
+  assert.equal(["a:1", "a:2", "a:1"].reduce<string | null>(renderMark, null), "", "the ledger moved during the render: the first mark wakes, as without a seed");
+  assert.equal(["a:1", "", "a:1"].reduce<string | null>(renderMark, null), "", "a read that said no mark (or was not answered): none either");
+});
+
+test("the first mark wakes nothing when it is the one the page's data was read at (the server's render); another wakes as before", () => {
+  const feed = ledgerFeed();
+  let woken = 0;
+  feed.hear(() => { woken += 1; });
+  feed.seed("a:1.0");
+  feed.said("a:1.0");
+  assert.deepEqual([feed.live, woken], [true, 0], "nothing moved since the render: nothing read again");
+  feed.seed("a:0.9");
+  feed.said("a:1.2");
+  assert.equal(woken, 1, "a seed comes before the stream says anything: once it has, the mark it said stands");
+  const late = ledgerFeed();
+  late.hear(() => { woken += 1; });
+  late.seed("a:1.0");
+  late.said("a:1.1");
+  assert.equal(woken, 2, "the ledger moved between the render and the stream: read again");
 });
 
 test("a clock of the ledger ticks on its period while the stream is closed, and on a move while it is open, its period stretched to 30 s", () => {

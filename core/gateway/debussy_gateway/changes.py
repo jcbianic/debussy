@@ -5,7 +5,9 @@ something new rather than every 2 s.
                     comment every `beat` seconds while it stays, which keeps the connection open through the console's relay
 
 What changed is not said: the console reads again what it shows. `Watch` holds where the ledger stands (`Ledger.mark`, prefixed by this
-gateway's start, so that a restart is a change), read every `every` seconds by one loop (`run`) for every console open on the gateway."""
+gateway's start, so that a restart is a change), read every `every` seconds by one loop (`run`) for every console open on the gateway.
+Every GET's answer says the mark the watch held when it came in (`MARK`, app.py's `Timed`): the console's server keeps the one of its
+render, and the console's feed starts from it."""
 
 from __future__ import annotations
 
@@ -17,7 +19,8 @@ from collections.abc import AsyncGenerator, Callable
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-RETRY_MS = 2000
+RETRY_MS = 2000  # how long the browser waits before it opens the stream again, once it is lost
+MARK = "X-Debussy-Mark"  # the header of a GET's answer that says the mark it was read at
 
 
 class Watch:

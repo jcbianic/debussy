@@ -133,17 +133,22 @@ class Door:
 
 class Timed:
     """Says in `Server-Timing` what the request took of the ledger's lock (ms), has a GET read apart (ADR 0095), and records it (timing,
-    card 162), a pure ASGI middleware. Both are taken when the answer starts, as a stream's body is not the route's time. `/changes`, a
+    card 162), a pure ASGI middleware. Both are taken when the answer starts, as a stream's body is not the route's time. A GET's answer
+    also says where the ledger stood before it was read (`changes.MARK`, the mark `/changes` sends, by `mark`), so that the console's
+    first mark wakes no read when the ledger has not moved since its server's render (ADR 0087); only to a caller the door knew
+    (`director.opens`), as `/changes` is behind it: neither its refusal nor an open route answered without a badge says it. `/changes`, a
     stream, is left alone."""
 
-    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None]) -> None:
-        self.app, self.bricks, self._record = app, bricks, record  # the relevé's `record`
+    def __init__(self, app: ASGIApp, bricks: Callable[[], Debussy], record: Callable[..., None], mark: Callable[[], str]) -> None:
+        self.app, self.bricks, self._record, self.mark = app, bricks, record, mark  # the relevé's `record`
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] == "/changes":
             await self.app(scope, receive, send)
             return
         began, recorded = time.perf_counter(), False
+        # Taken before the route reads: a move while it reads leaves the mark older than what it read, never newer (a read again, not one missed).
+        stood = self.mark() if scope["method"] == "GET" else ""
 
         def record(error: bool) -> float:
             nonlocal recorded
@@ -156,10 +161,13 @@ class Timed:
         async def timed(message: Message) -> None:
             if message["type"] == "http.response.start":
                 elapsed = record(message["status"] >= 500)
-                MutableHeaders(scope=message).append(
+                headers = MutableHeaders(scope=message)
+                headers.append(
                     "Server-Timing",
                     f"lock-wait;dur={took.waited * 1000:.1f}, lock-hold;dur={took.held * 1000:.1f}, total;dur={elapsed * 1000:.1f}",
                 )
+                if stood and scope.get("state", {}).get("known"):  # none until the watch first read the ledger
+                    headers.append(changes.MARK, stood)
             await send(message)
 
         with contextlib.ExitStack() as stack:
@@ -250,7 +258,8 @@ def create_app(
     app = FastAPI(title="debussy gateway", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
     app.add_middleware(Door, directors=directors)
-    app.add_middleware(Timed, bricks=bricks, record=recorder.record)  # added last, it is outermost: a refusal at the door is timed too
+    # added last, it is outermost: a refusal at the door is timed too
+    app.add_middleware(Timed, bricks=bricks, record=recorder.record, mark=lambda: watch.now)
     translate(app)
 
     @app.get("/health")

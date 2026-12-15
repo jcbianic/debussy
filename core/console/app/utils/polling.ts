@@ -38,7 +38,11 @@ export function whileShown(clock: Clock, page: () => Page = () => document): Clo
  *  no line written, so it is read again all the same. */
 export const LEDGER_QUIET_MS = 30_000;
 
-/* What the gateway's stream says of the ledger (ADR 0087): whether it is open, and each time its mark moved, to whoever hears. */
+/** What the gateway's stream says of the ledger (ADR 0087): whether it is open, and each time its mark moved, to whoever hears. The first
+ *  mark wakes too: a read made before the stream opened (the page's own, at load) may have missed a move that came before the first mark,
+ *  and nothing would say so until the quiet read of 30 s; but not when it is the mark the page's reads were made at (`seed`: the server's
+ *  render, whose reads all said that one), as nothing moved since. A mark heard after the stream was lost and found again wakes when it
+ *  differs (a restart of the gateway, or a move while it was lost). What moved is never said: whoever hears reads again what it shows. */
 export function ledgerFeed() {
   let live = false;
   let mark = "";
@@ -52,6 +56,9 @@ export function ledgerFeed() {
       if (moved) for (const hear of [...heard]) hear();
     },
     lost() { live = false; },
+    /** The mark the page's data was read at, before the stream said any. */
+    seed(at: string) { if (!mark) mark = at; },
+    /** Hears every move until the returned function is called. */
     hear(f: () => void): () => void {
       heard.add(f);
       return () => { heard.delete(f); };
@@ -61,6 +68,17 @@ export function ledgerFeed() {
 
 export type LedgerFeed = ReturnType<typeof ledgerFeed>;
 
+/** The `useState` key of the mark the server's render was read at (`renderMark`), which the browser's feed starts from (`seed`). */
+export const RENDER_MARK = "ledger-mark";
+
+/** The mark a server's render was read at, as its reads say it one by one (each answer's `X-Debussy-Mark`, the gateway's mark when the
+ *  read came in; `""` for a read that said none): the one they all said, or none (`""`) once two differ (the ledger moved during the
+ *  render, or a read said none); `null`, none said yet. */
+export function renderMark(held: string | null, said: string): string {
+  return held === null || held === said ? said : "";
+}
+
+/** The console's one feed, fed by `plugins/changes.client.ts` and heard by every read of the ledger (`usePolling`). */
 export const LEDGER = ledgerFeed();
 
 /** A clock for a read of the ledger: when `feed` says the ledger moved, it ticks at once if a period has gone since the last tick, else at
