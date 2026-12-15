@@ -7638,6 +7638,15 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
   await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] .source__inset").length === 2 && !document.querySelector("[data-view=formatted] [data-pending]"));
   await page.reload();
   await hydrated();
+  // C8: on a wide sheet each thread is right of the column, level with its passage, and the second under the first. Measured before the items waiting come, which now take their place in the margin too (card 537)
+  const place = () => page.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
+    const insets = [...document.querySelectorAll("[data-view=formatted] .source__inset")].filter((e) => e.querySelector("[data-test=source-note-sent]"));   // the threads sent: the items waiting have their own insets (537)
+    const rows = ["7", "8"].map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"]`));
+    return { insets: insets.map(box), rows: rows.map(box), column: box(document.querySelector("[data-view=formatted] p")), position: insets.map((e) => getComputedStyle(e).position) };
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  const wide = await place();
   // one of each other state, waiting: 👍, 👎, a deletion and a comment. Marking never moves the text: the boxes of the texts, before and after
   const texts = () => Promise.all([5, 6, 9, 10].map((n) => row(n).locator("li").first().evaluate((e) => { const r = e.getBoundingClientRect(), o = e.closest("[data-view=formatted]").getBoundingClientRect(); return { x: r.x - o.x, y: r.y - o.y, width: r.width, height: r.height }; })));   // in the document's own coordinates
   const before = await texts();
@@ -7661,15 +7670,6 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
   assert.notEqual(rule(7).rule, "none", "a comment sent on one line has its rule");
   assert.equal(rule(10).rule, rule(7).rule, "a comment waiting has the rule of a comment sent");
   assert.notEqual(rule(10).rule, "none");
-  // C8: on a wide sheet each thread is right of the column, level with its passage, and the second under the first
-  const place = () => page.evaluate(() => {
-    const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
-    const insets = [...document.querySelectorAll("[data-view=formatted] .source__inset")];
-    const rows = ["7", "8"].map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"]`));
-    return { insets: insets.map(box), rows: rows.map(box), column: box(document.querySelector("[data-view=formatted] p")), position: insets.map((e) => getComputedStyle(e).position) };
-  });
-  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
-  const wide = await place();
   // the ✓ ✗ 💬 group, which has its own font, is past the column too (`ch` is the element's own font: the column is measured at the table's)
   const judge = await row(5).locator(".source__judge").boundingBox();
   assert.ok(judge.x >= wide.column.right - 1, `the judge group starts at ${judge.x}, the column ends at ${wide.column.right}`);
@@ -7687,6 +7687,124 @@ test("462:C7 462:C8 an annotated passage carries a rule in the margin, one colou
     assert.ok(Math.abs(n.left - narrow.column.left) <= 2, `thread ${i} is aligned on the column: ${JSON.stringify(narrow)}`);
     assert.ok(n.width <= narrow.column.width + 2, `thread ${i} is no wider than the column: ${JSON.stringify(narrow)}`);
   });
+  await page.setViewportSize({ width: 1200, height: 800 });
+});
+
+const LONG_PLAN = `# Cadrage\n\nUn paragraphe de plan, assez long pour qu'on en choisisse le milieu.\n\n${Array.from({ length: 14 }, (_, i) => `- puce numéro ${i + 1} du plan à annoter`).join("\n")}\n`;
+
+test("537:C1 C2 C8 the selection bar sits under the end of the selection, in a paragraph and in a bullet in the middle of the document, on the artifact's page and in the card's tab", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une barre sous la sélection", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, LONG_PLAN);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  // selects `words` inside the text node that holds them, then measures the end of the selection against the bar
+  const under = async (words) => {
+    await page.evaluate((w) => {
+      const sheet = document.querySelector("[data-view=formatted]");
+      const walk = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const at = n.textContent.indexOf(w);
+        if (at < 0) continue;
+        n.parentElement.scrollIntoView({ block: "center" });
+        const range = document.createRange();
+        range.setStart(n, at);
+        range.setEnd(n, at + w.length);
+        const sel = document.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      throw new Error(`no text holds « ${w} »`);
+    }, words);
+    await page.locator("[data-test=source-ask]").waitFor();
+    const m = await page.evaluate(() => {
+      const rects = [...document.getSelection().getRangeAt(0).getClientRects()].filter((r) => r.width > 0);
+      const end = rects[rects.length - 1];
+      const bar = document.querySelector("[data-view=formatted] .source__bar").getBoundingClientRect();
+      return { end: { bottom: end.bottom, right: end.right }, bar: { top: bar.top, centre: bar.left + bar.width / 2 } };
+    });
+    assert.ok(m.bar.top - m.end.bottom >= 0 && m.bar.top - m.end.bottom <= 12, `the bar is under the end of « ${words} »: ${JSON.stringify(m)}`);
+    assert.ok(Math.abs(m.bar.centre - m.end.right) <= 2, `the bar is centred on the end of « ${words} »: ${JSON.stringify(m)}`);
+    await page.evaluate(() => document.getSelection().removeAllRanges());
+    await page.locator("[data-test=source-ask]").waitFor({ state: "detached" });
+  };
+  for (const url of [`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`, `${BASE}/boards/notes/cards/${id}?vue=framing`]) {
+    await page.goto(url);
+    await hydrated();
+    await page.locator("[data-view=formatted]").waitFor();
+    if ((await page.locator("[data-view=formatted]").boundingBox()).width < 940) await page.setViewportSize({ width: 1900, height: 900 });
+    assert.ok((await page.locator("[data-view=formatted]").boundingBox()).width >= 940, "the sheet is wide enough for the margin");
+    await under("choisisse le milieu");
+    const bullet = await page.locator("[data-view=formatted] [data-from=\"12\"]").boundingBox();
+    const sheet = await page.locator("[data-view=formatted]").boundingBox();
+    assert.ok(bullet.y - sheet.y > 400 || (await page.evaluate(() => document.querySelector("[data-view=formatted] [data-from=\"12\"]").offsetTop)) > 400, "the bullet is far from the top of the sheet");
+    await under("numéro 8 du plan");
+    await page.setViewportSize({ width: 1600, height: 900 });
+  }
+});
+
+test("537:C3 C4 C5 C6 the items waiting are in the margin, level with their passage, stacked without covering each other, lit with it, gone with the buffer, and under the passage on a narrow sheet", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Des commentaires en attente en marge", board: "notes" }) })).json();
+  const path = join(tmp, "cadrage.md");
+  writeFileSync(path, LONG_PLAN);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  const row = (from) => page.locator(`[data-view=formatted] [data-test=source-row][data-from="${from}"]`);
+  const lines = [12, 13, 14];
+  for (const from of lines) {
+    await row(from).hover();
+    await row(from).locator("[data-test=source-talk]").click();
+    await page.fill("[data-test=source-composer] textarea", `à reprendre ${from}`);
+    await page.click("[data-test=review-form-add]");
+  }
+  const notes = page.locator("[data-view=formatted] [data-test=source-note-queued]");
+  await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] [data-test=source-note-queued]").length === 3 && [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  const measure = () => page.evaluate((froms) => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width }; };
+    const insets = [...document.querySelectorAll("[data-view=formatted] .source__inset")];
+    return {
+      notes: insets.map(box), position: insets.map((e) => getComputedStyle(e).position),
+      rows: froms.map((n) => box(document.querySelector(`[data-view=formatted] [data-from="${n}"]`))),
+      column: box(document.querySelector("[data-view=formatted] p")),
+      badges: [...document.querySelectorAll("[data-view=formatted] [data-test=review-note-n]")].map((e) => e.textContent.trim()),
+      tags: froms.map((n) => document.querySelector(`[data-view=formatted] [data-from="${n}"] [data-test=source-tag]`)?.textContent.trim()),
+    };
+  }, lines);
+  // C3: three notes, right of the column, the first level with its line, the badge saying the number of the passage's tag
+  const wide = await measure();
+  assert.equal(wide.notes.length, 3, JSON.stringify(wide));
+  assert.ok(wide.notes.every((n) => n.left >= wide.column.right - 1), `the notes are right of the column: ${JSON.stringify(wide)}`);
+  assert.ok(Math.abs(wide.notes[0].top - wide.rows[0].top) <= 8, `the first is level with its line: ${JSON.stringify(wide)}`);
+  assert.deepEqual(wide.badges, wide.tags, "each badge has the number of its passage's tag");
+  // C4: stacked without covering each other; the note lights its passage and the passage its note
+  wide.notes.slice(1).forEach((n, i) => assert.ok(wide.notes[i].bottom <= n.top + 1, `note ${i + 1} covers note ${i}: ${JSON.stringify(wide.notes)}`));
+  await notes.nth(1).hover();
+  await page.locator("[data-view=formatted] [data-from=\"13\"][data-focus]").waitFor();
+  await row(12).locator("li").first().hover();
+  await page.locator("[data-view=formatted] .source__inset:has([data-test=source-note-queued]) [data-focus]").first().waitFor();
+  assert.equal(await page.locator("[data-view=formatted] [data-test=source-note-queued][data-focus]").count(), 1);
+  assert.ok(await notes.nth(0).evaluate((e) => e.hasAttribute("data-focus")), "the first note is lit with its line");
+  // C6: narrow, each note is under its line, on the column
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-view=formatted] .source__inset")).position === "static");
+  const narrow = await measure();
+  assert.deepEqual(narrow.position, ["static", "static", "static"]);
+  narrow.notes.forEach((n, i) => {
+    assert.ok(n.top >= narrow.rows[i].bottom - 1, `note ${i} is under its line: ${JSON.stringify(narrow)}`);
+    assert.ok(Math.abs(n.left - narrow.column.left) <= 2, `note ${i} is aligned on the column: ${JSON.stringify(narrow)}`);
+  });
+  // C5: an item taken out at the rail leaves the margin
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await unfoldRail();
+  await page.locator("[data-test=note-delete]").first().click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] [data-test=source-note-queued]").length === 2);
   await page.setViewportSize({ width: 1200, height: 800 });
 });
 

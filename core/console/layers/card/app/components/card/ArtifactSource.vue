@@ -6,12 +6,12 @@
 // field in line, under it. A click on a number marks that unit, shift-click on a second number or « + » marks the range from it, a drag from a
 // number or a « + » marks the units it passes over (pressing on the text starts nothing, so selecting and copying stay as they are); the marked
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
-// « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » near the end of the selection,
-// in the last unit it touches, opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
+// « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » under the end of the selection,
+// a child of the root (not of a unit: no row's CSS moves it), opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
 // gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente »: those are at the rail, a card each, and the unit keeps their tint and, at its end, their number (`review.numbers`); hovering a unit lights its card
-// and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads. One
+// and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads; the Formatted view also draws the items waiting (read only) in its margin, each lit with its passage (`hover`, `data-queued`). One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardRevision } from "../../utils/cards";
@@ -72,7 +72,9 @@ const carryOf = (u: CardUnit) => proposalAt.value.get(u.from);
 const armed = ref(false);   // the field was opened by the ✗ of a bullet or a proposal: its mark is armed
 const sentAt = computed(() => cardNotesByUnit(units.value, live.value));
 /** The pending items by the unit that ends them: their numbers are drawn there. */
-const tagsAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ index: c.index, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.strike ? "strike" : c.mark ?? "comment" })).sort((a, b) => a.n - b.n)])));
+/** The pending items by the unit that ends them, with what their number, their tint and their light need: the tags drawn there, and the notes of the margin. */
+const queuedAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedHere.value)].map(([from, list]) => [from, list.map((c) => ({ ...c, n: props.review?.numbers[c.index] ?? c.index + 1, kind: c.strike ? "strike" : c.mark ?? "comment", lit: props.review?.focus === c.index })).sort((a, b) => a.n - b.n)])));
+const tagsAt = computed(() => new Map([...queuedAt.value].map(([from, list]) => [from, list.map(({ index, n, kind }) => ({ index, n, kind }))])));
 const pendingOn = (u: CardUnit) => queuedHere.value.filter((c) => u.from <= endOf(c) && u.to >= c.line);
 const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c) => c.index === props.review!.focus);
 const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
@@ -146,8 +148,9 @@ onBeforeUnmount(unpaint);
 /** The pointer over a unit lights the first card that aims at it, over anything else puts it out. */
 let hovered: number | null = null;
 function hover(e: Event) {
+  const note = (e.target as Element | null)?.closest("[data-queued]");   // a note of the margin lights its own item, a unit the first that aims at it
   const u = unitOf(e.target as Element | null);
-  const index = u ? pendingOn(u)[0]?.index ?? null : null;
+  const index = note ? Number(note.getAttribute("data-queued")) : u ? pendingOn(u)[0]?.index ?? null : null;
   if (index === hovered) return;
   hovered = index;
   props.review?.hover(index);
@@ -174,8 +177,6 @@ watch(picked, (p) => {
   if (p) { range.value = { line: p.line, end_line: p.end_line }; fromPick = true; }
   else if (fromPick && !composing.value) { range.value = null; fromPick = false; }
 });
-/** The unit the button sits in: the one that holds the last line picked. */
-const askAt = computed(() => (picked.value ? units.value[cardUnitAt(units.value, picked.value.end_line)]?.from ?? null : null));
 const askLabel = computed(() => {
   const p = picked.value;
   return !p ? "" : p.end_line > p.line ? t("card.review.commentLines", { from: p.line, to: p.end_line }) : t("card.diff.commentLine", { line: p.line });
@@ -312,10 +313,10 @@ const entries = computed(() => {
 });
 const unfold = (from: number) => { unfolded.value = new Set([...unfolded.value, from]); };
 const foldAll = () => { everything.value = !everything.value; unfolded.value = new Set(); };
-const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], open: composerAt.value === from && !dragging.value });
-const shown = (from: number) => here(from).sent.length > 0 || here(from).open;
+const here = (from: number) => ({ sent: sentAt.value.get(from) ?? [], queued: props.formatted ? queuedAt.value.get(from) ?? [] : [], open: composerAt.value === from && !dragging.value });
+const shown = (from: number) => here(from).sent.length > 0 || here(from).queued.length > 0 || here(from).open;
 /** What is inserted under a unit: its threads, and the field when the range ends there. */
-const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, armed: armed.value, who: director.value, sent: here(from).sent, queued: [], range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
+const notes = (from: number) => ({ name: props.deposit.name, marks: marks.value, armed: armed.value, who: director.value, sent: here(from).sent, queued: here(from).queued, range: here(from).open ? range.value : null, canShrink: step.value.shrink, canGrow: step.value.grow });
 const move = (by: 1 | -1) => { if (range.value) range.value = cardUnitStep(units.value, range.value, by); };
 /** The Source view's gutter fits the longest number it says, the same for every row (the Formatted view has none). */
 const digits = computed(() => Math.max(3, ...units.value.map((u) => cardSpanText({ line: u.from, end_line: u.to }).length)));
@@ -362,10 +363,6 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x) && !drafted" :noted="annotated(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
-          <span v-if="picked && askAt === x.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
-            <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
-            <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
-          </span>
           <template v-if="shown(x.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" />
           </template>
@@ -385,10 +382,6 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
         </div>
         <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u) && !drafted" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
-          <span v-if="picked && askAt === x.u.from" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
-            <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
-            <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
-          </span>
           <template v-if="shown(x.u.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" />
           </template>
@@ -400,5 +393,9 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <p v-for="(c, j) in old" :key="`o${j}`" class="card-thread card-thread__span" data-test="source-note-old">{{ t("card.diff.oldLine", { line: c.line, anchor: c.anchor }) }} — {{ c.text }}</p>
       <p v-for="c in lost" :key="`l${c.index}`" class="card-thread card-thread__span" data-test="source-note-lost">{{ t("card.review.pending") }} — {{ c.text }}</p>
     </div>
+    <span v-if="picked" class="source__bar" :style="{ left: `${picked.x}px`, top: `${picked.y}px` }" data-ask>
+      <button type="button" class="source__ask" :aria-label="askLabel" data-ask data-test="source-ask" @pointerdown.prevent @click="pick"><UIcon name="i-lucide-plus" />{{ t("card.source.ask") }} <b>{{ cardSpanText(picked) }}</b></button>
+      <button type="button" class="source__ask source__ask--strike" :aria-label="t('card.source.strikeSel')" data-ask data-test="source-strike-sel" @pointerdown.prevent @click="strikePick"><UIcon name="i-lucide-strikethrough" />{{ t("card.source.strike") }}</button>
+    </span>
   </section>
 </template>
