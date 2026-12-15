@@ -963,8 +963,7 @@ test("532 a click on a bar tab that « À toi » also lists measures the tab cli
   const old = window.scrollBy;
   window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
   try {
-    const forYou = [{ key: "handler", kind: "handler", tab: "questions", label: "Message", sub: "x", done: false }];
-    const { find, set } = await mount(Dashboard, props({ tab: "demo", forYou }));
+    const { find, set } = await mount(Dashboard, props({ tab: "demo" }), { "for-you": () => h("button", { "data-test": "card-foryou-item", "data-tab": "questions" }) } as never);
     const drawn = () => [{}] as unknown as DOMRectList;
     const entry = find("[data-test=card-foryou-item]") as HTMLElement;
     entry.getBoundingClientRect = () => ({ top: 50 }) as DOMRect;
