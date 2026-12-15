@@ -876,7 +876,8 @@
       "frameButtonTitle": "Figer le prototype et désigner une zone",
       "listFrame": "Zones de ce prototype",
       "listFrameN": "Zones de ce prototype · {n}",
-      "noneFrame": "Aucune zone. Préparez le prototype, puis Zone (z) et tracez sur le cadre ce qui cloche.",
+      "noneFrame": "Aucune zone. Préparez le prototype, puis Zone et tracez sur le cadre ce qui cloche.",
+      "noneFrameKey": "Aucune zone. Préparez le prototype, puis Zone ({key}) et tracez sur le cadre ce qui cloche.",
       "button": "Zone",
       "buttonTitle": "Désigner une zone sur l'image",
       "buttonWhy": "En côte à côte pour désigner une zone",
@@ -906,8 +907,7 @@
       "waiting": "{n} zone en attente | {n} zones en attente",
       "open": "Ouvrir la capture sur la zone {n}",
       "openAt": "Ouvrir la capture sur la zone : {where}",
-      "waitingTitle": "Zones en attente · {n}",
-      "key": "z"
+      "waitingTitle": "Zones en attente · {n}"
     },
     "bar": {
       "label": "Les artefacts de la carte",

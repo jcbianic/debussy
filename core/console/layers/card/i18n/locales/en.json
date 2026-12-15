@@ -876,7 +876,8 @@
       "frameButtonTitle": "Freeze the prototype and point out a zone",
       "listFrame": "Zones of this prototype",
       "listFrameN": "Zones of this prototype · {n}",
-      "noneFrame": "No zone. Set the prototype up, then Zone (z) and draw on the frame what is wrong.",
+      "noneFrame": "No zone. Set the prototype up, then Zone and draw on the frame what is wrong.",
+      "noneFrameKey": "No zone. Set the prototype up, then Zone ({key}) and draw on the frame what is wrong.",
       "button": "Zone",
       "buttonTitle": "Point out a zone on the image",
       "buttonWhy": "Side by side to point out a zone",
@@ -906,8 +907,7 @@
       "waiting": "{n} zone waiting | {n} zones waiting",
       "open": "Open the capture on zone {n}",
       "openAt": "Open the capture on the zone: {where}",
-      "waitingTitle": "Zones waiting · {n}",
-      "key": "z"
+      "waitingTitle": "Zones waiting · {n}"
     },
     "bar": {
       "label": "The card's artifacts",

@@ -9,7 +9,7 @@ const editing = ref<number | null>(null);   // the number of the zone whose note
 const text = ref("");
 const stateWord = (z: CardZoneEntry) => (z.state === "draft" ? t("card.zone.draft") : z.state === "pending" ? t("card.zone.pending") : t("card.zone.sent"));
 const side = (z: CardZoneEntry) => (z.side ? (z.side === "before" ? t("card.zone.before") : t("card.zone.after")) : "");   // a prototype's frame has none
-const words = computed(() => (props.of === "prototype" ? { list: t("card.zone.listFrame"), listN: (n: number) => t("card.zone.listFrameN", { n }), none: t("card.zone.noneFrame") } : { list: t("card.zone.list"), listN: (n: number) => t("card.zone.listN", { n }), none: props.zoneKey ? t("card.zone.noneKey", { key: props.zoneKey }) : t("card.zone.none") }));
+const words = computed(() => (props.of === "prototype" ? { list: t("card.zone.listFrame"), listN: (n: number) => t("card.zone.listFrameN", { n }), none: props.zoneKey ? t("card.zone.noneFrameKey", { key: props.zoneKey }) : t("card.zone.noneFrame") } : { list: t("card.zone.list"), listN: (n: number) => t("card.zone.listN", { n }), none: props.zoneKey ? t("card.zone.noneKey", { key: props.zoneKey }) : t("card.zone.none") }));
 function edit(z: CardZoneEntry) { editing.value = z.n; text.value = z.text; }
 function save(z: CardZoneEntry) {
   if (z.index !== undefined && text.value.trim()) emit("amend", z.index, text.value.trim());

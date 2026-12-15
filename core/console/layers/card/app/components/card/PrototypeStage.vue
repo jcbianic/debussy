@@ -7,7 +7,7 @@
 import type { CardArtifact, CardZone } from "../../utils/cards";
 import type { CardFeedbackItem } from "../../utils/cardFeedback";
 const { t } = useI18n();
-const props = withDefaults(defineProps<{ card: number; type: string; version: number; deposit: CardArtifact; pending?: readonly CardFeedbackItem[] }>(), { pending: () => [] });
+const props = withDefaults(defineProps<{ card: number; type: string; version: number; deposit: CardArtifact; pending?: readonly CardFeedbackItem[]; zoneKbds?: readonly string[] }>(), { pending: () => [], zoneKbds: () => [] });   // `zoneKbds`: the keys the console gives the Zone mode (none: none is drawn)
 const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; amend: [index: number, text: string]; discard: [index: number]; frame: [el: HTMLIFrameElement, mounted: boolean] }>();
 const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode, the page's to hold (`z`)
 const scene = useTemplateRef<HTMLElement>("scene");
@@ -32,7 +32,7 @@ onBeforeUnmount(() => zd.settle());
 <template>
   <div class="card-prototype-stage" data-test="prototype-stage">
     <div class="card-prototype-stage__bar">
-      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoning" :title="t('card.zone.frameButtonTitle')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd>{{ t("card.zone.key") }}</kbd></UButton>
+      <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-square-dashed" class="card-zone-btn" :aria-pressed="zoning" :title="t('card.zone.frameButtonTitle')" data-test="card-zone" @click="zoning = !zoning">{{ t("card.zone.button") }} <kbd v-for="k in zoneKbds" :key="k">{{ k }}</kbd></UButton>
       <span v-if="zoning" class="card-captures__why" data-test="card-zone-hint">{{ t("card.zone.frameMode") }}</span>
     </div>
     <div ref="scene" class="card-prototype-stage__scene" data-test="prototype-scene">
@@ -42,6 +42,6 @@ onBeforeUnmount(() => zd.settle());
         @trace="trace" @open="reopen" @hot="hot = $event" @update:text="zd.write" @commit="zd.commit" @cancel="zd.drop" @drop="zd.drop"
       />
     </div>
-    <CardCaptureZoneList of="prototype" :zones="zd.listed.value" :hot="hot" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
+    <CardCaptureZoneList of="prototype" :zone-key="zoneKbds.join('+') || undefined" :zones="zd.listed.value" :hot="hot" @hot="hot = $event" @amend="(index, text) => emit('amend', index, text)" @discard="(index) => emit('discard', index)" />
   </div>
 </template>

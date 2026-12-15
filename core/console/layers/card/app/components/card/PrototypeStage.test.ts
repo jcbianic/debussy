@@ -135,3 +135,12 @@ test("a note written goes to the buffer when the Director leaves the mode, when 
   empty.unmount();
   assert.equal(empty.emitted.buffer, undefined, "an empty draft is dropped");
 });
+
+test("542:C2 the Zone button draws no key unless the page gives one, and then the one it gives", async () => {
+  const bare = await mount(PrototypeStage, props);
+  assert.equal(bare.find("[data-test=card-zone] kbd"), null);
+  assert.doesNotMatch(bare.find("[data-test=zone-list-none]")!.textContent!, /\(/);
+  const keyed = await mount(PrototypeStage, { ...props, zoneKbds: ["X"] });
+  assert.equal(keyed.find("[data-test=card-zone] kbd")!.textContent, "X");
+  assert.match(keyed.find("[data-test=zone-list-none]")!.textContent!, /Zone \(X\)/);
+});
