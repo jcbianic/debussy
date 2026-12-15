@@ -292,10 +292,8 @@ def test_agent_delegate_asks_any_agent_declared_and_one_already_in_the_chain_is_
     assert (r.exit_code, r.output) == (0, "started relecture run 1\n")
     d = world.assignments.get("relecture").assignment
     assert (d.role, d.owner_name, d.requester) == ("satie", "ravel-7", told.session)
-    assert (
-        world.sessions.get("relecture").messages[0].body
-        == "Relis la PR 12.\n\nSi tu hésites sur la commande à lancer : `debussy help`.\n\n---\n\nDis-moi tout."
-    )
+    body = world.sessions.get("relecture").messages[0].body
+    assert body == "Relis la PR 12.\n\nSi tu hésites sur la commande à lancer : `debussy help`.\n\n---\n\nDis-moi tout."
     refused = cli("agent", "delegate", "--to", "ravel", "x", env={"DEBUSSY_SESSION_ID": world.sessions.get("relecture").session.id})
     assert refused.exit_code == 3 and "ravel est déjà dans la chaîne (ravel → satie)" in refused.output
     assert [x.split()[:4] for x in cli("agent", "show", "--name", "ravel").output.splitlines() if x.startswith("delegated")] == [

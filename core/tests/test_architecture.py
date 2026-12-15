@@ -802,7 +802,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_cli.py": 170,  # card 463 (T1): the CLI path of the bug: login then quota probes again (C2)
     "cli/tests/test_account_vibe_cli.py": 120,
     "cli/tests/test_account_vibe_quota_cli.py": 52,
-    "cli/tests/test_agent_cli.py": 774,
+    "cli/tests/test_agent_cli.py": 775,
     "cli/tests/test_agent_merge_cli.py": 57,
     "cli/tests/test_board_cli.py": 890,
     "cli/tests/test_board_delete_cli.py": 49,

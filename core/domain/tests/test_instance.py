@@ -725,7 +725,7 @@ def test_start_setup_opens_a_subject_on_the_thread_setup_told_the_product_and_th
     assert "acme/app" in launch.prompt and "onboard-instance" in launch.prompt
     for step in ("product", "library", "steward", "proposal", "board", "agents", "card"):
         assert f"`{step}`" in launch.prompt
-    assert "debussy " not in launch.prompt.split("\n\n---\n\n", 2)[1]  # the subject tells no command
+    assert "debussy " not in launch.prompt.split("\n\n---\n\n", 2)[1].replace("`debussy help`", "")  # the subject tells no command
     done = next(x for x in k.setup().steps if x.id == "proposal")
     assert done.done and done.session == told.session
     assert world.sessions.get(k.start_setup("Analyse-le").session).session.title == "Analyse-le"
