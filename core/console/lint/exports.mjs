@@ -13,7 +13,7 @@ const TEST = /\.test\.(ts|mjs)$/;
 /** The exports that have no user yet, found when the rule was written, each with why it is here (only tests name it, or no file does): a debt, which only shrinks.
  * Take a name out when it gains a user or loses its `export`; add none: a new export has a user. */
 export const UNUSED = {
-  "app/composables/useRead.ts": { "sameInRequest": "only tests name it" },
+  "app/composables/useRead.ts": { "readRule": "only tests name it (it was `sameInRequest`, which it now holds with Nuxt's `dedupe`)" },
   "app/composables/useShell.ts": { "sidebarFolded": "only tests name it", "sidebarToggle": "only tests name it" },
   "app/utils/appearance.ts": { "DEFAULT_PALETTE": "only tests name it", "DEFAULT_STYLE": "only tests name it", "FONTS": "only tests name it", "isPalette": "only tests name it" },
   "app/utils/fields.ts": { "NO_EXTENSION": "only tests name it", "textField": "only tests name it" },
