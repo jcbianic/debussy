@@ -1,7 +1,7 @@
 """reading: `Reading`, what `Cards` and `BoardReads` read a board with, under both and private to the brick (card 469).
 
   activity(board, cycles, cards, *, whole, population)   the one read of the activity of cards (card 234): the page, the list and the board say the same
-  board(board, query, only, agent, live, receipts, measured)   a board's cards not archived, placed at their state (`BoardReads.on_board`)
+  board(board, query, only, agent, live, receipts)             a board's cards not archived, placed at their state (`BoardReads.on_board`)
   facts, families, figures, journal, held, phases, awaits   what a card's journal and deposits say, and what the board's cycles make of it
   card, names, board_names, learned, asked   a card seen as the console shows it, and the names it shows
   walk, served, served_of   what each agent of a board serves, from one walk of the registry
@@ -390,13 +390,12 @@ class Reading:
         agent: str = "",
         live: bool = False,
         receipts: bool = False,
-        measured: Mapping[str, Entry] | None = None,
     ) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
         with self._agents.naming():
-            return self._read_board(board, query, only, agent, live, receipts, measured)
+            return self._read_board(board, query, only, agent, live, receipts)
 
     def _read_board(
         self,
@@ -406,7 +405,6 @@ class Reading:
         agent: str,
         live: bool,
         receipts: bool,
-        measured: Mapping[str, Entry] | None,
     ) -> CardsOnBoard:
         named = only is not None  # the caller's own list is never cut: the agent's filter fills `only` below, which does not make it a list
         only = self.only(board, only, agent)
@@ -425,7 +423,7 @@ class Reading:
         drawn = self._splits_to_draw(board, cycles, found, ended if not live else [], query, only)
         everyone = None if query or only is not None else [c for c in found if c.state not in ended]  # the board's line, when none is cut
         read = self.activity(board, cycles, [*found, *drawn.beyond], whole=True, population=everyone)  # once, a split drawn or not
-        placed, facts, turns, lines = self._placed(board, cycles, found, read, receipts, measured), read.facts, read.turns, read.lines
+        placed, facts, turns, lines = self._placed(board, cycles, found, read, receipts), read.facts, read.turns, read.lines
         assert turns is not None and lines is not None  # asked whole
         splits, together, mothers = self._drawn_splits(cycles, drawn, read, facts)
         at: dict[str, list[PlacedCard]] = {}
@@ -562,19 +560,16 @@ class Reading:
         found: Sequence[CardEntry],
         read: _ActivityRead,
         receipts: bool = False,
-        measured: Mapping[str, Entry] | None = None,
     ) -> dict[int, PlacedCard]:
         """`found`, cards of the board, each placed with what it is doing now (its activity, `read`'s: the one reading of it), what it
         awaits and where it may go, read from the ledger alone. `receipts`: also where the answers told to whoever asked stand
-        (`_receipts`), which reads the agents and the sessions. `measured`: the last `measured` line of these cards' journals when the caller has read
-        them already (`_outs`), so that a list reads them once."""
+        (`_receipts`), which reads the agents and the sessions."""
         with self._lock:
             owners = [d.owner(c.id) for c in found]
             targets = cycles.cards.targets
             titles = self._journals.last(owners, j.TITLED)
             # one read for every card; a board that tracks no figure reads none
-            if measured is None:
-                measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}
+            measured = self._journals.last(owners, ("measured",)) if targets is not None and targets.usual else {}
             ends = self._ends([(c, cycles) for c in found])
         now = self._clock()
         asking = {w.id for c in found for w in _for_the_director(read.asked[c.id])}
@@ -613,28 +608,29 @@ class Reading:
         lines = self._journals.of_each([d.owner(c.id) for c, _ in done], ["state"])
         return {c.id: tl.ended_at(lines.get(d.owner(c.id), ()), y.cards.outcome) for c, y in done}
 
-    def outs(self, cards: Sequence[CardEntry]) -> tuple[dict[int, int], dict[str, Entry]]:
-        """The figures out of range of each of `cards` that sits on a board that reads (an archived card, one off a board, a board that
-        tracks nothing: none), as its tile counts them (`_out`), and the last `measured` lines read to count them: all the lines in one
-        read whatever the number of cards and of boards, and their costs in another. The ledger alone."""
+    def outs(self, cards: Sequence[CardEntry]) -> dict[int, int]:
+        """The figures out of range of each of `cards` that sits on a board that reads and tracks some (an archived card, one off a
+        board, a board without targets: none), as its tile counts them (`_out`): the last `measured` lines in one read whatever the
+        number of cards and of boards, and their costs in another. The ledger alone."""
         live = [c for c in cards if c.board and not c.archived_at]
         boards: dict[str, Cycles] = {}
         for b in {c.board for c in live}:
             try:
-                if (cycles := self._cycle_for(b)).cards.targets is not None:  # a board with only `[targets.usual]` tracks figures too
-                    boards[b] = cycles
+                t = (cycles := self._cycle_for(b)).cards.targets
             except DomainError:
                 continue
+            if t is not None and (t or t.usual):  # `[targets.usual]` alone tracks figures too; no target, no figure out: costs unread
+                boards[b] = cycles
         reading = [c for c in live if c.board in boards]
         if not reading:
-            return {}, {}
+            return {}
         with self._lock:
             measured = self._journals.last(
                 [d.owner(c.id) for c in reading if (t := boards[c.board].cards.targets) is not None and t.usual], ("measured",)
             )
             ends = self._ends([(c, boards[c.board]) for c in reading])
         costs, now = self.costs(reading), self._clock()
-        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now, ends) for c in reading}, measured
+        return {c.id: self._out(c, boards[c.board], measured.get(d.owner(c.id)), costs[c.id], now, ends) for c in reading}
 
     def _receipts(
         self, board: str, cycles: Cycles, found: Sequence[CardEntry], weighed: Mapping[str, Sequence[Entry]], now: str
