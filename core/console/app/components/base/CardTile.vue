@@ -16,9 +16,12 @@ const { zone } = useFormat();
 const quotaReset = inject(QUOTA_RESET, ref(""));
 const label = computed(() => tileBand(a.value, props.state, tongue.value, props.quotaTurn));
 // What it says of time, read from the page's clock (`clock`) in computeds: a tick that leaves its words as they were draws nothing again.
-const message = computed<TileMessage | null>((before) => keepSame(before, tileMessage(props.placed, props.clock(), tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn })));
-const since = computed(() => tileSince(a.value, props.clock(), tongue.value));
-const time = computed(() => tileTime(props.placed, props.clock(), tongue.value));
+const message = computed<TileMessage | null>((before) => keepSame(before, tileMessage(props.placed, props.clock, tongue.value, { reset: quotaReset.value, zone: zone.value, turn: props.quotaTurn })));
+// Its time words, from the instant since which they read as they do (`spanAt`): a tick moves that instant only when they change.
+const sinceAt = computed(() => spanAt(a.value.since, props.clock()));
+const since = computed(() => tileSince(a.value, sinceAt.value, tongue.value));
+const timeAt = computed(() => (a.value.word === "done" ? 0 : spanAt(props.placed.card.created_at, props.clock())));   // done, its time ends at its end state
+const time = computed(() => tileTime(props.placed, timeAt.value, tongue.value));
 const stalledTip = computed(() => tileStalledTip(props.watch, tongue.value));
 const miss = computed(() => tileMiss(a.value, tongue.value));
 const deposits = computed(() => a.value.deposited.map((x) => ({ x, ...tileDeposit(x, tongue.value) })));

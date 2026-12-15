@@ -1,6 +1,6 @@
 import type { InjectionKey, Ref } from "vue";
 import type { Schemas } from "~/utils/gateway.gen";
-import { ago, hour, localZone, usd, type Tongue } from "./format.ts";
+import { ago, hour, localZone, spanUnit, usd, type Tongue } from "./format.ts";
 import { tk, type MessageKey } from "./i18n.ts";
 
 export const QUOTA_RESET: InjectionKey<Readonly<Ref<string>>> = Symbol("quota-reset");
@@ -79,9 +79,22 @@ export function tileSpan(start: string, end: string | null, now: number, { t }: 
   const to = end === null ? now : Date.parse(end);
   if (Number.isNaN(from) || Number.isNaN(to)) return "—";
   const s = Math.max(0, Math.round((to - from) / 1000));
-  if (s < 60) return t("shell.time.seconds", { n: s });
-  if (s < 3600) return t("shell.time.minutes", { n: Math.floor(s / 60) });
-  return s < 86_400 ? t("shell.time.hours", { n: Math.floor(s / 3600) }) : t("shell.time.days", { n: Math.floor(s / 86_400) });
+  const unit = spanUnit(s);
+  const n = Math.floor(s / unit);
+  if (unit === 1) return t("shell.time.seconds", { n });
+  if (unit === 60) return t("shell.time.minutes", { n });
+  return unit === 3600 ? t("shell.time.hours", { n }) : t("shell.time.days", { n });
+}
+
+/** The instant, at or before `now`, since which a span begun at `start` is worded as it is at `now` (by tileSpan, and by `ago`): its words
+ *  move only when its count in its unit does, so a time worded from this instant is worded again only when its words change. 0 for a
+ *  start that cannot be read, whose words never move. */
+export function spanAt(start: string, now: number): number {
+  const from = Date.parse(start);
+  if (Number.isNaN(from)) return 0;
+  const s = Math.max(0, Math.round((now - from) / 1000));
+  const unit = spanUnit(s);
+  return unit === 1 ? now : from + (Math.floor(s / unit) * unit - 0.5) * 1000;   // the first instant Math.round(… / 1000) reaches that count
 }
 
 export const tileSince = (a: PlacedActivity, now: number, tongue: Tongue) => {
@@ -113,7 +126,10 @@ export function tileWait(a: PlacedActivity, { t }: Tongue): string {
 }
 
 export type TileMessage = { kind: "asks" | "awaits" | "failed" | "kept" | "progress" | "stale" | "quiet"; text: string; when: string };
-export function tileMessage(p: PlacedCard, now: number, tongue: Tongue, quota: { reset: string; zone: string; turn: number } = { reset: "", zone: localZone(), turn: 0 }): TileMessage | null {
+/** The one thing a tile says under its title, by the card's activity: what it awaits, its handler's failure, the barrier that holds
+ * it, what it waits for (a delegation, a place, a deposit), or its last progress (else what it awaits from anyone); null when there is nothing to say.
+ * The clock is read only for the progress' age: what reads the message again on its ticks does so only for a card that has one. */
+export function tileMessage(p: PlacedCard, clock: () => number, tongue: Tongue, quota: { reset: string; zone: string; turn: number } = { reset: "", zone: localZone(), turn: 0 }): TileMessage | null {
   const { t } = tongue;
   const a = p.activity;
   const say = (kind: TileMessage["kind"], text: string, when = ""): TileMessage => ({ kind, text, when });
@@ -131,8 +147,8 @@ export function tileMessage(p: PlacedCard, now: number, tongue: Tongue, quota: {
   if (a.word === "unstarted") return say("quiet", t("shell.tile.say.unstarted"));
   if (a.word === "handed") return say("kept", t("shell.tile.say.handed"));
   const wait = tileWait(a, tongue);
-  if (wait) return say("quiet", wait);
-  if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, now, tongue) }));
+  if (wait) return say("quiet", wait);   // what a card waits for that is not the Director, said before its last progress
+  if (a.progress) return say(a.word === "running" ? "progress" : "stale", a.progress, t("shell.tile.progress", { ago: ago(a.progress_at, clock(), tongue) }));
   const awaited = tileAwaitedText(p, tongue);
   return awaited ? say("quiet", awaited) : null;
 }
