@@ -89,7 +89,7 @@ export const reloadNuxtApp = async () => { nuxt.reloads += 1; };
 export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: "/", buildAssetsDir: "/_nuxt/" } });
 
 /** Nuxt's `useAsyncData`: a read under a key, its `data` and `error` shared by whoever reads that key, read again when `watch` or the
- * key changes. It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
+ * key changes (a new key, as Nuxt: see below). It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
 export function useAsyncData<T, D = undefined>(
   key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
   o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean; server?: boolean } = {},
@@ -121,7 +121,14 @@ export function useAsyncData<T, D = undefined>(
   // As Nuxt does at first, for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
   const held = entry();
   const first = o.immediate === false ? Promise.resolve() : o.server === false && held.reading ? held.reading.then(sync) : refresh();
-  watch([...(o.watch ?? []), () => toValue(key)], () => { void refresh(); });
+  // As Nuxt does, a key that changes is read at once by a reader that read at once at setup, or when the old key held data or was being
+  // read; else its read is `idle`.
+  watch([...(o.watch ?? []), () => toValue(key)], (now, before) => {
+    const [k, old] = [now[now.length - 1], before[before.length - 1]] as string[];
+    const was = nuxt.data.get(old!);
+    if (k !== old && o.immediate === false && was?.data.value === undefined && !was?.reading) { status.value = "idle"; sync(); return; }
+    void refresh();
+  });
   return { data, error, status, refresh, then: (f?: (v: undefined) => unknown, r?: (e: unknown) => unknown) => first.then(() => undefined).then(f, r) };
 }
 
