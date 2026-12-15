@@ -2324,12 +2324,28 @@ class Cards:
     def _owing(
         self, board: str, cycles: Cycles, cards: Sequence[CardEntry]
     ) -> builtins.list[tuple[CardEntry, builtins.list[tuple[str, str, int]]]]:
-        """The cards among `cards` that are at rest (`idle`, by the one reading of activity) and owe a piece (`CycleRules.owed`), each with
-        what it owes: what a handler at rest is told once (card 461). A piece never deposited (line 0) is not told: nothing of the journal
-        made it stale, and a card that never started would be woken beyond its board's capacity."""
-        read = self._reading.activity(board, cycles, cards)
-        found = [(c, [o for o in cycles.cards.owed(read.facts[c.id]) if o[2]]) for c in cards if read.activity[c.id].word == "idle"]
-        return [(c, owed) for c, owed in found if owed]
+        """The cards among `cards` that owe a piece (`CycleRules.owed`), are not put aside nor told it already at its key (`owed_key`), and
+        are at rest (`idle`, by the one reading of activity), each with what it owes: what a handler at rest is told once (card 461). What
+        is owed reads the journal and the deposits alone, so it is read first for every card; the activity, for the cards left (at rest:
+        none). A piece never deposited (line 0) is not told: nothing of the journal made it stale, and a card that never started would be
+        woken beyond its board's capacity."""
+        owners = {c.id: d.owner(c.id) for c in cards}
+        with self._lock:
+            weighed = self._journals.of_each([*owners.values()], (*j.WEIGHED, j.PROTOTYPE_ANSWER, *cycles.cards.weighed))
+            held = self._artifacts.of_each([*owners.values()])
+            family = self._reading.families(cards, cycles, weighed)
+        owes: dict[int, builtins.list[tuple[str, str, int]]] = {}
+        for c in cards:
+            facts = self._reading.facts(c, weighed[owners[c.id]], held[owners[c.id]], family.get(c.id, ()), cycles)
+            if owed := [o for o in cycles.cards.owed(facts) if o[2]]:
+                owes[c.id] = owed
+        if not owes:
+            return []
+        with self._lock:
+            told, aside = self._store.told("owed", owes), self._store.paused(owes)
+        fresh = [c for c in cards if c.id in owes and c.id not in aside and told.get(c.id) != d.owed_key(c, owes[c.id])]
+        doing = self._reading.activity(board, cycles, fresh).activity if fresh else {}
+        return [(c, owes[c.id]) for c in fresh if doing[c.id].word == "idle"]
 
     def sweep(self) -> Released:
         """The engine's pass (`Pass.run`): what waits is started, what is due is opened and told, board by board; then the servers of the

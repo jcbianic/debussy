@@ -378,7 +378,8 @@ class Pass:
     def owings(self, board: str, cycles: Cycles, resting: Sequence[CardEntry], caller: Caller) -> None:
         """Each card at rest (`resting`: its handler neither works nor waits a place) that owes a piece is told to its handler once per key
         (card 461): what waits for it and where to read it. A message, never a barrier; one put aside is told once it resumes."""
-        found = self._owing(board, cycles, resting) if resting else []
+        if not (found := self._owing(board, cycles, resting) if resting else []):
+            return
         with self._lock:
             told = self._store.told("owed", (c.id for c, _ in found))
             aside = self._store.paused(c.id for c, _ in found)

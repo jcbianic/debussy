@@ -1246,21 +1246,27 @@ def reunited(
     return out
 
 
+def owed_key(c: CardEntry, pieces: Sequence[tuple[str, str, int]]) -> tuple[str, ...]:
+    """The key a card at rest is told what it owes at (card 461): when it entered its state, then `line:label` of each piece, sorted;
+    it moves only when the card's journal does. `owing` and what reads the cards owed (`Cards._owing`) hold it alike."""
+    return (c.state_at, *sorted(f"{after}:{label}" for _, label, after in pieces))
+
+
 def owing(
     resting: Sequence[tuple[CardEntry, Sequence[tuple[str, str, int]]]],
     told: Mapping[int, tuple[str, ...]],
     aside: Iterable[int],
 ) -> list[Summons]:
     """What each card at rest that owes a piece is told, once, to its handler: what waits for each piece and the line it must follow, a
-    fact and a pointer, no order (ADR 0017, A12). `resting`: each with its pieces (`CycleRules.owed`: what waits, label, line); the key is
-    (`state_at`, then `line:label` of each piece, sorted), which moves only when the card's journal does, so it cannot loop; `told`: where
-    each was told; `aside`: the cards put aside, told nothing."""
+    fact and a pointer, no order (ADR 0017, A12). `resting`: each with its pieces (`CycleRules.owed`: what waits, label, line); the key
+    (`owed_key`) moves only when the card's journal does, so it cannot loop; `told`: where each was told; `aside`: the cards put aside,
+    told nothing."""
     away = set(aside)
     out: list[Summons] = []
     for c, pieces in sorted(resting, key=lambda m: m[0].id):
         if not pieces or c.id in away:
             continue
-        key = (c.state_at, *sorted(f"{after}:{label}" for _, label, after in pieces))
+        key = owed_key(c, pieces)
         if told.get(c.id) == key:
             continue
         what = " ; ".join(

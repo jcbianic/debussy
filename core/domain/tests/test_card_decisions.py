@@ -7,7 +7,7 @@ import pytest
 
 from conftest import seen_of
 from debussy import card as card_brick
-from debussy.board import HANDLER_ROLE
+from debussy.board import HANDLER_ROLE, SetCapacity
 from debussy.card import Change, Comment, Decide, NewCard, Write
 from debussy.card.store import CardStore
 from debussy.journal import Journal
@@ -939,6 +939,22 @@ def test_a_validation_sent_back_on_its_demo_tells_the_resting_handler_once(retur
     returns.cards.sweep()
     told = [m.body for m in returns.sessions.get("card-1").messages if "est au repos" in m.body]
     assert len(told) == 1 and "« Validation » attend « La démo » déposé après la ligne" in told[0]
+
+
+@pytest.mark.parametrize("n", [1, 10])
+def test_the_pass_reads_no_activity_of_a_resting_card_already_told_what_it_owes(returns, tmp_path, n):
+    cards = [at_validation(returns, tmp_path, demo=True) for _ in range(n)]
+    for c in cards:
+        decide(returns, c, "validation", "fix", "Une note.")
+        rest(returns, f"card-{c}")
+    returns.cards.sweep()  # each handler at rest is told what its card owes, which wakes it
+    for c in cards:
+        rest(returns, f"card-{c}")
+    returns.boards.set_capacity("returns", SetCapacity(value=n + 1))  # the ledger moved: the next pass runs
+    with returns.ledger.metered() as took:
+        returns.cards.sweep()
+    assert all(len([m for m in returns.sessions.get(f"card-{c}").messages if "est au repos" in m.body]) == 1 for c in cards)
+    assert took.statements <= 36  # what it owes and where it was told; before, the whole activity of the cards at rest too: 59
 
 
 @pytest.mark.proves("461:C3")
