@@ -17,21 +17,41 @@ function sameInRequest(key: string, app: NuxtApp, ctx: { cause: Cause }, server:
   return ctx.cause === "refresh:manual" || ctx.cause === "refresh:hook" ? undefined : app.static.data[key];
 }
 
-/** What every read asks of Nuxt: its cached data by `sameInRequest`, and what a key asked again while its read is under way does
- *  (`dedupe`). On the server it joins that read (`defer`): the shell asks one key from several composables (the boards from four), and
- *  Nuxt's own `cancel` would drop the read under way and send it again for each, so that a page's render read each such key two to four
- *  times and waited for the last. In the browser the newest ask wins (`cancel`): a watch, or the refresh after an act, supersedes a
- *  read under way, whose answer may say the state before the act. */
+/** What every read asks of Nuxt: its cached data by `sameInRequest`, what a key asked again while its read is under way does
+ *  (`dedupe`), and what a key no reader holds any longer loses (`left`). On the server a key asked again joins the read under way
+ *  (`defer`): the shell asks one key from several composables (the boards from four), and Nuxt's own `cancel` would drop the read under
+ *  way and send it again for each, so that a page's render read each such key two to four times and waited for the last. In the browser
+ *  the newest ask wins (`cancel`): a watch, or the refresh after an act, supersedes a read under way, whose answer may say the state
+ *  before the act. */
 export function readRule(server: boolean = import.meta.server) {
   return {
     getCachedData: (key: string, app: NuxtApp, ctx: { cause: Cause }) => sameInRequest(key, app, ctx, server),
     dedupe: server ? ("defer" as const) : ("cancel" as const),
+    /** Nuxt's own purge, which it skips once `getCachedData` is the console's: a key no reader holds any longer (Nuxt's count,
+     *  `_deps`) loses its read (Nuxt's entry) and its answer. The entry holds its readers' closures, and through them the page they
+     *  drew: without it a tab kept every page it ever showed. */
+    left(app: NuxtApp, key: string) {
+      if (app._asyncData[key]?._deps) return;   // another reader holds it, or a new one already
+      for (const kept of [app._asyncData, app.payload.data, app.payload._errors]) Reflect.deleteProperty(kept, key);   // plain objects, by key
+    },
   };
 }
 
 const RULE = readRule();
 
-/** `useAsyncData` under `key`, by the rules of `readRule`. */
+/** `useAsyncData` under `key`, by the rules of `readRule`; in the browser, what it read is let go once no reader holds its key (`forget`). */
 export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: () => Promise<T>, o: Omit<AsyncDataOptions<T, T, [], D>, "getCachedData" | "transform" | "pick" | "dedupe"> = {}) {
-  return useAsyncData(key, fetch, { ...o, dedupe: RULE.dedupe, getCachedData: RULE.getCachedData as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined });
+  const read = useAsyncData(key, fetch, { ...o, dedupe: RULE.dedupe, getCachedData: RULE.getCachedData as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined });
+  if (import.meta.client && getCurrentScope()) forget(key);
+  return read;
+}
+
+/** When the reader's scope ends, or its key changes, the key it held is `left`: a tick later, as Nuxt's purge, once Nuxt counted it off
+ *  and a page that replaces this one took the keys they share. */
+function forget(key: MaybeRefOrGetter<string>) {
+  const app = useNuxtApp();
+  let held = toValue(key);
+  const left = (k: string) => { void nextTick(() => RULE.left(app, k)); };
+  watch(() => toValue(key), (k) => { left(held); held = k; }, { flush: "sync" });
+  onScopeDispose(() => left(held));
 }
