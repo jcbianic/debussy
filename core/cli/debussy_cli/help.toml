@@ -37,7 +37,7 @@ run = "debussy card branch --id {card} --head <branch>"
 name = "artifacts"
 title = "deposit what a card produces"
 summary = "An artifact is a file or a link deposited on a card, of a type its card type declares; each deposit is a version, appended, never rewritten."
-words = ["artifact", "card"]
+words = ["artifact", "card", "captures"]
 see = ["questions"]
 
 [[topic.gesture]]
@@ -49,6 +49,11 @@ run = "debussy card artifact --id {card} --type <type> --file <path>"
 name = "Deposit a link"
 does = "for a type that is a link, with an https address"
 run = "debussy card artifact --id {card} --type <type> --url <https-address>"
+
+[[topic.gesture]]
+name = "Deposit captures"
+does = "for a demo: the manifest and the images it names, one --file each, at the commit they show"
+run = "debussy card artifact --id {card} --type <type> --file <file> --commit <sha>"
 
 [[topic.gesture]]
 name = "Read the last version"
@@ -73,6 +78,11 @@ does = "deposit the questionnaire and wait for answers before the verdict"
 run = "debussy card artifact --id {card} --type <type> --file <questions> --interactive"
 
 [[topic.gesture]]
+name = "Ask an open question"
+does = "a line of the journal the Director reads and answers, when no options fit"
+run = "debussy card write --id {card} --kind question <text>"
+
+[[topic.gesture]]
 name = "Read the answers"
 does = "you are told when one comes; the last version holds them"
 run = "debussy card artifact --id {card} --type <type> --show"
@@ -88,6 +98,11 @@ title = "give part of your work to another agent"
 summary = "A delegation is an assignment your own owns: another agent works on a brief and you are told when its run ends. It works in a worksite you choose."
 words = ["delegation", "worksite"]
 see = []
+
+[[topic.gesture]]
+name = "See who can take it"
+does = "every agent declared, with its model and what it has cost"
+run = "debussy agent list"
 
 [[topic.gesture]]
 name = "Give the work"

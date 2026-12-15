@@ -17,6 +17,7 @@ from typing import Annotated, Any, NamedTuple
 import typer
 import typer.main
 from typer import _click
+from typer.core import TyperGroup
 
 from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy_cli import wiring
@@ -155,6 +156,14 @@ def command_at(words: list[str]) -> tuple[_click.Command, _click.Context] | None
     return command, ctx
 
 
+def root_commands() -> list[str]:
+    """The commands the root lists, as `-h` lists them (its own, whoami and help among them)."""
+    from debussy_cli.app import app
+
+    command = typer.main.get_command(app)
+    return command.list_commands(_click.Context(command, info_name="debussy")) if isinstance(command, TyperGroup) else []
+
+
 def plain_help(command: _click.Command, ctx: _click.Context) -> str:
     """What `-h` says, in the click formatter, with no frame: the same usage, description, options and commands as text."""
     formatter = ctx.make_formatter()
@@ -286,7 +295,7 @@ def topic_json(you: You | None, t: Topic, glossary: list[Entry] | None, root: li
     }
 
 
-def word_json(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic]) -> dict[str, Any]:
+def word_json(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic], root: list[str]) -> dict[str, Any]:
     return {
         "kind": "word",
         "word": e.word,
@@ -294,11 +303,16 @@ def word_json(e: Entry, glossary: list[Entry], all_topics: dict[str, Topic]) -> 
         "avoid": list(e.avoid),
         "confused_with": [{"word": c.word, "meaning": first_sentence(c.definition)} for c in confused_with(e, glossary)],
         "topics": [t.name for t in all_topics.values() if e.word.lower() in t.words],
+        "also": also_lines(e.word.lower(), None, root, word=False),
     }
 
 
 def index_json(you: You | None, all_topics: dict[str, Topic]) -> dict[str, Any]:
-    who_ = None if you is None else {"session": you.session, "name": you.name, "owner": you.owner, "card": you.card, "board": you.board}
+    who_ = (
+        None
+        if you is None
+        else {"session": you.session, "name": you.name, "owner": you.owner, "card": you.card, "board": you.board, "known": you.known}
+    )
     return {"kind": "index", "you": who_, "topics": [{"name": t.name, "title": t.title} for t in all_topics.values()]}
 
 
@@ -310,10 +324,8 @@ def help_command(
     json_: Annotated[bool, typer.Option("--json", help="The page as JSON.")] = False,
 ) -> None:
     """What to run, by intent: the index, a topic's page (`debussy help card`: each gesture in a sentence and a command to copy, on the card and the board of your session), a word of the glossary as written with what it is not to be confused with, or a command's page as `-h` gives it. Exit 2 when the words are none of these, with the closest; 1 when the glossary is missing."""
-    from debussy_cli.app import TABLE
-
     all_topics = topics()
-    root = [*TABLE, "whoami", "help"]
+    root = root_commands()
     you = who()
     if not words:
         typer.echo(json.dumps(index_json(you, all_topics), indent=2) if json_ else index_text(you, all_topics))
@@ -328,11 +340,14 @@ def help_command(
         typer.echo(json.dumps(topic_json(you, t, glossary, root), indent=2) if json_ else topic_text(t, you, glossary, root))
         return
     if glossary is not None and (word := next((e for e in glossary if e.word.lower() == asked), None)):
-        typer.echo(json.dumps(word_json(word, glossary, all_topics), indent=2) if json_ else word_text(word, glossary, all_topics, root))
+        typer.echo(
+            json.dumps(word_json(word, glossary, all_topics, root), indent=2) if json_ else word_text(word, glossary, all_topics, root)
+        )
         return
-    if glossary is None and len(words) == 1:
+    found = command_at(asked.split())
+    if found is None and glossary is None and len(words) == 1:
         glossary_path()  # a word may be asked and the glossary is not here: GLOSSARY, exit 1
-    if found := command_at(asked.split()):
+    if found:
         command, ctx = found
         if json_:
             typer.echo(json.dumps(command_json(command, ctx), indent=2))

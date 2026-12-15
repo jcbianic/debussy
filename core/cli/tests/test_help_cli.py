@@ -61,22 +61,22 @@ SIX = ["card", "artifacts", "questions", "delegate", "test", "board"]
 
 # What the root holds that no topic teaches: a name leaves the list when a topic's `run` uses it.
 REFERENCE_ONLY = {
-    "start": "the instance's own, not an agent's gesture",
-    "stop": "the instance's own, not an agent's gesture",
-    "init": "the instance's own, not an agent's gesture",
-    "update": "the instance's own, not an agent's gesture",
-    "session": "reference, read with -h",
-    "assignment": "reference, read with -h",
-    "skills": "reference, read with -h",
-    "library": "reference, read with -h",
-    "plan": "reference, read with -h",
-    "host": "reference, read with -h",
-    "journal": "reference, read with -h",
-    "instance": "reference, read with -h",
-    "account": "reference, read with -h",
-    "runner": "reference, read with -h",
-    "director": "reference, read with -h",
-    "timing": "reference, read with -h",
+    "start": "the instance's own: it starts the instance, an agent never does",
+    "stop": "the instance's own: it stops the instance, an agent never does",
+    "init": "the instance's own: it creates an instance, before any agent",
+    "update": "the instance's own: the Director updates its versions",
+    "session": "an agent reads its own run through `card show`; the commands of sessions are the Director's and the console's",
+    "assignment": "the assignments are read by their owner through `agent delegate`, and by the Director in the console",
+    "skills": "the skills are pulled for the instance by its steward, an agent loads one by its name",
+    "library": "the library's sources are the steward's, an agent does not pull",
+    "plan": "the plan takes ideas in before a card exists: the Director's and the planner's",
+    "host": "the machine's measures are the console's, read by the Director",
+    "journal": "a card's journal is read by `card show`; the other scopes are the Director's",
+    "instance": "the instance's definition and versions are the Director's to read and change",
+    "account": "the Claude Code account is the Director's to log in and out",
+    "runner": "the runners of a Hub are joined by the Director's machines, not by an agent",
+    "director": "the Directors' logins are managed by the Director alone",
+    "timing": "the time of the instance is read by the agent that optimises, who reads its own guide",
     "whoami": "named by the index's YOU block",
     "help": "this very command",
 }
@@ -85,6 +85,13 @@ REFERENCE_ONLY = {
 def unreadable(topics) -> list[str]:
     """The templates that do not read as a command of this CLI (`misparsed`), by topic."""
     return [f"{t.name}: {g.run}: {why}" for t in topics for g in t.gestures if (why := misparsed(helps.fill(g.run, "1", "x")))]
+
+
+def root_of_the_cli() -> list[str]:
+    """What `debussy -h` lists, asked of the click group, so that a new command is seen by the guard."""
+    group = typer.main.get_command(app)
+    assert isinstance(group, TyperGroup)
+    return group.list_commands(_click.Context(group, info_name="debussy"))
 
 
 def uncovered(root, topics, reference_only) -> list[str]:
@@ -133,6 +140,14 @@ def test_each_topic_gives_each_gesture_a_sentence_and_a_command_that_carries_the
     assert not any("--id <" in g.run for g in topic.gestures), "a gesture on a card or a board takes the marks"
 
 
+def test_the_questions_artifacts_and_delegate_topics_hold_their_gestures():
+    topics = helps.topics()
+    runs = {n: [g.run for g in topics[n].gestures] for n in ("questions", "artifacts", "delegate")}
+    assert "debussy card write --id {card} --kind question <text>" in runs["questions"]
+    assert any("--commit" in r for r in runs["artifacts"]) and "captures" in topics["artifacts"].words
+    assert "debussy agent list" in runs["delegate"]
+
+
 def test_the_six_topics_are_these_and_every_see_names_one():
     topics = helps.topics()
     assert list(topics) == SIX
@@ -174,7 +189,8 @@ def test_the_index_and_the_topic_answer_in_json(world, cli):
     assert index["kind"] == "index" and index["you"] is None
     assert [t["name"] for t in index["topics"]] == SIX
     mine = handler_of_a_card(world, cli)
-    assert json.loads(cli("help", "--json", env=mine).output)["you"]["card"] == 1
+    you = json.loads(cli("help", "--json", env=mine).output)["you"]
+    assert you["card"] == 1 and you["known"] is True
     topic = json.loads(cli("help", "card", "--json", env=mine).output)
     assert topic["kind"] == "topic" and topic["topic"] == "card"
     first = topic["gestures"][0]
@@ -198,8 +214,10 @@ def test_every_template_reads_as_a_command_of_the_cli():
 
 
 def test_the_root_is_covered_by_the_topics_or_reference_only():
-    assert uncovered([*TABLE, "whoami", "help"], helps.topics().values(), REFERENCE_ONLY) == []
-    assert set(REFERENCE_ONLY) <= {*TABLE, "whoami", "help"}, "a name left the root: drop it from REFERENCE_ONLY"
+    root = root_of_the_cli()
+    assert {"help", "whoami", *TABLE} <= set(root) and len(root) == len(set(root))
+    assert uncovered(root, helps.topics().values(), REFERENCE_ONLY) == []
+    assert set(REFERENCE_ONLY) <= set(root), "a name left the root: drop it from REFERENCE_ONLY"
 
 
 def test_the_prose_of_a_topic_never_cites_debussy():
@@ -211,7 +229,7 @@ def test_the_prose_of_a_topic_never_cites_debussy():
 def test_the_help_guards_bite():
     renamed = helps.Topic("t", "t", "s", (), (), (helps.Gesture("g", "does", "debussy card show --idd {card}"),))
     assert unreadable([renamed]) != []
-    assert uncovered([*TABLE, "newcomer"], helps.topics().values(), REFERENCE_ONLY) == ["newcomer"]
+    assert uncovered([*root_of_the_cli(), "newcomer"], helps.topics().values(), REFERENCE_ONLY) == ["newcomer"]
     cites = helps.Topic("t", "t", "run debussy now", (), (), ())
     assert [x for x in prose([cites]) if re.search(r"\bdebussy\b", x, re.I)] != []
 
@@ -239,7 +257,11 @@ def test_a_word_answers_in_json(cli):
     page = json.loads(cli("help", "assignment", "--json").output)
     assert page["kind"] == "word" and page["word"] == "Assignment" and page["avoid"] == ["Agent", "session", "job"]
     assert [c["word"] for c in page["confused_with"]] == ["Agent", "Session", "Job"]
-    assert page["topics"] == [] and page["definition"].startswith("An agent given to an owner")
+    assert (
+        page["topics"] == []
+        and page["also"] == ["also: command debussy assignment -h"]
+        and page["definition"].startswith("An agent given to an owner")
+    )
 
 
 def test_every_word_of_a_topic_is_in_the_glossary():
@@ -274,9 +296,10 @@ def test_the_words_come_among_the_closest(cli):
 def test_without_a_glossary_a_word_exits_1_and_a_topic_still_answers(cli, monkeypatch, tmp_path):
     monkeypatch.setattr(helps, "SHIPPED", tmp_path / "none.md")
     monkeypatch.setattr(helps, "CHECKOUT", tmp_path / "none.md")
-    gone = cli("help", "assignment")
+    gone = cli("help", "handler")
     assert gone.exit_code == 1 and "GLOSSARY" in gone.output
     assert cli("help", "card").exit_code == 0 and cli("help").exit_code == 0
+    assert "Usage: debussy start" in cli("help", "start").output  # no word to read, so the command answers, as it does with a glossary
 
 
 # ---- T4: a command, the page of `-h` without its frames when the output is redirected
