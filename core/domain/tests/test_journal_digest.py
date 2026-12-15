@@ -24,6 +24,7 @@ class Tickets:
     def __init__(self):
         self.said: list[Wait] = []
         self.asked: list[tuple[Any, str, str]] = []
+        self.moved: list[list[str]] = []
 
     def owners(self, scope):
         return ALL if scope == "*" else [scope]
@@ -50,8 +51,9 @@ class Tickets:
             for e in entries
         ]
 
-    def waits(self, owners, since, until):
+    def waits(self, owners, since, until, moved):
         self.asked.append((owners, since, until))
+        self.moved.append(sorted(moved))
         return self.said
 
 
@@ -207,6 +209,16 @@ def test_the_readers_are_asked_the_owners_of_their_kind_and_the_window(ledger, j
     tickets.asked.clear()
     journal.digest("ticket:7", days=1)
     assert tickets.asked == [(["ticket:7"], "2026-11-14T00:00:00Z", "2026-11-15T00:00:00Z")]
+
+
+def test_a_reader_is_told_the_owners_of_its_kind_with_a_line_in_the_window_which_the_digest_has_read(ledger, journal, tickets):
+    put(ledger, "ticket:1", "2026-11-14T09:00:00Z")
+    put(ledger, "ticket:2", "2026-11-12T09:00:00Z")  # before the window
+    put(ledger, "ticket:3", "2026-11-13T09:00:00Z")
+    put(ledger, "shelf:a", "2026-11-14T10:00:00Z")  # not its kind
+    journal.digest("*", days=2)
+    journal.digest("ticket:3", days=2)
+    assert tickets.moved == [["ticket:1", "ticket:3"], ["ticket:3"]]
 
 
 def test_an_owner_that_waits_with_no_line_in_the_window_is_named_from_its_last_line(ledger, journal, tickets):
