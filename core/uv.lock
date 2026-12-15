@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -292,7 +292,7 @@ dependencies = [
 requires-dist = [
     { name = "debussy", editable = "domain" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "uvicorn", specifier = ">=0.34" },
+    { name = "uvicorn", specifier = ">=0.54,<0.55" },
 ]
 
 [[package]]

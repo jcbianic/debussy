@@ -205,13 +205,12 @@ def test_the_background_pass_settles_runs_and_a_failing_one_is_logged_then_goes_
 
 
 def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a_second_for_the_streams_at_stop(monkeypatch, tmp_path):
-    import uvicorn
     from fastapi.testclient import TestClient
 
     from debussy_gateway import app
 
     seen: dict[str, object] = {}
-    monkeypatch.setattr(uvicorn, "run", lambda a, **options: seen.update(app=a, **options))
+    monkeypatch.setattr(app, "serve", lambda a, **options: seen.update(app=a, **options))
     monkeypatch.setenv("DEBUSSY_GATEWAY_PORT", "4123")
     monkeypatch.setenv("DEBUSSY_RUNTIME", str(tmp_path))
     app.main()
@@ -224,6 +223,73 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
         c.post("/director/found", json={"key": key, "login": "jc", "password": "un mot de passe assez long"}).status_code == 204
         and c.get("/limits").status_code == 200
     )
+
+
+@pytest.mark.slow
+def test_the_server_wakes_once_a_second_at_rest_and_stops_at_once_when_asked(monkeypatch):
+    import signal
+    import socket
+    import threading
+    import urllib.request
+
+    from fastapi import FastAPI
+
+    from debussy_gateway import app
+
+    servers, ticks = [], []
+
+    class Counted(app.Server):
+        def __init__(self, config):
+            super().__init__(config)
+            servers.append(self)
+
+        async def on_tick(self, counter):
+            ticks.append(counter)
+            return await super().on_tick(counter)
+
+    monkeypatch.setattr(app, "Server", Counted)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    served = FastAPI()
+    served.get("/health")(lambda: {"ok": True})
+    options = {"host": "127.0.0.1", "port": port, "log_level": "error"}
+    thread = threading.Thread(target=app.serve, args=(served,), kwargs=options, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not (servers and servers[0].started) and thread.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert servers and servers[0].started, "the server did not start (its port taken?)"
+    try:
+        assert urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5).read() == b'{"ok":true}'
+        before = len(ticks)
+        time.sleep(2)
+        assert len(ticks) - before <= 3, "uvicorn's own loop would have looked 20 times"
+        asked = time.monotonic()
+        servers[0].handle_exit(signal.SIGTERM, None)  # what the signal's handler calls
+        thread.join(5)
+        assert not thread.is_alive() and time.monotonic() - asked < 0.5
+    finally:
+        servers[0].should_exit = True
+
+
+def test_a_stop_asked_before_the_server_loops_is_kept_and_a_ctrl_c_ends_it_quietly(monkeypatch):
+    import signal
+
+    import uvicorn
+    from fastapi import FastAPI
+
+    from debussy_gateway import app
+
+    early = app.Server(uvicorn.Config(FastAPI()))
+    early.handle_exit(signal.SIGTERM, None)  # no loop to wake yet: its first look sees it
+    assert early.should_exit
+
+    def interrupted(self):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(app.Server, "run", interrupted)
+    app.serve(FastAPI())  # returns, as uvicorn.run does: no traceback for a gateway run by hand
 
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway, world, tmp_path):

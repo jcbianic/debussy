@@ -26,7 +26,10 @@ is a 422 too, code INVALID). A background pass (`Debussy.sweep`, every `sweep_ev
 so the console needs no other tick; a third reads where the ledger stands every `watch_every` seconds, which `/changes` tells
 the console. Another checks Debussy's published versions at start and then every `update_every` seconds
 (6 h), so the console knows at once when the instance lags (`GET /instance/update`); another reads the instance's folder against the branch it follows, fetching after `repository_delay` seconds (60) and then
-every `repository_every` seconds (10 min, `GET /instance/repository`)."""
+every `repository_every` seconds (10 min, `GET /instance/repository`).
+
+`main` serves it (`serve`, the door's too) on `Server`, uvicorn's with a main loop that sleeps a second at a time: at rest the
+gateway wakes only for its tasks."""
 
 from __future__ import annotations
 
@@ -37,9 +40,11 @@ import os
 import time
 import warnings
 from collections.abc import AsyncIterator, Callable
-from typing import cast
+from types import FrameType
+from typing import Any, cast
 
 import pydantic
+import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
@@ -277,13 +282,39 @@ def create_app(
     return app
 
 
-def main() -> None:
-    import uvicorn
+class Server(uvicorn.Server):
+    """uvicorn's server, whose main loop wakes once a second rather than ten times: uvicorn's sleeps 0.1 s between two looks at
+    `should_exit`, so a gateway at rest would wake ten times a second for nothing. Each look still refreshes the `Date` header, once a
+    second as before, and a signal to stop (`handle_exit`) wakes the loop at once."""
 
+    def __init__(self, config: uvicorn.Config) -> None:
+        super().__init__(config)
+        self._asked = asyncio.Event()  # set by a stop asked
+        self._loop: asyncio.AbstractEventLoop | None = None  # the loop that waits on it, once it runs
+
+    async def main_loop(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        while not await self.on_tick(0):  # 0: uvicorn refreshes its headers at a tick whose counter is a multiple of 10
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._asked.wait(), 1.0)
+
+    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
+        super().handle_exit(sig, frame)
+        if self._loop is not None:  # a signal runs in the main thread between two steps of the loop: it wakes it by its pipe
+            self._loop.call_soon_threadsafe(self._asked.set)
+
+
+def serve(app: FastAPI, **config: Any) -> None:
+    """`app` served by `Server` until a signal stops it; `config`: uvicorn's. A Ctrl-C ends it quietly, as `uvicorn.run` does."""
+    with contextlib.suppress(KeyboardInterrupt):
+        Server(uvicorn.Config(app, **config)).run()
+
+
+def main() -> None:  # `python -m debussy_gateway.app`
     directors = Settings.from_env().directors
     port = int(os.environ.get("DEBUSSY_GATEWAY_PORT", "3151"))
     # a console's `/changes` never ends by itself: a stop waits for it one second, not until `debussy stop` kills the gateway
-    uvicorn.run(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
+    serve(create_app(directors=directors), host="127.0.0.1", port=port, timeout_graceful_shutdown=1)
 
 
 if __name__ == "__main__":

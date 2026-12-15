@@ -23,7 +23,7 @@ from debussy.build import Debussy
 from debussy.kernel.director import Directors
 from debussy.kernel.settings import Settings
 from debussy_gateway import changes, cli, runners
-from debussy_gateway.app import lazily, translate
+from debussy_gateway.app import lazily, serve, translate
 
 
 def create_door(debussy: Debussy | None = None, *, directors: Directors | None = None, watch_every: float = 1.0) -> FastAPI:
@@ -50,13 +50,11 @@ def create_door(debussy: Debussy | None = None, *, directors: Directors | None =
     return app
 
 
-def main() -> None:
-    import uvicorn
-
+def main() -> None:  # `python -m debussy_gateway.door`
     logging.basicConfig(level=logging.INFO)
     settings = Settings.from_env()
     tls = settings.runtime / "runners" / "tls"
-    uvicorn.run(
+    serve(
         create_door(directors=settings.directors),
         host=os.environ["DEBUSSY_RUNNERS_ADDRESS"],
         port=int(os.environ["DEBUSSY_RUNNERS_PORT"]),
