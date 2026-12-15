@@ -20,9 +20,15 @@ const ENTRIES = [
   { id: "md-b", text: "Solution", from: 9, under: [] },
   { id: "md-c", text: "Périmètre", from: 12, under: [] },
 ];
-const document_ = () => { document.body.innerHTML = `<div class="card-artifact"><div class="md"><h4 id="md-a"></h4><h4 id="md-a1"></h4><h4 id="md-b"></h4><h4 id="md-c"></h4><p id="last"></p></div></div>`; };
+const tops = new Map<string, number>();   // where each heading is (happy-dom lays nothing out): below the window until a test says
+const document_ = () => {
+  document.body.innerHTML = `<div class="card-artifact"><div class="md"><h4 id="md-a"></h4><h4 id="md-a1"></h4><h4 id="md-b"></h4><h4 id="md-c"></h4><p id="last"></p></div></div>`;
+  for (const h of document.querySelectorAll("h4")) h.getBoundingClientRect = () => ({ top: tops.get(h.id) ?? 10_000 }) as DOMRect;
+};
+/** The band's entry for a heading now at `top`, which is where it is from then on. */
+const seen = (id: string, isIntersecting: boolean, top: number): Entry => { tops.set(id, top); return { target: { id }, isIntersecting, boundingClientRect: { top } }; };
 const marked = (find: (s: string) => Element | null, all: (s: string) => Element[]) => all("a").filter((a) => a.getAttribute("aria-current") === "location").map((a) => a.textContent);
-afterEach(() => { observers.length = 0; delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; reset(); });
+afterEach(() => { observers.length = 0; tops.clear(); delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; reset(); });
 
 test("it draws the sections as nested lists of links that keep the query and replace the address", async () => {
   nuxt.route.query = { f: "2" };
@@ -41,10 +47,10 @@ test("the section being read is the last whose heading reached the line, and the
   const [headings, end] = observers;
   assert.deepEqual(headings!.observed.map((el) => el.id), ["md-a", "md-a1", "md-b", "md-c"]);
   assert.deepEqual(end!.observed.map((el) => el.id), ["last"]);
-  headings!.notify([{ target: { id: "md-b" }, isIntersecting: true, boundingClientRect: { top: 0 } }]);
+  headings!.notify([seen("md-b", true, 0)]);
   await nextTick();
   assert.deepEqual(marked(find, findAll), ["Solution"]);
-  headings!.notify([{ target: { id: "md-b" }, isIntersecting: false, boundingClientRect: { top: 400 } }]);
+  headings!.notify([seen("md-b", false, 400)]);
   await nextTick();
   assert.deepEqual(marked(find, findAll), ["Problème"]);
   end!.notify([{ target: { id: "last" }, isIntersecting: true, boundingClientRect: { top: 700 } }]);

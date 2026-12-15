@@ -19,12 +19,21 @@ const pinnedOf = (col: CardColumn) => drawing(col).pinned;
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
 const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
-const turns = computed(() => quotaTurns([...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]));
 const emit = defineEmits<{ relaunch: [card: number]; fold: [card: number, to: boolean]; foldSplit: [parent: number, to: boolean]; keeper: [card: number, by: string]; decide: [card: number]; agent: [id: string]; reply: [card: number, reply: AskReply]; retell: [card: number, line: number] }>();
 const isFolded = (p: PlacedCard, byState = false) => tileFolded(props.folds, p.card, byState);
 const stateOf = (col: CardColumn, p: PlacedCard) => col.states.find((s) => s.state === p.card.state);
-const facesOf = (p: PlacedCard): TileFaces => tileFaces(p.activity, props.agents, props.presence, props.sessionTo);
-const depositOf = (p: PlacedCard) => (props.depositTo ? (type: string) => props.depositTo!(p.card, type) : undefined);
+const drawn = computed(() => [...props.columns.flatMap((c) => [...c.states.flatMap((s) => s.cards), ...c.groups.flatMap((g) => g.cards)]), ...props.strays]);
+const faces = computed<Record<number, TileFaces>>((before) => keepSame(before, Object.fromEntries(drawn.value.map((p) => [p.card.id, tileFaces(p.activity, props.agents, props.presence, props.sessionTo)]))));
+const facesOf = (p: PlacedCard): TileFaces | undefined => faces.value[p.card.id];
+const deposits = new WeakMap<object, (type: string) => string>();   // a card's way to its deposits, one function per card as read: the same prop while it is
+const depositOf = (p: PlacedCard) => {
+  if (!props.depositTo) return undefined;
+  const { card } = p;
+  let to = deposits.get(card);
+  if (!to) { to = (type: string) => props.depositTo!(card, type); deposits.set(card, to); }
+  return to;
+};
+const turns = computed(() => quotaTurns(drawn.value));
 const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p.activity.handler) : "");
 </script>
 

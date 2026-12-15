@@ -1,16 +1,8 @@
-<<<<<<< HEAD
 // How the console reads the gateway: with the Director's session (ADR 0027). During SSR, the browser's cookie goes along (`useRequestFetch`).
 // In the browser, a 401 leads back to the door, the page shown kept in `then`, rather than saying the same refusal on every tick; on /login it is a wrong key: the page says it.
-// Each read, answered or not, also tells useReachable whether the server was reached.
-=======
-// How the console reads the gateway: with the Director's session (ADR 0027). During SSR, the browser's cookie goes along
-// (`useRequestFetch`); in the browser, a read refused because the session is over (401) leads back to the door, the page shown kept
-// in `then`, rather than saying the same refusal on every tick. Each read, answered or not, also tells useReachable whether the server was reached. On /login, a 401 is a wrong key: the page says it. Every `use*Api`
-// reads through it, never through `$fetch`. On the server, it keeps the mark the gateway says each read was made at (`renderMark`): the
-// browser's feed of the ledger starts from it (plugins/changes.client.ts), so the stream's first mark wakes no read when nothing moved; a
-// read answered without one (a gateway restarting, its watch not read yet) or not answered leaves the render at none. A caller's own hooks
-// are kept, after this one.
->>>>>>> 8df99581 (Seed the console's ledger feed with the mark its server render read at)
+// Each read, answered or not, also tells useReachable whether the server was reached. On the server it keeps the mark the gateway says each
+// read was made at (`renderMark`): the browser's feed of the ledger starts from it (plugins/changes.client.ts), so the stream's first mark
+// wakes no read when nothing moved. A caller's own hooks are kept, after this one.
 export function useGateway(): typeof $fetch {
   if (import.meta.server) {
     const fetch = useRequestFetch();

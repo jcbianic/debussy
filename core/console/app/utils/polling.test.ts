@@ -137,6 +137,36 @@ test("an answer that says the same as the data already there gives that data bac
   assert.equal(keepSame(null, null), null);
 });
 
+test("an answer that changed in one row keeps the rows that say the same as before: only what draws the changed one draws again", () => {
+  const before = { board: { id: "flux", name: "Flux" }, cards: [{ id: 1, state: "todo", tags: ["a"] }, { id: 2, state: "todo", tags: ["b"] }] };
+  const answer = { board: { id: "flux", name: "Flux" }, cards: [{ id: 1, state: "todo", tags: ["a"] }, { id: 2, state: "done", tags: ["b"] }] };
+  const kept = keepSame(before, answer);
+  assert.deepEqual(kept, answer);
+  assert.notEqual(kept, before);
+  assert.equal(kept.board, before.board);
+  assert.equal(kept.cards[0], before.cards[0]);
+  assert.notEqual(kept.cards[1], before.cards[1]);
+  assert.equal(kept.cards[1]!.tags, before.cards[1]!.tags);   // within the changed row too
+  assert.deepEqual(answer.cards[0], { id: 1, state: "todo", tags: ["a"] });   // the answer is copied where it shares, never changed
+  assert.notEqual(answer.cards[0], before.cards[0]);
+  const grown = keepSame(kept, { ...answer, cards: [...answer.cards, { id: 3, state: "todo", tags: [] }] });
+  assert.deepEqual([grown.cards.length, grown.cards[0] === before.cards[0], grown.board === before.board], [3, true, true]);
+  assert.equal(keepSame(grown, answer).cards[1], kept.cards[1]);   // a row gone: the others are kept
+});
+
+test("rows that moved are kept wherever they are: a row that comes or goes above them, or a new order, draws only what changed", () => {
+  const row = (id: number, state = "todo") => ({ card: { id, state }, tags: [] as string[] });
+  const before = { todo: [row(1), row(2), row(3)], done: [row(4, "done")] };
+  const moved = keepSame(before, { todo: [row(2), row(3)], done: [row(1, "done"), row(4, "done")] });   // card 1 moved to done, at its head
+  assert.deepEqual([moved.todo[0] === before.todo[1], moved.todo[1] === before.todo[2], moved.done[1] === before.done[0]], [true, true, true]);
+  assert.deepEqual(moved.done[0], row(1, "done"));
+  const turned = keepSame(before, { ...before, todo: [row(3), row(1), row(2)] });
+  assert.deepEqual(turned.todo.map((r) => before.todo.indexOf(r)), [2, 0, 1]);
+  const twins = { rows: [{ n: 1 }, { n: 1 }, { n: 2 }] };
+  const shifted = keepSame(twins, { rows: [{ n: 0 }, { n: 1 }, { n: 1 }, { n: 2 }] });
+  assert.deepEqual(shifted.rows.map((r) => twins.rows.indexOf(r)).sort(), [-1, 0, 1, 2]);   // rows that say the same are each kept once
+});
+
 test("the data kept is said once: the reads that follow compare the answer to what it said when it was kept", () => {
   let told = 0;
   const counted = (cards: unknown[]) => ({ cards, toJSON() { told += 1; return { cards }; } });

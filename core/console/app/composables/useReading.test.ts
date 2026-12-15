@@ -17,10 +17,18 @@ class FakeObserver {
   observe(el: Element) { this.observed.push(el); }
   disconnect() { this.disconnected = true; }
 }
-const el = (id: string) => { const e = document.createElement("h4"); e.id = id; document.body.append(e); return e; };
+const tops = new Map<Element, number>();   // where each head is now (happy-dom lays nothing out): below the window until a test moves it
+const el = (id: string) => {
+  const e = document.createElement("h4");
+  e.id = id;
+  e.getBoundingClientRect = () => ({ top: tops.get(e) ?? 10_000 }) as DOMRect;
+  document.body.append(e);
+  return e;
+};
 const with_ = () => { (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver; };
-afterEach(() => { observers.length = 0; delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; });
-const at = (target: Element, isIntersecting: boolean, top: number): Entry => ({ target, isIntersecting, boundingClientRect: { top } });
+afterEach(() => { observers.length = 0; tops.clear(); delete (globalThis as Record<string, unknown>).IntersectionObserver; document.body.innerHTML = ""; });
+/** The entry the band gives for a head now at `top`, which is where it is from then on. */
+const at = (target: Element, isIntersecting: boolean, top: number): Entry => { tops.set(target, top); return { target, isIntersecting, boundingClientRect: { top } }; };
 
 test("without an observer nothing moves", async () => {
   const { result, unmount } = await mountComposable(() => useReading(() => [el("a"), el("b")]));
@@ -81,5 +89,38 @@ test("549:C11 the same targets watched again keep the target read until the obse
   list.value = [a, b];
   await settle();
   assert.equal(result.value.at, 1, "no flash back to the first target");
+  await unmount();
+});
+
+test("targets drawn anew, the same ids in new elements, are watched again; a change that leaves them as they were is not", async () => {
+  with_();
+  el("a");
+  el("b");
+  const { unmount } = await mountComposable(() => useReading(() => ["a", "b"].flatMap((id) => document.getElementById(id) ?? [])));
+  assert.equal(observers.length, 1);
+  document.body.append(document.createElement("p"));   // something else drawn
+  await settle();
+  assert.equal(observers.length, 1);
+  document.body.innerHTML = "";   // the text drawn again in another form: its headings are new elements
+  const [a, b] = [el("a"), el("b")];
+  await settle();
+  assert.equal(observers[0]!.disconnected, true);
+  assert.deepEqual(observers.at(-1)!.observed, [a, b]);
+  await unmount();
+  assert.equal(observers.at(-1)!.disconnected, true);
+});
+
+test("a jump that carries a head past the band without touching it is told by the next entry: every head is placed from where it is", async () => {
+  with_();
+  const [a, b, c] = [el("a"), el("b"), el("c")];
+  const { result, unmount } = await mountComposable(() => useReading(() => [a, b, c], { line: () => 80 }));
+  const [heads] = observers;
+  tops.set(b, -900);   // read past: b above the line
+  heads!.notify([at(c, true, 80)]);
+  assert.deepEqual(result.value, { at: 2, past: false, end: false });
+  tops.set(b, 1900);   // a link to a: a on the line, b far below, c further; only a's entry comes
+  tops.set(c, 2800);
+  heads!.notify([at(a, true, 80), { target: c, isIntersecting: false, boundingClientRect: { top: 2800 } }]);
+  assert.deepEqual(result.value, { at: 0, past: false, end: false }, "b, carried below without touching the band, is no longer reached");
   await unmount();
 });

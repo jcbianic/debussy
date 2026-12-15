@@ -1,6 +1,11 @@
-// Timers shared by key, without Vue: the first who asks for one sets it, the last who gives it back removes it. usePolling uses them so that the
-// shell and a page that read the same data do not double the requests, useNow so that the console has one clock. A timer is keyed by the data it
-// refreshes: `follow` holds the timer of a key that changes (a search typed), giving the old one back and taking the new one.
+// Timers shared by key, without Vue: the first who asks for one sets it, the last who gives it back removes it. usePolling uses
+// them so that the shell and a page that read the same data do not double the requests, useNow so that the console has one clock. A
+// timer is keyed by the data it refreshes: `follow` holds the timer of a key that changes (a search typed), giving the old one back and
+// taking the new one. A key's timer ticks the newest of its holders still there. By default a timer does not tick while the page is
+// hidden (`whileShown`). `keepSame` keeps the data already there when a read answers the same, and its parts that say the same when it
+// does not; `changed` says when a read said something new, the first read aside. A clock of the ledger (`changing`) ticks when the
+// gateway says the ledger moved (ADR 0087: `ledgerFeed`, which the plugin `changes.client.ts` feeds from `/api/changes`), and on its
+// period only while that stream is closed. Tested by `pnpm test`.
 
 export interface Clock { start: (tick: () => void, ms: number) => unknown; stop: (handle: unknown) => void }
 
@@ -104,9 +109,10 @@ export function changing(clock: Clock, feed: LedgerFeed, now: () => number = () 
 
 const said = new WeakMap<object, string>();
 
-/** The data already there when the answer says the same, else the answer: given back to a read, it leaves its data as it is (a ref set
- *  to the value it holds triggers nothing), so a poll that brings nothing new draws nothing again. What is kept is read, never changed in
- *  place: what it said when it was kept is what it says. */
+/** The data already there when the answer says the same, else the answer with each of its parts that says the same as a part of
+ *  the data being that part (`share`): given back to a read, it leaves its data as it is (a ref set to the value it holds
+ *  triggers nothing), so a poll that brings nothing new draws nothing again, and one that changed one row of a list draws that row
+ *  alone. What is kept is read, never changed in place: what it said when it was kept is what it says. */
 export function keepSame<T>(before: unknown, answer: T): T {
   if (before === undefined) return answer;
   const now = JSON.stringify(answer);
@@ -115,8 +121,47 @@ export function keepSame<T>(before: unknown, answer: T): T {
     if (held) said.set(held, now);
     return before as T;
   }
-  if (typeof answer === "object" && answer !== null) said.set(answer, now);
-  return answer;
+  const kept = share(before, answer) as T;
+  if (typeof kept === "object" && kept !== null) said.set(kept, now);
+  return kept;
+}
+
+/** The answer, each of its parts that says the same as a part of `before` being that part: an object's by its key, a list's row by its
+ *  place, or, where rows moved (the list grew or shrank, or more than one row differs at its place), by what it says, wherever it was.
+ *  Walked only when the two differ; copies the answer where it shares, never changes what it is given. */
+function share(before: unknown, answer: unknown): unknown {
+  if (before === answer) return before;
+  if (typeof before !== "object" || typeof answer !== "object" || before === null || answer === null || Array.isArray(before) !== Array.isArray(answer)) return answer;
+  if (Array.isArray(answer)) return shareRows(before as unknown[], answer);
+  const b = before as Record<string, unknown>;
+  const a = answer as Record<string, unknown>;
+  const keys = Object.keys(a);
+  let same = keys.length === Object.keys(b).length;
+  let out: Record<string, unknown> | undefined;
+  for (const k of keys) {
+    const part = Object.hasOwn(b, k) ? share(b[k], a[k]) : a[k];
+    if (part !== b[k]) same = false;
+    if (part !== a[k]) { out ??= { ...a }; out[k] = part; }
+  }
+  return same ? before : (out ?? answer);
+}
+
+/** A list's rows shared with `before`'s: at their place, then, for the rows that moved, by what they say. */
+function shareRows(before: unknown[], answer: unknown[]): unknown[] {
+  const out = answer.map((x, i) => (i < before.length ? share(before[i], x) : x));
+  const moved = out.flatMap((x, i) => (x === before[i] ? [] : [i]));
+  if (moved.length > 1 || (moved.length && before.length !== answer.length)) {
+    const kept = new Set(out);
+    const free = new Map<string, unknown[]>();   // the rows of before no place kept, by what they say
+    for (const x of before) if (typeof x === "object" && x !== null && !kept.has(x)) { const says = JSON.stringify(x); free.set(says, [...(free.get(says) ?? []), x]); }
+    if (free.size) for (const i of moved) {
+      const row = answer[i];
+      const twin = typeof row === "object" && row !== null ? free.get(JSON.stringify(row))?.shift() : undefined;
+      if (twin !== undefined) out[i] = twin;
+    }
+  }
+  if (before.length === answer.length && out.every((x, i) => x === before[i])) return before;
+  return out.every((x, i) => x === answer[i]) ? answer : out;
 }
 
 /** Whether a read says something else than the read before, as a key of what matters in it (`null`: nothing read yet). The first read

@@ -125,14 +125,14 @@ const faceLabel = (x: TileAgent) => (x.to ? t("shell.tile.outsideTeam", { name: 
       </p>
       <div v-if="crowded" class="cardtile__faces" role="group" :aria-label="t('shell.tile.agentsAtWork')">
         <button v-if="faces.handler" type="button" class="cardtile__who" :data-presence="faces.handler.presence" :aria-label="faceLabel(faces.handler)" data-test="board-card-agent" @click="emit('agent', faces.handler.id)">
-          <BasePersonaFace :persona="{ id: faces.handler.id, name: faces.handler.name, has_face: faces.handler.has_face }" size="s" /><b>{{ faces.handler.name }}</b><span v-if="faces.handler.state">{{ faces.handler.state }}</span>
+          <BasePersonaFace :persona="faces.handler" size="s" /><b>{{ faces.handler.name }}</b><span v-if="faces.handler.state">{{ faces.handler.state }}</span>
         </button>
         <template v-for="x in faces.others" :key="x.id">
           <NuxtLink v-if="x.to" :to="x.to" class="cardtile__face" :title="x.name" :aria-label="faceLabel(x)" data-test="board-card-face">
-            <BasePersonaFace :persona="{ id: x.id, name: x.name, has_face: x.has_face }" size="s" />
+            <BasePersonaFace :persona="x" size="s" />
           </NuxtLink>
           <button v-else type="button" class="cardtile__face" :data-presence="x.presence" :title="x.name" :aria-label="faceLabel(x)" data-test="board-card-face" @click="emit('agent', x.id)">
-            <BasePersonaFace :persona="{ id: x.id, name: x.name, has_face: x.has_face }" size="s" />
+            <BasePersonaFace :persona="x" size="s" />
           </button>
         </template>
         <UPopover v-if="faces.more.length">

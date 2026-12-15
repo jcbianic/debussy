@@ -255,7 +255,10 @@ const watching = () => { observers.length = 0; (globalThis as Record<string, unk
 const unwatching = () => { delete (globalThis as Record<string, unknown>).IntersectionObserver; };
 // rows: 0 hunk, 1 ctx, 2 add, 3 hunk, 4 add, 5 hunk, 6 add
 const HUNKS: CardChange = { ...FILE, rows: [row("hunk", null, null, "@@ -1,2 +1,3 @@"), row("ctx", 1, 1), row("add", null, 2), row("hunk", null, null, "@@ -9,1 +10,2 @@"), row("add", null, 10), row("hunk", null, null, "@@ -20,1 +22,2 @@"), row("add", null, 22)] };
-const at = (target: Element, isIntersecting: boolean, top: number): Entry => ({ target, isIntersecting, boundingClientRect: { top } });
+/** Puts an element at `top` in the window (happy-dom lays nothing out). */
+const place = (el: Element, top: number) => { el.getBoundingClientRect = () => ({ top }) as DOMRect; };
+/** The band's entry for an element now at `top`, which is where it is from then on. */
+const at = (target: Element, isIntersecting: boolean, top: number): Entry => { place(target, top); return { target, isIntersecting, boundingClientRect: { top } }; };
 
 test("the head says the hunk being read and the file's rank in the order shown, and lights the hunk's head as the page scrolls", async () => {
   watching();
@@ -264,6 +267,7 @@ test("the head says the hunk being read and the file's rank in the order shown, 
     assert.match(find("[data-test=card-diff-hunk]")!.textContent!, /1\/3/);
     assert.match(find("[data-test=card-diff-rank]")!.textContent!, /2\/3/);
     const hunks = findAll("[data-kind=hunk]");
+    for (const h of hunks) place(h, 10_000);   // below the window
     assert.deepEqual(observers[0]!.observed, hunks, "the hunks' heads are watched, and nothing else");
     assert.deepEqual(findAll("[data-current]"), [hunks[0]]);
     observers[0]!.notify([at(hunks[1]!, true, 80)]);
