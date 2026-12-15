@@ -660,6 +660,35 @@ def test_the_mark_is_the_writer_s_inside_and_outside_reading(tmp_path):
     assert after != before and ledger.mark() == after
 
 
+def test_a_mark_asked_at_once_is_the_writer_s_when_the_lock_is_free_and_none_while_another_thread_holds_it(tmp_path):
+    import threading
+
+    ledger = _scratch(tmp_path)
+    with ledger.transaction():
+        ledger.db.execute("INSERT INTO t VALUES (1)")
+    with ledger.reading():
+        assert ledger.mark(wait=False) == ledger.mark(), "the same mark, the writer's, as a wait would read"
+    held, release = threading.Event(), threading.Event()
+
+    def hold():
+        with ledger.lock:
+            held.set()
+            release.wait(5)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(5)
+    try:
+        with ledger.metered() as took:
+            assert ledger.mark(wait=False) is None, "the lock is busy: no wait"
+        assert took.taken == 0 and took.statements == 0
+    finally:
+        release.set()
+        t.join()
+    with ledger.lock:
+        assert ledger.mark(wait=False) is not None, "the thread that holds it reads it"
+
+
 def test_the_version_is_read_apart_while_the_lock_is_held(tmp_path):
     import threading
 

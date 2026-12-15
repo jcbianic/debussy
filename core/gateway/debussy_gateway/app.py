@@ -206,7 +206,7 @@ def create_app(
     edges = extension.Edges(found)
     bricks = lazily(debussy)
 
-    watch = changes.Watch(lambda: bricks().mark())
+    watch = changes.Watch(lambda wait: bricks().mark(wait))
     version, commit = debussy_build()
     recorder = timing.wire(lambda: bricks().settings.runtime / "timings", version=f"{version}@{commit}" if commit else version)
 
