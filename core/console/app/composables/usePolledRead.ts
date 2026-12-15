@@ -6,6 +6,7 @@
 // this reader reads at all: while it is false it reads nothing, its first read included, on the server neither (the layout's reads that
 // only the Home shows, on every other page), and gives its timer back, which leaves another reader of the key polling; it reads at once
 // when it becomes true (usePolling), and when its key changes while it is true;
+// `fresh`, a reader drawn only from what it read, never from a kept answer (useRead);
 // `outside`, a read of what is outside the ledger (a run's trace, the machine), on its period whatever the gateway says (ADR 0087). A read whose gateway answer is « not found » stops being polled. `ready` is to await in `<script setup>` so that the first
 // read is done on the server. Returns `data`, `error`, `refresh` and `ready`.
 //
@@ -24,11 +25,11 @@ export function settledReads(): Promise<void> {
 export function usePolledRead<T, D = undefined>(
   key: MaybeRefOrGetter<string>,
   fetch: () => Promise<T>,
-  o: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; default?: () => D } = {},
+  o: { watch?: WatchSource[]; ms?: number; when?: (data: T | D | undefined) => boolean; during?: () => boolean; outside?: boolean; fresh?: boolean; default?: () => D } = {},
 ) {
   const held: { data?: Ref<T | D | undefined> } = {};   // the key's data as it stands, once useRead gave it
   const shown = () => !o.during || o.during();
-  const asyncData = useRead(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), { watch: o.watch, default: o.default, immediate: shown() });
+  const asyncData = useRead(key, () => fetch().then((answer) => keepSame(held.data?.value, answer)), { watch: o.watch, default: o.default, immediate: shown(), fresh: o.fresh });
   const { data, error, refresh } = asyncData;
   held.data = data as Ref<T | D | undefined>;
   // Nuxt reads a key that changes at once for a reader that read at once at setup, or when the old key held data: a reader hidden at

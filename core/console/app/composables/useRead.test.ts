@@ -2,13 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readRule } from "./useRead.ts";
 
-// A request's payload, as Nuxt holds it: the answers read so far, by key; and its reads (`reads`), each with the count of its readers.
+// A request's payload, as Nuxt holds it: the answers read so far, by key, and the reads that failed; and its reads (`reads`), each with
+// the count of its readers, which counts the times it is read again (`executed`).
 type App = Parameters<ReturnType<typeof readRule>["getCachedData"]>[1];
-const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; fixed?: Record<string, unknown>; reads?: Record<string, number> } = {}) =>
-  ({
-    isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {}, _errors: {} }, static: { data: o.fixed ?? {} },
-    _asyncData: Object.fromEntries(Object.entries(o.reads ?? {}).map(([k, deps]) => [k, { _deps: deps }])),
-  }) as unknown as App;
+const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; errors?: Record<string, unknown>; fixed?: Record<string, unknown>; reads?: Record<string, number> } = {}) => {
+  const executed: string[] = [];
+  const reads = Object.entries(o.reads ?? {}).map(([k, deps]) => [k, { _deps: deps, execute: async () => { executed.push(k); } }]);
+  return Object.assign({ isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {}, _errors: o.errors ?? {} }, static: { data: o.fixed ?? {} }, _asyncData: Object.fromEntries(reads) } as unknown as App, { executed });
+};
+const behind = () => new Promise<void>((r) => queueMicrotask(r));   // the read behind is asked once Nuxt holds the key's read
 const server = readRule(true);
 const browser = readRule(false);
 
@@ -28,18 +30,53 @@ test("on the server, a refresh asked for reads", () => {
   assert.equal(server.getCachedData("a", request, { cause: "refresh:manual" }), undefined);
 });
 
-test("in the browser, Nuxt's own rule: the payload while it hydrates, then a read", () => {
+test("in the browser, the payload while it hydrates; then a new reader that reads at once draws the key's last answer, and the key is read again behind it", async () => {
   assert.equal(browser.getCachedData("a", app({ hydrating: true, data: { a: 1 } }), { cause: "initial" }), 1);
-  assert.equal(browser.getCachedData("a", app({ data: { a: 1 } }), { cause: "initial" }), undefined, "after hydration, a new reader reads");
+  const tab = app({ data: { a: 1 }, reads: { a: 1 } });
+  assert.equal(browser.getCachedData("a", tab, { cause: "initial" }), 1, "a page seen again draws at once");
+  await behind();
+  assert.deepEqual(tab.executed, ["a"], "and reads the key again: its answer wins");
+  assert.equal(browser.getCachedData("b", tab, { cause: "initial" }), undefined, "a key never read is read");
   assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "watch" }), 2);
-  assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "refresh:manual" }), undefined);
+  assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "refresh:manual" }), undefined, "a refresh reads");
 });
 
-test("in the browser, a key no reader holds any longer loses its read and its answer: the tab keeps no page it left", () => {
-  const tab = app({ data: { a: 1, b: 2 }, reads: { a: 0, b: 1 } });
-  tab.payload._errors.a = undefined;
-  browser.left(tab, "a");
-  assert.deepEqual([Object.keys(tab._asyncData), Object.keys(tab.payload.data), Object.keys(tab.payload._errors)], [["b"], ["b"], []]);
-  browser.left(tab, "b");
-  assert.deepEqual([Object.keys(tab._asyncData), tab.payload.data], [["b"], { b: 2 }], "a key another reader holds keeps both");
+test("in the browser, no last answer to a reader that does not read at once or draws only what it read, nor of a key whose last read failed", async () => {
+  const tab = app({ data: { a: 1, b: 2 }, errors: { b: new Error("502") }, reads: { a: 1, b: 1 } });
+  assert.equal(browser.cached({ immediate: false }), browser.getCachedDataFresh, "a holder not shown reads nothing, and draws nothing old");
+  assert.equal(browser.cached({ fresh: true }), browser.getCachedDataFresh, "a page that fixes something on the first answer draws it from a read (ADR 0102's seen)");
+  assert.equal(browser.cached({}), browser.getCachedData);
+  assert.equal(browser.getCachedDataFresh("a", tab, { cause: "initial" }), undefined);
+  assert.equal(browser.getCachedData("b", tab, { cause: "initial" }), undefined, "the failure is read again, never the answer before it");
+  await behind();
+  assert.deepEqual(tab.executed, []);
+});
+
+test("in the browser, the key read again behind is read only while a reader holds it", async () => {
+  const tab = app({ data: { a: 1 }, reads: { a: 0 } });
+  assert.equal(browser.getCachedData("a", tab, { cause: "initial" }), 1);
+  await behind();
+  assert.deepEqual(tab.executed, []);
+});
+
+test("in the browser, a key no reader holds any longer loses its read; its answer is kept among the last keys left, the oldest forgotten", () => {
+  const tab = app({ data: { a: 1, b: 2, c: 3, d: 4 }, errors: { a: undefined }, reads: { a: 0, b: 0, c: 1, d: 0 } });
+  const rule = readRule(false, 2);
+  rule.left(tab, "a");
+  assert.deepEqual([Object.keys(tab._asyncData), tab.payload.data], [["b", "c", "d"], { a: 1, b: 2, c: 3, d: 4 }], "the page left lets its reads go");
+  rule.left(tab, "c");
+  assert.deepEqual(Object.keys(tab._asyncData), ["b", "c", "d"], "a key another reader holds keeps its read");
+  rule.left(tab, "b");
+  rule.left(tab, "a");   // left again: the newest
+  rule.left(tab, "d");
+  assert.deepEqual([Object.keys(tab._asyncData), tab.payload.data, tab.payload._errors], [["c"], { a: 1, c: 3, d: 4 }, { a: undefined }], "b, the oldest left, is forgotten");
+});
+
+test("in the browser, a key read again since it was left keeps its answer when it would be forgotten", () => {
+  const tab = app({ data: { a: 1, b: 2 }, reads: { a: 0, b: 0 } });
+  const rule = readRule(false, 1);
+  rule.left(tab, "a");
+  tab._asyncData.a = { _deps: 1 } as unknown as App["_asyncData"][string];   // a new reader of « a »
+  rule.left(tab, "b");
+  assert.deepEqual(tab.payload.data, { a: 1, b: 2 });
 });

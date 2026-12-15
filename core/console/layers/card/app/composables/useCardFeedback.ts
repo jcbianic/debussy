@@ -28,7 +28,7 @@ const toComment = (item: CardFeedbackItem, tongue: Tongue): CardComment => (({ a
 export function useCardFeedback(card: () => string) {
   const api = useCardsApi();
   const tongue = useTongue();
-  const read = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
+  const read = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card], fresh: true });
   const detail = () => read.data.value as CardDetail | null | undefined;
   const refresh = () => read.refresh();
   const sending = useAct();

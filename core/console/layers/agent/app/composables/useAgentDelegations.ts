@@ -34,7 +34,7 @@ export function useAgentDelegations(id: Ref<string>, shown: Ref<boolean>) {
         held.read = wanted;
         return api.agentAssignments(id.value, { among, limit: at.value.size, offset: (at.value.page - 1) * at.value.size, ...(partner.value ? { partner: partner.value } : {}) });
       },
-      { watch: [shown, at, partner] },
+      { watch: [shown, at, partner], fresh: true },   // its total brings the address's page back (useListPage): never a kept one's
     );
     held.data = asyncData.data as Ref<AgentAssignments | null | undefined>;
     const bounds = page.bound(() => (shown.value && asyncData.data.value ? asyncData.data.value.total : undefined));
@@ -55,7 +55,7 @@ export function useAgentDelegations(id: Ref<string>, shown: Ref<boolean>) {
       summaryStale = false;
       return api.agentDelegations(id.value);
     },
-    { watch: [shown] },
+    { watch: [shown], fresh: true },   // a summary held is not read again, and the partner it does not know is let go: never a kept one
   );
   heldSummary.data = summary.data as Ref<AgentDelegations | null | undefined>;
   /** The address with the filter set (`agent` empty: removed) and both pages back to the first. */

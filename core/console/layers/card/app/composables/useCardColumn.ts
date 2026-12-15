@@ -10,7 +10,7 @@ export const useCardColumnSuite = () => useState<CardColumnSuite | null>("card-c
 export function useCardColumn(id: Ref<string>) {
   const api = useCardsApi();
   // The page awaits its own read before it draws the region, so the board is known by now; a card with no board reads nothing.
-  const { data: detail, ready: detailed } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id] });
+  const { data: detail, ready: detailed } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id], fresh: true });
   const board = computed(() => detail.value?.card.board ?? "");
   const column = usePolledRead(() => `card-column-${board.value}`, async () => (board.value ? api.board(board.value) : null));
   const awaiting = useCardsAwaiting();
