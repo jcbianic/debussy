@@ -1814,11 +1814,12 @@ class Assignments:
                     at[s] = owner
         return found
 
-    def reach(self, owners: Sequence[str], depth: int) -> dict[str, Reach]:
+    def reach(self, owners: Sequence[str], depth: int, *, labelled: bool = True) -> dict[str, Reach]:
         """What works for each of `owners`, from the ledger alone (`Reach`): the sessions given to it by hand, its assignments and the
         delegations below them, down to `depth` levels (0 to `depth` - 1), their sessions as `Sessions.states` reads them, in a number of
         reads that depends on neither the owners nor the levels. The current session of an owner's own assignment carries its
-        label (`labels`), the others their name: what a handler shows."""
+        label (`labels`), the others their name: what a handler shows; not `labelled`, every session its name, for a caller that shows
+        none (the engine's line: who works, who waits), which spares the read of the labels and of the agents' files."""
         parsed = self._owners(dict.fromkeys(owners))
         with self._lock:
             found, links = self._store.reach(list(parsed.items()), depth) if parsed else ([], [])
@@ -1831,7 +1832,7 @@ class Assignments:
             beneath[x.root].append(x)  # grouped once: not a pass over `found` per owner
         mine = {o: d.reached_order(x) for o, x in beneath.items()}
         own = {a.key for x in mine.values() for a in x if a.depth == 0}
-        said = self.labels(sorted(own)) if own else {}  # one ask for every owner: only the sessions its own assignments hold
+        said = self.labels(sorted(own)) if own and labelled else {}  # one ask for every owner: only the sessions its own assignments hold
         result: dict[str, Reach] = {}
         for root, reaching in mine.items():
             reached = []

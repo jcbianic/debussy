@@ -86,6 +86,21 @@ def test_the_label_of_the_handler_is_the_one_find_gives(world):
     assert handler.label == world.assignments.owned_by(["ticket:7"])["ticket:7"].current().label
 
 
+def test_a_reach_unlabelled_says_the_same_work_each_session_by_its_name_and_asks_no_label(world, monkeypatch):
+    born(world, "lead-1", "ticket:7")
+    born(world, "aide", key(world, "lead-1"), role="aide")
+    shown = world.assignments.reach(["ticket:7"], 8)["ticket:7"]
+
+    def asked(owners):
+        raise AssertionError("no label is read")
+
+    monkeypatch.setattr(world.assignments, "labels", asked)
+    bare = world.assignments.reach(["ticket:7"], 8, labelled=False)["ticket:7"]
+    assert bare.current().label == bare.current().name != shown.current().label  # its name, not « <agent> · … »
+    assert replace(bare.current(), label=shown.current().label) == shown.current()
+    assert [s.id for s in bare.below()] == [s.id for s in shown.below()] and len(bare.assignments) == 2
+
+
 def test_the_queries_of_reach_do_not_depend_on_the_number_of_delegations(world):
     born(world, "lead-1", "ticket:7", finish=True)
     few = len(queries(world, lambda: world.assignments.reach(["ticket:7"], 8)))
