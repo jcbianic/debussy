@@ -194,9 +194,11 @@ def _who(request: Request, directors: Directors) -> str | None:
 
 def opens(request: Request, directors: Directors | None) -> bool:
     """The door: whether the request may go on, whoever presents a badge not yet over (no directors, the tests that speak to the gateway:
-    everyone does). It also says who is asking (`request.state.caller`), read once, by the badge."""
+    everyone does). It also says who is asking (`request.state.caller`), read once, by the badge, and whether it knows them
+    (`request.state.known`: a badge, or no directors), which an open route answered without a badge is not."""
     login = _who(request, directors) if directors else None
     request.state.caller = director(login) if login else DIRECTOR  # the anonymous Director: no directors at all
+    request.state.known = directors is None or login is not None
     path = request.url.path
     return path in OPEN or path.startswith(OPEN_UNDER) or directors is None or login is not None
 

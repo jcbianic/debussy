@@ -849,7 +849,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_board_delete_gateway.py": 15,
     "gateway/tests/test_board_gateway.py": 551,
     "gateway/tests/test_card_gateway.py": 1073,
-    "gateway/tests/test_changes_gateway.py": 62,
+    "gateway/tests/test_changes_gateway.py": 92,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended)
     "gateway/tests/test_cli_gateway.py": 222,
     "gateway/tests/test_cli_launcher.py": 372,
     "gateway/tests/test_contract_gateway.py": 388,  # card 463 (T4): + the two cases of /account/found and /account/adopt; (T3a): + the three of /account/providers

@@ -3,7 +3,9 @@
 import asyncio
 
 from debussy.card import NewCard
-from debussy_gateway.changes import Watch, stream
+from debussy.kernel import director as kernel
+from debussy.kernel.director import Directors
+from debussy_gateway.changes import MARK, Watch, stream
 
 
 def test_the_watch_moves_when_the_ledger_has_a_commit_and_stays_when_nothing_is_written(world):
@@ -60,3 +62,31 @@ def test_the_gateway_serves_the_stream_as_events(gateway):
         lines = r.iter_lines()
         assert next(lines) == "retry: 2000"
         assert next(line for line in lines if line).startswith("data: ")
+
+
+def test_a_read_says_the_mark_it_was_read_at_the_one_the_stream_sends_and_none_without_a_watch(world, gateway, client):
+    world.define("b", '[board]\nname = "b"\n[[states]]\nid = "todo"\n[[types]]\nid = "card"\n')
+    with gateway(watch_every=0.05) as watched:
+        with watched.stream("GET", "/changes") as r:
+            mark = next(line for line in r.iter_lines() if line.startswith("data: ")).removeprefix("data: ")
+        assert watched.get("/cards/counts").headers[MARK] == mark, "the console's first mark is no move when it is this one"
+        wrote = watched.post("/cards", json={"title": "Une carte", "board": "b"})
+        assert wrote.status_code == 201 and MARK not in wrote.headers, "a write is no read"
+    assert MARK not in client.get("/cards/counts").headers, "no mark read yet: none said"
+
+
+def test_the_mark_is_said_to_a_caller_the_door_knew_never_past_it(world, gateway, tmp_path, monkeypatch):
+    monkeypatch.setattr(kernel, "SCRYPT", (2**4, 8, 1))
+    (tmp_path / "director").mkdir()
+    (tmp_path / "director" / "director.key").write_text("la-cle\n")
+    directors = Directors(tmp_path / "director")
+    directors.found("jc", "JC", "un mot de passe assez long")
+    with gateway(directors=directors, watch_every=0.05) as door:
+        assert door.post("/director", json={"login": "jc", "password": "un mot de passe assez long"}).status_code == 204
+        with door.stream("GET", "/changes") as r:
+            mark = next(line for line in r.iter_lines() if line.startswith("data: ")).removeprefix("data: ")
+        assert door.get("/cards/counts").headers[MARK] == mark == door.get("/health").headers[MARK]
+        door.cookies.clear()  # the badge gone, the mark is still read
+        refused, open_ = door.get("/cards/counts"), door.get("/health")
+        assert refused.status_code == 401 and MARK not in refused.headers, "/changes is behind the door: its mark too"
+        assert open_.status_code == 200 and MARK not in open_.headers, "an open route answered without a badge says none"
