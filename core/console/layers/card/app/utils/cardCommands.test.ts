@@ -172,5 +172,5 @@ test("the column's commands have an act only where there is a card to go to", ()
 
 test("542 card.viewer.zone is on the card on z, and no other command of the card takes z", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.viewer.zone")?.keys, ["z"]);
-  assert.deepEqual(CARD_COMMANDS.list.filter((c) => c.keys.includes("z")).map((c) => c.id), ["card.viewer.zone"]);
+  assert.deepEqual(CARD_COMMANDS.list.filter((c) => c.keys?.includes("z")).map((c) => c.id), ["card.viewer.zone"]);
 });
