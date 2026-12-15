@@ -2,8 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readRule } from "./useRead.ts";
 
-const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; fixed?: Record<string, unknown> } = {}) =>
-  ({ isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {} }, static: { data: o.fixed ?? {} } }) as unknown as Parameters<ReturnType<typeof readRule>["getCachedData"]>[1];
+// A request's payload, as Nuxt holds it: the answers read so far, by key; and its reads (`reads`), each with the count of its readers.
+type App = Parameters<ReturnType<typeof readRule>["getCachedData"]>[1];
+const app = (o: { hydrating?: boolean; data?: Record<string, unknown>; fixed?: Record<string, unknown>; reads?: Record<string, number> } = {}) =>
+  ({
+    isHydrating: o.hydrating ?? false, payload: { data: o.data ?? {}, _errors: {} }, static: { data: o.fixed ?? {} },
+    _asyncData: Object.fromEntries(Object.entries(o.reads ?? {}).map(([k, deps]) => [k, { _deps: deps }])),
+  }) as unknown as App;
 const server = readRule(true);
 const browser = readRule(false);
 
@@ -28,4 +33,13 @@ test("in the browser, Nuxt's own rule: the payload while it hydrates, then a rea
   assert.equal(browser.getCachedData("a", app({ data: { a: 1 } }), { cause: "initial" }), undefined, "after hydration, a new reader reads");
   assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "watch" }), 2);
   assert.equal(browser.getCachedData("a", app({ data: { a: 1 }, fixed: { a: 2 } }), { cause: "refresh:manual" }), undefined);
+});
+
+test("in the browser, a key no reader holds any longer loses its read and its answer: the tab keeps no page it left", () => {
+  const tab = app({ data: { a: 1, b: 2 }, reads: { a: 0, b: 1 } });
+  tab.payload._errors.a = undefined;
+  browser.left(tab, "a");
+  assert.deepEqual([Object.keys(tab._asyncData), Object.keys(tab.payload.data), Object.keys(tab.payload._errors)], [["b"], ["b"], []]);
+  browser.left(tab, "b");
+  assert.deepEqual([Object.keys(tab._asyncData), tab.payload.data], [["b"], { b: 2 }], "a key another reader holds keeps both");
 });
