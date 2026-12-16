@@ -56,6 +56,20 @@ test("545:C11 the confirmation publishes on the route of the deposit, then the d
   unmount();
 });
 
+test("545:C11 on a pull request chosen in the Diff tab it follows that read, and asks it again after the act", async () => {
+  serve();
+  gateway.on("POST /api/cards/7/pulls/40/publish", () => ({ card: 7, artifact: 40, number: 128, url: "u", outcome: "published", code: 0, lines: 2, body: 0, tail: "", seconds: 1 }));
+  const reader = await mountComposable(() => useCardDiffRead(() => "7", () => 40));   // the default read is never made
+  await settle();
+  const region = await mount(PublishRegion, { card: "7", pull: 40 });
+  await settle();
+  assert.equal(region.find("[data-test=card-publish-count]")!.textContent, "2");
+  await confirm(region.find);
+  assert.deepEqual(nuxt.refreshed.at(-1), ["card-diff-7-40"]);
+  region.unmount();
+  void reader.unmount();
+});
+
 test("545:C11 a refusal of the domain shows its why in a toast", async () => {
   serve();
   gateway.on("POST /api/cards/7/pulls/40/publish", () => { throw gateway.failure(409, "Une publication sur #128 a commencé sans finir.", "PUBLISHING"); });
