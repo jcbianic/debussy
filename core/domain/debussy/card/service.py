@@ -1766,6 +1766,9 @@ class Cards:
             outdated = j.outdated_anchors(held, files)
         now = instant(self._clock()).timestamp()
         recipes = {w.artifact: self._recipe(c, held[w.artifact].deposit.type) for w in wants if w.artifact in held}
+        publishers = {w.artifact: self._publisher(c, held[w.artifact].deposit.type) for w in wants if w.artifact in held}
+        named = self._named(c, held)
+        repositories = self._boards.repositories(c.board) if c.board else []
         return CardDiff(
             card=c.id,
             branch=branch,
@@ -1799,6 +1802,19 @@ class Cards:
                             w.name,
                             c.id,
                         ),
+                        "publish": bs.publish_view(
+                            w.artifact,
+                            w.pull,
+                            w.pull_state,
+                            w.pull_title,
+                            journal,
+                            publishers.get(w.artifact, []),
+                            w.prefix,
+                            [r.id for r in repositories if not r.default and r.id != w.repository],
+                            named,
+                            w.name,
+                            c.id,
+                        ),
                     }
                 )
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
@@ -1810,6 +1826,11 @@ class Cards:
         """The recipe the link type `type` cites, `(id, label, command)`; None when it is no link or cites none (card 471)."""
         a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
         return (a.recipe, a.label, a.run) if a and FORMS[a.form].recipe == "merges" and a.run else None
+
+    def _publisher(self, c: CardEntry, type: str) -> builtins.list[str]:
+        """The command of the recipe the link type `type` cites under `publish` (card 545); empty when it is no link or cites none."""
+        a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
+        return builtins.list(a.publish_run) if a and FORMS[a.form].recipe == "merges" else []
 
     def clone(self, board: str, repository: str = "") -> CloneTree:
         """The shape of the clone of one of the board's repositories (the default one unless `repository` says), read from its refs with the

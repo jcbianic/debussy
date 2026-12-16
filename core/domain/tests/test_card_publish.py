@@ -212,6 +212,59 @@ def test_a_failed_command_leaves_the_comments_to_publish(forged, tmp_path):
     assert w.cards.merges.publish(c, a, DIRECTOR).outcome == "published"
 
 
+# ---- the view of the diff (the button)
+
+
+def view(w, c):
+    [source] = w.cards.diff(c).sources
+    return source.publish
+
+
+@pytest.mark.proves("545:C11")
+def test_the_view_counts_what_was_sent_and_not_published_and_goes_back_to_zero_after_the_publication(forged):
+    w, c, a = forged
+    assert view(w, c).count == 0
+    w.review(rc("a.py", 2, "Un"), rc("b.py", 1, "Deux", end=2))
+    v = view(w, c)
+    assert (v.artifact, v.number, v.count, v.blocked) == (a, 18, 2, "")
+    assert v.command[-1] == "{review}" or "{review}" in " ".join(v.command)
+    w.cards.merges.publish(c, a, DIRECTOR)
+    v = view(w, c)
+    assert (v.count, v.lines, v.body, v.blocked) == (0, 2, 0, "")
+    assert v.at
+
+
+@pytest.mark.proves("545:C11")
+def test_the_view_says_the_last_publication_and_a_session_s_comments_do_not_count(forged):
+    w, c, a = forged
+    w.review(rc("a.py", 2, "Un"), rc("b.py", 0, "Fichier"))
+    w.cards.merges.publish(c, a, DIRECTOR)
+    w.cards.write(c, Review(comments=[rc("a.py", 2, "Agent")]), HANDLER)
+    v = view(w, c)
+    assert (v.count, v.lines, v.body) == (0, 1, 1)
+
+
+@pytest.mark.proves("545:C11")
+def test_the_view_is_blocked_while_a_publication_is_open(forged):
+    w, c, a = forged
+    w.review(rc("a.py", 2, "Un"))
+    lost_beginning(w, c, a)
+    assert view(w, c).blocked == "PUBLISHING"
+
+
+@pytest.mark.proves("545:C11")
+def test_the_view_is_blocked_without_a_recipe_and_absent_without_an_open_pull_request(forged):
+    w, c, a = forged
+    w.review(rc("a.py", 2, "Un"))
+    w.on_pulls[MERGE_URL] = merge_pull(head="card-1-sujet", sha=w.sha, state="closed")
+    assert view(w, c) is None
+    w.on_pulls[MERGE_URL] = merge_pull(head="card-1-sujet", sha=w.sha)
+    plain = merge_deposit(w, c, "plain", "https://github.com/acme/app/pull/19")
+    w.on_pulls["https://github.com/acme/app/pull/19"] = merge_pull(head="card-1-sujet", sha=w.sha)
+    v = view(w, c)
+    assert (v.artifact, v.blocked) == (plain, "RECIPE")
+
+
 # ---- the pure rule
 
 
