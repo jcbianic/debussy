@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import Held from "./Held.vue";
 import type { CardHeldDecision, CardHeldReason } from "../../utils/cards";
+const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 const reason = (kind: CardHeldReason["kind"], who: CardHeldReason["who"], extra: Partial<CardHeldReason> = {}): CardHeldReason => ({ kind, who, what: "", type: "", label: "", count: 0, line: 0, ...extra });
 const held = (...reasons: CardHeldReason[]): CardHeldDecision[] => [{ id: "framing", label: "Valider le cadrage", on: [], options: [], reasons }];
@@ -24,6 +25,13 @@ test("544:C1 the rows are folded until the title is pressed, one per reason, eac
   await new Promise((r) => setTimeout(r));
   assert.equal(toggle.getAttribute("aria-expanded"), "true");
   assert.deepEqual(findAll("[data-test=card-held-row]").map((r) => r.textContent!.replace(/\s+/g, " ").trim()), ["Mesures : manquantele handler dépose", "Questions : tes réponses attendentà toi de répondre"]);
+});
+
+test("544:C4 a question a session answers says « le handler répond », and the foot names every decision it holds", async () => {
+  const { find, findAll } = await mount(Held, { held: [...held(reason("question", "handler", { label: "Question" })), { id: "validation", label: "Validation", on: [], options: [], reasons: [reason("question", "handler", { label: "Question" })] }] });
+  find("[data-test=card-held-toggle]")!.dispatchEvent(new Event("click"));
+  assert.match(text(findAll("[data-test=card-held-row]")[0]!), /le handler répond/);
+  assert.match(text(find("[data-test=card-held-toggle]")), /Valider le cadrage · Validation/);
 });
 
 test("544:C4 a question the Director owes tints the foot « toi », and the foot offers no second « Répondre »", async () => {

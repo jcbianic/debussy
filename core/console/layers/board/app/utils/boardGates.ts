@@ -18,7 +18,7 @@ export const boardGateCards = (columns: readonly CardColumn[], strays: readonly 
 export function boardGates(cards: readonly PlacedCard[]): BoardGates {
   const ok = cards.filter((c) => c.awaited.length > 0).map((c) => c.card.id);
   const rows = cards.filter((c) => !c.awaited.length && c.held.length > 0).map((c): BoardGateRow => {
-    const reasons = c.held.flatMap((x) => x.reasons);
+    const reasons = c.held.flatMap((x) => x.reasons);   // kinds and hands are sets: a reason on two decisions changes neither
     const hands = (["handler", "director"] as const).filter((who) => reasons.some((r) => r.who === who));
     return { id: c.card.id, title: c.card.title, kinds: BOARD_GATE_KINDS.filter((k) => reasons.some((r) => r.kind === k)), talk: reasons.some((r) => r.kind === "talk"), hands, you: hands.includes("director") };
   });

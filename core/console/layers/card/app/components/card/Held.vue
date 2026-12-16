@@ -18,7 +18,7 @@ const row = (r: CardHeldReason) => {
   if (r.kind === "stale") return r.count ? t("card.held.row.stale", named) : t("card.held.row.staleAnswers", named);
   return r.kind === "question" ? t("card.held.row.question", named) : t("card.held.row.talk");
 };
-const who = (r: CardHeldReason) => ({ missing: t("card.held.who.missing"), stale: t("card.held.who.stale"), question: t("card.held.who.question"), talk: t("card.held.who.talk") })[r.kind];
+const who = (r: CardHeldReason) => ({ missing: t("card.held.who.missing"), stale: t("card.held.who.stale"), question: r.who === "director" ? t("card.held.who.question") : t("card.held.who.questionHandler"), talk: t("card.held.who.talk") })[r.kind];
 const kind = (k: CardHeldKind, n: number) => ({ missing: t("card.held.kind.missing", n), stale: t("card.held.kind.stale", n), question: t("card.held.kind.question", n), talk: t("card.held.kind.talk", n) })[k];
 </script>
 
@@ -27,7 +27,7 @@ const kind = (k: CardHeldKind, n: number) => ({ missing: t("card.held.kind.missi
     <div class="card-held__bar">
       <div class="card-held__head">
         <button type="button" class="card-held__title" :aria-expanded="unfolded" data-test="card-held-toggle" @click="unfolded = !unfolded">
-          <UIcon name="i-lucide-chevron-down" class="card-held__chev" aria-hidden="true" /><UIcon name="i-lucide-lock" aria-hidden="true" /><b>{{ held[0]!.label }}</b>
+          <UIcon name="i-lucide-chevron-down" class="card-held__chev" aria-hidden="true" /><UIcon name="i-lucide-lock" aria-hidden="true" /><b>{{ held.map((x) => x.label).join(" · ") }}</b>
         </button>
         <small>{{ t("card.held.state", model.reasons.length) }}</small>
       </div>

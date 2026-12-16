@@ -1509,6 +1509,8 @@ def test_a_tell_of_the_director_writes_told_dated_before_the_sending_and_no_othe
     act.cards.tell(c, "Un mot.", DIRECTOR)
     [line] = _toldlines(act, c)
     assert (line.text, line.actor) == ("Un mot.", "director") and line.at >= before
+    sent = act.sessions.get("card-1").messages[-1]
+    assert (sent.body, line.at < sent.at) == ("Un mot.", True)  # the line is dated before the sending, not after it
     act.cards.tell(c, "De moi.", Caller("session", act.cards.get(c).handler.id))
     assert len(_toldlines(act, c)) == 1  # a session's message opens no discussion
 
@@ -1523,10 +1525,16 @@ def test_after_a_tell_the_verdict_is_refused_until_the_runs_end_then_awaited_sin
     assert [x.id for x in shown.awaited] == [] and [r.kind for r in shown.held[0].reasons] == ["talk"]
     assert _decide_refused(act, c).code == "NOT_RECEIVABLE" and "discussion en cours" in _decide_refused(act, c).why
     assert placed(act, c).activity.word == "running"  # the card is at work on the board too
-    for _ in range(3):  # the runs that read the message end, one after the other
-        if not act.cards.get(c).held:
-            break
+    seen = []  # after each run that ends: whether the Gate is open
+    for _ in range(4):  # the runs that read the message end, one after the other
         end_run(act)
+        h = act.sessions.get("card-1")
+        seen.append(not act.cards.get(c).held)
+        if not seen[-1]:  # a run ended and another reads the message, or one is held: the discussion goes on
+            assert h.runs[-1].status in ("starting", "running") or h.pending
+        else:
+            break
+    assert seen[-1] and seen.count(True) == 1  # it opens once, at the end, and never opens then shuts again
     after = act.cards.get(c)
     assert [x.id for x in after.awaited] == ["framing"] and after.held == []  # reopened, nobody did anything
     assert after.activity.word == "awaits" and after.activity.since == after.handler.ended_at  # awaited since the rest

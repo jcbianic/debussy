@@ -941,8 +941,10 @@ def awaits(
     lines: Sequence[Entry], held: Mapping[int, Artifact], type: str, judge: Callable[[Facts], Sequence[str]]
 ) -> list[tuple[str, ...]]:
     """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact`, `decision` or `measured`
-    line, or a comment that asks something of a last deposit (`_feedback`), the others keeping the last answer. The journal is replayed once, the facts kept up to date line by line: the same answers
-    as `facts` on each prefix, without its cost growing with the square of the journal."""
+    line, or a comment that asks something of a last deposit (`_feedback`), the others keeping the last answer. The journal is replayed once,
+    the facts kept up to date line by line, without its cost growing with the square of the journal. It is not `facts` on each prefix: the replay
+    never judges on a `told` line nor on a question or its answer, and its facts never carry `talking` (the runs are not in the journal). So the
+    frieze keeps a wait for the Director through a discussion and through a question that is open, which the Gate itself (`Facts.talking`, `waiting`) shuts."""
     found: list[tuple[str, ...]] = []
     now: tuple[str, ...] = ()
     state = ""

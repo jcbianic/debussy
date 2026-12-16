@@ -1200,7 +1200,7 @@
         "question": "{label}: your answers are awaited",
         "talk": "your message is being handled"
       },
-      "who": { "missing": "the handler deposits", "stale": "the handler deposits again", "question": "yours to answer", "talk": "the handler handles it" }
+      "who": { "missing": "the handler deposits", "stale": "the handler deposits again", "question": "yours to answer", "questionHandler": "the handler answers", "talk": "the handler handles it" }
     },
     "awaitingAlone": "Yours: {n}",
     "forYou": {

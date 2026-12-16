@@ -553,11 +553,23 @@ class Cycle:
         return (
             *((Reason("talk", "handler", "discussion en cours"),) if f.talking else ()),
             *(
-                Reason("question", "director", f"réponses à « {a.label} »" if (a := t.artifact(u)) is not None else f"réponses à {u}", u)
+                Reason(
+                    "question",
+                    "director",
+                    f"réponses à « {a.label} »" if (a := t.artifact(u)) is not None else f"réponses à {u}",
+                    type=u,
+                    label=a.label if a is not None else u,
+                )
                 for u in f.unresolved
             ),
             *(
-                Reason("question", "handler" if w.by == SESSION_ONLY else "director", "question en attente", "", w.kind.label, 0, w.line.id)
+                Reason(
+                    "question",
+                    "handler" if w.by == SESSION_ONLY else "director",
+                    "question en attente",
+                    label=w.kind.label,
+                    line=w.line.id,
+                )
                 for w in self.waiting(f)
             ),
         )
@@ -803,7 +815,7 @@ class Cycle:
             why = next((r for y, r in self.held(f) if y.id == x.id), ())
             raise refused(
                 "NOT_RECEIVABLE",
-                f"la décision « {x.label} » n'est pas recevable : {', '.join(r.what for r in why)}"
+                f"la décision « {x.label} » n'est pas recevable : {', '.join(f'{r.what} (main : {r.who})' for r in why)}"
                 if why
                 else f"la décision « {x.label} » n'est pas demandée maintenant",
             )

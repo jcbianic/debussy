@@ -1200,7 +1200,7 @@
         "question": "{label} : tes réponses attendent",
         "talk": "ton message est en cours de traitement"
       },
-      "who": { "missing": "le handler dépose", "stale": "le handler redépose", "question": "à toi de répondre", "talk": "le handler traite" }
+      "who": { "missing": "le handler dépose", "stale": "le handler redépose", "question": "à toi de répondre", "questionHandler": "le handler répond", "talk": "le handler traite" }
     },
     "awaitingAlone": "À vous : {n}",
     "forYou": {

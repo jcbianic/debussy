@@ -2380,11 +2380,21 @@ def test_a_line_that_waits_for_its_answer_shuts_the_gate_in_the_hand_of_whoever_
     assert (r.kind, r.who, r.line) == ("question", "director", 4)
     with pytest.raises(DomainError) as e:
         cards.allow(waiting, "d", "go", "")
-    assert e.value.code == "NOT_RECEIVABLE" and "question en attente" in e.value.why
+    assert e.value.code == "NOT_RECEIVABLE" and "question en attente (main : director)" in e.value.why  # the refusal names who answers
     answered = Facts("todo", pieces, lines=(c.Line(4, "question"), c.Line(5, "answer", 4)))
     assert [x.id for x in cards.awaited(answered)] == ["d"]  # the answer reopens it
     [(_, [r])] = cards.held(Facts("todo", pieces, lines=(c.Line(4, "ask"),)))
     assert (r.kind, r.who) == ("question", "handler")  # a kind that a session answers: the handler's hand
+    with pytest.raises(DomainError) as e:
+        cards.allow(Facts("todo", pieces, lines=(c.Line(4, "ask"),)), "d", "go", "")
+    assert "question en attente (main : handler)" in e.value.why
+
+
+@pytest.mark.proves("544:C4")
+def test_a_questionnaire_that_waits_is_named_by_its_label_and_its_type():
+    cards = grammar.parse(QUESTIONS).cards
+    [(_, [r])] = cards.held(Facts("todo", {"a": 2, "b": 3}, unresolved=("a",)))
+    assert (r.kind, r.who, r.type, r.label) == ("question", "director", "a", "A")
 
 
 @pytest.mark.proves("544:C9")
