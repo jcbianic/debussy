@@ -608,6 +608,8 @@
       "confirm": "Publish on #{number}",
       "cancel": "Cancel",
       "keys": "Enter · Esc",
+      "failed": "Publication failed (code {code})",
+      "timeout": "Publication timed out",
       "published": "Published on #{number}: {lines} on their lines, {body} in the body"
     },
     "queue": {

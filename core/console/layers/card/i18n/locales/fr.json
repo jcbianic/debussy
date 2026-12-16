@@ -608,6 +608,8 @@
       "confirm": "Publier sur #{number}",
       "cancel": "Annuler",
       "keys": "Entrée · Échap",
+      "failed": "Publication échouée (code {code})",
+      "timeout": "Publication interrompue : délai dépassé",
       "published": "Publié sur #{number} : {lines} sur leurs lignes, {body} dans le corps"
     },
     "queue": {

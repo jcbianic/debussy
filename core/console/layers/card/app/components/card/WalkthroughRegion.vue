@@ -6,5 +6,5 @@ const { walk, title, at, file, flash, go, goFile, unfolded, toggle, opened, unfo
 </script>
 
 <template>
-  <CardWalkthrough :walk="walk" :title="title" :at="at" :file="file" :flash="flash" :unfolded="unfolded" :opened="opened" :busy="busy || marking" :failure="failure || sendFailure" :queue="queue" :sending="sending" @comment="enqueue" @amend="amend" @discard="discard" @send="send" @mark="mark" @toggle="toggle" @go="go" @file="goFile" @unfold="unfold" />
+  <CardWalkthrough :walk="walk" :title="title" :at="at" :file="file" :flash="flash" :unfolded="unfolded" :opened="opened" :busy="busy || marking" :failure="failure || sendFailure" :queue="queue" :sending="sending" @comment="enqueue" @amend="amend" @discard="discard" @send="send" @mark="mark" @toggle="toggle" @go="go" @file="goFile" @unfold="unfold"><template #publish><CardPublishRegion :card="card" /></template></CardWalkthrough>
 </template>

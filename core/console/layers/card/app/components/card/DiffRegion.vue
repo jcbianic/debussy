@@ -11,5 +11,7 @@ const { merging, merge } = useCardMerge(() => props.card, async () => { await re
   <CardChanges
     :now="now" :files="files" :sources="sources" :reading="reading" :selected="selected" :busy="busy" :failure="failure" :queue="queue" :sending="sending" :send-failure="sendFailure" :merging="merging"
     @reread="read" @select="select" @act="act" @comment="enqueue" @send="send" @discard="discard" @amend="amend" @merge="merge"
-  />
+  >
+    <template #publish><CardPublishRegion :card="card" /></template>
+  </CardChanges>
 </template>
