@@ -77,6 +77,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("DELETE", "/cards/{id}/servers/{type}", None, 422, {"code": "ARTIFACT"}),
     ("POST", "/cards/{id}/relieve", None, 409, {"code": "WORKING"}),
     ("POST", "/cards/{id}/pulls/{artifact}/merge", None, 409, {"code": "PR"}),
+    ("POST", "/cards/{id}/pulls/{artifact}/publish", None, 409, {"code": "PR"}),
     ("POST", "/cards/{id}/resume", None, 200, {"id": 1}),
     ("POST", "/cards/{id}/unarchive", None, 200, {"id": 1}),
     ("POST", "/cards/{id}/decisions", {"decision": "validation", "option": "ok", "seen": 1}, 409, {"code": "STALE"}),
