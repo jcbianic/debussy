@@ -261,7 +261,7 @@ def test_a_word_answers_in_json(cli):
     assert page["kind"] == "word" and page["word"] == "Assignment" and page["avoid"] == ["Agent", "session", "job"]
     assert [c["word"] for c in page["confused_with"]] == ["Agent", "Session", "Job"]
     assert (
-        page["topics"] == []
+        page["topics"] == ["delegate"]
         and page["also"] == ["also: command debussy assignment -h"]
         and page["definition"].startswith("An agent given to an owner")
     )
@@ -376,8 +376,8 @@ def stale_readings(glossary, raw) -> list[str]:
             now = fingerprint(by_word[w.lower()])
             if read.get(w) != now:
                 lines.append(
-                    f"la définition de « {w} » a changé (ou n'a jamais été relue) : relis le sujet « {t['name']} », "
-                    f'puis mets read.{w} = "{now}" dans help.toml'
+                    f"the definition of « {w} » changed (or was never re-read): re-read the topic « {t['name']} », "
+                    f'then set read.{w} = "{now}" in help.toml'
                 )
     return lines
 
@@ -393,6 +393,6 @@ def test_the_fingerprint_guard_bites_when_a_definition_moves_and_says_which_topi
     raw = {"topic": [{"name": "card", "words": ["Card"], "read": read}]}
     glossary = helps.entries(glossary_text())
     [message] = stale_readings(glossary, raw)
-    assert "« Card »" in message and "« card »" in message and "relis le sujet" in message
+    assert "« Card »" in message and "« card »" in message and "re-read the topic" in message
     read["Card"] = fingerprint(next(e for e in glossary if e.word == "Card"))
     assert stale_readings(glossary, raw) == []

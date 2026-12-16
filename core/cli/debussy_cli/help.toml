@@ -73,8 +73,8 @@ run = "debussy card show --id {card}"
 name = "questions"
 title = "ask the Director and read the answers"
 summary = "A questionnaire is an artifact of questions, each with its options and the one you recommend. The verdict waits for the last answer."
-words = ["questionnaire", "artifact"]
-read = { questionnaire = "7afe4ee1", artifact = "3e058faa" }
+words = ["questionnaire", "artifact", "verdict"]
+read = { questionnaire = "7afe4ee1", artifact = "3e058faa", verdict = "bbc27d71" }
 see = ["artifacts"]
 
 [[topic.gesture]]
@@ -101,8 +101,8 @@ run = "debussy card answer --id {card} --question <question> --option <option>"
 name = "delegate"
 title = "give part of your work to another agent"
 summary = "A delegation is an assignment your own owns: another agent works on a brief and you are told when its run ends. It works in a worksite you choose."
-words = ["delegation", "worksite"]
-read = { delegation = "059c5245", worksite = "0f8acc8e" }
+words = ["delegation", "worksite", "assignment"]
+read = { delegation = "059c5245", worksite = "0f8acc8e", assignment = "b15e6e85" }
 see = []
 
 [[topic.gesture]]
@@ -133,7 +133,7 @@ run = "debussy agent documents"
 [[topic]]
 name = "test"
 title = "check your work before you push"
-summary = "The board declares the steps to pass; a light one runs here, a heavy one goes through the line. Any other long command goes through the line too."
+summary = "The board declares the steps to pass; a light one runs here, a heavy one is queued. Any other long command is queued too."
 words = ["job"]
 read = { job = "f52986e2" }
 see = []
@@ -162,8 +162,8 @@ run = "debussy run wait --id 12"
 name = "board"
 title = "read a board's rules"
 summary = "A board declares its states and card types. Read them from the board, never from memory: they differ from one instance to the next."
-words = ["board", "card"]
-read = { board = "b139f85d", card = "fd815df6" }
+words = ["board", "card", "state", "card type"]
+read = { board = "b139f85d", card = "fd815df6", state = "04e02ca2", "card type" = "82f93e0c" }
 see = ["card"]
 
 [[topic.gesture]]
