@@ -94,7 +94,9 @@ class ArtifactType:
     cwd: str = ""  # server, or its recipe: a folder of the repository, relative to its root; empty: the root
     repository: str = ""  # server, or its recipe: the id of one of the repositories its declarant gives; empty: the default one
     recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none
-    publish: str = ""  # link: the id of the recipe (ADR 0099, card 545) that publishes the Director's review on the pull request; empty: none
+    publish: str = (
+        ""  # link: the id of the recipe (ADR 0099, card 545) that publishes the Director's review on the pull request; empty: none
+    )
     publish_run: tuple[str, ...] = ()  # link, from that recipe: the command, already split; `{review}` is the file of the review
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
     contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none

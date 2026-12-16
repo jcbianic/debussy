@@ -780,7 +780,10 @@ MERGE_VARIABLES = (
     "repository",
     "card",
 )  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099, card 471)
-PUBLISH_VARIABLES = (*MERGE_VARIABLES, "review")  # those of the recipe a link cites to publish a review: plus the file of the review (card 545)
+PUBLISH_VARIABLES = (
+    *MERGE_VARIABLES,
+    "review",
+)  # those of the recipe a link cites to publish a review: plus the file of the review (card 545)
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 

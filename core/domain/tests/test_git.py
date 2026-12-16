@@ -26,6 +26,7 @@ from debussy.git import (
     is_repository,
     pulled,
     refresh,
+    review_payload,
     revision,
     root,
     tags,
@@ -103,7 +104,7 @@ def test_gh_is_asked_for_the_state_of_a_pull_request_and_what_it_says_is_read(tm
         "view",
         url,
         "--json",
-        "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository",
+        "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid",
     ]
     assert Gh(fake_gh(tmp_path, '{"state": "CLOSED"}')).pull(url + "/files") == Pull("closed", "")
     assert Gh(fake_gh(tmp_path, '{"state": "OPEN", "title": "t"}')).pull(url) == Pull("open", "t")
@@ -738,7 +739,7 @@ def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_pa
     assert gh.pull(PR_URL) == Pull("open", "T", "fix/4575-y", "feature/4569-x")
     assert (tmp_path / "args").read_text().splitlines()[
         -1
-    ] == "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"
+    ] == "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid"
     (tmp_path / "args").unlink()
     assert (
         (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()
@@ -884,7 +885,7 @@ def test_gh_lists_open_pull_requests_by_all_their_labels_and_their_assignee(tmp_
     assert (tmp_path / "args").read_text().splitlines() == [
         *("pr", "list", "--repo", "acme/app", "--state", "open", "--label", "remise:backend", "--label", "equipe"),
         *("--assignee", "octocat", "--limit", "100"),
-        *("--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"),
+        *("--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid"),
     ]
     gh.pulls("acme/app", ("remise:backend",), "octocat")  # another question: another key, asked anew
     assert "equipe" not in (tmp_path / "args").read_text()
@@ -955,3 +956,27 @@ def test_pulls_without_labels_asks_no_label_and_at_most_100(tmp_path):
     assert not gh.pulls("acme/app", (), "")
     args = (tmp_path / "args").read_text().splitlines()
     assert "--label" not in args and args[args.index("--limit") + 1] == "100"
+
+
+def test_a_pull_request_says_the_commit_its_head_is_at(tmp_path):
+    url = "https://github.com/acme/app/pull/12"
+    p = Gh(fake_gh(tmp_path, '{"state": "OPEN", "headRefOid": "abc1234def"}')).pull(url)
+    assert p is not None and p.sha == "abc1234def"
+    plain = Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(url)
+    assert plain is not None and plain.sha == ""
+
+
+@pytest.mark.proves("545:C4")
+def test_a_review_payload_puts_each_comment_on_its_side_and_range_and_drops_the_prefix():
+    placed = [
+        ("src/a.py", 10, 14, "new", "une plage"),
+        ("src/a.py", 3, 3, "old", "une ligne supprimée"),
+        ("api/src/b.py", 7, 7, "new", "un autre dépôt"),
+    ]
+    got = review_payload("abc123", "le corps", placed, prefix="api")
+    assert (got["commit_id"], got["event"], got["body"]) == ("abc123", "COMMENT", "le corps")
+    assert got["comments"] == [
+        {"path": "src/a.py", "body": "une plage", "line": 14, "side": "RIGHT", "start_line": 10, "start_side": "RIGHT"},
+        {"path": "src/a.py", "body": "une ligne supprimée", "line": 3, "side": "LEFT"},
+        {"path": "src/b.py", "body": "un autre dépôt", "line": 7, "side": "RIGHT"},
+    ]

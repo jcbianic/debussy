@@ -50,6 +50,7 @@ class Pull:
     author: str = ""
     draft: bool = False
     cross: bool = False  # from a fork: its head is in another repository
+    sha: str = ""  # the full id of its head's commit, empty when GitHub said none (card 545: a review is published on it)
 
 
 def is_pull(url: str) -> bool:

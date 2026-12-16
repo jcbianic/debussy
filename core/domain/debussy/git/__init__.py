@@ -26,6 +26,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     position(folder)                          where a folder stands against the branch it follows (`Position`): commit, branch, upstream, behind,
                                               ahead, the first five commits to pull, tracked files modified, last fetch, the command that pulls;
                                               one local read, no network, no lock, nothing moved; `answered=False` when there is no repository (card 343)
+    review_payload(sha, body, placed, prefix)  the body of a review GitHub takes, `COMMENT`, its comments on their lines (card 545)
     READS                                     the Bash patterns a read-only agent may run (declared, not proven), which build.py hands to Agent
     tagged(repo)                              each commit a tag brings and the first tag that holds it, read by ranges (a card's release)
     revision(repo, ref); fetch(repo, commit)  the full id of a commit or of a folder at a commit, and an older commit had in a shallow copy
@@ -53,7 +54,7 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
     drafted(root, folder, branch), record(folder, paths, message), pending(folder, branch), busy(folder), dirty(folder), removed(folder), publish(root, folder, branch, title, body, gh)
                                               the instance's draft (ADR 0063 D3 amended, card 331): see draft.py; what `publish` asks of GitHub is github.py's (`open_pull`, `merge_pull`)
 
-Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), github.py (`gh`), _process.py (the one launcher of
+Behind it: model.py (what GitHub says, pure), patch.py (a diff's text read, pure), review.py (a review's body, pure), github.py (`gh`), _process.py (the one launcher of
 `git`), branch.py (a branch's changes), repository.py (a remote's tags, a commit, a checkout, a tree's root), tree.py (a tree's measure, and a clone's shape), topology.py (that shape's text read, pure), draft.py (the instance's draft: a worktree where the definition's writes wait, and their publication), align.py (the instance's root: what it stands on, and its fast-forward). Nothing else of the core runs `git` or `gh`, nor names a git command to
 anyone: `test_the_core_runs_git_only_in_its_module` and `test_the_core_tells_no_agent_a_git_command` hold it, with no exceptions.
 
@@ -84,6 +85,7 @@ from debussy.git.repository import (
     tags,
     update,
 )
+from debussy.git.review import review_payload
 from debussy.git.topology import Branched, Topology, WorktreeState
 from debussy.git.tree import Drift, Position, Tree, clone_tree, drift, is_repository, position, tree, unpushed
 
@@ -132,6 +134,7 @@ __all__ = [
     "record",
     "refresh",
     "removed",
+    "review_payload",
     "revision",
     "root",
     "standing",
