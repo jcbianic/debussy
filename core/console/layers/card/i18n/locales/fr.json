@@ -579,7 +579,7 @@
       "rank": "{at}/{of}",
       "rankHint": "Rang du fichier dans l'ordre affiché : j suivant, k précédent",
       "commentLine": "Commenter la ligne {line}",
-      "comment": "Commenter cette ligne",
+      "comment": "Commenter · glisser : plusieurs lignes",
       "placeholder": "Commentaire sur cette ligne…",
       "old": "Envoyé sur une ancienne version · {lines} : {anchor}",
       "lost": "En attente · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
