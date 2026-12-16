@@ -203,7 +203,7 @@ from debussy.cycle import (
     Gap,
     GateView,
 )
-from debussy.git import Issue, Pull, Ref, is_pull, pulled
+from debussy.git import FilePatch, Issue, Pull, Ref, is_pull, pulled
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.clock import instant, now
@@ -445,6 +445,8 @@ class Cards:
             at_work=self._at_work,
             tell=self._pass.tell_handler,
             clock=self._clock,
+            read=self._review_read,
+            named=self._named,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -1081,6 +1083,16 @@ class Cards:
             raise not_found("PULL", f"carte {c.id} : cette PR n'a pas pu être lue, les commentaires ne sont pas posés sur une autre")
         found = self._worksite.changes(str(c.id), [(w.prefix, w.name, Path(w.clone), w.head, w.base) for w in wants])
         return wants, found
+
+    def _review_read(self, c: CardEntry, artifact: int) -> tuple[tuple[FilePatch, ...], str, str, tuple[str, ...]]:
+        """What a review is published against (card 545): the diff of the repository of the pull request `artifact`, as the worksite reads it
+        now with the lock released, its head's commit, the prefix its files take and the prefixes of the board's other repositories."""
+        with self._lock:
+            journal, held = self._reading.journal(c.id)
+        wants, changes = self._branch(c, journal, held, pull=artifact, alone=True)
+        i = next(i for i, w in enumerate(wants) if w.artifact == artifact)
+        others = tuple(r.id for r in self._boards.repositories(c.board) if not r.default and r.id != wants[i].repository)
+        return tuple(changes.reads[i].files), changes.reads[i].commit, wants[i].prefix, others
 
     @staticmethod
     def _nothing(wants: list[bs.Want], changes: Changes) -> str:

@@ -41,6 +41,7 @@ another brick, an extension):
     cards.set("12", Change.aside(reason="le temps de réfléchir"))   # put aside by the Director alone, soft (`on=False`: back by its number, ADR 0059)
     cards.split("12", Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]), caller)   # 2 to 20 sub-cards born together on its board, once, while it is at its birth state (ADR 0069)
     cards.servers.switch("12", "app", True); cards.servers.read("12", "app")    # a card's server launched (False: stopped), the Director's; read (ADR 0097)
+    cards.merges.publish("12", 40, caller)         the Director's unpublished comments on lines of the diff published on the pull request of the deposit 40, one review (card 545)
     cards.merges.merge("12", 40, caller)           # the pull request of the deposit 40 merged with the recipe its type cites, the Director's (card 471)
     cards.servers.live(); cards.servers.halt()     # the servers that live in the instance, each with its card; all of them told to end (the gateway going down)
     cards.deposits.deposit("12", "demo", [Path("demo.gif")], caller)    # an artifact of a type its board declares, kept in the media: its files, or a link's `url`, a server's `commit`
@@ -206,6 +207,7 @@ from debussy.card.views import (
     NewRequest,
     Progress,
     Pruned,
+    PublishRun,
     Pulled,
     QualityTrend,
     RecapView,
@@ -370,6 +372,7 @@ __all__ = [
     "NewRequest",
     "Progress",
     "Pruned",
+    "PublishRun",
     "Pulled",
     "QualityTrend",
     "RecapView",
