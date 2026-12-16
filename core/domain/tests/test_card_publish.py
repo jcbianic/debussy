@@ -12,6 +12,7 @@ from debussy.card import model as d
 from debussy.journal import Entry
 from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError
+from debussy.session import Attachment
 
 HANDLER = Caller("session", "id-0001")
 
@@ -124,7 +125,7 @@ def lost_beginning(w, c, a):
                 DIRECTOR,
                 "publish",
                 "début",
-                data={"phase": "begin", "artifact": str(a), "comments": str(comment.id)},
+                data={"phase": "begin", "artifact": str(a), "comments": str(comment.id), "lines": "1", "body": "0"},
             )
         )
 
@@ -145,9 +146,41 @@ def test_settle_published_counts_the_comments_of_the_beginning_as_published(forg
     w, c, a = forged
     w.review(rc("a.py", 2, "Un"))
     lost_beginning(w, c, a)
-    assert w.cards.merges.publish(c, a, DIRECTOR, settle="published").outcome == "published"
+    run = w.cards.merges.publish(c, a, DIRECTOR, settle="published")
+    assert (run.outcome, run.lines, run.body) == ("published", 1, 0)
     assert refused_with(lambda: w.cards.merges.publish(c, a, DIRECTOR)) == ("REFUSED", "NOTHING")
     assert refused_with(lambda: w.cards.merges.publish(c, a, DIRECTOR, settle="done")) == ("INVALID", "SETTLE")
+
+
+def test_a_beginning_lost_is_settled_even_when_the_type_no_longer_cites_a_recipe(forged):
+    w, c, _ = forged
+    plain = merge_deposit(w, c, "plain", "https://github.com/acme/app/pull/19")
+    with w.cards._store.transaction():
+        w.cards._journals.write(
+            Entry(
+                d.owner(int(c)),
+                "2026-11-08T10:00:00Z",
+                DIRECTOR,
+                "publish",
+                "début",
+                data={"phase": "begin", "artifact": str(plain), "comments": ""},
+            )
+        )
+    assert refused_with(lambda: w.cards.merges.publish(c, plain, DIRECTOR)) == ("REFUSED", "RECIPE")
+    assert w.cards.merges.publish(c, plain, DIRECTOR, settle="unpublished").outcome == "unpublished"
+
+
+@pytest.mark.proves("545:C6")
+def test_a_comment_with_a_file_says_so_on_its_line_and_in_the_body(forged):
+    w, c, a = forged
+    png = [Attachment(name="a.png", data=b"\x89PNG")]
+    w.review(
+        ReviewComment(path="a.py", line=2, text="Sur la ligne", files=png), ReviewComment(path="b.py", line=0, text="Au corps", files=png)
+    )
+    w.cards.merges.publish(c, a, DIRECTOR)
+    got = w.out()
+    assert got["comments"][0]["body"] == "Sur la ligne\n\n(pièce jointe restée dans Debussy)"
+    assert "- b.py : Au corps (pièce jointe restée dans Debussy)" in got["body"]
 
 
 @pytest.mark.proves("545:C8")
