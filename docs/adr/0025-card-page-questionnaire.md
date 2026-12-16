@@ -152,7 +152,7 @@ champ nouveau ni vue qui change de forme.
 - **Le rôle `answer`** n'est plus `interactive != "never"` : c'est `ArtifactType.answered`, une forme à laquelle le Directeur répond dans
   la console (`questionnaire`, `dag`, `prototype`) **ou** un type dont le dépôt peut suspendre le verdict. L'union est un sur-ensemble
   strict de l'ancien rôle : seul le prototype entre (il est `interactive = "never"`, et passer à `optional` changerait le verdict).
-  `interactive` garde son sens : un dépôt suspend le verdict. `answer` l'emporte sur `entry` et `demand`, et suppose une décision placée
+  `interactive` garde son sens : un dépôt suspend le verdict, et la suspension ne se contourne plus (carte 544) : le verdict est refusé, il n'est pas proposé en avance. `answer` l'emporte sur `entry` et `demand`, et suppose une décision placée
   (sur un type sans décision qui ouvre un état, la pièce reste `free`).
 - **La pièce épargnée.** Une pièce `answer` d'une décision `x` sort de la forme (`course.spare`, appliquée par `CycleRules.course`, pure,
   sur la copie que reçoit la carte : la forme en cache n'en dépend pas) quand : (1) elle n'a aucun dépôt ; (2) `model.green(x, facts)`
