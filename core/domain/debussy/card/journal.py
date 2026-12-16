@@ -846,7 +846,8 @@ def for_review(
         x = e.data
         path = x["path"].removeprefix(f"{prefix}/") if prefix else x["path"]
         text = x["comment"]
-        first, last = int(x.get("line", 0)), int(x.get("end_line") or x.get("line", 0))
+        first = int(x.get("line") or 0)
+        last = int(x.get("end_line") or first)
         if first and not outdated(files, path, x["side"], first, last, x["anchor"]):
             placed.append((x["path"], first, last, "new" if x["side"] == "new" else "old", text))
             continue

@@ -17,7 +17,7 @@ import json
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from debussy.artifact import FORMS, Artifact
 from debussy.card import branches as bs
@@ -151,7 +151,7 @@ class Merges:
             begin = {"phase": d.PUBLISH_BEGIN, "artifact": str(artifact), "number": str(number), "comments": ids}
             self._line_of(c, caller, "publish", d.publish_begun(number, len(todo)), begin)
         run: Ran | None = None
-        outcome = "failed"
+        outcome: Literal["published", "failed", "timeout"] = "failed"
         try:
             path = Path(self._worksite.bench(str(c.id))) / f"review-{artifact}.json"
             path.write_text(json.dumps(review_payload(found.sha, body, placed, prefix), ensure_ascii=False), encoding="utf-8")
@@ -167,7 +167,7 @@ class Merges:
         return PublishRun(
             card=c.id, artifact=artifact, number=number, url=url, outcome=outcome, code=run.code, lines=len(placed), body=len(todo) - len(placed),
             tail=run.tail, seconds=run.seconds,
-        )  # type: ignore[arg-type]  # fmt: skip
+        )  # fmt: skip
 
     def _pull_of(self, key_: str, pull: int) -> tuple[CardEntry, Mapping[int, Artifact], int, str, int, str]:
         """The card and the pull request `pull` names (`PR` when it is none of a repository of the board): its deposit, address, number and repository."""
