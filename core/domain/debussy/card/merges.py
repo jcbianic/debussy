@@ -119,10 +119,10 @@ class Merges:
                 begun = d.publish_open(self._entries(c.id), artifact)
                 if begun is None:
                     raise refused("SETTLE", f"la PR #{number} n'a aucune publication en cours")
-                lines, body = int(begun.data.get("lines", 0)), int(begun.data.get("body", 0))
-                text = d.publish_ended(number, settle, lines, body, None, key(caller))
-                self._line_of(c, caller, "publish", text, self._ended(begun.data, settle, lines, body, None, ""))
-            return PublishRun(card=c.id, artifact=artifact, number=number, url=url, outcome=settle, lines=lines, body=body)  # type: ignore[arg-type]
+                on_lines, in_body = int(begun.data.get("lines", 0)), int(begun.data.get("body", 0))
+                text = d.publish_ended(number, settle, on_lines, in_body, None, key(caller))
+                self._line_of(c, caller, "publish", text, self._ended(begun.data, settle, on_lines, in_body, None, ""))
+            return PublishRun(card=c.id, artifact=artifact, number=number, url=url, outcome=settle, lines=on_lines, body=in_body)  # type: ignore[arg-type]
         with self._lock:
             a = self._type(c, held[artifact].deposit.type, publish=True)
         with self._lock:
