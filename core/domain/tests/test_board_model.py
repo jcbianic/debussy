@@ -724,6 +724,55 @@ def test_a_decision_is_refused_with_the_reason(facts, decision, option, note, ki
     assert (e.value.kind, e.value.code) == (kind, code) and why in e.value.why
 
 
+FEEDBACK = """
+[board]
+name = "Retours"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "a"
+label = "A"
+
+[[types.artifacts]]
+id = "b"
+label = "B"
+
+[[types.decisions]]
+id = "d"
+label = "Verdict"
+on = ["a", "b"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "done"
+when = { decision = "d" }
+"""
+
+
+def _held(facts):
+    return [(r.kind, r.type, r.count, r.what) for _, why in grammar.parse(FEEDBACK).cards.held(facts) for r in why]
+
+
+@pytest.mark.proves("544:C2")
+def test_a_feedback_on_a_piece_makes_it_owed_again_and_a_new_deposit_of_it_alone_opens_the_gate():
+    cards = grammar.parse(FEEDBACK).cards
+    sent = Facts("todo", {"a": 2, "b": 3}, feedback={"a": (4, 5)})
+    assert [x.id for x in cards.awaited(sent)] == []
+    assert _held(sent) == [("stale", "a", 2, "redéposer « A » (antérieur aux retours du Directeur)")]  # B is not owed
+    assert [(o.label, o.after) for o in cards._owed(sent)] == [("A", 5)]
+    with pytest.raises(DomainError) as e:
+        cards.allow(sent, "d", "go", "")
+    assert e.value.code == "NOT_RECEIVABLE" and "retours du Directeur" in e.value.why
+    again = Facts("todo", {"a": 6, "b": 3})  # A deposited again: no feedback on the new one
+    assert [x.id for x in cards.awaited(again)] == ["d"] and cards.held(again) == ()  # the gate opens, B untouched
+
+
 def test_a_decision_the_board_declares_is_allowed():
     d = grammar.parse(GATED)
     x, o = d.cards.allow(framed(), "framing", "revise", "trop large")

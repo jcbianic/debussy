@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from conftest import card_branch, seen_of, statted, touching
 from debussy.agent import AssignmentTell, Birth, NewAgent, Relief
 from debussy.board import SetPause
-from debussy.card import Change, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
+from debussy.card import Change, Comment, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -155,6 +155,33 @@ def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_d
     assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])  # awaited since the last deposit
     act.cards.write(c, _go(act, c))
     assert act.cards.get(c).activity.word == "running"
+
+
+@pytest.mark.proves("544:C6")
+def test_after_a_feedback_the_board_and_the_card_say_the_same_and_say_it_again_once_deposited(act, tmp_path):
+    c = new(act)
+    first = deposit(act, c, tmp_path)
+    say = lambda: (  # noqa: E731
+        (card := act.cards.get(c)).activity.word,
+        [x.id for x in card.awaited],
+        [x.id for x in card.held],
+        placed(act, c).activity.word,
+    )
+    assert say() == ("awaits", ["framing"], [], "awaits")
+    act.cards.write(c, Comment(artifact=first.id, text="À revoir."), DIRECTOR)
+    word, awaited, held, on_board = say()
+    assert (awaited, held) == ([], ["framing"]) and word == on_board != "awaits"  # the Gate is shut, the same on both pages
+    deposit(act, c, tmp_path)
+    assert say() == ("awaits", ["framing"], [], "awaits")  # deposited again: it opens, nobody did anything else
+
+
+@pytest.mark.proves("544:C3")
+def test_a_comment_on_the_diff_asks_nothing_of_the_gate(reviewed, tmp_path):
+    w, c = reviewed
+    deposit(w, c, tmp_path)
+    assert [x.id for x in w.cards.get(c).awaited] == ["framing"]
+    w.cards.write(c, rc(), DIRECTOR)  # a line of the diff: a path, no artifact
+    assert [x.id for x in w.cards.get(c).awaited] == ["framing"] and w.cards.get(c).held == []
 
 
 def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait(act, tmp_path):

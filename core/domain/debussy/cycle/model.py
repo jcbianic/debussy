@@ -169,6 +169,9 @@ class Facts:
     interactive_at: int = (
         0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
     )
+    feedback: dict[str, tuple[int, ...]] = field(
+        default_factory=dict
+    )  # for each type, the places of the Director's comments on its last deposit that ask something (a bare `conform` asks nothing): the deposit is deposited again
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[Child, ...] = ()  # its sub-cards not archived, in order
     tested: int = 0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with `moved`

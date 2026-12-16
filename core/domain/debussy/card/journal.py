@@ -153,7 +153,7 @@ OFF_BOARD = (
     "Hors du board",
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
-WEIGHED: tuple[EntryKind, ...] = ("artifact", "decision", "demand", "reply", "state")
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "comment", "decision", "demand", "reply", "state")
 PROTOTYPE_ANSWER = "prototype-answer"  # a kind its type declares, which `_interactive` reads like a reply: a board's page must weigh it too
 
 
@@ -880,6 +880,10 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     deposits, decisions, demands, tested, moved, wishes = fold(found)
     placed = tuple(Line(e.id, e.kind, answered(e)) for e in found if e.id is not None)
     at, open_ = _interactive(found, held, deposits)
+    feedback: dict[str, tuple[int, ...]] = {}
+    for e in found:
+        if (t := _feedback(e, deposits)) and e.id is not None:
+            feedback[t] = (*feedback.get(t, ()), e.id)
     return Facts(
         state=state,
         type=type,
@@ -889,6 +893,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
         wishes=wishes,
         lines=placed,
         interactive_at=at,
+        feedback=feedback,
         unresolved=open_,
         children=children,
         tested=tested,
@@ -896,11 +901,21 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
     )
 
 
+def _feedback(e: Entry, deposits: Mapping[str, int]) -> str:
+    """The type whose last deposit the line `e` asks something of, else empty: a comment of the Director on that deposit (a comment on a diff
+    names a path, no artifact, and asks nothing here), but a bare `conform`, which only says it is right."""
+    if e.kind != "comment" or not is_director(e.actor) or not e.data.get("artifact", "").isdigit():
+        return ""
+    if _mark(e.data) == "conform" and not e.data.get("comment", e.text).strip():
+        return ""
+    return next((t for t, n in deposits.items() if n == int(e.data["artifact"])), "")
+
+
 def awaits(
     lines: Sequence[Entry], held: Mapping[int, Artifact], type: str, judge: Callable[[Facts], Sequence[str]]
 ) -> list[tuple[str, ...]]:
     """After each line, what `judge` says of the card's facts as of that line, re-judged only at a `state`, `artifact`, `decision` or `measured`
-    line, the others keeping the last answer. The journal is replayed once, the facts kept up to date line by line: the same answers
+    line, or a comment that asks something of a last deposit (`_feedback`), the others keeping the last answer. The journal is replayed once, the facts kept up to date line by line: the same answers
     as `facts` on each prefix, without its cost growing with the square of the journal."""
     found: list[tuple[str, ...]] = []
     now: tuple[str, ...] = ()
@@ -909,6 +924,7 @@ def awaits(
     placed: list[Line] = []
     seen: list[Entry] = []
     at = 0  # the place of the last interactive deposit or answer so far
+    feedback: dict[str, tuple[int, ...]] = {}
     for e in lines:
         seen.append(e)
         state = e.text if e.kind == "state" else state
@@ -918,12 +934,17 @@ def awaits(
                 tested = t or tested
                 moved = mv or moved
                 deposits.update(d)
+                for kind in d:
+                    feedback.pop(kind, None)  # a new deposit answers the feedback on the one before
                 decisions.update(c)
                 demands.update(m)
             placed.append(Line(e.id, e.kind, answered(e)))
             if e.kind in ("reply", PROTOTYPE_ANSWER) or (e.kind == "artifact" and (a := held.get(e.id)) and a.deposit.interactive):
                 at = max(at, e.id)
-        if e.kind in ("state", "artifact", "decision", "measured"):
+        asked = ""
+        if e.id is not None and (asked := _feedback(e, deposits)):
+            feedback[asked] = (*feedback.get(asked, ()), e.id)
+        if asked or e.kind in ("state", "artifact", "decision", "measured"):
             open_: tuple[str, ...] = ()
             if any((a := held.get(n)) is not None and a.deposit.interactive for n in deposits.values()):
                 open_ = _interactive(seen, held, deposits)[1]
@@ -937,6 +958,7 @@ def awaits(
                         demands=dict(demands),
                         lines=tuple(placed),
                         interactive_at=at,
+                        feedback=dict(feedback),
                         unresolved=open_,
                         tested=tested,
                         moved=moved,

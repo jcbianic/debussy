@@ -62,12 +62,15 @@ class Owed(NamedTuple):
     awaits: str = ""  # what waits for it: the label of the decision, else of the state whose entry asks it
     after: int = 0  # the place of the line it must be deposited after (0: absent)
     type: str = ""  # the type of artifact it is
+    feedback: int = 0  # the Director's comments on its last deposit (0: it predates the answers, or is absent)
 
     @property
     def words(self) -> str:
         """What the handler is told to do about it: deposit it, or deposit it again."""
         if self.verdict:
             return f"redéposer « {self.label} » (antérieur au verdict « {self.verdict} »)"
+        if self.feedback:
+            return f"redéposer « {self.label} » (antérieur aux retours du Directeur)"
         return f"redéposer « {self.label} » (antérieur aux réponses)" if self.stale else f"déposer « {self.label} »"
 
 
@@ -525,11 +528,12 @@ class Cycle:
                 p in f.deposits,
                 "",
                 x.label,
-                f.interactive_at if p in f.deposits else 0,
+                max(f.feedback.get(p, ()), default=f.interactive_at if p in f.deposits else 0),
                 p,
+                len(f.feedback.get(p, ())),
             )
             for p in pieces(t, x, f)
-            if p not in f.deposits or (f.deposits[p] < f.interactive_at and not _asks_answers(t, p))
+            if p not in f.deposits or f.feedback.get(p) or (f.deposits[p] < f.interactive_at and not _asks_answers(t, p))
         ]
         for s in self.states:
             if s.id == f.state or not self.on_path(t, s.id) or self._whence(t, f.state, s):
@@ -551,7 +555,9 @@ class Cycle:
 
     def _reasons(self, t: CardType, x: Decision, f: Facts) -> tuple[Reason, ...]:
         """Why the decision `x`, asked, is not receivable: its pieces, then what suspends it. Empty: it is."""
-        pieces_ = tuple(Reason("stale" if o.stale else "missing", "handler", o.words, o.type, o.label, 0) for o in self._due(t, x, f))
+        pieces_ = tuple(
+            Reason("stale" if o.stale else "missing", "handler", o.words, o.type, o.label, o.feedback) for o in self._due(t, x, f)
+        )
         return (*pieces_, *self._suspended(t, f))
 
     def held(self, f: Facts) -> tuple[tuple[Decision, tuple[Reason, ...]], ...]:
