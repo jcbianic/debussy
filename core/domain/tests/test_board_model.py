@@ -2360,3 +2360,28 @@ def test_a_walkthrough_is_refused_outside_a_file_twice_in_a_type_beside_a_plan_a
     assert "walkthrough" in refused(minimal(body.replace("true", "3")))
     for other in ("plan = true\n", "findings = true\n", 'contract = "Critères"\n'):
         assert "visite" in refused(minimal(body + other))
+
+
+QUESTIONS = FEEDBACK.replace(
+    '[[states]]\nid = "todo"',
+    '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "session"\n\n[[types.journal]]\nid = "answer"\nlabel = "Réponse"\nby = "director"\nanswers = "question"\n\n'
+    '[[types.journal]]\nid = "ask"\nlabel = "Demande"\nby = "session"\n\n[[types.journal]]\nid = "feedback"\nlabel = "Retour"\nby = "session"\nanswers = "ask"\n\n[[states]]\nid = "todo"',
+    1,
+)
+
+
+@pytest.mark.proves("544:C4")
+def test_a_line_that_waits_for_its_answer_shuts_the_gate_in_the_hand_of_whoever_answers_it():
+    cards = grammar.parse(QUESTIONS).cards
+    pieces = {"a": 2, "b": 3}
+    waiting = Facts("todo", pieces, lines=(c.Line(4, "question"),))
+    assert [x.id for x in cards.awaited(waiting)] == []
+    [(_, [r])] = [(x, why) for x, why in cards.held(waiting)]
+    assert (r.kind, r.who, r.line) == ("question", "director", 4)
+    with pytest.raises(DomainError) as e:
+        cards.allow(waiting, "d", "go", "")
+    assert e.value.code == "NOT_RECEIVABLE" and "question en attente" in e.value.why
+    answered = Facts("todo", pieces, lines=(c.Line(4, "question"), c.Line(5, "answer", 4)))
+    assert [x.id for x in cards.awaited(answered)] == ["d"]  # the answer reopens it
+    [(_, [r])] = cards.held(Facts("todo", pieces, lines=(c.Line(4, "ask"),)))
+    assert (r.kind, r.who) == ("question", "handler")  # a kind that a session answers: the handler's hand

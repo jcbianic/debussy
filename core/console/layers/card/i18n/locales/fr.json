@@ -1186,7 +1186,6 @@
       "label": "Ce qu'elle attend",
       "state": "non recevable · {count} raison | non recevable · {count} raisons",
       "hand": "main :",
-      "answer": "Répondre",
       "hands": { "handler": "handler", "director": "toi" },
       "kind": {
         "missing": "pièce manquante | pièces manquantes",

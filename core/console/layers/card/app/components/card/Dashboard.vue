@@ -210,7 +210,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
         v-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
-      <CardHeld v-if="detail.held.length && !detail.awaited.length" :held="detail.held" @open="(t) => emit('tab', t)" />
+      <CardHeld v-if="detail.held.length && !detail.awaited.length" :held="detail.held" />
     </div>
   </div>
 </template>

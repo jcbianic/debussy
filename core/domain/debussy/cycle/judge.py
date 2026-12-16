@@ -14,6 +14,7 @@ from debussy.cycle.model import (
     DIRECTOR_ONLY,
     OFF,
     OTHERS,
+    SESSION_ONLY,
     CardType,
     Child,
     ChildrenDecided,
@@ -547,10 +548,17 @@ class Cycle:
         return found
 
     def _suspended(self, t: CardType, f: Facts) -> tuple[Reason, ...]:
-        """What suspends every verdict of the card, whatever its pieces: an interactive deposit still waits for its answers."""
-        return tuple(
-            Reason("question", "director", f"réponses à « {a.label} »" if (a := t.artifact(u)) is not None else f"réponses à {u}", u)
-            for u in f.unresolved
+        """What suspends every verdict of the card, whatever its pieces: an interactive deposit still waits for its answers, or a line of
+        its journal waits for its answer (`waiting`: the session's when only a session may give it, else the Director's)."""
+        return (
+            *(
+                Reason("question", "director", f"réponses à « {a.label} »" if (a := t.artifact(u)) is not None else f"réponses à {u}", u)
+                for u in f.unresolved
+            ),
+            *(
+                Reason("question", "handler" if w.by == SESSION_ONLY else "director", "question en attente", "", w.kind.label, 0, w.line.id)
+                for w in self.waiting(f)
+            ),
         )
 
     def _reasons(self, t: CardType, x: Decision, f: Facts) -> tuple[Reason, ...]:

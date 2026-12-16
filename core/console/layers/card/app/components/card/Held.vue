@@ -5,14 +5,12 @@
 import { cardHeldModel, type CardHeldKind } from "../../utils/cardHeld.ts";
 import type { CardHeldDecision, CardHeldReason } from "../../utils/cards";
 
+// No second « Répondre » here: `CardWaiting`, just above in the same foot, already leads to the question that waits.
 const props = defineProps<{ held: CardHeldDecision[] }>();
-const emit = defineEmits<{ open: [type: string] }>();
 const { t } = useI18n();
 const unfolded = ref(false);
 const model = computed(() => cardHeldModel(props.held));
 const ICON: Record<CardHeldKind, string> = { missing: "i-lucide-file-x", stale: "i-lucide-message-square", question: "i-lucide-circle-help", talk: "i-lucide-message-circle" };
-/** The first question the Director owes: where « Répondre » leads. */
-const answer = computed(() => model.value?.reasons.find((r) => r.kind === "question" && r.who === "director"));
 /** The words of a reason's row and of whose turn it is: one static key each (the catalogues are checked against what is asked). */
 const row = (r: CardHeldReason) => {
   const named = { label: r.label, n: r.count };
@@ -41,7 +39,6 @@ const kind = (k: CardHeldKind, n: number) => ({ missing: t("card.held.kind.missi
       <span class="card-held__hand" data-test="card-held-hand">
         <UIcon name="i-lucide-hand" aria-hidden="true" />{{ t("card.held.hand") }}
         <b v-for="h in model.hands" :key="h" :data-who="h">{{ h === "director" ? t("card.held.hands.director") : t("card.held.hands.handler") }}</b>
-        <UButton v-if="answer" size="sm" color="primary" icon="i-lucide-arrow-right" :label="t('card.held.answer')" data-test="card-held-answer" @click="emit('open', answer.type)" />
       </span>
     </div>
     <ul class="card-held__list">

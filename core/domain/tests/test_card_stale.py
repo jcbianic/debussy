@@ -218,7 +218,7 @@ def said_free(w, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "said", [pytest.param(said_free, marks=pytest.mark.proves("340:C7")), said_progress, said_question, said_phase, said_message]
+    "said", [pytest.param(said_free, marks=pytest.mark.proves("340:C7")), said_progress, said_phase, said_message]  # a question that waits shuts the gate (544): not a line that changes none
 )
 def test_a_line_that_does_not_change_the_gate_lets_the_decision_through(stale, tmp_path, said):
     seen = seen_of(stale.cards, 1)

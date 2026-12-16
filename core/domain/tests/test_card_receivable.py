@@ -4,7 +4,7 @@
 import pytest
 
 from conftest import seen_of
-from debussy.card import Ask, Change, Decide, NewCard
+from debussy.card import Ask, Change, Decide, NewCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -92,3 +92,26 @@ def test_the_course_draws_a_decision_not_receivable_apart_from_one_awaited(card,
     put(card, tmp_path, "framing")
     put(card, tmp_path, "demo")
     assert status() == ["awaited"]
+
+
+@pytest.mark.proves("544:C4")
+def test_a_question_that_waits_refuses_the_verdict_and_its_answer_reopens_it(world, tmp_path):
+    world.define(
+        "rec",
+        BOARD.replace(
+            '[[states]]\nid = "framing"',
+            '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "session"\n\n[[types.journal]]\nid = "answer"\nlabel = "Réponse"\nby = "director"\nanswers = "question"\n\n[[states]]\nid = "framing"',
+            1,
+        ),
+    )
+    world.cards.create(NewCard(title="Le tri", board="rec", ask=Ask(required=["demo"])))
+    put(world, tmp_path, "framing")
+    put(world, tmp_path, "demo")
+    asked = world.cards.write("1", Write(kind="question", text="Une page ?"), HANDLER)
+    assert [x.id for x in world.cards.get("1").awaited] == [] and [r.kind for r in world.cards.get("1").held[0].reasons] == ["question"]
+    with pytest.raises(DomainError) as e:
+        decide(world)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_RECEIVABLE") and "question en attente" in e.value.why
+    world.cards.write("1", Write(kind="answer", text="Une seule.", to=asked.entry.id), DIRECTOR)
+    assert [x.id for x in world.cards.get("1").awaited] == ["framing"]
+    decide(world)

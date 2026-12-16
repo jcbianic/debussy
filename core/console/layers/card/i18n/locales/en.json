@@ -1186,7 +1186,6 @@
       "label": "What it waits for",
       "state": "not receivable · {count} reason | not receivable · {count} reasons",
       "hand": "hand:",
-      "answer": "Answer",
       "hands": { "handler": "handler", "director": "you" },
       "kind": {
         "missing": "missing piece | missing pieces",

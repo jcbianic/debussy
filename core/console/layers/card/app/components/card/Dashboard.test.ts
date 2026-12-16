@@ -57,13 +57,13 @@ test("the verdict band is the page's to unfold (`decideOpen`) and its consequenc
 const HELD: CardHeldDecision = { ...AWAITED, reasons: [{ kind: "missing" as const, who: "handler" as const, what: "", type: "demo", label: "La démo", count: 0, line: 0 }, { kind: "question" as const, who: "director" as const, what: "", type: "questions", label: "Les questions", count: 0, line: 0 }] };
 
 test("544:C5 a decision asked and not receivable closes the foot: a lock, its pills and its hand, no option, nothing « sans attendre »", async () => {
-  const { find, emitted } = await mount(Dashboard, props({ detail: detail({ awaited: [], held: [HELD] }) }));
+  const { find } = await mount(Dashboard, props({ detail: detail({ awaited: [], held: [HELD] }) }));
   assert.ok(find("[data-test=card-held]"));
   assert.equal(find("[data-test=card-decisions]"), null);
   assert.equal(find("[data-test=card-ahead-open]"), null);
   assert.equal(find("[data-test=card-held] [data-test=card-option-validation-ok]"), null);
-  (find("[data-test=card-held-answer]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.tab?.at(-1), ["questions"]);   // the hand is the Director's: « Répondre » leads to what waits
+  assert.equal(find("[data-test=card-held-answer]"), null);   // no second « Répondre »: CardWaiting, above it, leads to what waits
+  assert.equal(find("[data-test=card-held]")!.hasAttribute("data-you"), true);
 });
 
 test("a file, a prototype and a captures tab have no head of their own; the panel is named by the open tab", async () => {
