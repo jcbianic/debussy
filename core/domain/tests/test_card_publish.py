@@ -254,7 +254,7 @@ def test_the_view_is_blocked_while_a_publication_is_open(forged):
 
 @pytest.mark.proves("545:C11")
 def test_the_view_is_blocked_without_a_recipe_and_absent_without_an_open_pull_request(forged):
-    w, c, a = forged
+    w, c, _ = forged
     w.review(rc("a.py", 2, "Un"))
     w.on_pulls[MERGE_URL] = merge_pull(head="card-1-sujet", sha=w.sha, state="closed")
     assert view(w, c) is None
