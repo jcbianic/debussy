@@ -205,3 +205,11 @@ test("523:C4 a stage's accessible name says its status, its time and its states 
   assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
   assert.equal(stageButton(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
 });
+
+test("544:C1 the tag of a piece the Gate waits on says why, in the words of the Director", async () => {
+  const held = (type: string, kind: string, count: number) => [{ id: "validation", label: "V", on: [], options: [], reasons: [{ kind, who: "handler", what: "", type, label: "", count, line: 0 }] }];
+  for (const [kind, count, say] of [["missing", 0, "manquante"], ["stale", 0, "déposée avant tes réponses"], ["stale", 3, "déposée avant tes retours"]] as const) {
+    const { find } = await mount(Course, PROPS({ held: held("framing", kind, count) }));
+    assert.equal(find("[data-test=card-line-framing] .card-line__tag")!.textContent!.trim(), say);
+  }
+});

@@ -792,6 +792,8 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-line__name { grid-area: name; overflow: hidden; color: var(--sk-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .card-line__tag { grid-area: tag; padding: 0 6px; border-radius: var(--sk-round); color: var(--sk-ink3); font-size: 11px; line-height: 18px; white-space: nowrap; }
 .card-line__tag[data-ask] { background: var(--sk-human-bg); color: var(--sk-human); font-weight: 600; }
+.card-line__tag[data-held="missing"] { color: var(--sk-bad); font-weight: 600; }
+.card-line__tag:is([data-held="answers"], [data-held="feedback"]) { color: var(--sk-warn); font-weight: 600; }
 .card-line__tag :is(svg, .iconify) { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
 .card-piece__tools { position: absolute; top: 50%; right: 6px; display: flex; gap: 2px; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity 0.12s ease-out; }
 .card-piece:hover .card-piece__tools, .card-piece:focus-within .card-piece__tools, .card-piece[data-busy] .card-piece__tools { opacity: 1; pointer-events: auto; }

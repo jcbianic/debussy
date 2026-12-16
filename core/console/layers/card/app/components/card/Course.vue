@@ -18,10 +18,10 @@ const pieces = computed(() => new Map(rows.value.flatMap((r) => (r.kind === "sta
 /** What a reader hears of a stage, its row being one button: « Plan, en cours, 7 h 05, implémentation visitée 2 fois ». */
 const name = (r: Extract<(typeof rows.value)[number], { kind: "stage" }>) => [r.label, r.ended ? cardOutcomeText(r.ended, tongue.value) : tongue.value.label(STATUS[r.status]), ...(r.seconds > 0 ? [lasting(r.seconds)] : []), ...r.again.map((a) => t("card.course.again", { label: a.label, n: a.visits }))].join(", ");
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
-const TAG = { expected: tk("card.course.tag.expected"), optional: tk("card.course.tag.optional"), deposited: tk("card.course.tag.deposited"), asked: tk("card.course.tag.asked"), required: tk("card.course.tag.required") };
+const TAG = { expected: tk("card.course.tag.expected"), optional: tk("card.course.tag.optional"), deposited: tk("card.course.tag.deposited"), asked: tk("card.course.tag.asked"), required: tk("card.course.tag.required"), missing: tk("card.course.tag.missing"), answers: tk("card.course.tag.answers"), feedback: tk("card.course.tag.feedback") };
 type Line = ReturnType<typeof cardRailPieces>["lines"][number];
 /** The tag of a line: what was asked of it, else what the course says of it (a piece that waits, or is decided, is deposited). */
-const tag = (l: Line) => tongue.value.label(TAG[l.asked === "required" ? "required" : l.asked ? "asked" : l.state === "expected" || l.state === "optional" ? l.state : "deposited"]);
+const tag = (l: Line) => tongue.value.label(TAG[l.held ? l.held : l.asked === "required" ? "required" : l.asked ? "asked" : l.state === "expected" || l.state === "optional" ? l.state : "deposited"]);
 const busy = (type: string) => !!props.asking?.busy && props.asking.type === type;
 const refused = (types: readonly string[]) => (!props.asking?.busy && props.asking?.failure && types.includes(props.asking.type) ? props.asking.failure : "");
 /** The stages' arrows: only from a stage (a line's arrows are its own, the tray's are its toolbar's). */
@@ -60,7 +60,7 @@ watch(() => props.asking?.busy, (now, was) => {
               <button type="button" class="card-line" :aria-current="tab === l.tab || undefined" :aria-label="`${l.label}, ${tag(l)}`" :data-test="`card-line-${l.tab}`" @click="emit('tab', l.tab)">
                 <i class="card-line__mark" :data-state="l.state" aria-hidden="true" />
                 <span class="card-line__name">{{ l.label }}<span v-if="cardDemandMark(detail.demands, l.tab, tongue)" class="card-tab__ask" role="img" :aria-label="cardDemandMark(detail.demands, l.tab, tongue)" :title="cardDemandMark(detail.demands, l.tab, tongue)" :data-missing="detail.demands.some((d) => d.type === l.tab && d.missing) || undefined"><UIcon name="i-lucide-hand-helping" /></span></span>
-                <span class="card-line__tag" :data-ask="l.asked || undefined"><UIcon v-if="l.asked === 'required'" name="i-lucide-lock" aria-hidden="true" />{{ tag(l) }}</span>
+                <span class="card-line__tag" :data-ask="l.asked || undefined" :data-held="l.held || undefined"><UIcon v-if="l.asked === 'required'" name="i-lucide-lock" aria-hidden="true" />{{ tag(l) }}</span>
               </button>
               <span v-if="l.ask || l.require" class="card-piece__tools">
                 <button v-if="l.ask" type="button" class="card-ibtn" :aria-label="t('card.course.ask', { label: l.label })" :data-tip="t('card.course.ask', { label: l.label })" :data-busy="busy(l.tab) || undefined" :aria-disabled="busy(l.tab) || undefined" :data-test="`card-ask-${l.tab}`" @click="!busy(l.tab) && emit('ask', l.tab)"><UIcon name="i-lucide-hand-helping" /></button>

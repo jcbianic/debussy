@@ -426,7 +426,7 @@
       "tray": "Ask for one more artifact: {stage}",
       "trayLead": "one more artifact",
       "dismiss": "Close",
-      "tag": { "expected": "expected", "optional": "optional", "deposited": "deposited", "asked": "asked for", "required": "required" },
+      "tag": { "expected": "expected", "optional": "optional", "deposited": "deposited", "asked": "asked for", "required": "required", "missing": "missing", "answers": "deposited before your answers", "feedback": "deposited before your feedback" },
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
