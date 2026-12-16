@@ -361,6 +361,7 @@ def test_a_name_that_is_topic_and_command_is_closest_once(cli):
 
 # ---- a topic's meaning follows the glossary: each topic holds the fingerprint of the definition it re-read, per word
 
+
 def fingerprint(entry) -> str:
     return hashlib.sha256(" | ".join([entry.definition, *entry.avoid]).encode()).hexdigest()[:8]
 
@@ -376,7 +377,7 @@ def stale_readings(glossary, raw) -> list[str]:
             if read.get(w) != now:
                 lines.append(
                     f"la définition de « {w} » a changé (ou n'a jamais été relue) : relis le sujet « {t['name']} », "
-                    f"puis mets read.{w} = \"{now}\" dans help.toml"
+                    f'puis mets read.{w} = "{now}" dans help.toml'
                 )
     return lines
 
