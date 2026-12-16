@@ -850,7 +850,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
     "gateway/tests/test_board_gateway.py": 551,
-    "gateway/tests/test_card_gateway.py": 1117,  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
+    "gateway/tests/test_card_gateway.py": 1118,  # card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 62,
     "gateway/tests/test_cli_gateway.py": 222,
     "gateway/tests/test_cli_launcher.py": 372,
