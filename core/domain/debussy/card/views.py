@@ -306,6 +306,24 @@ class MergeRun(View):
     forge: str = ""  # what the forge said of the pull request after the command (open, merged, closed; empty: it said nothing)
 
 
+class PublishRun(View):
+    """A review's publication on a pull request as it ended (card 545): its `artifact` (the deposit that names the pull request), `number` and
+    `url`, the `outcome` (`published`, `failed`, `timeout`; `unpublished` for a publication the Director settled as not seen), the command's `code`
+    (None: it was ended at its delay), how many comments went `lines` (on their lines) and `body` (in the review's text), the end of its output (`tail`)
+    and the `seconds` it took."""
+
+    card: int
+    artifact: int
+    number: int
+    url: str
+    outcome: Literal["published", "failed", "timeout", "unpublished"]
+    code: int | None = None
+    lines: int = 0
+    body: int = 0
+    tail: str = ""
+    seconds: float = 0.0
+
+
 class LiveServer(View):
     """A server that lives in the instance, with the card it serves: `card` (its number) and its `title`, `type` (the artifact type's id)
     and `label`, its `state` (`starting` or `up`), `started_at` and `until` (the end of its life)."""
