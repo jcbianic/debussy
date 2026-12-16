@@ -1162,3 +1162,25 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-tile__marks { grid-area: facts; display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; color: var(--sk-ink3); font-size: 12px; }
 .board-tile__mark { display: inline-flex; align-items: center; gap: 3px; }
 .board-flow-facts .made-note { margin: 0 0 12px; color: var(--sk-ink2); font-size: 11px; }
+
+/* The Gates of a board, in its rail (card 544): the same pills as a card's closed foot, counting cards. */
+.board-gates__tally { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.board-gates__chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-docked); color: var(--sk-ink2); font: 600 12px/1 var(--sk-font-mono); white-space: nowrap; }
+.board-gates__chip--bare { width: 18px; height: 18px; padding: 0; justify-content: center; }
+.board-gates__chip[data-kind="ok"] { color: var(--sk-ok); border-color: color-mix(in oklab, var(--sk-ok) 40%, transparent); }
+.board-gates__chip[data-kind="missing"] { color: var(--sk-bad); border-color: color-mix(in oklab, var(--sk-bad) 40%, transparent); }
+.board-gates__chip[data-kind="stale"] { color: var(--sk-warn); border-color: color-mix(in oklab, var(--sk-warn) 45%, transparent); }
+.board-gates__chip[data-kind="question"] { color: var(--sk-info); border-color: color-mix(in oklab, var(--sk-info) 40%, transparent); }
+.board-gates__chip[data-kind="talk"] { color: var(--sk-accent); border-color: color-mix(in oklab, var(--sk-accent) 40%, transparent); }
+.board-gates__rows { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.board-gates__rows > li { padding: 6px; border-radius: 8px; }
+.board-gates__card { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--sk-ink); text-align: left; cursor: pointer; }
+.board-gates__id { color: var(--sk-ink3); font: 500 12px/20px var(--sk-font-mono); }
+.board-gates__title { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.board-gates__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-left: 48px; color: var(--sk-ink2); font-size: 12px; }
+.board-gates__work { padding: 0 6px; border: 1px solid color-mix(in oklab, var(--sk-accent) 40%, transparent); border-radius: var(--sk-round); color: var(--sk-accent); font-size: 11.5px; font-weight: 600; }
+.board-gates__hand { color: var(--sk-ink3); }
+.board-gates__hand b { color: var(--sk-ink2); font-weight: 600; }
+.board-gates__hand[data-you] b { color: var(--sk-human); }
+.board-gates__rows > .board-gates__ok { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
+.board-gates__nums { color: var(--sk-ink3); font-size: 12px; }

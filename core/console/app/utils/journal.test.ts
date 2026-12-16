@@ -63,6 +63,11 @@ test("a kind a card type declares gives its label, then its text", () => {
   assert.equal(journalLineText({ kind: "phase", text: "On code." }, FR_TONGUE), "phase : On code.");   // no owner given (a timeline row): a card's
 });
 
+test("544:C9 a card's told line says the Director spoke to its handler, a board's one to its steward", () => {
+  assert.equal(journalLineText({ owner: "card:1", kind: "told", text: "Où en es-tu ?" }, FR_TONGUE), "a dit au handler : Où en es-tu ?");
+  assert.equal(journalLineText({ owner: "board:flux", kind: "told", text: "Où en es-tu ?" }, FR_TONGUE), "a dit au steward : Où en es-tu ?");
+});
+
 test("a board's line says what happened to the board, an empty definition included", () => {
   const says = (kind: string, text: string) => journalLineText({ owner: "board:flux", kind, text }, FR_TONGUE);
   assert.equal(says("created", "Flux"), "a enregistré le board « Flux »");

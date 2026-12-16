@@ -230,10 +230,20 @@ class Reading:
                 everyone = population if population is not None else self._store.listed(board=board, outside=ends)
                 line |= {c.id: c for c in everyone if c.id not in line}
             aside = self._store.paused([*line, *(c.id for c in cards)])
-        facts = {c.id: self.facts(c, weighed[d.owner(c.id)], held[d.owner(c.id)], family.get(c.id, ()), rules) for c in cards}
+        reach = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the sessions given by hand, its assignments', its delegations'
+        facts = {
+            c.id: self.facts(
+                c,
+                weighed[d.owner(c.id)],
+                held[d.owner(c.id)],
+                family.get(c.id, ()),
+                rules,
+                j.talking(weighed[d.owner(c.id)], reach[d.owner(c.id)].current(), reach[d.owner(c.id)].below()),
+            )
+            for c in cards
+        }
         awaited = {c.id: rules.cards.awaited(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
         asked = {c.id: rules.cards.waiting(facts[c.id]) if cycles is not None and c.archived_at is None else [] for c in cards}
-        reach = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the sessions given by hand, its assignments', its delegations'
         delegated = {o: x.below() for o, x in reach.items()}  # in no session's tree
         owned = {o: sorted([*reach[o].direct, *reach[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners}
         known = {s.id: c.id for c in cards for s in [*owned[d.owner(c.id)], *delegated[d.owner(c.id)]]}
@@ -590,6 +600,7 @@ class Reading:
                 title_provisional=j.provisional(titles.get(d.owner(c.id))),
                 activity=read.activity[c.id],
                 awaited=read.awaited[c.id],
+                held=cycles.cards.held(read.facts[c.id]) if c.archived_at is None else [],
                 waiting=j.waiting(_for_the_director(read.asked[c.id]), read.weighed[d.owner(c.id)], names, personas),
                 answered=answered.get(c.id, []),
                 outcome=cycles.cards.outcome(c.state),
@@ -711,13 +722,14 @@ class Reading:
         held: Mapping[int, Artifact],
         family: Sequence[Child] | None = None,
         cycles: Cycles | None = None,
+        talking: bool = False,
     ) -> Facts:
         """What the card's board reads: where it is, its deposits and its decisions, by their place in the journal (what its deposits
         hold: `held`), and its sub-cards not archived as the board reads them (`family`: read by the caller who holds them already; else
         read here, `families`, the one place that reads them)."""
         if family is None:
             family = self.families([c], cycles).get(c.id, ())
-        return j.facts(c.state, journal, held, c.type, tuple(family))
+        return j.facts(c.state, journal, held, c.type, tuple(family), talking)
 
     def families(
         self,

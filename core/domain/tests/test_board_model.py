@@ -2385,3 +2385,16 @@ def test_a_line_that_waits_for_its_answer_shuts_the_gate_in_the_hand_of_whoever_
     assert [x.id for x in cards.awaited(answered)] == ["d"]  # the answer reopens it
     [(_, [r])] = cards.held(Facts("todo", pieces, lines=(c.Line(4, "ask"),)))
     assert (r.kind, r.who) == ("question", "handler")  # a kind that a session answers: the handler's hand
+
+
+@pytest.mark.proves("544:C9")
+def test_a_verdict_is_awaited_from_the_handlers_rest_when_a_message_was_told_after_its_deposits():
+    from debussy.cycle.model import awaiting_since
+
+    at = {2: "2026-12-01T10:00:00Z"}
+    on, rest = [["a"]], "2026-12-01T12:00:00Z"
+    assert awaiting_since(on, {"a": 2}, at, "", (), "", rest) == "2026-12-01T10:00:00Z"  # nothing told
+    assert awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T11:00:00Z", rest) == rest  # told after the deposit: from the rest
+    assert (
+        awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T09:00:00Z", rest) == "2026-12-01T10:00:00Z"
+    )  # told before it: the deposit's date

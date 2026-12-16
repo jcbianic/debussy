@@ -591,6 +591,7 @@
         "boardDefined": "adopted a definition: states {text}",
         "boardDefinedBare": "adopted a definition, its states unchanged",
         "boardTold": "told the steward: {text}",
+        "cardTold": "told the handler: {text}",
         "boardHandover": "handed over to its relief: {text}",
         "boardRotation": "relieved a task steward: {text}",
         "boardNoted": "noted: {text}",

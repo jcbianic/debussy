@@ -153,7 +153,7 @@ OFF_BOARD = (
     "Hors du board",
 )  # the id and the label of the stage of the states a card went to that its board no longer declares
 
-WEIGHED: tuple[EntryKind, ...] = ("artifact", "comment", "decision", "demand", "reply", "state")
+WEIGHED: tuple[EntryKind, ...] = ("artifact", "comment", "decision", "demand", "reply", "state", "told")
 PROTOTYPE_ANSWER = "prototype-answer"  # a kind its type declares, which `_interactive` reads like a reply: a board's page must weigh it too
 
 
@@ -176,6 +176,7 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "reply": "answers",
     "closing": "closes",
     "comment": "says",
+    "told": "says",
     "staged": "hands",
     "branch": "edits",
     "walk": "keeps",  # never `judges`: that sets a verdict's pill and the episode's type
@@ -871,7 +872,31 @@ def review_message(branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) 
 # ---------------------------------------------------------------------------------------------------------------- the reads
 
 
-def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type: str = "", children: tuple[Child, ...] = ()) -> Facts:
+def told(card: int, at: str, actor: Caller, text: str, files: int = 0, state: str = "") -> Entry:
+    """The line of a message the Director told the card's handler (its kind: `told`): what he said, else how many files went with it."""
+    return Entry(owner(card), at, actor, "told", text.strip() or f"{files} fichier(s) joint(s)", state=state)
+
+
+def talking(lines: Iterable[Entry], handler: Lent | None, below: Sequence[Lent] = ()) -> bool:
+    """Whether the Director's last message to the card's handler is not yet taken in: it works (a run goes, or starts), a message waits
+    for it or for one of its delegations, or, a card put aside having kept the message, no run ended since it was told (`told`: the
+    time before the sending, so that a run that fails at once ends after it). No message, or no handler: no discussion."""
+    last = max((e.at for e in lines if e.kind == "told"), default="")
+    if not last or handler is None:
+        return False
+    if any(s.status in ("starting", "running") or s.pending for s in (handler, *below)):
+        return True
+    return (handler.ended_at or "") < last
+
+
+def facts(
+    state: str,
+    lines: Iterable[Entry],
+    held: Mapping[int, Artifact],
+    type: str = "",
+    children: tuple[Child, ...] = (),
+    talking: bool = False,
+) -> Facts:
     """What a board reads of a card: where it is, its type, the place of the last deposit of each type of artifact, the last decision
     of each (its option, its place), the last demand for each step, and its lines (each with its kind and the place of the line it
     answers), by the journal's order. The board folds the deposits, the decisions and the demands (`board.fold`); the card says which
@@ -894,6 +919,7 @@ def facts(state: str, lines: Iterable[Entry], held: Mapping[int, Artifact], type
         lines=placed,
         interactive_at=at,
         feedback=feedback,
+        talking=talking,
         unresolved=open_,
         children=children,
         tested=tested,
@@ -1663,6 +1689,7 @@ def activity(c: CardEntry, read: ActivityFacts, cycles: Cycles | None, now: str)
         spoke=read.spoke,
         opened=opened,
         session=handler.name if handler is not None else f"card-{c.id}",
+        told=max((e.at for e in read.journal if e.kind == "told"), default=""),
     )
     pending = cycles.cards.pending(read.facts) if cycles is not None and type is not None and c.archived_at is None else {}
     kept = read.kept if doing.stalled and stop_told(read.told, doing.since) else ""

@@ -20,6 +20,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
     director: "", requester_name: "director", created_at: "2026-11-09T09:00:00Z", updated_at: "", archived_at: null, type: "idea", issue: "", issue_url: "", routine: "", parent: 0 },
   activity: { ...quiet, ...activity },
   awaited: [],
+  held: [],
   waiting: [],
   answered: [],
   outcome: "",

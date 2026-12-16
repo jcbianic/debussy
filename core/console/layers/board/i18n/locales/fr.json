@@ -375,10 +375,23 @@
       "total": "À vous : {n}",
       "tools": "{n} outil manquant | {n} outils manquants"
     },
+    "gates": {
+      "ok": "carte recevable | cartes recevables",
+      "work": "au travail",
+      "hand": "main :",
+      "hands": { "handler": "handler", "director": "toi" },
+      "kind": {
+        "missing": "carte avec une pièce manquante | cartes avec une pièce manquante",
+        "stale": "carte avec une pièce à redéposer | cartes avec une pièce à redéposer",
+        "question": "carte avec une question en attente | cartes avec une question en attente",
+        "talk": "carte en discussion | cartes en discussion"
+      }
+    },
     "page": {
       "plan": "Planification",
       "openCards": "{n} carte(s) ouverte(s)",
       "searchTitle": "Chercher une carte",
+      "gates": "Gates",
       "waiting": "En attente",
       "routines": "Routines",
       "stats": "Stats",

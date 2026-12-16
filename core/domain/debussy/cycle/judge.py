@@ -551,6 +551,7 @@ class Cycle:
         """What suspends every verdict of the card, whatever its pieces: an interactive deposit still waits for its answers, or a line of
         its journal waits for its answer (`waiting`: the session's when only a session may give it, else the Director's)."""
         return (
+            *((Reason("talk", "handler", "discussion en cours"),) if f.talking else ()),
             *(
                 Reason("question", "director", f"réponses à « {a.label} »" if (a := t.artifact(u)) is not None else f"réponses à {u}", u)
                 for u in f.unresolved

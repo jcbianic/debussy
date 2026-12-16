@@ -1487,3 +1487,62 @@ def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_num
 
     one, five = statted_by(1), statted_by(5)
     assert one["counts"] > 0 and one == five  # one look at the agents' files a read, not one for each board, nor each card
+
+
+# ---- a message of the Director to the handler shuts the Gate while it is taken in (card 544, T4)
+
+
+def _decide_refused(w, c):
+    with pytest.raises(DomainError) as e:
+        w.cards.write(c, _go(w, c), DIRECTOR)
+    return e.value
+
+
+def _toldlines(w, c):
+    return [e for e in w.cards.get(c).journal if e.kind == "told"]
+
+
+@pytest.mark.proves("544:C9")
+def test_a_tell_of_the_director_writes_told_dated_before_the_sending_and_no_other_does(act, tmp_path):
+    c = new(act)
+    before = act.cards.get(c).journal[-1].at
+    act.cards.tell(c, "Un mot.", DIRECTOR)
+    [line] = _toldlines(act, c)
+    assert (line.text, line.actor) == ("Un mot.", "director") and line.at >= before
+    act.cards.tell(c, "De moi.", Caller("session", act.cards.get(c).handler.id))
+    assert len(_toldlines(act, c)) == 1  # a session's message opens no discussion
+
+
+@pytest.mark.proves("544:C9")
+def test_after_a_tell_the_verdict_is_refused_until_the_runs_end_then_awaited_since_the_rest(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    assert [x.id for x in act.cards.get(c).awaited] == ["framing"]
+    act.cards.tell(c, "Où en es-tu ?", DIRECTOR)
+    shown = act.cards.get(c)
+    assert [x.id for x in shown.awaited] == [] and [r.kind for r in shown.held[0].reasons] == ["talk"]
+    assert _decide_refused(act, c).code == "NOT_RECEIVABLE" and "discussion en cours" in _decide_refused(act, c).why
+    assert placed(act, c).activity.word == "running"  # the card is at work on the board too
+    for _ in range(3):  # the runs that read the message end, one after the other
+        if not act.cards.get(c).held:
+            break
+        end_run(act)
+    after = act.cards.get(c)
+    assert [x.id for x in after.awaited] == ["framing"] and after.held == []  # reopened, nobody did anything
+    assert after.activity.word == "awaits" and after.activity.since == after.handler.ended_at  # awaited since the rest
+    assert placed(act, c).activity.since == after.handler.ended_at
+    act.cards.write(c, _go(act, c), DIRECTOR)
+
+
+@pytest.mark.proves("544:C9")
+def test_a_tell_refused_and_a_retell_write_no_told(act):
+    loose = str(act.cards.create(NewCard(title="Libre")).id)
+    with pytest.raises(DomainError):
+        act.cards.tell(loose, "Quelqu'un ?", DIRECTOR)  # no handler: refused, nothing written
+    assert _toldlines(act, loose) == []
+    c = new(act)
+    act.cards.tell(c, "Une seule.", DIRECTOR)
+    first = _toldlines(act, c)[0]
+    with pytest.raises(DomainError):  # a retell (`line`) is told to whom asked and writes nothing: here the line is no answer, refused
+        act.cards.tell(c, "Encore.", DIRECTOR, line=first.id)
+    assert len(_toldlines(act, c)) == 1

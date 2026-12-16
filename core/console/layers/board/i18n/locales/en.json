@@ -375,10 +375,23 @@
       "total": "Yours: {n}",
       "tools": "{n} missing tool | {n} missing tools"
     },
+    "gates": {
+      "ok": "receivable card | receivable cards",
+      "work": "at work",
+      "hand": "hand:",
+      "hands": { "handler": "handler", "director": "you" },
+      "kind": {
+        "missing": "card with a missing piece | cards with a missing piece",
+        "stale": "card with a piece to deposit again | cards with a piece to deposit again",
+        "question": "card with a question waiting | cards with a question waiting",
+        "talk": "card in discussion | cards in discussion"
+      }
+    },
     "page": {
       "plan": "Planning",
       "openCards": "{n} open card(s)",
       "searchTitle": "Search a card",
+      "gates": "Gates",
       "waiting": "Waiting",
       "routines": "Routines",
       "stats": "Stats",

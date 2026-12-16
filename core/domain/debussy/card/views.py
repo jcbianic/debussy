@@ -1561,6 +1561,7 @@ class PlacedCard(View):
     title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     activity: CardActivity
     awaited: list[DecisionView] = []
+    held: list[HeldView] = []  # the decisions asked and not receivable, with why: what `CardDetail.held` says of the same card
     waiting: list[WaitingLine] = []
     answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
     outcome: str = ""  # at an end state: "success" or "failure"; "": in progress

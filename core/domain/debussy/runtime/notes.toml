@@ -85,3 +85,12 @@ Un board qui déclarait `[[types.journal]] id = "walk"` est maintenant refusé :
 
 Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `parcours`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
 '''
+
+[[note]]
+version = "0.3.0-nightly.5"
+title = "Le genre de journal `told` est réservé au core (carte 544)"
+text = '''
+Un board qui déclarait `[[types.journal]] id = "told"` est maintenant refusé : `told` est le genre que le core écrit quand le Directeur parle au handler d'une carte (`debussy card tell`).
+
+Geste : dans `boards/<id>.toml`, renomme ce genre (par exemple `dit`), et renomme-le aussi dans les `answers` et les états qui le citent. Vérifie avec `debussy board list` : le board se lit sans refus.
+'''

@@ -14,6 +14,7 @@
 // which wait for it to be repaired, and its steward to help. Its configuration is a page of the instance. It alone reads and acts; the
 // components present. It is drawn whole, the browser's draw too: the page waits for the reads that make its geometry (the board, its team, its columns' marks), the server for the journal and the delivered ones as well (card 532).
 import { BOARD_COMMANDS } from "../../../utils/boards";
+import { boardGates, boardGateCards } from "../../../utils/boardGates";
 import type { BoardTab } from "../../../utils/boardAddress";
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 
@@ -91,6 +92,8 @@ const journal = useJournal(() => `board:${id.value}`, { state: () => at.value, k
 const { who, lines, more, older, digest, goTo, rhythmOpen } = journal;
 const now = useNow();
 // The drain of the columns that ask for it, read once when the board opens (the stays replay every journal): none when no column asks.
+/** The Gates of its cards (544): which are receivable, which are held and by what; the core judged, the rail counts cards. */
+const gates = computed(() => boardGates(boardGateCards(columns.value, strays.value)));
 const drained = useBoardDrains(id, () => columns.value.some((c) => c.drain));
 // Where a line leads: a card's line to its page on this board, a deposit to its file; one read serves the tab and the fold.
 const lineTo = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardPath({ id: Number(journalOwner(l).ref) }) : "");
@@ -258,6 +261,9 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     <template #rail>
       <BaseFold v-if="!data.board.problem" name="board-page-waiting" :title="$t('board.page.waiting')" icon="i-lucide-clock" :count="waiting.count || undefined" tone="warn" :count-label="boardAwaitingLabel(waiting.count, tongue)">
         <BoardLine :board="data.board.id" :fold="waiting" :now="now" />
+      </BaseFold>
+      <BaseFold v-if="!data.board.problem && gates.total" name="board-page-gates" :title="$t('board.page.gates')" icon="i-lucide-gavel" :count="gates.total">
+        <BoardGates :gates="gates" @open="decide" />
       </BaseFold>
       <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="runRoutine" @switch="switchRoutine" />
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">

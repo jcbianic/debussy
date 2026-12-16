@@ -115,3 +115,12 @@ def test_a_question_that_waits_refuses_the_verdict_and_its_answer_reopens_it(wor
     world.cards.write("1", Write(kind="answer", text="Une seule.", to=asked.entry.id), DIRECTOR)
     assert [x.id for x in world.cards.get("1").awaited] == ["framing"]
     decide(world)
+
+
+@pytest.mark.proves("544:C6")
+def test_the_board_places_a_card_with_the_same_held_as_its_page(card, tmp_path):
+    on_board = lambda: next(p for col in card.cards.reads.on_board("rec").columns for s in col.states for p in s.cards)  # noqa: E731
+    assert on_board().held == card.cards.get("1").held != []
+    put(card, tmp_path, "framing")
+    put(card, tmp_path, "demo")
+    assert (on_board().held, [x.id for x in on_board().awaited]) == ([], ["framing"]) and card.cards.get("1").held == []
