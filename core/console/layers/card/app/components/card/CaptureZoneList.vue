@@ -3,13 +3,13 @@
 // (its note, in place: `amend`, by its place in the buffer) and a bin (`discard`); a sent zone is read, not edited. Hovering a row tells which zone is hot (`hot`), as the image does. Presenter.
 import type { CardZoneEntry } from "../../utils/cardFeedback";
 const { t } = useI18n();
-const props = withDefaults(defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null; src?: (artifact: number) => string; of?: "capture" | "prototype" }>(), { of: "capture", src: undefined });   // `of` says what the zones are on (the title, the empty line); without `src` there is no image to open
+const props = withDefaults(defineProps<{ zones: readonly CardZoneEntry[]; hot: number | null; src?: (artifact: number) => string; of?: "capture" | "prototype"; zoneKey?: string }>(), { of: "capture", src: undefined, zoneKey: undefined });   // `of` says what the zones are on (the title, the empty line); without `src` there is no image to open
 const emit = defineEmits<{ show: [zone: CardZoneEntry]; amend: [index: number, text: string]; discard: [index: number]; hot: [n: number | null] }>();
 const editing = ref<number | null>(null);   // the number of the zone whose note is being written
 const text = ref("");
 const stateWord = (z: CardZoneEntry) => (z.state === "draft" ? t("card.zone.draft") : z.state === "pending" ? t("card.zone.pending") : t("card.zone.sent"));
 const side = (z: CardZoneEntry) => (z.side ? (z.side === "before" ? t("card.zone.before") : t("card.zone.after")) : "");   // a prototype's frame has none
-const words = computed(() => (props.of === "prototype" ? { list: t("card.zone.listFrame"), listN: (n: number) => t("card.zone.listFrameN", { n }), none: t("card.zone.noneFrame") } : { list: t("card.zone.list"), listN: (n: number) => t("card.zone.listN", { n }), none: t("card.zone.none") }));
+const words = computed(() => (props.of === "prototype" ? { list: t("card.zone.listFrame"), listN: (n: number) => t("card.zone.listFrameN", { n }), none: props.zoneKey ? t("card.zone.noneFrameKey", { key: props.zoneKey }) : t("card.zone.noneFrame") } : { list: t("card.zone.list"), listN: (n: number) => t("card.zone.listN", { n }), none: props.zoneKey ? t("card.zone.noneKey", { key: props.zoneKey }) : t("card.zone.none") }));
 function edit(z: CardZoneEntry) { editing.value = z.n; text.value = z.text; }
 function save(z: CardZoneEntry) {
   if (z.index !== undefined && text.value.trim()) emit("amend", z.index, text.value.trim());

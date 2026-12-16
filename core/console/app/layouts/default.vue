@@ -128,7 +128,7 @@ const { shortcuts } = useInstanceShortcuts({ follow: true });
 const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));
-const { bound, run } = useKeymap({
+const { bound, catalogue, run } = useKeymap({
   destinations: () => [...navItems(sections.value), ...boardsNav.value.apart, ...observability.value, instanceLink.value, extensionsNav.value, shortcutsPage.value, accountPage.value],
   acts: () => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
@@ -145,6 +145,7 @@ const { bound, run } = useKeymap({
   }),
   chosen: () => shortcuts.value?.chosen,
 });
+provideKeyboard({ bound, catalogue });   // the pages read the keymap and the catalogue (useKeyboard)
 // What the sidebar and the header draw of the keymap, made when it moves: the layout is drawn again every second (`now`), and a list made in
 // the template would be a new one each time, drawing the whole sidebar again for nothing.
 const keyedSections = computed(() => sections.value.map((s) => ({ ...s, items: navWithKeys(s.items, bound.value) })));

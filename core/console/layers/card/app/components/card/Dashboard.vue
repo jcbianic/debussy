@@ -148,7 +148,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
             :busy="answering ?? false" :failure="answerFailure ?? ''" :working="!!detail.handler && isOngoing(detail.handler.status)" shortcut
             @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
           />
-          <CardCaptures v-else-if="shelf.form === 'captures'" :shelf="shelf" :card="detail.card.id" :pending="review?.items ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
+          <CardCapturesRegion v-else-if="shelf.form === 'captures'" :card="String(detail.card.id)" :shelf="shelf" />
           <template v-else>
             <template v-if="shelf.form === 'prototype'">
               <CardPrototypeProposal v-if="proposal" :text="cardPrototypeProposal(proposal, detail.groups, tongue)" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />

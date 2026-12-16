@@ -976,3 +976,22 @@ test("507:C3 clips: writing pauses the playback", async () => {
   await type(find("[data-test=card-note]"), "Le fond saute");
   assert.deepEqual(log, ["pause0", "pause1"]);
 });
+
+test("542:C2 the Zone button draws a key only when the console gives one and Zone can be used", async () => {
+  const kbds = (m: { find: (s: string) => Element | null }) => m.find("[data-test=card-zone] kbd")?.textContent ?? null;
+  const bare = await mount(Captures, props);
+  assert.equal(kbds(bare), null, "mounted as on the card's tab today: no key");
+  const keyed = await mount(Captures, { ...props, zoneKbds: ["X"] });
+  assert.equal(kbds(keyed), "X");
+  click(button(keyed.findAll, "Balayage"));
+  await Promise.resolve();
+  assert.equal(kbds(await Promise.resolve(keyed)), null, "swept: the button is off, no key");
+});
+
+test("542 zoneable follows the sweep", async () => {
+  const m = await mount(Captures, props);
+  assert.deepEqual(m.emitted.zoneable, [[true]]);
+  click(button(m.findAll, "Balayage"));
+  await Promise.resolve();
+  assert.deepEqual(m.emitted.zoneable?.at(-1), [false]);
+});

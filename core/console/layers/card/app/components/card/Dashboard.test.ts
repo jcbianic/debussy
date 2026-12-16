@@ -155,6 +155,7 @@ test("an archived card awaits nothing, and a card with no board has no stage to 
 });
 
 test("a captures type's tab draws its captures, not its files, and feedback on one is put in the buffer", async () => {
+  gateway.on("GET /api/cards/1", detail({ groups: [{ label: "", types: [CAPTURES] }] }));
   const { find, emitted } = await mount(Dashboard, props({ tab: "screens", detail: detail({ groups: [{ label: "", types: [CAPTURES] }] }) }));
   assert.ok(find("[data-test=card-captures]"));
   assert.equal(find("[data-test=card-versions]"), null);
@@ -163,9 +164,9 @@ test("a captures type's tab draws its captures, not its files, and feedback on o
   note.dispatchEvent(new Event("input"));
   await Promise.resolve();
   (find("[data-test=card-buffer-add]") as HTMLButtonElement).click();
-  const item = emitted.buffer![0]![0] as { artifact: number; text: string; mark?: string; type: string };
-  assert.deepEqual([item.artifact, item.text, item.mark, item.type], [22, "Trop sombre.", undefined, CAPTURES.type]);
-  assert.equal((find("[data-test=review-finish]") as HTMLButtonElement).disabled, true);
+  await settle();
+  assert.equal(emitted.buffer, undefined, "the captures region puts it in the buffer itself (card 542)");
+  assert.match(find("[data-test=card-captures]")!.textContent!, /En attente/);
 });
 
 test("a link type's tab draws its links and a button that asks the page to read them again; a file's tab has none", async () => {

@@ -25,6 +25,8 @@ const dagLast = defineModel<string>("dagLast", { default: "" });   // the box th
 const box = defineModel<string>("box", { default: "" });
 const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen: the page holds it, `f` toggles it
 const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode of the captures and of a prototype's frame: the page holds it, `z` toggles it
+const keyboard = useKeyboard();   // in setup: a computed read on the server has no instance, and inject gives nothing
+const zoneKbds = computed(() => commandKbds(keyboard.bound.value, "card.viewer.zone"));   // the keys the console gives the Zone mode, read only
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
 /** The shelf as it was at this version: what was deposited after it is not read here. */
 const upto = computed(() => ({ ...props.shelf, versions: props.shelf.versions.filter((v) => v.n <= (props.version?.n ?? 0)) }));
@@ -80,7 +82,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         :busy="answering ?? false" :failure="answerFailure ?? ''" shortcut
         @answer="(a) => emit('answer', a)" @buffer="(item) => emit('buffer', item)"
       />
-      <CardCaptures v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :shelf="upto" :card="card" :pending="review?.items ?? []" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)" />
+      <CardCapturesRegion v-else-if="shelf.form === 'captures'" v-model:full="full" v-model:zoning="zoning" :card="String(card)" :shelf="upto" />
       <figure v-else-if="deposit?.pruned" class="card-file" data-pruned data-test="artifact-pruned"><figcaption>{{ t("card.artifactPage.pruned", { name: deposit.name }) }}</figcaption></figure>
       <slot v-else-if="shelf.form === 'server'" name="server" :quote="quoteServer" />
       <template v-else-if="shelf.form === 'prototype' && deposit">
@@ -88,7 +90,7 @@ const buffered = (text: string, files: File[]) => target.value && emit("buffer",
         <CardPrototypeProposal v-if="proposal" :text="proposal" :busy="prototyping ?? false" @send="emit('sendPrototype')" @ignore="emit('dropPrototype')" />
         <BaseNotice v-if="prototypeFailure" tone="bad" icon="i-lucide-circle-alert" data-test="artifact-prototype-failure">{{ prototypeFailure }}</BaseNotice>
         <CardPrototypeStage
-          v-model:zoning="zoning" :card="card" :type="shelf.type" :version="version.n" :deposit="deposit" :pending="review?.items ?? []"
+          v-model:zoning="zoning" :zone-kbds="zoneKbds" :card="card" :type="shelf.type" :version="version.n" :deposit="deposit" :pending="review?.items ?? []"
           @frame="(el, mounted) => emit('frame', el, mounted)" @buffer="(item) => emit('buffer', item)" @amend="(i, text) => emit('amendFeedback', i, text)" @discard="(i) => emit('discardFeedback', i)"
         />
       </template>

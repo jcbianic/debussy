@@ -66,9 +66,13 @@ export function useKeymap(o: { destinations: () => readonly Destination[]; acts:
     onMounted(() => document.addEventListener("keydown", onKey, true));
     onBeforeUnmount(() => document.removeEventListener("keydown", onKey, true));
   }
-  provide(KEYBOARD, { bound, catalogue });
   const run = (id: string) => { const c = bound.value.find((b) => b.id === id); if (c) announced(c, "palette", emitConsoleEvent).run(); };
-  return { bound, run };
+  return { bound, catalogue, run };
+}
+
+/** For the layout: gives the pages the keymap and the catalogue `useKeymap` made (they read them with `useKeyboard`). */
+export function provideKeyboard(keyboard: Keyboard) {
+  provide(KEYBOARD, keyboard);
 }
 
 /** For a page: the keymap now, and the catalogue of every command (the Raccourcis page); empty out of the layout. */

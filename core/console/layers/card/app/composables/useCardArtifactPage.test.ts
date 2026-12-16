@@ -138,25 +138,21 @@ test("`f` on the page of a viewer goes full screen and back; a questionnaire has
   await none.unmount();
 });
 
-test("`z` on the page of a version of captures toggles the zone mode; no other viewer has it; another version leaves it", async () => {
+test("542:C1 the page of a version of captures does not give `z` (its captures region does); the mode is off on another version", async () => {
   gateway.on("GET /api/cards/1", detail({ groups: [{ label: "Preuves", types: [CAPTURES, DEMO, { ...QUESTIONS_WIDE }] }] }));
-  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()["card.viewer.zone"]);
+  const acts = () => (nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a());
   const n = ref(1);
   const { result, unmount } = await mountComposable(() => useCardArtifactPage(ref("1"), ref("screens"), n));
   await settle();
-  assert.equal(result.zoning.value, false);
-  acts()[0]!();
-  assert.equal(result.zoning.value, true);
-  acts()[0]!();
-  assert.equal(result.zoning.value, false);
-  acts()[0]!();
+  assert.ok(acts().every((a) => !("card.viewer.zone" in a)), "no key at all: an undefined one would wipe the region's act");
+  result.zoning.value = true;
   n.value = 2;
   await settle();
   assert.equal(result.zoning.value, false, "another version: out of the mode");
   await unmount();
   const image = await mountComposable(() => useCardArtifactPage(ref("1"), ref("demo"), ref(1)));
   await settle();
-  assert.equal(acts().at(-1), undefined, "an image has no zone");
+  assert.ok(acts().every((a) => !("card.viewer.zone" in a)), "an image has no zone");
   await image.unmount();
 });
 
