@@ -2119,6 +2119,11 @@ def test_a_publish_recipe_is_refused_with_its_place(text, place):
     assert place in refused(minimal(text))
 
 
+def test_the_card_type_text_tells_the_handler_the_director_publishes():
+    d = grammar.parse(minimal(MERGE + PUBLISH + PUBLISHING))
+    assert "Publiée par le Directeur depuis la carte, PR par PR." in prompts.card_type(d.cards.types[0], d.recipes)
+
+
 def test_the_card_type_text_tells_the_handler_the_director_merges():
     d = grammar.parse(minimal(MERGE + LINKING))
     text = prompts.card_type(d.cards.types[0], d.recipes)

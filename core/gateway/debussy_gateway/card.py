@@ -140,6 +140,7 @@ from debussy.card import (
     NewCard,
     NewRequest,
     Pruned,
+    PublishRun,
     Pulled,
     QualityTrend,
     RecapView,
@@ -390,6 +391,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/{id}/pulls/{artifact}/merge", response_model=MergeRun)
     def merge_pull(id: str, artifact: int, who: Who) -> MergeRun:
         return bricks().cards.merges.merge(id, artifact, who)
+
+    @r.post("/{id}/pulls/{artifact}/publish", response_model=PublishRun)
+    def publish_pull(id: str, artifact: int, who: Who) -> PublishRun:
+        return bricks().cards.merges.publish(id, artifact, who)
 
     @r.post("/{id}/relieve", response_model=Told)
     def relieve_card(id: str, who: Who, body: CardWhy | None = None) -> Told:

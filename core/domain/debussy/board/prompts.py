@@ -318,6 +318,8 @@ def _typed(t: CardType, recipes: tuple[Recipe, ...] = ()) -> list[str]:
                 )
             if r and FORMS[a.form].recipe == "merges":
                 lines.append("  Lancée par le Directeur depuis la carte, PR par PR ; le résultat t'est dit par un message.")
+            if a.publish:
+                lines.append("  Publiée par le Directeur depuis la carte, PR par PR.")
             if a.skill:
                 lines.append(f"  Recette : charge le skill `{a.skill}` avant de le produire et de le déposer ; il sait comment.")
         forms = {a.form for a in t.artifacts}
