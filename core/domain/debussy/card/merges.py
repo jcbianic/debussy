@@ -114,21 +114,17 @@ class Merges:
         if settle and settle not in ("published", "unpublished"):
             raise invalid("SETTLE", "settle : published ou unpublished")
         c, held, artifact, url, number, repository = self._pull_of(key_, pull)
-        with self._lock:
-            a = self._type(c, held[artifact].deposit.type, publish=True)
-        if settle:
+        if settle:  # before the recipe: a beginning lost must still be settled when the board no longer cites one
             with self._lock, self._transaction():
                 begun = d.publish_open(self._entries(c.id), artifact)
                 if begun is None:
                     raise refused("SETTLE", f"la PR #{number} n'a aucune publication en cours")
-                self._line_of(
-                    c,
-                    caller,
-                    "publish",
-                    d.publish_ended(number, settle, 0, 0, None, key(caller)),
-                    self._ended(begun.data, settle, 0, 0, None, ""),
-                )
-            return PublishRun(card=c.id, artifact=artifact, number=number, url=url, outcome=settle)  # type: ignore[arg-type]
+                lines, body = int(begun.data.get("lines", 0)), int(begun.data.get("body", 0))
+                text = d.publish_ended(number, settle, lines, body, None, key(caller))
+                self._line_of(c, caller, "publish", text, self._ended(begun.data, settle, lines, body, None, ""))
+            return PublishRun(card=c.id, artifact=artifact, number=number, url=url, outcome=settle, lines=lines, body=body)  # type: ignore[arg-type]
+        with self._lock:
+            a = self._type(c, held[artifact].deposit.type, publish=True)
         with self._lock:
             if d.publish_open(self._entries(c.id), artifact) is not None:
                 raise refused("PUBLISHING", f"la PR #{number} est en cours de publication : `--settle` dit ce qu'il en est")
@@ -148,7 +144,14 @@ class Merges:
                 raise refused("NOTHING", f"la PR #{number} : aucun commentaire à publier")
             placed, body = j.for_review(c.id, todo, files, prefix)
             ids = ",".join(str(e.id) for e in todo)
-            begin = {"phase": d.PUBLISH_BEGIN, "artifact": str(artifact), "number": str(number), "comments": ids}
+            begin = {
+                "phase": d.PUBLISH_BEGIN,
+                "artifact": str(artifact),
+                "number": str(number),
+                "comments": ids,
+                "lines": str(len(placed)),
+                "body": str(len(todo) - len(placed)),
+            }
             self._line_of(c, caller, "publish", d.publish_begun(number, len(todo)), begin)
         run: Ran | None = None
         outcome: Literal["published", "failed", "timeout"] = "failed"

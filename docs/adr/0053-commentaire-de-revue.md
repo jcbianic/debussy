@@ -69,7 +69,7 @@ est coupée à la même borne.
 
 **Limites assumées.** Plusieurs PR sur un même dépôt : un commentaire sans `on_pull` part avec la première PR publiée. Le corps d'une revue
 est limité par GitHub à 65 536 caractères : trop de commentaires dans le corps font échouer la publication, sans perte. Si GitHub a
-accepté la revue juste avant que le processus soit tué, la publication suivante la double.
+accepté la revue juste avant que le processus soit tué ou que le délai de 2 min la coupe (`timeout`), les commentaires restent à publier et la publication suivante la double : le Directeur le voit sur la PR et solde avec `--settle` s'il reste un début sans fin.
 
 ## Les surfaces
 
