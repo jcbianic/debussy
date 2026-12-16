@@ -145,6 +145,8 @@ whose grammar is this module's:
     # A captures or a file cites a recipe too, which produces its files: `{out}` in its command, a word or inside one, is the folder it
     # leaves them in (ADR 0099); a recipe a server cites has none, and one cited by both is refused. Its `skill` becomes the type's, and
     # the type then declares none of its own.
+    # A link may also cite, under `publish = "<id>"`, the recipe that publishes the Director's review on the pull request (card 545): the same
+    # rules as for a merge, and one more variable, `{review}`, the file of the review (ADR 0099, amended).
     # A link cites a recipe too (card 471): the command that merges a pull request, which the Director launches from the card, link by link.
     # It runs in the bench of the card, outside any repository, so the recipe has no `cwd`, `repository` nor `ready`, and no `{out}` nor
     # `{port}`; its only variables are `{url}`, `{number}`, `{repository}` (owner/name) and `{card}`. A recipe has one use: one cited by
@@ -746,6 +748,7 @@ KEYS: dict[
             "default",
             "skill",
             "recipe",
+            "publish",
             "contract",
             "plan",
             "findings",
@@ -777,6 +780,7 @@ MERGE_VARIABLES = (
     "repository",
     "card",
 )  # the only `{…}` the command of a recipe cited by a link takes (ADR 0099, card 471)
+PUBLISH_VARIABLES = (*MERGE_VARIABLES, "review")  # those of the recipe a link cites to publish a review: plus the file of the review (card 545)
 READY_MAX = 30  # minutes: the longest a recipe's server may take to answer
 
 
@@ -1682,6 +1686,11 @@ class _Reader:
             raise self.bad(f"{at}.walkthrough", "une visite ne se déclare que sur un artefact de forme file")
         if walkthrough and (plan or findings or contract):
             raise self.bad(f"{at}.walkthrough", "la visite est un autre artefact que le plan, la revue ou le contrat")
+        publish, publish_run = "", ()
+        if "publish" in a:
+            if f.recipe != "merges":
+                raise self.bad(f"{at}.publish", "une recette de publication se cite depuis un lien")
+            publish_run, _, _, _, publish = self.cite(a, at, "publishes", "publish")
         handoff = self.flag(a, "handoff", at)
         if handoff and not f.handed:
             raise self.bad(
@@ -1703,6 +1712,8 @@ class _Reader:
             cwd=cwd,
             repository=repository,
             recipe=recipe,
+            publish=publish,
+            publish_run=publish_run,
             ready=ready,
             contract=contract,
             plan=plan,
@@ -1719,14 +1730,14 @@ class _Reader:
         self.served.add(found[4])
         return found
 
-    def cite(self, a: dict[str, Any], at: str, kind: str) -> tuple[tuple[str, ...], str, str, int, str]:
-        """The recipe an artifact cites, resolved, by `kind` ("produces", "serves" or "merges": the use its form gives it). A recipe that produces files (cited by captures or a file) has `{out}` in its
+    def cite(self, a: dict[str, Any], at: str, kind: str, key: str = "recipe") -> tuple[tuple[str, ...], str, str, int, str]:
+        """The recipe an artifact cites under `key`, resolved, by `kind` ("produces", "serves", "merges": the use its form gives it; or "publishes": a link's second recipe, card 545, which takes `{review}` too). A recipe that produces files (cited by captures or a file) has `{out}` in its
         command; one that a server launches has none; one that a link cites is run by the Director from the card, PR by PR (card 471): in the
         bench of the card, so no `cwd` nor `repository`, and no word `{…}` but `{url}`, `{number}`, `{repository}` and `{card}`. A recipe cited
         by two kinds is refused where the second cites it."""
-        word = self.word(a["recipe"], f"{at}.recipe")
+        word = self.word(a[key], f"{at}.{key}")
         if word not in self.recipes:
-            raise self.bad(f"{at}.recipe", f"une recette du board ([[recipes]]), pas {word!r} : {', '.join(self.recipes) or 'aucune'}")
+            raise self.bad(f"{at}.{key}", f"une recette du board ([[recipes]]), pas {word!r} : {', '.join(self.recipes) or 'aucune'}")
         i, r = self.recipes[word]
         if kind == "produces" and not any("{out}" in w for w in r.argv):
             raise self.bad(
@@ -1734,8 +1745,8 @@ class _Reader:
             )
         if kind == "serves" and any("{out}" in w for w in r.argv):
             raise self.bad(f"recipes[{i}].run", "{out} est le dossier d'une recette qui produit des fichiers : un serveur n'en dépose pas")
-        if kind == "merges":
-            self.merge_recipe(i, r)
+        if kind in ("merges", "publishes"):
+            self.merge_recipe(i, r, PUBLISH_VARIABLES if kind == "publishes" else MERGE_VARIABLES)
         if self.cited_as.setdefault(word, kind) != kind:
             raise self.bad(
                 f"recipes[{i}].run",
@@ -1744,7 +1755,7 @@ class _Reader:
         self.cited.add(word)
         return r.argv, r.cwd, r.repository, r.ready, word
 
-    def merge_recipe(self, i: int, r: Recipe) -> None:
+    def merge_recipe(self, i: int, r: Recipe, variables: tuple[str, ...]) -> None:
         """What a link may cite: a command the Director runs in the bench of the card, outside any repository, with four variables."""
         for w in r.argv:
             for name in re.findall(r"\{[^{}]*\}", w):
@@ -1754,10 +1765,10 @@ class _Reader:
                     )
                 if name == "{port}":
                     raise self.bad(f"recipes[{i}].run", "{port} est le port d'un serveur : la recette d'un lien n'en lance pas")
-                if name[1:-1] not in MERGE_VARIABLES:
+                if name[1:-1] not in variables:
                     raise self.bad(
                         f"recipes[{i}].run",
-                        f"{name} n'existe pas pour un lien : {', '.join('{' + v + '}' for v in MERGE_VARIABLES)} seulement",
+                        f"{name} n'existe pas pour un lien : {', '.join('{' + v + '}' for v in variables)} seulement",
                     )
         if r.cwd:
             raise self.bad(f"recipes[{i}].cwd", "la recette d'un lien tourne dans l'établi de la carte, hors de tout dépôt : pas de cwd")
