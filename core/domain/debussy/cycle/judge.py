@@ -71,7 +71,14 @@ class Owed(NamedTuple):
         return f"redéposer « {self.label} » (antérieur aux réponses)" if self.stale else f"déposer « {self.label} »"
 
 
-class Reason(NamedTuple):
+def _asks_answers(t: CardType, type: str) -> bool:
+    """Whether a type of artifact is answered by the Director: its own answers never make it older than them (it is the answered piece)."""
+    a = t.artifact(type)
+    return a is not None and a.answered
+
+
+@dataclass(frozen=True)
+class Reason:
     """Why a decision asked is not yet receivable: its `kind` (in the fixed order of the foot and the rail), who holds it (`who`) and
     what it takes in words (`what`); for a piece, its `type` and `label`; `count`: the Director's answers it predates (0: the answers'
     own date); `line`: the place of the line that waits (0: a questionnaire)."""
@@ -501,8 +508,8 @@ class Cycle:
                 if x in self.awaited(f):
                     return Hold(self._hand(c), f"verdict « {x.label} »")
                 why = self._reasons(t, x, f)
-                if any(r.who == "director" for r in why):
-                    return Hold(self._hand(c), ", ".join(r.what for r in why if r.who == "director"))
+                if any(r.who == DIRECTOR_ONLY for r in why):
+                    return Hold(self._hand(c), ", ".join(r.what for r in why if r.who == DIRECTOR_ONLY))
                 return Hold("handler", ", ".join(r.what for r in why), briefs)  # pieces still to deposit: not yet asked, the handler's turn
             case Tested():
                 return Hold(self._hand(c), self.describe(c))
@@ -522,7 +529,7 @@ class Cycle:
                 p,
             )
             for p in pieces(t, x, f)
-            if p not in f.deposits or f.deposits[p] < f.interactive_at
+            if p not in f.deposits or (f.deposits[p] < f.interactive_at and not _asks_answers(t, p))
         ]
         for s in self.states:
             if s.id == f.state or not self.on_path(t, s.id) or self._whence(t, f.state, s):

@@ -7,7 +7,7 @@ import pytest
 
 from conftest import seen_of
 from debussy.board import grammar
-from debussy.card import Change, Decide, NewCard, Progress, Write
+from debussy.card import Answer, Change, Decide, NewCard, Progress, Write
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError
 
@@ -325,9 +325,12 @@ def test_a_backend_card_waits_for_the_reception_questionnaire_then_the_directors
         '[[questions]]\nid = "ecrans"\ntext = "Les écrans sont-ils tous couverts ?"\ncontext = "La remise liste ses écrans."\n'
         'options = [{ id = "yes", label = "Oui" }, { id = "no", label = "Non" }]\n'
     )
-    world.cards.deposits.deposit(c, "reception", [f], HANDLER)
+    [q] = world.cards.deposits.deposit(c, "reception", [f], HANDLER)
     with pytest.raises(DomainError):
         build()  # no Go
+    with pytest.raises(DomainError):  # the Director's go is not receivable while the questionnaire waits
+        world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="go", option="go"), DIRECTOR)
+    world.cards.write(c, Answer(artifact=q.id, question="ecrans", option="yes"), DIRECTOR)
     world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="go", option="go"), DIRECTOR)
     assert build() == "build"
 

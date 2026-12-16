@@ -7,7 +7,7 @@ needs on what was read."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 from typing import Literal
 
@@ -134,7 +134,7 @@ class CycleRules:
         """The decisions asked and not receivable, each with why (`judge.Cycle.held`)."""
         t = self._cycle.type_of(facts)
         return [
-            HeldView(**DecisionView.of(x, d.pieces(t, x, facts)).model_dump(), reasons=[ReasonView(**r._asdict()) for r in why])
+            HeldView(**DecisionView.of(x, d.pieces(t, x, facts)).model_dump(), reasons=[ReasonView(**asdict(r)) for r in why])
             for x, why in self._cycle.held(facts)
         ]
 

@@ -55,6 +55,11 @@ options = [{ id = "ok", label = "Validé", green = true }]
 [[states]]
 id = "framing"
 label = "Cadrage"
+
+[[states]]
+id = "shown"
+label = "Montrée"
+when = { decision = "look" }
 """
 
 
