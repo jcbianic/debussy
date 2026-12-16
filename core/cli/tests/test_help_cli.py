@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shlex
+import tomllib
+from pathlib import Path
 
 import pytest
 import typer.main
@@ -354,3 +357,40 @@ def test_a_name_that_is_a_topic_a_word_and_a_command_ends_on_its_two_other_forms
 def test_a_name_that_is_topic_and_command_is_closest_once(cli):
     near = cli("help", "nope").output.split("Closest:")[1].split("Topics:")[0].split()
     assert near and len(near) == len(set(near))
+
+
+# ---- a topic's meaning follows the glossary: each topic holds the fingerprint of the definition it re-read, per word
+
+def fingerprint(entry) -> str:
+    return hashlib.sha256(" | ".join([entry.definition, *entry.avoid]).encode()).hexdigest()[:8]
+
+
+def stale_readings(glossary, raw) -> list[str]:
+    """One clear line for each word of each topic whose definition changed since the topic was re-read, or whose reading is missing."""
+    by_word = {e.word.lower(): e for e in glossary}
+    lines = []
+    for t in raw["topic"]:
+        read = t.get("read", {})
+        for w in t["words"]:
+            now = fingerprint(by_word[w.lower()])
+            if read.get(w) != now:
+                lines.append(
+                    f"la définition de « {w} » a changé (ou n'a jamais été relue) : relis le sujet « {t['name']} », "
+                    f"puis mets read.{w} = \"{now}\" dans help.toml"
+                )
+    return lines
+
+
+def test_a_topic_holds_the_fingerprint_of_each_definition_it_re_read():
+    raw = tomllib.loads((Path(helps.__file__).with_name("help.toml")).read_text(encoding="utf-8"))
+    assert stale_readings(helps.entries(glossary_text()), raw) == []
+    assert all(set(t.get("read", {})) == set(t["words"]) for t in raw["topic"])
+
+
+def test_the_fingerprint_guard_bites_when_a_definition_moves_and_says_which_topic_to_re_read():
+    raw = {"topic": [{"name": "card", "words": ["Card"], "read": {"Card": "00000000"}}]}
+    glossary = helps.entries(glossary_text())
+    [message] = stale_readings(glossary, raw)
+    assert "« Card »" in message and "« card »" in message and "relis le sujet" in message
+    raw["topic"][0]["read"]["Card"] = fingerprint(next(e for e in glossary if e.word == "Card"))
+    assert stale_readings(glossary, raw) == []

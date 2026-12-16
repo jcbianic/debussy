@@ -228,6 +228,12 @@ says why for each entry, and only shrinks.
   security boundary. The gateway answers whoever presents a Director's badge (ADR 0027, ADR 0107): from the network a boundary against a machine that holds no secret, for a session of the hub or a peer never a proof, so the console reads through `useGateway`,
   never `$fetch`. `test_inside_a_session_the_caller_is_that_session`, `test_the_caller_is_the_session_that_runs_it`,
   `test_without_a_session_every_route_but_health_and_director_answers_401`.
+- **`debussy help` has three sources, one each** (card 541). The CLI is the reference: a command, an option and what `-h` says are
+  read from it, never copied. `docs/GLOSSARY.md` holds the words: `help` prints a definition as written. `core/cli/debussy_cli/help.toml`
+  holds the routes (topics, gestures). Move a command or an option a gesture cites: `test_every_template_reads_as_a_command_of_the_cli`
+  fails. Move a word's definition: `test_a_topic_holds_the_fingerprint_of_each_definition_it_re_read` names the topic to re-read and the
+  `read` value to set once it is. Rename a glossary word a topic cites: `test_every_word_of_a_topic_is_in_the_glossary`. A command's
+  behaviour that changes with its name and options unchanged, and the wording of `-h`, no test holds: the review does.
 - **A commit a person can read.** A subject line of at most 72 characters says what changed; a short body after a blank line says why,
   when the subject does not. The review.
 - **A pull request a person can review.** One concern, under about 800 changed lines (lockfiles and generated files aside). The review.

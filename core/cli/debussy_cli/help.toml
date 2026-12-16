@@ -1,3 +1,5 @@
+# `read` is, for each word a topic cites, the fingerprint of the glossary definition the topic was last re-read against: when the
+# glossary moves, the guard names the topic to re-read and the value to set (test_a_topic_holds_the_fingerprint_...).
 # The topics `debussy help` teaches (card 541). A gesture's `run` is its template: `{card}` and `{board}` become the card and the board of the
 # session that asks (`<n>` and `<board>` outside one). The prose never says `debussy`; a guard reads each `run` with the CLI's own parser.
 
@@ -6,6 +8,7 @@ name = "card"
 title = "move a card forward"
 summary = "A card is a piece of work to deliver, addressed by its number: a brief, a board, a type, a state, a journal and artifacts. Its handler moves it; the Director decides."
 words = ["card", "handler", "journal", "progress", "gate"]
+read = { card = "fd815df6", handler = "7dbb67ec", journal = "b281cf39", progress = "b38e79a8", gate = "026dce33" }
 see = []
 
 [[topic.gesture]]
@@ -38,6 +41,7 @@ name = "artifacts"
 title = "deposit what a card produces"
 summary = "An artifact is a file or a link deposited on a card, of a type its card type declares; each deposit is a version, appended, never rewritten."
 words = ["artifact", "card", "captures"]
+read = { artifact = "3e058faa", card = "fd815df6", captures = "ddd38621" }
 see = ["questions"]
 
 [[topic.gesture]]
@@ -70,6 +74,7 @@ name = "questions"
 title = "ask the Director and read the answers"
 summary = "A questionnaire is an artifact of questions, each with its options and the one you recommend. The verdict waits for the last answer."
 words = ["questionnaire", "artifact"]
+read = { questionnaire = "7afe4ee1", artifact = "3e058faa" }
 see = ["artifacts"]
 
 [[topic.gesture]]
@@ -97,6 +102,7 @@ name = "delegate"
 title = "give part of your work to another agent"
 summary = "A delegation is an assignment your own owns: another agent works on a brief and you are told when its run ends. It works in a worksite you choose."
 words = ["delegation", "worksite"]
+read = { delegation = "059c5245", worksite = "0f8acc8e" }
 see = []
 
 [[topic.gesture]]
@@ -129,6 +135,7 @@ name = "test"
 title = "check your work before you push"
 summary = "The board declares the steps to pass; a light one runs here, a heavy one goes through the line. Any other long command goes through the line too."
 words = ["job"]
+read = { job = "f52986e2" }
 see = []
 
 [[topic.gesture]]
@@ -156,6 +163,7 @@ name = "board"
 title = "read a board's rules"
 summary = "A board declares its states and card types. Read them from the board, never from memory: they differ from one instance to the next."
 words = ["board", "card"]
+read = { board = "b139f85d", card = "fd815df6" }
 see = ["card"]
 
 [[topic.gesture]]
