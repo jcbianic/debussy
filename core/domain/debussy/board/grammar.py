@@ -112,6 +112,8 @@ whose grammar is this module's:
                                         # verdict (its `on`) are deposited again after it
     recipe = "apercu"                   # optional: the id of a [[recipes]] table of the board: the command that produces this artifact (form = "captures"
                                         # or "file", with `{out}`) or serves it (form = "server", see below)
+    publish = "revue"                   # optional, and only with form = "link": the id of a [[recipes]] table, the command that publishes the Director's review on
+                                        # the pull request (card 545, `{review}` is the file of the review; see below)
     contract = "Critères d'acceptation" # optional, and only with form = "file": the title of the section of its markdown where the criteria of the card's
                                         # contract are written, one bullet each, `- [Cn: test, capture] text` (ADR 0072, card 308); a deposit
                                         # of it is one .md file, refused when that section is absent or a criterion is ill formed
