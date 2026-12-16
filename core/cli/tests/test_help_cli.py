@@ -389,9 +389,10 @@ def test_a_topic_holds_the_fingerprint_of_each_definition_it_re_read():
 
 
 def test_the_fingerprint_guard_bites_when_a_definition_moves_and_says_which_topic_to_re_read():
-    raw = {"topic": [{"name": "card", "words": ["Card"], "read": {"Card": "00000000"}}]}
+    read = {"Card": "00000000"}
+    raw = {"topic": [{"name": "card", "words": ["Card"], "read": read}]}
     glossary = helps.entries(glossary_text())
     [message] = stale_readings(glossary, raw)
     assert "« Card »" in message and "« card »" in message and "relis le sujet" in message
-    raw["topic"][0]["read"]["Card"] = fingerprint(next(e for e in glossary if e.word == "Card"))
+    read["Card"] = fingerprint(next(e for e in glossary if e.word == "Card"))
     assert stale_readings(glossary, raw) == []
