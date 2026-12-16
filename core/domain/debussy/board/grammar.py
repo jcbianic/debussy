@@ -1689,7 +1689,8 @@ class _Reader:
             raise self.bad(f"{at}.walkthrough", "une visite ne se déclare que sur un artefact de forme file")
         if walkthrough and (plan or findings or contract):
             raise self.bad(f"{at}.walkthrough", "la visite est un autre artefact que le plan, la revue ou le contrat")
-        publish, publish_run = "", ()
+        publish = ""
+        publish_run: tuple[str, ...] = ()
         if "publish" in a:
             if f.recipe != "merges":
                 raise self.bad(f"{at}.publish", "une recette de publication se cite depuis un lien")

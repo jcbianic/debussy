@@ -198,6 +198,6 @@ def test_the_unpublished_are_the_directors_comments_of_the_repository_on_this_pu
         comment(6, "a.py", on_pull="8"),  # written on another one
         done,
     ]
-    named = lambda n: {7: 5, 8: 6}.get(n, n)  # noqa: E731
-    assert [e.id for e in d.unpublished(entries, "", ["api"], 5, named)] == [2, 5]
-    assert [e.id for e in d.unpublished(entries, "api", [], 5, named)] == [3]
+    named = {7: 5, 8: 6}.get
+    assert [e.id for e in d.unpublished(entries, "", ["api"], 5, lambda n: named(n, n))] == [2, 5]
+    assert [e.id for e in d.unpublished(entries, "api", [], 5, lambda n: named(n, n))] == [3]
