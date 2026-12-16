@@ -1,12 +1,16 @@
 // The publication of the Director's review on a pull request from the Diff tab or the walkthrough (card 545): an act of the Director, `publish(artifact)`, which answers when the recipe's command ended.
 // What the console shows is the diff read again after it (the view's count, the last publication, a publication unsettled), never the act's answer alone. A refusal of the domain (404, 409, 422)
 // is told in a toast with its why; a command that did not publish (`failed`, `timeout`) in one with its code and the end of its output. A network error shows nothing of its own.
-import type { CardPublishRun } from "../utils/cards";
+import type { CardDiff, CardPublishRun } from "../utils/cards";
 
 const REFUSED = new Set([404, 409, 422]);
 
-/** `reread`: reads the card's diff again. */
-export function useCardPublish(card: () => string, reread: () => Promise<unknown>) {
+/** The pull requests of the card's diff that may be published on, taken from what the page's region read under `card-diff-<n>` (nothing is read here: it costs no request more); the diff is asked again after an act. */
+export function useCardPublish(card: () => string) {
+  const key = `card-diff-${card()}`;
+  const read = useNuxtData<{ diff: CardDiff }>(key).data;
+  const sources = computed(() => (read.value?.diff.sources ?? []).filter((s) => s.publish));
+  const reread = () => refreshNuxtData([key]);
   const api = useCardsApi();
   const toast = useToast();
   const { t } = useI18n();
@@ -24,5 +28,5 @@ export function useCardPublish(card: () => string, reread: () => Promise<unknown
     else if (got && got.outcome !== "published") toast.add({ title: got.outcome === "timeout" ? t("card.publish.timeout") : t("card.publish.failed", { code: got.code ?? "—" }), description: got.tail, color: "error" });
     await reread();
   };
-  return { publishing, publish };
+  return { sources, publishing, publish };
 }
