@@ -65,6 +65,24 @@ aucun agent au travail sur la carte ; PR ni fusionnée ni fermée ; pas de fusio
 Ce que T1 livre : la grammaire (un board déclare la recette, `board show` refuse une recette mal formée) et la ligne du handler. Rien ne la
 lance encore.
 
+## Amendement de D2 (carte 545) : la recette de publication
+
+**A5. Une seconde clé sur le `link`, `publish = "<id>"`**, à côté de `recipe`. Elle cite une recette du board qui publie sur la PR la revue
+que le Directeur a écrite sur la diff. Mêmes règles que pour la fusion (l'établi, hors de tout dépôt : ni `cwd`, ni `repository`, ni `ready`,
+ni `{out}`, ni `{port}`) et **cinq variables** : les quatre de A2 plus `{review}`, le chemin du fichier JSON de la revue. `{review}` est
+refusé dans une recette de fusion. Une recette n'a qu'un usage : une recette de fusion ne se cite pas non plus comme recette de publication.
+
+**A6. L'établi porte la revue.** Avant de lancer la commande, Debussy écrit `review-<artefact>.json` dans l'établi de la carte : le corps
+que GitHub attend (`commit_id`, `event`, `body`, `comments[]`), que le module Git compose. La recette ne fait que l'envoyer
+(`gh api … --input {review}`) ; elle ne choisit ni les lignes ni le texte.
+
+**A7. Même délai de 2 min, et le code est le seul résultat.** Debussy ne lit pas les revues de GitHub : code 0, la publication est
+`published` ; hors délai, `timeout` ; autre code, `failed`. Un échec laisse les commentaires à publier.
+
+**A8. Le verrou `PUBLISHING` et `--settle`.** Un début sans fin se lit comme une publication en cours, et il ne s'en lève pas avec le temps :
+une fin ne manque que si le processus est mort. `debussy card publish --settle published|unpublished` écrit la fin que le Directeur dit
+avoir vue sur la PR : `published` compte les commentaires du début comme publiés, `unpublished` les laisse à publier.
+
 ## Options écartées
 
 - **Un parcours moqué** : il demande une gateway de fixtures ; le parcours réel moque déjà l'extérieur.
