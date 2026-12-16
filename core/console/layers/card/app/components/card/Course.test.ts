@@ -48,6 +48,14 @@ test("523:C3 a decision: tinted and « attend ta décision » when awaited, a ti
   assert.equal(ahead.find("[data-test=card-stage-build] .card-stage__second")!.textContent, "jamais atteinte");
 });
 
+test("544:C5 a decision asked and not receivable is dotted and says « non recevable », apart from one awaited", async () => {
+  const { find } = await mount(Course, PROPS({ course: COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => (x.decision === "validation" ? { ...x, status: "held" } : x)) })) as unknown as CardDetail["course"] }));
+  const row = find("[data-test=card-frieze-validation]")!;
+  assert.equal(row.getAttribute("data-status"), "held");
+  assert.match(row.textContent!, /non recevable/);
+  assert.equal(row.hasAttribute("data-future"), true);
+});
+
 test("523:C7 a finished card says its end on its last stage, never « en cours »", async () => {
   const course = COURSE.map((g) => (g.result ? { ...g, seconds: 250_000, steps: [step("validation", "visited"), step("landing", "current", "Atterrissage", { seconds: 248_000 })] } : g)) as unknown as CardDetail["course"];
   const done = await mount(Course, PROPS({ course, outcome: "success" }));

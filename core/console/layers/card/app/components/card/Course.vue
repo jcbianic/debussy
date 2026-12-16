@@ -80,10 +80,11 @@ watch(() => props.asking?.busy, (now, was) => {
             <li v-if="refused(pieces.get(r.stage)!.tray.map((x) => x.tab))" class="card-refusal" role="alert" :data-row="`refusal:${r.stage}`"><UIcon name="i-lucide-circle-alert" aria-hidden="true" /><span>{{ refused(pieces.get(r.stage)!.tray.map((x) => x.tab)) }}</span><button type="button" class="card-ibtn" :aria-label="t('card.course.dismiss')" @click="emit('dismiss')"><UIcon name="i-lucide-x" /></button></li>
           </template>
         </template>
-        <li v-else role="presentation" class="card-frieze-decision" :data-row="r.key" :data-status="r.status" :data-future="r.status === 'upcoming' || undefined" :data-test="`card-frieze-${r.decision}`">
+        <li v-else role="presentation" class="card-frieze-decision" :data-row="r.key" :data-status="r.status" :data-future="r.status === 'upcoming' || r.status === 'held' || undefined" :data-test="`card-frieze-${r.decision}`">
           <i aria-hidden="true" />
           <b>{{ r.label }}</b>
           <small v-if="r.status === 'awaited'">{{ t("card.frieze.awaitsDecision") }}</small>
+          <small v-else-if="r.status === 'held'" data-test="card-frieze-held">{{ t("card.frieze.held") }}</small>
           <small v-else-if="r.status === 'taken'"><UIcon name="i-lucide-check" data-test="card-frieze-tick" />{{ r.option }}</small>
           <small v-else>{{ t("card.frieze.upcoming") }}</small>
         </li>

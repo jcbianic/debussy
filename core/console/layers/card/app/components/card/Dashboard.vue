@@ -61,12 +61,8 @@ const opens = computed(() => cardOpensStages(props.detail.course));   // the sta
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
 /** A box of the dag is open: the page is the answer being given, so the foot does not ask for it again. */
 const inBox = computed(() => !!dag.value && !!box.value);
-/** The verdicts the Director may take before he is asked (the brick's `ahead`: a questionnaire still waits, or its pieces predate the
- *  answers), offered behind a button so that the answer stays the first gesture; folded again on another card. */
-const early = ref(false);
 /** The line at the foot that leads to a question that waits: not on the conversation, where the question is a bubble and the field answers it. */
 const refer = computed(() => props.detail.waiting.some((l) => l.answerable.length) && !(props.tab === CARD_TALK_TAB && talkView.value === "chat"));
-watch(() => props.detail.card.id, () => { early.value = false; });
 /** The stage chosen in the rail (E2): that of the piece open at the load, else the stage the card is in; a click on a stage shows its pieces and opens the first (unless the piece open is one of them); `[` and `]` to a piece of another
  *  stage move the choice; a tool keeps it; another card starts again. */
 const stage = ref(cardStageChoice(props.detail, props.tab));
@@ -205,7 +201,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
       </section>
       </div>
     </div>
-    <div v-if="(detail.awaited.length || refer || expected.length || detail.ahead.length || stale || detail.contract?.judged) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
+    <div v-if="(detail.awaited.length || refer || expected.length || detail.held.length || stale || detail.contract?.judged) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
       <CardStale v-if="stale" :stale="stale" @close="emit('closeStale')" />
       <CardWaiting v-if="refer" :lines="detail.waiting" @open="talkView = 'chat'; emit('tab', CARD_TALK_TAB)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
@@ -214,13 +210,7 @@ onBeforeUnmount(() => clearTimeout(forgetting));
         v-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
         @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
       />
-      <template v-if="detail.ahead.length && !detail.awaited.length">
-        <CardDecisions
-          v-if="early" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.ahead" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
-          @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
-        />
-        <UButton v-else color="neutral" variant="outline" icon="i-lucide-gavel" :label="cardAheadText(expected.length > 0, tongue)" data-test="card-ahead-open" @click="early = true" />
-      </template>
+      <CardHeld v-if="detail.held.length && !detail.awaited.length" :held="detail.held" @open="(t) => emit('tab', t)" />
     </div>
   </div>
 </template>

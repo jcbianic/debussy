@@ -698,7 +698,7 @@ class CourseDecision(View):
 
     decision: str
     label: str
-    status: Literal["awaited", "taken", "upcoming"]
+    status: Literal["awaited", "held", "taken", "upcoming"]
     option: str = ""
     option_label: str = ""
     green: bool = False

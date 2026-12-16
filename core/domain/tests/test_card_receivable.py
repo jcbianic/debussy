@@ -83,3 +83,12 @@ def test_a_card_that_is_not_receivable_is_archived_all_the_same(card):
     card.cards.set("1", Change.archived())
     shown = card.cards.get("1")
     assert shown.card.archived_at and shown.held == []
+
+
+@pytest.mark.proves("544:C5")
+def test_the_course_draws_a_decision_not_receivable_apart_from_one_awaited(card, tmp_path):
+    status = lambda: [x.status for s in card.cards.get("1").course for x in s.decisions if x.decision == "framing"]  # noqa: E731
+    assert status() == ["held"]
+    put(card, tmp_path, "framing")
+    put(card, tmp_path, "demo")
+    assert status() == ["awaited"]

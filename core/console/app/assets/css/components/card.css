@@ -50,6 +50,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-frieze-decision[data-status="awaited"] > i { border-color: var(--sk-human); background: var(--sk-human); }
 .card-frieze-decision[data-status="awaited"] small { color: var(--sk-human); font-weight: 600; }
 .card-stage[data-future] > i, .card-frieze-decision[data-future] > i { border-style: dashed; }
+.card-frieze-decision[data-status="held"] { margin: 2px 0; border: 1px dashed var(--sk-line2); border-radius: 10px; background: var(--sk-sunk); }
 .card-line__warn { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-warn); font-size: 11px; }   /* the Diff tab's tally (CardDiffTallyRegion), in the bar */
 .card-line__warn svg { width: 12px; height: 12px; }
 .card-line__meta { color: var(--sk-ink3); font: 500 11px/1.4 var(--sk-font-mono); white-space: nowrap; }
@@ -490,6 +491,37 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 /* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
 .card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; }   /* no overflow here: the mentions' list opens upward from the note's field, over the page */
 @media (max-width: 1100px) { .card-foot { padding-right: var(--sk-fab-clear); } }   /* across the screen, its buttons would sit under the new-card button */
+
+/* The foot of a card whose decision is not receivable yet (card 544): the frame stays where the decision's was, neutral, tinted « you » only when the Director holds the card. */
+.card-held { border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
+.card-held[data-you] { border-color: color-mix(in oklab, var(--sk-human) 55%, transparent); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); }
+.card-held__bar { display: grid; grid-template-columns: minmax(0, auto) auto minmax(0, 1fr); align-items: center; gap: 8px 12px; min-height: 54px; padding: 6px 14px; }
+.card-held__head { display: flex; flex-direction: column; min-width: 0; }
+.card-held__head small { color: var(--sk-ink3); font-size: 12px; }
+.card-held__title { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--sk-ink); cursor: pointer; }
+.card-held__title b { font-size: 14px; }
+.card-held__chev { transition: transform 0.14s; }
+.card-held[data-open="true"] .card-held__chev { transform: rotate(180deg); }
+.card-held__why { display: inline-flex; align-items: center; gap: 4px; }
+.card-held__chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px 0 5px; border: 1px solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-docked); color: var(--sk-ink2); font: 600 12px/1 var(--sk-font-mono); white-space: nowrap; }
+.card-held__chip[data-kind="missing"] { color: var(--sk-bad); border-color: color-mix(in oklab, var(--sk-bad) 40%, transparent); }
+.card-held__chip[data-kind="stale"] { color: var(--sk-warn); border-color: color-mix(in oklab, var(--sk-warn) 45%, transparent); }
+.card-held__chip[data-kind="question"] { color: var(--sk-info); border-color: color-mix(in oklab, var(--sk-info) 40%, transparent); }
+.card-held__chip[data-kind="talk"] { color: var(--sk-accent); border-color: color-mix(in oklab, var(--sk-accent) 40%, transparent); }
+.card-held[data-you] .card-held__chip[data-kind="question"] { color: var(--sk-human); border-color: color-mix(in oklab, var(--sk-human) 45%, transparent); }
+.card-held__hand { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; justify-self: end; min-width: 0; color: var(--sk-ink2); font-size: 13px; }
+.card-held__hand b { color: var(--sk-ink); white-space: nowrap; }
+.card-held__hand b[data-who="director"] { color: var(--sk-human); }
+.card-held__list { display: none; gap: 2px; margin: 0; padding: 0 14px 10px 42px; list-style: none; font-size: 13px; }
+.card-held[data-open="true"] .card-held__list { display: grid; }
+.card-held__list li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 28px; border-top: 1px solid var(--sk-line); }
+.card-held__list li[data-kind="missing"] > svg { color: var(--sk-bad); }
+.card-held__list li[data-kind="stale"] > svg { color: var(--sk-warn); }
+.card-held__list li[data-kind="question"] > svg { color: var(--sk-info); }
+.card-held__list li[data-kind="talk"] > svg { color: var(--sk-accent); }
+.card-held__who { color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+@media (max-width: 1100px) { .card-held__bar { grid-template-columns: minmax(0, 1fr) auto; } .card-held__hand { grid-column: 1 / -1; justify-self: start; } }
+@media (prefers-reduced-motion: reduce) { .card-held__chev { transition: none; } }
 /* The line at the foot that leads to the questions of the handler that wait (CardWaiting): solid and opaque, over the ground of the foot. */
 .card-refer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-refer > .iconify { color: var(--sk-human); }

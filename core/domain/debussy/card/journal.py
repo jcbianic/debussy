@@ -1262,11 +1262,17 @@ def since(lines: Iterable[Entry]) -> str:
 
 
 def course(
-    lines: Iterable[Entry], words: Words, shape: Sequence[StageShape], state: str, now: str, awaited: Iterable[str] = ()
+    lines: Iterable[Entry],
+    words: Words,
+    shape: Sequence[StageShape],
+    state: str,
+    now: str,
+    awaited: Iterable[str] = (),
+    held: Iterable[str] = (),
 ) -> list[CourseStage]:
     """The card's course: the shape its type gives (`cycle.course`, cut by its decisions) filled with what the card lived. Each stage has
     its states as steps, the card's visits (from its `state` lines), the time it spent there (to `now` for the current one), and whether
-    it is there, was there, or never went. A decision is awaited (`awaited`: the ids the card awaits), taken (its last line says with
+    it is there, was there, or never went. A decision is awaited (`awaited`: the ids the card awaits), held (`held`: asked, not receivable yet), taken (its last line says with
     which option) or to come. A free piece moves to the stage of the state the card was at when it first deposited it. The states the
     card went to that no stage holds come in a last stage."""
     found = list(lines)
@@ -1297,6 +1303,8 @@ def course(
         base = {"decision": x.decision.id, "label": label, "before": x.before, "opens": stage_at[x.before], "pieces": x.pieces}
         if x.decision.id in set(awaited):
             return CourseDecision(status="awaited", **base)  # type: ignore[arg-type]
+        if x.decision.id in set(held):
+            return CourseDecision(status="held", **base)  # type: ignore[arg-type]
         if (t := taken.get(x.decision.id)) is None:
             return CourseDecision(status="upcoming", **base)  # type: ignore[arg-type]
         c = t[0]

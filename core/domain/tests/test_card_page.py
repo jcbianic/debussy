@@ -165,7 +165,7 @@ def test_a_decision_is_to_come_awaited_or_taken_with_its_option_and_names_the_st
     def decisions():
         return [(x.decision, x.status, x.option, x.green, x.opens) for g in auto.cards.get("1").course for x in g.decisions]
 
-    assert decisions() == [("framing", "upcoming", "", False, "build"), ("validation", "upcoming", "", False, "validation")]
+    assert decisions() == [("framing", "held", "", False, "build"), ("validation", "upcoming", "", False, "validation")]
     deposit(auto, "framing", tmp_path, "cadrage.md")
     assert decisions()[0][:3] == ("framing", "awaited", "")
     decide(auto, "framing", "revise", "Plus court.")

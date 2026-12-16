@@ -49,7 +49,7 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCo
  *  `again`: the states visited more than once; `pieces`: the types the stage holds, in the order of the course. */
 export type CardRailRow =
   | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; ended: "" | "success" | "failure"; seconds: number; waiting: string; again: { label: string; visits: number }[]; pieces: string[] }
-  | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string };
+  | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "held" | "taken" | "upcoming"; option: string };
 
 /** The rail of a card's course: its stages and its decisions, in two rules. A decision stands before the stage it opens (its `before` is that stage's first state), or after the line of its stage when it stands inside it (the result stage);
  *  the pieces of a decision belong to the stage drawn above its diamond (the first, when none is), the pieces of a stage stay in it. At an end, the stage the card is in says it and does not count the time since. */

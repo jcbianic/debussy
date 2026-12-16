@@ -65,6 +65,9 @@ export const CARDS_LIST = "/observability/cards";
 
 /** A decision the card awaits, since when, and the deposits it is taken on. */
 export type CardAwaited = Schemas["AwaitedView"];
+/** A decision asked and not receivable yet, with why (`HeldView`): its reasons, each a kind, a hand and its words. */
+export type CardHeldDecision = Schemas["HeldView"];
+export type CardHeldReason = Schemas["ReasonView"];
 /** A line of the card's journal that waits for its answer (its type says which kind answers which), and the kinds the Director may
  *  answer it with. Not a questionnaire's question: that one is `CardQuestion`, settled by `card answer`. */
 export type CardWaitingLine = Schemas["WaitingLine"];
@@ -384,10 +387,6 @@ export function cardVersionState(shelf: { awaited: boolean; versions: readonly {
   return shelf.awaited && shelf.versions.at(-1)?.n === v.n ? "awaited" : undefined;
 }
 
-
-/** The button that offers a card's verdicts before the Director is asked (the brick's `ahead`): to let the card go or drop it without
- * waiting for the answers he still owes, or for the pieces its handler must deposit again after them. */
-export const cardAheadText = (answering: boolean, { t }: Tongue) => (answering ? t("card.ahead.answers") : t("card.ahead.deposit"));
 
 /** A card as the owner of a mission: « #89 Its title » (the domain names a card's mission's owner by its title), leading to its page. */
 export const cardOwner = (ref: string, name: string) => ({ icon: "i-lucide-square-kanban", label: `#${ref} ${name}`.trim(), to: cardPath({ id: Number(ref) }) });
