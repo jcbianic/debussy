@@ -705,7 +705,16 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
         ),
         (framed(), "framing", "maybe", "", Kind.INVALID, "OPTION", "« Verdict de cadrage » n'a pas d'option 'maybe' : go, revise"),
         (framed(), "framing", "revise", " ", Kind.INVALID, "NOTE", "« Réviser le cadrage » se prend avec une note"),
-        (Facts("framing"), "framing", "go", "", Kind.REFUSED, "NO_ARTIFACT", "se prend sur « Le cadrage » : pas encore déposé"),
+        pytest.param(
+            Facts("framing"),
+            "framing",
+            "go",
+            "",
+            Kind.REFUSED,
+            "NOT_RECEIVABLE",
+            "déposer « Le cadrage »",
+            marks=pytest.mark.proves("544:C1"),
+        ),
     ],
 )
 def test_a_decision_is_refused_with_the_reason(facts, decision, option, note, kind, code, why):

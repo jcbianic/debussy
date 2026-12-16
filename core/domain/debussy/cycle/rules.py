@@ -23,9 +23,11 @@ from debussy.cycle.views import (
     DecisionView,
     DemandedView,
     GateView,
+    HeldView,
     HoldView,
     JournalKindView,
     MoveView,
+    ReasonView,
     RetypeView,
     StageShape,
     StateView,
@@ -128,10 +130,13 @@ class CycleRules:
         (`judge.Cycle._validating`)."""
         return self._cycle._validating(facts)
 
-    def ahead(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the Director may take before he is asked (`judge.Cycle.ahead`), each on its pieces."""
+    def held(self, facts: d.Facts) -> list[HeldView]:
+        """The decisions asked and not receivable, each with why (`judge.Cycle.held`)."""
         t = self._cycle.type_of(facts)
-        return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.ahead(facts)]
+        return [
+            HeldView(**DecisionView.of(x, d.pieces(t, x, facts)).model_dump(), reasons=[ReasonView(**r._asdict()) for r in why])
+            for x, why in self._cycle.held(facts)
+        ]
 
     def due(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card is due: its handler must deposit their pieces first (`judge.Cycle.due`)."""

@@ -247,6 +247,9 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
         "card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "ok"
     )  # read before the decision above
     assert late.exit_code == 3 and "STALE" in late.output and f"depuis votre lecture (ligne {read})" in late.output
+    refused = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
+    assert refused.exit_code == 3 and "NOT_RECEIVABLE" in refused.output  # sent back: asked again once the handler deposits again
+    cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=handler)
     r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
     assert r.output.strip().startswith("decided Validation : Validé (green)")
     assert cli("card", "state", "--id", "1", "--to", "delivered", env=handler).exit_code == 0
@@ -779,6 +782,7 @@ def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path,
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
+    cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "https://github.com/o/r/pull/1", "--title", "PR")
     r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok", "--ask", "demo:optional")
     assert r.exit_code == 0 and r.output.startswith("decided Validation : Validé (green)")
     assert "demand delivered: La démo optional, missing" in cli("card", "show", "--id", "1").output
@@ -1130,7 +1134,9 @@ def test_a_card_artifact_show_reads_what_was_deposited_for_every_form(world, tmp
 
 def test_a_card_artifact_show_reads_a_version_by_its_number(world, tmp_path, cli):
     world.define(
-        "relire", RELIRE + '[[types.decisions]]\nid = "plan"\non = ["plan"]\noptions = [{ id = "go", label = "Go", green = true }]\n'
+        "relire",
+        RELIRE.replace('[[states]]\nid = "todo"\n', '[[states]]\nid = "todo"\n[[states]]\nid = "done"\nwhen = { decision = "plan" }\n')
+        + '[[types.decisions]]\nid = "plan"\non = ["plan"]\noptions = [{ id = "go", label = "Go", green = true }]\n',
     )
     cli("card", "create", "--title", "T", "--board", "relire")
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
