@@ -792,7 +792,7 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
     [capture] = put(shots, tmp_path, shot("a.png"))
     comment = lambda **kw: shots.cards.write("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
-    assert kind_of(lambda: comment(text="x" * 301)) == (Kind.INVALID, "TEXT")
+    assert kind_of(lambda: comment(text="x" * 1001)) == (Kind.INVALID, "TEXT")
     assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a mark
     assert kind_of(lambda: shots.cards.write("1", Comments(comments=[]), DIRECTOR)) == (Kind.INVALID, "COMMENT")
     shots.cards.set("1", Change.archived(reason="fini"), DIRECTOR)
