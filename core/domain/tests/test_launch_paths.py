@@ -11,6 +11,7 @@ from debussy.session import SetCeilings, Tell
 from debussy.session import model as session_model
 
 BRIEF = "Tu mènes le ticket 7."
+HELP = "\n\nSi tu hésites sur la commande à lancer : `debussy help`."  # what the core ends every brief on
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief=BRIEF)
 
 
@@ -50,7 +51,7 @@ def test_a_new_delegation_is_born_with_the_persona_and_the_instructions_of_the_d
     launch, resumes = world.agent.launches[-1]
     assert resumes is None and told.outcome == "started"
     assert given(launch).startswith("Tu t'appelles Alma.") and "Tu mènes." in given(launch)
-    assert launch.prompt.startswith(BRIEF + session_model.SEPARATOR) and launch.prompt.endswith("Commence.")
+    assert launch.prompt.startswith(BRIEF + HELP + session_model.SEPARATOR) and launch.prompt.endswith("Commence.")
 
 
 def test_the_handler_woken_by_a_message_resumes_its_session_without_the_brief(world):

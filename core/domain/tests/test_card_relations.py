@@ -114,7 +114,7 @@ def test_what_is_told_goes_down_with_its_brief_apart_and_the_report_comes_back_u
         "message",
         "card-handler · Une carte",
         "architect · pour card-handler",
-        "Tu es l'architecte.",
+        "Tu es l'architecte.\n\nSi tu hésites sur la commande à lancer : `debussy help`.",
         "Conçois-le.",
     )
     assert (up.sender_name, up.to_name, up.preamble, up.text) == (

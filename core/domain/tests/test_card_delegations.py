@@ -71,7 +71,7 @@ def test_a_delegation_told_a_brief_alone_shows_it_as_what_it_was_asked(world, ca
     at(world, "10:01:00")
     delegate(world, card, "archi-1", "architect", text="", brief="Tu es l'architecte.")
     [line] = world.cards.delegations(str(card)).delegations
-    assert line.ask == "Tu es l'architecte."
+    assert line.ask == "Tu es l'architecte.\n\nSi tu hésites sur la commande à lancer : `debussy help`."
 
 
 def test_a_delegation_that_gave_back_is_done_with_its_end_cost_and_last_word_until_the_handler_runs_again(world, card):

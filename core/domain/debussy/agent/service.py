@@ -286,6 +286,14 @@ class Assignments:
         req = req.model_copy(update={"birth": self._referred(req.birth)})
         role, launch = self._born_of(req.name.strip(), req.birth)
         kept = self._keeping(role)
+        # the line to `debussy help` is no brief: a blank text still needs one
+        if (
+            role is not None
+            and req.birth is not None
+            and not req.files
+            and not any(((role.brief or "").strip(), kept, req.birth.brief.strip()))
+        ):
+            checked_text(req.text)
         with self._lock, self._store.transaction():
             a = self._resolve(req.name.strip(), req.birth, role, caller, launch, kept)
         told = self._speak(a, req.text.strip(), caller, req.files)
@@ -2221,7 +2229,7 @@ class Assignments:
             model=role.model or "",
             effort=role.effort or "",
             cwd=birth.cwd,
-            brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip()) if x),
+            brief="\n\n".join(x for x in ((role.brief or "").strip(), kept, birth.brief.strip(), identity.HELP) if x),
             kit=launch.model_dump_json() if launch is not None else "",
             agent=role.kept(),
             threshold=birth.threshold,

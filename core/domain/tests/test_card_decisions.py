@@ -128,7 +128,8 @@ BRIEF_BEFORE_ADR_0056 = (
     "- `debussy board show --id auto --card-type work` : le type de ta carte (`work`), ce qu'elle porte et ce que prend son journal.\n\n"
     "L'équipe du board : `board-steward`, `card-handler`.\n\n"
     "## Ta carte : 1 « Un tableau »\nUne page.\n\n"
-    "Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`."
+    "Relis-la, avec ses artefacts, ses décisions, où elle peut aller et ce qu'elle attend : `debussy card show --id 1`.\n\n"
+    "Si tu hésites sur la commande à lancer : `debussy help`."
 )
 
 

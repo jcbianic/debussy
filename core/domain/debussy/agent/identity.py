@@ -32,6 +32,7 @@ Who plays an agent is not in its file: a persona is the instance's `personas/<wo
                                told who plays it (`persona`: the persona of the day, never the file's)
     agent.kept()               the agent as an assignment keeps the one it was born of: its role, no persona, no title
     conflict(agents, of=)      the first two agents that keep the same path or nested ones, in words naming both; None when none does
+    HELP                       the line every first message ends its pointers on: where to look when in doubt about a command
     owning(id, agents)         what the first message of an agent's session tells of the documents kept (its own, and a line to the command for the others')
     cited(text)                the `debussy …` commands a file's text cites: the words of each, then its options
     wrong(known, words, options)  why a command cited is wrong against the commands the CLI has (`known`: each command's path, `thing show`,
@@ -470,6 +471,7 @@ def owning(agent: str, agents: Mapping[str, Agent]) -> str:
 
 
 _MODE_OWN = {"shared": "partagé : les autres le lisent", "strict": "strict : les autres ne le lisent pas, ils te posent leurs questions"}
+HELP = "Si tu hésites sur la commande à lancer : `debussy help`."
 POINTER = "Avant d'écrire un document, lance `debussy agent documents` : il liste ceux que garde ton équipe, et que tu ne dois pas écrire."
 
 
