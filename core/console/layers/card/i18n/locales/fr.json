@@ -594,6 +594,22 @@
       "fileNotes": "Commentaires sur le fichier entier",
       "placeholderFile": "Commentaire sur ce fichier…"
     },
+    "publish": {
+      "label": "Publier sur la PR",
+      "running": "Publication…",
+      "ask": "Publier {n} commentaire sur #{number} | Publier {n} commentaires sur #{number}",
+      "nothing": "Rien à publier : envoyez d'abord votre revue.",
+      "noRecipe": "Pas de recette `publish` dans le board.",
+      "unsettled": "Une publication sur #{number} a commencé sans finir : vérifiez la PR, puis `debussy card publish --settle`.",
+      "done": "Rien de neuf depuis la publication sur #{number}.",
+      "sheet": "Publier sur #{number}",
+      "comments": "{n} commentaire | {n} commentaires",
+      "command": "Commande du board",
+      "confirm": "Publier sur #{number}",
+      "cancel": "Annuler",
+      "keys": "Entrée · Échap",
+      "published": "Publié sur #{number} : {lines} sur leurs lignes, {body} dans le corps"
+    },
     "queue": {
       "label": "Commentaires en attente",
       "title": "En attente ({n})",

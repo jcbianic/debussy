@@ -594,6 +594,22 @@
       "fileNotes": "Comments on the whole file",
       "placeholderFile": "Comment on this file…"
     },
+    "publish": {
+      "label": "Publish on the PR",
+      "running": "Publishing…",
+      "ask": "Publish {n} comment on #{number} | Publish {n} comments on #{number}",
+      "nothing": "Nothing to publish: send your review first.",
+      "noRecipe": "No `publish` recipe in the board.",
+      "unsettled": "A publication on #{number} began and never ended: check the PR, then `debussy card publish --settle`.",
+      "done": "Nothing new since the publication on #{number}.",
+      "sheet": "Publish on #{number}",
+      "comments": "{n} comment | {n} comments",
+      "command": "Board command",
+      "confirm": "Publish on #{number}",
+      "cancel": "Cancel",
+      "keys": "Enter · Esc",
+      "published": "Published on #{number}: {lines} on their lines, {body} in the body"
+    },
     "queue": {
       "label": "Pending comments",
       "title": "Pending ({n})",

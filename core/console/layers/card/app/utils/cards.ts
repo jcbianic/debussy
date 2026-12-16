@@ -106,6 +106,9 @@ export type CardDiffSource = Schemas["DiffSource"];
 /** What the Director may merge on the pull request a repository was read on (card 471). */
 export type CardMergeView = Schemas["MergeView"];
 export type CardMergeRun = Schemas["MergeRun"];
+/** What the Director may publish of his review on the pull request a repository was read on, and what the last publication did (card 545). */
+export type CardPublishView = Schemas["PublishView"];
+export type CardPublishRun = Schemas["PublishRun"];
 export type CardDiffRow = Schemas["DiffRow"];
 export type CardDiffComment = Schemas["DiffComment"];
 /** A comment on a line of the diff (`line` 0: the file), as the queue holds it and `POST /cards/{id}/review` takes it. */
