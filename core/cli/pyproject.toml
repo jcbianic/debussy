@@ -44,3 +44,5 @@ packages = ["debussy_cli"]
 "../console/tsconfig.json" = "debussy_cli/console/tsconfig.json"
 "../console/lint/debussy.mjs" = "debussy_cli/console/lint/debussy.mjs"
 "../console/lint/nuxt-maps.mjs" = "debussy_cli/console/lint/nuxt-maps.mjs"
+# The glossary, for `debussy help <word>` (card 541): an installed Debussy has no checkout to read `docs/` from. Not a console source.
+"../../docs/GLOSSARY.md" = "debussy_cli/GLOSSARY.md"

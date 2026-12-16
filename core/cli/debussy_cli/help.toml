@@ -1,0 +1,182 @@
+# `read` is, for each word a topic cites, the fingerprint of the glossary definition the topic was last re-read against: when the
+# glossary moves, the guard names the topic to re-read and the value to set (test_a_topic_holds_the_fingerprint_...).
+# The topics `debussy help` teaches (card 541). A gesture's `run` is its template: `{card}` and `{board}` become the card and the board of the
+# session that asks (`<n>` and `<board>` outside one). The prose never says `debussy`; a guard reads each `run` with the CLI's own parser.
+
+[[topic]]
+name = "card"
+title = "move a card forward"
+summary = "A card is a piece of work to deliver, addressed by its number: a brief, a board, a type, a state, a journal and artifacts. Its handler moves it; the Director decides."
+words = ["card", "handler", "journal", "progress", "gate"]
+read = { card = "fd815df6", handler = "7dbb67ec", journal = "b281cf39", progress = "b38e79a8", gate = "026dce33" }
+see = []
+
+[[topic.gesture]]
+name = "Read it"
+does = "brief, state, gates and what holds them, journal"
+run = "debussy card show --id {card}"
+
+[[topic.gesture]]
+name = "Say where it is"
+does = "one line; the last one is shown on the board"
+run = "debussy card progress --id {card} <text>"
+
+[[topic.gesture]]
+name = "Write to its journal"
+does = "a kind its type declares: the card's page lists them"
+run = "debussy card write --id {card} --kind <kind> <text>"
+
+[[topic.gesture]]
+name = "Move it"
+does = "only once the next state's gate is open"
+run = "debussy card state --id {card} --to <state>"
+
+[[topic.gesture]]
+name = "Declare its branch"
+does = "where its diff is read"
+run = "debussy card branch --id {card} --head <branch>"
+
+[[topic]]
+name = "artifacts"
+title = "deposit what a card produces"
+summary = "An artifact is a file or a link deposited on a card, of a type its card type declares; each deposit is a version, appended, never rewritten."
+words = ["artifact", "card", "captures"]
+read = { artifact = "3e058faa", card = "fd815df6", captures = "ddd38621" }
+see = ["questions"]
+
+[[topic.gesture]]
+name = "Deposit files"
+does = "one version of the type; repeat the option for the pieces of one version"
+run = "debussy card artifact --id {card} --type <type> --file <path>"
+
+[[topic.gesture]]
+name = "Deposit a link"
+does = "for a type that is a link, with an https address"
+run = "debussy card artifact --id {card} --type <type> --url <https-address>"
+
+[[topic.gesture]]
+name = "Deposit captures"
+does = "for a demo: the manifest and the images it names, repeat --file for each, at the commit they show"
+run = "debussy card artifact --id {card} --type <type> --file <file> --commit <sha>"
+
+[[topic.gesture]]
+name = "Read the last version"
+does = "as it was deposited, or an earlier one by its number"
+run = "debussy card artifact --id {card} --type <type> --show"
+
+[[topic.gesture]]
+name = "See what is asked"
+does = "the types a card's next step wants are on its page"
+run = "debussy card show --id {card}"
+
+[[topic]]
+name = "questions"
+title = "ask the Director and read the answers"
+summary = "A questionnaire is an artifact of questions, each with its options and the one you recommend. The verdict waits for the last answer."
+words = ["questionnaire", "artifact", "verdict"]
+read = { questionnaire = "7afe4ee1", artifact = "3e058faa", verdict = "bbc27d71" }
+see = ["artifacts"]
+
+[[topic.gesture]]
+name = "Put the questions"
+does = "deposit the questionnaire and wait for answers before the verdict"
+run = "debussy card artifact --id {card} --type <type> --file <questions> --interactive"
+
+[[topic.gesture]]
+name = "Ask an open question"
+does = "a line of the journal the Director reads and answers, when no options fit"
+run = "debussy card write --id {card} --kind question <text>"
+
+[[topic.gesture]]
+name = "Read the answers"
+does = "you are told when one comes; the last version holds them"
+run = "debussy card artifact --id {card} --type <type> --show"
+
+[[topic.gesture]]
+name = "Answer one"
+does = "one option for a question, with a note if it helps the handler"
+run = "debussy card answer --id {card} --question <question> --option <option>"
+
+[[topic]]
+name = "delegate"
+title = "give part of your work to another agent"
+summary = "A delegation is an assignment your own owns: another agent works on a brief and you are told when its run ends. It works in a worksite you choose."
+words = ["delegation", "worksite", "assignment"]
+read = { delegation = "059c5245", worksite = "0f8acc8e", assignment = "b15e6e85" }
+see = []
+
+[[topic.gesture]]
+name = "See who can take it"
+does = "every agent declared, with its model and what it has cost"
+run = "debussy agent list"
+
+[[topic.gesture]]
+name = "Give the work"
+does = "to any declared agent not already in your chain of owners; the text comes after the brief"
+run = "debussy agent delegate --to <agent> --brief <brief> <text>"
+
+[[topic.gesture]]
+name = "Choose where it works"
+does = "an absolute folder, else yours"
+run = "debussy agent delegate --to <agent> --cwd <folder> --brief <brief> <text>"
+
+[[topic.gesture]]
+name = "Speak to it again"
+does = "the same name reaches the same delegation"
+run = "debussy agent delegate --to <agent> --name <name> <text>"
+
+[[topic.gesture]]
+name = "See your team's documents"
+does = "those kept by others, which you do not write"
+run = "debussy agent documents"
+
+[[topic]]
+name = "test"
+title = "check your work before you push"
+summary = "The board declares the steps to pass; a light one runs here, a heavy one is queued. Any other long command is queued too."
+words = ["job"]
+read = { job = "f52986e2" }
+see = []
+
+[[topic.gesture]]
+name = "See what would run"
+does = "light or heavy, running nothing"
+run = "debussy test --list"
+
+[[topic.gesture]]
+name = "Run the steps"
+does = "the first failure stops the rest"
+run = "debussy test"
+
+[[topic.gesture]]
+name = "Run a long command"
+does = "queued, and your tool call is not held"
+run = "debussy run --detach -- <command>"
+
+[[topic.gesture]]
+name = "Wait for it"
+does = "the id is the one `--detach` printed; it exits with the job's return code"
+run = "debussy run wait --id 12"
+
+[[topic]]
+name = "board"
+title = "read a board's rules"
+summary = "A board declares its states and card types. Read them from the board, never from memory: they differ from one instance to the next."
+words = ["board", "card", "state", "card type"]
+read = { board = "b139f85d", card = "fd815df6", state = "04e02ca2", "card type" = "82f93e0c" }
+see = ["card"]
+
+[[topic.gesture]]
+name = "Read its workflow"
+does = "its states and card types, in words"
+run = "debussy board show --id {board} --workflow"
+
+[[topic.gesture]]
+name = "Read one card type"
+does = "what its cards carry and what their journal takes"
+run = "debussy board show --id {board} --card-type <type>"
+
+[[topic.gesture]]
+name = "Read the cards"
+does = "those of the board that are not archived"
+run = "debussy card list --board {board}"

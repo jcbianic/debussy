@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from debussy_cli import help as helps
+
 GLOSSARY = Path(__file__).resolve().parents[2] / "docs" / "GLOSSARY.md"
 
 MAX_SENTENCES = 2
 MAX_CHARACTERS = 300
 
-ENTRY_HEAD = re.compile(r"^\*\*([^*]+)\*\*.*:$")
-INLINE_AVOID = re.compile(r"\s*_Avoid_:.*$")
 # The `French:` clause is cut up to its first end of sentence, wherever it stands: what it says of the word is not measured.
 FRENCH_CLAUSE = re.compile(r"French:.*?(?:[.!?](?=\s|$)|$)")
 CODE = re.compile(r"`[^`]*`")
@@ -22,22 +22,9 @@ SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 
 
 def glossary_entries(text: str) -> list[tuple[int, str, str]]:
-    """Every entry as (line of its head, its word, its definition): the body without its `_Avoid_` and `French:` parts."""
-    lines = text.splitlines()
-    entries: list[tuple[int, str, str]] = []
-    for number, line in enumerate(lines):
-        head = ENTRY_HEAD.match(line)
-        if head is None or (number > 0 and lines[number - 1].strip()):
-            continue
-        body: list[str] = []
-        for following in lines[number + 1 :]:
-            if not following.strip():
-                break
-            if not following.startswith("_Avoid_"):
-                body.append(INLINE_AVOID.sub("", following).strip())
-        definition = FRENCH_CLAUSE.sub("", " ".join(body)).strip()
-        entries.append((number + 1, head.group(1), definition))
-    return entries
+    """Every entry as (line of its head, its word, its definition): the body without its `_Avoid_` and `French:` parts. The reading is
+    `debussy help`'s (one reader of the glossary); what it measures is this file's."""
+    return [(e.line, e.word, FRENCH_CLAUSE.sub("", e.definition).strip()) for e in helps.entries(text)]
 
 
 def sentence_count(definition: str) -> int:
