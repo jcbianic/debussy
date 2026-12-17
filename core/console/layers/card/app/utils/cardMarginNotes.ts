@@ -9,11 +9,20 @@ const ROW = 30;   // px of a docked line (`.source__inset[data-docked]`, card-ar
 const MAX = 4;   // docked lines shown by edge
 const BAR = 32;   // px of the bar « Fil k sur N » (`.source__margin-bar`, card-artifact.css)
 
-/** What the margin gives its caller: `bring(k)` scrolls the passage of thread `k` to the first third of the screen; `stop()` ends it all. */
+/** What the margin gives its caller: `bring(k)` scrolls the passage of thread `k` to the first third of the visible band; `stop()` ends it all. */
 export type CardMargin = { bring: (k: number) => void; stop: () => void };
 
-/** The scroll-padding of the page (what sticks at its top): where the visible band starts, and so the first third. */
-const stuck = () => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+/** The element that scrolls `el`'s page: the nearest ancestor that scrolls on its own (the artifact page does, on a tall screen), else the window (`null`). */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) return p;
+  return null;
+}
+
+/** The visible band, in the viewport's coordinates: what scrolls the text shows, from what sticks at its top (the scroll-padding) to its bottom. It starts the first third. */
+function band(by: HTMLElement | null): { top: number; bottom: number } {
+  if (by) { const r = by.getBoundingClientRect(); return { top: r.top + (parseFloat(getComputedStyle(by).scrollPaddingTop) || 0), bottom: r.bottom }; }
+  return { top: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, bottom: window.innerHeight };
+}
 
 /** Lays the margin notes of `root`'s table out now and whenever the table, a note, the scroll or the window changes. `fils` is read at each layout. */
 export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly MarginFil[], said: (current: number) => void = () => {}): CardMargin {
@@ -48,11 +57,11 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
     const stack = cardMarginStack(info.map((x) => x.top), info.map((x) => x.height), GAP);
     const needed = info.length ? stack[stack.length - 1]! + info[info.length - 1]!.height : 0;
     const min = needed > natural ? Math.ceil(needed) : 0;
-    const vt = stuck();
-    const top = Math.max(0, vt - origin);
-    const bottom = Math.max(top, Math.min(window.innerHeight - origin, Math.max(natural, min)));
+    const seen = band(scroller(root));
+    const top = Math.max(0, seen.top - origin);
+    const bottom = Math.max(top, Math.min(seen.bottom - origin, Math.max(natural, min)));
     const items: MarginItem[] = info.map((x) => ({ top: x.top, bottom: x.bottom, height: x.height, keep: !x.fil }));
-    const trait = vt + (window.innerHeight - vt) / 3 - origin + 1;   // the first third of the screen, a pixel of tolerance for the scroll's rounding
+    const trait = seen.top + (seen.bottom - seen.top) / 3 - origin + 1;   // the first third of the screen, a pixel of tolerance for the scroll's rounding
     const now = list.length ? cardMarginCurrent(list.map((f) => (rowAt(f.at)?.getBoundingClientRect().top ?? origin) - origin), trait) : -1;
     if (now !== current) { current = now; said(now); }
     const currentItem = now < 0 ? -1 : info.findIndex((x) => x.fil === list[now]);
@@ -79,7 +88,7 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
   const watch = () => { resize.disconnect(); resize.observe(table); table.querySelectorAll(":scope > .source__inset").forEach((n) => resize.observe(n)); };
   const mutation = new MutationObserver(() => { watch(); soon(); });
   mutation.observe(table, { childList: true });
-  window.addEventListener("scroll", soon, { passive: true });
+  document.addEventListener("scroll", soon, { capture: true, passive: true });   // the window's and the page's own scroller's: a scroll does not bubble
   window.addEventListener("resize", resized, { passive: true });
   watch();
   layout();
@@ -88,12 +97,13 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
       const fil = [...fils()][k];
       const el = fil && rowAt(fil.at);
       if (!el) return;
-      const vt = stuck();
-      window.scrollBy({ top: el.getBoundingClientRect().top - (vt + (window.innerHeight - vt) / 3), behavior: "instant" });
+      const by = scroller(root);
+      const seen = band(by);
+      (by ?? window).scrollBy({ top: el.getBoundingClientRect().top - (seen.top + (seen.bottom - seen.top) / 3), behavior: "instant" });
     },
     stop() {
       resize.disconnect(); mutation.disconnect();
-      window.removeEventListener("scroll", soon); window.removeEventListener("resize", resized);
+      document.removeEventListener("scroll", soon, true); window.removeEventListener("resize", resized);
       if (frame) cancelAnimationFrame(frame);
       table.style.minHeight = "";
     },
