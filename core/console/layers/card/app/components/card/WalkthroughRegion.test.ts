@@ -235,3 +235,68 @@ test("548:C3 a refusal keeps the field and its text, and says why", async () => 
   assert.equal(shown(), false, "the panel stays closed");
   unmount();
 });
+
+test("548:C2 an address left as it was is not a draft: closed unwritten and opened on another step, or opened on another target, the field takes the new address", async () => {
+  const { findAll, unmount } = await asking();
+  (findAll("[data-test=walk-ask]")[0] as HTMLElement).click();
+  await settle();
+  assert.match(field().value, /^Étape 1\/2 /);
+  panel().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await settle();
+  (findAll("[data-test=walk-ask]")[1] as HTMLElement).click();
+  await settle();
+  assert.match(field().value, /^Étape 2\/2 « .+ » : $/, "closed, then opened on the second step");
+  (findAll("[data-test=walk-ask-why]")[0] as HTMLElement).click();
+  await settle();
+  assert.match(field().value, /^Étape 1\/2 « .+ », explication : $/, "the panel open, another target");
+  unmount();
+});
+
+test("548:C6 a choice that is no longer among the agents is not said kept: the default is", async () => {
+  const { findAll, unmount } = await asking();
+  (findAll("[data-test=walk-ask]")[0] as HTMLElement).click();
+  await settle();
+  const select = document.querySelector("[data-test=walk-ask-agent]") as HTMLSelectElement;
+  select.value = "dev";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  unmount();
+  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }], agents: AGENTS.filter((a) => a.id !== "dev") as never }));
+  const again = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
+  await settle();
+  (again.findAll("[data-test=walk-ask]")[0] as HTMLElement).click();
+  await settle();
+  assert.match(document.querySelector("[data-test=walk-ask-kept]")!.textContent!, /Par défaut/);
+  again.unmount();
+});
+
+test("548:C3 a refusal is gone once the field closes, and only the field that was refused says it", async () => {
+  const { find, unmount } = await asking();
+  gateway.on("POST /api/cards/42/agents/arch/conversations", () => { throw gateway.failure(409, "La carte est archivée."); });
+  await typeOnLine("Pourquoi ?");
+  askLine().click();
+  await settle();
+  assert.ok(find("[data-test=walk-ask-line-failure]"));
+  (find("[data-test=review-form-cancel]") as HTMLElement).click();
+  await settle();
+  assert.equal(find("[data-test=card-composer]"), null, "cancelled");
+  await typeOnLine("");
+  assert.ok(askLine(), "a field is open again");
+  assert.equal(find("[data-test=walk-ask-line-failure]"), null, "not under the next field");
+  unmount();
+});
+
+test("548:C3 while a question goes, a second click sends no second one", async () => {
+  const { unmount } = await asking();
+  let release = () => {};
+  gateway.on("POST /api/cards/42/agents/arch/conversations", () => new Promise((r) => { release = () => r({ outcome: "started", session: "s9" }); }));
+  await typeOnLine("Pourquoi ?");
+  askLine().click();
+  askLine().click();
+  await settle();
+  assert.equal(gateway.to("POST /api/cards/42/agents/arch/conversations").length, 1);
+  assert.equal((askLine() as HTMLButtonElement).disabled, true);
+  release();
+  await settle();
+  unmount();
+});

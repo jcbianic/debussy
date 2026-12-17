@@ -10,7 +10,7 @@ export function useCardWalkAsk(card: () => string) {
   const read = useNuxtData<CardDetail>(`card-${card()}`).data;
   const agents = computed(() => (read.value?.agents ?? []).filter((a) => a.id));
   const chosen = usePref<string>("card-walk-ask-agent", "");
-  const kept = computed(() => !!chosen.value);
+  const kept = computed(() => !!chosen.value && agents.value.some((a) => a.id === chosen.value));   // a choice no longer among the agents is not said kept
   const agent = computed(() => cardWalkAskAgent(agents.value, chosen.value));
   const choose = (id: string) => { chosen.value = id; };
   const sessions = useState<Record<string, string>>(`card-walk-ask-${card()}`, () => ({}));
@@ -18,6 +18,7 @@ export function useCardWalkAsk(card: () => string) {
   const opened = ref(false);
   const prefill = ref("");
   const act = useAct();
+  const refused = ref("");   // the place of the field the last refusal came from, so that no other field says it
   /** Puts the question to the agent chosen, with the rule of a question; the thread it begins is the agent's for this card. */
   const send = async (text: string) => {
     const told = await api.talkAbout(card(), agent.value, cardWalkQuestion(text, tongue.value));
@@ -28,10 +29,13 @@ export function useCardWalkAsk(card: () => string) {
   /** A question put at once from a field of its own (`text`, with the target's address), or, the field empty, the panel opened on the address alone. True once the question is sent or the panel open; a refusal is `failure`, and the field stays as it is. */
   const ask = async (target: CardWalkTarget, text: string): Promise<boolean> => {
     if (!text.trim()) { open(target); return true; }
-    if (!(await act.run(() => send(`${cardWalkAddress(target, tongue.value)} : ${text.trim()}`)))) return false;
+    if (act.busy.value) return false;   // a question is going: a second click sends no second one
+    if (!(await act.run(() => send(`${cardWalkAddress(target, tongue.value)} : ${text.trim()}`)))) { refused.value = cardWalkAddress(target, tongue.value); return false; }
     prefill.value = ""; opened.value = true;
     return true;
   };
+  /** The refusal is forgotten: its field closed. */
+  const forget = () => { act.failure.value = ""; refused.value = ""; };
   const close = () => { opened.value = false; prefill.value = ""; };
-  return { agents, agent, choose, kept, session, opened, prefill, open, close, send, ask, failure: act.failure };
+  return { agents, agent, choose, kept, session, opened, prefill, open, close, send, ask, busy: act.busy, refusal: (target: CardWalkTarget) => (refused.value === cardWalkAddress(target, tongue.value) ? act.failure.value : ""), forget };
 }

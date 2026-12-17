@@ -10,9 +10,9 @@ const { walk, title, at, file, flash, go, goFile, unfolded, toggle, opened, unfo
 <template>
   <CardWalkthrough :walk="walk" :title="title" :at="at" :file="file" :flash="flash" :unfolded="unfolded" :opened="opened" :busy="busy || marking" :failure="failure || sendFailure" :queue="queue" :sending="sending" @comment="enqueue" @amend="amend" @discard="discard" @send="send" @mark="mark" @toggle="toggle" @go="go" @file="goFile" @unfold="unfold"><template #publish><CardPublishRegion :card="card" /></template>
     <template #ask="{ on, at: k, of, title: stepTitle, path, line, end, side, text, done }">
-      <div v-if="on === 'lines'" class="card-walk__ask-line">
-        <button type="button" class="card-walk__seen card-walk__ask" data-test="walk-ask-line" @click="ask.ask({ at: k, of, title: stepTitle, on: 'lines', path, line, end, side }, text).then((ok) => ok && done())"><UIcon name="i-lucide-message-circle-question-mark" aria-hidden="true" /> {{ t("card.walkthrough.ask.line") }}</button>
-        <BaseNotice v-if="ask.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="walk-ask-line-failure">{{ ask.failure.value }}</BaseNotice>
+      <div v-if="on === 'lines'" class="card-walk__ask-line" @vue:unmounted="ask.forget()">
+        <button type="button" class="card-walk__seen card-walk__ask" :disabled="ask.busy.value" data-test="walk-ask-line" @click="ask.ask({ at: k, of, title: stepTitle, on: 'lines', path, line, end, side }, text).then((ok) => ok && done())"><UIcon name="i-lucide-message-circle-question-mark" aria-hidden="true" /> {{ t("card.walkthrough.ask.line") }}</button>
+        <BaseNotice v-if="ask.refusal({ at: k, of, title: stepTitle, on: 'lines', path, line, end, side })" tone="bad" icon="i-lucide-circle-alert" data-test="walk-ask-line-failure">{{ ask.refusal({ at: k, of, title: stepTitle, on: 'lines', path, line, end, side }) }}</BaseNotice>
       </div>
       <button v-else-if="on === 'why'" type="button" class="card-walk__ask card-walk__ask--why" :aria-label="t('card.walkthrough.ask.openWhy')" :title="t('card.walkthrough.ask.openWhy')" data-test="walk-ask-why" @click="ask.open({ at: k, of, title: stepTitle, on: 'why' })"><UIcon name="i-lucide-message-circle-question-mark" aria-hidden="true" /></button>
       <button v-else type="button" class="card-walk__seen card-walk__ask" data-test="walk-ask" @click="ask.open({ at: k, of, title: stepTitle, on: 'step' })"><UIcon name="i-lucide-message-circle-question-mark" aria-hidden="true" /> {{ t("card.walkthrough.ask.open") }}</button>
