@@ -81,6 +81,9 @@ def _asks_answers(t: CardType, type: str) -> bool:
     return a is not None and a.answered
 
 
+HANDS = {"handler": "le handler", "director": "le Directeur"}  # whose hand a reason is, in the words of a refusal
+
+
 @dataclass(frozen=True)
 class Reason:
     """Why a decision asked is not yet receivable: its `kind` (in the fixed order of the foot and the rail), who holds it (`who`) and
@@ -815,7 +818,7 @@ class Cycle:
             why = next((r for y, r in self.held(f) if y.id == x.id), ())
             raise refused(
                 "NOT_RECEIVABLE",
-                f"la décision « {x.label} » n'est pas recevable : {', '.join(f'{r.what} (main : {r.who})' for r in why)}"
+                f"la décision « {x.label} » n'est pas recevable : {', '.join(f'{r.what} (main : {HANDS[r.who]})' for r in why)}"
                 if why
                 else f"la décision « {x.label} » n'est pas demandée maintenant",
             )

@@ -30,7 +30,9 @@ test("544:C1 the rows are folded until the title is pressed, one per reason, eac
 test("544:C4 a question a session answers says « le handler répond », and the foot names every decision it holds", async () => {
   const { find, findAll } = await mount(Held, { held: [...held(reason("question", "handler", { label: "Question" })), { id: "validation", label: "Validation", on: [], options: [], reasons: [reason("question", "handler", { label: "Question" })] }] });
   find("[data-test=card-held-toggle]")!.dispatchEvent(new Event("click"));
-  assert.match(text(findAll("[data-test=card-held-row]")[0]!), /le handler répond/);
+  const row = text(findAll("[data-test=card-held-row]")[0]!);
+  assert.match(row, /le handler répond/);
+  assert.doesNotMatch(row, /tes réponses/);   // the line does not say the Director's answers are awaited when it is the handler's
   assert.match(text(find("[data-test=card-held-toggle]")), /Valider le cadrage · Validation/);
 });
 

@@ -16,7 +16,8 @@ const row = (r: CardHeldReason) => {
   const named = { label: r.label, n: r.count };
   if (r.kind === "missing") return t("card.held.row.missing", named);
   if (r.kind === "stale") return r.count ? t("card.held.row.stale", named) : t("card.held.row.staleAnswers", named);
-  return r.kind === "question" ? t("card.held.row.question", named) : t("card.held.row.talk");
+  if (r.kind === "question") return r.who === "director" ? t("card.held.row.question", named) : t("card.held.row.questionHandler", named);
+  return t("card.held.row.talk");
 };
 const who = (r: CardHeldReason) => ({ missing: t("card.held.who.missing"), stale: t("card.held.who.stale"), question: r.who === "director" ? t("card.held.who.question") : t("card.held.who.questionHandler"), talk: t("card.held.who.talk") })[r.kind];
 const kind = (k: CardHeldKind, n: number) => ({ missing: t("card.held.kind.missing", n), stale: t("card.held.kind.stale", n), question: t("card.held.kind.question", n), talk: t("card.held.kind.talk", n) })[k];

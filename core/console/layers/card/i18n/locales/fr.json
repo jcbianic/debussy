@@ -1198,6 +1198,7 @@
         "stale": "{label} : déposée avant tes retours",
         "staleAnswers": "{label} : déposée avant tes réponses",
         "question": "{label} : tes réponses attendent",
+        "questionHandler": "{label} : en attente de réponse",
         "talk": "ton message est en cours de traitement"
       },
       "who": { "missing": "le handler dépose", "stale": "le handler redépose", "question": "à toi de répondre", "questionHandler": "le handler répond", "talk": "le handler traite" }

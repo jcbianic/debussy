@@ -1198,6 +1198,7 @@
         "stale": "{label}: deposited before your feedback",
         "staleAnswers": "{label}: deposited before your answers",
         "question": "{label}: your answers are awaited",
+        "questionHandler": "{label}: awaiting an answer",
         "talk": "your message is being handled"
       },
       "who": { "missing": "the handler deposits", "stale": "the handler deposits again", "question": "yours to answer", "questionHandler": "the handler answers", "talk": "the handler handles it" }

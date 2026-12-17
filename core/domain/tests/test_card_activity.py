@@ -1530,11 +1530,13 @@ def test_after_a_tell_the_verdict_is_refused_until_the_runs_end_then_awaited_sin
         end_run(act)
         h = act.sessions.get("card-1")
         seen.append(not act.cards.get(c).held)
-        if not seen[-1]:  # a run ended and another reads the message, or one is held: the discussion goes on
-            assert h.runs[-1].status in ("starting", "running") or h.pending
-        else:
+        working = h.runs[-1].status in ("starting", "running") or any(
+            m.state == "pending" for m in h.messages
+        )  # another run reads the message, or one is held
+        assert seen[-1] == (not working)  # open exactly when nothing works nor waits: never between two runs
+        if seen[-1]:
             break
-    assert seen[-1] and seen.count(True) == 1  # it opens once, at the end, and never opens then shuts again
+    assert seen[-1]
     after = act.cards.get(c)
     assert [x.id for x in after.awaited] == ["framing"] and after.held == []  # reopened, nobody did anything
     assert after.activity.word == "awaits" and after.activity.since == after.handler.ended_at  # awaited since the rest
