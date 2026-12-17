@@ -56,3 +56,21 @@ test("any other refusal is the core's why, and shows no line", async () => {
   await settle();
   await unmount();
 });
+
+test("560:C1 two deciders on one card share seen and stale: a catch-up on one is sent by the other, and a STALE shows on both", async () => {
+  const data = ref<CardDetail | null>(detail(5, 5));
+  const refresh = async () => { data.value = detail(9, 8, [line(8), line(9, "progress")]); };
+  const first = await mountComposable(() => useCardDecide(() => "1", () => data.value, refresh));
+  const second = await mountComposable(() => useCardDecide(() => "1", () => data.value, refresh));
+  first.result.catchUp();
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(409, "alice a décidé", "STALE"); });
+  assert.equal(await second.result.decide(CHOICE), false);
+  assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 5, "the catch-up of the first is what the second sends");
+  assert.equal(first.result.stale.value?.line.id, 8, "the refusal is seen from both");
+  gateway.on("POST /api/cards/1/decisions", {});
+  assert.equal(await first.result.decide(CHOICE), true);
+  assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 9, "and so is the place it moved on to");
+  await settle();
+  await second.unmount();
+  await first.unmount();
+});

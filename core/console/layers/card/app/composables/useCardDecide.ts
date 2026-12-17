@@ -4,11 +4,18 @@
 // `seen` moves on only when the page says so (`catchUp`: the band opens, an act of the page succeeded), never on a read that the changes of the ledger bring.
 import type { CardChoice, CardDetail, CardRefusal } from "../utils/cards";
 
+/** What the Director has read of each card and the refusal he met, by card number: one place for every decider of a card (the region of the verdict, the page's acts), so none is refused for what another read.
+ *  Filled in the browser only, never when the server renders (ADR 0104 D3): `stale` holds files. */
+const useCardRead = () => useState<Record<string, { seen: number; stale: CardRefusal | null }>>("card-verdict-read", () => ({}));
+
 export function useCardDecide(id: () => string, data: () => CardDetail | null | undefined, refresh: () => Promise<unknown>) {
   const api = useCardsApi();
   const deciding = useAct();
-  const seen = ref(0);
-  const stale = ref<CardRefusal | null>(null);
+  const table = useCardRead();
+  const own = () => table.value[id()] ?? { seen: 0, stale: null };
+  const put = (more: Partial<{ seen: number; stale: CardRefusal | null }>) => { table.value = { ...table.value, [id()]: { ...own(), ...more } }; };
+  const seen = computed({ get: () => own().seen, set: (seen) => put({ seen }) });
+  const stale = computed({ get: () => own().stale, set: (stale) => put({ stale }) });
   /** The Director has read the card as it is now. */
   const catchUp = () => { const d = data(); if (d) seen.value = d.seen; };
   const decide = async (choice: CardChoice) => {
@@ -31,6 +38,5 @@ export function useCardDecide(id: () => string, data: () => CardDetail | null | 
     });
     return done && !stale.value;
   };
-  watch(id, () => { stale.value = null; seen.value = 0; });
   return { deciding, decide, stale, catchUp, dismiss: () => { stale.value = null; } };
 }
