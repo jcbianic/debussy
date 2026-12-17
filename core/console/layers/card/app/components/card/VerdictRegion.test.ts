@@ -1,0 +1,98 @@
+// The verdict region on the fake gateway (ADR 0104 D3; card 560, T0): the band read under the page's own `card-<n>`, the decision sent with `seen`, the refusal STALE, the walk to the next card, and the fold the page asks for.
+import { defineComponent, h, Suspense } from "vue";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import { gateway, nuxt, settle, startEach, mountComposable } from "../../../../../test/composable.ts";
+import { AWAITED, GROUPS, detail } from "../../../test/fixtures.ts";
+import Region from "./VerdictRegion.vue";
+import { useCardVerdictBand } from "../../composables/useCardVerdict.ts";
+
+// What NuxtPage is in the console: the Suspense a region that awaits its read stands under.
+const VerdictRegion = defineComponent({ props: ["card", "tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab }) }); } });
+
+startEach(import.meta.url);
+
+const answered = GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) }));
+const placed = (id: number) => ({ card: { id, title: `Carte ${id}`, state: "review", board: "self" } });
+const board = { board: "self", strays: [], splits: [], columns: [{ id: "review", label: "En revue", count: 3, groups: [], drain: false, states: [{ state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1), placed(2), placed(3)] }] }] };
+const waits = (id: number) => ({ card: { id, board: "self", title: `carte ${id}` }, word: "awaits", since: "2026-11-11T10:00:00Z", late: false, why: "" });
+const line = { id: 5, at: "2026-11-28T10:42:00Z", actor: "director:alice", actor_name: "alice", kind: "decision", text: "Verdict : Vert", card: 1, card_title: "T", state: "", state_label: "", artifact: "", label: "", decision: "", option: "", green: false, note: "", to: 0, files: [], tone: "", role: "", weight: "", owner: "card:1" };
+const serve = (more = {}) => {
+  gateway.on("GET /api/cards/1", detail({ groups: answered, seen: 5, gate: 5, journal: [line], ...more }));
+  gateway.on("GET /api/cards/board/self", board);
+  gateway.on("GET /api/cards/awaiting", { cards: [waits(3)], boards: { self: { board: "self", total: 1, asks: 0, awaits: 1, failed: 0, verdict: 0 } } });
+};
+const click = (el: Element | null) => el!.dispatchEvent(new Event("click", { bubbles: true }));
+
+test("560:C1 the region draws the band read under card-<n>, and a click sends the decision with the place the Director read", async () => {
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.ok(nuxt.data.has("card-1"));
+  assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
+  const band = await mountComposable(() => useCardVerdictBand(() => "1"));
+  band.result.toggle();
+  await settle();
+  band.result.unfold();   // the band opens on what he read: seen moves on to it
+  await settle();
+  await band.unmount();
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "ok", note: "", seen: 5 });
+  unmount();
+});
+
+test("once the decision is taken the region leads to the first card that waits in the column read before the verdict", async () => {
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  assert.deepEqual(nuxt.navigations, ["/cards/3"]);
+  unmount();
+});
+
+test("after a STALE refusal the notice shows above the band and a second decision passes", async () => {
+  serve();
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(409, "alice a décidé", "STALE"); });
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  assert.ok(find("[data-test=card-stale]"), "the notice is drawn with the decision");
+  assert.deepEqual(nuxt.navigations, [], "nothing leads away after a refusal");
+  gateway.on("POST /api/cards/1/decisions", {});
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  assert.equal(gateway.to("POST /api/cards/1/decisions").length, 2);
+  unmount();
+});
+
+test("a verdict that does not wait draws nothing", async () => {
+  serve({ awaited: [] });
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.equal(find("[data-test=card-decisions]"), null);
+  unmount();
+});
+
+test("useCardVerdictBand(card).unfold() unfolds the band the page folded, and says whether it waits", async () => {
+  serve({ awaited: [AWAITED] });
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  const band = await mountComposable(() => useCardVerdictBand(() => "1"));
+  await settle();
+  assert.equal(band.result.waits.value, true);
+  assert.equal(band.result.shown.value, true);
+  band.result.toggle();
+  await settle();
+  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "false");
+  band.result.unfold();
+  await settle();
+  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "true");
+  await band.unmount();
+  unmount();
+});

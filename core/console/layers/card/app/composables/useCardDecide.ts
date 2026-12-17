@@ -6,7 +6,7 @@ import type { CardChoice, CardDetail, CardRefusal } from "../utils/cards";
 
 /** What the Director has read of each card and the refusal he met, by card number: one place for every decider of a card (the region of the verdict, the page's acts), so none is refused for what another read.
  *  Filled in the browser only, never when the server renders (ADR 0104 D3): `stale` holds files. */
-const useCardRead = () => useState<Record<string, { seen: number; stale: CardRefusal | null }>>("card-verdict-read", () => ({}));
+export const useCardRead = () => useState<Record<string, { seen: number; stale: CardRefusal | null }>>("card-verdict-read", () => ({}));
 
 export function useCardDecide(id: () => string, data: () => CardDetail | null | undefined, refresh: () => Promise<unknown>) {
   const api = useCardsApi();
