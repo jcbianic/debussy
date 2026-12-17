@@ -1423,7 +1423,10 @@ class _Reader:
         a = self.table(value, "artifacts")
         self.keys(a, "artifacts", "artifacts")
         what = "un type d'artefact d'un type de carte ([[types.artifacts]])"
-        found = [self.ref(x, f"artifacts.first[{i}]", self.artifact_ids, what) for i, x in enumerate(self.items(a.get("first", []), "artifacts.first"))]
+        found = [
+            self.ref(x, f"artifacts.first[{i}]", self.artifact_ids, what)
+            for i, x in enumerate(self.items(a.get("first", []), "artifacts.first"))
+        ]
         self.unique(found, "artifacts.first")
         return tuple(found)
 

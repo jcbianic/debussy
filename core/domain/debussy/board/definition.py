@@ -139,7 +139,9 @@ class Definition:
         default_factory=dict
     )  # the project status each state names (`[[states]] project_status`), by state id, those that name one only
     guide: str = ""  # the board's guide, a Markdown file of the instance (`[board] guide`, ADR 0121), a relative path; empty: none
-    artifacts_first: tuple[str, ...] = ()  # the artifact types its cards read first in each step (`[artifacts] first`, card 556); none: the course's order
+    artifacts_first: tuple[
+        str, ...
+    ] = ()  # the artifact types its cards read first in each step (`[artifacts] first`, card 556); none: the course's order
     members: Mapping[str, Member] = field(default_factory=dict)  # what the board tells each agent of its team (`[team.<agent>]`), by agent
 
     @property
