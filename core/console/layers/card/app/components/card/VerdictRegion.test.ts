@@ -7,6 +7,9 @@ import { gateway, nuxt, settle, startEach, mountComposable } from "../../../../.
 import { AWAITED, GROUPS, detail } from "../../../test/fixtures.ts";
 import Region from "./VerdictRegion.vue";
 import { useCardVerdictBand } from "../../composables/useCardVerdict.ts";
+import { useCardFeedback } from "../../composables/useCardFeedback.ts";
+import { useAside } from "../../../../../app/composables/useShell.ts";
+import { cardFeedbackStore } from "../../utils/cardFeedback.ts";
 
 // What NuxtPage is in the console: the Suspense a region that awaits its read stands under.
 const VerdictRegion = defineComponent({ props: ["card", "tab"], emits: ["tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab, onTab: (t: string) => this.$emit("tab", t) }) }); } });
@@ -117,5 +120,122 @@ test("« Ouvrir » asks the page for the piece", async () => {
   await settle();
   click(find("[data-test=card-decision-open]"));
   assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
+  unmount();
+});
+
+const store = new Map<string, string>();
+/** A review buffer kept for card 1: one comment on the capture the decision awaits (the artifact 8 of the fixture's groups). */
+const reviewed = (...texts: string[]) => {
+  store.clear();
+  store.set(cardFeedbackStore("1"), JSON.stringify(texts.map((text) => ({ artifact: 8, type: "demo", version: 1, text }))));
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+};
+const unreviewed = () => { store.clear(); Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }); };
+
+test("560:C2 with a comment waiting in the review the band announces it once, and its link asks the rail for the review", async () => {
+  reviewed("Trop sombre");
+  serve();
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.equal(find("[data-test=card-carried]")!.textContent!.trim(), "1 commentaire partira avec votre verdict.");
+  click(find("[data-test=card-carried-pieces]"));
+  assert.equal(useAside().show.value?.name, "card-rail-feedback");
+  unmount();
+});
+
+test("560:C3 « Corriger » on an empty note sends the decision with the comment, empties the buffer and the storage", async () => {
+  reviewed("Trop sombre");
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-fix]"));
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "fix", note: "", seen: 0, comments: [{ artifact: 8, text: "Trop sombre" }] });
+  assert.equal(store.get(cardFeedbackStore("1")), undefined, "the buffer, and what the browser kept of it, are empty");
+  unmount();
+});
+
+test("560:C4 « Validé » carries the comments too: every option does", async () => {
+  reviewed("Une question", "Autre");
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  const body = gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { option: string; comments: unknown[] };
+  assert.deepEqual([body.option, body.comments.length], ["ok", 2]);
+  assert.equal(store.get(cardFeedbackStore("1")), undefined);
+  unmount();
+});
+
+test("560:C3 the files of a comment go with the decision in base64, as the comments route takes them (349:C2)", async () => {
+  reviewed();
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  const buffer = await mountComposable(() => useCardFeedback(() => "1"));
+  await settle();
+  buffer.result.add({ artifact: 8, type: "demo", version: 1, text: "voir joint", files: [new File(["abc"], "a.txt", { type: "text/plain" })] });
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  const body = gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { comments: { files: { name: string; data: string }[] }[] };
+  assert.deepEqual([body.comments[0]!.files[0]!.name, body.comments[0]!.files[0]!.data], ["a.txt", "YWJj"]);
+  await buffer.unmount();
+  unmount();
+});
+
+test("560:C3 a refusal, STALE or not, keeps the whole buffer", async () => {
+  reviewed("Trop sombre");
+  serve();
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(422, "refusé"); });
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-fix]"));
+  await settle();
+  assert.match(find("[data-test=card-decisions]")!.textContent!, /refusé/);
+  assert.ok(store.get(cardFeedbackStore("1")), "the buffer is kept");
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(409, "alice a décidé", "STALE"); });
+  click(find("[data-test=card-option-validation-fix]"));
+  await settle();
+  assert.ok(find("[data-test=card-stale]"));
+  assert.ok(store.get(cardFeedbackStore("1")), "kept after a STALE too");
+  unmount();
+});
+
+test("560: nothing waiting in the review, the decision goes as before, without comments", async () => {
+  unreviewed();
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.equal(find("[data-test=card-carried]"), null);
+  click(find("[data-test=card-option-validation-ok]"));
+  await settle();
+  assert.deepEqual(gateway.to("POST /api/cards/1/decisions").at(-1)!.body, { decision: "validation", option: "ok", note: "", seen: 0 });
+  unmount();
+});
+
+test("560: `go` unfolds and comes to the band the region draws, and leads to the card's page when none is drawn", async () => {
+  unreviewed();
+  serve({ awaited: [AWAITED] });
+  const lone = await mountComposable(() => useCardVerdictBand(() => "1"));
+  await settle();
+  await lone.result.go();
+  assert.deepEqual(nuxt.navigations, ["/cards/1"], "no band is drawn here: it is on the card's page");
+  await lone.unmount();
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  const band = await mountComposable(() => useCardVerdictBand(() => "1"));
+  band.result.toggle();
+  await settle();
+  useAside().open.value = true;
+  await band.result.go();
+  await settle();
+  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "true");
+  assert.equal(useAside().open.value, false, "the rail's panel is closed");
+  assert.deepEqual(nuxt.navigations, ["/cards/1"], "and this time nothing leaves the page");
+  await band.unmount();
   unmount();
 });

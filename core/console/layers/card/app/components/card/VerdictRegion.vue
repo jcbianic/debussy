@@ -4,7 +4,10 @@
 const props = defineProps<{ card: string; tab: string }>();
 const emit = defineEmits<{ tab: [id: string] }>();
 const verdict = useCardVerdict(() => props.card);
-const { detail, open, waits, consequences, deciding, stale, opens, lands } = verdict;
+const { detail, open, waits, consequences, deciding, stale, opens, lands, carried } = verdict;
+const aside = useAside();
+onMounted(verdict.drawn.mount);
+onBeforeUnmount(verdict.drawn.leave);
 await verdict.ready;
 </script>
 
@@ -12,8 +15,8 @@ await verdict.ready;
   <template v-if="detail">
     <CardStale v-if="stale" :stale="stale" @close="verdict.dismiss" />
     <CardDecisions
-      v-if="waits" v-model:open="open" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding.busy.value" :failure="deciding.failure.value" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
-      @decide="verdict.decide" @open="(t) => emit('tab', t)"
+      v-if="waits" v-model:open="open" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding.busy.value" :failure="deciding.failure.value" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands" :carried="carried"
+      @decide="verdict.decide" @open="(t) => emit('tab', t)" @carried="asideShow(aside, 'card-rail-feedback')"
     />
   </template>
 </template>
