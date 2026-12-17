@@ -1116,3 +1116,23 @@ def test_524_an_excerpt_is_a_422_without_a_line_with_a_mark_or_too_long(client, 
     assert ok.status_code == 200 and "sur « très » (2e occurrence)" in ok.json()["text"]
     kept = [e for e in world.journal.of("card:1") if e.kind == "comment"]
     assert "excerpt" not in kept[-2].data and kept[-1].data["excerpt"] == "très" and kept[-1].data["nth"] == "2"
+
+
+def test_a_boards_clone_is_tidied_by_the_names_it_was_shown(client, world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("cloned", CLONED)
+    path = world.clone("cloned").path
+    got = client.post("/cards/board/cloned/clone/tidy", json={"branches": ["gone-branch"]})
+    assert got.status_code == 200
+    assert got.json() == {
+        "removed": [],
+        "kept": [{"branch": "gone-branch", "card": 0, "worktree": "", "why": "changed", "said": ""}],
+        "left": 0,
+    }
+    world.cards._tidying.add(path)  # a tidy is under way in that clone
+    busy = client.post("/cards/board/cloned/clone/tidy", json={"branches": []})
+    assert (busy.status_code, busy.json()["code"]) == (409, "TIDYING")
+    world.cards._tidying.discard(path)
+    assert client.post("/cards/board/cloned/clone/tidy", params={"repository": "nope"}, json={"branches": []}).status_code == 404
+    assert client.post("/cards/board/nobody/clone/tidy", json={"branches": []}).status_code == 404

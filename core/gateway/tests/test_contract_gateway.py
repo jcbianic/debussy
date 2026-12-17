@@ -50,6 +50,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("GET", "/cards/board/{board}/releases", None, 200, {"board": "idea", "tags": []}),
     ("GET", "/cards/board/{board}/stats", None, 200, {"board": "idea", "running": 1, "by_type": [{"type": "idea"}]}),
     ("GET", "/cards/board/{board}/clone", None, 200, {"board": "idea", "repository": "product"}),
+    ("POST", "/cards/board/{board}/clone/tidy", {"branches": []}, 404, {"code": "CLONE"}),  # no clone made here: nothing to tidy
     ("GET", "/cards/board/{board}/stays", None, 200, {"board": "idea"}),
     ("GET", "/cards/board/{board}/quality", None, 200, {"board": "idea", "points": []}),
     ("GET", "/cards/board/{board}/waiting", None, 200, {"board": "idea", "cards": []}),
