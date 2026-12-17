@@ -30,6 +30,7 @@ export function useCardReview(card: () => string, reread: () => Promise<unknown>
     if (buffer.value.read) return;
     buffer.value.read = true;
     try { buffer.value.queue.value = cardReviewQueue(globalThis.sessionStorage?.getItem(cardReviewStore(at)) ?? null); } catch { buffer.value.queue.value = []; }
+    keep();   // what was kept is rewritten as it was read back (a queue from before ranges, a broken one)
   };
   const keep = () => {
     try {
