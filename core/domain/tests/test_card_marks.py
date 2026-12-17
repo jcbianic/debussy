@@ -131,7 +131,9 @@ def test_an_address_beats_the_word_and_two_versions_by_address_are_two_marks(): 
 
 
 def test_a_type_with_no_deposit_is_absent_then_v1_once_deposited_and_an_unknown_version_is_missing():  # 555:C6
-    [none] = cites("voir framing", )
+    [none] = cites(
+        "voir framing",
+    )
     assert (none.version, none.state) == (0, "absent")
     [late] = cites("voir framing", [deposit(41, "2026-11-08T11:50:00Z")])
     assert (late.version, late.state) == (1, "current")
@@ -146,10 +148,12 @@ def test_a_version_is_the_last_deposited_before_the_bubble():
 
 def test_the_longest_label_wins_and_a_passage_cites_one_type():
     both = [
-        Bare(types=[
-            Bare(type="review", label="Revue", form="file", cite=True, versions=[Bare(n=1, deposits=V1)]),
-            Bare(type="walkthrough", label="Revue guidée", form="file", cite=True, versions=[Bare(n=1, deposits=V1)]),
-        ])
+        Bare(
+            types=[
+                Bare(type="review", label="Revue", form="file", cite=True, versions=[Bare(n=1, deposits=V1)]),
+                Bare(type="walkthrough", label="Revue guidée", form="file", cite=True, versions=[Bare(n=1, deposits=V1)]),
+            ]
+        )
     ]
     got = mk.marks(both, TWO_RUNS, NOW, 12, [said(2, "la revue guidée")])
     assert [m.type for m in got if m.kind == "cite"] == ["walkthrough"]

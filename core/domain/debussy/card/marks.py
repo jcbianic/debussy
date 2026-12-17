@@ -61,7 +61,7 @@ class Bubble:
     text: str
 
 
-ARTICLE = re.compile(r"^(?:l['’]|le |la |les |the )", re.IGNORECASE)
+ARTICLE = re.compile(r"^(?:l['\u2019]|le |la |les |the )", re.IGNORECASE)
 
 
 def _cites(text: str, card: int, words: dict[str, str], types: Collection[str]) -> list[tuple[str, int]]:
@@ -82,9 +82,7 @@ def _cites(text: str, card: int, words: dict[str, str], types: Collection[str]) 
     return out
 
 
-def marks(
-    groups: Sequence[ArtifactGroup], runs: Sequence[Run], now: str, card: int = 0, bubbles: Sequence[Bubble] = ()
-) -> list[CardMark]:
+def marks(groups: Sequence[ArtifactGroup], runs: Sequence[Run], now: str, card: int = 0, bubbles: Sequence[Bubble] = ()) -> list[CardMark]:
     deposits = _deposits(groups, runs, now)
     return deposits + _citations(groups, deposits, runs, now, card, bubbles)
 
