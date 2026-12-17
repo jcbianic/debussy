@@ -151,7 +151,8 @@ def test_the_worktree_of_a_finished_card_is_counted_to_clean_and_listed_in_the_j
     from debussy.card import Change, NewCard
 
     app = a_clone(world)
-    world.define("act", ACT.replace('id = "framing"', 'id = "framing"\n[[states]]\nid = "done"\nend = "success"'))
+    board = ACT.replace('id = "idea"', 'id = "idea"\nhandler = "card-handler"')
+    world.define("act", board.replace('id = "framing"', 'id = "framing"\n[[states]]\nid = "done"\nend = "success"'))
     n = world.cards.create(NewCard(title="Fini", board="act")).id
     git(app, "branch", f"card-{n}-t1", "quiet")
     git(app, "worktree", "add", "-q", str(app.parent / "spent-wt"), f"card-{n}-t1")
