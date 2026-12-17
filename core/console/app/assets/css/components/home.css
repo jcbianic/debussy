@@ -127,6 +127,12 @@
 .thread:first-child { border-top: 0; }
 .thread[data-state="director"] { box-shadow: inset 3px 0 0 var(--sk-human); }
 .thread[data-state="failed"] { box-shadow: inset 3px 0 0 var(--sk-bad); }
+/* In a group of « À toi » (card 563) every row is the Director's: no border to tell them, the gesture's icon does. */
+.thread[data-grouped] { box-shadow: none; }
+.thread__go { position: relative; z-index: 1; flex: none; padding: 0 6px; border: 0; background: none; color: var(--sk-human); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.thread__go:hover { text-decoration: underline; }
+.thread__why { flex: 0 1 28ch; min-width: 0; overflow: hidden; color: var(--sk-bad); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.thread .question[data-compact]:has(.question__cancel) .question__text { display: block; -webkit-line-clamp: unset; overflow: visible; }   /* « Répondre » pressed: the question whole */
 .thread__line { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 12px; }
 .thread:hover .thread__line { background: color-mix(in oklab, var(--sk-sunk) 55%, transparent); }
 .thread__state, .thread__type { display: inline-grid; place-items: center; flex: none; width: 18px; color: var(--sk-ink2); }

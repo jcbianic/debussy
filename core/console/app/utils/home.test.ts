@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeCanClose, homeCardThreads, homeGroups, homeHand, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeThreadGesture, homeCanClose, homeCardThreads, homeGroups, homeHand, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -406,3 +406,19 @@ test("563:C8 a board the list does not know is named by the board_name the card 
 });
 
 test("563 nothing that waits is no group", () => assert.deepEqual(hand([]), []));
+
+test("563:C5 the gesture of a row: a card asks, awaits or failed by its word; a conversation is resumed", () => {
+  const row = (o: Record<string, unknown>) => ({ key: "k", type: "card", state: "director", agent: "", title: "T", place: "", since: "", minutes: 0, session: "", ...o }) as never;
+  assert.deepEqual(["asks", "awaits", "failed"].map((word) => homeThreadGesture(row({ card: 1, word }))), ["asks", "awaits", "failed"]);
+  assert.equal(homeThreadGesture(row({ card: 1 })), "awaits", "a card with no word awaits a verdict");
+  assert.equal(homeThreadGesture(row({ type: "conversation", card: undefined })), "resume");
+  assert.equal(homeGesture({ word: "weird" }, FR_TONGUE), "Trancher", "homeGesture says what it said");
+});
+
+test("563:C5 the card of the hand carries its word and why, on its row and in the board's group", () => {
+  const w = { ...(wait(1, "debussy", "2026-11-26T10:00:00Z", { word: "failed" }) as object), why: "outil manquant" } as never;
+  const row = hand([w]).find((g) => g.key === "board:debussy")!.rows[0]!;
+  assert.deepEqual([row.word, row.why], ["failed", "outil manquant"]);
+  const [t] = homeCardThreads([{ failed: false, board: "self", listing: listing([card(7, "self", "pr", 30, { learns: "a" })], { 7: { word: "idle" } }) }] as never, [SELF, POST] as never, [{ card: { id: 7 }, word: "asks", since: ago(5), late: true, why: "pourquoi" }] as never, TNOW);
+  assert.deepEqual([t!.word, t!.why, t!.late], ["asks", "pourquoi", true]);
+});

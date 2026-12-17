@@ -381,6 +381,7 @@
       "answer": "Répondre",
       "decide": "Trancher",
       "health": "Ça tourne ?",
+      "resume": "Reprendre",
       "look": "Voir pourquoi",
       "healthOk": "Ça tourne.",
       "healthUnknown": "État inconnu : {part}, {said}.",

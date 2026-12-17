@@ -55,3 +55,11 @@ test("« Annuler » is offered only when the composer was opened by a gesture, n
   const m = await mount(ThreadReply, { thread: thread(), cancellable: false });
   assert.equal(m.find("[data-test=thread-reply-cancel]"), null);
 });
+
+test("563:C5 a question of a card is compact when the reply is", async () => {
+  const line = { id: 1, text: "Quel nom ?", actor_name: "Ravel", label: "", agent: "", has_face: false, answerable: [{ id: "answer" }] };
+  const on = await mount(ThreadReply, { thread: thread({ card: 3, waiting: [line] as never }), compact: true });
+  assert.ok(on.find("[data-test=question][data-compact]"));
+  const off = await mount(ThreadReply, { thread: thread({ card: 3, waiting: [line] as never }) });
+  assert.equal(off.find("[data-test=question][data-compact]"), null);
+});

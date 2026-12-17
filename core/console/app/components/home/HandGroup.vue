@@ -26,7 +26,7 @@ const said = computed(() => {
       <span class="hand-group__oldest num" :title="t('shell.home.hand.oldest')" data-test="hand-group-oldest"><UIcon name="i-lucide-hourglass" class="icon-s" />{{ since }}</span>
     </button>
     <ul v-if="!folded" class="threads__list">
-      <HomeThreadRow v-for="th in group.rows" :key="th.key" :thread="th" :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :failure="failure" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
+      <HomeThreadRow v-for="th in group.rows" :key="th.key" :thread="th" grouped :composing="composing === th.key" :fresh="homeIsFresh(th, fresh)" :pull="th.card ? pulls[th.card] : undefined" :busy="busy" :failure="failure" @open="emit('open', $event)" @page="emit('page', $event)" @act="emit('act', $event)" />
     </ul>
   </section>
 </template>

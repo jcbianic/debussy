@@ -381,6 +381,7 @@
       "answer": "Answer",
       "decide": "Decide",
       "health": "Is it running?",
+      "resume": "Resume",
       "look": "See why",
       "healthOk": "It runs.",
       "healthUnknown": "Unknown state: {part}, {said}.",

@@ -87,7 +87,13 @@ export function homeGroups(cards: readonly Awaiting[], boards: readonly HomeBoar
 }
 
 /** What the Director does on a card that awaits: answer when it asks, rule when it awaits a verdict, look when its handler was stopped for a missing tool. */
-export const homeGesture = (a: Pick<Awaiting, "word">, { t }: Tongue): string => (a.word === "asks" ? t("shell.home.answer") : a.word === "failed" ? t("shell.home.look") : t("shell.home.decide"));
+export const homeGesture = (a: Pick<Awaiting, "word">, { label }: Tongue): string => label(HOME_GESTURE_WORDS[a.word === "asks" || a.word === "failed" ? a.word : "awaits"]);
+
+/** The gestures of a row of « À toi » (card 563): answer, rule, look, or resume a conversation. The one table of their words. */
+export type HomeGestureKind = "asks" | "awaits" | "failed" | "resume";
+export const HOME_GESTURE_WORDS: Record<HomeGestureKind, MessageKey> = { asks: tk("shell.home.answer"), awaits: tk("shell.home.decide"), failed: tk("shell.home.look"), resume: tk("shell.home.resume") };
+/** The gesture a row waits for: a conversation is resumed, a card by its word (one with none awaits a verdict). */
+export const homeThreadGesture = (th: Pick<HomeThread, "type" | "word">): HomeGestureKind => (th.type !== "card" ? "resume" : th.word === "asks" || th.word === "failed" ? th.word : "awaits");
 
 export type HomeLevel = "ok" | "warn" | "bad" | "unknown";
 export interface HomePart { id: "capacity" | "host" | "quota" | "queue"; label: string; level: HomeLevel | "none"; said: string; to: string }
@@ -191,7 +197,7 @@ export interface HomeStep { at: number; of: number; label: string }
 export type ThreadOutcome = "success" | "failure" | "done" | "dropped";
 /** A thread as a row: `key` (the assignment's, or `card:<n>`), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet.
  * A card's thread (T5) has its number in `card` (0 for a conversation), its `step` (null when its state is no stage: the one it was abandoned in) and, closed, its `outcome` (the state's end). */
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; word?: string; why?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
 /** A gesture on a thread, as its row says it to the Home (T6): the menu's, a reply sent or a question answered, the composer cancelled, and the menu opened (what it needs is read then). */
 export type ThreadAct =
   | { act: "relaunch" | "pull" | "decide" | "cancel" | "opened"; thread: HomeThread }
@@ -213,7 +219,7 @@ export function homeHand(threads: readonly HomeThread[], cards: readonly Awaitin
   const minutes = (a: Awaiting) => Math.max(0, Math.floor((now - at(a)) / 60_000));
   const groups: HomeHandGroup[] = homeGroups(cards, boards).map((g) => ({
     key: `board:${g.board.id}`, board: g.board, late: g.late, oldest: minutes(g.cards[0]!),
-    rows: g.cards.map((a) => ({ key: `card:${a.card.id}`, type: "card", state: "director", agent: "", title: a.card.title, place: "", since: a.since, minutes: minutes(a), session: "", card: a.card.id, late: a.late, ...(a.waiting?.length ? { waiting: a.waiting } : {}) })),
+    rows: g.cards.map((a) => ({ key: `card:${a.card.id}`, type: "card", state: "director", agent: "", title: a.card.title, place: "", since: a.since, minutes: minutes(a), session: "", card: a.card.id, late: a.late, word: a.word, why: a.why, ...(a.waiting?.length ? { waiting: a.waiting } : {}) })),
   }));
   if (threads.length) groups.push({ key: "off", board: null, rows: [...threads], late: threads.filter((t) => t.late).length, oldest: Math.max(...threads.map((t) => t.minutes)) });
   return groups.sort((x, y) => y.oldest - x.oldest);
@@ -261,6 +267,7 @@ const WORD_STATE: Record<string, ThreadState> = {
 export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly HomeCardBoard[], awaiting: readonly Awaiting[], now: number): HomeThread[] {
   const mine = new Set(awaiting.map((a) => a.card.id));
   const waiting = new Map(awaiting.map((a) => [a.card.id, a.waiting]));
+  const asked = new Map(awaiting.map((a) => [a.card.id, a]));
   const known = new Map(boards.map((b) => [b.id, b]));
   const threads: HomeThread[] = [];
   for (const read of reads) {
@@ -280,6 +287,7 @@ export function homeCardThreads(reads: readonly HomeCardRead[], boards: readonly
         since, minutes: Math.max(0, Math.floor((now - (Date.parse(since) || now)) / 60_000)), session: "", card: c.id,
         step: at < 0 ? null : { at, of: course.length, label: course[at]!.label }, outcome: state === "closed" ? ended || "success" : "",
         ...(waiting.get(c.id)?.length ? { waiting: waiting.get(c.id) } : {}),
+        ...(asked.has(c.id) ? { word: asked.get(c.id)!.word, why: asked.get(c.id)!.why, late: asked.get(c.id)!.late } : {}),
       });
     }
   }
