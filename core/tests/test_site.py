@@ -991,10 +991,21 @@ def test_try_the_demo_and_get_started_lead_to_each_other(tmp_path):
     assert 'href="../try-the-demo/index.html"' in pages[GET_STARTED]
 
 
-def test_try_the_demo_opens_its_own_mode_on_the_account_and_the_quota_it_spends(tmp_path):
+def test_try_the_demo_opens_on_the_account_and_the_quota_its_agents_spend(tmp_path):
     html = built(tmp_path)[TRY]
-    own = re.search(r'<li class="step" id="step-5">\s*<h2 .*?</h2>\s*(<div class="alert" role="note">.*?</ul>)', html, re.S)
-    assert own, "step 5 opens on its warning"
+    head = re.search(r'<div class="dochead">.*?<p class="dochead__lede".*?</p>\s*(<div class="alert" role="note">.*?</ul>)', html, re.S)
+    assert head, "the page opens on its warning, under its lede"
     for said in ("under your account", "use your quota", "your fork", "signed in for this instance"):
-        assert said in own.group(1), said
+        assert said in head.group(1), said
     assert not re.search(r"\d+\.\d+\.\d+-nightly", html), "the page gives no nightly's number"
+
+
+def test_try_the_demo_runs_the_users_own_agents_only(tmp_path):
+    """The Director's note on card 519: own alone. No replayed demo, and reset, which seeds it again, is never a gesture."""
+    main = re.search(r"<main.*?</main>", built(tmp_path)[TRY], re.S)
+    assert main
+    commands = re.findall(r"<code>(\./lumignon[^<]*)</code>", main.group(0))
+    assert set(commands) == {"./lumignon own", "./lumignon reset"}
+    assert not re.search(r"<pre[^>]*>(?:(?!</pre>).)*\./lumignon (?:play|reset)", main.group(0), re.S), "no block to copy but own's"
+    warns = re.findall(r'<p class="warn">.*?</p>', main.group(0), re.S)
+    assert [w for w in warns if "./lumignon reset" in w and "Do not run" in w], "reset is named only to say not to run it"

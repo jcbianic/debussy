@@ -276,7 +276,7 @@ class Doc:
 # a fragment docs/<slug>.html, its French keys, and a line of POLICY.
 DOCS = [
     Doc("concepts", "Concepts", "The four words that carry Debussy: the agent, the card, the artifact and the board, and what you do with each."),
-    Doc("try-the-demo", "Try the demo", "Lumignon, a Debussy instance to clone and run: replayed agents with no account, then your own agents."),
+    Doc("try-the-demo", "Try the demo", "Lumignon, an example Debussy instance to clone and run with your own agents, on your account and your quota."),
     Doc("get-started", "Get started", "From installing Debussy to the first question an agent asks you, in seven steps."),
     Doc("review", "Review and decide", "How to answer, mark, send back and decide on what your agents file, on one card followed from start to end."),
     Doc("board-file", "Your board’s file", "A board’s TOML file, key by key: its states, conditions, card types, decisions and routines, and how a change takes effect."),
