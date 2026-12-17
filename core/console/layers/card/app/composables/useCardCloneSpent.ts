@@ -1,6 +1,6 @@
 // The spent group of a board's clone (card 554: the worktrees of finished cards, *à nettoyer*): the branches the brick put there, read by the
-// page's own key (so one timer, one read) and narrowed by the page's filter; and the gesture that cleans them: ask (the confirmation lists what
-// the Director is shown), tidy (the names shown, and only those, are sent), the report kept until it is closed, the clone read again. Nothing
+// page's own key (so one timer, one read) and narrowed by the page's filter; and the gesture that cleans them: ask (the confirmation lists every
+// worktree that may go, whatever the page's filter keeps), tidy (the names the confirmation listed, and only those, are sent), the report kept until it is closed, the clone read again. Nothing
 // is decided here: the brick says which branches stay and why (`stays`, and the reason of each at the gesture), the gateway whether it may run.
 import { cloneMatches, type CloneBranch } from "../utils/cardClone.ts";
 import type { Schemas } from "~/utils/gateway.gen";
@@ -31,6 +31,7 @@ export function useCardCloneSpent(board: MaybeRefOrGetter<string>, repository: M
     phase.value = "confirm";
   }
   async function cancel() {
+    if (phase.value === "busy") return;   // Escape or Cancel while it runs: the request goes on and its report comes
     phase.value = "idle";
     await nextTick();
     button()?.focus();

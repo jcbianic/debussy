@@ -126,3 +126,23 @@ test("554:C4 cancelling sends nothing and the focus goes back to the button", as
   assert.equal(document.activeElement, clean(find));
   unmount();
 });
+
+test("554:C4 closing the confirmation while the tidy runs changes nothing: the request goes on, the button stays off", async () => {
+  let release!: (v: unknown) => void;
+  gateway.on(CLONE, tree(group()));
+  gateway.on(TIDY, () => new Promise((r) => { release = r; }));
+  const { find, unmount } = await mount(CloneSpentRegion, { board: "flux", repository: "", query: "" });
+  await settle();
+  clean(find).click();
+  await settle();
+  (find("[data-test=clone-spent-confirm-ok]") as HTMLButtonElement).click();
+  await settle();
+  (find("[data-test=clone-spent-confirm-cancel]") as HTMLButtonElement).click();   // what Escape does
+  await settle();
+  assert.equal(clean(find).disabled, true);
+  assert.notEqual(find("[data-modal]"), null);
+  release({ removed: [], kept: [], left: 0 });
+  await settle();
+  assert.equal(find("[data-modal]"), null);
+  unmount();
+});
