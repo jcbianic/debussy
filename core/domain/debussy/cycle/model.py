@@ -166,9 +166,7 @@ class Facts:
     wishes: dict[str, int] = field(default_factory=dict)  # for each type, the place of the last wish that names it (no step, no gate)
     type: str = ""  # its card type; empty: the board's first
     lines: tuple[Line, ...] = ()
-    interactive_at: int = (
-        0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
-    )
+    interactive_at: int = 0  # the place of the last interactive deposit that asks something, or answer (0: none); a verdict is asked on pieces deposited after it
     feedback: dict[str, tuple[int, ...]] = field(
         default_factory=dict
     )  # for each type, the places of the Director's comments on its last deposit that ask something (a bare `conform` asks nothing): the deposit is deposited again

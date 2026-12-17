@@ -1479,7 +1479,7 @@ class Cards:
                 held, j.box_given(journal, held), [(a.artifact, a.question, a.option) for a in batch], is_director(caller)
             )
             batch = [a.model_copy(update={"artifact": sent.place}) for a in batch]  # written on the version now current
-        chosen = {a.artifact: j.options_chosen(journal, a.artifact) for a in batch}
+        chosen = {a.artifact: j.options_chosen(journal, held, a.artifact) for a in batch}
         for a in batch:  # the send's own answers say which questions are asked
             chosen[a.artifact][a.question] = a.option
         said: builtins.list[tuple[str, str]] = []  # each answer's text, and its note when an option came with it

@@ -70,6 +70,22 @@ note, sans option) vaut réponse à toute question, avec ou sans options. Tant q
 attendue, pas un verdict), datée de la plus ancienne question ouverte ; elle cesse quand tout est répondu. Ce n'est **pas** un gate : aucun
 déplacement n'en dépend, et l'ADR 0044 ou le board restent seuls à en poser.
 
+**D3 ter (amendement, carte 546). Une réponse tient sur la version suivante du questionnaire tant que sa question ne change pas.**
+Redéposer un questionnaire déjà répondu effaçait les réponses du Directeur, même quand les questions n'avaient pas bougé, et
+l'orchestrateur, qui redépose ses pièces après chaque réponse, relançait le cycle (carte 20 : trois fois les deux mêmes questions).
+La règle du DAG vaut désormais pour le questionnaire simple : une réponse reste acquise tant que sa question a le même id, le même
+texte, les mêmes options et le même `after` (`question_print`) ; l'ordre, `context`, `background`, `recommend` et `why` peuvent changer.
+Elle est écrite une seule fois, `answers_kept` (module Artefact), que `dag_states` et Card appellent. Card la lit sans rien écrire :
+aucune ligne `reply` n'est copiée ; chaque dépôt montre les réponses qui tiennent sur lui (la dernière donnée sur lui ou sur un dépôt
+plus ancien du même type, jamais sur un plus récent). Le verdict, le décompte « attend le Directeur » et la console lisent ces
+réponses reprises. Effet de bord assumé : une réponse envoyée sur une version remplacée prend effet sur la suivante si sa question est
+inchangée (c'est la règle du DAG ; la refuser est hors périmètre).
+
+Un dépôt de questionnaire ne repousse plus le point après lequel les pièces doivent être redéposées (`interactive_at`) que s'il pose
+une question sans réponse qui tienne. Un redépôt qui ne laisse rien ouvert ne périme donc pas le cadrage : le verdict est demandé sans
+nouveau dépôt. Un seul prédicat (`_asks`) sert au calcul des faits et à son rejeu ligne à ligne (`awaits`). Un prototype et un DAG
+comptent toujours, comme avant.
+
 **D2 quater (amendement, carte 55). Le DAG : des boîtes reliées par leurs besoins, chacune avec ses questions.** Une troisième forme
 d'artefact, `form = "dag"`, pour un cadrage long où les questions dépendent les unes des autres et où l'agent précise la suite au fil
 des réponses. Elle exige `interactive = "always"` : les boîtes non traitées suspendent toujours le verdict.

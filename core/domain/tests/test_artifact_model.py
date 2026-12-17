@@ -12,6 +12,7 @@ from debussy.artifact import (
     Artifact,
     ArtifactType,
     ArtifactView,
+    answers_kept,
     applicable,
     link_kind,
     shelves,
@@ -396,3 +397,20 @@ def test_a_form_says_what_it_allows_and_a_recipe_use_is_written_once():
     assert [n for n, f in FORMS.items() if not f.commented] == ["questionnaire"]
     assert undeclared(True) == "link"
     assert undeclared(False) == "file"
+
+
+def test_an_answer_is_kept_while_its_question_s_print_does_not_change():
+    from debussy.artifact.model import Question
+
+    def ask(text="Quel tri ?", after=None, context=""):
+        return Question("sort", text, (("a", "A"), ("b", "B")), context=context, after=after)
+
+    one, same, helped, reworded, branched = [ask()], [ask()], [ask(context="Autre.")], [ask("Quel ordre ?")], [ask(after=("x", "y"))]
+    given = {"sort": (1, "a", "ANSWER")}
+    assert answers_kept([(1, one), (2, same)], given) == {"sort": "ANSWER"}
+    assert answers_kept([(1, one), (2, helped)], given) == {"sort": "ANSWER"}  # its helps are not in its print
+    assert answers_kept([(1, one), (2, reworded)], given) == {}
+    assert answers_kept([(1, one), (2, branched)], given) == {}
+    assert answers_kept([(1, one), (2, same), (3, reworded)], {"sort": (2, "a", "LAST")}) == {}
+    assert answers_kept([(1, one), (2, same), (3, helped)], {"sort": (2, "a", "LAST")}) == {"sort": "LAST"}  # the last one stands
+    assert answers_kept([], given) == {}
