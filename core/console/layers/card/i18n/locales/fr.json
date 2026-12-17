@@ -580,7 +580,6 @@
         "kept": "Choix retenu pour vos prochaines questions.",
         "default": "Par défaut.",
         "nothing": "Aucune question posée à {agent} depuis cette page. Sa réponse s'affichera ici.",
-        "close": "Fermer",
         "address": "Étape {at}/{of} « {title} »",
         "addressWhy": "Étape {at}/{of} « {title} », explication",
         "rule": "Question, pas un retour : réponds, ne modifie rien.",

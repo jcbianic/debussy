@@ -580,7 +580,6 @@
         "kept": "Choice kept for your next questions.",
         "default": "Default.",
         "nothing": "No question put to {agent} from this page. The answer will show here.",
-        "close": "Close",
         "address": "Step {at}/{of} “{title}”",
         "addressWhy": "Step {at}/{of} “{title}”, explanation",
         "rule": "A question, not a review: answer, change nothing.",

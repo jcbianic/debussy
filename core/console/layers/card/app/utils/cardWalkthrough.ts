@@ -109,7 +109,7 @@ export type CardWalkTarget = { at: number; of: number; title: string; on: "step"
 
 /** The address a question begins with, in the reader's words: « Étape 2/4 « Le tri » », and « , explication » for the why. */
 export const cardWalkAddress = (target: CardWalkTarget, { t }: Tongue): string =>
-  t(target.on === "why" ? "card.walkthrough.ask.addressWhy" : "card.walkthrough.ask.address", { at: target.at + 1, of: target.of, title: target.title });
+  target.on === "why" ? t("card.walkthrough.ask.addressWhy", { at: target.at + 1, of: target.of, title: target.title }) : t("card.walkthrough.ask.address", { at: target.at + 1, of: target.of, title: target.title });
 
 /** A question as it is sent: the text, then the rule that it is a question and not a review, once. */
 export function cardWalkQuestion(text: string, { t }: Tongue): string {

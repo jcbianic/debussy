@@ -30,7 +30,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
         <BasePill v-if="step.outdated" tone="warn" data-test="walk-outdated">{{ t("card.walkthrough.outdated") }}</BasePill>
         <BasePill v-if="step.validated" tone="ok" data-test="walk-validated">{{ t("card.walkthrough.validated") }}</BasePill>
       </header>
-      <div class="card-walk__why" data-test="walk-why"><BaseMarkdown :text="step.why" /></div>
+      <div class="card-walk__why" data-test="walk-why"><BaseMarkdown :text="step.why" /><slot name="ask" on="why" /></div>
       <aside v-if="step.attention" class="card-walk__heed" data-test="walk-attention">
         <UIcon name="i-lucide-triangle-alert" aria-hidden="true" />
         <div><b>{{ t("card.walkthrough.attention") }}</b><BaseMarkdown :text="step.attention" /></div>
@@ -49,6 +49,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
           <UIcon :name="step.validated ? 'i-lucide-circle-check' : 'i-lucide-circle'" aria-hidden="true" /> {{ step.validated ? t("card.walkthrough.validated") : t("card.walkthrough.validate") }}
         </button>
         <button v-if="!step.validated && at < of - 1" type="button" class="card-walk__seen" :disabled="marking" data-test="walk-seen-next" @click="emit('mark', true); emit('next')">{{ t("card.walkthrough.validateNext") }}</button>
+        <slot name="ask" on="step" />
       </div>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">
