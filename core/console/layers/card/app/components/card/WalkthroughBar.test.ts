@@ -62,3 +62,11 @@ test("545:C11 the slot `publish` is drawn in the bar, after the basket of the re
   const basket = find("[data-test=walk-bar-basket]")!;
   assert.equal(basket.nextElementSibling?.getAttribute("data-test"), "slotted");
 });
+
+test("549:C12 a click on a pill asks for its step, without following the link", async () => {
+  const { findAll, emitted } = await mount(WalkthroughBar, props(0));
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+  findAll("[data-test=walk-bar-pill]")[2]!.dispatchEvent(click);
+  assert.deepEqual(emitted.go, [[2]]);
+  assert.equal(click.defaultPrevented, true);
+});
