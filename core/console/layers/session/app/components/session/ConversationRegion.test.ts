@@ -344,3 +344,15 @@ test("a Hub that does not answer says so, Réessayer reads the step again", asyn
   assert.equal(find("[data-test=read-down]"), null);
   assert.equal(find("[data-test=input-block] pre")?.textContent, CONTENT);
 });
+
+test("the slots lead, during and beneath put what the owner knows at the head of the thread, before the answer of a run and under what it said", async () => {
+  serve();
+  gateway.on("GET /api/sessions/s1", {
+    ...detail("s1"),
+    runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:01:00Z", result: "ok", cost_usd: 0.1 }],
+    messages: [{ id: 7, at: "2026-11-09T09:59:00Z", sender: "director", sender_name: "Directeur", body: "Vas-y.", text: "Vas-y.", state: "delivered", run: "r1", files: [] }],
+  });
+  const slot = (name: string) => (p: { run?: number; message?: number }) => h("i", { "data-test": `owner-${name}` }, `${name}:${p.run ?? ""}:${p.message ?? ""}`);
+  const { findAll } = await region({ session: "s1" }, { lead: slot("lead"), during: slot("during"), beneath: slot("beneath") } as never);
+  assert.deepEqual(findAll("[data-test=chat] [data-test^=owner-]").map((e) => e.textContent), ["lead::", "beneath:1:7", "during:1:", "beneath:1:"]);
+});

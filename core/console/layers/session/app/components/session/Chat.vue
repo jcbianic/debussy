@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A session's conversation: the run navigation, then the thread that scrolls (the most recent at the bottom, stuck to the bottom while
 // one is there): each run (SessionRun), then the messages no run has read yet (SessionQueue), then the `tail` slot (what a page puts at the end of
-// the thread: it knows nothing of it, and calls `follow` when the tail grew so that the thread stays stuck to the bottom). The input is the
+// the thread: it knows nothing of it, and calls `follow` when the tail grew so that the thread stays stuck to the bottom). The slots `lead` (the head of the thread), `during` and `beneath` (SessionRun's) are relayed as they come. The input is the
 // `footer` slot. Presenter: the read and the acts are the page's.
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { Chat } from "../../utils/chat";
@@ -45,8 +45,12 @@ defineExpose({ follow: () => { follow(); void nextTick(onScroll); } });
       </template>
     </SessionRunNav>
     <div ref="scroller" class="chat__scroll" data-test="chat" @scroll="onScroll">
+      <slot name="lead" />
       <BaseEmpty v-if="empty">{{ $t('session.chat.empty') }}</BaseEmpty>
-      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" :reads="reads" @in-force="showInForce" @unfold="(n, i) => $emit('unfold', n, i)" @retry="(n, i) => $emit('retry', n, i)" />
+      <SessionRun v-for="r in chat.runs" :key="r.id" :run="r" :session="session" :now="now" :persona="chat.persona" :harness="chat.harness" :who="chat.who" :reads="reads" @in-force="showInForce" @unfold="(n, i) => $emit('unfold', n, i)" @retry="(n, i) => $emit('retry', n, i)">
+        <template v-if="$slots.during" #during="p"><slot name="during" v-bind="p" /></template>
+        <template v-if="$slots.beneath" #beneath="p"><slot name="beneath" v-bind="p" /></template>
+      </SessionRun>
       <SessionQueue :queue="chat.queue" :session="session" :who="chat.who" :waiting="chat.waiting" :persona="chat.persona" :harness="chat.harness" />
       <slot name="tail" />
     </div>
