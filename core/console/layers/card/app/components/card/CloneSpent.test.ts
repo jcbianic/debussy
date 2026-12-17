@@ -39,6 +39,19 @@ test("554:C2 a long list is cut and says how many others there are; the count st
   assert.match(find("[data-test=clone-spent-more]")!.textContent!, /autres/);
 });
 
+test("554:C3 the others are reached by asking for them, fifty at a time, down to the last", async () => {
+  const { find, findAll } = await mount(CloneSpent, props(many(130), { total: 130 }));
+  (find("[data-test=clone-spent-toggle]") as HTMLButtonElement).click();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(findAll("[data-test=clone-spent-row]").length, 50);
+  for (const shown of [100, 130]) {
+    (find("[data-test=clone-spent-more]") as HTMLButtonElement).click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(findAll("[data-test=clone-spent-row]").length, shown);
+  }
+  assert.equal(find("[data-test=clone-spent-more]"), null);
+});
+
 test("an empty group is quiet: the count, and no list to open", async () => {
   const { find } = await mount(CloneSpent, props([]));
   assert.equal(find("[data-test=clone-spent-count]")!.textContent!.trim(), "0");

@@ -39,7 +39,7 @@ export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "off" 
   return { branches: tree.at_work + tree.off.length + tree.at_spent + tree.at_rest, worktrees, work: tree.at_work, off: tree.off.length, spent: tree.at_spent, rest: tree.at_rest };
 }
 
-/** How many spent worktrees the list shows before it says "… N others": the group may be hundreds. */
+/** How many spent worktrees the list shows at first, and adds each time it is asked for more: the group may be hundreds. */
 export const SPENT_LIST_LIMIT = 50;
 
 /** What the region says of an off-circuit branch it is arming, or has armed: busy, done (the card it made), or failed (why, in the gateway's words). */

@@ -14,8 +14,9 @@ const open = ref(false);
 const group = computed(() => props.all ?? props.branches);
 const removable = computed(() => group.value.filter((b) => !b.stays).length);
 const undelivered = computed(() => group.value.filter((b) => b.stays === "undelivered").length);
-const listed = computed(() => props.branches.slice(0, SPENT_LIST_LIMIT));
-const more = computed(() => Math.max(0, props.branches.length - SPENT_LIST_LIMIT));
+const reach = ref(SPENT_LIST_LIMIT);   // how many rows are drawn: asked for fifty at a time, so that the whole group is reached whatever its size
+const listed = computed(() => props.branches.slice(0, reach.value));
+const more = computed(() => Math.max(0, props.branches.length - reach.value));
 const sum = computed(() => (props.report ? spentSummary(props.report, t) : ""));
 const reasons: Record<string, () => string> = {
   undelivered: () => t("card.clone.spent.why.undelivered"), occupied: () => t("card.clone.spent.why.occupied"), missing: () => t("card.clone.spent.why.missing"),
@@ -66,7 +67,7 @@ const whyOf = (why: string) => reasons[why]?.() ?? why;
         <code class="clone-spent__path" :title="b.worktree">{{ shortPath(b.worktree) }}</code>
         <span v-if="b.stays" class="clone-spent__why" data-tone="warn" data-test="clone-spent-why">{{ whyOf(b.stays) }}</span>
       </li>
-      <li v-if="more" class="clone-spent__more" data-test="clone-spent-more">{{ t("card.clone.spent.more", { n: more }, more) }}</li>
+      <li v-if="more" class="clone-spent__more"><button type="button" class="clone-spent__toggle" data-test="clone-spent-more" @click="reach += SPENT_LIST_LIMIT">{{ t("card.clone.spent.more", { n: more }, more) }}</button></li>
     </ul>
   </section>
 </template>
