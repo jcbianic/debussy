@@ -90,6 +90,76 @@ def test_the_marks_follow_the_order_of_the_journal():
     assert [m.files[0].id for m in got] == [50, 60]
 
 
+def said(run, text, message=0, at="2026-11-08T11:20:00Z"):
+    """A bubble of the handler's thread: a message a run read (`message` its place), or, with none, the reply of the run."""
+    return mk.Bubble(run=run, message=message, at=at, text=text)
+
+
+def cites(text, *versions, bubbles=None, card=12, runs=TWO_RUNS, now=NOW):
+    got = mk.marks(groups(*versions), runs, now, card, bubbles if bubbles is not None else [said(2, text)])
+    return [m for m in got if m.kind == "cite"]
+
+
+V1 = [deposit(41, "2026-11-08T10:10:00Z")]
+V2 = [deposit(50, "2026-11-08T10:45:00Z")]
+DURING = [deposit(51, "2026-11-08T11:10:00Z")]
+
+
+def test_a_reply_that_names_a_type_by_id_label_or_address_cites_it():  # 555:C4
+    for text in ("voir framing", "voir Cadrage", "voir http://h/cards/12/artifacts/framing/2"):
+        [m] = cites(text, V1, V2)
+        assert (m.kind, m.where, m.run, m.type, m.files) == ("cite", "reply", 2, "framing", []), text
+    [by_address] = cites("http://h/cards/12/artifacts/framing/2?f=50", V1, V2)
+    assert (by_address.version, by_address.latest, by_address.at) == (2, 2, "2026-11-08T10:45:00Z")
+
+
+def test_the_article_of_a_label_is_not_part_of_the_word_and_a_bubble_cites_a_type_once():  # 555:C4
+    labelled = [Bare(types=[Bare(type="framing", label="Le cadrage", form="file", versions=[Bare(n=1, deposits=V1)])])]
+    got = mk.marks(labelled, TWO_RUNS, NOW, 12, [said(2, "le cadrage, puis cadrage, et framing")])
+    assert [(m.kind, m.type) for m in got if m.kind == "cite"] == [("cite", "framing")]
+
+
+def test_a_word_that_is_no_type_of_the_card_cites_nothing():  # 555:C5
+    assert cites("voir le plan, framings, un autre card /cards/99/artifacts/framing/1", V1) == []
+
+
+def test_an_address_beats_the_word_and_two_versions_by_address_are_two_marks():  # 555:C4
+    [m] = cites("framing, voir /boards/b/cards/12/artifacts/framing/1", V1, V2)
+    assert m.version == 1 and m.state == "replaced"
+    got = cites("/cards/12/artifacts/framing/1 puis /cards/12/artifacts/framing/2", V1, V2)
+    assert [x.version for x in got] == [1, 2]
+
+
+def test_a_type_with_no_deposit_is_absent_then_v1_once_deposited_and_an_unknown_version_is_missing():  # 555:C6
+    [none] = cites("voir framing", )
+    assert (none.version, none.state) == (0, "absent")
+    [late] = cites("voir framing", [deposit(41, "2026-11-08T11:50:00Z")])
+    assert (late.version, late.state) == (1, "current")
+    [gone] = cites("/cards/12/artifacts/framing/7", V1, V2)
+    assert (gone.version, gone.latest, gone.state) == (7, 2, "missing")
+
+
+def test_a_version_is_the_last_deposited_before_the_bubble():
+    [m] = cites("framing", V1, V2, bubbles=[said(2, "framing", 5, "2026-11-08T10:40:00Z")])
+    assert (m.where, m.message, m.run, m.version, m.state) == ("message", 5, 2, 1, "replaced")
+
+
+def test_the_longest_label_wins_and_a_passage_cites_one_type():
+    both = [
+        Bare(types=[
+            Bare(type="review", label="Revue", form="file", versions=[Bare(n=1, deposits=V1)]),
+            Bare(type="walkthrough", label="Revue guidée", form="file", versions=[Bare(n=1, deposits=V1)]),
+        ])
+    ]
+    got = mk.marks(both, TWO_RUNS, NOW, 12, [said(2, "la revue guidée")])
+    assert [m.type for m in got if m.kind == "cite"] == ["walkthrough"]
+
+
+def test_a_citation_of_a_type_the_same_run_deposited_is_dropped_and_a_queued_message_gives_nothing():
+    assert cites("framing", DURING, bubbles=[said(2, "framing"), said(2, "framing", 6)]) == []
+    assert cites("framing", V1, bubbles=[said(0, "framing", 7)]) == []
+
+
 DEPOSITS = """
 [board]
 name = "Deposits"
