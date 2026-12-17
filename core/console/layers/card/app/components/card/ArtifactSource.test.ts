@@ -1071,3 +1071,35 @@ test("537:C5 an item taken out of the buffer leaves the margin; the Source view 
   const source = await mount(ArtifactSource, of({ lines: BULLETS537, queued, review: r.review }));
   assert.equal(queuedNote(source.find), null, "the Source view keeps them at the rail");
 });
+
+// The margin's one gesture (`reach`): a passage of a thread pulses whole, whoever asks.
+const THREADS = ["# T", "", "un", "", "deux", "", "trois", ""];
+const threaded = () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [
+    { ...sent, id: 1, line: 3, end_line: 5, anchor: "un", text: "Un." },
+    { ...sent, id: 2, line: 7, anchor: "trois", text: "Trois." },
+  ] };
+  return of({ deposit, lines: THREADS, formatted: true });
+};
+const pulsed = (findAll: (s: string) => Element[]) => findAll("[data-test=source-row][data-pulse]").map((r) => r.getAttribute("data-from"));
+
+test("543:C5 a click on a docked line makes the passage of its thread pulse, all of it", async () => {
+  const { find, findAll, set } = await mount(ArtifactSource, threaded());
+  const inset = findAll(".source__inset")[0]!;
+  inset.setAttribute("data-docked", "down");
+  inset.setAttribute("data-rank", "1");
+  await click(inset);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(pulsed(findAll), ["3", "5"]);
+  assert.ok(find("[data-test=source-row][data-from='7']")!.getAttribute("data-pulse") === null);
+  void set;
+});
+
+test("543:C3 in the Formatted view, the rail's target makes the passage of the thread that holds it pulse", async () => {
+  const queued = [{ artifact: 5, line: 7, text: "À envoyer.", type: "framing", version: 2 }];
+  const r = reviewing(queued, [1]);
+  const { findAll, set } = await mount(ArtifactSource, { ...threaded(), queued, review: r.review });
+  await set({ review: r.give(null, { index: 0 }) });
+  await new Promise((res) => setTimeout(res, 0));
+  assert.deepEqual(pulsed(findAll), ["7"]);
+});

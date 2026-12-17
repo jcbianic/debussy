@@ -342,7 +342,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { --sk-trait: var(--sk-bad); }
 .source__table--md .source__row[data-strike] { --sk-trait: var(--sk-strike); }
 .source__table--md .source__row[data-focus] { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
-.source__table--md .source__row[data-pulse] { animation: none; }
+.source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }   /* the Formatted view has no tint to flash: its rule (the trait) thickens once */
+@keyframes source-pulse-trait { from { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
 /* A pending item in the margin (card 537): its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
 .card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
@@ -364,3 +365,16 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .source__table--md { margin-right: -20px; }   /* the sheet's right padding goes to the margin: the notes take what the column leaves, 14rem at least */
   .source__table--md > .source__inset { position: absolute; right: 0; left: calc(var(--sk-col) + 136px); min-width: 14rem; max-width: none; margin: 0; }
 }
+/* A thread of the margin out of its passage's reach is one line (`data-docked`, `trackCardMarginNotes`): ↑ k or ↓ k, its author and the start of its text; a click on it leads to
+   the thread (`reach`). Its height is the util's `ROW`. The ones beyond the four nearest of an edge are `data-hidden`. */
+.source__inset[data-docked] { height: 30px; padding: 0 12px; overflow: hidden; cursor: pointer; border-radius: var(--sk-radius); }
+.source__inset[data-docked]::before { position: absolute; inset-block: 0; left: 12px; display: flex; align-items: center; color: var(--sk-ink3); font: 600 12px var(--sk-font-ui); }
+.source__inset[data-docked="up"]::before { content: "↑ " attr(data-rank); }
+.source__inset[data-docked="down"]::before { content: "↓ " attr(data-rank); }
+.source__inset[data-docked] > .card-notes { margin-left: 3.2em; height: 100%; }
+.source__inset[data-docked] .card-notes > :not(:first-child), .source__inset[data-docked] .card-thread > :not(.card-thread__body), .source__inset[data-docked] .card-thread__body > :not(.card-thread__head, .card-thread__text) { display: none; }
+.source__inset[data-docked] .card-thread { flex-direction: row; height: 100%; border: 0; background: none; }
+.source__inset[data-docked] .card-thread__body { flex-direction: row; align-items: center; min-width: 0; padding: 0; gap: 8px; }
+.source__inset[data-docked] .card-thread__head > :not(.card-thread__who) { display: none; }
+.source__inset[data-docked] .card-thread__text { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
+.source__inset[data-hidden] { visibility: hidden; }
