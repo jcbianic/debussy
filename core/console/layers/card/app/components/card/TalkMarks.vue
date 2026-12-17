@@ -14,7 +14,7 @@ const key = (m: CardTalkMark) => `${m.kind}:${m.type}:${m.version}:${m.actor}:${
 <template>
   <div v-if="marks.length" class="card-talk-marks" data-test="card-marks">
     <div v-for="m in marks" :key="key(m)" class="card-talk-mark" :data-kind="m.kind" :data-type="m.type" :data-state="m.state">
-      <p class="jline" data-test="card-mark-line"><time>{{ hour(m.at) }}</time><UIcon name="i-lucide-upload" class="icon-s" /><span class="jline__what"><b>{{ m.actor_name }}</b> {{ t("card.marks.deposited") }}</span></p>
+      <p v-if="m.kind === 'deposit'" class="jline" data-test="card-mark-line"><time>{{ hour(m.at) }}</time><UIcon name="i-lucide-upload" class="icon-s" /><span class="jline__what"><b>{{ m.actor_name }}</b> {{ t("card.marks.deposited") }}</span></p>
       <div class="enc" data-test="card-mark" :data-kind="m.kind" :data-type="m.type" :data-state="m.state">
         <span class="enc__ico"><UIcon :name="formIconClass(m.form)" /></span>
         <span class="enc__kind">{{ m.label }}</span>
@@ -22,11 +22,14 @@ const key = (m: CardTalkMark) => `${m.kind}:${m.type}:${m.version}:${m.actor}:${
           <NuxtLink v-if="f.to" :to="f.to" class="enc__title" data-test="card-mark-file">{{ f.name }}</NuxtLink>
           <span v-else class="enc__title" data-pruned>{{ f.name }}<small class="enc__note"> · {{ t("card.marks.pruned") }}</small></span>
         </template>
-        <span class="enc__ver">{{ t("card.marks.version", { n: m.version }) }}</span>
+        <NuxtLink v-if="m.kind === 'cite' && cardMarkLinks(card, m).open" :to="cardMarkLinks(card, m).open!" class="enc__title" data-test="card-mark-open">{{ m.label }}</NuxtLink>
+        <span v-if="m.version" class="enc__ver">{{ t("card.marks.version", { n: m.version }) }}</span>
         <span class="enc__note" data-test="card-mark-note">
           <template v-if="cardMarkNote(m).kind === 'first'">{{ t("card.marks.first") }}</template>
           <template v-else-if="cardMarkNote(m).kind === 'replaces'">{{ t("card.marks.replaces", { n: cardMarkNote(m).n }) }}</template>
           <NuxtLink v-else-if="cardMarkNote(m).kind === 'replaced' && cardMarkLinks(card, m).latest" :to="cardMarkLinks(card, m).latest!">{{ t("card.marks.replaced", { n: cardMarkNote(m).n }) }}</NuxtLink>
+          <template v-else-if="cardMarkNote(m).kind === 'absent'">{{ t("card.marks.absent") }}</template>
+          <template v-else-if="cardMarkNote(m).kind === 'missing'">{{ t("card.marks.missing") }}</template>
           <template v-else-if="cardMarkNote(m).kind === 'replaced'">{{ t("card.marks.replaced", { n: cardMarkNote(m).n }) }}</template>
         </span>
       </div>

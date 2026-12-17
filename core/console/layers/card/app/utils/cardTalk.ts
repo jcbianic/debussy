@@ -52,14 +52,21 @@ export function cardTalkTarget(asks: readonly CardTalkAsk[], chosen: number | nu
 /** A mark of the card in its handler's thread (the domain's `card.marks`: a deposit, put where the thread was when it was made). */
 export type CardTalkMark = CardDetail["marks"][number];
 
-/** The marks that stand at an anchor of the thread: `lead` (its head), a run's `during` (before its reply) or its `reply` (under it). */
-export const cardMarksAt = (marks: readonly CardTalkMark[], where: "lead" | "during" | "reply", run = 0): CardTalkMark[] =>
-  marks.filter((m) => m.where === where && (where === "lead" || m.run === run));
+/** The marks that stand at an anchor of the thread: `lead` (its head), a run's `during` (before its reply), its `reply` (under it), or under one `message` of that run. */
+export const cardMarksAt = (marks: readonly CardTalkMark[], where: "lead" | "during" | "reply" | "message", run = 0, message = 0): CardTalkMark[] =>
+  marks.filter((m) => m.where === where && (where === "lead" || (m.run === run && (where !== "message" || m.message === message))));
 
 /** Where a mark leads: its version on its first file left (`open`), each file on its own (`to`, none when pruned: there is nothing to open), the latest
  *  version when a later one exists (`latest`). A form with no page opens the tab of its type, on the card, for each. */
 export function cardMarkLinks(card: Pick<CardView, "id">, m: CardTalkMark): { open: string | null; files: { id: number; name: string; pruned: boolean; to: string | null }[]; latest: string | null } {
   const page = cardArtifactHasPage({ form: m.form });
+  if (m.kind === "cite") {
+    const tab = cardTabPath(card, m.type);
+    const version = (n: number) => (page ? cardArtifactPath(card, m.type, n) : tab);
+    // a citation names a version, not a file: it opens that version (the latest when it is missing, the tab of its type while nothing is deposited)
+    const open = m.state === "absent" ? tab : version(m.state === "missing" ? m.latest : m.version);
+    return { open, files: [], latest: m.state === "replaced" ? version(m.latest) : null };
+  }
   const to = (id: number) => (page ? `${cardArtifactPath(card, m.type, m.version)}?f=${id}` : cardTabPath(card, m.type));
   const files = m.files.map((f) => ({ ...f, to: f.pruned ? null : to(f.id) }));
   const first = m.files.find((f) => !f.pruned);
@@ -67,8 +74,11 @@ export function cardMarkLinks(card: Pick<CardView, "id">, m: CardTalkMark): { op
 }
 
 /** The note of a mark: « remplacée par vN » when a later version exists (before all), « élagué » when every file is, else « première version » (v1) or « remplace v{n-1} ». */
-export function cardMarkNote(m: CardTalkMark): { kind: "first" | "replaces" | "replaced" | "pruned"; n: number } {
+export function cardMarkNote(m: CardTalkMark): { kind: "first" | "replaces" | "replaced" | "pruned" | "absent" | "missing" | "none"; n: number } {
   if (m.state === "replaced") return { kind: "replaced", n: m.latest };
+  if (m.state === "absent") return { kind: "absent", n: 0 };
+  if (m.state === "missing") return { kind: "missing", n: m.version };
+  if (m.kind === "cite") return { kind: "none", n: 0 };
   if (m.files.length && m.files.every((f) => f.pruned)) return { kind: "pruned", n: 0 };
   return m.version > 1 ? { kind: "replaces", n: m.version - 1 } : { kind: "first", n: 1 };
 }

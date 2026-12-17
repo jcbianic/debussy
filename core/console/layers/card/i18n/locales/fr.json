@@ -411,6 +411,8 @@
       "first": "première version",
       "replaces": "remplace v{n}",
       "replaced": "remplacée par v{n}",
+      "absent": "pas encore de dépôt",
+      "missing": "version introuvable",
       "pruned": "élagué"
     },
     "asks": {

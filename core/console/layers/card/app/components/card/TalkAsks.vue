@@ -94,7 +94,7 @@ const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pen
       </template>
       <template #lead><CardTalkMarks :marks="cardMarksAt(detail.marks, 'lead')" :card="detail.card" /></template>
       <template #during="{ run }"><CardTalkMarks :marks="cardMarksAt(detail.marks, 'during', run)" :card="detail.card" /></template>
-      <template #beneath="p"><CardTalkMarks v-if="!('message' in p)" :marks="cardMarksAt(detail.marks, 'reply', p.run)" :card="detail.card" /></template>
+      <template #beneath="p"><CardTalkMarks :marks="'message' in p ? cardMarksAt(detail.marks, 'message', p.run, Number(p.message)) : cardMarksAt(detail.marks, 'reply', p.run)" :card="detail.card" /></template>
       <template #tail="{ last }">
         <CardDelegationsRegion :card="String(detail.card.id)" />
         <div v-if="asksAfter(last).length" class="card-talk-asks__tail">

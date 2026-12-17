@@ -25,3 +25,8 @@
   .card-talk-mark .enc__note { flex-basis: 100%; margin: -4px 0 2px 34px; }
   .card-talk-mark .enc__title { flex: 1 1 0; }
 }
+
+/* a citation of a type with nothing deposited yet: the encart is drawn dotted, it fills when the deposit comes */
+.card-talk-mark[data-state="absent"] .enc {
+  opacity: 0.75;
+}

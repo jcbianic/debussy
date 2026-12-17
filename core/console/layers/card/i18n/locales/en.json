@@ -411,6 +411,8 @@
       "first": "first version",
       "replaces": "replaces v{n}",
       "replaced": "replaced by v{n}",
+      "absent": "nothing deposited yet",
+      "missing": "version not found",
       "pruned": "pruned"
     },
     "asks": {
