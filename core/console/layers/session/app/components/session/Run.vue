@@ -2,7 +2,7 @@
 // One run of the conversation, held by a line on its left, its label stuck at the top (its number, how long, its turns, its cost; going
 // or failed, the line takes the tint): what was asked of it (what its start put before the text, the brief, folded above the bubble, on its edge), each message by whoever sent it (BasePersona: the Director's to the right,
 // an agent's or the engine's to the left, in a bubble of its own), marked read by it; then the agent, what it did on the way
-// folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation.
+// folded beside its name (SessionWork), and its answer in a bubble, its markdown drawn: the agent is its persona (BasePersona). Its marker (`data-run`) serves the navigation. Three slots let a page put what it knows of the thread there, never knowing what the run holds: `beneath` under each message that has a place (`run`, `message`) and under the answer (`run` alone), `during` between the messages and the answer (`run`).
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { ChatRun, Who } from "../../utils/chat";
 import type { Persona } from "~/utils/persona";
@@ -37,7 +37,9 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
         <BaseBubble v-if="m.text || m.files.length" :side="senderSpeaker(m, who).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · {{ t('session.runs.read') }}</small>
+      <slot v-if="m.id != null" name="beneath" :run="run.n" :message="m.id" />
     </div>
+    <slot name="during" :run="run.n" />
     <BasePersona class="chat__agent" :voice="agentVoice(persona, harness)">
       <template #meta>
         <span v-if="run.end">{{ shortTime(run.end) }}</span>
@@ -48,5 +50,6 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
         <span v-else-if="!run.live" class="chat__none">{{ run.status }}</span>
       </BaseBubble>
     </BasePersona>
+    <slot name="beneath" :run="run.n" />
   </section>
 </template>

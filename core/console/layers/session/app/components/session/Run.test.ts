@@ -162,3 +162,15 @@ test("a click on the mark says so, for the conversation to open the text in forc
   (find("[data-test=run-unapplied]") as HTMLButtonElement).click();
   assert.equal(emitted["in-force"]?.length, 1);
 });
+
+test("a run opens `beneath` under each message that has a place, then `during` before the reply, then `beneath` under the reply, the card's marks going there", async () => {
+  const [{ h }] = [await import("vue")];
+  const seen: string[] = [];
+  const { findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, { ...asked, id: null, text: "En file." }] }), now }, {
+    beneath: (p: { run: number; message?: number }) => { seen.push(`beneath ${p.run} ${p.message ?? "-"}`); return h("i", { "data-test": "beneath" }, `b${p.message ?? "reply"}`); },
+    during: (p: { run: number }) => { seen.push(`during ${p.run}`); return h("i", { "data-test": "during" }, "d"); },
+  } as never);
+  assert.deepEqual(seen, ["beneath 2 1", "during 2", "beneath 2 -"]);
+  const order = findAll(".chat__run [data-test=beneath], .chat__run [data-test=during], .chat__run [data-test=bubble]").map((e) => e.textContent);
+  assert.deepEqual(order, ["Vas-y.", "b1", "En file.", "d", "C'est fait.", "breply"]);
+});
