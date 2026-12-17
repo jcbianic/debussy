@@ -46,6 +46,7 @@ export type InstanceSteward = Schemas["AssignmentDetail"];
 export type InstanceTold = Schemas["Told"];
 /** The console's shortcuts the instance chooses (`[shortcuts]` of its debussy.toml, read at each ask), or why they do not read. */
 export type InstanceShortcuts = Schemas["Shortcuts"];
+export type InstanceArtifactsFirst = Schemas["ArtifactsFirst"];
 /** A command of the console as a session of the instance is told it, to edit the shortcuts. */
 export type InstanceConsoleCommand = Schemas["ConsoleCommand"];
 

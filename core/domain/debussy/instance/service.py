@@ -24,6 +24,8 @@ it, its upkeep (`upkeep`: its session, who may restart and update it); what runs
     start(text, caller) a new session of the instance, its first message the brief and the text
     posts()             the Instance Steward's post, each agent that holds it, its weight, its share and the one on duty (ADR 0042):
                         what the Organisation and an agent's page show
+    artifacts_first()   the artifact types the instance's `[artifacts] first` puts first on every board, as its file says them now, or why it does not
+                        read (`ArtifactsFirst`, card 556; read at each ask: no restart; none when Debussy runs bare)
     shortcuts()         the console's shortcuts the instance chooses, as its file says them now (read at each ask: no restart)
     set_shortcuts(chosen)
                         the Director's shortcuts, written in `debussy.toml` (its `[shortcuts]` tables), as the file now says them
@@ -96,7 +98,7 @@ from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
-from debussy.kernel.instance import FILE, Instance, read
+from debussy.kernel.instance import FILE, ArtifactsFirst, Instance, artifacts_first, read
 from debussy.kernel.text import checked_text, clipped_title
 from debussy.kernel.views import View
 from debussy.library import Upstream
@@ -448,6 +450,9 @@ class Keeper:
 
     def shortcuts(self) -> Shortcuts:
         return chosen_shortcuts(self.definition)
+
+    def artifacts_first(self) -> ArtifactsFirst:
+        return artifacts_first(self.definition.folder) if self.definition is not None else ArtifactsFirst()
 
     def set_shortcuts(self, chosen: dict[str, list[str]]) -> Shortcuts:
         with self._w.gesture("instance shortcuts", DIRECTOR) as touched:
