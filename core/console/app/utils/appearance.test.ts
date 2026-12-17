@@ -569,6 +569,16 @@ function codeColours(): Record<string, [string, number]> {
   }));
 }
 
+/** The three grounds of a diff row: the context, the added line, the removed line (14 % of ok or bad over the raised surface). */
+function diffGrounds(v: (name: string) => string): [string, string][] {
+  const tint = (c: string, a: number) => `rgb(${rgba(c).slice(0, 3).join(" ")} / ${a})`;
+  return [
+    ["the context of a diff", flat(v("ground"), v("raised"))],
+    ["an added line of a diff", flat(v("ground"), v("raised"), tint(v("ok"), 0.14))],
+    ["a removed line of a diff", flat(v("ground"), v("raised"), tint(v("bad"), 0.14))],
+  ];
+}
+
 test("every code token reads on every ground code is drawn on, in every palette and mode, and none is green or red", () => {
   const colours = codeColours();
   assert.deepEqual(Object.keys(colours).sort(), ["attr", "comment", "keyword", "name", "number", "string", "tag"]);
@@ -579,9 +589,7 @@ test("every code token reads on every ground code is drawn on, in every palette 
       const tint = (c: string, a: number) => `rgb(${rgba(c).slice(0, 3).join(" ")} / ${a})`;
       const grounds: [string, string][] = [
         ["a block", flat(v("ground"), v("surface"), v("sunk"))],
-        ["the context of a diff", flat(v("ground"), v("raised"))],
-        ["an added line of a diff", flat(v("ground"), v("raised"), tint(v("ok"), 0.14))],
-        ["a removed line of a diff", flat(v("ground"), v("raised"), tint(v("bad"), 0.14))],
+        ...diffGrounds(v),
         ["an added line of a source", flat(v("ground"), v("raised"), tint(v("ok"), 0.1))],
         ["a removed line of a source", flat(v("ground"), v("raised"), tint(v("bad"), 0.1))],
       ];
@@ -592,6 +600,50 @@ test("every code token reads on every ground code is drawn on, in every palette 
         }
         if (/diff|source/.test(on) && /added|removed/.test(on)) assert.ok(contrast(v("ink"), ground, ground) >= 4.5, `${id} (${mode}): the ink on ${on}`);
       }
+    }
+  }
+});
+
+test("547:C3 the anchor is a frame with no tint and the selection a margin and a frame, and what is written on a selected row reads, in every palette and mode", () => {
+  const sheet = css("components/card-artifact.css"), base = css("components/base.css");
+  const rules = [...sheet.matchAll(/^\.diff--rows\s+([^{]*\[data-(?:anchor|range)[^{]*)\{([^}]*)\}/gm)];
+  rules.splice(0, rules.length, ...rules.filter(([, selector = ""]) => !/data-noted/.test(selector)));   // the tint of the lines already commented is not the anchor's nor the selection's
+  assert.ok(rules.length >= 2, "the rules of the anchor and of the selection");
+  for (const [, selector = "", body = ""] of rules) {
+    const background = /(?:^|;|\s)background(?:-image)?:\s*([^;]*)/.exec(body)?.[1] ?? "";
+    assert.ok(!/color-mix\(/.test(background), `${selector.trim()} lays a tint over its row: ${background}`);
+  }
+  const frame = (attr: string) => rules.find(([, sel = ""]) => sel.trim() === `[${attr}]`)?.[2] ?? "";
+  const anchorFrame = /--sk-anchor-frame:[^;]*var\(--sk-([\w-]+)\)/.exec(frame("data-anchor"))?.[1] ?? "";
+  const rangeFrame = /--sk-range-frame:[^;]*var\(--sk-([\w-]+)\)/.exec(frame("data-range"))?.[1] ?? "";
+  assert.equal(anchorFrame, "ink3");
+  assert.equal(rangeFrame, "accent");
+  const numbers = /\[data-range\]\s+\.diff__n\s*\{[^}]*color:\s*var\(--sk-([\w-]+)\)/.exec(sheet)?.[1] ?? "";
+  assert.equal(numbers, "on-accent");
+  const sign = (kind: string) => {
+    const [, from = "", share = ""] = new RegExp(`\\[data-kind="${kind}"\\]\\s+code::before\\s*\\{[^}]*color-mix\\(in oklab,\\s*var\\(--sk-(\\w+)\\)\\s+(\\d+)%,\\s*var\\(--sk-ink\\)\\)`).exec(base) ?? [];
+    assert.ok(from, `the sign of a ${kind} line is mixed toward the ink`);
+    return [from, Number(share)] as const;
+  };
+  assert.deepEqual(sign("add"), ["ok", 70]);
+  assert.deepEqual(sign("del"), ["bad", 70]);
+  const colours = codeColours();
+  for (const { id } of PALETTES) {
+    for (const [mode, tokens] of Object.entries(paletteModes(id).both)) {
+      const v = (name: string) => tokens[`--sk-${name}`] ?? "";
+      const need = id === "contraste" ? 7 : 4.5;
+      const [context, added, removed] = diffGrounds(v);
+      for (const [on, ground] of [context!, added!, removed!]) {
+        const texts: [string, string][] = [["the ink", v("ink")], ...Object.entries(colours).map(([kind, [from, share]]) => [kind, mix(v(from), share, v("ink"))] as [string, string])];
+        if (on === added![0]) texts.push(["the + sign", mix(v(sign("add")[0]), sign("add")[1], v("ink"))]);
+        if (on === removed![0]) texts.push(["the − sign", mix(v(sign("del")[0]), sign("del")[1], v("ink"))]);
+        for (const [what, colour] of texts) {
+          const ratio = contrast(colour, ground, ground);
+          assert.ok(ratio >= need, `${id} (${mode}): ${what} on ${on} is ${ratio.toFixed(2)}, under ${need}`);
+        }
+        for (const edge of [anchorFrame, rangeFrame]) assert.ok(contrast(v(edge), ground, ground) >= 3, `${id} (${mode}): the ${edge} frame on ${on}`);
+      }
+      assert.ok(contrast(v(numbers), v("accent"), v("accent")) >= need, `${id} (${mode}): the numbers on the accent`);
     }
   }
 });
