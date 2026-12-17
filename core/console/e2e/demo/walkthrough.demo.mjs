@@ -71,6 +71,11 @@ from debussy.kernel import clock
 
 ${SERVICE_WORK}`;
 
+// Two long files more in the first step (card 549): its story must stay beside the third file's diff.
+const LONG = (what) => Array.from({ length: 50 }, (_, i) => `    ${what}_${i + 1} = ${i + 1}`).join("\n") + "\n";
+const RETRY_WORK = `def delays():\n${LONG("delay")}`;
+const TEST_WORK = `def test_pr_state():\n${LONG("expected")}`;
+
 const F = "```";
 const VISIT = `# Lire l'état d'une PR sans bloquer la passerelle
 
@@ -88,6 +93,12 @@ ${F}diff git/github.py:8-10
 ${F}
 
 ${F}diff git/github.py:12-14
+${F}
+
+${F}diff git/retry.py:1-51
+${F}
+
+${F}diff tests/test_github.py:1-51
 ${F}
 
 ${F}python git/github.py:1-3
@@ -135,7 +146,7 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   git("update-ref", "refs/remotes/origin/main", "HEAD");
   git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
   git("checkout", "-q", "-b", `card-${id}-async-pr-state`);
-  write("git/github.py", GITHUB_WORK); write("card/service.py", SERVICE_WORK);
+  write("git/github.py", GITHUB_WORK); write("card/service.py", SERVICE_WORK); write("git/retry.py", RETRY_WORK); write("tests/test_github.py", TEST_WORK);
   git("add", "-A"); git("commit", "-qm", "Read the state of a PR without blocking the gateway");
 
   folder = mkdtempSync(join(tmpdir(), "debussy-demo-fixture-"));
@@ -160,6 +171,21 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
     key: "walkthrough",
     description: "La visite d'une carte, première étape lue",
     expect: "Le pourquoi, le point d'attention, les rangées de diff de chaque ancre et le contexte plié ; aucune étape n'est périmée.",
+  });
+
+  // The story stays beside the third file's diff (card 549): the page is scrolled to the third anchor of the first step, a little into it.
+  // (The file lit in the list follows the step read, which is card 549's ticket 02: it is not held here.)
+  await page.locator("#etape-1-ancre-4").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.mouse.move(900, 500);
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(600);
+  const bar = await page.locator(".card-walk__bar").boundingBox();
+  const story = await page.locator("[data-test=walk-story]").first().boundingBox();
+  assert.ok(Math.abs(story.y - (bar.y + bar.height + 12)) < 2, `the story sticks under the bar (story ${story.y}, bar ${bar.y + bar.height})`);
+  await demoShot(page, {
+    key: "walkthrough-sticky",
+    description: "La visite au troisième fichier de l'étape 1, l'explication collée à gauche",
+    expect: "L'explication, la liste des fichiers et « Valider l'étape » restent sous la barre ; le diff du troisième fichier défile à droite.",
   });
 
   // A fold of unchanged lines opens on a click, only where the page has such folds (the page before has none).
