@@ -583,6 +583,8 @@
         "address": "Step {at}/{of} “{title}”",
         "addressWhy": "Step {at}/{of} “{title}”, explanation",
         "rule": "A question, not a review: answer, change nothing.",
+        "before": "(before)",
+        "line": "Ask the question",
         "label": "Your question",
         "placeholder": "Your question…"
       }

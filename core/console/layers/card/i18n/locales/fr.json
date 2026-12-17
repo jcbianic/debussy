@@ -583,6 +583,8 @@
         "address": "Étape {at}/{of} « {title} »",
         "addressWhy": "Étape {at}/{of} « {title} », explication",
         "rule": "Question, pas un retour : réponds, ne modifie rien.",
+        "before": "(avant)",
+        "line": "Poser la question",
         "label": "Votre question",
         "placeholder": "Votre question…"
       }

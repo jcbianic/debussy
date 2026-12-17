@@ -17,6 +17,7 @@ export function useCardWalkAsk(card: () => string) {
   const session = computed(() => sessions.value[agent.value] ?? "");
   const opened = ref(false);
   const prefill = ref("");
+  const act = useAct();
   /** Puts the question to the agent chosen, with the rule of a question; the thread it begins is the agent's for this card. */
   const send = async (text: string) => {
     const told = await api.talkAbout(card(), agent.value, cardWalkQuestion(text, tongue.value));
@@ -24,6 +25,13 @@ export function useCardWalkAsk(card: () => string) {
   };
   /** Opens the panel on a step or its explanation, the field begun with the address. */
   const open = (target: CardWalkTarget) => { prefill.value = `${cardWalkAddress(target, tongue.value)} : `; opened.value = true; };
+  /** A question put at once from a field of its own (`text`, with the target's address), or, the field empty, the panel opened on the address alone. True once the question is sent or the panel open; a refusal is `failure`, and the field stays as it is. */
+  const ask = async (target: CardWalkTarget, text: string): Promise<boolean> => {
+    if (!text.trim()) { open(target); return true; }
+    if (!(await act.run(() => send(`${cardWalkAddress(target, tongue.value)} : ${text.trim()}`)))) return false;
+    prefill.value = ""; opened.value = true;
+    return true;
+  };
   const close = () => { opened.value = false; prefill.value = ""; };
-  return { agents, agent, choose, kept, session, opened, prefill, open, close, send };
+  return { agents, agent, choose, kept, session, opened, prefill, open, close, send, ask, failure: act.failure };
 }

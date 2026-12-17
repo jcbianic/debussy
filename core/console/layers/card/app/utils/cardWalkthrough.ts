@@ -104,12 +104,17 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
   "card.walkthrough.seen": count > 0 ? seen : undefined,
 });
 
-/** What a question is about: a step (`step`) or its explanation (`why`), by its place `at` (from 0) among `of`. */
-export type CardWalkTarget = { at: number; of: number; title: string; on: "step" | "why" };
+/** What a question is about: a step (`step`) or its explanation (`why`), by its place `at` (from 0) among `of`; or lines of one of its anchors (`lines`: `line` to `end` of `path`, on `side`). */
+export type CardWalkTarget = { at: number; of: number; title: string } & ({ on: "step" | "why" } | { on: "lines"; path: string; line: number; end: number; side: string });
 
-/** The address a question begins with, in the reader's words: « Étape 2/4 « Le tri » », and « , explication » for the why. */
-export const cardWalkAddress = (target: CardWalkTarget, { t }: Tongue): string =>
-  target.on === "why" ? t("card.walkthrough.ask.addressWhy", { at: target.at + 1, of: target.of, title: target.title }) : t("card.walkthrough.ask.address", { at: target.at + 1, of: target.of, title: target.title });
+/** The address a question begins with, in the reader's words: « Étape 2/4 « Le tri » », « , explication » for the why, « · a.py:3–5 » for lines (« (avant) » on the old side). */
+export function cardWalkAddress(target: CardWalkTarget, { t }: Tongue): string {
+  const named = { at: target.at + 1, of: target.of, title: target.title };
+  if (target.on === "why") return t("card.walkthrough.ask.addressWhy", named);
+  const step = t("card.walkthrough.ask.address", named);
+  if (target.on === "step") return step;
+  return `${step} · ${target.path}:${target.end > target.line ? `${target.line}–${target.end}` : target.line}${target.side === "old" ? ` ${t("card.walkthrough.ask.before")}` : ""}`;
+}
 
 /** A question as it is sent: the text, then the rule that it is a question and not a review, once. */
 export function cardWalkQuestion(text: string, { t }: Tongue): string {

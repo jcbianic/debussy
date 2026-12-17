@@ -4,7 +4,7 @@
 // to unfold one: `unfold`), and the jumps to the hunks before and after, counted and not unfolded. An anchor whose lines moved since the deposit (`outdated`), or that the diff read does not
 // hold (`missing`), is a notice in place of its rows: the step keeps its why. Its margin's « + » comments a row, as the Diff tab's does (card 527): a click opens a field under the row, a shift-click on a second « + » of the same side
 // marks the range (`cardSpotRange` on the anchor's hunk, `data-range`, its own mark apart from the anchor's: first, inside, last), and so does a drag from a « + » or a line number (`trackCardSpotDrag`, card 545, within the anchor's hunk: a fold or a jump has no `data-row` and stops it). The comment is emitted (`comment`); the queue (`queue`, whole, the card's) is the handler's, and what is drawn under
-// the last line of a comment is `CardChangeNotes`: those sent (`anchor.comments`), then those of the queue on this path, reworded or taken back by their place in it (`amend`, `discard`). Presents only.
+// the last line of a comment is `CardChangeNotes`: those sent (`anchor.comments`), then those of the queue on this path, reworded or taken back by their place in it (`amend`, `discard`). Under the field, while it is open, the slot `ask` is given its range, the text written so far and `done`, which closes it. Presents only.
 import type { CardWalkthroughAnchor } from "../../utils/cardWalkthrough";
 import type { CardRangeEdge } from "../../utils/cardReview";
 import type { CardReviewComment } from "../../utils/cards";
@@ -71,6 +71,7 @@ watch(() => props.anchor.path, () => { close(); stop(); });
             v-if="r.sent.length || r.queued.length || (r.last && range && !dragging)" :path="anchor.path" :who="director" :sent="r.sent" :queued="r.queued" :range="r.last && !dragging ? range : null"
             :can-shrink="can(-1)" :can-grow="can(1)" :draft="r.last && !dragging ? draft : undefined" @keep="keep" @add="add" @cancel="close" @step="step" @amend="(j, text, files) => emit('amend', j, text, files ?? queue?.[j]?.files ?? [])" @discard="(j) => emit('discard', j)"
           />
+          <slot v-if="r.last && range && !dragging" name="ask" :path="anchor.path" :line="range.line" :end="range.end_line" :side="range.side" :text="draft.text" :done="close" />
         </template>
       </template>
     </div>

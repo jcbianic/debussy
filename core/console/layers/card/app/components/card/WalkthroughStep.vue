@@ -53,7 +53,7 @@ const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c)
       </div>
     </div>
     <div class="card-walk__diffs" data-test="walk-diffs">
-      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover === rankOf(j, step)" :flash="flash === j" :open="bands(opened, at, j)" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? rankOf(j, step) : 0" @unfold="(b) => emit('unfold', j, b)" />
+      <CardWalkthroughAnchor v-for="(a, j) in step.anchors" :id="cardWalkAnchorId(at, j)" :key="j" :anchor="a" :commit="commit" :rank="rankOf(j, step)" :linked="hover === rankOf(j, step)" :flash="flash === j" :open="bands(opened, at, j)" :queue="queue" @comment="(c) => emit('comment', c)" @amend="(i, text, files) => emit('amend', i, text, files)" @discard="(i) => emit('discard', i)" @hover="(on) => hover = on ? rankOf(j, step) : 0" @unfold="(b) => emit('unfold', j, b)"><template #ask="line"><slot name="ask" on="lines" v-bind="line" /></template></CardWalkthroughAnchor>
       <section v-if="step.contexts.length" class="card-walk__contexts" data-test="walk-contexts">
         <h4>{{ t("card.walkthrough.contexts", { n: step.contexts.length }) }}</h4>
         <div v-for="(c, i) in step.contexts" :key="i" class="card-walk__context" :data-open="open.includes(i) || undefined" data-test="walk-context">

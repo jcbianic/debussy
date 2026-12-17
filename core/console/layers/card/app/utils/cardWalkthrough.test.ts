@@ -190,6 +190,14 @@ test("548:C2 the address of a step names its rank and its title; of its explanat
   assert.equal(cardWalkAddress({ at: 1, of: 4, title: "Le tri", on: "why" }, fr), "Étape 2/4 « Le tri », explication");
 });
 
+test("548:C2 the address of lines names the path and the range, the old side said", () => {
+  const fr = tongueOf("fr");
+  const at = { at: 1, of: 4, title: "Le tri", on: "lines" as const, path: "a.py", side: "new" };
+  assert.equal(cardWalkAddress({ ...at, line: 3, end: 5 }, fr), "Étape 2/4 « Le tri » · a.py:3–5");
+  assert.equal(cardWalkAddress({ ...at, line: 3, end: 3 }, fr), "Étape 2/4 « Le tri » · a.py:3");
+  assert.equal(cardWalkAddress({ ...at, line: 3, end: 5, side: "old" }, fr), "Étape 2/4 « Le tri » · a.py:3–5 (avant)");
+});
+
 test("548:C3 a question ends on the rule, once", () => {
   const fr = tongueOf("fr");
   const once = cardWalkQuestion("Étape 1/2 « Un » : pourquoi ?", fr);
