@@ -101,6 +101,7 @@ class ArtifactType:
     plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
     findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
     walkthrough: bool = False  # file: its markdown is the walkthrough, read at the deposit as a preamble and steps (`walkthrough`), each anchored to lines of the diff
+    cite: bool = True  # false: a thread that says its id or its label does not cite it (its address still does): a word of the language that it spells
     handoff: bool = False  # file, link or captures: what its owner hands to the team that follows it; the one cited by its last green version (ADR 0119)
 
     @property

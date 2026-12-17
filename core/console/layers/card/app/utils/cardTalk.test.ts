@@ -123,3 +123,24 @@ test("a mark's note: the first version, what it replaces, what replaced it (firs
 test("a replaced mark of a form with no page leads to the tab of its type, not to a page that form does not have", () => {
   assert.equal(cardMarkLinks({ id: 12 }, mark({ form: "link", version: 1, latest: 2, state: "replaced" })).latest, "/cards/12?vue=framing");
 });
+
+const cite = (more: Partial<CardTalkMark> = {}) => mark({ kind: "cite", where: "reply", files: [], actor: "", actor_name: "", ...more });
+
+test("the marks of a message are those under that message of that run", () => {
+  const all = [cite({ where: "message", run: 2, message: 7 }), cite({ where: "message", run: 2, message: 8 }), cite({ where: "message", run: 3, message: 7 })];
+  assert.deepEqual(cardMarksAt(all, "message", 2, 7).map((m) => [m.run, m.message]), [[2, 7]]);
+});
+
+test("a citation opens its version on its page, the latest when the version is missing, the tab of its type when nothing is deposited", () => {  // 555:C6
+  assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 2, latest: 2 })).open, "/cards/12/artifacts/framing/2");
+  assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 1, latest: 3, state: "replaced" })).latest, "/cards/12/artifacts/framing/3");
+  assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 7, latest: 2, state: "missing" })).open, "/cards/12/artifacts/framing/2");
+  assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 0, latest: 0, state: "absent" })).open, "/cards/12?vue=framing");
+});
+
+test("the note of a citation: its state when it has one, nothing when it is current", () => {
+  assert.deepEqual(cardMarkNote(cite({ state: "absent", version: 0 })), { kind: "absent", n: 0 });
+  assert.deepEqual(cardMarkNote(cite({ state: "missing", version: 7 })), { kind: "missing", n: 7 });
+  assert.deepEqual(cardMarkNote(cite({ version: 3, latest: 3 })), { kind: "none", n: 0 });
+  assert.deepEqual(cardMarkNote(cite({ version: 1, latest: 3, state: "replaced" })), { kind: "replaced", n: 3 });
+});

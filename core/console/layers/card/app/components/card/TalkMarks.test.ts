@@ -41,3 +41,24 @@ test("nothing is drawn without marks", async () => {
   const { find } = await mount(TalkMarks, { marks: [], card });
   assert.equal(find("[data-test=card-mark]"), null);
 });
+
+const cite = (more: Partial<CardTalkMark> = {}) => mark({ kind: "cite", where: "reply", files: [], actor: "", actor_name: "", ...more });
+
+test("a citation has no « a déposé » line, says its type and version, and opens that version", async () => {  // 555:C4
+  const { find, findAll } = await mount(TalkMarks, { marks: [cite({ version: 2, latest: 2 })], card });
+  assert.equal(find("[data-test=card-mark-line]"), null);
+  const enc = find("[data-test=card-mark]")!;
+  assert.equal(enc.getAttribute("data-kind"), "cite");
+  assert.match(enc.textContent ?? "", /Cadrage.*v2/);
+  assert.deepEqual(findAll("[data-test=card-mark] a").map((a) => a.getAttribute("href")), ["/cards/12/artifacts/framing/2"]);
+});
+
+test("an absent citation says nothing is deposited yet and has no link to a version; a missing one says so and leads to the latest", async () => {  // 555:C6
+  const absent = await mount(TalkMarks, { marks: [cite({ version: 0, latest: 0, state: "absent" })], card });
+  assert.equal(absent.find("[data-test=card-mark]")?.getAttribute("data-state"), "absent");
+  assert.match(absent.find("[data-test=card-mark]")?.textContent ?? "", /pas encore de dépôt/);
+  assert.ok(!absent.findAll("[data-test=card-mark] a").some((a) => /artifacts/.test(a.getAttribute("href") ?? "")));
+  const missing = await mount(TalkMarks, { marks: [cite({ version: 7, latest: 2, state: "missing" })], card });
+  assert.match(missing.find("[data-test=card-mark]")?.textContent ?? "", /version introuvable/);
+  assert.deepEqual(missing.findAll("[data-test=card-mark] a").map((a) => a.getAttribute("href")), ["/cards/12/artifacts/framing/2"]);
+});

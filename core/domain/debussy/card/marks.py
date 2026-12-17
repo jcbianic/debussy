@@ -10,7 +10,7 @@ handed the card's artifact groups (`groups`) and the runs of its current handler
 
 and where the text of the thread (`Bubble`: a message a run read, or the reply of a run) names a type of the card, a `cite` mark:
     words      a type is named by its id, its label without the article, or its address (`/cards/{card}/artifacts/{type}/{n}`, any host,
-               any `/boards/{b}` before it, `?f=` ignored); the words whole and whatever the case, the longest first, one type per passage
+               any `/boards/{b}` before it, `?f=` ignored; a type that declares `cite = false` is named by its address only); the words whole (not inside a name: `cadrage-12`, `cadrage.md`, a path) and whatever the case, the longest first, one type per passage
     once       one mark per bubble and type, the address beating the word; two versions given by address are two marks
     version    the address's (`missing` when the type has no such version); else the last deposited before the bubble, else the first after
                it, else `absent`. A type the same run deposited is not cited in its bubbles: the deposit says it"""
@@ -18,7 +18,7 @@ and where the text of the thread (`Bubble`: a message a run read, or the reply o
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -64,9 +64,8 @@ class Bubble:
 ARTICLE = re.compile(r"^(?:l['’]|le |la |les |the )", re.IGNORECASE)
 
 
-def _cites(text: str, card: int, words: dict[str, str]) -> list[tuple[str, int]]:
+def _cites(text: str, card: int, words: dict[str, str], types: Collection[str]) -> list[tuple[str, int]]:
     """The (type, version) a text names; version 0 for a word. An address wins over the word of its type; a passage names one type."""
-    types = set(words.values())
     out: list[tuple[str, int]] = []
     seen = set()
     for m in re.finditer(rf"/cards/{card}/artifacts/([^/\s?#]+)/(\d+)", text):
@@ -76,7 +75,7 @@ def _cites(text: str, card: int, words: dict[str, str]) -> list[tuple[str, int]]
     rest = re.sub(r"\S*/cards/\d+/artifacts/\S*", " ", text)
     if words:
         pattern = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
-        for m in re.finditer(rf"(?<!\w)(?:{pattern})(?!\w)", rest, re.IGNORECASE):
+        for m in re.finditer(rf"(?<![\w/-])(?:{pattern})(?![\w/-]|\.\w)", rest, re.IGNORECASE):
             t = words[m[0].lower()]
             if all(t != o[0] for o in out):
                 out.append((t, 0))
@@ -95,15 +94,16 @@ def _citations(
 ) -> list[CardMark]:
     types = {t.type: t for g in groups for t in g.types}
     words: dict[str, str] = {}
-    for t in types.values():
+    named = {k: t for k, t in types.items() if t.cite}  # a type may ask not to be looked for by its words
+    for t in named.values():
         words[ARTICLE.sub("", t.label).lower()] = t.type
-    words.update({t: t for t in types})  # an id wins over a label that spells like it
+    words.update({t: t for t in named})  # an id wins over a label that spells like it
     deposited = {(m.run, m.type) for m in deposits if m.where == "during"}
     out: list[CardMark] = []
     for b in sorted(bubbles, key=lambda b: (b.run, b.message == 0, b.message)):
         if not b.run or not b.text:
             continue
-        for type_, asked in _cites(b.text, card, words):
+        for type_, asked in _cites(b.text, card, words, types):
             if (b.run, type_) in deposited:
                 continue
             t = types[type_]

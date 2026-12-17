@@ -2408,3 +2408,13 @@ def test_a_verdict_is_awaited_from_the_handlers_rest_when_a_message_was_told_aft
     assert (
         awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T09:00:00Z", rest) == "2026-12-01T10:00:00Z"
     )  # told before it: the deposit's date
+
+
+def test_a_type_may_ask_not_to_be_named_in_a_thread_and_says_so_only_with_a_flag():  # card 555, the citations
+    d = grammar.parse(minimal(FRAMING + '\n[[types.artifacts]]\nid = "discret"\ncite = false\n'))
+    assert [a.cite for a in d.cards.types[0].artifacts] == [True, False]
+    from debussy.cycle import ArtifactTypeView
+
+    assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).cite is False
+    with pytest.raises(Exception, match="true ou false"):
+        grammar.parse(minimal(FRAMING + '\n[[types.artifacts]]\nid = "discret"\ncite = "non"\n'))

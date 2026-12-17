@@ -1269,6 +1269,7 @@ def groups(
                     label=a.label if a else t,
                     form=a.form if a else undeclared_form(x for v in held_versions for x in v.artifacts),
                     description=a.description if a else "",
+                    cite=a.cite if a else True,
                     count=sum(len(v.deposits) for v in versions),
                     awaited=t in asked,
                     open=sum(1 for q in posed if q.answer is None)
@@ -1311,6 +1312,7 @@ def declared_type(a: ArtifactTypeView) -> ArtifactType:
         findings=a.findings,
         walkthrough=a.walkthrough,
         handoff=a.handoff,
+        cite=a.cite,
     )
 
 

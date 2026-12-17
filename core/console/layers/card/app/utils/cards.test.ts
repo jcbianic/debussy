@@ -219,6 +219,8 @@ test("the pieces of a verdict are the types it is taken on, once each, as the bo
 
 test("cardArtifactPath builds the address under /cards/<n>", () => {
   assert.equal(cardArtifactPath({ id: 3 }, "framing", 2), "/cards/3/artifacts/framing/2");
+  // the domain's citations (core/domain/tests/test_card_marks.py) look for this very address in what the thread says: if it changes, change the rule of `card/marks.py`
+  assert.equal(cardArtifactPath({ id: 12 }, "framing", 2), "/cards/12/artifacts/framing/2");
   assert.equal(cardArtifactPath({ id: 3 }, "la démo", 1), "/cards/3/artifacts/la%20d%C3%A9mo/1");
 });
 

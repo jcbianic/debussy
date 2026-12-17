@@ -22,7 +22,7 @@ def deposit(id, at, name="cadrage.md", actor="s", actor_name="Vivaldi", pruned=F
 def groups(*versions):
     """One group, one type `framing`, a version per list of deposits."""
     kept = [Bare(n=i + 1, deposits=list(v)) for i, v in enumerate(versions)]
-    return [Bare(types=[Bare(type="framing", label="Cadrage", form="file", versions=kept)])]
+    return [Bare(types=[Bare(type="framing", label="Cadrage", form="file", cite=True, versions=kept)])]
 
 
 TWO_RUNS = [run(1, "2026-11-08T10:00:00Z", "2026-11-08T10:30:00Z"), run(2, "2026-11-08T11:00:00Z", "2026-11-08T11:30:00Z")]
@@ -114,7 +114,7 @@ def test_a_reply_that_names_a_type_by_id_label_or_address_cites_it():  # 555:C4
 
 
 def test_the_article_of_a_label_is_not_part_of_the_word_and_a_bubble_cites_a_type_once():  # 555:C4
-    labelled = [Bare(types=[Bare(type="framing", label="Le cadrage", form="file", versions=[Bare(n=1, deposits=V1)])])]
+    labelled = [Bare(types=[Bare(type="framing", label="Le cadrage", form="file", cite=True, versions=[Bare(n=1, deposits=V1)])])]
     got = mk.marks(labelled, TWO_RUNS, NOW, 12, [said(2, "le cadrage, puis cadrage, et framing")])
     assert [(m.kind, m.type) for m in got if m.kind == "cite"] == [("cite", "framing")]
 
@@ -147,8 +147,8 @@ def test_a_version_is_the_last_deposited_before_the_bubble():
 def test_the_longest_label_wins_and_a_passage_cites_one_type():
     both = [
         Bare(types=[
-            Bare(type="review", label="Revue", form="file", versions=[Bare(n=1, deposits=V1)]),
-            Bare(type="walkthrough", label="Revue guidée", form="file", versions=[Bare(n=1, deposits=V1)]),
+            Bare(type="review", label="Revue", form="file", cite=True, versions=[Bare(n=1, deposits=V1)]),
+            Bare(type="walkthrough", label="Revue guidée", form="file", cite=True, versions=[Bare(n=1, deposits=V1)]),
         ])
     ]
     got = mk.marks(both, TWO_RUNS, NOW, 12, [said(2, "la revue guidée")])
@@ -158,6 +158,19 @@ def test_the_longest_label_wins_and_a_passage_cites_one_type():
 def test_a_citation_of_a_type_the_same_run_deposited_is_dropped_and_a_queued_message_gives_nothing():
     assert cites("framing", DURING, bubbles=[said(2, "framing"), said(2, "framing", 6)]) == []
     assert cites("framing", V1, bubbles=[said(0, "framing", 7)]) == []
+
+
+def test_a_word_inside_a_name_of_a_session_a_file_or_a_path_is_not_a_citation():  # noise of the measure, card 555
+    text = "voir cadrage-546, `cadrage.md`, /tmp/card-12/framing/x.png et framing-12"
+    assert cites(text, V1) == []
+    assert [m.type for m in cites("le cadrage, puis (framing).", V1)] == ["framing"]
+
+
+def test_a_type_that_asks_not_to_be_named_is_cited_by_its_address_only():  # measure of the labels, card 555
+    quiet = [Bare(types=[Bare(type="framing", label="Cadrage", form="file", cite=False, versions=[Bare(n=1, deposits=V1)])])]
+    assert mk.marks(quiet, TWO_RUNS, NOW, 12, [said(2, "le cadrage, framing")]) == mk.marks(quiet, TWO_RUNS, NOW, 12, [])
+    [m] = [x for x in mk.marks(quiet, TWO_RUNS, NOW, 12, [said(2, "/cards/12/artifacts/framing/1")]) if x.kind == "cite"]
+    assert (m.type, m.version) == ("framing", 1)
 
 
 DEPOSITS = """

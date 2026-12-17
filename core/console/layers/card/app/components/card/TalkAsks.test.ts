@@ -296,3 +296,12 @@ test("a mark that arrives with a new detail is drawn with no other act", async (
   await set({ detail: detail({ waiting: [], handler, marks: [mark()] as never }) });
   assert.ok(find("[data-test=chat] [data-test=card-mark]"));
 });
+
+test("a citation is drawn under the message that cites, and under the answer of its run", async () => {  // 555:C4
+  const message = { id: 7, at: "2026-11-09T10:01:00Z", sender: "director", sender_name: "Directeur", body: "Relis le cadrage", text: "Relis le cadrage", state: "read", run: "r1", files: [] };
+  session = { ...IDLE, runs: [RUN], messages: [message] };
+  const cites = [mark({ kind: "cite", where: "message", message: 7, files: [], actor: "", actor_name: "" }), mark({ kind: "cite", where: "reply", type: "plan", label: "Plan", files: [] })];
+  const { findAll } = await mount(TalkAsks, props({ detail: detail({ waiting: [], handler, marks: cites as never }) }));
+  const order = findAll("[data-test=chat] [data-test=card-mark], [data-test=chat] [data-test=bubble]").map((e) => e.getAttribute("data-type") ?? e.textContent?.trim());
+  assert.deepEqual(order, ["Relis le cadrage", "framing", "Fait.", "plan"]);
+});

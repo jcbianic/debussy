@@ -661,6 +661,7 @@ class ArtifactsOfType(View):
     label: str
     form: str = "file"
     description: str = ""  # what its board says it must hold
+    cite: bool = True  # false: its words do not cite it in the thread, its address does (`cite = false`)
     count: int = 0
     awaited: bool = False
     open: int = 0

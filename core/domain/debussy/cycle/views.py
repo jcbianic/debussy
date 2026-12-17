@@ -144,6 +144,7 @@ class ArtifactTypeView(View):
     plan: bool = False  # file: its markdown holds the `toml contract` block whose tickets carry the contract's criteria (card 311)
     findings: bool = False  # file: its markdown is the review, whose `[Rn: Cn]` markers are findings (card 309)
     walkthrough: bool = False  # file: its markdown is the walkthrough, read as steps (card 457)
+    cite: bool = True  # false: only its address cites it in the thread of a card
     handoff: bool = False  # file, link or captures: the handoff of the card's type, what the team that follows receives (card 424)
     index: int = 0  # its rank among its type's `[[types.artifacts]]` in the file (the served order is `staged`'s)
     gates: list[ArtifactGateView] = []  # the gates of its type's path that ask it; empty: nothing does
@@ -175,6 +176,7 @@ class ArtifactTypeView(View):
             findings=a.findings,
             walkthrough=a.walkthrough,
             handoff=a.handoff,
+            cite=a.cite,
         )
 
 
