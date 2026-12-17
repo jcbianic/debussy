@@ -1,6 +1,6 @@
 // The questions of a card's handler as the conversation shows them, without Vue or Nuxt: the asks of the tail (a line of the journal that
 // waits for an answer, or one answered and not yet carried by a run), and the target of the field (what it answers). Tested by `pnpm test`.
-import type { CardDetail, CardQuestion, CardWaitingLine } from "./cards.ts";
+import { cardArtifactHasPage, cardArtifactPath, cardTabPath, type CardDetail, type CardQuestion, type CardWaitingLine, type CardView } from "./cards.ts";
 
 /** What answered an ask: its text, the kind of line that wrote it (and its label), and when. */
 export interface CardTalkAnswer { text: string; kind: string; label: string; at: string }
@@ -47,4 +47,28 @@ export function cardTalkTarget(asks: readonly CardTalkAsk[], chosen: number | nu
   if (dismissed) return null;
   const targets = asks.filter((a): a is CardTalkTarget => !!a.line?.answerable.length);
   return targets.find((a) => a.id === chosen) ?? targets.at(-1) ?? null;
+}
+
+/** A mark of the card in its handler's thread (the domain's `card.marks`: a deposit, put where the thread was when it was made). */
+export type CardMark = CardDetail["marks"][number];
+
+/** The marks that stand at an anchor of the thread: `lead` (its head), a run's `during` (before its reply) or its `reply` (under it). */
+export const cardMarksAt = (marks: readonly CardMark[], where: "lead" | "during" | "reply", run = 0): CardMark[] =>
+  marks.filter((m) => m.where === where && (where === "lead" || m.run === run));
+
+/** Where a mark leads: its version on its first file left (`open`), each file on its own (`to`, none when pruned: there is nothing to open), the latest
+ *  version when a later one exists (`latest`). A form with no page opens the tab of its type, on the card, for each. */
+export function cardMarkLinks(card: Pick<CardView, "id">, m: CardMark): { open: string | null; files: { id: number; name: string; pruned: boolean; to: string | null }[]; latest: string | null } {
+  const page = cardArtifactHasPage({ form: m.form });
+  const to = (id: number) => (page ? `${cardArtifactPath(card, m.type, m.version)}?f=${id}` : cardTabPath(card, m.type));
+  const files = m.files.map((f) => ({ ...f, to: f.pruned ? null : to(f.id) }));
+  const first = m.files.find((f) => !f.pruned);
+  return { open: first ? to(first.id) : null, files, latest: m.state === "replaced" ? cardArtifactPath(card, m.type, m.latest) : null };
+}
+
+/** The note of a mark: « remplacée par vN » when a later version exists (before all), « élagué » when every file is, else « première version » (v1) or « remplace v{n-1} ». */
+export function cardMarkNote(m: CardMark): { kind: "first" | "replaces" | "replaced" | "pruned"; n: number } {
+  if (m.state === "replaced") return { kind: "replaced", n: m.latest };
+  if (m.files.length && m.files.every((f) => f.pruned)) return { kind: "pruned", n: 0 };
+  return m.version > 1 ? { kind: "replaces", n: m.version - 1 } : { kind: "first", n: 1 };
 }
