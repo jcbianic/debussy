@@ -56,7 +56,7 @@ export function useCardArtifactPage(id: Ref<string>, type: Ref<string>, n: Ref<n
   const aside = useAside();
   /** `f` is the viewer's full screen where there is a viewer, the page's focus elsewhere (the focus is the page's always, 459): one act, never both. */
   const viewed = () => !!version.value && cardArtifactViewed(shelf.value?.form ?? "", deposit.value);
-  useCommands(() => ({ "card.focus": viewed() ? undefined : () => asideFocus(aside), "card.text.strike": feedback.strike.value, "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": viewed() ? () => { full.value = !full.value; } : undefined, ...(version.value && shelf.value?.form === "prototype" && deposit.value && !deposit.value.pruned ? { "card.viewer.zone": () => { zoning.value = !zoning.value; } } : {}), ...dag.acts() }));
+  useCommands(() => ({ "card.focus": viewed() ? undefined : () => asideFocus(aside), "card.text.strike": feedback.strike.value, "thread.next": feedback.steps.value && (() => feedback.steps.value!(1)), "thread.prev": feedback.steps.value && (() => feedback.steps.value!(-1)), "card.question.context": widened.toggle(), "card.dag.back": box.value ? () => { box.value = ""; } : undefined, "card.dag.next": next(), "card.viewer.full": viewed() ? () => { full.value = !full.value; } : undefined, ...(version.value && shelf.value?.form === "prototype" && deposit.value && !deposit.value.pruned ? { "card.viewer.zone": () => { zoning.value = !zoning.value; } } : {}), ...dag.acts() }));
   /** A box sent, the Director is back at the DAG; a refusal leaves it open. */
   const answer: typeof card.answer = async (a) => {
     const done = await card.answer(a);

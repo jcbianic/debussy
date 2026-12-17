@@ -130,7 +130,7 @@ const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...
 const parent = computed(() => parentPath(crumbs.value));
 const { bound, catalogue, run } = useKeymap({
   destinations: () => [...navItems(sections.value), ...boardsNav.value.apart, ...observability.value, instanceLink.value, extensionsNav.value, shortcutsPage.value, accountPage.value],
-  acts: () => ({
+  acts: (page) => ({
     palette: () => (palette.value = !palette.value),   // ⌘K closes it too (in its field, ? is a letter)
     newCard: fab.targets.value.length ? () => (fab.open.value = true) : undefined,
     "draft.publish": instanceDraft.command.value,
@@ -139,8 +139,8 @@ const { bound, catalogue, run } = useKeymap({
     search: focusSearch,
     up: parent.value ? () => void navigateTo(parent.value!) : undefined,
     sidebar: () => (drawer.narrow.value ? (drawer.open.value = !drawer.open.value) : toggle()),
-    "thread.next": pile.open.value && pile.place.value?.next ? () => pile.step(1) : undefined,   // j / k only while the panel reads a thread and the step is possible; from the end of the pile, k goes back to the last thread left
-    "thread.prev": pile.open.value && (pile.place.value?.prev || (pile.end.value && pile.left.value)) ? () => pile.step(-1) : undefined,
+    "thread.next": pile.open.value ? (pile.place.value?.next ? () => pile.step(1) : undefined) : page["thread.next"],   // j / k only while the panel reads a thread and the step is possible; from the end of the pile, k goes back to the last thread left
+    "thread.prev": pile.open.value ? (pile.place.value?.prev || (pile.end.value && pile.left.value) ? () => pile.step(-1) : undefined) : page["thread.prev"],
     rail: aside.owner.value ? () => (aside.narrow.value ? (aside.open.value = !aside.open.value) : asideToggle(aside)) : undefined,
   }),
   chosen: () => shortcuts.value?.chosen,

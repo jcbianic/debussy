@@ -1114,3 +1114,19 @@ test("543:C2 no bar without a thread, nor in the Source view; one pending thread
   const waiting = await mount(ArtifactSource, of({ formatted: true, queued, review: reviewing(queued, [1]).review }));
   assert.match(waiting.find("[data-test=margin-bar]")!.textContent!.replace(/\s+/g, " ").trim(), /1 fil|sur 1/);
 });
+
+// 543 ticket 04: j / k are the page's; the text gives the act that steps through its threads while it has some.
+test("543:C4 the text gives the page its stepping act in the Formatted view with a thread, and takes it back with none or when it goes", async () => {
+  const given: ((null | ((by: 1 | -1) => void)))[] = [];
+  const r = reviewing([], []);
+  const review = { ...r.review, steps: (a: null | ((by: 1 | -1) => void), own?: unknown) => { given.push(a ?? (own ? null : undefined as never)); } };
+  const none = await mount(ArtifactSource, of({ formatted: true, review }));
+  assert.equal(given.some((a) => typeof a === "function"), false);
+  none.unmount();
+  given.length = 0;
+  const queued = [{ artifact: 5, line: 4, text: "À envoyer.", type: "framing", version: 1 }];
+  const withThread = await mount(ArtifactSource, of({ formatted: true, queued, review: { ...reviewing(queued, [1]).review, steps: review.steps } }));
+  assert.equal(typeof given.at(-1), "function");
+  withThread.unmount();
+  assert.equal(given.at(-1), null);
+});

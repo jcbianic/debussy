@@ -572,8 +572,8 @@
       "up": "Go up one level",
       "sidebar": "Sidebar: fold, unfold",
       "rail": "Page panel: fold, unfold",
-      "threadNext": "Next thread of the list",
-      "threadPrev": "Previous thread of the list"
+      "threadNext": "Next thread",
+      "threadPrev": "Previous thread"
     },
     "titleIn": "{page} · {section}",
     "crumbs": {

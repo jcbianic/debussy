@@ -15,7 +15,7 @@
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardRevision } from "../../utils/cards";
-import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
+import type { CardFeedbackItem, CardReview, CardSteps } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
 import type { CardMargin } from "../../utils/cardMarginNotes";
 import type { Voice } from "~/utils/persona";
@@ -344,6 +344,10 @@ function reach(k: number) {
 const current = ref(-1);   // the thread read now (`trackCardMarginNotes` says it): the bar's « Fil k », -1 before the first
 /** ‹ and › of the bar: the thread before or after the current one (› at -1 leads to the first). */
 function stepThread(by: 1 | -1) { reach(Math.min(fils.value.length - 1, Math.max(0, current.value + by))); }
+/** j / k step through the threads: given while the Formatted view has some, taken back (only if still ours) when it has none or the text goes. */
+const stepper: CardSteps = (by) => stepThread(by);
+watch(() => !!fils.value.length, (has) => { if (has) props.review?.steps?.(stepper); else props.review?.steps?.(null, stepper); }, { immediate: true });
+onBeforeUnmount(() => props.review?.steps?.(null, stepper));
 /** A click on a docked line (↑ k, ↓ k) leads to its thread. */
 function dockClick(e: MouseEvent) {
   const rank = Number((e.target as Element | null)?.closest<HTMLElement>(".source__inset[data-docked]")?.getAttribute("data-rank"));
