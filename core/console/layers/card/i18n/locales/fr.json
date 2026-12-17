@@ -407,6 +407,7 @@
     },
     "marks": {
       "deposited": "a déposé",
+      "version": "v{n}",
       "first": "première version",
       "replaces": "remplace v{n}",
       "replaced": "remplacée par v{n}",

@@ -271,3 +271,28 @@ test("453:C7 with no delegation shown, the thread is as it was: nothing of the b
   assert.equal(find("[data-test=card-delegations]"), null);
   assert.equal(find("[data-test=card-delegations-status]"), null);
 });
+
+const mark = (more = {}) => ({ kind: "deposit", where: "during", run: 1, message: 0, type: "framing", label: "Cadrage", form: "file", version: 1, latest: 1, state: "current", at: "2026-11-09T10:05:00Z", actor: "id-1", actor_name: "card-42", files: [{ id: 41, name: "cadrage.md", pruned: false }], ...more });
+const RUN = { id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:10:00Z", result: "Fait.", cost_usd: 0.1 };
+const MARKS = [mark(), mark({ where: "reply", run: 1, type: "plan", label: "Plan", files: [{ id: 50, name: "plan.md", pruned: false }] }), mark({ where: "lead", run: 0, type: "note", label: "Note", files: [{ id: 30, name: "note.md", pruned: false }] })];
+
+test("each mark of the card is drawn at its anchor of the thread: the lead at its head, a deposit of a run before its answer, one made after it under it", async () => {  // 555:C1
+  session = { ...IDLE, runs: [RUN] };
+  const { findAll } = await mount(TalkAsks, props({ detail: detail({ waiting: [], handler, marks: MARKS as never }) }));
+  const order = findAll("[data-test=chat] [data-test=card-mark], [data-test=chat] [data-test=bubble]").map((e) => e.getAttribute("data-type") ?? e.textContent?.trim());
+  assert.deepEqual(order, ["note", "framing", "Fait.", "plan"]);
+});
+
+test("with no handler, the lead marks stand in the empty state before the asks", async () => {  // 555:C6
+  const { findAll } = await mount(TalkAsks, props({ detail: detail({ waiting: [WAITING], handler: null, marks: [MARKS[2]] as never }) }));
+  const order = findAll("[data-test=card-talk-start] [data-test=card-mark], [data-test=card-talk-start] [data-test=card-ask-14]").map((e) => e.getAttribute("data-type") ?? "ask");
+  assert.deepEqual(order, ["note", "ask"]);
+});
+
+test("a mark that arrives with a new detail is drawn with no other act", async () => {  // 555:C3
+  session = { ...IDLE, runs: [RUN] };
+  const { find, set } = await mount(TalkAsks, props({ detail: detail({ waiting: [], handler }) }));
+  assert.equal(find("[data-test=card-mark]"), null);
+  await set({ detail: detail({ waiting: [], handler, marks: [mark()] as never }) });
+  assert.ok(find("[data-test=chat] [data-test=card-mark]"));
+});
