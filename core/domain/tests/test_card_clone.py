@@ -816,3 +816,18 @@ def test_an_open_card_that_holds_the_folder_wins_over_the_finished_card_the_name
     t = two.cards.clone("act")
     assert t.spent == [] and [(b.name, b.card, b.side) for b in t.branches] == [(f"card-{done}-x", working, "work")]
     assert two.cards.tidy("act", [f"card-{done}-x"]).kept[0].why == "changed"  # and a tidy leaves it alone
+
+
+def test_tidy_reads_a_card_again_before_removing_its_worktree(sites, two):
+    app = Path(two.clone("act").path)
+    _, a, _wa = spent_worktree(two, sites, app)
+    n, b, wb = spent_worktree(two, sites, app)
+    retire = two.worksites.retire
+
+    def meanwhile(root, folder, keep):
+        two.cards.set(str(n), Change.to_state("framing"))  # the Director reopens the second card while the first goes
+        return retire(root, folder, keep)
+
+    two.worksites.retire = meanwhile
+    done = two.cards.tidy("act", [a, b])
+    assert done.removed == [a] and [(k.branch, k.why) for k in done.kept] == [(b, "changed")] and wb.exists()

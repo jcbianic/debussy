@@ -1891,6 +1891,14 @@ class Cards:
         """Where the live sessions were launched, resolved: what a tidy may not take away."""
         return tuple(sorted({str(Path(v.cwd).resolve()) for v in alive if v.cwd}))
 
+    def _fresh(self, c: cl.Tied) -> cl.Tied:
+        """The card of `c` as it is now: whether it is open (neither archived nor at an end state) and delivered."""
+        with self._lock:
+            now = self._need(str(c.card))
+        cards = self._cycle_for(now.board).cards
+        ended = bool(now.state) and any(s.end for s in cards.states if s.id == now.state)
+        return replace(c, open=not now.archived_at and not ended, delivered=bool(now.state) and cards.outcome(now.state) == "success")
+
     def _chosen(self, board: str, repository: str) -> tuple[builtins.list[str], Any]:
         """The ids of the board's repositories and the one asked for (the default unless `repository` says; None for a board with none); a
         repository the board does not have is refused."""
@@ -1941,7 +1949,10 @@ class Cards:
             if time.monotonic() - started >= budget:
                 left += 1
                 continue
-            c = owner[name]
+            c = self._fresh(owner[name])  # a gesture lasts: the card is read again before its worktree goes
+            if c.open:
+                kept.append(CloneKept(branch=name, why="changed"))
+                continue
 
             here = self._cwds(
                 self._sessions.find(statuses=cl.ALIVE, archived=False)
