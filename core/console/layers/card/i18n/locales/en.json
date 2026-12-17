@@ -407,6 +407,7 @@
     },
     "marks": {
       "deposited": "deposited",
+      "version": "v{n}",
       "first": "first version",
       "replaces": "replaces v{n}",
       "replaced": "replaced by v{n}",

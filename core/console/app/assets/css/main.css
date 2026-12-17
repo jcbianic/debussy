@@ -30,6 +30,7 @@
 @import "./components/board.css";
 @import "./components/card.css";
 @import "./components/card-captures.css";
+@import "./components/card-talk-marks.css";
 @import "./components/card-timeline.css";
 @import "./components/card-artifact.css";
 @import "./components/card-relations.css";
