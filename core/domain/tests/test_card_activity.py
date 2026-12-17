@@ -1556,3 +1556,60 @@ def test_a_tell_refused_and_a_retell_write_no_told(act):
     with pytest.raises(DomainError):  # a retell (`line`) is told to whom asked and writes nothing: here the line is no answer, refused
         act.cards.tell(c, "Encore.", DIRECTOR, line=first.id)
     assert len(_toldlines(act, c)) == 1
+
+
+# ---- a decision that carries the review's comments (card 560)
+
+
+def verdict(w, c, tmp_path, review, option="revise", note="", seen=None):
+    """A framing deposited, then the Director's verdict on it, carrying `review`."""
+    deposit(w, c, tmp_path)
+    return Decide(decision="framing", option=option, note=note, seen=seen_of(w.cards, c) if seen is None else seen, review=review)
+
+
+@pytest.mark.proves("560:C5")
+def test_a_decision_that_carries_a_review_writes_its_comments_then_the_decision_and_tells_the_handler_once(reviewed, tmp_path):
+    w, c = reviewed
+    line = verdict(w, c, tmp_path, [rc("b.py", 2, "Et y ?"), rc("a.py", 2, "Pourquoi ?")])
+    r = w.cards.write(c, line, DIRECTOR)
+    assert r.taken.option == "revise"
+    kinds = [e.kind for e in w.cards.get(c).journal if e.kind in ("comment", "decision")]
+    assert kinds == ["comment", "comment", "decision"]
+    told = [m for m in w.sessions.get("card-1").messages if "Pourquoi ?" in m.body]
+    assert len(told) == 1 and "Revue, branche" in told[0].body and "Verdict de cadrage" in told[0].body
+
+
+@pytest.mark.proves("560:C5")
+def test_a_revise_without_a_note_is_accepted_when_a_comment_of_the_diff_goes_with_it(reviewed, tmp_path):
+    w, c = reviewed
+    assert kinded(lambda: w.cards.write(c, verdict(w, c, tmp_path, []), DIRECTOR)) == (Kind.INVALID, "NOTE")
+    w.cards.write(c, verdict(w, c, tmp_path, [rc("a.py", 2, "Pourquoi ?")]), DIRECTOR)
+    assert [e.kind for e in w.cards.get(c).journal if e.kind == "decision"] == ["decision"]
+
+
+@pytest.mark.proves("560:C5")
+def test_a_comment_off_the_diff_refuses_the_whole_decision_and_names_it(reviewed, tmp_path):
+    w, c = reviewed
+    line = verdict(w, c, tmp_path, [rc("a.py", 2), rc("a.py", 99, "Perdu")])
+    before = w.cards.get(c).journal
+    with pytest.raises(DomainError) as e:
+        w.cards.write(c, line, DIRECTOR)
+    assert (e.value.kind, e.value.code) == (Kind.INVALID, "DIFF_LINE") and "commentaire 2" in str(e.value)
+    assert w.cards.get(c).journal == before
+
+
+@pytest.mark.proves("560:C5")
+def test_a_decision_carries_at_most_a_review_of_the_ceiling(reviewed, tmp_path):
+    w, c = reviewed
+    line = verdict(w, c, tmp_path, [rc()] * 101)
+    assert kinded(lambda: w.cards.write(c, line, DIRECTOR)) == (Kind.INVALID, "REVIEW")
+
+
+@pytest.mark.proves("560:C5")
+def test_a_stale_decision_with_a_review_writes_nothing(reviewed, tmp_path):
+    w, c = reviewed
+    line = verdict(w, c, tmp_path, [rc()], seen=1)
+    w.cards.write(c, Decide(decision="framing", option="go", seen=seen_of(w.cards, c)), DIRECTOR)
+    before = w.cards.get(c).journal
+    assert kinded(lambda: w.cards.write(c, line, DIRECTOR)) == (Kind.REFUSED, "STALE")
+    assert w.cards.get(c).journal == before

@@ -263,6 +263,11 @@ class _Seen:
     on: Mapping[str, int]
 
 
+_ToDecide = tuple[
+    dict[int, Sequence[str]], Lent | None, builtins.list[Lent], builtins.list[_Seen]
+]  # what a decision reads first (`_read_to_decide`)
+
+
 @dataclass(frozen=True)
 class _Penned:
     """What a kind's rule hands back once its lines are in the journal: `view`, the answer `Cards.write` gives, built with the lock
@@ -1212,18 +1217,18 @@ class Cards:
         """What a send of comments reads first, the lock released: the lines of each file commented at a line (`source`)."""
         return {r.artifact: self.deposits._source(key, r.artifact)[0] for r in line.comments if r.line}
 
-    def _read_to_decide(self, key: str, line: Decide) -> tuple[dict[int, Sequence[str]], Lent | None, builtins.list[Lent]]:
+    def _read_to_decide(self, key: str, line: Decide) -> _ToDecide:
         """What a decision reads first, the lock released: the sources of the files commented at a line, the card's handler and the sessions
-        below it (the discussion of a message of the Director is over when none works nor holds a message: `journal.talking`)."""
+        below it (the discussion of a message of the Director is over when none works nor holds a message: `journal.talking`), and, when
+        it carries a review (card 560), the card's diff with each comment at its place, git being read only then."""
         sources = self._sources_of(key, line)
         with self._lock:
             c = self._need(key)
         reach = self._reading.reach(c.id)
-        return sources, reach.own.current(), [s for depth, _, mine in reach.assigned if depth for s in mine]
+        diff = self._diff_of(key, Review(comments=line.review)) if line.review else []
+        return sources, reach.own.current(), [s for depth, _, mine in reach.assigned if depth for s in mine], diff
 
-    def _decided(
-        self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, read: tuple[dict[int, Sequence[str]], Lent | None, builtins.list[Lent]]
-    ) -> _Penned:
+    def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, read: _ToDecide) -> _Penned:
         """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
         A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes its handler, and a
         refused message leaves the decision taken. Any decision ends the card's servers: starting one again costs nothing. It is
@@ -1239,9 +1244,10 @@ class Cards:
         if j.gate(journal) > line.seen:
             raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)), line.seen)
         rules = self._cycle_for(c.board).cards
-        sources, handler, below = read
+        sources, handler, below, diff = read
         made, spoken = self._remarked(c, line.comments, caller, pen, sources)  # judged and kept, written after the decision is allowed
-        note = ln.returned_note(line.note, [m.said for m in made]) if made else line.note.strip()
+        said = [m.said for m in made] + [f.text for seen in diff for f in seen.found]
+        note = ln.returned_note(line.note, said) if said else line.note.strip()
         facts = self._reading.facts(c, journal, held, talking=j.talking(journal, handler, below))
         ok = rules.allow(facts, line.decision, line.option, note)
         ahead = rules.gates(facts)
@@ -1249,6 +1255,7 @@ class Cards:
         choice = Choice(ok.decision, ok.option, note, ok.green)
         for m in made:
             pen.put(m.entry)
+        _, parts = self._review_lines(c, diff, caller, pen)  # the diff's comments, after the pieces' and before the decision
         e = pen.put(j.decision(c.id, self._clock(), caller, f"{ok.label} : {ok.option_label}", choice, c.state, line.seen, names))
         asked = self._ask(c, line.ask, caller, pen.put) if line.ask is not None else None
         taken = j.taken(e, self._reading.names([caller]))
@@ -1257,7 +1264,9 @@ class Cards:
             lambda told, why: Decided(taken=taken, told=told, why=why),
             self._with_paths(
                 c,
-                self._decision_message(taken.text, ok.green, line.note.strip(), made, spoken, asked.text if asked else "", ahead, opened),
+                self._decision_message(
+                    taken.text, ok.green, line.note.strip(), made, spoken, asked.text if asked else "", ahead, opened, parts
+                ),
                 names,
             ),
             then=lambda: self._decided_then(c, caller),
@@ -1273,10 +1282,13 @@ class Cards:
         asked: str,
         ahead: Sequence[GateView],
         opened: Sequence[GateView],
+        review: Sequence[str] = (),
     ) -> str:
-        """What the handler is told of a decision: the decision, with the summary for its note when comments came with it, then them."""
+        """What the handler is told of a decision: the decision, with the summary for its note when comments came with it, then them,
+        then the review's parts (the diff's comments)."""
         text = ln.decision_told(taken, green, note, asked, ahead, opened)
-        return text + (f"\n\n{ln.comments_told(spoken, made, decided=True)}" if made else "")
+        text += f"\n\n{ln.comments_told(spoken, made, decided=True)}" if made else ""
+        return text + "".join(f"\n\n{p}" for p in review)
 
     def _decided_then(self, c: CardEntry, caller: Caller) -> None:
         """What follows a decision, the lock released: the card's servers end, and when it is a sub-card, its board's reunions are asked,
@@ -1459,6 +1471,12 @@ class Cards:
         told to its handler in one message grouped by file (one part for each pull request the send was read on, card 319), unless it
         reviewed itself. Each file and line is in the diff of the card's branch as read first (`_diff_of`), the line keeping the pull
         request its file was read on; a review moves nothing: no gate, no change of the card's activity."""
+        count, parts = self._review_lines(c, read, caller, pen)
+        return _Penned(lambda told, why: Reviewed(count=count, told=told, why=why), "\n\n".join(parts))
+
+    def _review_lines(self, c: CardEntry, read: Sequence[_Seen], caller: Caller, pen: _Pen) -> tuple[int, builtins.list[str]]:
+        """The comments of a review written to the journal, a line each, and what tells them: the count and a part for each pull request
+        the review was read on. Shared by a review and a decision that carries one."""
         parts = []
         count = 0
         for seen in read:
@@ -1470,7 +1488,7 @@ class Cards:
             spoken.sort(key=lambda x: x[0])  # by place, the diff's order
             parts.append(j.review_message(seen.branch, seen.commit, [(spot, text) for _, spot, text in spoken]))
             count += len(seen.found)
-        return _Penned(lambda told, why: Reviewed(count=count, told=told, why=why), "\n\n".join(parts))
+        return count, parts
 
     def _replied(self, c: CardEntry, line: Answers, caller: Caller, pen: _Pen, _: None) -> _Penned:
         """Answers to questions of questionnaires deposited on the card (an option of each, a note, or both: a note alone is a free
