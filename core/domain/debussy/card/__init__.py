@@ -84,7 +84,7 @@ another brick, an extension):
 
 Behind it, the brick's own files: model.py (the words and the rules, pure), board.py (what a card still reads of its board: the port, and the words of a board it keeps, pure), change.py (what `Cards.set` is asked: a field of a card's record and its value, pure), births.py (what `Cards.create` is asked: the birth of a card, a type per way of being born, and the entry each one's rule makes, pure), lines.py (what `Cards.write` is asked: a line of a card's journal, a type per kind, who may write it and the words it is written and told in, pure), journal.py (the journal read: its kinds of line, written
 and read back; every view of a card is folded from it, pure), timeline.py (its journal told as time, pure), recap.py (what a finished
-card keeps of itself, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
+card keeps of itself, pure), marks.py (its deposits placed in its handler's thread, pure), relations.py (who worked on it and what they said, pure), store.py (its tables), service.py (`Cards`; its journal kept by the module Journal, `debussy.journal`, as
 the owner `card:<n>`; its artifacts by the module Artefact; its recaps' files by `kernel.media`), views.py (what crosses the interface). Refusals are `kernel.errors.DomainError`s.
 
 `boxes.py`: what a card says of the boxes of a dag it holds (ADR 0025, D2 quater): their states from its deposits and its

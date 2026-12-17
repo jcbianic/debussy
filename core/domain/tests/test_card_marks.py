@@ -1,9 +1,12 @@
 """What a card's marks say (`card.marks`): where each deposit of the card falls in its handler's thread. A pure rule, on bare values: the
 card's artifact groups, and the runs of its handler."""
 
+from types import SimpleNamespace as Bare
+
+from debussy.card import NewCard
 from debussy.card import marks as mk
 from debussy.card import relations as rel
-from debussy.card.views import ArtifactGroup, ArtifactsOfType, ArtifactView, VersionView
+from debussy.kernel.caller import Caller
 
 NOW = "2026-11-08T12:00:00Z"
 
@@ -13,13 +16,13 @@ def run(n, started, ended="", status="done"):
 
 
 def deposit(id, at, name="cadrage.md", actor="s", actor_name="Vivaldi", pruned=False):
-    return ArtifactView(id=id, type="framing", label="Cadrage", name=name, at=at, actor=actor, actor_name=actor_name, pruned=pruned)
+    return Bare(id=id, type="framing", label="Cadrage", name=name, at=at, actor=actor, actor_name=actor_name, pruned=pruned)
 
 
 def groups(*versions):
     """One group, one type `framing`, a version per list of deposits."""
-    kept = [VersionView(n=i + 1, deposits=list(v)) for i, v in enumerate(versions)]
-    return [ArtifactGroup(types=[ArtifactsOfType(type="framing", label="Cadrage", form="file", versions=kept)])]
+    kept = [Bare(n=i + 1, deposits=list(v)) for i, v in enumerate(versions)]
+    return [Bare(types=[Bare(type="framing", label="Cadrage", form="file", versions=kept)])]
 
 
 TWO_RUNS = [run(1, "2026-11-08T10:00:00Z", "2026-11-08T10:30:00Z"), run(2, "2026-11-08T11:00:00Z", "2026-11-08T11:30:00Z")]
@@ -28,7 +31,16 @@ TWO_RUNS = [run(1, "2026-11-08T10:00:00Z", "2026-11-08T10:30:00Z"), run(2, "2026
 def test_a_deposit_made_during_the_second_run_is_a_mark_of_that_run_before_its_reply():  # 555:C1
     got = mk.marks(groups([deposit(41, "2026-11-08T11:10:00Z")]), TWO_RUNS, NOW)
     [m] = got
-    assert (m.kind, m.where, m.run, m.type, m.label, m.version, m.latest, m.state) == ("deposit", "during", 2, "framing", "Cadrage", 1, 1, "current")
+    assert (m.kind, m.where, m.run, m.type, m.label, m.version, m.latest, m.state) == (
+        "deposit",
+        "during",
+        2,
+        "framing",
+        "Cadrage",
+        1,
+        1,
+        "current",
+    )
     assert [(f.id, f.name, f.pruned) for f in m.files] == [(41, "cadrage.md", False)]
     assert (m.actor, m.actor_name, m.at) == ("s", "Vivaldi", "2026-11-08T11:10:00Z")
 
@@ -76,3 +88,39 @@ def test_a_pruned_file_keeps_its_mark_and_says_it_is_pruned():  # 555:C6
 def test_the_marks_follow_the_order_of_the_journal():
     got = mk.marks(groups([deposit(60, "2026-11-08T11:10:00Z")], [deposit(50, "2026-11-08T11:20:00Z")]), TWO_RUNS, NOW)
     assert [m.files[0].id for m in got] == [50, 60]
+
+
+DEPOSITS = """
+[board]
+name = "Deposits"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "spec"
+label = "Spec"
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "done"
+end = "success"
+"""
+
+
+def test_a_card_whose_handler_ran_and_deposited_carries_the_mark(world, tmp_path):  # 555:C1
+    world.define("deposits", DEPOSITS)
+    world.at = "2026-11-08T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une carte", board="deposits")).id
+    me = world.sessions.get(f"card-{card}").session.id
+    world.at = "2026-11-08T10:01:00Z"
+    f = tmp_path / "a.md"
+    f.write_text("x")
+    [dep] = world.cards.deposits.deposit(str(card), "spec", [f], Caller("session", me))
+    [m] = world.cards.get(str(card)).marks
+    assert (m.kind, m.type, m.version, m.run, m.where) == ("deposit", "spec", 1, 1, "during")
+    assert [(x.id, x.name) for x in m.files] == [(dep.id, "a.md")]

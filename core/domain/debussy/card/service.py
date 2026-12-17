@@ -112,6 +112,7 @@ from debussy.card import contract as ct
 from debussy.card import delegations as dg
 from debussy.card import journal as j
 from debussy.card import lines as ln
+from debussy.card import marks as mk
 from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import reading as rd
@@ -1710,6 +1711,7 @@ class Cards:
         measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         groups = j.groups(journal, held, w, names, awaited, working)
+        thread = self._thread(handler)  # the handler's runs, read from the ledger with the card's lock released
         return CardDetail(
             follows=follows,
             followed_by=followed_by,
@@ -1759,7 +1761,14 @@ class Cards:
             seen=max((e.id for e in journal if e.id is not None), default=0),
             gate=j.gate(journal),
             walked=j.walked(journal),
+            marks=mk.marks(groups, thread, now),
         )
+
+    def _thread(self, handler: SessionView | None) -> builtins.list[rel.Run]:
+        """The runs of the card's handler, oldest first (`marks` places its deposits among them); none without a handler."""
+        if handler is None:
+            return []
+        return [rel.Run(r.id, handler.id, r.n, r.status, r.started_at, r.ended_at) for r in self._sessions.get(handler.id).runs]
 
     def _split_members(self, c: CardEntry) -> tuple[CardEntry, builtins.list[CardEntry]] | None:
         """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): the parent card and her sub-cards not archived, in

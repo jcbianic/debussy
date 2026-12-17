@@ -26,7 +26,15 @@ def _place(at: str, runs: Sequence[Run], now: str) -> tuple[str, int]:
         start = instant(r.started_at)
         if when < start:
             break
-        end = instant(r.ended_at) if r.ended_at else instant(now) if r.status in LIVE else instant(runs[i + 1].started_at) if i + 1 < len(runs) else instant(now)
+        end = (
+            instant(r.ended_at)
+            if r.ended_at
+            else instant(now)
+            if r.status in LIVE
+            else instant(runs[i + 1].started_at)
+            if i + 1 < len(runs)
+            else instant(now)
+        )
         if when <= end:
             return "during", r.n
         last = r.n
