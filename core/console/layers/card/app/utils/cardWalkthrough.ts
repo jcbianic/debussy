@@ -105,14 +105,15 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
 });
 
 /** What a question is about: a step (`step`) or its explanation (`why`), by its place `at` (from 0) among `of`; or lines of one of its anchors (`lines`: `line` to `end` of `path`, on `side`). */
-export type CardWalkTarget = { at: number; of: number; title: string } & ({ on: "step" | "why" } | { on: "lines"; path: string; line: number; end: number; side: string });
+type CardWalkPlace = { at: number; of: number; title: string };
+export type CardWalkTarget = (CardWalkPlace & { on: "step" | "why" }) | (CardWalkPlace & { on: "lines"; path: string; line: number; end: number; side: string });
 
 /** The address a question begins with, in the reader's words: « Étape 2/4 « Le tri » », « , explication » for the why, « · a.py:3–5 » for lines (« (avant) » on the old side). */
 export function cardWalkAddress(target: CardWalkTarget, { t }: Tongue): string {
   const named = { at: target.at + 1, of: target.of, title: target.title };
   if (target.on === "why") return t("card.walkthrough.ask.addressWhy", named);
   const step = t("card.walkthrough.ask.address", named);
-  if (target.on === "step") return step;
+  if (target.on !== "lines") return step;
   return `${step} · ${target.path}:${target.end > target.line ? `${target.line}–${target.end}` : target.line}${target.side === "old" ? ` ${t("card.walkthrough.ask.before")}` : ""}`;
 }
 
