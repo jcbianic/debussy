@@ -142,6 +142,7 @@ from debussy.card.views import (
     ArmableIssues,
     ArmablePull,
     ArmablePulls,
+    ArtifactGroup,
     Ask,
     Born,
     Branch,
@@ -1716,7 +1717,7 @@ class Cards:
         measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         groups = j.groups(journal, held, w, names, awaited, working)
-        thread = self._thread(handler)  # the handler's runs, read from the ledger with the card's lock released
+        thread = self._thread(handler, groups)  # the handler's runs, read from the ledger with the card's lock released
         return CardDetail(
             follows=follows,
             followed_by=followed_by,
@@ -1770,9 +1771,10 @@ class Cards:
             marks=mk.marks(groups, thread, now),
         )
 
-    def _thread(self, handler: SessionView | None) -> builtins.list[rel.Run]:
-        """The runs of the card's handler, oldest first (`marks` places its deposits among them); none without a handler."""
-        if handler is None:
+    def _thread(self, handler: SessionView | None, groups: builtins.list[ArtifactGroup]) -> builtins.list[rel.Run]:
+        """The runs of the card's handler, oldest first (`marks` places its deposits among them); none without a handler, and none read
+        while the card holds no deposit (no mark to place: the page of a card that deposited nothing pays nothing for them)."""
+        if handler is None or not any(v.deposits for g in groups for t in g.types for v in t.versions):
             return []
         return [rel.Run(r.id, handler.id, r.n, r.status, r.started_at, r.ended_at) for r in self._sessions.get(handler.id).runs]
 
