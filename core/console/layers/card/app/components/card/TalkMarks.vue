@@ -28,7 +28,6 @@ const key = (m: CardTalkMark) => `${m.kind}:${m.type}:${m.version}:${m.actor}:${
           <template v-else-if="cardMarkNote(m).kind === 'replaces'">{{ t("card.marks.replaces", { n: cardMarkNote(m).n }) }}</template>
           <NuxtLink v-else-if="cardMarkNote(m).kind === 'replaced' && cardMarkLinks(card, m).latest" :to="cardMarkLinks(card, m).latest!">{{ t("card.marks.replaced", { n: cardMarkNote(m).n }) }}</NuxtLink>
           <template v-else-if="cardMarkNote(m).kind === 'replaced'">{{ t("card.marks.replaced", { n: cardMarkNote(m).n }) }}</template>
-          <template v-else>{{ t("card.marks.pruned") }}</template>
         </span>
       </div>
     </div>
