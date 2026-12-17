@@ -119,20 +119,63 @@ def test_answered_and_the_framing_deposited_again_the_verdict_is_awaited(card, t
     assert awaited(card) == ["framing"]
 
 
-def test_a_new_questionnaire_suspends_the_verdict_again_until_the_framing_is_deposited_after_it(card, tmp_path):
+THIRD = """
+[[questions]]
+id = "density"
+text = "Quelle densité ?"
+context = "Ce qui est demandé, et ce qui change selon l option."
+options = [{ id = "tight", label = "Serrée" }, { id = "loose", label = "Aérée" }]
+"""
+
+
+def test_a_new_questionnaire_that_opens_a_question_suspends_the_verdict_again_until_the_framing_is_deposited_after_it(card, tmp_path):
     put(card, "framing", tmp_path, "cadrage.md")
     q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
     answer(card, q.id, "mobile")
     answer(card, q.id, "sort")
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert awaited(card) == ["framing"]
-    q2 = put(card, "questions", tmp_path, "q2.toml", QUESTIONS)
-    assert awaited(card) == []  # it waits for its answers
-    answer(card, q2.id, "mobile")
-    answer(card, q2.id, "sort")
-    assert awaited(card) == []  # answered, but the framing predates it
+    q2 = put(card, "questions", tmp_path, "q2.toml", QUESTIONS + THIRD)  # one more question: it waits for its answer
+    assert awaited(card) == []
+    card.cards.write("1", Answer(artifact=q2.id, question="density", option="tight"), DIRECTOR)
+    assert awaited(card) == []  # answered, but the framing predates the answer
     put(card, "framing", tmp_path, "cadrage-v3.md")
     assert awaited(card) == ["framing"]
+
+
+def test_a_questionnaire_deposited_again_with_nothing_open_leaves_the_framing_awaited(card, tmp_path):
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    put(card, "framing", tmp_path, "cadrage.md")
+    assert awaited(card) == ["framing"]
+    put(card, "questions", tmp_path, "q2.toml", QUESTIONS)  # identical: every answer stands, nothing is asked
+    assert awaited(card) == ["framing"]
+    assert card.cards.get("1").activity.word == "awaits"
+
+
+@pytest.mark.parametrize(
+    ("first", "body", "questions"),
+    [("questions", QUESTIONS, ("mobile", "sort")), ("framing", QUESTIONS + THIRD, ("mobile", "sort", "density"))],
+    ids=["questionnaire then framing (two questions)", "framing then questionnaire (three questions)"],
+)
+def test_a_handler_that_deposits_its_questionnaire_and_framing_again_after_each_send_gets_the_verdict_after_the_first_send(
+    card, tmp_path, first, body, questions
+):
+    def deposit_both(n):
+        order = (("questions", body, f"q{n}.toml"), ("framing", "x", f"cadrage{n}.md"))
+        return [put(card, t, tmp_path, name, b) for t, b, name in (order if first == "questions" else order[::-1])]
+
+    placed = deposit_both(1)
+    q = next(p for p in placed if p.type == "questions")
+    assert awaited(card) == []
+    for name in questions:
+        card.cards.write(
+            "1", Answer(artifact=q.id, question=name, option={"mobile": "keep", "sort": "activity", "density": "tight"}[name]), DIRECTOR
+        )
+    deposit_both(2)  # the handler's answer to the send: the same pieces, deposited again
+    assert awaited(card) == ["framing"]
+    assert card.cards.get("1").activity.word == "awaits"
 
 
 def test_a_prototype_with_the_flag_suspends_the_verdict_until_a_choice_or_a_note(card, tmp_path):

@@ -76,6 +76,13 @@ context = "Ce qui est demandé."
 options = [{ id = "x", label = "X" }, { id = "y", label = "Y" }]
 after = { question = "mobile", option = "drop" }
 """
+EXTRA = """
+[[questions]]
+id = "extra"
+text = "Autre chose ?"
+context = "Ce qui est demandé."
+options = [{ id = "p", label = "P" }, { id = "q", label = "Q" }]
+"""
 DAG = (
     "[[nodes]]\nid = 'a'\nlabel = 'Périmètre'\nneeds = []\n"
     "[[nodes.questions]]\nid = 'q1'\ntext = 'Quelle cible ?'\ncontext = 'Ce qui est demandé.'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
@@ -135,6 +142,39 @@ def test_a_questionnaire_answered_in_part_then_whole_with_a_conditional_question
     card.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     same(card)
     card.cards.write("1", Answer(artifact=q.id, question="why", option="x"), DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_a_questionnaire_deposited_again_identical_after_its_answers(card, tmp_path):
+    put(card, "framing", tmp_path)
+    q = put(card, "questions", tmp_path, QUESTIONS)
+    card.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+    put(card, "questions", tmp_path, QUESTIONS)
+    assert same(card)[-1] == ("Verdict de cadrage",)
+
+
+def test_a_questionnaire_deposited_again_with_a_question_added_then_answered(card, tmp_path):
+    q = put(card, "questions", tmp_path, QUESTIONS)
+    card.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    put(card, "framing", tmp_path)
+    q2 = put(card, "questions", tmp_path, QUESTIONS + EXTRA)
+    same(card)
+    card.cards.write("1", Answer(artifact=q2.id, question="extra", option="p"), DIRECTOR)
+    put(card, "framing", tmp_path)
+    same(card)
+
+
+def test_an_answer_changed_after_an_identical_deposit_opens_its_conditional_question(card, tmp_path):
+    q = put(card, "questions", tmp_path, QUESTIONS)
+    card.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
+    put(card, "framing", tmp_path)
+    q2 = put(card, "questions", tmp_path, QUESTIONS)
+    same(card)
+    card.cards.write("1", Answer(artifact=q2.id, question="mobile", option="drop"), DIRECTOR)  # « why » is now asked
+    same(card)
     put(card, "framing", tmp_path)
     same(card)
 

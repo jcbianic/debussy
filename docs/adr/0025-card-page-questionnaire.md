@@ -81,6 +81,11 @@ plus ancien du même type, jamais sur un plus récent). Le verdict, le décompte
 réponses reprises. Effet de bord assumé : une réponse envoyée sur une version remplacée prend effet sur la suivante si sa question est
 inchangée (c'est la règle du DAG ; la refuser est hors périmètre).
 
+Un dépôt de questionnaire ne repousse plus le point après lequel les pièces doivent être redéposées (`interactive_at`) que s'il pose
+une question sans réponse qui tienne. Un redépôt qui ne laisse rien ouvert ne périme donc pas le cadrage : le verdict est demandé sans
+nouveau dépôt. Un seul prédicat (`_asks`) sert au calcul des faits et à son rejeu ligne à ligne (`awaits`). Un prototype et un DAG
+comptent toujours, comme avant.
+
 **D2 quater (amendement, carte 55). Le DAG : des boîtes reliées par leurs besoins, chacune avec ses questions.** Une troisième forme
 d'artefact, `form = "dag"`, pour un cadrage long où les questions dépendent les unes des autres et où l'agent précise la suite au fil
 des réponses. Elle exige `interactive = "always"` : les boîtes non traitées suspendent toujours le verdict.

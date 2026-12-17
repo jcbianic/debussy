@@ -969,7 +969,12 @@ def awaits(
                 decisions.update(c)
                 demands.update(m)
             placed.append(Line(e.id, e.kind, answered(e)))
-            if e.kind in ("reply", PROTOTYPE_ANSWER) or (e.kind == "artifact" and (a := held.get(e.id)) and a.deposit.interactive):
+            if e.kind in ("reply", PROTOTYPE_ANSWER) or (
+                e.kind == "artifact"
+                and (a := held.get(e.id))
+                and a.deposit.interactive
+                and _asks(a, _chosen(_replies(seen, {n: x for n, x in held.items() if n <= e.id}, {}), e.id))
+            ):
                 at = max(at, e.id)
         asked = ""
         if e.id is not None and (asked := _feedback(e, deposits)):
@@ -1016,11 +1021,21 @@ def _interactive(lines: Sequence[Entry], held: Mapping[int, Artifact], deposits:
         if a.deposit.nodes:
             waits = boxes.undone(_states(lines, {p: x for p, x in held.items() if p in placed}, {}).get(n, {}))
         else:
-            waits = any(q.id not in chosen[n] for q in applicable(questions, chosen[n])) if questions else not any(r > n for r in replies)
+            waits = _asks(a, chosen[n]) if questions else not any(r > n for r in replies)
         if waits:
             open_.append(type)
-    # The answers invalidate the pieces deposited before them: a verdict is asked only on pieces deposited after the last answer.
-    return max([*flagged, *replies], default=0), tuple(open_)
+    # The answers invalidate the pieces deposited before them: a verdict is asked only on pieces deposited after the last answer. A
+    # questionnaire deposited with nothing to ask (each question answered, as `_asks` says) invalidates nothing (card 546).
+    asking = [n for n, a in flagged.items() if _asks(a, chosen[n])]
+    return max([*asking, *replies], default=0), tuple(open_)
+
+
+def _asks(a: Artifact, chosen: Mapping[str, str]) -> bool:
+    """Whether an interactive deposit still asks something, given what stands on it (`chosen`): a questionnaire, while a question it asks
+    has no answer; any other deposit (a prototype, a dag), always: its own rule says when it is answered."""
+    if not a.deposit.questions or a.deposit.nodes:
+        return True
+    return any(q.id not in chosen for q in applicable(a.deposit.questions, chosen))
 
 
 def artifacts(
