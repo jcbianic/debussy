@@ -7782,7 +7782,7 @@ test("543:C4 ‹ and › lead from thread to thread: the passage at the first th
     await page.waitForFunction((n) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${n} sur 10`), to);
     await settle();
     const s = await state();
-    assert.equal(s.rank, to, `the thread ${to} is current`);
+    assert.equal(s.rank, to, `the thread ${to} is current: ${JSON.stringify(s)}`);
     assert.equal(s.docked, null, `the thread ${to} is whole`);
     assert.ok(s.pulse !== null, `the passage ${to} rings`);
     assert.ok(Math.abs(s.pulse - s.trait) <= 6 || s.atEnd, `the passage ${to} is at the first third: ${JSON.stringify(s)}`);
@@ -7812,7 +7812,7 @@ test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 �
       const current = document.querySelector("[data-view=formatted] .source__inset[data-current]");
       return { trait: __scroll.trait(), pulse: document.querySelector("[data-view=formatted] [data-pulse]")?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null };
     });
-    assert.equal(s.rank, n, `the thread ${n} is current`);
+    assert.equal(s.rank, n, `the thread ${n} is current: ${JSON.stringify(s)}`);
     assert.equal(s.docked, null, `the thread ${n} is whole`);
     assert.ok(s.pulse !== null && Math.abs(s.pulse - s.trait) <= 6, `the passage ${n} is at the first third: ${JSON.stringify(s)}`);
   };
