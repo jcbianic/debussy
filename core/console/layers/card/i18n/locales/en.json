@@ -470,7 +470,6 @@
       "noteCarried": "Summary (optional)",
       "carried": "{n} comment will go with your verdict. | {n} comments will go with your verdict.",
       "go": "Conclude at the verdict ({n})",
-      "goShort": "Verdict ({n})",
       "consequences": {
         "toggle": "Consequences",
         "opensStage": "Opens the stage “{stage}”.",

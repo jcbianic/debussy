@@ -3,9 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
-import { gateway, mountComposable, settle, startEach } from "../../../../../test/composable.ts";
+import { gateway, nuxt, settle, startEach } from "../../../../../test/composable.ts";
 import { cardFeedbackStore } from "../../utils/cardFeedback.ts";
-import { useCardFeedback } from "../../composables/useCardFeedback.ts";
 import FeedbackRegion from "./FeedbackRegion.vue";
 
 startEach(import.meta.url);
@@ -16,7 +15,7 @@ const keep = (card: string, items: unknown[]) => {
   store.set(cardFeedbackStore(card), JSON.stringify(items));
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
 };
-const DETAIL = { card: { id: 7 }, handler: { label: "Vivaldi" }, groups: [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }] }] }] }] };
+const DETAIL = { card: { id: 7 }, awaited: [], handler: { label: "Vivaldi" }, groups: [{ types: [{ type: "framing", label: "Cadrage", versions: [{ n: 1, deposits: [{ id: 5 }] }] }] }] };
 const item = (text: string) => ({ artifact: 5, type: "framing", version: 1, text });
 
 test("with a buffer kept for the card, « Terminer la revue (n) » counts what goes", async () => {
@@ -93,150 +92,60 @@ test("`always` keeps the button where a bar has its place, off while nothing wai
   unmount();
 });
 
-// A card « À valider »: the decision « Validation » awaits the deposit 5, and it can go back (« Corriger »).
+// A card « À valider »: the decision « Validation » awaits the deposit 5; the verdict band is where the review ends (card 560).
 const OPTIONS = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }];
 const AWAITING = { ...DETAIL, seen: 12, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options: OPTIONS, deposits: [{ id: 5 }] }] };
-const adjust = (text = "à ajuster") => ({ artifact: 5, type: "framing", version: 1, text, mark: "adjust" });
-const open = (find: (s: string) => Element | null) => find("[data-popover]")!.dispatchEvent(new Event("mouseenter"));
 
-test("349:C1 a review that comments the piece a decision awaits offers « Envoyer et corriger » and « Envoyer seulement » once the window is open", async () => {
-  keep("7", [adjust()]);
+test("560:C2 where a verdict waits, the review has no send of its own: each shape leads to the band, and `go` asks for it", async () => {
+  keep("7", [item("Un"), item("Deux")]);
+  gateway.on("GET /api/cards/7", AWAITING);
+  for (const shape of ["button", "block", "seen"] as const) {
+    const { find, unmount } = await mount(FeedbackRegion, { card: "7", shape });
+    await settle();
+    assert.equal(find("[data-test=review-finish]"), null, shape);
+    assert.equal(find("[data-test=card-seen-send]"), null, shape);
+    assert.equal(find("[data-test=verdict-link]")!.textContent!.trim(), "Conclure au verdict (2)", shape);
+    unmount();
+  }
+  const always = await mount(FeedbackRegion, { card: "7", always: true });
+  await settle();
+  assert.ok(always.find("[data-test=verdict-link]"), "a bar that keeps its place draws the link too");
+  always.unmount();
+});
+
+test("560:C2 the link unfolds the band, and leads to the card's page where none is drawn", async () => {
+  keep("7", [item("Un")]);
   gateway.on("GET /api/cards/7", AWAITING);
   const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
   await settle();
-  open(find);
+  (find("[data-test=verdict-link]") as HTMLElement).click();
   await settle();
-  assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
-  assert.equal(find("[data-test=card-buffer-send]")!.textContent!.trim(), "Envoyer seulement");
-  assert.match(find("[data-test=review-finish-back]")!.textContent!, /Validation : Corriger/);
+  assert.deepEqual(nuxt.navigations, ["/cards/7"]);
   unmount();
 });
 
-test("349:C2 the main send is one POST /decisions, `seen` frozen at the opening, the summary as the note, the batch (without the summary) as the comments; it empties the buffer", async () => {
-  keep("7", [adjust("Trop sombre"), { ...adjust("Titre"), line: 3, mark: undefined }]);
-  gateway.on("GET /api/cards/7", AWAITING);
-  gateway.on("POST /api/cards/7/decisions", {});
+test("560:C6 with no verdict waiting, « Terminer la revue (n) » is there and sends, with no « Envoyer et corriger »", async () => {
+  keep("7", [item("Un")]);
+  gateway.on("GET /api/cards/7", { ...AWAITING, awaited: [] });
   gateway.on("POST /api/cards/7/comments", {});
   const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
   await settle();
-  open(find);
-  await settle();
-  const summary = find(".card-review-pop textarea") as HTMLTextAreaElement;
-  summary.value = "Bilan"; summary.dispatchEvent(new Event("input"));
+  assert.equal(find("[data-test=verdict-link]"), null);
+  assert.doesNotMatch(find("[data-test=review-finish-pop]")!.textContent!, /Envoyer et/);
   find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await settle();
-  const posts = gateway.to("POST /api/cards/7/decisions");
-  assert.equal(posts.length, 1);
-  const body = posts[0]!.body as { decision: string; option: string; note: string; seen: number; comments: { text: string }[] };
-  assert.deepEqual({ decision: body.decision, option: body.option, note: body.note, seen: body.seen }, { decision: "validation", option: "fix", note: "Bilan", seen: 12 });
-  assert.deepEqual(body.comments.map((c) => c.text), ["Trop sombre", "Titre"]);
-  assert.equal(gateway.to("POST /api/cards/7/comments").length, 0);
-  assert.equal(store.get(cardFeedbackStore("7")), undefined);
-  unmount();
-});
-
-test("349:C4 « Envoyer seulement » is one POST /comments and no decision, as before", async () => {
-  keep("7", [adjust("Une question")]);
-  gateway.on("GET /api/cards/7", AWAITING);
-  gateway.on("POST /api/cards/7/comments", {});
-  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
-  await settle();
-  open(find);
-  await settle();
-  (find("[data-test=card-buffer-send]") as HTMLButtonElement).click();
   await settle();
   assert.equal(gateway.to("POST /api/cards/7/comments").length, 1);
-  assert.equal(gateway.to("POST /api/cards/7/decisions").length, 0);
-  assert.equal(store.get(cardFeedbackStore("7")), undefined);
   unmount();
 });
 
-test("349:C5 a review of bare « conform » marks offers the single « Envoyer la revue »", async () => {
-  keep("7", [{ ...adjust(""), mark: "conform" }]);
-  gateway.on("GET /api/cards/7", AWAITING);
+test("560:C7 a verdict held back by a questionnaire still unanswered leaves the review its own send", async () => {
+  keep("7", [item("Un")]);
+  const groups = [{ types: [{ type: "questions", label: "Questions", open: 2, versions: [{ n: 1, deposits: [{ id: 5 }] }] }] }];
+  gateway.on("GET /api/cards/7", { ...AWAITING, groups });
   const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
   await settle();
-  open(find);
-  await settle();
-  assert.equal(find("[data-test=card-buffer-send-back]"), null);
-  assert.equal(find("[data-test=card-buffer-send]")!.textContent!.trim(), "Envoyer la revue");
-  unmount();
-});
-
-test("« Tout vu » offers the way back too, worked out when the form is drawn", async () => {
-  keep("7", [adjust()]);
-  gateway.on("GET /api/cards/7", AWAITING);
-  gateway.on("POST /api/cards/7/decisions", {});
-  const { find, unmount } = await mount(FeedbackRegion, { card: "7", shape: "seen" });
-  await settle();
-  assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
-  assert.equal(find("[data-test=card-seen-send]")!.textContent!.trim(), "Envoyer seulement");
-  find("[data-test=card-seen-form]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await settle();
-  assert.equal(gateway.to("POST /api/cards/7/decisions").length, 1);
-  unmount();
-});
-
-test("349:risk1 a refusal STALE keeps the buffer, says the refusal, and « Envoyer seulement » stays", async () => {
-  keep("7", [adjust()]);
-  const line = { id: 9, actor_name: "Vivaldi", at: "2026-12-04T10:00:00Z", kind: "note", text: "x" };
-  let reads = 0;
-  gateway.on("GET /api/cards/7", () => (++reads > 1 ? { ...AWAITING, seen: 14, gate: 9, journal: [line] } : AWAITING));
-  gateway.on("POST /api/cards/7/decisions", () => { throw Object.assign(new Error("stale"), { data: { code: "STALE" } }); });
-  const { find, unmount } = await mount(FeedbackRegion, { card: "7" });
-  await settle();
-  open(find);
-  await settle();
-  const summary = find(".card-review-pop textarea") as HTMLTextAreaElement;
-  summary.value = "Bilan"; summary.dispatchEvent(new Event("input"));
-  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await settle();
-  assert.ok(find("[data-popover]")!.hasAttribute("data-open"), "the window stays open: the refusal and « Envoyer seulement » are in it");
-  assert.equal((find(".card-review-pop textarea") as HTMLTextAreaElement).value, "Bilan", "the summary, the decision's note, is kept");
-  assert.ok(find("[data-test=card-stale]"), "the refusal is said");
-  assert.equal(find("[data-test=review-finish-count]")!.textContent, "1", "the buffer is kept");
-  assert.ok(find("[data-test=card-buffer-send]"), "« Envoyer seulement » stays");
-  unmount();
-});
-
-test("« Tout vu » follows the buffer: a bare « conform » offers one button, an adjust added then offers the way back, the adjust marked « conform » takes it back", async () => {
-  keep("7", [{ ...adjust(""), mark: "conform", line: 1 }]);
-  gateway.on("GET /api/cards/7", AWAITING);
-  const { find, unmount } = await mount(FeedbackRegion, { card: "7", shape: "seen" });
-  await settle();
-  const other = await mountComposable(() => useCardFeedback(() => "7"));   // another mount on the card: the buffer is shared
-  await settle();
-  assert.equal(find("[data-test=card-buffer-send-back]"), null);
-  other.result.add({ ...adjust(""), mark: "adjust" as const, line: 2 });
-  await settle();
-  assert.equal(find("[data-test=card-buffer-send-back]")!.textContent!.trim(), "Envoyer et corriger");
-  other.result.add({ ...adjust(""), mark: "conform" as const, line: 2 });
-  await settle();
-  assert.equal(find("[data-test=card-buffer-send-back]"), null, "a review of bare « conform » marks goes back to nothing");
-  assert.equal(find("[data-test=card-seen-send]")!.textContent!.trim().replace(/\s+/g, " "), "Envoyer la revue 2");
-  await other.unmount(); unmount();
-});
-
-test("a refusal STALE then « Envoyer seulement » that goes through closes the window and empties the summary", async () => {
-  keep("7", [adjust()]);
-  const line = { id: 9, actor_name: "Vivaldi", at: "2026-12-04T10:00:00Z", kind: "note", text: "x" };
-  let reads = 0;
-  gateway.on("GET /api/cards/7", () => (++reads > 1 ? { ...AWAITING, seen: 14, gate: 9, journal: [line] } : AWAITING));
-  gateway.on("POST /api/cards/7/decisions", () => { throw Object.assign(new Error("stale"), { data: { code: "STALE" } }); });
-  gateway.on("POST /api/cards/7/comments", {});
-  const { find, unmount } = await mount(FeedbackRegion, { card: "7", always: true });
-  await settle();
-  open(find);
-  await settle();
-  const summary = find(".card-review-pop textarea") as HTMLTextAreaElement;
-  summary.value = "Bilan"; summary.dispatchEvent(new Event("input"));
-  find("[data-test=review-finish-pop]")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  await settle();
-  assert.ok(find("[data-test=card-stale]"));
-  (find("[data-test=card-buffer-send]") as HTMLButtonElement).click();
-  await settle();
-  assert.equal(find("[data-popover]")!.hasAttribute("data-open"), false, "sent: the window closes");
-  assert.equal((find(".card-review-pop textarea") as HTMLTextAreaElement).value, "", "the summary that went is not kept");
+  assert.equal(find("[data-test=verdict-link]"), null);
+  assert.ok(find("[data-test=review-finish]"));
   unmount();
 });
 

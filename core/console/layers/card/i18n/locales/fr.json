@@ -470,7 +470,6 @@
       "noteCarried": "Synthèse (facultatif)",
       "carried": "{n} commentaire partira avec votre verdict. | {n} commentaires partiront avec votre verdict.",
       "go": "Conclure au verdict ({n})",
-      "goShort": "Verdict ({n})",
       "consequences": {
         "toggle": "Conséquences",
         "opensStage": "Ouvre l'étape « {stage} ».",

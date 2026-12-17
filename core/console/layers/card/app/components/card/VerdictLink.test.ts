@@ -10,8 +10,7 @@ test("560:C2 the link says how many comments wait and leads to the band", async 
   assert.deepEqual(emitted.go, [[]]);
 });
 
-test("the short form keeps the count and the full words for the reader of the screen", async () => {
-  const { find } = await mount(VerdictLink, { count: 2, short: true });
-  assert.equal(find("[data-test=verdict-link]")!.textContent!.trim(), "Verdict (2)");
-  assert.equal(find("[data-test=verdict-link]")!.getAttribute("aria-label"), "Conclure au verdict (2)");
+test("`block` stretches it to its column", async () => {
+  const { find } = await mount(VerdictLink, { count: 1, block: true });
+  assert.ok(find("[data-test=verdict-link]")!.className.includes("w-full") || find("[data-test=verdict-link]")!.className.includes("block"));
 });
