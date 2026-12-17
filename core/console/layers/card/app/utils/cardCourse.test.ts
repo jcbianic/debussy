@@ -273,3 +273,40 @@ test("536:C1 cardRailPieces: an archived card has its lines, and no hand, no loc
   assert.equal(out.lines.find((l) => l.tab === "plan")!.asked, "optional", "what was asked is still said");
   assert.deepEqual(out.tray, []);
 });
+
+// 556: a board says which artifact types its cards read first (`artifacts_first`): in each stage they come first, in the list's order.
+const tabs = (d: never, first?: string[]) => cardArtifactBar({ ...(d as object), artifacts_first: first } as never, "framing").groups.map((g) => g.tabs.map((t) => t.tab));
+const piecesOf = (first?: string[]) => cardCourseRail({ course: COURSE, outcome: "", artifacts_first: first } as never).flatMap((r) => (r.kind === "stage" ? [r.pieces] : []));
+const card = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
+
+test("556:C1 without a list, or with an empty one, the bar, the rail and the steps are what they were", () => {
+  const before = { bar: tabs(card), rail: piecesOf(), step: cardArtifactStep(card, "demo", 1) };
+  for (const first of [undefined, []]) {
+    assert.deepEqual(tabs(card, first), before.bar);
+    assert.deepEqual(piecesOf(first), before.rail);
+    assert.equal(cardArtifactStep({ ...(card as object), artifacts_first: first } as never, "demo", 1), before.step);
+  }
+});
+
+test("556:C2 a type listed comes first in its stage, in the list's order, in the bar and in the rail; ‹ › follow the bar", () => {
+  const first = ["pr", "framing"];
+  assert.deepEqual(tabs(card, first), [["framing", "questions"], ["pr", "demo", "diff"]]);
+  assert.deepEqual(piecesOf(first).filter((p) => p.length).map((p) => p.slice(0, 2)), [["framing", "questions"], ["pr", "demo"]]);
+  const d = { ...(card as object), artifacts_first: first } as never;
+  assert.equal(cardArtifactStep(d, "framing", 1), "questions");
+  assert.equal(cardArtifactStep(d, "questions", 1), "pr", "the next stage's first, as the bar shows it");
+  assert.equal(cardArtifactStep(d, "pr", -1), "questions");
+});
+
+test("556 the Diff follows the piece judged, whatever comes first; with none before it in its stage it stays at the head", () => {
+  assert.deepEqual(tabs(card, ["pr", "demo"])[1], ["pr", "demo", "diff"]);
+  const solo = { course: COURSE.map((g) => (g.result ? { ...g, decisions: [], pieces: [{ type: "pr", role: "free" }, { type: "demo", role: "free" }] } : g)), groups: [{ label: "", types: SHELVES }] } as never;
+  assert.deepEqual(tabs(solo, ["demo"])[1]?.[0], "diff", "no piece before it: the head of the stage");
+});
+
+test("556 a deposit the course does not place stays at the end of the bar, a type listed that the stage does not hold changes nothing", () => {
+  const note = { ...PR, type: "free:note", label: "Une note" }, other = { ...PR, type: "notes", label: "Les notes" };
+  const d = { course: COURSE, groups: [{ label: "", types: [...SHELVES, note, other] }] } as never;
+  assert.deepEqual(tabs(d, ["notes", "free:note"]).at(-1), ["free:note", "notes"]);
+  assert.deepEqual(tabs(card, ["nowhere"]), tabs(card));
+});

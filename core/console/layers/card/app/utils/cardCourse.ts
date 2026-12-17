@@ -45,6 +45,9 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCo
   return [...rows, ...shelves.filter((s) => s.count > 0 && !placed.has(s.type)).flatMap((s) => piece({ type: s.type, role: "free" }))];
 }
 
+/** The place of a type among those its board reads first (556): its rank in `artifacts_first`, after all of them for the others. The one rule the rail and the bar both apply, in a stage; the list is the domain's (Board), this only orders. */
+const ranked = (first: readonly string[] | undefined) => (type: string) => { const at = first?.indexOf(type) ?? -1; return at < 0 ? first?.length ?? 0 : at; };
+
 /** A line of the rail (523): what the course draws once the pieces and the tools have left it, a stage or a decision. `ended`: the end of the card, on the stage it is in; `seconds`: the stage's time, without the time since that end;
  *  `again`: the states visited more than once; `pieces`: the types the stage holds, in the order of the course. */
 export type CardRailRow =
@@ -53,7 +56,7 @@ export type CardRailRow =
 
 /** The rail of a card's course: its stages and its decisions, in two rules. A decision stands before the stage it opens (its `before` is that stage's first state), or after the line of its stage when it stands inside it (the result stage);
  *  the pieces of a decision belong to the stage drawn above its diamond (the first, when none is), the pieces of a stage stay in it. At an end, the stage the card is in says it and does not count the time since. */
-export function cardCourseRail(d: Pick<CardDetail, "course" | "outcome">): CardRailRow[] {
+export function cardCourseRail(d: Pick<CardDetail, "course" | "outcome"> & Partial<Pick<CardDetail, "artifacts_first">>): CardRailRow[] {
   const ended = d.outcome === "success" || d.outcome === "failure" ? d.outcome : "";
   const before = (g: CardStage, x: CardStage["decisions"][number]) => g.steps[0]?.state === x.before;
   const rows: CardRailRow[] = [];
@@ -77,7 +80,8 @@ export function cardCourseRail(d: Pick<CardDetail, "course" | "outcome">): CardR
     hold(own, key, g.pieces);
     rows.push(...first.map(diamond), stage, ...inside.map(diamond));
   });
-  return rows.map((r) => (r.kind === "stage" ? { ...r, pieces: [...new Set([...(asked.get(r.key) ?? []), ...(own.get(r.key) ?? [])])] } : r));
+  const rank = ranked(d.artifacts_first);   // the types listed first in each stage, the others in the course's order (the sort is stable)
+  return rows.map((r) => (r.kind === "stage" ? { ...r, pieces: [...new Set([...(asked.get(r.key) ?? []), ...(own.get(r.key) ?? [])])].sort((a, b) => rank(a) - rank(b)) } : r));
 }
 
 /** Whether the open `tab` is an artifact, which puts the card in focus (459): the Diff, or a shelf that holds at least one version. The card's own views (the Échange, the Journal, the Timeline, the Metrics, the Contract) and a piece still expected are not. */
@@ -93,7 +97,7 @@ export type CardArtifactBar = { groups: { key: string; stage: string; tabs: Card
 
 /** The course drawn as a band: the pieces of the course for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage of the rail that holds each piece
  *  (stages are told apart by their key, not their name), the Diff in the result stage. Given a `stage` (its key), the groups are that stage's and the strays, the Diff apart. `at`, `count`, `prev` and `next` stay on every piece. */
-export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: string, stage?: string): CardArtifactBar {
+export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first">>, tab: string, stage?: string): CardArtifactBar {
   const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ key: r.stage, label: r.label, at, pieces: r.pieces }] : []));
   const result = d.course.find((g) => g.result)?.stage;
   const place = (type: string) => stages.find((g) => g.pieces.includes(type));
@@ -102,7 +106,10 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups">, tab: s
     const home = r.kind === "tool" ? stages.find((g) => g.key === result) : place(r.tab);
     return [{ key: home?.key ?? "", stage: home?.label ?? "", at: home?.at ?? Infinity, item: { tab: r.tab, label: r.kind === "piece" ? r.label : "", awaits: r.kind === "piece" && r.state === "awaits" } }];
   });
-  const tabs = found.map((x, i) => ({ ...x, i })).sort((a, b) => a.at - b.at || a.i - b.i);   // grouped by the stage of the rail, in its order; the course's own order inside
+  // Grouped by the stage of the rail, in its order; inside, the types listed first (556), then the course's own order. The Diff goes with the piece before it in its stage (the piece judged), at the head when none is; what the course does not place keeps its order.
+  const rank = ranked(d.artifacts_first);
+  const lead = found.map((x, i) => (x.item.tab === CARD_DIFF_TAB ? found.findLastIndex((y, j) => j < i && y.key === x.key && y.item.tab !== CARD_DIFF_TAB) : i));
+  const tabs = found.map((x, i) => ({ ...x, i, by: x.key === "" ? 0 : lead[i]! < 0 ? -1 : rank(found[lead[i]!]!.item.tab), from: lead[i]! < 0 ? i : lead[i]! })).sort((a, b) => a.at - b.at || a.by - b.by || a.from - b.from || a.i - b.i);
   const shown = stage === undefined ? tabs : tabs.filter((x) => x.item.tab !== CARD_DIFF_TAB && (x.key === "" || x.key === stage));
   const groups = shown.reduce<CardArtifactBar["groups"]>((all, { key, stage: label, item }) => {
     if (all.at(-1)?.key === key) all.at(-1)!.tabs.push(item); else all.push({ key, stage: label, tabs: [item] });
@@ -124,7 +131,7 @@ export function cardStageChoice(d: Pick<CardDetail, "course">, tab: string): str
 }
 
 /** The artifact `by` lines away from `tab` (1 the next, −1 the previous: `[` and `]`, ‹ and ›), none at the ends; from a view that is not one (the Échange), the first or the last. */
-export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups">, tab: string, by: number): string | null {
+export function cardArtifactStep(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first">>, tab: string, by: number): string | null {
   const bar = cardArtifactBar(d, tab), tabs = bar.groups.flatMap((g) => g.tabs);
   return bar.at === null ? ((by > 0 ? tabs[0] : tabs.at(-1))?.tab ?? null) : by > 0 ? bar.next : bar.prev;
 }
