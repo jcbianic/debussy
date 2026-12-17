@@ -173,19 +173,19 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
     expect: "Le pourquoi, le point d'attention, les rangées de diff de chaque ancre et le contexte plié ; aucune étape n'est périmée.",
   });
 
-  // The story stays beside the third file's diff (card 549): the page is scrolled to the third anchor of the first step, a little into it.
-  // (The file lit in the list follows the step read, which is card 549's ticket 02: it is not held here.)
-  await page.locator("#etape-1-ancre-4").evaluate((el) => el.scrollIntoView({ block: "start" }));
-  await page.mouse.move(900, 500);
-  await page.mouse.wheel(0, 200);
-  await page.waitForTimeout(600);
+  // The story stays beside the third file's diff (card 549): a click on the third file of the list brings its diff under the bar; the file lit follows.
+  await page.waitForFunction(() => document.getElementById("etape-1-ancre-4")?.getBoundingClientRect().height > 400);   // the rows of the long diffs are drawn: the click aims at their place
+  await page.locator("[data-test=walk-file]").nth(2).locator("a").click();
+  await page.waitForTimeout(1500);   // the scroll of the click settles
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=walk-file]")[2]?.hasAttribute("data-reading"), null, { timeout: 5000 });   // C2, C9, C12: the third file is lit
   const bar = await page.locator(".card-walk__bar").boundingBox();
   const story = await page.locator("[data-test=walk-story]").first().boundingBox();
   assert.ok(Math.abs(story.y - (bar.y + bar.height + 12)) < 2, `the story sticks under the bar (story ${story.y}, bar ${bar.y + bar.height})`);
+  assert.match(await page.locator("[data-test=walk-bar-rank]").innerText(), /1\s*\/\s*2/, "still the first step");
   await demoShot(page, {
     key: "walkthrough-sticky",
     description: "La visite au troisième fichier de l'étape 1, l'explication collée à gauche",
-    expect: "L'explication, la liste des fichiers et « Valider l'étape » restent sous la barre ; le diff du troisième fichier défile à droite.",
+    expect: "L'explication, la liste des fichiers et « Valider l'étape » restent sous la barre ; le troisième fichier est surligné dans la liste.",
   });
 
   // A fold of unchanged lines opens on a click, only where the page has such folds (the page before has none).
