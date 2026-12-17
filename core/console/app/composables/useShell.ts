@@ -6,7 +6,7 @@ import { railSqueezedIn } from "../utils/rail.ts";
 const A_YEAR = 60 * 60 * 24 * 365;   // as usePref remembers
 
 /** The sidebar: folded by the Director's choice (`collapsed`, remembered) or for the page's room (`squeezed`: a page that asks for it, AppPage's
- *  `wide`; never remembered, the Director's unfold wins until the page changes). `wide`: whether the route asks for that room (its meta): the layout
+ *  `wide`; never remembered: a full load starts from his choice; lifted by the Director alone). `wide`: whether the route asks for that room (its meta): the layout
  *  draws before the page's setup runs, so the fold is read from the route, for the server's render and the browser's to be one; it holds at any
  *  width (the rail's panel, under 1100 px, leaves the sidebar folded too: no second switch once mounted). */
 export const useSidebar = (wide: () => boolean = () => false) => {
@@ -25,14 +25,14 @@ export function sidebarToggle(sidebar: { collapsed: { value: boolean }; squeezed
 }
 
 let wides = 0;
-/** For AppPage's `wide` and `railWide`: the page folds the sidebar for its room while it is mounted and `on` holds (always, by default). From one page to the next the next one claims before the
- *  previous one leaves (the release waits a tick): the fold is then neither lifted nor made again, so the Director's unfold stands while he stays. The same goes within one page: `on`
- *  false then true again within a tick keeps the fold, and `on` keeping its value never writes it again. */
+/** For AppPage's `wide` and `railWide`: the page folds the sidebar for its room when it arrives (and `on` holds, always by default). Leaving, or `on` falling, gives the claim back and
+ *  never the fold: only the sidebar's button or its shortcut (`sidebarToggle`) unfolds it. The owner keeps the Director's unfold from one folding page to the next (the next claims before
+ *  the previous one leaves: the release waits a tick) and lets a page that arrives afresh fold again. `on` keeping its value never writes the fold again. */
 export function useSidebarClaim(on: () => boolean = () => true) {
   const squeezed = useState("sidebar-squeezed", () => false), owner = useState("sidebar-owner", () => 0);
   const me = ++wides;
   let held = false;
-  const release = () => { held = false; nextTick(() => { if (!held && owner.value === me) { owner.value = 0; squeezed.value = false; } }); };
+  const release = () => { held = false; nextTick(() => { if (!held && owner.value === me) owner.value = 0; }); };
   watch(on, (now) => {
     if (now === held) return;
     if (!now) return release();

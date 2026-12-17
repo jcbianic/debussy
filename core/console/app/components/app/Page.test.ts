@@ -188,7 +188,7 @@ test("the line header keeps its meta in view, its actions unscrolled, touches th
   assert.match(meta, /clip-path:\s*none/);
 });
 
-test("a wide page folds the sidebar for its room while it is shown, and lifts the fold when it leaves", async () => {
+test("561:C1 a wide page folds the sidebar for its room, and leaves it folded when it leaves", async () => {
   const folded = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
   nuxt.states.clear();
   const plain = await mount(Page, {}, slots);
@@ -198,7 +198,7 @@ test("a wide page folds the sidebar for its room while it is shown, and lifts th
   assert.equal(folded(), true);
   unmount();
   await settle();
-  assert.equal(folded(), false);
+  assert.equal(folded(), true);
 });
 
 test("the next wide page claims the sidebar before the previous one leaves: the fold stays, and the Director's unfold with it", async () => {
@@ -400,22 +400,29 @@ test("539:C1 rail-wide marks the root from the first render; without it, never",
   assert.equal(none.find(".page")!.hasAttribute("data-rail-wide"), false, "no rail, nothing to widen");
 });
 
-test("539:C1 rail-wide folds the sidebar once mounted, and gives it back when it turns false or the page leaves", async () => {
+test("539:C1 rail-wide folds the sidebar once mounted", async () => {
   nuxt.states.clear();
   const { set, unmount } = await mount(Page, {}, railSlots);
   assert.equal(sidebarFolded_(), false);
   await set({ railWide: true });
   await settle();
   assert.equal(sidebarFolded_(), true);
-  await set({ railWide: false });
-  await settle();
-  assert.equal(sidebarFolded_(), false, "given back when the conversation closes");
-  await set({ railWide: true });
-  await settle();
-  assert.equal(sidebarFolded_(), true);
   unmount();
   await settle();
-  assert.equal(sidebarFolded_(), false, "given back when the page leaves");
+});
+
+test("561:C4 rail-wide that turns false, or a page that leaves, leaves the sidebar folded", async () => {
+  nuxt.states.clear();
+  const { set, unmount } = await mount(Page, { railWide: true }, railSlots);
+  await settle();
+  await set({ railWide: false });
+  await settle();
+  assert.equal(sidebarFolded_(), true, "the conversation closed: the sidebar stays folded");
+  await set({ railWide: true });
+  await settle();
+  unmount();
+  await settle();
+  assert.equal(sidebarFolded_(), true, "the page left: the sidebar stays folded");
 });
 
 test("539:C1 a page that mounts with rail-wide folds the sidebar after its mount, not in its setup", async () => {
