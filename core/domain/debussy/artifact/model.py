@@ -1115,6 +1115,16 @@ class NodeState:
     answers: Mapping[str, Any]
 
 
+def answers_kept(history: Sequence[tuple[int, Sequence[Question]]], replies: Mapping[str, tuple[int, str, Any]]) -> dict[str, Any]:
+    """The answers that stand on the last version of a type's questions, by question id. `history`: its versions, oldest first, each its
+    place and its questions; `replies`: the last answer to each question, whichever version it was given on. An answer stands while its
+    question has, on the version it was given on, the print it has now (`question_print`): one rule for a dag's boxes and a questionnaire."""
+    if not history:
+        return {}
+    prints = {place: {q.id: question_print(q) for q in qs} for place, qs in history}
+    return {q.id: g[2] for q in history[-1][1] if (g := replies.get(q.id)) and prints.get(g[0], {}).get(q.id) == question_print(q)}
+
+
 def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[str, tuple[int, str, Any]]) -> dict[str, NodeState]:
     """The state of each box of a dag's last version, by id and in the order of its file. `history`: its versions, oldest first, each
     its place and its boxes; `replies`: the last answer to each question, whichever version it was given on (by question id).
@@ -1128,12 +1138,12 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
     current = history[-1][1]
     levels = graph([(n.id, n.needs) for n in current])
     boxes = {place: {n.id: n for n in nodes} for place, nodes in history}
-    prints = {place: {q.id: question_print(q) for n in nodes for q in n.questions} for place, nodes in history}
     homes: dict[str, set[str]] = {}  # the boxes each question was ever asked in
     for _, nodes in history:
         for n in nodes:
             for q in n.questions:
                 homes.setdefault(q.id, set()).add(n.id)
+    every = answers_kept([(p, [q for n in nodes for q in n.questions]) for p, nodes in history], replies)
     done: set[str] = set()
     for n in current:
         then = {
@@ -1155,7 +1165,7 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
         else:
             state = "reopened" if sent else "ready"
         now = {q.id: question_print(q) for q in n.questions}
-        kept = {q: g.answer for q in now if (g := given.get(q)) and prints.get(g.place, {}).get(q) == now[q]}
+        kept = {q: a for q, a in every.items() if q in now}
         found[n.id] = NodeState(n.id, state, levels[n.id], tuple(x.id for x in current if n.id in x.needs), tuple(now.items()), kept)
     return found
 
