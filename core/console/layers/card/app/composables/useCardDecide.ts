@@ -5,7 +5,7 @@
 import type { CardChoice, CardDetail, CardRefusal } from "../utils/cards";
 
 /** What the Director has read of each card and the refusal he met, by card number: one place for every decider of a card (the region of the verdict, the page's acts), so none is refused for what another read.
- *  Filled in the browser only, never when the server renders (ADR 0104 D3): `stale` holds files. */
+ *  Written in the browser only, never when the server renders (ADR 0104 D3; the page's first catch-up is guarded): `stale` holds files. */
 export const useCardRead = () => useState<Record<string, { seen: number; stale: CardRefusal | null }>>("card-verdict-read", () => ({}));
 
 export function useCardDecide(id: () => string, data: () => CardDetail | null | undefined, refresh: () => Promise<unknown>) {
@@ -38,5 +38,7 @@ export function useCardDecide(id: () => string, data: () => CardDetail | null | 
     });
     return done && !stale.value;
   };
+  /** Leaving a card lets go of what was held of it: a refusal, and the place read, which the card read again on its return renews. */
+  watch(id, (_, left) => { if (left in table.value) table.value = { ...table.value, [left]: { seen: 0, stale: null } }; });
   return { deciding, decide, stale, catchUp, dismiss: () => { stale.value = null; } };
 }

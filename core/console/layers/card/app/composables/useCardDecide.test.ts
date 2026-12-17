@@ -74,3 +74,19 @@ test("560:C1 two deciders on one card share seen and stale: a catch-up on one is
   await second.unmount();
   await first.unmount();
 });
+
+test("560:C1 a refusal STALE is let go of when the Director leaves the card: back on it, no old notice", async () => {
+  const id = ref("1");
+  const data = ref<CardDetail | null>(detail(5, 5));
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(409, "alice a décidé", "STALE"); });
+  const { result, unmount } = await mountComposable(() => useCardDecide(() => id.value, () => data.value, async () => { data.value = detail(9, 8, [line(8), line(9, "progress")]); }));
+  result.catchUp();
+  assert.equal(await result.decide(CHOICE), false);
+  assert.ok(result.stale.value);
+  id.value = "2";
+  await settle();
+  id.value = "1";
+  await settle();
+  assert.equal(result.stale.value, null);
+  await unmount();
+});

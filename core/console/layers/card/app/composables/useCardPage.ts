@@ -50,7 +50,7 @@ export function useCardPage(id: Ref<string>) {
   const band = useCardVerdictBand(() => id.value);   // the verdict band at the foot (CardVerdictRegion): whether it waits, and its fold
   // What the Director has read, for his decision (`seen`, ADR 0102): the card as it was when it was first read (here), and as it is when the band opens again (CardVerdictRegion); an act of his own, and the reading that follows a refusal, move it too (useCard, useCardDecide), a read the ledger's changes bring never does.
   let readCard = "";
-  watch([id, () => data.value?.card.id], () => { if (data.value && String(data.value.card.id) === id.value && readCard !== id.value) { readCard = id.value; card.catchUp(); } }, { immediate: true });
+  watch([id, () => data.value?.card.id], () => { if (import.meta.client && data.value && String(data.value.card.id) === id.value && readCard !== id.value) { readCard = id.value; card.catchUp(); } }, { immediate: true });
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
   const theming = useCardTheme(id, card.refresh, () => data.value?.card.board ?? "");
