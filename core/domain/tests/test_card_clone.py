@@ -800,3 +800,20 @@ def test_tidy_refuses_a_repository_the_board_does_not_have(two):
     with pytest.raises(DomainError) as e:
         two.cards.tidy("act", ["x"], repository="nope")
     assert e.value.kind == Kind.NOT_FOUND
+
+
+def test_tidy_reads_the_live_sessions_again_before_each_removal(sites, two):
+    app = Path(two.clone("act").path)
+    _, a, _wa = spent_worktree(two, sites, app)
+    _, b, wb = spent_worktree(two, sites, app)
+    retire = sites_of(two).retire
+
+    def meanwhile(root, folder, keep):
+        why = retire(root, folder, keep)
+        if not why[0] and "late" not in [s.name for s in two.sessions.find(archived=None)]:
+            two.sessions.tell(Tell(name="late", text="x", start=Start(cwd=str(wb))))  # a session starts in the next worktree
+        return why
+
+    sites_of(two).retire = meanwhile
+    done = two.cards.tidy("act", [a, b])
+    assert done.removed == [a] and [(k.branch, k.why) for k in done.kept] == [(b, "occupied")] and wb.exists()

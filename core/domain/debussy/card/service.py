@@ -1886,6 +1886,11 @@ class Cards:
         )  # GitHub is asked for the group alone, the lock released
         return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, cards, at, pulls, why)
 
+    @staticmethod
+    def _cwds(alive: Sequence[SessionView]) -> tuple[str, ...]:
+        """Where the live sessions were launched, resolved: what a tidy may not take away."""
+        return tuple(sorted({str(Path(v.cwd).resolve()) for v in alive if v.cwd}))
+
     def _chosen(self, board: str, repository: str) -> tuple[builtins.list[str], Any]:
         """The ids of the board's repositories and the one asked for (the default unless `repository` says; None for a board with none); a
         repository the board does not have is refused."""
@@ -1917,7 +1922,7 @@ class Cards:
 
     def _tidied(self, board: str, chosen: Any, root: Path, branches: Sequence[str]) -> CloneTidied:
         started = time.monotonic()
-        cards, heads, cwds = self._tied(board, chosen.id, chosen.default, chosen.path)
+        cards, heads, _ = self._tied(board, chosen.id, chosen.default, chosen.path)
         shape = self._worksite.clone(root, lambda _: (), heads)  # no worktree read here: each is read just before its removal
         spent = {b.name: b for b in cl.read("", "", chosen.id, (), chosen.path, shape, cards, "").spent} if shape.answered else {}
         owner = cl.own(shape, cards)
@@ -1934,8 +1939,12 @@ class Cards:
                 continue
             c = owner[name]
 
-            def keep(s: WorktreeState, c: cl.Tied = c) -> str:
-                return cl.stays(c, replace(s, path=str(Path(s.path).resolve())), cwds)
+            here = self._cwds(
+                self._sessions.find(statuses=cl.ALIVE, archived=False)
+            )  # a gesture lasts: the sessions are read again before each removal
+
+            def keep(s: WorktreeState, c: cl.Tied = c, here: tuple[str, ...] = here) -> str:
+                return cl.stays(c, replace(s, path=str(Path(s.path).resolve())), here)
 
             why, said = self._worksite.retire(root, Path(b.worktree), keep)
             if not why:
@@ -1989,10 +1998,7 @@ class Cards:
             delivered = bool(c.state) and rules_of(c.board).cards.outcome(c.state) == "success"
             cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id)), delivered))
             heads.append(w.head)
-        cwds = tuple(
-            sorted({str(Path(v.cwd).resolve()) for v in alive if v.cwd})
-        )  # where a live session was launched: what a tidy may not take away
-        return cards, heads, cwds
+        return cards, heads, self._cwds(alive)
 
     def tree(self, key: str) -> Tree:
         """The card's tree: its handler's family, with the sessions of its delegations drawn under the current session of the
