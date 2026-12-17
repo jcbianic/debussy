@@ -43,12 +43,25 @@
 .card-diff__add { visibility: hidden; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: var(--sk-accent); color: var(--sk-on-accent); font: inherit; line-height: 1; cursor: pointer; touch-action: none; }
 .diff--rows [data-kind]:hover .card-diff__add, .card-diff__add:focus-visible, .diff--rows :is([data-range="first"], [data-range="last"], [data-range="only"]) .card-diff__add { visibility: visible; }
 @media (hover: none) { .card-diff__add { visibility: visible; } }
-/* A range is one block: a tint laid over the row's own (add, del), an edge on the left and the right of each row, the top on the first and the bottom on the last: no line between its rows */
-.diff--rows [data-range] { background-image: linear-gradient(color-mix(in oklab, var(--sk-accent) 16%, transparent), color-mix(in oklab, var(--sk-accent) 16%, transparent)); box-shadow: inset 1px 0 0 var(--sk-accent), inset -1px 0 0 var(--sk-accent); }
-.diff--rows [data-range="first"] { box-shadow: inset 1px 0 0 var(--sk-accent), inset -1px 0 0 var(--sk-accent), inset 0 1px 0 var(--sk-accent); }
-.diff--rows [data-range="last"] { box-shadow: inset 1px 0 0 var(--sk-accent), inset -1px 0 0 var(--sk-accent), inset 0 -1px 0 var(--sk-accent); }
-.diff--rows [data-range="only"] { box-shadow: inset 0 0 0 1px var(--sk-accent); }
-.diff--rows [data-range] .diff__n { color: var(--sk-ink); }
+/* The anchor (`data-anchor`, the walkthrough's block) and the selection (`data-range`, the lines being commented) are two marks that compose on one row: each writes its own shadow, the row stacks them.
+   The anchor is a 2px frame in the ink and no tint: each row keeps its own ground (add, del, context). The selection fills the margin with the accent (the « + » and the numbers) and adds a 2px frame
+   inside the anchor's: the code keeps its ground. The edges: the top on the first row, the bottom on the last, no line between the rows. */
+.diff--rows :is([data-anchor], [data-range]) { box-shadow: var(--sk-anchor-frame, 0 0 transparent), var(--sk-range-frame, 0 0 transparent); }
+.diff--rows [data-anchor] { --sk-anchor-side: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3); }
+.diff--rows [data-anchor="first"] { --sk-anchor-top: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3), inset 0 2px 0 var(--sk-ink3); }
+.diff--rows [data-anchor="last"] { --sk-anchor-bottom: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3), inset 0 -2px 0 var(--sk-ink3); }
+.diff--rows [data-anchor="only"] { --sk-anchor-top: 2px; --sk-anchor-bottom: 2px; --sk-anchor-frame: inset 2px 0 0 var(--sk-ink3), inset -2px 0 0 var(--sk-ink3), inset 0 2px 0 var(--sk-ink3), inset 0 -2px 0 var(--sk-ink3); }
+/* The margin alone is filled: it follows base.css's grid (6px, then 2ch 4ch 4ch and their gaps); if the grid changes, this width changes. */
+.diff--rows [data-range] {
+  --sk-range-x: calc(var(--sk-anchor-side, 0px) + 2px);
+  --sk-range-frame: inset var(--sk-range-x) 0 0 var(--sk-accent), inset calc(-1 * var(--sk-range-x)) 0 0 var(--sk-accent);
+  background-image: linear-gradient(90deg, var(--sk-accent) 0 calc(6px + 10ch + 20px), transparent 0);
+}
+.diff--rows [data-range="first"] { --sk-range-frame: inset var(--sk-range-x) 0 0 var(--sk-accent), inset calc(-1 * var(--sk-range-x)) 0 0 var(--sk-accent), inset 0 calc(var(--sk-anchor-top, 0px) + 2px) 0 var(--sk-accent); }
+.diff--rows [data-range="last"] { --sk-range-frame: inset var(--sk-range-x) 0 0 var(--sk-accent), inset calc(-1 * var(--sk-range-x)) 0 0 var(--sk-accent), inset 0 calc(-1 * (var(--sk-anchor-bottom, 0px) + 2px)) 0 var(--sk-accent); }
+.diff--rows [data-range="only"] { --sk-range-frame: inset var(--sk-range-x) 0 0 var(--sk-accent), inset calc(-1 * var(--sk-range-x)) 0 0 var(--sk-accent), inset 0 calc(var(--sk-anchor-top, 0px) + 2px) 0 var(--sk-accent), inset 0 calc(-1 * (var(--sk-anchor-bottom, 0px) + 2px)) 0 var(--sk-accent); }
+.diff--rows [data-range] .diff__n { color: var(--sk-on-accent); }
+.diff--rows [data-range] .card-diff__add { background: var(--sk-on-accent); color: var(--sk-accent); }
 /* Lines already commented: a faint tint, no bar */
 .diff--rows [data-noted]:not([data-range]) { background-image: linear-gradient(color-mix(in oklab, var(--sk-accent) 7%, transparent), color-mix(in oklab, var(--sk-accent) 7%, transparent)); }
 .diff--rows .diff__n { cursor: pointer; touch-action: none; }

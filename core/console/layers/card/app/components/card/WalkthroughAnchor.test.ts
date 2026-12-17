@@ -31,9 +31,10 @@ test("458:C6 a jump is a line with its count and no button", async () => {
   assert.equal(gaps.some((g) => g.querySelector("button") || g.tagName === "BUTTON"), false);
 });
 
-test("458:C6 the anchored rows are boxed like a range of the Diff tab", async () => {
+test("458:C6 the anchored rows are boxed, by their own mark: the anchor is no range", async () => {
   const { findAll } = await mount(WalkthroughAnchor, props());
-  assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-range")), [null, null, "only", null]);
+  assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-anchor")), [null, null, "only", null]);
+  assert.deepEqual(findAll("[data-test=walk-row]").map((r) => r.getAttribute("data-range")), [null, null, null, null]);
 });
 
 test("527:C3 the header of an anchor shows the rank of its file in the step, and is linked when the other side is hovered", async () => {
@@ -113,6 +114,7 @@ const pointer = async (el: Element, type: string, init: MouseEventInit = {}) => 
 };
 const rowEls = (findAll: (s: string) => Element[]) => findAll("[data-test=walk-row]");
 const edges = (findAll: (s: string) => Element[]) => rowEls(findAll).map((r) => r.getAttribute("data-range"));
+const anchors = (findAll: (s: string) => Element[]) => rowEls(findAll).map((r) => r.getAttribute("data-anchor"));
 const composerAfter = (findAll: (s: string) => Element[]) => rowEls(findAll).findIndex((r) => r.nextElementSibling?.querySelector("[data-test=card-composer]"));
 
 test("545:C1 a drag from the « + » of a line to another marks the range, opens the field under the last line at the release, and emits end_line", async () => {
@@ -151,7 +153,8 @@ test("545:C2 a drag over a fold, a jump or a hunk row of another side stops at t
   await pointer(find("[data-test=walk-fold]")!, "pointerover");
   assert.deepEqual(edges(findAll), [null, "first", "last", null]);
   await pointer(find("[data-test=walk-anchor-rows]")!, "pointerleave");
-  assert.deepEqual(edges(findAll), [null, null, "only", null]);
+  assert.deepEqual(edges(findAll), [null, null, null, null]);
+  assert.deepEqual(anchors(findAll), [null, null, "only", null]);
   assert.ok(!find("[data-test=walk-anchor-rows]")!.hasAttribute("data-dragging"));
   unmount();
 });
@@ -161,5 +164,14 @@ test("545:C2 the shift-click still marks the range", async () => {
   await click(plusOf(findAll, 0));
   await click(plusOf(findAll, 2), true);
   assert.deepEqual(edges(findAll), ["first", "inside", "last", null]);
+  unmount();
+});
+
+test("547:C4 a row both anchored and selected carries both marks, and the anchor of the others stays", async () => {
+  const { findAll, unmount } = await mount(WalkthroughAnchor, props());
+  await click(plusOf(findAll, 1));
+  await click(plusOf(findAll, 3), true);
+  assert.deepEqual(edges(findAll), [null, "first", "inside", "last"]);
+  assert.deepEqual(anchors(findAll), [null, null, "only", null]);
   unmount();
 });
