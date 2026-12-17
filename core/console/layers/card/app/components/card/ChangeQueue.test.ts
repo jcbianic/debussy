@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { h } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import ChangeQueue from "./ChangeQueue.vue";
@@ -48,4 +49,9 @@ test("332:C1 the entry of a comment on a whole file shows its path alone, with n
   const { findAll } = await mount(ChangeQueue, { queue: [{ path: "a.py", line: 0, side: "new" as const, text: "le fichier" }, QUEUE[0]!] });
   const goto = findAll("[data-test=card-queued-goto]").map((b) => b.textContent!.trim());
   assert.deepEqual(goto, ["a.py", "a.py:3"]);
+});
+
+test("545:C11 the slot `publish` is drawn after the button that sends the queue", async () => {
+  const { find } = await mount(ChangeQueue, { queue: [QUEUE[0]!] }, { publish: () => h("i", { "data-test": "slotted" }) });
+  assert.equal(find("[data-test=card-queue-send]")!.nextElementSibling?.getAttribute("data-test"), "slotted");
 });

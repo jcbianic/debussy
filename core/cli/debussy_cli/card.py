@@ -1151,6 +1151,36 @@ def merge(
 
 @app.command()
 @guarded
+def publish(
+    id: Id = "",
+    pull: Annotated[int, typer.Option("--pull", help="The pull request, by the number `card show` prints for its deposit.")] = 0,
+    settle: Annotated[
+        str,
+        typer.Option("--settle", help="End a publication whose end was lost: `published` (it is on GitHub) or `unpublished` (it is not)."),
+    ] = "",
+    as_json: Json = False,
+) -> None:
+    """Publish on a pull request of the card, as one review, the comments the Director sent on lines of its diff and no publication carried yet, with the recipe its board names: the Director's alone; run in the card's bench for 2 minutes at most."""
+    debussy = wiring.debussy()
+    run = debussy.cards.merges.publish(_needed(id), _wanted(pull, "--pull"), caller_of(debussy), settle)
+    if run.outcome in ("failed", "timeout"):
+        output(run, as_json, lambda r: "")
+        typer.echo(f"PUBLISH: #{run.number} not published ({run.outcome}, exit {run.code if run.code is not None else 'none'})", err=True)
+        typer.echo(run.tail.rstrip(), err=True)
+        raise typer.Exit(1)
+    output(
+        run,
+        as_json,
+        lambda r: (
+            f"{r.outcome} #{r.number}: {r.lines} on their lines, {r.body} in the body"
+            if r.outcome == "published"
+            else f"settled #{r.number}: {r.outcome}"
+        ),
+    )
+
+
+@app.command()
+@guarded
 def relieve(id: Id = "", reason: Annotated[str, typer.Option(help="Why, for the journal.")] = "", as_json: Json = False) -> None:
     """Relieve a card's handler, the Director's alone: a new one of its agent's file as it is now, told what waited; refused while it works."""
     debussy = wiring.debussy()

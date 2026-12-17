@@ -48,6 +48,29 @@ reste au journal, que le Directeur relit.
 **D6. Le droit.** Même garde que `comment` et `answer` (ADR 0047) : une session dont la maison est une autre carte est refusée
 `NOT_YOURS` (exit 3, 409), sans trace au journal de cette carte.
 
+## Amendement (carte 545) : publier sur la PR
+
+**D7. Les commentaires du Directeur seulement, toujours en `COMMENT`.** `debussy card publish` publie, en une revue de GitHub, les
+commentaires de la carte écrits par un Directeur sur des lignes de la diff (une ligne `comment` avec un `path`) et que nulle publication
+n'a encore portés. La revue d'une session sur sa propre carte n'est jamais publiée. La revue n'approuve ni ne demande de changement : c'est
+toujours `COMMENT`.
+
+**D8. Sur leurs lignes ou dans le corps.** Un commentaire dont les lignes sont dans la diff lue à la tête de la PR, inchangées, part sur
+elles (`RIGHT` pour `new`, `LEFT` pour `old`, `start_line` pour une plage). Les autres (commentaire de fichier, ligne que la branche a
+quittée, fichier hors de la diff) vont dans le corps : `chemin:10-14 (« première ligne de l'ancre ») : texte`. Une pièce jointe reste dans
+Debussy, et le corps le dit.
+
+**D9. La tête doit être celle que la diff a lue : `MOVED`.** Le SHA de la PR (`headRefOid`) doit commencer par le commit de la lecture du
+dépôt ; sinon la publication est refusée (code 3), sans rien écrire. Cela évite des commentaires posés sur d'autres lignes que celles relues, et
+le 422 de GitHub quand la tête locale n'est pas poussée.
+
+**D10. Un commentaire peut compter 1 000 caractères** (`TEXT_MAX`, contre 300) : il est publié tel quel. L'ancre d'une ligne d'artefact
+est coupée à la même borne.
+
+**Limites assumées.** Plusieurs PR sur un même dépôt : un commentaire sans `on_pull` part avec la première PR publiée. Le corps d'une revue
+est limité par GitHub à 65 536 caractères : trop de commentaires dans le corps font échouer la publication, sans perte. Si GitHub a
+accepté la revue juste avant que le processus soit tué ou que le délai de 2 min la coupe (`timeout`), les commentaires restent à publier et la publication suivante la double : le Directeur le voit sur la PR et solde avec `--settle` s'il reste un début sans fin.
+
 ## Les surfaces
 
 CLI : `debussy card review --id N --batch FILE` (une liste JSON de `{path, line?, side?, text}`), ou `--path P [--line L] [--side old] TEXTE`

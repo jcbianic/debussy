@@ -20,16 +20,10 @@ const { t } = useI18n();
 
 const SEEN_KEY = "v";   // the card's `card.diff.seen`, shown on the button
 type Spot = { line: number; side: "new" | "old" };
-type Range = { line: number; end_line: number; side: "new" | "old" };
 const props = defineProps<{ file: CardChange; queued?: readonly CardReviewComment[]; seen?: boolean; next?: CardChange | null; rank?: { at: number; of: number }; focus?: CardDiffFocus | null }>();
 const emit = defineEmits<{ comment: [c: CardReviewComment]; act: [a: CardDiffAct]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
-const start = ref<Spot | null>(null);   // the last « + » pressed: where a shift-click or a drag starts
-const range = ref<Range | null>(null);   // the lines marked: the field is open under the last one, or the drag is on its way
-const dragging = ref(false);
-const draft = ref<{ text: string; files: File[] }>({ text: "", files: [] });   // what the field of the range holds: it moves with − and +, so the text is kept here
-const keep = (text: string, files: File[]) => { draft.value = { text, files: [...files] }; };
+const { range, dragging, draft, keep, can, step, close, stop, ask, down, over, up, leave } = trackCardSpotDrag(() => props.file.rows);
 const filing = ref(false);   // the field of the whole file is open
-let before: Range | null = null;   // what was marked when the drag began, put back if it ends on one line or is cancelled
 const spotOf = (r: { old: number | null; new: number | null }): Spot | null => cardRowSpot(r as never);
 const covers = (c: { line: number; end_line?: number | null; side: string }) => (s: Spot | null) => !!s && s.side === c.side && s.line >= c.line && s.line <= (c.end_line ?? c.line);
 const endOf = (c: { line: number; end_line?: number | null; side: string }): Spot => ({ line: c.end_line ?? c.line, side: c.side as "new" | "old" });
@@ -65,7 +59,6 @@ const flashed = (c: { line: number; end_line?: number | null; side: string }) =>
 const tokens = computed(() => cardDiffTokens(props.file.rows, props.file.path));
 const hunks = computed(() => props.file.rows.filter((r) => r.kind === "hunk").length);
 const lost = computed(() => mine.value.filter((c) => !cardReviewOnFile(c) && !whole(c)));
-const can = (by: 1 | -1) => !!range.value && !!cardSpotStep(props.file.rows, range.value, by);
 const old = computed(() => props.file.comments.filter((c) => !cardReviewOnFile(c) && (c.outdated || !whole(c))));
 const lines = (c: { line: number; end_line?: number | null }) => (many(c) ? t("card.diff.manyLines", { span: cardSpanText(c) }) : t("card.diff.oneLine", { line: c.line }));
 const root = ref<HTMLElement | null>(null);
@@ -86,8 +79,6 @@ watch(() => props.focus?.seq, async () => {
   if (!el || (f.row === null && el.getBoundingClientRect().top >= line())) return;
   el.scrollIntoView({ block: "start", behavior: f.row !== null && !f.flash && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 }, { flush: "post" });
-function single(spot: Spot): Range { return { ...spot, end_line: spot.line }; }
-function close() { range.value = null; start.value = null; draft.value = { text: "", files: [] }; }
 /** The head's button: the field of the whole file opens, or closes. */
 function toggleFile() { filing.value = !filing.value; }
 function addFile(text: string, files: File[]) {
@@ -95,55 +86,13 @@ function addFile(text: string, files: File[]) {
   emit("comment", { path: props.file.path, line: 0, side: "new", text, ...(files.length ? { files } : {}) });
   filing.value = false;
 }
-/** The field's − and +: the range's end one line further or nearer, when it stays whole. */
-function step(by: 1 | -1) { const next = range.value && cardSpotStep(props.file.rows, range.value, by); if (next) range.value = next; }
-/** A click on a « + »: the field opens under that line, or closes if it was open on it alone; with shift, the range from the last « + » when it is whole. */
-function ask(spot: Spot, e: MouseEvent) {
-  const more = e.shiftKey && start.value ? cardSpotRange(props.file.rows, start.value, spot) : null;
-  if (more) { range.value = more; return; }
-  const open = range.value && range.value.line === spot.line && range.value.end_line === spot.line && range.value.side === spot.side;
-  start.value = spot;
-  draft.value = { text: "", files: [] };   // another field, another text
-  range.value = open ? null : single(spot);
-}
-/** A press on a « + » or on a line number (main button, no shift): a drag begins there. */
-function down(spot: Spot, e: PointerEvent) {
-  if (e.button !== 0 || e.shiftKey) return;
-  e.preventDefault();
-  before = range.value;
-  start.value = spot;
-  range.value = single(spot);
-  dragging.value = true;
-}
-/** The pointer over a row: the range goes to it, if it is whole; else it stays as it was. */
-function over(e: Event) {
-  if (!dragging.value || !start.value) return;
-  const el = (e.target as Element | null)?.closest("[data-row]");
-  const spot = el ? spotOf(props.file.rows[Number(el.getAttribute("data-row"))] ?? { old: null, new: null }) : null;
-  const next = spot && cardSpotRange(props.file.rows, start.value, spot);
-  if (next) range.value = next;
-}
-/** The button up in the diff: a range of several lines stays and opens its field; one line is the click's, which comes next. */
-function up() {
-  if (!dragging.value) return;
-  dragging.value = false;
-  if (range.value && range.value.end_line === range.value.line) range.value = before;
-  before = null;
-}
-/** The pointer out of the diff, or the press cancelled: what was marked before is put back. */
-function leave() {
-  if (!dragging.value) return;
-  dragging.value = false;
-  range.value = before;
-  before = null;
-}
 function add(text: string, files: File[]) {
   const r = range.value;
   if (!text || !r) return;
   emit("comment", { path: props.file.path, line: r.line, ...(r.end_line > r.line ? { end_line: r.end_line } : {}), side: r.side, text, ...(props.file.pull ? { pull: props.file.pull } : {}), ...(files.length ? { files } : {}) });
   close();
 }
-watch(() => [props.file.path, props.file.pull], () => { close(); filing.value = false; dragging.value = false; before = null; });
+watch(() => [props.file.path, props.file.pull], () => { close(); filing.value = false; stop(); });
 </script>
 
 <template>

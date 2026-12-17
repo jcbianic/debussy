@@ -38,5 +38,6 @@ function save(i: number) {
     </ul>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
     <button type="button" class="card-composer__go" :disabled="!queue.length || sending" data-test="card-queue-send" @click="emit('send')">{{ sending ? t("card.queue.sending") : t("card.queue.send") }}</button>
+    <slot name="publish" />
   </section>
 </template>

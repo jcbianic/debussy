@@ -834,6 +834,31 @@ def reviews(
     return found
 
 
+def for_review(
+    card: int, lines: Sequence[Entry], files: Sequence[FilePatch], prefix: str
+) -> tuple[list[tuple[str, int, int, str, str]], str]:
+    """What a publication of `lines` (the comments `unpublished` found, card 545) says on a pull request whose diff, read at its head, is
+    `files` (named without `prefix`, the id of a repository that is not the default one): those whose lines are in it, unmoved, go on
+    their lines `(path, first, last, side, text)`, the text ending with `(pièce jointe restée dans Debussy)` when it had files; the others (a file comment, a line the branch moved from, a file the diff no longer
+    holds) go in the body, each as `path:10-14 (« its first line ») : text`, `(pièce jointe restée dans Debussy)` after a text that had files."""
+    placed, rest = [], []
+    for e in lines:
+        x = e.data
+        path = x["path"].removeprefix(f"{prefix}/") if prefix else x["path"]
+        text = x["comment"]
+        kept = " (pièce jointe restée dans Debussy)" if x.get("attached") else ""
+        first = int(x.get("line") or 0)
+        last = int(x.get("end_line") or first)
+        if first and not outdated(files, path, x["side"], first, last, x["anchor"]):
+            placed.append((x["path"], first, last, "new" if x["side"] == "new" else "old", text + (f"\n\n{kept.strip()}" if kept else "")))
+            continue
+        where = x["path"] + (f":{first}" + (f"-{last}" if last > first else "") if first else "")
+        quoted = f" (« {x['anchor'].splitlines()[0][:80]} »)" if first and x["anchor"].strip() else ""
+        rest.append(f"- {where}{quoted} : {text}" + kept)
+    head = f"Revue publiée depuis Debussy (carte {card}) : {len(placed)} sur leurs lignes, {len(rest)} ci-dessous."
+    return placed, "\n".join([head, *rest])
+
+
 def review_message(branch: str, commit: str, spots: Sequence[tuple[Spot, str]]) -> str:
     """What a review tells the card's handler, in one message: each comment as `path:line` (`path:line-end` for a range) and its
     text, grouped by file in the diff's order (`spots` come in it); removed lines say so. A text may carry the paths of its files

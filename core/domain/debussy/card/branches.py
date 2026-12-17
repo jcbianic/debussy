@@ -12,12 +12,12 @@ base a clone is asked for, and what a read that found less than that says.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
 from debussy.card import model as d
-from debussy.card.views import DiffPull, DiffSource, MergeView
+from debussy.card.views import DiffPull, DiffSource, MergeView, PublishView
 from debussy.git import BranchChanges, Pull, Ref, pulled
 from debussy.journal import Entry
 from debussy.kernel.caller import key, shown
@@ -151,6 +151,41 @@ def merge_view(
         by=key(last.actor) if last else "", by_name=shown(last.actor, names) if last else "", at=last.at if last else "",
         code=int(code) if code is not None and code.lstrip("-").isdigit() else None,
         outcome="failed" if outcome == "failed" else "timeout" if outcome == "timeout" else "unmerged" if outcome == "unmerged" else "", tail=last.data.get("tail", "") if last else "",
+    )  # fmt: skip
+
+
+def publish_view(
+    artifact: int,
+    url: str,
+    pull_state: str,
+    title: str,
+    entries: Sequence[Entry],
+    run: Sequence[str],
+    prefix: str,
+    others: Collection[str],
+    named: Callable[[int], int],
+    repository: str,
+    card: int,
+) -> PublishView | None:
+    """What the Director may publish of his review on the pull request `url` (deposit `artifact`, which GitHub says `pull_state`, `title`) from the
+    journal (card 545): None when no pull request was read or it is no longer open. `run` is the command its type's `publish` recipe cites (empty: `RECIPE`);
+    `count` is `d.unpublished`, the rule the verb publishes by, and `lines`, `body` and `at` the last line `publish` that ended `published`."""
+    if not artifact or pull_state in ("merged", "closed"):
+        return None
+    number = (pulled(url) or ("", 0))[1]
+    last = next(
+        (
+            e
+            for e in reversed(entries)
+            if e.kind == "publish" and e.data.get("artifact") == str(artifact) and e.data.get("outcome") == "published"
+        ),
+        None,
+    )
+    return PublishView(
+        artifact=artifact, number=number, title=title, command=d.merge_argv(run, url, number, repository, card, "{review}"),
+        count=len(d.unpublished(entries, prefix, others, artifact, named)),
+        blocked="PUBLISHING" if d.publish_open(entries, artifact) else "" if run else "RECIPE",
+        lines=int(last.data.get("lines", "0")) if last else 0, body=int(last.data.get("body", "0")) if last else 0, at=last.at if last else "",
     )  # fmt: skip
 
 

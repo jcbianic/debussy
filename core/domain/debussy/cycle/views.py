@@ -137,6 +137,8 @@ class ArtifactTypeView(View):
     cwd: str = ""  # server or its recipe: the folder of the repository it runs in; empty: the root
     repository: str = ""  # server or its recipe: the id of the board's repository it runs in; empty: the default one
     recipe: str = ""  # the id of the recipe it takes its command from (ADR 0099); empty: none
+    publish: str = ""  # link: the id of the recipe that publishes a review on its pull request (card 545); empty: none
+    publish_run: list[str] = []  # link, from that recipe: the command, split
     ready: int = 0  # server: the seconds its launch has to answer; 0: the default
     contract: str = ""  # file: the title of the section where its markdown writes the contract's criteria; empty: it carries none
     plan: bool = False  # file: its markdown holds the `toml contract` block whose tickets carry the contract's criteria (card 311)
@@ -165,6 +167,8 @@ class ArtifactTypeView(View):
             cwd=a.cwd,
             repository=a.repository,
             recipe=a.recipe,
+            publish=a.publish,
+            publish_run=list(a.publish_run),
             ready=a.ready,
             contract=a.contract,
             plan=a.plan,

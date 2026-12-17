@@ -2091,6 +2091,39 @@ def test_a_recipe_cited_by_a_link_is_refused_with_its_place(text, place):
     assert place in refused(minimal(text))
 
 
+# ---- the recipe of publication (card 545): the command that publishes a review on a pull request
+
+PUBLISH = '[[recipes]]\nid = "revue"\nlabel = "Revue"\nrun = "gh api --input {review} repos/{repository}/pulls/{number}/reviews"\n'
+PUBLISHING = LINKING.replace('recipe = "fusion"\n', 'recipe = "fusion"\npublish = "revue"\n')
+
+
+def test_a_link_cites_a_publish_recipe_with_the_review_variable():
+    d = grammar.parse(minimal(MERGE + PUBLISH + PUBLISHING))
+    a = d.cards.types[0].artifacts[0]
+    assert (a.recipe, a.publish, a.publish_run[0], "{review}" in a.publish_run) == ("fusion", "revue", "gh", True)
+    assert "{review}" not in " ".join(a.run)
+
+
+@pytest.mark.parametrize(
+    ("text", "place"),
+    [
+        (MERGE.replace("{url}", "{review}") + PUBLISH + PUBLISHING, "recipes[0].run"),  # {review} in a merge recipe
+        (MERGE + PUBLISH.replace("{number}", "{branch}") + PUBLISHING, "recipes[1].run"),  # unknown variable
+        (MERGE + PUBLISH.replace("{number}", "{out}") + PUBLISHING, "recipes[1].run"),
+        (MERGE + PUBLISH + PUBLISHING.replace('publish = "revue"', 'publish = "fusion"'), "recipes[0].run"),  # one use
+        (MERGE + PUBLISH + '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "f"\npublish = "revue"\n', "publish"),  # not a link
+        (MERGE + PUBLISH + "cwd = 'core'\n" + PUBLISHING, "recipes[1].cwd"),
+    ],
+)
+def test_a_publish_recipe_is_refused_with_its_place(text, place):
+    assert place in refused(minimal(text))
+
+
+def test_the_card_type_text_tells_the_handler_the_director_publishes():
+    d = grammar.parse(minimal(MERGE + PUBLISH + PUBLISHING))
+    assert "Publiée par le Directeur depuis la carte, PR par PR." in prompts.card_type(d.cards.types[0], d.recipes)
+
+
 def test_the_card_type_text_tells_the_handler_the_director_merges():
     d = grammar.parse(minimal(MERGE + LINKING))
     text = prompts.card_type(d.cards.types[0], d.recipes)

@@ -37,7 +37,7 @@ LIMIT = 100
 MERGED_LIMIT = 100000  # `gh pr list` pages itself up to this many: a repository's merged pull requests, all of them
 TIMEOUT = 30.0
 TTL = 60.0  # seconds what `gh` said is kept in memory
-PULL_FIELDS = "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository"
+PULL_FIELDS = "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid"
 FIELDS = "number,title,body,url,state,assignees,milestone,labels,updatedAt,projectItems"
 
 
@@ -217,6 +217,7 @@ def _pull_of(found: Any) -> Pull | None:
         author=str((found.get("author") or {}).get("login") or "") if isinstance(found.get("author"), dict) else "",
         draft=found.get("isDraft") is True,
         cross=found.get("isCrossRepository") is True,
+        sha=str(found.get("headRefOid") or ""),
     )
 
 

@@ -816,6 +816,11 @@ The Director runs the board's merge recipe on one pull request of the card, and 
 says whether it is merged (ADR 0099, amendment of card 471). Not *merged* (an intake), *publish* nor *delivered*. French: *fusionner une PR*.
 _Avoid_: Land, ship, publish
 
+**Publish (a review)** (from a card):
+The Director sends the comments he wrote on lines of a pull request's diff, and no publication has carried yet, as one review on that pull
+request (ADR 0099 and ADR 0053, amendments of card 545). French: *publier une revue*.
+_Avoid_: Post, push, export
+
 **Board template**:
 A board's file that names nothing of one instance, offered by a source: pulled, it becomes a board of the instance, the Director naming
 the repositories it leaves empty (ADR 0093). French: *template de board*.

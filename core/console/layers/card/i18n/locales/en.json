@@ -579,7 +579,7 @@
       "rank": "{at}/{of}",
       "rankHint": "The file's rank in the order shown: j next, k previous",
       "commentLine": "Comment on line {line}",
-      "comment": "Comment on this line",
+      "comment": "Comment · drag: several lines",
       "placeholder": "Comment on this line…",
       "old": "Sent on an earlier version · {lines}: {anchor}",
       "lost": "Pending · {lines}, missing from the diff read | Pending · {lines}, missing from the diff read",
@@ -593,6 +593,24 @@
       "commentFileCount": "{n} note on the file | {n} notes on the file",
       "fileNotes": "Comments on the whole file",
       "placeholderFile": "Comment on this file…"
+    },
+    "publish": {
+      "label": "Publish on the PR",
+      "running": "Publishing…",
+      "ask": "Publish {n} comment on #{number} | Publish {n} comments on #{number}",
+      "nothing": "Nothing to publish: send your review first.",
+      "noRecipe": "No `publish` recipe in the board.",
+      "unsettled": "A publication on #{number} began and never ended: check the PR, then `debussy card publish --settle`.",
+      "done": "Nothing new since the publication on #{number}.",
+      "sheet": "Publish on #{number}",
+      "comments": "{n} comment | {n} comments",
+      "command": "Board command",
+      "confirm": "Publish on #{number}",
+      "cancel": "Cancel",
+      "keys": "Enter · Esc",
+      "failed": "Publication failed (code {code})",
+      "timeout": "Publication timed out",
+      "published": "Published on #{number}: {lines} on their lines, {body} in the body"
     },
     "queue": {
       "label": "Pending comments",

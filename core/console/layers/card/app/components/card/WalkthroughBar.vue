@@ -22,5 +22,6 @@ const done = computed(() => props.steps.filter((s) => s.validated).length);
     <UButton color="success" size="sm" icon="i-lucide-message-square-check" :loading="sending" :disabled="!queued || sending" :aria-label="`${t('card.review.finish')} ${queued ?? 0}`" class="card-walk__basket" data-test="walk-bar-basket" @click="emit('send')">
       <span class="card-walk__basket-label">{{ t("card.review.finish") }}</span> <span class="num" data-test="walk-bar-basket-count">{{ queued ?? 0 }}</span>
     </UButton>
+    <slot name="publish" />
   </div>
 </template>

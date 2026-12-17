@@ -2,7 +2,7 @@
 // other composables call it; the pages go through them.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { CardInstrumentsRead, CardRelationsRead } from "../utils/cardRelations";
-import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardDecideBody, CardComment, CardDecided, CardDetail, CardDiff, CardMergeRun, CardListing, CardReviewComment, CardView, CardWrite, SessionHome } from "../utils/cards";
+import type { CardLiveServer, CardCost, CardRecap, CardServerState, CardAnswer, CardAnswers, CardsAwaiting, CardDecideBody, CardComment, CardDecided, CardDetail, CardDiff, CardMergeRun, CardPublishRun, CardListing, CardReviewComment, CardView, CardWrite, SessionHome } from "../utils/cards";
 import type { CardTimelineView } from "../utils/cardTimeline";
 
 /** A body whose `files` (what the Director chose) go as the gateway takes them, in base64 (ADR 0080); none, none sent. */
@@ -27,6 +27,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   /** What its sessions changed: dearer than the detail (their streams are read), asked apart; `pull`, the artifact of the pull request chosen (0: the default read). */
   /** Merge the pull request of the deposit `artifact`, by the Director (card 471): the answer comes when the command ended, up to two and a half minutes. */
   merge: (id: string, artifact: number) => gateway<CardMergeRun>(`${at(id)}/pulls/${artifact}/merge`, { method: "POST" }),
+  /** Publish the Director's review on the pull request of the deposit `artifact`, in one review `COMMENT` (card 545): the answer comes when the recipe's command ended. */
+  publish: (id: string, artifact: number) => gateway<CardPublishRun>(`${at(id)}/pulls/${artifact}/publish`, { method: "POST" }),
   /** The Director validates (`on`) or reopens the step `step` (from 1) of the walkthrough deposit `artifact`: a line `walk` of the card's journal (ADR 0120 D7). */
   walk: (id: string, body: Schemas["Walk"]) => gateway<Schemas["Written"]>(`${at(id)}/walk`, { method: "POST", body }),
   diff: (id: string, pull = 0) => gateway<CardDiff>(`${at(id)}/diff`, { query: { pull: pull > 0 ? pull : undefined } }),

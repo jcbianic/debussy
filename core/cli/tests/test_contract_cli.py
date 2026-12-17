@@ -37,6 +37,7 @@ CARD = [
     ("card follow --id {card} --on {card}", 2, "SELF_FOLLOW"),  # a card follows another: the one card of the world is not another
     ("card relieve --id {card} --reason r", 3, "WORKING"),
     ("card merge --id {card} --pull 99", 3, "PR"),  # a pull request no deposit of the card names
+    ("card publish --id {card} --pull 99", 3, "PR"),
     ("card resume --id {card}", 0, "resumed 1"),
     ("card recap --id {card}", 2, "RECAP"),
     ("card recap --id {card} --show", 1, "RECAP"),

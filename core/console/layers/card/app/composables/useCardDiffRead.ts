@@ -4,12 +4,15 @@
 // key the page reads, so it costs no request more.
 import type { CardDiff } from "../utils/cards";
 
+/** The key a card's diff is read under: `card-diff-<n>`, `-<artifact>` on a pull request chosen. Whoever reads the same diff names it so. */
+export const cardDiffKey = (card: string, pull = 0) => `card-diff-${card}${pull > 0 ? `-${pull}` : ""}`;
+
 export function useCardDiffRead(card: () => string, pull: () => number = () => 0) {
   const api = useCardsApi();
   const { data: detail, ready, refresh: reread } = usePolledRead(() => `card-${card()}`, () => api.detail(card()), { watch: [card] });
   /** What the card is now, as far as the Diff is concerned: a run that ended, a cost that came in, a journal that grew move it (a validation of a walkthrough's step, a line `walk`, does not: it changes nothing of the branch). Empty until the card is read. */
   const moved = computed(() => (detail.value ? JSON.stringify([detail.value.activity.word, detail.value.activity.active, detail.value.activity.cost_usd, detail.value.journal.filter((l) => l.kind !== "walk").length]) : ""));
-  const { data, error, status, refresh } = useRead(() => `card-diff-${card()}${pull() > 0 ? `-${pull()}` : ""}`, async () => { await ready; const at = moved.value; return { diff: await api.diff(card(), pull()), at }; }, { server: false });
+  const { data, error, status, refresh } = useRead(() => cardDiffKey(card(), pull()), async () => { await ready; const at = moved.value; return { diff: await api.diff(card(), pull()), at }; }, { server: false });
   const diff = computed<CardDiff | null>(() => data.value?.diff ?? null);
   /** The card moved since the diff was read: both are known, and they differ. */
   const stale = computed(() => !!data.value?.at && !!moved.value && data.value.at !== moved.value);

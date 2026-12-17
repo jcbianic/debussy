@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { h } from "vue";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
 import WalkthroughBar from "./WalkthroughBar.vue";
@@ -54,4 +55,10 @@ test("527:C5 the basket counts the comments of the review and sends them all; it
   assert.equal(some.emitted.send?.length, 1);
   const busy = await mount(WalkthroughBar, { ...props(0), queued: 3, sending: true });
   assert.equal((busy.find("[data-test=walk-bar-basket]") as HTMLButtonElement).disabled, true);
+});
+
+test("545:C11 the slot `publish` is drawn in the bar, after the basket of the review", async () => {
+  const { find } = await mount(WalkthroughBar, props(0), { publish: () => h("i", { "data-test": "slotted" }) });
+  const basket = find("[data-test=walk-bar-basket]")!;
+  assert.equal(basket.nextElementSibling?.getAttribute("data-test"), "slotted");
 });

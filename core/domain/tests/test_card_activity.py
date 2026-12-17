@@ -1070,11 +1070,13 @@ def test_a_batch_with_ranges_is_one_message_sorted_by_the_first_line_and_says_re
     ]
 
 
+@pytest.mark.proves("545:C9")
 def test_a_batch_has_a_ceiling_a_text_limit_and_is_not_empty(reviewed):
     w, c = reviewed
     assert kinded(lambda: w.cards.write(c, Review(comments=[rc()] * 101), DIRECTOR)) == (Kind.INVALID, "REVIEW")
     assert kinded(lambda: w.cards.write(c, Review(comments=[]), DIRECTOR)) == (Kind.INVALID, "REVIEW")
-    assert kinded(lambda: w.cards.write(c, rc(text="x" * 301), DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert kinded(lambda: w.cards.write(c, rc(text="x" * 1001), DIRECTOR)) == (Kind.INVALID, "TEXT")
+    assert w.cards.write(c, rc(text="x" * 1000), DIRECTOR).count == 1
     assert kinded(lambda: w.cards.write(c, rc(text="  "), DIRECTOR)) == (Kind.INVALID, "TEXT")
     assert w.cards.write(c, Review(comments=[rc()] * 100), DIRECTOR).count == 100
     with pytest.raises(ValidationError):

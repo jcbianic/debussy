@@ -306,6 +306,24 @@ class MergeRun(View):
     forge: str = ""  # what the forge said of the pull request after the command (open, merged, closed; empty: it said nothing)
 
 
+class PublishRun(View):
+    """A review's publication on a pull request as it ended (card 545): its `artifact` (the deposit that names the pull request), `number` and
+    `url`, the `outcome` (`published`, `failed`, `timeout`; `unpublished` for a publication the Director settled as not seen), the command's `code`
+    (None: it was ended at its delay), how many comments went `lines` (on their lines) and `body` (in the review's text), the end of its output (`tail`)
+    and the `seconds` it took."""
+
+    card: int
+    artifact: int
+    number: int
+    url: str
+    outcome: Literal["published", "failed", "timeout", "unpublished"]
+    code: int | None = None
+    lines: int = 0
+    body: int = 0
+    tail: str = ""
+    seconds: float = 0.0
+
+
 class LiveServer(View):
     """A server that lives in the instance, with the card it serves: `card` (its number) and its `title`, `type` (the artifact type's id)
     and `label`, its `state` (`starting` or `up`), `started_at` and `until` (the end of its life)."""
@@ -1360,6 +1378,24 @@ class MergeView(View):
     tail: str = ""
 
 
+class PublishView(View):
+    """What the Director may publish of his review on the pull request a repository was read on (card 545): `artifact` is its deposit (what the route and
+    `--pull` name), `number` and `title` what a person confirms, `command` the recipe its type cites with its variables put in, `{review}` left as it is
+    (what will run), `count` the comments he sent and no publication carried yet. `blocked` is `PUBLISHING` while a publication has begun and not ended
+    (the CLI's `--settle` ends it) and `RECIPE` when the type cites none. `lines`, `body` and `at` tell the last publication that was published: how
+    many comments went on their lines and in the review's text, and when."""
+
+    artifact: int
+    number: int
+    title: str = ""
+    command: list[str] = []
+    count: int = 0
+    blocked: Literal["", "PUBLISHING", "RECIPE"] = ""
+    lines: int = 0
+    body: int = 0
+    at: str = ""
+
+
 class DiffSource(View):
     """What the diff of one repository was read on (ADR 0103), one per clone read, in the order of the clones. `head` and `base` are the
     refs compared when found, else the names asked. `source` is the strongest that gave the head or the base (`declared`, `pull`, `parent` for a base lent by the parent card's declaration, `default`).
@@ -1390,6 +1426,7 @@ class DiffSource(View):
     chosen: bool = False  # read on the pull request the Director chose, not on the default: the card's warning does not count it
     artifact: int = 0  # the deposit of the pull request read, 0 when none: what `merge` and the selector name (card 471)
     merge: MergeView | None = None  # what the Director may merge here; None: no recipe is cited, or the pull request is no longer open
+    publish: PublishView | None = None  # what the Director may publish here (card 545); None: the pull request is not open
 
 
 class OutdatedAnchor(View):

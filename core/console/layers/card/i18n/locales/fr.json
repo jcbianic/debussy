@@ -579,7 +579,7 @@
       "rank": "{at}/{of}",
       "rankHint": "Rang du fichier dans l'ordre affiché : j suivant, k précédent",
       "commentLine": "Commenter la ligne {line}",
-      "comment": "Commenter cette ligne",
+      "comment": "Commenter · glisser : plusieurs lignes",
       "placeholder": "Commentaire sur cette ligne…",
       "old": "Envoyé sur une ancienne version · {lines} : {anchor}",
       "lost": "En attente · {lines}, absente du diff lu | En file · {lines}, absentes du diff lu",
@@ -593,6 +593,24 @@
       "commentFileCount": "{n} note sur le fichier | {n} notes sur le fichier",
       "fileNotes": "Commentaires sur le fichier entier",
       "placeholderFile": "Commentaire sur ce fichier…"
+    },
+    "publish": {
+      "label": "Publier sur la PR",
+      "running": "Publication…",
+      "ask": "Publier {n} commentaire sur #{number} | Publier {n} commentaires sur #{number}",
+      "nothing": "Rien à publier : envoyez d'abord votre revue.",
+      "noRecipe": "Pas de recette `publish` dans le board.",
+      "unsettled": "Une publication sur #{number} a commencé sans finir : vérifiez la PR, puis `debussy card publish --settle`.",
+      "done": "Rien de neuf depuis la publication sur #{number}.",
+      "sheet": "Publier sur #{number}",
+      "comments": "{n} commentaire | {n} commentaires",
+      "command": "Commande du board",
+      "confirm": "Publier sur #{number}",
+      "cancel": "Annuler",
+      "keys": "Entrée · Échap",
+      "failed": "Publication échouée (code {code})",
+      "timeout": "Publication interrompue : délai dépassé",
+      "published": "Publié sur #{number} : {lines} sur leurs lignes, {body} dans le corps"
     },
     "queue": {
       "label": "Commentaires en attente",

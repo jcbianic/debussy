@@ -103,3 +103,63 @@ test("527:C6 the header of an anchor says its legend, and nothing without one", 
   assert.match(find("[data-test=walk-anchor-legend]")!.textContent!, /Ce qui change ici\./);
   assert.equal((await mount(WalkthroughAnchor, props())).find("[data-test=walk-anchor-legend]"), null);
 });
+
+// The drag of the walkthrough (card 545, T1): the Diff tab's own, within the rows the anchor draws (hunk rows 3 to 6: the lines 4 to 7).
+const pointer = async (el: Element, type: string, init: MouseEventInit = {}) => {
+  const e = new MouseEvent(type, { bubbles: type !== "pointerleave", cancelable: true, button: 0, ...init });
+  el.dispatchEvent(e);
+  await tick();
+  return e;
+};
+const rowEls = (findAll: (s: string) => Element[]) => findAll("[data-test=walk-row]");
+const edges = (findAll: (s: string) => Element[]) => rowEls(findAll).map((r) => r.getAttribute("data-range"));
+const composerAfter = (findAll: (s: string) => Element[]) => rowEls(findAll).findIndex((r) => r.nextElementSibling?.querySelector("[data-test=card-composer]"));
+
+test("545:C1 a drag from the « + » of a line to another marks the range, opens the field under the last line at the release, and emits end_line", async () => {
+  const { find, findAll, emitted, unmount } = await mount(WalkthroughAnchor, props());
+  const down = await pointer(plusOf(findAll, 0), "pointerdown");
+  assert.equal(down.defaultPrevented, true);
+  assert.ok(find("[data-test=walk-anchor-rows]")!.hasAttribute("data-dragging"));
+  await pointer(rowEls(findAll)[1]!.querySelector("code")!, "pointerover");
+  await pointer(rowEls(findAll)[2]!.querySelector(".diff__n")!, "pointerover");
+  assert.deepEqual(edges(findAll), ["first", "inside", "last", null]);
+  assert.equal(composerAfter(findAll), -1, "no field while the pointer is down");
+  await pointer(rowEls(findAll)[2]!, "pointerup");
+  assert.ok(!find("[data-test=walk-anchor-rows]")!.hasAttribute("data-dragging"));
+  assert.equal(composerAfter(findAll), 2);
+  await typeIn(find, "Glissé");
+  assert.deepEqual(emitted.comment, [[{ path: "a.py", line: 4, end_line: 6, side: "new", text: "Glissé" }]]);
+  unmount();
+});
+
+test("545:C1 a drag starts from a line number too, and pressing on the code starts none", async () => {
+  const { find, findAll, unmount } = await mount(WalkthroughAnchor, props());
+  assert.equal((await pointer(rowEls(findAll)[0]!.querySelector("code")!, "pointerdown")).defaultPrevented, false);
+  assert.ok(!find("[data-test=walk-anchor-rows]")!.hasAttribute("data-dragging"));
+  await pointer(rowEls(findAll)[1]!.querySelector("[data-side=new]")!, "pointerdown");
+  await pointer(rowEls(findAll)[3]!, "pointerover");
+  await pointer(rowEls(findAll)[3]!, "pointerup");
+  assert.deepEqual(edges(findAll), [null, "first", "inside", "last"]);
+  unmount();
+});
+
+test("545:C2 a drag over a fold, a jump or a hunk row of another side stops at the last whole range; leaving the anchor puts back what was before", async () => {
+  const { findAll, find, unmount } = await mount(WalkthroughAnchor, props());
+  await pointer(plusOf(findAll, 1), "pointerdown");
+  await pointer(rowEls(findAll)[2]!, "pointerover");
+  await pointer(find("[data-test=walk-gap]")!, "pointerover");   // no data-row: nothing changes
+  await pointer(find("[data-test=walk-fold]")!, "pointerover");
+  assert.deepEqual(edges(findAll), [null, "first", "last", null]);
+  await pointer(find("[data-test=walk-anchor-rows]")!, "pointerleave");
+  assert.deepEqual(edges(findAll), [null, null, "only", null]);
+  assert.ok(!find("[data-test=walk-anchor-rows]")!.hasAttribute("data-dragging"));
+  unmount();
+});
+
+test("545:C2 the shift-click still marks the range", async () => {
+  const { findAll, unmount } = await mount(WalkthroughAnchor, props());
+  await click(plusOf(findAll, 0));
+  await click(plusOf(findAll, 2), true);
+  assert.deepEqual(edges(findAll), ["first", "inside", "last", null]);
+  unmount();
+});

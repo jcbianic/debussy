@@ -509,3 +509,13 @@ test("the queued comments drawn under a file are those of its pull: a comment of
   assert.match(b.findAll("[data-test=card-note-queued]")[0]!.textContent!, /sept/);
   b.unmount();
 });
+
+test("545:C3 a drag over three lines still emits the range once the drag is a shared composable", async () => {
+  const { find, findAll, emitted, unmount } = await mount(ChangeDiff, { file: FILE });
+  await pointer(plus(findAll, 3), "pointerdown");
+  await pointer(rowsOf(findAll)[5]!, "pointerover");
+  await pointer(rowsOf(findAll)[5]!, "pointerup");
+  await type(find, "Trois");
+  assert.deepEqual(emitted.comment, [[{ path: "core/tri.py", line: 5, end_line: 7, side: "new", text: "Trois" }]]);
+  unmount();
+});

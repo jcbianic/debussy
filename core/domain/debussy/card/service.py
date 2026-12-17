@@ -203,7 +203,7 @@ from debussy.cycle import (
     Gap,
     GateView,
 )
-from debussy.git import Issue, Pull, Ref, is_pull, pulled
+from debussy.git import FilePatch, Issue, Pull, Ref, is_pull, pulled
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.clock import instant, now
@@ -445,6 +445,8 @@ class Cards:
             at_work=self._at_work,
             tell=self._pass.tell_handler,
             clock=self._clock,
+            read=self._review_read,
+            named=self._named,
         )
 
     # ------------------------------------------------------------------------------------------------------------------ writes
@@ -1081,6 +1083,16 @@ class Cards:
             raise not_found("PULL", f"carte {c.id} : cette PR n'a pas pu être lue, les commentaires ne sont pas posés sur une autre")
         found = self._worksite.changes(str(c.id), [(w.prefix, w.name, Path(w.clone), w.head, w.base) for w in wants])
         return wants, found
+
+    def _review_read(self, c: CardEntry, artifact: int) -> tuple[tuple[FilePatch, ...], str, str, tuple[str, ...]]:
+        """What a review is published against (card 545): the diff of the repository of the pull request `artifact`, as the worksite reads it
+        now with the lock released, its head's commit, the prefix its files take and the prefixes of the board's other repositories."""
+        with self._lock:
+            journal, held = self._reading.journal(c.id)
+        wants, changes = self._branch(c, journal, held, pull=artifact, alone=True)
+        i = next(i for i, w in enumerate(wants) if w.artifact == artifact)
+        others = tuple(r.id for r in self._boards.repositories(c.board) if not r.default and r.id != wants[i].repository)
+        return tuple(changes.reads[i].files), changes.reads[i].commit, wants[i].prefix, others
 
     @staticmethod
     def _nothing(wants: list[bs.Want], changes: Changes) -> str:
@@ -1754,6 +1766,9 @@ class Cards:
             outdated = j.outdated_anchors(held, files)
         now = instant(self._clock()).timestamp()
         recipes = {w.artifact: self._recipe(c, held[w.artifact].deposit.type) for w in wants if w.artifact in held}
+        publishers = {w.artifact: self._publisher(c, held[w.artifact].deposit.type) for w in wants if w.artifact in held}
+        named = self._named(c, held)
+        repositories = self._boards.repositories(c.board) if c.board else []
         return CardDiff(
             card=c.id,
             branch=branch,
@@ -1787,6 +1802,19 @@ class Cards:
                             w.name,
                             c.id,
                         ),
+                        "publish": bs.publish_view(
+                            w.artifact,
+                            w.pull,
+                            w.pull_state,
+                            w.pull_title,
+                            journal,
+                            publishers.get(w.artifact, []),
+                            w.prefix,
+                            [r.id for r in repositories if not r.default and r.id != w.repository],
+                            named,
+                            w.name,
+                            c.id,
+                        ),
                     }
                 )
                 for w, read, copied, fresh in zip(wants, changes.reads, changes.copied, changes.fresh, strict=True)
@@ -1798,6 +1826,11 @@ class Cards:
         """The recipe the link type `type` cites, `(id, label, command)`; None when it is no link or cites none (card 471)."""
         a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
         return (a.recipe, a.label, a.run) if a and FORMS[a.form].recipe == "merges" and a.run else None
+
+    def _publisher(self, c: CardEntry, type: str) -> builtins.list[str]:
+        """The command of the recipe the link type `type` cites under `publish` (card 545); empty when it is no link or cites none."""
+        a = self._cycle_for(c.board).cards.artifact(Facts(type=c.type), type) if c.board else None
+        return builtins.list(a.publish_run) if a and FORMS[a.form].recipe == "merges" else []
 
     def clone(self, board: str, repository: str = "") -> CloneTree:
         """The shape of the clone of one of the board's repositories (the default one unless `repository` says), read from its refs with the

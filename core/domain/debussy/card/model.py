@@ -67,6 +67,7 @@ type EntryKind = Literal[
     "branch",
     "follow",
     "walk",
+    "publish",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)
@@ -150,7 +151,7 @@ class Choice:
 
 # ---------------------------------------------------------------------------------------------------------------- the rules
 
-TEXT_MAX = 300  # a comment's text
+TEXT_MAX = 1000  # a comment's text, and the anchor of an artifact's line (card 545: a review is published whole on GitHub)
 LINE_MAX = 4000  # a line written to a journal, or the reason one keeps: a few paragraphs at most
 ANCHOR_MAX = 2000  # the text of the line a comment is made on, kept to find it again
 DENIED = ("Bash(debussy card decide *)",)  # what no agent ever runs (ADR 0065, D6): a decision is the Director's, an agent asks for it.
@@ -490,10 +491,10 @@ MERGE_WITHIN = 120.0  # the seconds the command that merges a pull request is gi
 MERGE_STALE = 60.0  # the seconds past `MERGE_WITHIN` after which a beginning with no end is an interrupted merge (the gateway fell)
 
 
-def merge_argv(template: Sequence[str], url: str, number: int, repository: str, card: int) -> list[str]:
+def merge_argv(template: Sequence[str], url: str, number: int, repository: str, card: int, review: str = "") -> list[str]:
     """The command of the recipe a link cites with its four variables put where it says, a word or inside one: `{url}` the address of the pull
-    request, `{number}`, `{repository}` (`owner/name`), `{card}`."""
-    values = {"{url}": url, "{number}": str(number), "{repository}": repository, "{card}": str(card)}
+    request, `{number}`, `{repository}` (`owner/name`), `{card}`; `{review}`, the file of a review, for a recipe that publishes (card 545)."""
+    values = {"{url}": url, "{number}": str(number), "{repository}": repository, "{card}": str(card), "{review}": review}
     out = []
     for word in template:
         for name, value in values.items():
@@ -534,6 +535,51 @@ def merge_ended(number: int, outcome: str, code: int | None, by: str) -> str:
         if outcome == "merged"
         else f"PR #{number} non fusionnée, demandée par {by} : {outcome} ({exit_})"
     )
+
+
+PUBLISH_BEGIN, PUBLISH_END = "begin", "end"
+
+
+def unpublished(entries: Sequence[Entry], prefix: str, others: Collection[str], artifact: int, named: Callable[[int], int]) -> list[Entry]:
+    """The comments on lines of the diff the Director sent and no publication has carried yet, for the pull request `artifact`
+    (card 545): lines `comment` with a `path`, written by a Director, on a file of this repository (`prefix` leads its paths, empty
+    for the default repository's, which owns every path no prefix of `others` leads), written on this pull request (`on_pull`, named
+    through `named`) or on none, and whose id no `publish` line that ended `published` holds. The one rule the verb and the view share."""
+    done = {
+        int(i) for e in entries if e.kind == "publish" and e.data.get("outcome") == "published" for i in e.data["comments"].split(",") if i
+    }
+    found = []
+    for e in entries:
+        path = e.data.get("path", "")
+        if e.kind != "comment" or not path or not is_director(e.actor) or e.id is None or e.id in done:
+            continue
+        mine = path.startswith(f"{prefix}/") if prefix else not any(path.startswith(f"{o}/") for o in others)
+        if not mine:
+            continue
+        if "on_pull" in e.data and named(int(e.data["on_pull"])) != artifact:
+            continue
+        found.append(e)
+    return found
+
+
+def publish_open(entries: Sequence[Entry], artifact: int) -> Entry | None:
+    """The beginning of a publication of the pull request `artifact` that has no end: the last line `publish` of it, when it begins. There is
+    no delay after which it stops counting: an end is missing only if its process died, and the Director says so (`settle`)."""
+    last = next((e for e in reversed(entries) if e.kind == "publish" and e.data.get("artifact") == str(artifact)), None)
+    return last if last is not None and last.data.get("phase") == PUBLISH_BEGIN else None
+
+
+def publish_begun(number: int, count: int) -> str:
+    """The line that says a publication began."""
+    return f"publication de {count} commentaire{'s' if count > 1 else ''} sur la PR #{number} lancée"
+
+
+def publish_ended(number: int, outcome: str, lines: int, body: int, code: int | None, by: str) -> str:
+    """The line that says how a publication ended, by whom it was asked."""
+    if outcome == "published":
+        return f"revue publiée sur la PR #{number} par {by} : {lines} sur leurs lignes, {body} dans le corps"
+    exit_ = "délai dépassé" if outcome == "timeout" else "sans code de sortie" if code is None else f"code {code}"
+    return f"revue non publiée sur la PR #{number}, demandée par {by} : {outcome} ({exit_})"
 
 
 def merged_told(card: int, number: int, by: str, code: int | None) -> str:
