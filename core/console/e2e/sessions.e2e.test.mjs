@@ -7782,7 +7782,7 @@ test("543:C4 ‹ and › lead from thread to thread: the passage at the first th
     await page.waitForFunction((n) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${n} sur 10`), to);
     await settle();
     const s = await state();
-    assert.equal(s.rank, to, `the thread ${to} is current: ${JSON.stringify(s)}`);
+    assert.equal(s.rank, to, `the thread ${to} is current (${button}): ${JSON.stringify(s)}`);
     assert.equal(s.docked, null, `the thread ${to} is whole`);
     assert.ok(s.pulse !== null, `the passage ${to} rings`);
     assert.ok(Math.abs(s.pulse - s.trait) <= 6 || s.atEnd, `the passage ${to} is at the first third: ${JSON.stringify(s)}`);
@@ -7800,15 +7800,12 @@ test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 �
   await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
   await page.evaluate(() => __scroll.fraction(0));
   await settle();
-  await page.locator("[data-test=margin-bar-next]").click();   // the first thread, as the prototype opens on it
-  await page.waitForFunction(() => document.querySelector("[data-test=margin-bar-pos]").textContent.includes("Fil 1 sur 10"));
-  await settle();
+  await page.waitForFunction(() => document.querySelector("[data-test=margin-bar-pos]").textContent.includes("Fil 1 sur 10"));   // the first thread is in the first third at the load, as the prototype opens
   const at = async (n, key) => {
     await page.keyboard.press(key);
     await page.waitForFunction((k) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${k} sur 10`), n);
     await settle();
     const s = await page.evaluate(() => {
-      const vt = __scroll.band().top;
       const current = document.querySelector("[data-view=formatted] .source__inset[data-current]");
       return { trait: __scroll.trait(), pulse: document.querySelector("[data-view=formatted] [data-pulse]")?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null };
     });
