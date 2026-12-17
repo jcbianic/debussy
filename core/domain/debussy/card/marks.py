@@ -11,6 +11,7 @@ handed the card's artifact groups (`groups`) and the runs of its current handler
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Literal
 
 from debussy.card.relations import Run
 from debussy.card.views import ArtifactGroup, CardMark, CardMarkFile
@@ -19,7 +20,7 @@ from debussy.kernel.clock import instant
 LIVE = ("starting", "running")
 
 
-def _place(at: str, runs: Sequence[Run], now: str) -> tuple[str, int]:
+def _place(at: str, runs: Sequence[Run], now: str) -> tuple[Literal["lead", "during", "reply"], int]:
     when = instant(at)
     last = 0
     for i, r in enumerate(runs):
@@ -43,7 +44,7 @@ def _place(at: str, runs: Sequence[Run], now: str) -> tuple[str, int]:
 
 def marks(groups: Sequence[ArtifactGroup], runs: Sequence[Run], now: str) -> list[CardMark]:
     ordered = sorted(runs, key=lambda r: r.started_at)
-    found: dict[tuple, CardMark] = {}
+    found: dict[tuple[str, int, str, str, int], CardMark] = {}
     for g in groups:
         for t in g.types:
             latest = max((v.n for v in t.versions), default=0)
