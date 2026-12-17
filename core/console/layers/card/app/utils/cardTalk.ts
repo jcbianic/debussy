@@ -50,15 +50,15 @@ export function cardTalkTarget(asks: readonly CardTalkAsk[], chosen: number | nu
 }
 
 /** A mark of the card in its handler's thread (the domain's `card.marks`: a deposit, put where the thread was when it was made). */
-export type CardMark = CardDetail["marks"][number];
+export type CardTalkMark = CardDetail["marks"][number];
 
 /** The marks that stand at an anchor of the thread: `lead` (its head), a run's `during` (before its reply) or its `reply` (under it). */
-export const cardMarksAt = (marks: readonly CardMark[], where: "lead" | "during" | "reply", run = 0): CardMark[] =>
+export const cardMarksAt = (marks: readonly CardTalkMark[], where: "lead" | "during" | "reply", run = 0): CardTalkMark[] =>
   marks.filter((m) => m.where === where && (where === "lead" || m.run === run));
 
 /** Where a mark leads: its version on its first file left (`open`), each file on its own (`to`, none when pruned: there is nothing to open), the latest
  *  version when a later one exists (`latest`). A form with no page opens the tab of its type, on the card, for each. */
-export function cardMarkLinks(card: Pick<CardView, "id">, m: CardMark): { open: string | null; files: { id: number; name: string; pruned: boolean; to: string | null }[]; latest: string | null } {
+export function cardMarkLinks(card: Pick<CardView, "id">, m: CardTalkMark): { open: string | null; files: { id: number; name: string; pruned: boolean; to: string | null }[]; latest: string | null } {
   const page = cardArtifactHasPage({ form: m.form });
   const to = (id: number) => (page ? `${cardArtifactPath(card, m.type, m.version)}?f=${id}` : cardTabPath(card, m.type));
   const files = m.files.map((f) => ({ ...f, to: f.pruned ? null : to(f.id) }));
@@ -67,7 +67,7 @@ export function cardMarkLinks(card: Pick<CardView, "id">, m: CardMark): { open: 
 }
 
 /** The note of a mark: « remplacée par vN » when a later version exists (before all), « élagué » when every file is, else « première version » (v1) or « remplace v{n-1} ». */
-export function cardMarkNote(m: CardMark): { kind: "first" | "replaces" | "replaced" | "pruned"; n: number } {
+export function cardMarkNote(m: CardTalkMark): { kind: "first" | "replaces" | "replaced" | "pruned"; n: number } {
   if (m.state === "replaced") return { kind: "replaced", n: m.latest };
   if (m.files.length && m.files.every((f) => f.pruned)) return { kind: "pruned", n: 0 };
   return m.version > 1 ? { kind: "replaces", n: m.version - 1 } : { kind: "first", n: 1 };

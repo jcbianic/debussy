@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ADVICE, GROUPS, QUESTIONS, QUESTIONS_DONE, WAITING, journalLine } from "../../test/fixtures.ts";
 import type { CardDetail } from "./cards.ts";
 import { cardMarkLinks, cardMarkNote, cardMarksAt, cardTalkAsks, cardTalkTarget } from "./cardTalk.ts";
-import type { CardMark } from "./cardTalk.ts";
+import type { CardTalkMark } from "./cardTalk.ts";
 
 const line = journalLine;
 const asked = (id: number, at: string) => line(id, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at });
@@ -82,7 +82,7 @@ test("a questionnaire answered follows the exit rule of an ask answered", () => 
   assert.equal(cardTalkAsks(detail({ groups }), "2026-11-09T10:40:00Z").length, 0, "a run carries it");
 });
 
-const mark = (more: Partial<CardMark> = {}): CardMark => ({ kind: "deposit", where: "during", run: 2, message: 0, type: "framing", label: "Cadrage", form: "file", version: 2, latest: 2, state: "current", at: "2026-11-09T10:05:00Z", actor: "s", actor_name: "Vivaldi", files: [{ id: 41, name: "cadrage.md", pruned: false }], ...more });
+const mark = (more: Partial<CardTalkMark> = {}): CardTalkMark => ({ kind: "deposit", where: "during", run: 2, message: 0, type: "framing", label: "Cadrage", form: "file", version: 2, latest: 2, state: "current", at: "2026-11-09T10:05:00Z", actor: "s", actor_name: "Vivaldi", files: [{ id: 41, name: "cadrage.md", pruned: false }], ...more });
 
 test("the marks of an anchor are those that stand there: the head of the thread, a run's `during`, a run's reply", () => {
   const all = [mark({ where: "lead", run: 0 }), mark({ run: 2 }), mark({ where: "reply", run: 2 }), mark({ run: 3 })];

@@ -405,6 +405,13 @@
       "total": "total",
       "absent": "absent"
     },
+    "marks": {
+      "deposited": "deposited",
+      "first": "first version",
+      "replaces": "replaces v{n}",
+      "replaced": "replaced by v{n}",
+      "pruned": "pruned"
+    },
     "asks": {
       "label": "What waits for an answer",
       "waits": "Waiting for your answer · for {time}",
