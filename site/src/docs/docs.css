@@ -145,3 +145,65 @@
 /* Docs header: in the flow above the doc bar (the home page's floats over its sky); 360 px: the language switch no longer covers the first tab. */
 .top { position: relative; }
 
+
+/* ============ Try the demo ============ */
+/* The warning the page opens on: the agents are real. A full frame in the moon, as the page's actions; amber stays for what waits. */
+.alert { display: grid; grid-template-columns: 18px 1fr; gap: 14px; margin-top: 28px; max-width: 64ch; padding: 16px 20px; border: var(--px) solid var(--ink); background: var(--surface); }
+.alert > .px { margin-top: 3px; color: var(--ink); }
+.alert__h { color: var(--ink); font-weight: 700; }
+.alert__l { margin: 6px 0 0; padding: 0; list-style: none; color: var(--ink2); font-size: 15px; }
+.alert__l li { padding: 3px 0; }
+.alert__l li::before { content: "\2014\00a0"; color: var(--ink3); }
+
+/* What is needed: one list, each line checked. */
+.need__l { margin: 0 0 20px; padding: 0; list-style: none; border-top: 1px solid var(--line2); max-width: 64ch; }
+.need__l li { display: grid; grid-template-columns: 18px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.need__l .px { margin-top: 3px; color: var(--ink); }
+
+.ph { color: var(--ink3); }
+.ph::before { content: "<"; } .ph::after { content: ">"; }
+
+/* The two modes, side by side: what play promises, what own costs. Own carries the warning icon, play the check. */
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 28px; max-width: 920px; }
+.mode { padding: 18px 20px; border: 1px solid var(--line2); background: var(--surface); }
+.mode--own { border: var(--px) solid var(--ink); }
+.mode__cmd code { padding: 2px 8px; font-size: 14px; }
+.mode__h { margin-top: 12px; color: var(--ink); font-weight: 700; }
+.mode__l { margin: 8px 0 0; padding: 0; list-style: none; }
+.mode__l li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; padding: 4px 0; color: var(--ink2); font-size: 14.5px; }
+.mode__l .px { width: 14px; height: 14px; margin-top: 5px; color: var(--ink3); }
+.mode--own .mode__l .px { color: var(--ink); }
+@media (width <= 640px) { .modes { grid-template-columns: 1fr; } }
+
+/* Ordered gestures, lighter than a step: a small number each. */
+.seq { display: grid; gap: 8px; margin: 20px 0 16px; padding: 0; list-style: none; max-width: 64ch; }
+.seq li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; }
+.seq__n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-top: 2px; border: 1px solid var(--line2); color: var(--ink3); font-size: 12px; }
+
+.cmd--small { margin-top: 12px; }
+.cmd--small pre { padding: 12px 16px; font-size: 14px; }
+.cmd--small .cmd__copy { min-height: 44px; }
+.step .file { margin-bottom: 16px; max-width: 100%; }
+.tree { white-space: pre; }
+.q__opts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (width <= 480px) { .q__opts--2 { grid-template-columns: 1fr; } }
+
+/* The four things to try: one row each, icon, where it lives, what to do. */
+.tries { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line2); max-width: 68ch; }
+.try { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 18px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.try__i { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line2); background: var(--surface); }
+.try__i .px { color: var(--ink); }
+.try h3 { font-size: 16px; line-height: 1.4; }
+.try__where { margin-top: 2px; color: var(--ink3); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.try__where + p { margin-top: 8px; color: var(--ink2); font-size: 15px; }
+.try .q { margin-top: 14px; }
+@media (width <= 480px) { .try { grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; } .try__i { width: 32px; height: 32px; } }
+
+/* The way to one's own instance. */
+.own { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; margin-top: 56px; padding: 24px; border: 1px solid var(--line2); background: var(--surface); }
+.own h2 { font-size: 18px; line-height: 1.3; }
+.own p { margin-top: 6px; max-width: 52ch; color: var(--ink2); font-size: 15px; }
+.own .btn .px { color: currentColor; }
+@media (width <= 640px) { .own .btn { width: 100%; } }
+
+.refs > .refs__note { color: var(--ink3); font-size: 14px; letter-spacing: 0; text-transform: none; }

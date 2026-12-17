@@ -683,6 +683,7 @@ def test_check_film_refuses_a_file_over_its_weight(tmp_path, monkeypatch):
 
 # The doc pages after the first two: each page's keys are traced in its own section of traceabilite.md.
 TRACED = {
+    "docs/try-the-demo/index.html": "Docs · Essayer la démo",
     "docs/review/index.html": "Docs · Relire et décider",
     "docs/board-file/index.html": "Docs · Le fichier du board",
     "docs/artifacts/index.html": "Docs · Artefacts",
@@ -703,7 +704,8 @@ def test_every_key_of_a_later_page_is_cited_in_its_section_of_the_traceability(t
 
 
 def test_every_doc_page_is_traced():
-    assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS[2:]}
+    first_two = {"concepts", "get-started"}  # traced by their own tests, above
+    assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS if d.slug not in first_two}
 
 
 # The buttons, verdicts and pages of the console that the doc pages tell the Director to use, in both languages: each must be a label of the console.
@@ -907,3 +909,87 @@ def test_the_artifacts_example_says_which_artifact_types_each_card_type_of_debus
     for card_type, kept in (("quick", ["framing", "questions", "demo", "pr"]), ("large", ["framing", "plan", "architecture", "questions"])):
         item = next(li for li in re.findall(r"<li>.*?</li>", example, re.S) if f"<code>{card_type}</code>:" in li)
         assert re.findall(r"<code>(\w+)</code>", item)[1:] == kept
+
+
+# ============ Card 519: Try the demo ============
+
+TRY = "docs/try-the-demo/index.html"
+AGENT = "Claude" + " Code"
+
+
+def demo_page(html: str, path: str = TRY) -> Any:
+    return build.Page(path, html, build.POLICY.get(path, build.Policy(translated=True)))
+
+
+def with_french(main: str, fr: dict[str, str]) -> str:
+    """A page as the build writes it: <main>, then its script with the French of the keys it uses, one line each."""
+    return f"<main>{main}</main><script>{build.page_script(build.Page('p', main, build.Policy()), fr, '')}</script>"
+
+
+def test_try_the_demo_comes_second_in_the_docs_between_concepts_and_get_started():
+    assert [d.slug for d in build.DOCS][:3] == ["concepts", "try-the-demo", "get-started"]
+
+
+def test_only_try_the_demo_may_name_the_agent_in_its_main_and_the_demos_repositories():
+    assert [p for p, pol in build.POLICY.items() if pol.agent_in_main] == [TRY]
+    assert [p for p, pol in build.POLICY.items() if pol.demo] == [TRY]
+
+
+def test_try_the_demo_may_name_the_agent_in_its_main_and_in_the_french_of_its_keys():
+    build.check(demo_page(with_french(f'<p data-t="a">Run {AGENT}.</p>', {"a": f"Lancez {AGENT}."})))
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        f'<main><p data-t="a">Run it.</p></main><p data-t="b">{AGENT}</p>',  # outside <main>
+        f'<main><p data-t="a">Ask {"Claude"}.</p></main>',  # the first word alone is still banned
+        f'<main><p data-t="a">Run it.</p></main><p data-t="b">B</p><script>\nconst FR = {{\n "a": "x",\n "b": "{AGENT}"\n}};</script>',
+        # the French of a key that <main> does not use
+    ],
+)
+def test_try_the_demo_names_the_agent_nowhere_else(html):
+    with pytest.raises(AssertionError):
+        build.check(demo_page(html))
+
+
+def test_another_doc_page_may_not_name_the_agent_in_its_main():
+    with pytest.raises(AssertionError):
+        build.check(demo_page(f'<main><p data-t="a">Run {AGENT}.</p></main>', CONCEPTS))
+
+
+def test_try_the_demo_may_link_to_and_clone_the_demo_and_its_product():
+    main = (
+        f'<pre translate="no"><code>git clone {build.DEMO} &amp;&amp; cd lumignon</code></pre>'
+        f'<pre translate="no"><code>git clone {build.GAME}</code></pre><a href="{build.GAME}" translate="no">x</a>'
+    )
+    build.check(demo_page(f"<main>{main}</main>"))
+
+
+@pytest.mark.parametrize(
+    "url", [build.DEMO + "/commit/abc", build.GAME + ".evil.example", build.DEMO + "#x", "https://github.com/jcbianic/other"]
+)
+def test_try_the_demo_refuses_any_other_address(url):
+    with pytest.raises(AssertionError):
+        build.check(demo_page(f'<main><a href="{url}" translate="no">x</a></main>'))
+
+
+@pytest.mark.parametrize("url", [build.DEMO, build.GAME])
+def test_another_page_may_not_name_the_demos_repositories(url):
+    with pytest.raises(AssertionError):
+        build.check(demo_page(f'<main><a href="{url}" translate="no">x</a></main>', CONCEPTS))
+
+
+def test_try_the_demo_and_get_started_lead_to_each_other(tmp_path):
+    pages = built(tmp_path)
+    assert 'href="../get-started/index.html"' in pages[TRY]
+    assert 'href="../try-the-demo/index.html"' in pages[GET_STARTED]
+
+
+def test_try_the_demo_opens_its_own_mode_on_the_account_and_the_quota_it_spends(tmp_path):
+    html = built(tmp_path)[TRY]
+    own = re.search(r'<li class="step" id="step-5">\s*<h2 .*?</h2>\s*(<div class="alert" role="note">.*?</ul>)', html, re.S)
+    assert own, "step 5 opens on its warning"
+    for said in ("under your account", "use your quota", "your fork", "signed in for this instance"):
+        assert said in own.group(1), said
+    assert not re.search(r"\d+\.\d+\.\d+-nightly", html), "the page gives no nightly's number"
