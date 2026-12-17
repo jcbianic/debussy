@@ -1963,7 +1963,7 @@ class Cards:
         """Every card of the board, finished and archived ones too, with the head it asks of this clone (`branches.wanted`, GitHub never
         asked) in the same order, and for an open card its live sessions, reached through its assignments (never the console's page of
         sessions) and its pull request deposited, and each card's folder (`Worksites.home`, a path resolved on the file system, not the ledger). The lock released."""
-        live, reached = self._reading.walk(board)
+        live, _reached = self._reading.walk(board)
         with self._lock:
             every = self._store.listed(board=board, archived=None)
         owners = [d.owner(c.id) for c in every]
