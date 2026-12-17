@@ -604,7 +604,7 @@ test("every code token reads on every ground code is drawn on, in every palette 
   }
 });
 
-test("547: the anchor is a frame with no tint and the selection a margin and a frame, and what is written on a selected row reads, in every palette and mode", () => {
+test("547:C3 the anchor is a frame with no tint and the selection a margin and a frame, and what is written on a selected row reads, in every palette and mode", () => {
   const sheet = css("components/card-artifact.css"), base = css("components/base.css");
   const rules = [...sheet.matchAll(/^\.diff--rows\s+([^{]*\[data-(?:anchor|range)[^{]*)\{([^}]*)\}/gm)];
   rules.splice(0, rules.length, ...rules.filter(([, selector = ""]) => !/data-noted/.test(selector)));   // the tint of the lines already commented is not the anchor's nor the selection's
