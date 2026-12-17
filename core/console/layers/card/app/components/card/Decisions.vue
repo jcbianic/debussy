@@ -136,8 +136,17 @@ function fold(e: KeyboardEvent) {
         </div>
       </div>
     </article>
-    <p v-if="carried.pieces" class="card-ask__carried" data-test="card-carried">
-      <button type="button" class="card-link" data-test="card-carried-pieces" @click="emit('carried', 'pieces')">{{ t("card.decisions.carried", { n: carried.pieces }, carried.pieces) }}</button>
+    <p v-if="going" class="card-ask__carried" data-test="card-carried">
+      <template v-if="!carried.diff">
+        <button type="button" class="card-link" data-test="card-carried-pieces" @click="emit('carried', 'pieces')">{{ t("card.decisions.carried", { n: carried.pieces }, carried.pieces) }}</button>
+      </template>
+      <template v-else>
+        {{ t("card.decisions.carriedWith") }}
+        <template v-if="carried.pieces">
+          <button type="button" class="card-link" data-test="card-carried-pieces" @click="emit('carried', 'pieces')">{{ t("card.decisions.carriedPieces", { n: carried.pieces }) }}</button> ·
+        </template>
+        <button type="button" class="card-link" data-test="card-carried-diff" @click="emit('carried', 'diff')">{{ t("card.decisions.carriedDiff", { n: carried.diff }) }}</button>
+      </template>
     </p>
     <BaseNotice v-if="failure" class="card-ask__failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </section>

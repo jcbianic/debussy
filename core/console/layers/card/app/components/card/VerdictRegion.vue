@@ -16,7 +16,7 @@ await verdict.ready;
     <CardStale v-if="stale" :stale="stale" @close="verdict.dismiss" />
     <CardDecisions
       v-if="waits" v-model:open="open" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding.busy.value" :failure="deciding.failure.value" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands" :carried="carried"
-      @decide="verdict.decide" @open="(t) => emit('tab', t)" @carried="asideShow(aside, 'card-rail-feedback')"
+      @decide="verdict.decide" @open="(t) => emit('tab', t)" @carried="(which) => which === 'diff' ? emit('tab', CARD_DIFF_TAB) : asideShow(aside, 'card-rail-feedback')"
     />
   </template>
 </template>

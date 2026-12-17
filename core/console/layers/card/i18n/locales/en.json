@@ -469,6 +469,9 @@
       "noteRequired": "Note required.",
       "noteCarried": "Summary (optional)",
       "carried": "{n} comment will go with your verdict. | {n} comments will go with your verdict.",
+      "carriedWith": "Going with your verdict:",
+      "carriedPieces": "{n} on the pieces",
+      "carriedDiff": "{n} on the diff",
       "go": "Conclude at the verdict ({n})",
       "consequences": {
         "toggle": "Consequences",

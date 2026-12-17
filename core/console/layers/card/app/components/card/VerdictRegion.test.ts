@@ -10,6 +10,7 @@ import { useCardVerdictBand } from "../../composables/useCardVerdict.ts";
 import { useCardFeedback } from "../../composables/useCardFeedback.ts";
 import { useAside } from "../../../../../app/composables/useShell.ts";
 import { cardFeedbackStore } from "../../utils/cardFeedback.ts";
+import { cardReviewStore } from "../../utils/cardReview.ts";
 
 // What NuxtPage is in the console: the Suspense a region that awaits its read stands under.
 const VerdictRegion = defineComponent({ props: ["card", "tab"], emits: ["tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab, onTab: (t: string) => this.$emit("tab", t) }) }); } });
@@ -237,5 +238,50 @@ test("560: `go` unfolds and comes to the band the region draws, and leads to the
   assert.equal(useAside().open.value, false, "the rail's panel is closed");
   assert.deepEqual(nuxt.navigations, ["/cards/1"], "and this time nothing leaves the page");
   await band.unmount();
+  unmount();
+});
+
+/** The diff's queue kept for card 1 (and the pieces' buffer too when `pieces` says): what `useCardReview` reads back once mounted. */
+const diffed = (n: number, ...pieces: string[]) => {
+  reviewed(...pieces);
+  store.set(cardReviewStore("1"), JSON.stringify(Array.from({ length: n }, (_, i) => ({ path: "core/tri.py", line: i + 1, side: "new", text: `ligne ${i + 1}` }))));
+};
+
+test("560:C5 the band says what goes on the diff, and its link opens the Diff", async () => {
+  diffed(1, "Trop sombre", "Autre");
+  serve();
+  const { find, emitted, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  assert.equal(find("[data-test=card-carried]")!.textContent!.replace(/\s+/g, " ").trim(), "Partent avec votre verdict : 2 sur les pièces · 1 sur le diff");
+  click(find("[data-test=card-carried-diff]"));
+  assert.deepEqual(emitted.tab?.at(-1), ["diff"]);
+  unmount();
+});
+
+test("560:C5 « Corriger » sends the diff's comments with the decision, and the queue, with its storage, empties", async () => {
+  diffed(2);
+  serve();
+  gateway.on("POST /api/cards/1/decisions", {});
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-fix]"));
+  await settle();
+  const body = gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { review: { line: number }[]; comments?: unknown };
+  assert.deepEqual(body.review.map((c) => c.line), [1, 2]);
+  assert.equal(body.comments, undefined);
+  assert.equal(store.get(cardReviewStore("1")), undefined);
+  unmount();
+});
+
+test("560:C5 a refusal naming a comment of the diff says it in the band and keeps both queues", async () => {
+  diffed(1, "Trop sombre");
+  serve();
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(422, "commentaire 1 : la ligne 9 n'est pas dans le diff", "DIFF_LINE"); });
+  const { find, unmount } = await mount(VerdictRegion, { card: "1", tab: "demo" });
+  await settle();
+  click(find("[data-test=card-option-validation-fix]"));
+  await settle();
+  assert.match(find("[data-test=card-decisions]")!.textContent!, /commentaire 1 : la ligne 9/);
+  assert.ok(store.get(cardReviewStore("1")) && store.get(cardFeedbackStore("1")), "both queues are kept");
   unmount();
 });

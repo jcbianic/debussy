@@ -469,6 +469,9 @@
       "noteRequired": "Note requise.",
       "noteCarried": "Synthèse (facultatif)",
       "carried": "{n} commentaire partira avec votre verdict. | {n} commentaires partiront avec votre verdict.",
+      "carriedWith": "Partent avec votre verdict :",
+      "carriedPieces": "{n} sur les pièces",
+      "carriedDiff": "{n} sur le diff",
       "go": "Conclure au verdict ({n})",
       "consequences": {
         "toggle": "Conséquences",

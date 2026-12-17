@@ -25,8 +25,9 @@ export function useCardVerdictBand(card: () => string) {
   const shown = computed(() => waits.value || !!read.value[card()]?.stale);
   const drawn = useDrawn();
   const feedback = useCardFeedback(card);
+  const review = useCardReview(card, async () => {});   // the Diff's read follows the journal, which a verdict moves (`useCardDiffRead.moved`)
   const aside = useAside();
-  const carried = computed(() => ({ pieces: feedback.sendable.value, diff: 0 }));
+  const carried = computed(() => ({ pieces: feedback.sendable.value, diff: review.queue.value.length }));
   /** The review leads to the band: unfolded and in view, the note ready, or the card's page when this one does not draw it. */
   const go = async () => {
     open.value = true;
@@ -46,6 +47,7 @@ export function useCardVerdict(card: () => string) {
   const band = useCardVerdictBand(card);
   const decider = useCardDecide(card, () => data.value, refresh);
   const feedback = useCardFeedback(card);
+  const review = useCardReview(card, async () => {});
   const consequences = useCookie<boolean>("card-consequences", { default: () => false, path: "/", sameSite: "lax" });
   const id = computed(() => card());
   const column = useCardColumn(id);
@@ -54,8 +56,8 @@ export function useCardVerdict(card: () => string) {
   /** Decided, the Director is led to the first card that waits in the column the card was decided in (the brick's order), else to the first of the board; if none waits the card stays (card 497). */
   const decide = async (choice: CardChoice) => {
     const from = column.rows();   // before the verdict: the card decided leaves its column
-    // what waits in the review goes with the verdict, whichever option: all or none, the buffer kept whole when it is refused (STALE included)
-    const done = await feedback.carry((comments) => decider.decide({ ...choice, ...(comments.length ? { comments } : {}) }));
+    // what waits in the review goes with the verdict, whichever option, the pieces' comments and the diff's: all or none, both queues kept whole when it is refused (STALE included)
+    const done = await feedback.carry((comments) => review.carry((lines) => decider.decide({ ...choice, ...(comments.length ? { comments } : {}), ...(lines.length ? { review: lines } : {}) })));
     if (done) {
       await waiting.refresh();
       const to = waiting.after(from);
