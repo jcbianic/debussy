@@ -152,6 +152,7 @@
 .thread__place { display: inline-flex; flex: none; max-width: 120px; overflow: hidden; color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 .thread__place span { overflow: hidden; text-overflow: ellipsis; }
 .thread__age { flex: none; min-width: 44px; color: var(--sk-ink2); font: 12px var(--sk-font-mono); text-align: right; }
+.thread__late { display: inline-grid; flex: none; margin-right: -4px; color: var(--sk-bad); }
 .thread__menu { position: relative; z-index: 1; flex: none; }   /* above the row's own click (.thread__open::after) */
 .thread__menu .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; }
 .thread__menu .icon-btn:hover, .thread__menu .icon-btn[aria-expanded="true"] { border-color: var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink); }
@@ -189,7 +190,23 @@
   .thread__place { order: 8; flex: 0 1 auto; min-width: 0; max-width: 160px; margin-left: auto; }
   .thread__age { order: 9; min-width: 44px; margin: 0 6px 0 auto; text-align: right; }
   .thread__place + .thread__age { margin-left: 4px; }
+  .thread__late { order: 9; margin: 0 -4px 0 auto; height: 18px; }
+  .thread__late + .thread__age { margin-left: 0; }
 }
+
+/* « À toi » by board (card 563): a group is a section of the panel, its header a button of 40 px (44 at the finger) on a sunk ground, a rule between the groups. */
+.hand-group { border-top: 1px solid var(--sk-line); }
+.hand-group:first-of-type { border-top: 0; }
+.hand-group__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; background: var(--sk-sunk); color: var(--sk-ink); font: 600 13.5px var(--sk-font-ui); text-align: left; cursor: pointer; }
+.hand-group__head:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
+.hand-group__chevron { flex: none; color: var(--sk-ink3); transition: transform 0.15s; }
+.hand-group__head[aria-expanded="false"] .hand-group__chevron { transform: rotate(-90deg); }
+.hand-group__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hand-group__count { flex: none; color: var(--sk-human); font: 600 12.5px var(--sk-font-mono); }
+.hand-group__late { display: inline-flex; flex: none; align-items: center; gap: 3px; color: var(--sk-bad); font: 12px var(--sk-font-mono); }
+.hand-group__oldest { display: inline-flex; flex: none; align-items: center; gap: 4px; margin-left: auto; color: var(--sk-ink2); font: 12px var(--sk-font-mono); }
+@media (pointer: coarse) { .hand-group__head { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .hand-group__chevron { transition: none; } }
 
 /* A thread a request just made: tinted once, then left to rest (reduced motion: tinted, still). */
 .thread[data-fresh] { animation: thread-fresh 1.8s ease-out 1; }

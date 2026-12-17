@@ -26,7 +26,7 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
 <template>
   <section class="threads" :aria-label="t('shell.home.threads.title')" data-test="home-threads">
     <header class="threads__head">
-      <h2>{{ t('shell.home.threads.title') }}<small>{{ t(scope === 'hand' ? 'shell.home.threads.scopeHand' : 'shell.home.threads.scope') }}</small></h2>
+      <h2>{{ t('shell.home.threads.title') }}<small v-if="scope === 'hand'">{{ t('shell.home.threads.scopeHand') }}</small><small v-else>{{ t('shell.home.threads.scope') }}</small></h2>
       <BaseSegmented :model-value="scope" :options="scopes" :label="t('shell.home.threads.label')" data-test="threads-scope" @update:model-value="(s) => emit('scope', s)" />
       <div class="threads__types" role="group" :aria-label="t('shell.home.threads.typesLabel')" data-test="threads-types">
         <button v-for="k in THREAD_TYPES" :key="k" type="button" :aria-pressed="shown(k)" :title="shown(k) ? typeName(k) : t('shell.home.threads.typeHidden', { type: typeName(k) })" :aria-label="typeName(k)" :data-type="k" @click="emit('type', k)">

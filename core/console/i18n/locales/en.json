@@ -462,8 +462,7 @@
       "hand": {
         "said": "{label}: {n} request, the oldest has waited {since}.|{label}: {n} requests, the oldest has waited {since}.",
         "saidLate": "{label}: {n} request, {late} late, the oldest has waited {since}.|{label}: {n} requests, {late} late, the oldest has waited {since}.",
-        "oldest": "Longest wait",
-        "fold": "Fold or unfold this group"
+        "oldest": "Longest wait"
       },
       "threads": {
         "title": "Threads",

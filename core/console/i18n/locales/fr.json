@@ -462,8 +462,7 @@
       "hand": {
         "said": "{label} : {n} demande, la plus ancienne attend depuis {since}.|{label} : {n} demandes, la plus ancienne attend depuis {since}.",
         "saidLate": "{label} : {n} demande, dont {late} en retard, la plus ancienne attend depuis {since}.|{label} : {n} demandes, dont {late} en retard, la plus ancienne attend depuis {since}.",
-        "oldest": "Attente la plus longue",
-        "fold": "Replier ou déplier ce groupe"
+        "oldest": "Attente la plus longue"
       },
       "threads": {
         "title": "Fils",
