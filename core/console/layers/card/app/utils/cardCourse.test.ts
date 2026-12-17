@@ -254,6 +254,17 @@ test("536:C6 cardRailPieces: a deposit after the wish makes the line deposited, 
   assert.deepEqual([framing.asked, framing.ask, framing.require], ["", false, null]);
 });
 
+test("544:C1 cardRailPieces: a piece the Gate waits on says why: missing, deposited before the answers (count 0), before the Director's feedback (count above 0); the others say nothing", () => {
+  const why = (kind: string, type: string, count = 0) => ({ id: "framing", label: "V", on: [], options: [], reasons: [{ kind, who: "handler", what: "", type, label: "", count, line: 0 }] });
+  const heldOf = (type: string, kind: string, count = 0) => WISHING({ held: [why(kind, type, count)] });
+  const line = (d: never, tab: string) => cardRailPieces(d, framingPieces(d)).lines.find((l) => l.tab === tab)!;
+  assert.equal(line(heldOf("framing", "missing"), "framing").held, "missing");
+  assert.equal(line(heldOf("framing", "stale", 0), "framing").held, "answers");
+  assert.equal(line(heldOf("framing", "stale", 2), "framing").held, "feedback");
+  assert.equal(line(heldOf("framing", "stale", 2), "plan").held, "");
+  assert.equal(line(WISHING() as never, "framing").held, "");
+});
+
 test("536:C1 cardRailPieces: an archived card has its lines, and no hand, no lock, no tray", () => {
   const d = WISHING({ card: { archived_at: "2026-12-01T00:00:00Z" }, demands: [ASKED("plan", false)], groups: [{ label: "", types: [...SHELVES, { ...PR, type: "plan", label: "Le plan", count: 0, versions: [] }, { ...PR, type: "architecture", label: "L'architecture", count: 0, versions: [] }] }] });
   const out = cardRailPieces(d, framingPieces(d));

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from conftest import card_branch, seen_of, statted, touching
 from debussy.agent import AssignmentTell, Birth, NewAgent, Relief
 from debussy.board import SetPause
-from debussy.card import Change, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
+from debussy.card import Change, Comment, Decide, NewCard, Progress, Review, ReviewComment, Split, SubCard
 from debussy.card.model import waits_for_the_director
 from debussy.journal import Journal
 from debussy.kernel.caller import DIRECTOR, Caller
@@ -155,6 +155,33 @@ def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_d
     assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])  # awaited since the last deposit
     act.cards.write(c, _go(act, c))
     assert act.cards.get(c).activity.word == "running"
+
+
+@pytest.mark.proves("544:C6")
+def test_after_a_feedback_the_board_and_the_card_say_the_same_and_say_it_again_once_deposited(act, tmp_path):
+    c = new(act)
+    first = deposit(act, c, tmp_path)
+    say = lambda: (  # noqa: E731
+        (card := act.cards.get(c)).activity.word,
+        [x.id for x in card.awaited],
+        [x.id for x in card.held],
+        placed(act, c).activity.word,
+    )
+    assert say() == ("awaits", ["framing"], [], "awaits")
+    act.cards.write(c, Comment(artifact=first.id, text="À revoir."), DIRECTOR)
+    word, awaited, held, on_board = say()
+    assert (awaited, held) == ([], ["framing"]) and word == on_board != "awaits"  # the Gate is shut, the same on both pages
+    deposit(act, c, tmp_path)
+    assert say() == ("awaits", ["framing"], [], "awaits")  # deposited again: it opens, nobody did anything else
+
+
+@pytest.mark.proves("544:C3")
+def test_a_comment_on_the_diff_asks_nothing_of_the_gate(reviewed, tmp_path):
+    w, c = reviewed
+    deposit(w, c, tmp_path)
+    assert [x.id for x in w.cards.get(c).awaited] == ["framing"]
+    w.cards.write(c, rc(), DIRECTOR)  # a line of the diff: a path, no artifact
+    assert [x.id for x in w.cards.get(c).awaited] == ["framing"] and w.cards.get(c).held == []
 
 
 def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait(act, tmp_path):
@@ -1460,3 +1487,72 @@ def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_num
 
     one, five = statted_by(1), statted_by(5)
     assert one["counts"] > 0 and one == five  # one look at the agents' files a read, not one for each board, nor each card
+
+
+# ---- a message of the Director to the handler shuts the Gate while it is taken in (card 544, T4)
+
+
+def _decide_refused(w, c):
+    with pytest.raises(DomainError) as e:
+        w.cards.write(c, _go(w, c), DIRECTOR)
+    return e.value
+
+
+def _toldlines(w, c):
+    return [e for e in w.cards.get(c).journal if e.kind == "told"]
+
+
+@pytest.mark.proves("544:C9")
+def test_a_tell_of_the_director_writes_told_dated_before_the_sending_and_no_other_does(act, tmp_path):
+    c = new(act)
+    before = act.cards.get(c).journal[-1].at
+    act.cards.tell(c, "Un mot.", DIRECTOR)
+    [line] = _toldlines(act, c)
+    assert (line.text, line.actor) == ("Un mot.", "director") and line.at >= before
+    sent = act.sessions.get("card-1").messages[-1]
+    assert (sent.body, line.at < sent.at) == ("Un mot.", True)  # the line is dated before the sending, not after it
+    act.cards.tell(c, "De moi.", Caller("session", act.cards.get(c).handler.id))
+    assert len(_toldlines(act, c)) == 1  # a session's message opens no discussion
+
+
+@pytest.mark.proves("544:C9")
+def test_after_a_tell_the_verdict_is_refused_until_the_runs_end_then_awaited_since_the_rest(act, tmp_path):
+    c = new(act)
+    deposit(act, c, tmp_path)
+    assert [x.id for x in act.cards.get(c).awaited] == ["framing"]
+    act.cards.tell(c, "Où en es-tu ?", DIRECTOR)
+    shown = act.cards.get(c)
+    assert [x.id for x in shown.awaited] == [] and [r.kind for r in shown.held[0].reasons] == ["talk"]
+    assert _decide_refused(act, c).code == "NOT_RECEIVABLE" and "discussion en cours" in _decide_refused(act, c).why
+    assert placed(act, c).activity.word == "running"  # the card is at work on the board too
+    seen = []  # after each run that ends: whether the Gate is open
+    for _ in range(4):  # the runs that read the message end, one after the other
+        end_run(act)
+        h = act.sessions.get("card-1")
+        seen.append(not act.cards.get(c).held)
+        working = h.runs[-1].status in ("starting", "running") or any(
+            m.state == "pending" for m in h.messages
+        )  # another run reads the message, or one is held
+        assert seen[-1] == (not working)  # open exactly when nothing works nor waits: never between two runs
+        if seen[-1]:
+            break
+    assert seen[-1]
+    after = act.cards.get(c)
+    assert [x.id for x in after.awaited] == ["framing"] and after.held == []  # reopened, nobody did anything
+    assert after.activity.word == "awaits" and after.activity.since == after.handler.ended_at  # awaited since the rest
+    assert placed(act, c).activity.since == after.handler.ended_at
+    act.cards.write(c, _go(act, c), DIRECTOR)
+
+
+@pytest.mark.proves("544:C9")
+def test_a_tell_refused_and_a_retell_write_no_told(act):
+    loose = str(act.cards.create(NewCard(title="Libre")).id)
+    with pytest.raises(DomainError):
+        act.cards.tell(loose, "Quelqu'un ?", DIRECTOR)  # no handler: refused, nothing written
+    assert _toldlines(act, loose) == []
+    c = new(act)
+    act.cards.tell(c, "Une seule.", DIRECTOR)
+    first = _toldlines(act, c)[0]
+    with pytest.raises(DomainError):  # a retell (`line`) is told to whom asked and writes nothing: here the line is no answer, refused
+        act.cards.tell(c, "Encore.", DIRECTOR, line=first.id)
+    assert len(_toldlines(act, c)) == 1

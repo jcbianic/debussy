@@ -87,6 +87,7 @@ export function journalLineText(l: Said, tongue: Tongue): string {
   if (l.kind === "artifact") return t("shell.journal.line.artifact", { text });
   if (l.kind === "decision") return t("shell.journal.line.decision", { text });
   if (l.kind === "reply") return t("shell.journal.line.reply", { text });
+  if (l.kind === "told") return t("shell.journal.line.cardTold", { text });   // a message of the Director to the card's handler (544)
   if (l.kind === "progress") return t("shell.journal.line.progress", { text });
   if (l.kind === "state") return t("shell.journal.line.state", { state: l.state_label || text });
   if (l.kind === "type") return t("shell.journal.line.type", { text });

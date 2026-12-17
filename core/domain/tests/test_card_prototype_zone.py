@@ -127,8 +127,10 @@ def test_a_zone_is_on_the_version_it_is_drawn_on_and_a_new_version_says_v2(card)
     first = card.page
     card.cards.write("1", say(artifact=first.id, zone=ZONE, text="Sur la v1."), DIRECTOR)
     put(card, "framing", "cadre")
+    [second] = put(
+        card, "maquette", "<html><body>deux</body></html>"
+    )  # deposited again after the feedback on the first: the verdict is receivable
     card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"))
-    [second] = put(card, "maquette", "<html><body>deux</body></html>")
     card.cards.write("1", say(artifact=second.id, zone=ZONE, frame=FRAME, text="Sur la v2."), DIRECTOR)
     one, two = comments(card)
     assert one.text == "maquette.html (v1), zone 34–58 % × 12–20 % : Sur la v1."  # noqa: RUF001

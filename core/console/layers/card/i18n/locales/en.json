@@ -426,7 +426,7 @@
       "tray": "Ask for one more artifact: {stage}",
       "trayLead": "one more artifact",
       "dismiss": "Close",
-      "tag": { "expected": "expected", "optional": "optional", "deposited": "deposited", "asked": "asked for", "required": "required" },
+      "tag": { "expected": "expected", "optional": "optional", "deposited": "deposited", "asked": "asked for", "required": "required", "missing": "missing", "answers": "deposited before your answers", "feedback": "deposited before your feedback" },
       "current": "in progress",
       "visited": "gone through",
       "never": "never reached",
@@ -440,6 +440,7 @@
     },
     "frieze": {
       "awaitsDecision": "awaits your decision",
+      "held": "not receivable",
       "upcoming": "to come"
     },
     "tally": { "label": "Contract", "verified": "{n} verified | {n} verified", "to_see": "{n} to see | {n} to see", "contested": "{n} contested | {n} contested", "unproven": "{n} without proof | {n} without proof", "unmeasured": "{n} not measured | {n} not measured", "promised": "{n} promised | {n} promised", "off": "{n} outside the contract | {n} outside the contract" },
@@ -1181,9 +1182,26 @@
     "texts": {
       "unreadable": "(the file cannot be read)"
     },
-    "ahead": {
-      "answers": "Decide without waiting for the answers",
-      "deposit": "Decide without waiting for the new deposit"
+    "held": {
+      "label": "What it waits for",
+      "state": "not receivable · {count} reason | not receivable · {count} reasons",
+      "hand": "hand:",
+      "hands": { "handler": "handler", "director": "you" },
+      "kind": {
+        "missing": "missing piece | missing pieces",
+        "stale": "piece to deposit again | pieces to deposit again",
+        "question": "question waiting | questions waiting",
+        "talk": "message being handled | messages being handled"
+      },
+      "row": {
+        "missing": "{label}: missing",
+        "stale": "{label}: deposited before your feedback",
+        "staleAnswers": "{label}: deposited before your answers",
+        "question": "{label}: your answers are awaited",
+        "questionHandler": "{label}: awaiting an answer",
+        "talk": "your message is being handled"
+      },
+      "who": { "missing": "the handler deposits", "stale": "the handler deposits again", "question": "yours to answer", "questionHandler": "the handler answers", "talk": "the handler handles it" }
     },
     "awaitingAlone": "Yours: {n}",
     "forYou": {

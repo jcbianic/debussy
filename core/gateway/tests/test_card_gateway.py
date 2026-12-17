@@ -204,7 +204,10 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     f.write_bytes(b"GIF89a")
     q = tmp_path / "q.toml"
     q.write_text(QUESTIONS)
-    deposit, questions = world.cards.deposits.deposit("1", "demo", [f])[0], world.cards.deposits.deposit("1", "questions", [q])[0]
+    questions = world.cards.deposits.deposit("1", "questions", [q])[0]
+    answered = client.post("/cards/1/answers", json={"artifact": questions.id, "question": "tri", "option": "c"})
+    assert answered.status_code == 200 and answered.json()["text"] == "Quel tri ? : Création"
+    deposit = world.cards.deposits.deposit("1", "demo", [f])[0]  # after the answers: the verdict is receivable
     d = client.get("/cards/1").json()
     assert d["seen"] == d["journal"][-1]["id"] and 0 < d["gate"] <= d["seen"]  # what the page reads, to decide on it
     body = {"decision": "validation", "option": "ok"}
@@ -213,8 +216,6 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     assert decided["taken"]["actor"] == "director" and decided["taken"]["green"] is True
     late = client.post("/cards/1/decisions", json={**body, "seen": d["seen"]})  # the same reading again: a line passed since
     assert late.status_code == 409 and late.json()["code"] == "STALE"
-    answered = client.post("/cards/1/answers", json={"artifact": questions.id, "question": "tri", "option": "c"})
-    assert answered.status_code == 200 and answered.json()["text"] == "Quel tri ? : Création"
     assert deposit.id != questions.id
 
 

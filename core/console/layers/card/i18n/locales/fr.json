@@ -426,7 +426,7 @@
       "tray": "Demander un artefact de plus : {stage}",
       "trayLead": "un artefact de plus",
       "dismiss": "Fermer",
-      "tag": { "expected": "attendue", "optional": "facultative", "deposited": "déposée", "asked": "demandée", "required": "exigée" },
+      "tag": { "expected": "attendue", "optional": "facultative", "deposited": "déposée", "asked": "demandée", "required": "exigée", "missing": "manquante", "answers": "déposée avant tes réponses", "feedback": "déposée avant tes retours" },
       "current": "en cours",
       "visited": "passée",
       "never": "jamais atteinte",
@@ -440,6 +440,7 @@
     },
     "frieze": {
       "awaitsDecision": "attend ta décision",
+      "held": "non recevable",
       "upcoming": "à venir"
     },
     "tally": { "label": "Contrat", "verified": "{n} vérifié | {n} vérifiés", "to_see": "{n} à voir | {n} à voir", "contested": "{n} contesté | {n} contestés", "unproven": "{n} sans preuve | {n} sans preuve", "unmeasured": "{n} non mesuré | {n} non mesurés", "promised": "{n} promis | {n} promis", "off": "{n} hors contrat | {n} hors contrat" },
@@ -1181,9 +1182,26 @@
     "texts": {
       "unreadable": "(le fichier ne se lit pas)"
     },
-    "ahead": {
-      "answers": "Trancher sans attendre les réponses",
-      "deposit": "Trancher sans attendre le nouveau dépôt"
+    "held": {
+      "label": "Ce qu'elle attend",
+      "state": "non recevable · {count} raison | non recevable · {count} raisons",
+      "hand": "main :",
+      "hands": { "handler": "handler", "director": "toi" },
+      "kind": {
+        "missing": "pièce manquante | pièces manquantes",
+        "stale": "pièce à redéposer | pièces à redéposer",
+        "question": "question en attente | questions en attente",
+        "talk": "message en cours de traitement | messages en cours de traitement"
+      },
+      "row": {
+        "missing": "{label} : manquante",
+        "stale": "{label} : déposée avant tes retours",
+        "staleAnswers": "{label} : déposée avant tes réponses",
+        "question": "{label} : tes réponses attendent",
+        "questionHandler": "{label} : en attente de réponse",
+        "talk": "ton message est en cours de traitement"
+      },
+      "who": { "missing": "le handler dépose", "stale": "le handler redépose", "question": "à toi de répondre", "questionHandler": "le handler répond", "talk": "le handler traite" }
     },
     "awaitingAlone": "À vous : {n}",
     "forYou": {

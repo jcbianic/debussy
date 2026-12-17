@@ -4,7 +4,7 @@ The reference is the former algorithm, written here; the cards are made through 
 import pytest
 
 from conftest import seen_of
-from debussy.card import Answer, Answers, Decide, NewCard, Write
+from debussy.card import Answer, Answers, Comment, Decide, NewCard, Write
 from debussy.card import journal as j
 from debussy.cycle import Facts
 from debussy.journal import Entry
@@ -103,11 +103,17 @@ def same(w):
     what each line is left with."""
     journal, held = w.journal.of("card:1"), w.cards._artifacts.of("card:1")
     cycles = w.boards.cycles("self").cards
-    old, judged, now, state = [], [], (), ""
+    old: list[tuple[str, ...]] = []
+    judged: list[Facts] = []
+    now: tuple[str, ...] = ()
+    state = ""
     for i, e in enumerate(journal):
         state = e.text if e.kind == "state" else state
-        if e.kind in ("state", "artifact", "decision", "measured"):
-            judged.append(f := j.facts(state, journal[: i + 1], held, "work"))
+        f = j.facts(state, journal[: i + 1], held, "work")
+        if e.kind in ("state", "artifact", "decision", "measured") or (
+            e.kind == "comment" and f.feedback != (judged[-1].feedback if judged else {})
+        ):
+            judged.append(f)
             now = tuple(x.label for x in cycles.awaited(f))
         old.append(now)
     seen = []
@@ -184,3 +190,40 @@ def test_a_green_verdict_stays_taken_after_a_state_line_and_the_replay_agrees(ca
     with card.cards._store.transaction():
         card.journal.write(Entry("card:1", "2026-11-26T10:00:00Z", HANDLER, "state", "framing", state="framing"))
     assert same(card)[-1] == ()  # a green verdict stays taken
+
+
+def comment(w, artifact, text="À revoir.", **kw):
+    w.cards.write("1", Comment(artifact=artifact, text=text, **kw), DIRECTOR)
+
+
+@pytest.mark.proves("544:C6")
+def test_the_replay_judges_on_a_feedback_as_the_facts_do_on_each_prefix(card, tmp_path):
+    first = put(card, "framing", tmp_path)
+    comment(card, first.id)  # feedback on the last deposit: the verdict is not receivable
+    comment(card, first.id, "Encore.")
+    assert same(card)[-1] == ()
+    again = put(card, "framing", tmp_path)  # deposited again: the feedback is answered
+    assert same(card)[-1] == ("Verdict de cadrage",)
+    comment(card, first.id)  # on a version that is no longer the last: it asks nothing
+    assert same(card)[-1] == ("Verdict de cadrage",)
+    comment(card, again.id, "", line=1, mark="conform")  # a bare conform: nothing
+    assert same(card)[-1] == ("Verdict de cadrage",)
+    comment(card, again.id, "Mais ceci.")
+    assert same(card)[-1] == ()
+
+
+@pytest.mark.proves("544:C3")
+def test_a_bare_conform_a_session_s_comment_and_a_comment_on_an_older_deposit_ask_nothing(card, tmp_path):
+    old = put(card, "framing", tmp_path)
+    new = put(card, "framing", tmp_path)
+    held = card.cards._artifacts.of("card:1")
+    feedback = lambda: j.facts("framing", card.journal.of("card:1"), held, "work").feedback  # noqa: E731
+    comment(card, old.id)
+    assert feedback() == {}  # an older version
+    comment(card, new.id, "", line=1, mark="conform")
+    assert feedback() == {}  # a conform with no word
+    card.cards.write("1", Comment(artifact=new.id, text="Un mot."), HANDLER)
+    assert feedback() == {}  # an agent's
+    comment(card, new.id, "", line=1, mark="adjust")
+    comment(card, new.id, "Un mot.", line=1, mark="conform")
+    assert [len(v) for v in feedback().values()] == [2]  # a bare adjust asks something, a conform with words too

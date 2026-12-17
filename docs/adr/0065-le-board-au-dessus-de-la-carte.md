@@ -51,6 +51,8 @@ ne la prend jamais ; le `by` d'une décision disparaît (dans les fichiers du d�
 `debussy card decide`). Une ligne du Directeur est toujours ce que laisse un de ses actes (une décision, une réponse, une demande,
 un commentaire) ; il n'écrit pas de note au journal d'un board. Le geste « déplacer une carte » quitte la console.
 
+*Amendé (carte 544) : une décision ne se prend que recevable. `allow` refuse `NOT_RECEIVABLE` toute décision que le board n'attend pas : une pièce manque (`on` ou demandée, ADR 0044), un retour du Directeur n'a pas été suivi d'un redépôt, une ligne attend sa réponse, ou un message du Directeur à son handler n'est pas encore traité. « Trancher sans attendre » (`Cycle.ahead`) disparaît. L'archivage reste possible.*
+
 *Amendé le 2026-11-23 (carte 116, cadrage validé par le Directeur) : D6 tient pour le genre `incident`. Le Directeur n'en écrit pas ; il signale le problème au steward (`board tell`, sa ligne `told` garde la demande), qui le qualifie et le consigne. `Boards.incident` refuse le Directeur comme `note` (`NOT_AN_ACT`).*
 
 **D7. Le journal du board rejoint le module Journal.** Le module existe (ADR 0062) et tient déjà celui des cartes ; son D7 attendait

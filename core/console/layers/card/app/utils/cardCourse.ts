@@ -49,7 +49,7 @@ export function cardCourseRows(d: Pick<CardDetail, "course" | "groups">): CardCo
  *  `again`: the states visited more than once; `pieces`: the types the stage holds, in the order of the course. */
 export type CardRailRow =
   | { kind: "stage"; key: string; stage: string; label: string; status: CardStage["status"]; ended: "" | "success" | "failure"; seconds: number; waiting: string; again: { label: string; visits: number }[]; pieces: string[] }
-  | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "taken" | "upcoming"; option: string };
+  | { kind: "decision"; key: string; decision: string; label: string; status: "awaited" | "held" | "taken" | "upcoming"; option: string };
 
 /** The rail of a card's course: its stages and its decisions, in two rules. A decision stands before the stage it opens (its `before` is that stage's first state), or after the line of its stage when it stands inside it (the result stage);
  *  the pieces of a decision belong to the stage drawn above its diamond (the first, when none is), the pieces of a stage stay in it. At an end, the stage the card is in says it and does not count the time since. */
@@ -137,13 +137,13 @@ export function cardArtifactTarget(d: Pick<CardDetail, "card" | "groups">, tab: 
 }
 
 /** A piece of a stage in the rail, as a line (536): `asked`, how the Director asked for it while nothing is deposited; `ask`, whether the hand is offered (an open card, nothing deposited, not asked); `require`, the step ahead the lock aims at (the first that makes the type demandable), once asked and not yet required. */
-export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null };
+export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null; held: "" | "missing" | "answers" | "feedback" };
 /** A type a stage places that the card holds no shelf for, named and formed by the card's type: what the tray offers. */
 export type CardRailTray = { tab: string; label: string; form: string };
 
 /** What the rail draws under a stage (`pieces`, its row's): the lines of the pieces `cardCourseRows` draws, with the gestures each allows, then the tray of the types it places and the card has no shelf for. A card archived is read and no longer asked.
  *  The state, the label and the version are the course's (`cardCourseRows`), the rule is not written again. */
-export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demands" | "ask_steps" | "type" | "card">, pieces: readonly string[]): { lines: CardRailLine[]; tray: CardRailTray[] } {
+export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demands" | "ask_steps" | "type" | "card"> & Partial<Pick<CardDetail, "held">>, pieces: readonly string[]): { lines: CardRailLine[]; tray: CardRailTray[] } {
   const rows = cardCourseRows(d).flatMap((r) => (r.kind === "piece" ? [r] : []));
   const open = !d.card.archived_at;
   const lines = pieces.flatMap((type) => {
@@ -152,7 +152,10 @@ export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demand
     const of = r.version > 0 ? [] : d.demands.filter((x) => x.type === type);
     const asked = of.some((x) => x.required) ? "required" : of.length ? "optional" : "";
     const step = asked === "optional" && open ? d.ask_steps.find((s) => s.demandable.includes(type)) : undefined;
-    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null } satisfies CardRailLine];
+    // Why the Gate is shut on this piece, when it is (544): absent, deposited before the answers (`count` 0) or before the Director's feedback.
+    const why = (d.held ?? []).flatMap((x) => x.reasons).find((x) => x.type === type && (x.kind === "missing" || x.kind === "stale"));
+    const held = !why ? "" : why.kind === "missing" ? "missing" : why.count > 0 ? "feedback" : "answers";
+    return [{ tab: type, label: r.label, state: r.state, asked, ask: open && r.version === 0 && !asked, require: step ? { state: step.state, label: step.label } : null, held } satisfies CardRailLine];
   });
   const shelved = new Set(d.groups.flatMap((g) => g.types.map((s) => s.type)));
   const tray = open ? pieces.flatMap((type) => { const a = shelved.has(type) ? undefined : d.type?.artifacts.find((x) => x.id === type); return a ? [{ tab: type, label: a.label, form: a.form }] : []; }) : [];

@@ -68,6 +68,7 @@ type EntryKind = Literal[
     "follow",
     "walk",
     "publish",
+    "told",
 ]
 
 ENTRY_KINDS: tuple[EntryKind, ...] = get_args(EntryKind.__value__)  # the others are the kinds a card type declares (ADR 0022)

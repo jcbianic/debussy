@@ -626,3 +626,42 @@ def test_only_the_cards_with_a_line_in_the_window_or_waiting_now_are_read_for_wa
         (f"card:{long}", "Long", "2026-10-02T10:10:00Z", ["Verdict de cadrage"])
     ]
     assert digest.days[0].waits == 0  # it began long before the window
+
+
+# ---- a message of the Director to the handler: the discussion (card 544, T4)
+
+
+class _Session:
+    def __init__(self, status="done", pending=0, ended_at=None):
+        self.status, self.pending, self.ended_at = status, pending, ended_at
+
+
+def _told(at="2026-12-01T10:00:00Z"):
+    return [Entry("card:1", at, DIRECTOR, "told", "Un mot.")]
+
+
+@pytest.mark.proves("544:C9")
+@pytest.mark.parametrize(
+    ("lines", "handler", "below", "talking"),
+    [
+        ([], _Session("running"), [], False),  # no message told: no discussion
+        (_told(), None, [], False),  # nobody to talk to
+        (_told(), _Session("running"), [], True),  # a run goes
+        (_told(), _Session("starting"), [], True),
+        (_told(), _Session("done", 1, "2026-12-01T11:00:00Z"), [], True),  # a message waits: the next run reads it
+        (_told(), _Session("done", 0, "2026-12-01T11:00:00Z"), [], False),  # the run ended after
+        (
+            _told(),
+            _Session("failed", 0, "2026-12-01T10:00:00Z"),
+            [],
+            False,
+        ),  # a run that fails at once: it ends at the time told, not before
+        (_told(), _Session("stopped", 0, "2026-12-01T11:00:00Z"), [], False),
+        (_told(), _Session("lost", 0, "2026-12-01T11:00:00Z"), [], False),
+        (_told(), _Session("done", 0, "2026-12-01T11:00:00Z"), [_Session("running")], True),  # a delegation at work
+        (_told(), _Session("done", 0, "2026-12-01T09:00:00Z"), [], True),  # a card put aside: the message is kept, no run since
+        (_told(), _Session("done", 0, None), [], True),
+    ],
+)
+def test_the_discussion_holds_until_the_handler_and_its_delegations_have_taken_the_message_in(lines, handler, below, talking):
+    assert j.talking(lines, handler, below) is talking

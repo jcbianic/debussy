@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { h, nextTick, ref } from "vue";
 import { mount as mounting } from "../../../../../test/mount.ts";
 import { ADVICE, AWAITED, CAPTURES, COURSE, DAG, DEMO, GROUPS, SHELVES, WAITING, SERVER, detail, PR } from "../../../test/fixtures.ts";
-import { CARD_TALK_TAB, type CardDetail } from "../../utils/cards.ts";
+import { CARD_TALK_TAB, type CardDetail, type CardHeldDecision } from "../../utils/cards.ts";
 import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
@@ -54,16 +54,16 @@ test("the verdict band is the page's to unfold (`decideOpen`) and its consequenc
   assert.equal(find("[data-test=card-decision-open]"), null);
 });
 
-test("while an answer is awaited, a verdict the brick says may be taken ahead is offered behind a button, then drawn and sent", async () => {
-  const { find, emitted } = await mount(Dashboard, props({ detail: detail({ awaited: [], ahead: [AWAITED] }) }));
-  assert.ok(find("[data-test=card-expected]"));   // the answer stays the first gesture
+const HELD: CardHeldDecision = { ...AWAITED, reasons: [{ kind: "missing" as const, who: "handler" as const, what: "", type: "demo", label: "La démo", count: 0, line: 0 }, { kind: "question" as const, who: "director" as const, what: "", type: "questions", label: "Les questions", count: 0, line: 0 }] };
+
+test("544:C5 a decision asked and not receivable closes the foot: a lock, its pills and its hand, no option, nothing « sans attendre »", async () => {
+  const { find } = await mount(Dashboard, props({ detail: detail({ awaited: [], held: [HELD] }) }));
+  assert.ok(find("[data-test=card-held]"));
   assert.equal(find("[data-test=card-decisions]"), null);
-  const open = find("[data-test=card-ahead-open]") as HTMLButtonElement;
-  assert.equal(open.textContent?.trim(), "Trancher sans attendre les réponses");
-  open.click();
-  await settle();
-  (find("[data-test=card-decisions] [data-test=card-option-validation-ok]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.decide?.at(-1), [{ decision: "validation", option: "ok", note: "" }]);
+  assert.equal(find("[data-test=card-ahead-open]"), null);
+  assert.equal(find("[data-test=card-held] [data-test=card-option-validation-ok]"), null);
+  assert.equal(find("[data-test=card-held-answer]"), null);   // no second « Répondre »: CardWaiting, above it, leads to what waits
+  assert.equal(find("[data-test=card-held]")!.hasAttribute("data-you"), true);
 });
 
 test("a file, a prototype and a captures tab have no head of their own; the panel is named by the open tab", async () => {

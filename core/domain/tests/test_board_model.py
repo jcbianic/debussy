@@ -705,13 +705,72 @@ def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_
         ),
         (framed(), "framing", "maybe", "", Kind.INVALID, "OPTION", "« Verdict de cadrage » n'a pas d'option 'maybe' : go, revise"),
         (framed(), "framing", "revise", " ", Kind.INVALID, "NOTE", "« Réviser le cadrage » se prend avec une note"),
-        (Facts("framing"), "framing", "go", "", Kind.REFUSED, "NO_ARTIFACT", "se prend sur « Le cadrage » : pas encore déposé"),
+        pytest.param(
+            Facts("framing"),
+            "framing",
+            "go",
+            "",
+            Kind.REFUSED,
+            "NOT_RECEIVABLE",
+            "déposer « Le cadrage »",
+            marks=pytest.mark.proves("544:C1"),
+        ),
+        (framed(framing=("go", 3)), "framing", "go", "", Kind.REFUSED, "NOT_RECEIVABLE", "pas demandée maintenant"),
     ],
 )
 def test_a_decision_is_refused_with_the_reason(facts, decision, option, note, kind, code, why):
     with pytest.raises(DomainError) as e:
         grammar.parse(GATED).cards.allow(facts, decision, option, note)
     assert (e.value.kind, e.value.code) == (kind, code) and why in e.value.why
+
+
+FEEDBACK = """
+[board]
+name = "Retours"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types.artifacts]]
+id = "a"
+label = "A"
+
+[[types.artifacts]]
+id = "b"
+label = "B"
+
+[[types.decisions]]
+id = "d"
+label = "Verdict"
+on = ["a", "b"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "todo"
+
+[[states]]
+id = "done"
+when = { decision = "d" }
+"""
+
+
+def _held(facts):
+    return [(r.kind, r.type, r.count, r.what) for _, why in grammar.parse(FEEDBACK).cards.held(facts) for r in why]
+
+
+@pytest.mark.proves("544:C2")
+def test_a_feedback_on_a_piece_makes_it_owed_again_and_a_new_deposit_of_it_alone_opens_the_gate():
+    cards = grammar.parse(FEEDBACK).cards
+    sent = Facts("todo", {"a": 2, "b": 3}, feedback={"a": (4, 5)})
+    assert [x.id for x in cards.awaited(sent)] == []
+    assert _held(sent) == [("stale", "a", 2, "redéposer « A » (antérieur aux retours du Directeur)")]  # B is not owed
+    assert [(o.label, o.after) for o in cards._owed(sent)] == [("A", 5)]
+    with pytest.raises(DomainError) as e:
+        cards.allow(sent, "d", "go", "")
+    assert e.value.code == "NOT_RECEIVABLE" and "retours du Directeur" in e.value.why
+    again = Facts("todo", {"a": 6, "b": 3})  # A deposited again: no feedback on the new one
+    assert [x.id for x in cards.awaited(again)] == ["d"] and cards.held(again) == ()  # the gate opens, B untouched
 
 
 def test_a_decision_the_board_declares_is_allowed():
@@ -2301,3 +2360,51 @@ def test_a_walkthrough_is_refused_outside_a_file_twice_in_a_type_beside_a_plan_a
     assert "walkthrough" in refused(minimal(body.replace("true", "3")))
     for other in ("plan = true\n", "findings = true\n", 'contract = "Critères"\n'):
         assert "visite" in refused(minimal(body + other))
+
+
+QUESTIONS = FEEDBACK.replace(
+    '[[states]]\nid = "todo"',
+    '[[types.journal]]\nid = "question"\nlabel = "Question"\nby = "session"\n\n[[types.journal]]\nid = "answer"\nlabel = "Réponse"\nby = "director"\nanswers = "question"\n\n'
+    '[[types.journal]]\nid = "ask"\nlabel = "Demande"\nby = "session"\n\n[[types.journal]]\nid = "feedback"\nlabel = "Retour"\nby = "session"\nanswers = "ask"\n\n[[states]]\nid = "todo"',
+    1,
+)
+
+
+@pytest.mark.proves("544:C4")
+def test_a_line_that_waits_for_its_answer_shuts_the_gate_in_the_hand_of_whoever_answers_it():
+    cards = grammar.parse(QUESTIONS).cards
+    pieces = {"a": 2, "b": 3}
+    waiting = Facts("todo", pieces, lines=(c.Line(4, "question"),))
+    assert [x.id for x in cards.awaited(waiting)] == []
+    [(_, [r])] = [(x, why) for x, why in cards.held(waiting)]
+    assert (r.kind, r.who, r.line) == ("question", "director", 4)
+    with pytest.raises(DomainError) as e:
+        cards.allow(waiting, "d", "go", "")
+    assert e.value.code == "NOT_RECEIVABLE" and "question en attente (main : le Directeur)" in e.value.why  # the refusal names who answers
+    answered = Facts("todo", pieces, lines=(c.Line(4, "question"), c.Line(5, "answer", 4)))
+    assert [x.id for x in cards.awaited(answered)] == ["d"]  # the answer reopens it
+    [(_, [r])] = cards.held(Facts("todo", pieces, lines=(c.Line(4, "ask"),)))
+    assert (r.kind, r.who) == ("question", "handler")  # a kind that a session answers: the handler's hand
+    with pytest.raises(DomainError) as e:
+        cards.allow(Facts("todo", pieces, lines=(c.Line(4, "ask"),)), "d", "go", "")
+    assert "question en attente (main : le handler)" in e.value.why
+
+
+@pytest.mark.proves("544:C4")
+def test_a_questionnaire_that_waits_is_named_by_its_label_and_its_type():
+    cards = grammar.parse(QUESTIONS).cards
+    [(_, [r])] = cards.held(Facts("todo", {"a": 2, "b": 3}, unresolved=("a",)))
+    assert (r.kind, r.who, r.type, r.label) == ("question", "director", "a", "A")
+
+
+@pytest.mark.proves("544:C9")
+def test_a_verdict_is_awaited_from_the_handlers_rest_when_a_message_was_told_after_its_deposits():
+    from debussy.cycle.model import awaiting_since
+
+    at = {2: "2026-12-01T10:00:00Z"}
+    on, rest = [["a"]], "2026-12-01T12:00:00Z"
+    assert awaiting_since(on, {"a": 2}, at, "", (), "", rest) == "2026-12-01T10:00:00Z"  # nothing told
+    assert awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T11:00:00Z", rest) == rest  # told after the deposit: from the rest
+    assert (
+        awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T09:00:00Z", rest) == "2026-12-01T10:00:00Z"
+    )  # told before it: the deposit's date

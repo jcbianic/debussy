@@ -178,13 +178,13 @@ def test_a_waiting_line_counts_next_to_the_decisions_since_the_earliest_of_them(
     first = deposit(ask, c, tmp_path)
     assert q.at < first.at
     assert (ask.cards.get(c).activity.word, ask.cards.get(c).activity.since) == ("asks", q.at)
-    ask.cards.write(
-        c, Decide(seen=seen_of(ask.cards, c), decision="framing", option="go")
-    )  # the decision is taken: the question still waits
+    with pytest.raises(DomainError) as e:  # the question still waits: the verdict is not receivable (card 544)
+        ask.cards.write(c, Decide(seen=seen_of(ask.cards, c), decision="framing", option="go"))
+    assert e.value.code == "NOT_RECEIVABLE"
     a = placed(ask, c).activity
     assert (a.word, a.since) == ("asks", q.at)
     put(ask, c, "Une seule.", kind="answer", caller=DIRECTOR, to=q.id)
-    assert ask.cards.get(c).activity.word == "running"
+    assert ask.cards.get(c).activity.word == "awaits"  # the answer reopens the verdict
     later = put(ask, c, "Et ensuite ?").entry
     deposit(ask, c, tmp_path)  # a decision awaits again, after the question: the question dates the wait
     assert ask.cards.get(c).activity.since == later.at

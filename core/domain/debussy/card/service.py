@@ -125,7 +125,7 @@ from debussy.card.change import Change
 from debussy.card.deposits import Deposits
 from debussy.card.journal import Words
 from debussy.card.merges import Merges
-from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Reply
+from debussy.card.model import MAX_SUB_CARDS, CardEntry, Choice, GitHub, Job, Known, Lent, Reply
 from debussy.card.pass_ import ASIDE, MAX_DELEGATION_DEPTH, Pass
 from debussy.card.reading import _busy, _every_placed, _Reach
 from debussy.card.reads import BoardReads
@@ -370,7 +370,10 @@ class Cards:
         )
         self._kinds: dict[type, tuple[Callable[[str, Any], object] | None, Callable[[CardEntry, Any, Caller, _Pen, Any], _Penned]]] = {
             Write: (lambda key, line: self._asker(key, line.to), self._written),  # read first: whom the line it answers asked
-            Decide: (self._sources_of, self._decided),  # read first, as a send of comments: the sources of the files commented at a line
+            Decide: (
+                self._read_to_decide,
+                self._decided,
+            ),  # read first: the sources of the files commented at a line, and who works for the card (a discussion)
             Ask: (None, self._demanded),
             Progress: (None, self._progressed),
             Walk: (None, self._walked),
@@ -1202,7 +1205,18 @@ class Cards:
         """What a send of comments reads first, the lock released: the lines of each file commented at a line (`source`)."""
         return {r.artifact: self.deposits._source(key, r.artifact)[0] for r in line.comments if r.line}
 
-    def _decided(self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, sources: Mapping[int, Sequence[str]]) -> _Penned:
+    def _read_to_decide(self, key: str, line: Decide) -> tuple[dict[int, Sequence[str]], Lent | None, builtins.list[Lent]]:
+        """What a decision reads first, the lock released: the sources of the files commented at a line, the card's handler and the sessions
+        below it (the discussion of a message of the Director is over when none works nor holds a message: `journal.talking`)."""
+        sources = self._sources_of(key, line)
+        with self._lock:
+            c = self._need(key)
+        reach = self._reading.reach(c.id)
+        return sources, reach.own.current(), [s for depth, _, mine in reach.assigned if depth for s in mine]
+
+    def _decided(
+        self, c: CardEntry, line: Decide, caller: Caller, pen: _Pen, read: tuple[dict[int, Sequence[str]], Lent | None, builtins.list[Lent]]
+    ) -> _Penned:
         """A decision the Director takes on the card, if its board's rules allow it, and the demand asked with it, written after it.
         A session asks for one, never takes it (ADR 0065, D6). The journal is the truth; the message wakes its handler, and a
         refused message leaves the decision taken. Any decision ends the card's servers: starting one again costs nothing. It is
@@ -1218,10 +1232,12 @@ class Cards:
         if j.gate(journal) > line.seen:
             raise _Passed(next(e for e in reversed(journal) if e.id is not None and j.changes_gate(e)), line.seen)
         rules = self._cycle_for(c.board).cards
+        sources, handler, below = read
         made, spoken = self._remarked(c, line.comments, caller, pen, sources)  # judged and kept, written after the decision is allowed
         note = ln.returned_note(line.note, [m.said for m in made]) if made else line.note.strip()
-        ok = rules.allow(self._reading.facts(c, journal, held), line.decision, line.option, note)
-        ahead = rules.gates(self._reading.facts(c, journal, held))
+        facts = self._reading.facts(c, journal, held, talking=j.talking(journal, handler, below))
+        ok = rules.allow(facts, line.decision, line.option, note)
+        ahead = rules.gates(facts)
         names = pen.keep(line.files)
         choice = Choice(ok.decision, ok.option, note, ok.green)
         for m in made:
@@ -1574,7 +1590,15 @@ class Cards:
         self._own(key, caller, told=not line)
         if line:
             return self._retell(key, line, text.strip(), caller, files)
-        return self._tell(key, text if files else checked_text(text), caller, files)
+        at = self._clock()  # taken before the sending: a run that fails at once ends after this line, never before it
+        told = self._tell(key, text if files else checked_text(text), caller, files)
+        if is_director(
+            caller
+        ):  # the Director's word opens a discussion; a session's message, a redite (`line`) and a refused sending do not
+            with self._lock, self._store.transaction():
+                c = self._need(key)
+                self._journals.write(j.told(c.id, at, caller, text, len(files or []), c.state))
+        return told
 
     def _retell(self, key: str, line: int, text: str, caller: Caller, files: list[Attachment] | None) -> Told:
         """The answer at `line` of the card's journal, told again as `write` composed it (with what the line attached, and `text` after
@@ -1659,10 +1683,11 @@ class Cards:
         with self._lock:
             c = self._need(key)
             journal, held = self._reading.journal(c.id)
-            facts = self._reading.facts(c, journal, held)
-        reach = self._reading.reach(c.id)
+        reach = self._reading.reach(c.id)  # read first: the discussion with its handler is part of the facts
         below = [s for depth, _, mine in reach.assigned if depth for s in mine]  # in no session's tree
         handler = reach.own.current()  # the agent it owns, of the role its type named at its birth
+        with self._lock:
+            facts = self._reading.facts(c, journal, held, talking=j.talking(journal, handler, below))
         cycles = self._cycle_for(c.board) if c.board else None  # read once
         with self._lock:
             follows, followed_by = self._store.follows(c.id)
@@ -1675,7 +1700,7 @@ class Cards:
         words, now = self._words([c], {c.board: cycles} if cycles else {}), self._clock()
         w = words.get((c.board, c.type), Words())
         awaited = cycle_rules.awaited(facts) if cycle_rules else []
-        ahead = cycle_rules.ahead(facts) if cycle_rules else []
+        held_ = cycle_rules.held(facts) if cycle_rules else []
         asked = cycle_rules.waiting(facts) if cycle_rules else []
         asking = {w.id for w in asked}
         working = handler is not None and handler.status in ("starting", "running")  # a box sent is being taken in
@@ -1717,9 +1742,11 @@ class Cards:
             moves=cycle_rules.moves(facts) if cycle_rules else [],
             gates=cycle_rules.gates(facts) if cycle_rules else [],
             awaited=j.awaiting(awaited, journal, held, w, names, now),
-            ahead=j.awaiting(ahead, journal, held, w, names, now),
+            held=held_,
             waiting=j.waiting(asked, journal, names, self._reading.personas(e.actor for e in journal if e.id in asking)),
-            course=j.course(journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited]),
+            course=j.course(
+                journal, w, cycle_rules.course(facts) if cycle_rules else [], c.state, now, [x.id for x in awaited], [x.id for x in held_]
+            ),
             since=j.since(journal),
             groups=groups,
             waited=j.waited(journal, w),

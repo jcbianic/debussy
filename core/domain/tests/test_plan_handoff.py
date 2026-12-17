@@ -67,7 +67,6 @@ def test_the_brief_cites_the_handoff_version_and_a_later_deposit_does_not_change
     assert f"debussy card show --id {card}" in before
     assert f"debussy card artifact --id {card} --type remise --show --version 1" in before
     deposit(w, tmp_path, card, "v2")
-    decide(w, card, "ok")
     assert brief_of(w, born.id) == before
 
 

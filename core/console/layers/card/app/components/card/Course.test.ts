@@ -48,6 +48,14 @@ test("523:C3 a decision: tinted and « attend ta décision » when awaited, a ti
   assert.equal(ahead.find("[data-test=card-stage-build] .card-stage__second")!.textContent, "jamais atteinte");
 });
 
+test("544:C5 a decision asked and not receivable is dotted and says « non recevable », apart from one awaited", async () => {
+  const { find } = await mount(Course, PROPS({ course: COURSE.map((g) => ({ ...g, decisions: g.decisions.map((x) => (x.decision === "validation" ? { ...x, status: "held" } : x)) })) as unknown as CardDetail["course"] }));
+  const row = find("[data-test=card-frieze-validation]")!;
+  assert.equal(row.getAttribute("data-status"), "held");
+  assert.match(row.textContent!, /non recevable/);
+  assert.equal(row.hasAttribute("data-future"), true);
+});
+
 test("523:C7 a finished card says its end on its last stage, never « en cours »", async () => {
   const course = COURSE.map((g) => (g.result ? { ...g, seconds: 250_000, steps: [step("validation", "visited"), step("landing", "current", "Atterrissage", { seconds: 248_000 })] } : g)) as unknown as CardDetail["course"];
   const done = await mount(Course, PROPS({ course, outcome: "success" }));
@@ -196,4 +204,12 @@ test("523:C4 a stage's accessible name says its status, its time and its states 
   const { find } = await mount(Course, { ...PROPS({ course }), stage: "build" });
   assert.equal(stageButton(find, "build").getAttribute("aria-label"), "Construction, passée, 7 h 05, impl. visitée 2 fois");
   assert.equal(stageButton(find, "framing").getAttribute("aria-label"), "Cadrage, passée");
+});
+
+test("544:C1 the tag of a piece the Gate waits on says why, in the words of the Director", async () => {
+  const held = (type: string, kind: string, count: number) => [{ id: "validation", label: "V", on: [], options: [], reasons: [{ kind, who: "handler", what: "", type, label: "", count, line: 0 }] }];
+  for (const [kind, count, say] of [["missing", 0, "manquante"], ["stale", 0, "déposée avant tes réponses"], ["stale", 3, "déposée avant tes retours"]] as const) {
+    const { find } = await mount(Course, PROPS({ held: held("framing", kind, count) }));
+    assert.equal(find("[data-test=card-line-framing] .card-line__tag")!.textContent!.trim(), say);
+  }
 });

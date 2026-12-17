@@ -413,7 +413,7 @@ def test_a_validation_taken_before_a_new_demo_no_longer_opens_the_state(auto, tm
 
 def test_a_decision_is_refused_with_the_reason(auto, tmp_path):
     c, loose = new(auto), new(auto, board="")
-    assert kind_of(lambda: decide(auto, c, "framing", "go")) == (Kind.REFUSED, "NO_ARTIFACT")
+    assert kind_of(lambda: decide(auto, c, "framing", "go")) == (Kind.REFUSED, "NOT_RECEIVABLE")
     assert kind_of(lambda: decide(auto, c, "shipping", "go")) == (Kind.INVALID, "DECISION")
     assert kind_of(lambda: decide(auto, loose, "framing", "go")) == (Kind.INVALID, "NO_BOARD")
     auto.cards.set(c, Change.archived())

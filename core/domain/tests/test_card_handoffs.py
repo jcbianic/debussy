@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from conftest import seen_of
-from debussy.card import Decide, NewCard
+from debussy.card import Change, Decide, NewCard
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.errors import DomainError, Kind
 
@@ -18,6 +18,7 @@ HANDLER = Caller("session", "id-0001")
 def design(world):
     world.define("design", (EXAMPLES / "handoff-design.toml").read_text())
     world.cards.create(NewCard(title="Maquette paiement", board="design"))
+    world.cards.set("1", Change.to_state("design"))  # where the verdict of the handoff is asked
     return world
 
 

@@ -7,7 +7,7 @@ needs on what was read."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 from typing import Literal
 
@@ -23,9 +23,11 @@ from debussy.cycle.views import (
     DecisionView,
     DemandedView,
     GateView,
+    HeldView,
     HoldView,
     JournalKindView,
     MoveView,
+    ReasonView,
     RetypeView,
     StageShape,
     StateView,
@@ -128,10 +130,13 @@ class CycleRules:
         (`judge.Cycle._validating`)."""
         return self._cycle._validating(facts)
 
-    def ahead(self, facts: d.Facts) -> list[DecisionView]:
-        """The decisions the Director may take before he is asked (`judge.Cycle.ahead`), each on its pieces."""
+    def held(self, facts: d.Facts) -> list[HeldView]:
+        """The decisions asked and not receivable, each with why (`judge.Cycle.held`)."""
         t = self._cycle.type_of(facts)
-        return [DecisionView.of(x, d.pieces(t, x, facts)) for x in self._cycle.ahead(facts)]
+        return [
+            HeldView(**DecisionView.of(x, d.pieces(t, x, facts)).model_dump(), reasons=[ReasonView(**asdict(r)) for r in why])
+            for x, why in self._cycle.held(facts)
+        ]
 
     def due(self, facts: d.Facts) -> list[DecisionView]:
         """The decisions the card is due: its handler must deposit their pieces first (`judge.Cycle.due`)."""
@@ -169,6 +174,7 @@ class CycleRules:
         spoke: str = "",
         opened: Sequence[int] = (),
         session: str = "",
+        told: str = "",
     ) -> d.Doing:
         """What a card with these facts is doing now (`model.Activity.doing`): its activity, since when, whether it is late. It is
         `done` at an end state of this cycle; it `asks` for the lines it `asked` that he may answer and `awaits`
@@ -177,7 +183,7 @@ class CycleRules:
         is the board's (`[activity]`), not the cycle's. `spoke`: when the card last said where it is, or wrote a line of a
         kind its own type declares (`kinds`): it is `stalled` by the board's watch (ADR 0046) unless that is later than its stop. `opened`:
         the places of a questionnaire's open questions, which the card's brick reads: the card `asks` (an interactive session is
-        awaited, no verdict), unless something that comes first holds."""
+        awaited, no verdict), unless something that comes first holds. `told`: the stamp of the Director's last message to the handler (empty: none), after which a verdict is awaited from the handler's rest."""
         doing = self._activity.doing(
             end=bool(self._cycle.outcome(facts.state)),
             works=works,
@@ -189,6 +195,7 @@ class CycleRules:
             at=at,
             entered=entered,
             now=now,
+            told=told,
         )
         who, what, since = self._waits(doing.word, facts, awaited, asked, opened, session, works)
         doing = replace(doing, waits_for=who, waits_on=what, waits_at=since)

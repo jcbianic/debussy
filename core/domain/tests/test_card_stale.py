@@ -209,16 +209,17 @@ def said_phase(w, tmp_path):
     w.cards.write("1", Write(kind="phase", text="Début."), HANDLER)
 
 
-def said_message(w, tmp_path):
-    w.cards.tell("1", "Où en es-tu ?")
-
-
 def said_free(w, tmp_path):
     put(w, tmp_path, "free:note", "n.md")  # a free deposit belongs to no gate (card 340)
 
 
 @pytest.mark.parametrize(
-    "said", [pytest.param(said_free, marks=pytest.mark.proves("340:C7")), said_progress, said_question, said_phase, said_message]
+    "said",
+    [
+        pytest.param(said_free, marks=pytest.mark.proves("340:C7")),
+        said_progress,
+        said_phase,
+    ],  # a question that waits shuts the gate (544): not a line that changes none
 )
 def test_a_line_that_does_not_change_the_gate_lets_the_decision_through(stale, tmp_path, said):
     seen = seen_of(stale.cards, 1)

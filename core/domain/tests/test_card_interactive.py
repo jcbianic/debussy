@@ -91,10 +91,6 @@ def awaited(w):
     return [x.id for x in w.cards.get("1").awaited]
 
 
-def ahead(w):
-    return [x.id for x in w.cards.get("1").ahead]
-
-
 def answer(w, artifact, question):
     w.cards.write("1", Answer(artifact=artifact, question=question, option="keep" if question == "mobile" else "activity"), DIRECTOR)
 
@@ -307,24 +303,40 @@ def test_a_plan_deposited_before_the_questionnaire_must_be_deposited_again_to_be
     assert awaited(world) == ["framing"]
 
 
-def test_while_the_verdict_is_suspended_the_director_may_take_it_ahead_once_its_pieces_are_there(card, tmp_path):
+def held(w):
+    return [(x.id, [r.kind for r in x.reasons]) for x in w.cards.get("1").held]
+
+
+def decide(w):
+    w.cards.write("1", Decide(seen=seen_of(w.cards, "1"), decision="framing", option="go"), DIRECTOR)
+
+
+@pytest.mark.proves("544:C5")
+@pytest.mark.proves("544:C8")
+def test_while_the_verdict_is_suspended_it_is_refused_until_the_pieces_are_there(card, tmp_path):
     put(card, "questions", tmp_path, "q.toml", QUESTIONS)
-    assert ahead(card) == []  # no framing deposited: nothing to decide on
+    assert held(card) == [("framing", ["missing", "question"])]  # no framing deposited, a questionnaire waits
     put(card, "framing", tmp_path, "cadrage.md")
     q = put(card, "questions", tmp_path, "q2.toml", QUESTIONS)
-    assert (awaited(card), ahead(card)) == ([], ["framing"])  # the questionnaire waits; the Director may still decide
+    assert (awaited(card), held(card)) == ([], [("framing", ["stale", "question"])])
+    with pytest.raises(DomainError) as e:
+        decide(card)
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_RECEIVABLE")
     answer(card, q.id, "mobile")
     answer(card, q.id, "sort")
-    assert (awaited(card), ahead(card)) == ([], ["framing"])  # answered, the framing older than the answers: still his to take ahead
+    assert (awaited(card), held(card)) == ([], [("framing", ["stale"])])  # answered, the framing older than the answers
     put(card, "framing", tmp_path, "cadrage-v2.md")
-    assert (awaited(card), ahead(card)) == (["framing"], [])  # awaited now: nothing ahead
+    assert (awaited(card), held(card)) == (["framing"], [])  # the last piece falls: receivable, no other gesture
 
 
-def test_a_verdict_taken_ahead_opens_the_state_it_guards(card, tmp_path):
+def test_a_verdict_receivable_opens_the_state_it_guards(card, tmp_path):
     put(card, "framing", tmp_path, "cadrage.md")
-    put(card, "questions", tmp_path, "q.toml", QUESTIONS)
-    card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"), DIRECTOR)
-    assert ahead(card) == []  # taken: not asked any more
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
+    answer(card, q.id, "mobile")
+    answer(card, q.id, "sort")
+    put(card, "framing", tmp_path, "cadrage-v2.md")
+    decide(card)
+    assert held(card) == []  # taken: not asked any more
     assert {m.state: m.refused for m in card.cards.get("1").moves}.get("build") == ""  # the green verdict, fresh, admits it
 
 

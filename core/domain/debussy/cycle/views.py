@@ -204,6 +204,24 @@ class DecisionView(View):
         )
 
 
+class ReasonView(View):
+    """Why a decision asked is not receivable yet (`judge.Reason`): its kind, who holds it, what it takes, and its figures."""
+
+    kind: Literal["missing", "stale", "question", "talk"]
+    who: Literal["handler", "director"]
+    what: str
+    type: str = ""
+    label: str = ""
+    count: int = 0
+    line: int = 0
+
+
+class HeldView(DecisionView):
+    """A decision asked and not receivable, with its reasons."""
+
+    reasons: list[ReasonView]
+
+
 type PieceRole = Literal["judged", "answer", "entry", "demand", "free"]
 
 

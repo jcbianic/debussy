@@ -165,7 +165,7 @@ def test_a_decision_is_to_come_awaited_or_taken_with_its_option_and_names_the_st
     def decisions():
         return [(x.decision, x.status, x.option, x.green, x.opens) for g in auto.cards.get("1").course for x in g.decisions]
 
-    assert decisions() == [("framing", "upcoming", "", False, "build"), ("validation", "upcoming", "", False, "validation")]
+    assert decisions() == [("framing", "held", "", False, "build"), ("validation", "upcoming", "", False, "validation")]
     deposit(auto, "framing", tmp_path, "cadrage.md")
     assert decisions()[0][:3] == ("framing", "awaited", "")
     decide(auto, "framing", "revise", "Plus court.")
@@ -617,16 +617,19 @@ def test_an_answer_to_a_question_that_is_not_asked_is_refused_and_a_batch_counts
 
 # ---- captures
 
-SHOTS = SELF.replace(
-    '[[types.artifacts]]\nid = "demo"',
-    '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\nform = "captures"\n'
-    'axes = { device = ["mobile", "desktop"], theme = ["dark", "light"] }\n\n[[types.artifacts]]\nid = "demo"',
-).replace(
-    '[[states]]\nid = "framing"',
-    '[[types.decisions]]\nid = "screens"\nlabel = "Les écrans"\non = ["screens"]\n'
-    'options = [{ id = "ok", label = "Validé", green = true }]\n\n[[states]]\nid = "framing"',
-    1,
-)
+SHOTS = (
+    SELF.replace(
+        '[[types.artifacts]]\nid = "demo"',
+        '[[types.artifacts]]\nid = "screens"\nlabel = "Les écrans"\ngroup = "Revue"\nform = "captures"\n'
+        'axes = { device = ["mobile", "desktop"], theme = ["dark", "light"] }\n\n[[types.artifacts]]\nid = "demo"',
+    ).replace(
+        '[[states]]\nid = "framing"',
+        '[[types.decisions]]\nid = "screens"\nlabel = "Les écrans"\non = ["screens"]\n'
+        'options = [{ id = "ok", label = "Validé", green = true }]\n\n[[states]]\nid = "framing"',
+        1,
+    )
+    + '\n[[states]]\nid = "shown"\nlabel = "Montrée"\nwhen = [{ decision = "screens" }, { decision = "validation" }]\n'
+)  # asks both verdicts
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
 

@@ -169,6 +169,12 @@ class Facts:
     interactive_at: int = (
         0  # the place of the last interactive deposit or answer (0: none); a verdict is asked on pieces deposited after it
     )
+    feedback: dict[str, tuple[int, ...]] = field(
+        default_factory=dict
+    )  # for each type, the places of the Director's comments on its last deposit that ask something (a bare `conform` asks nothing): the deposit is deposited again
+    talking: bool = (
+        False  # the Director said something to the card's handler that it has not yet taken in (`journal.talking`): it suspends the verdict
+    )
     unresolved: tuple[str, ...] = ()  # the types whose last deposit is interactive and has no answer yet; they suspend the verdict
     children: tuple[Child, ...] = ()  # its sub-cards not archived, in order
     tested: int = 0  # the place of the last `measured` line whose tree was clean (0: none), which `Tested` compares with `moved`
@@ -610,6 +616,7 @@ class Activity:
         entered: str,
         now: str,
         questions: Sequence[int] = (),
+        told: str = "",
     ) -> Doing:
         """What a card is doing now (`activity`), since when and whether it is late at `now`. `end`: it is at an end state of its
         cycle. It asks the Director an answer for each waiting line he may answer (`lines`: its place in the journal; `asking_since`
@@ -619,7 +626,7 @@ class Activity:
         activity with no date of its own is since."""
         asked = [*lines, *questions]
         asking = asking_since(asked, at)
-        awaiting = awaiting_since(on, deposits, at, entered, replies)
+        awaiting = awaiting_since(on, deposits, at, entered, replies, told, works.ended_at)
         word = activity(
             end=end,
             asks=bool(asked),
@@ -692,17 +699,23 @@ def activity(
 
 
 def awaiting_since(
-    on: Iterable[Sequence[str]], deposits: Mapping[str, int], at: Mapping[int, str], default: str, replies: Iterable[int] = ()
+    on: Iterable[Sequence[str]],
+    deposits: Mapping[str, int],
+    at: Mapping[int, str],
+    default: str,
+    replies: Iterable[int] = (),
+    told: str = "",
+    rested: str = "",
 ) -> str:
     """Since when a card awaits the Director's verdict, the earliest of what it awaits (empty: nothing): for each decision, the last
     deposit of the artifacts it is taken on (`default`, the card's entry in its state, for a decision on none), and not before the last
     answer it was given (`replies`) nor the card's entry in its state (`default`: a verdict asked again on a deposit older than the
-    entry is awaited since the entry). `deposits` and `replies` are journal places, `at` their stamps; a line `at` does not hold is left out."""
+    entry is awaited since the entry). A message of the Director told after a decision's deposits (`told`: its stamp) is taken in when its
+    handler rests (`rested`): the verdict is awaited from then. `deposits` and `replies` are journal places, `at` their stamps; a line
+    `at` does not hold is left out."""
     last = max((at[n] for n in replies if n in at), default="")
-    return min(
-        (max(last, default, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) for x in on),
-        default="",
-    )
+    since = [max(last, default, *(at[deposits[a]] for a in x if a in deposits and deposits[a] in at)) for x in on]
+    return min((max(s, rested) if told and told > s else s for s in since), default="")
 
 
 def asking_since(lines: Iterable[int], at: Mapping[int, str]) -> str:
