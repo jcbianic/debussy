@@ -1,4 +1,4 @@
-// An open card: its read (read again and again) and its acts (change its type or its title (never its state: its handler moves it), archive it, unarchive it, decide,
+// An open card: its read (read again and again) and its acts (change its type or its title (never its state: its handler moves it), archive it, unarchive it,
 // ask for artifacts for a step ahead, answer a questionnaire (all its answers in one send), answer a line that waits, write to its journal, tell its handler).
 // The detail page speaks to the gateway only through here.
 import type { CardAnswer, CardAnswers, CardReply } from "../utils/cards";
@@ -23,7 +23,7 @@ export function useCard(id: Ref<string>) {
   /** Unarchived, the card stays on its page, which shows it back: its state may change again. */
   const unarchive = () => run(async () => { await api.unarchive(id.value); await refresh(); });
 
-  const { deciding, decide, stale, catchUp, dismiss: dismissStale } = useCardDecide(() => id.value, () => data.value, refresh);
+  const { catchUp } = useCardDecide(() => id.value, () => data.value, refresh);   // the decision is the verdict region's; what he read is the card's (shared by card)
   /** An act of the Director's on this page that went through: what it wrote is read, so the decision that follows is not refused for it (ADR 0102). */
   const read = async (done: boolean) => { if (done) catchUp(); return done; };
   const asking = useAct();
@@ -69,5 +69,5 @@ export function useCard(id: Ref<string>) {
     await refresh();
   }));
 
-  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, deciding, decide, stale, catchUp, dismissStale, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
+  return { talking, talked, talk, ready, data, error, refresh, busy, failure, setType, renaming, rename, archive, unarchive, catchUp, asking, demand, answering, answer, prototyping, prototyped, replying, reply, telling, message, files, tell, writing, line, write };
 }

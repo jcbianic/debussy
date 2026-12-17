@@ -47,11 +47,10 @@ export function useCardPage(id: Ref<string>) {
   };
   const dag = useCardDagNav(() => (shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1)?.nodes ?? [] : []), () => `${id.value}:${shelf.value?.type ?? ""}`, box);
   const widened = useCardContexts(() => cardContextDeposit(shelf.value, box.value));   // the wider contexts unfolded, and `c` on the current deposit of the open tab (of a dag, on the box open)
-  const verdict = useCardVerdict(id);   // the verdict band at the foot: unfolded or not, and its consequences
-  // What the Director has read, for his decision (`seen`, ADR 0102): the card as it was when it was first read, and as it is when the band opens again; an act of his own, and the reading that follows a refusal, move it too (useCard, useCardDecide), a read the ledger's changes bring never does.
+  const band = useCardVerdictBand(() => id.value);   // the verdict band at the foot (CardVerdictRegion): whether it waits, and its fold
+  // What the Director has read, for his decision (`seen`, ADR 0102): the card as it was when it was first read (here), and as it is when the band opens again (CardVerdictRegion); an act of his own, and the reading that follows a refusal, move it too (useCard, useCardDecide), a read the ledger's changes bring never does.
   let readCard = "";
   watch([id, () => data.value?.card.id], () => { if (data.value && String(data.value.card.id) === id.value && readCard !== id.value) { readCard = id.value; card.catchUp(); } }, { immediate: true });
-  watch(verdict.open, (o) => { if (o) card.catchUp(); });
   const pausing = useCardPause(id, card.refresh);
   const relieving = useCardRelief(id, card.refresh);
   const theming = useCardTheme(id, card.refresh, () => data.value?.card.board ?? "");
@@ -69,7 +68,7 @@ export function useCardPage(id: Ref<string>) {
       widened.toggle(),
       box.value ? () => { box.value = ""; } : undefined,
       shelf.value?.form === "dag" ? dagNext() : undefined,
-      data.value?.awaited.length && !data.value.card.archived_at && !cardAnswerAwaited(data.value.groups).length ? verdict.toggle : undefined,   // `d`: only where the band is drawn
+      data.value && cardVerdictWaits(data.value) ? band.toggle : undefined,   // `d`: only where the band is drawn
       (by) => { const to = cardArtifactStep(data.value ?? { course: [], groups: [] }, tab.value, by); if (to) void setTab(to); },   // `[` and `]`: along the artifacts
       forYouNext(() => tab.value, (to) => void setTab(to)),   // `n`: the next entry of « À toi »
       motherPage(),   // `U`: from a sub-card, its parent card's page
@@ -118,18 +117,6 @@ export function useCardPage(id: Ref<string>) {
   const instrumented = useCardInstruments(() => id.value, () => wanting.value.map((party) => ({ party, signature: runsOf(party) })),
     () => tab.value === CARD_TALK_TAB && lecture.value === "relations" && !!related.relations.value);
   const wantInstruments = (parties: string[]) => { wanting.value = parties; };
-  /** Decided, the Director is led to the first card that waits in the column the card was decided in (the brick's order), else to the first of the board; if none waits the card stays (card 497). */
-  const column = useCardColumn(id);
-  const decide: typeof card.decide = async (choice) => {
-    const from = column.rows();   // before the verdict: the card decided leaves its column
-    const done = await card.decide(choice);
-    if (done) {
-      await waiting.refresh();
-      const to = waiting.after(from);
-      if (to) await navigateTo(cardPath(to.card));
-    }
-    return done;
-  };
   const inbox = useCardPrototypeInbox(() => id.value);
   const feedback = useCardFeedback(() => id.value);
   useCommands(() => ({ "card.text.strike": feedback.strike.value }));   // ⌫: only while the text holds a selection
@@ -150,5 +137,5 @@ export function useCardPage(id: Ref<string>) {
     if (done) box.value = "";
     return done;
   };
-  return { ...card, decideOpen: verdict.open, consequences: verdict.consequences, unfoldVerdict: verdict.unfold, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, decide, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
+  return { ...card, band, box, dagLast: dag.last, dagFresh: dag.fresh, boxDrafts: drafts.boxes, answer, metricsOpen, pausing, relieving, theming, answerDrafts: drafts.answers, contexts: widened.contexts, feedback, frame: inbox.frame, proposal: inbox.proposal, dropPrototype: inbox.drop, sendPrototype, unread: seen.unread, forYou, tidy, pair, lecture, centre, joined, relations: related.relations, instruments: instrumented.reads, wantInstruments, awaitingCount: waiting.count, awaitingNext: waiting.next, ready, journal, tab, setTab, shown: version.shown, fresh: version.fresh, showVersion: version.show, reading, view, links, timeline, cost: costed.data, recap: recapped.data };
 }

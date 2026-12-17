@@ -9,7 +9,7 @@ import Region from "./VerdictRegion.vue";
 import { useCardVerdictBand } from "../../composables/useCardVerdict.ts";
 
 // What NuxtPage is in the console: the Suspense a region that awaits its read stands under.
-const VerdictRegion = defineComponent({ props: ["card", "tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab }) }); } });
+const VerdictRegion = defineComponent({ props: ["card", "tab"], emits: ["tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab, onTab: (t: string) => this.$emit("tab", t) }) }); } });
 
 startEach(import.meta.url);
 
@@ -94,5 +94,28 @@ test("useCardVerdictBand(card).unfold() unfolds the band the page folded, and sa
   await settle();
   assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "true");
   await band.unmount();
+  unmount();
+});
+
+test("the consequences are the viewer's and « Ouvrir » shows when the tab open is not the piece the decision is taken on", async () => {
+  serve();
+  const { find, set, unmount } = await mount(VerdictRegion, { card: "1", tab: "framing" });
+  await settle();
+  assert.equal(find("[data-test=card-consequences]"), null);
+  click(find("[data-test=card-consequences-toggle]"));
+  await settle();
+  assert.ok(find("[data-test=card-consequences]"));
+  assert.ok(find("[data-test=card-decision-open]"));
+  await set({ tab: "demo" });
+  assert.equal(find("[data-test=card-decision-open]"), null);
+  unmount();
+});
+
+test("« Ouvrir » asks the page for the piece", async () => {
+  serve();
+  const { find, emitted, unmount } = await mount(VerdictRegion, { card: "1", tab: "framing" });
+  await settle();
+  click(find("[data-test=card-decision-open]"));
+  assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
   unmount();
 });
