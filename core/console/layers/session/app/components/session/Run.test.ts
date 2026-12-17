@@ -163,7 +163,7 @@ test("a click on the mark says so, for the conversation to open the text in forc
   assert.equal(emitted["in-force"]?.length, 1);
 });
 
-test("a run opens `beneath` under each message that has a place, then `during` before the reply, then `beneath` under the reply, the card's marks going there", async () => {
+test("a run opens `beneath` under each message that has a place, then `during` before the reply, then `beneath` under the reply, what a page knows of the thread going there", async () => {
   const [{ h }] = [await import("vue")];
   const seen: string[] = [];
   const { findAll } = await mount(Run, { session: "s", run: run({ asked: [asked, { ...asked, id: null, text: "En file." }] }), now }, {
