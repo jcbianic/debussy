@@ -537,12 +537,17 @@ def test_the_step_titles_of_the_install_section_keep_their_text_in_one_span(tmp_
     assert re.search(r'<h3 class="step__h"><span data-t="s3h">', html)
 
 
-def test_the_hero_offers_a_new_instance_and_an_existing_one_while_the_header_and_the_dock_keep_install(tmp_path):
-    html = built(tmp_path)["index.html"]
+def test_the_hero_offers_install_and_the_demo_as_buttons_and_an_existing_instance_as_a_link(tmp_path):
+    """Card 519, variant A: Install stays the one filled button, Try the demo takes the outlined one, an existing instance a link."""
+    pages = built(tmp_path)
+    html = pages["index.html"]
     hero = re.search(r'<div class="title__actions" id="hero-cta">(.*?)</div>', html, re.S)
     assert hero
     actions = hero.group(1)
-    assert re.findall(r'<a class="btn [^"]*" href="#install"><span data-t="(\w+)">', actions) == ["cta_new", "cta_existing"]
+    buttons = re.findall(r'<a class="btn ([^"]*)" href="([^"]*)"><span data-t="(\w+)">', actions)
+    assert buttons == [("btn--primary", "#install", "cta_new"), ("btn--ghost", "docs/try-the-demo/index.html", "cta_demo")]
+    assert '<a href="#install" data-t="cta_existing">I already have an instance</a>' in actions
+    assert "docs/try-the-demo/index.html" in pages
     assert 'href="#install" data-t="cta_top">Install<' in html
     assert re.search(r'<div class="dock" id="dock"><a [^>]*href="#install" data-t="cta_install">Install<', html)
 
