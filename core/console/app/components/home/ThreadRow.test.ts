@@ -163,7 +163,7 @@ test("a thread just made is marked, once, for the list to show it", async () => 
 });
 
 test("563 a late row carries the alarm clock before its age, and a row on time none", async () => {
-  const late = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4, late: true }) });
+  const late = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4, late: true }), grouped: true });
   assert.ok(late.find("[data-test=thread-late]"));
   assert.equal(late.find("[data-test=thread-late]")!.getAttribute("title"), "En retard");
   assert.equal((await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4 }) })).find("[data-test=thread-late]"), null);
@@ -203,4 +203,27 @@ test("563:C5 the reason of a stop is read on the row; out of a group nothing cha
   assert.equal(plain.find("[data-test=thread-why]"), null);
   assert.equal(plain.find("li")!.getAttribute("data-grouped"), null);
   assert.equal(plain.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-hand");
+});
+
+test("563:C5 the alarm clock is the group's: out of a group a late row has none", async () => {
+  assert.equal((await mount(ThreadRow, { thread: thread({ type: "request", state: "director", session: "", card: 4, late: true }) })).find("[data-test=thread-late]"), null);
+});
+
+test("563:C5 a learning or a request that awaits a verdict or failed says « Trancher → » or « Voir pourquoi → », with its gesture's icon", async () => {
+  for (const [word, go, icon] of [["awaits", "Trancher →", "i-lucide-gavel"], ["failed", "Voir pourquoi →", "i-lucide-circle-alert"]] as const) {
+    for (const type of ["learning", "request"] as const) {
+      const m = await grouped({ type, word });
+      assert.equal(m.find("[data-test=thread-go]")!.textContent!.trim(), go);
+      assert.equal(m.find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
+    }
+  }
+});
+
+test("563:C5 a conversation in a group says « Reprendre »: the gesture's icon is titled with it", async () => {
+  const m = await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true });
+  assert.equal(m.find("[data-test=thread-state]")!.getAttribute("title"), "Reprendre");
+  assert.match(m.find("[data-test=thread-state] .sr-only")!.textContent!, /Reprendre/);
+  const card = await grouped({ word: "awaits" });
+  assert.equal(card.find("[data-test=thread-state]")!.getAttribute("title"), "Trancher");
+  assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }) })).find("[data-test=thread-state]")!.getAttribute("title"), "À toi", "out of a group, the state");
 });

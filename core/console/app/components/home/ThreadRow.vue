@@ -22,7 +22,8 @@ const told = computed(() => (ended.value ? `${state.value}, ${ended.value}` : st
 // In a group of « À toi » (card 563) the first icon is the gesture the row waits for, and a card that leads to its page says that gesture's word (a card with a question is answered in place).
 const GESTURES: Record<HomeGestureKind, string> = { asks: "i-lucide-hand", awaits: "i-lucide-gavel", failed: "i-lucide-circle-alert", resume: "i-lucide-message-circle" };
 const gesture = computed(() => homeThreadGesture(props.thread));
-const go = computed(() => (props.grouped && props.thread.card && !replying.value ? label(HOME_GESTURE_WORDS[gesture.value]) : ""));
+const gestureWord = computed(() => label(HOME_GESTURE_WORDS[gesture.value]));
+const go = computed(() => (props.grouped && props.thread.card && !replying.value ? gestureWord.value : ""));
 const icon = computed(() => (props.grouped ? GESTURES[gesture.value] : closed.value && (props.thread.outcome === "failure" || props.thread.outcome === "dropped") ? "i-lucide-x" : ICONS[props.thread.state]));
 // All the dots of a card closed with success are done; the stage a card is at is the one marked now.
 const dots = computed(() => { const s = props.thread.step; return s ? Array.from({ length: s.of }, (_, i) => ({ done: i < s.at || (closed.value && props.thread.outcome === "success"), now: i === s.at && !closed.value })) : []; });
@@ -36,7 +37,7 @@ const click = (e: MouseEvent) => {
 <template>
   <li class="thread" :data-state="thread.state" data-test="thread" :data-key="thread.key" :data-fresh="fresh || undefined" :data-outcome="(closed && thread.outcome) || undefined" :data-grouped="grouped || undefined">
     <div class="thread__line">
-      <span class="thread__state" :data-s="thread.state" :title="told" data-test="thread-state"><UIcon :name="icon" class="icon-s" /></span>
+      <span class="thread__state" :data-s="thread.state" :title="grouped ? gestureWord : told" data-test="thread-state"><UIcon :name="icon" class="icon-s" /><span v-if="grouped" class="sr-only">{{ gestureWord }}</span></span>
       <span class="thread__type" :title="type" data-test="thread-type"><UIcon :name="TYPES[thread.type]" class="icon-s" /></span>
       <span class="thread__main">
         <span v-if="thread.agent" class="thread__agent" data-test="thread-agent">{{ thread.agent }} ·</span>
@@ -51,7 +52,7 @@ const click = (e: MouseEvent) => {
       <span v-if="thread.place" class="thread__place" :title="thread.place" data-test="thread-place"><span>{{ thread.place }}</span></span>
       <span v-if="grouped && thread.why" class="thread__why" :title="thread.why" data-test="thread-why">{{ thread.why }}</span>
       <button v-if="go" type="button" class="thread__go" data-test="thread-go" @click="emit('page', thread)">{{ go }} →</button>
-      <span v-if="thread.late" class="thread__late" :title="t('shell.home.threads.late')" data-test="thread-late"><UIcon name="i-lucide-alarm-clock" class="icon-s" /></span>
+      <span v-if="grouped && thread.late" class="thread__late" :title="t('shell.home.threads.late')" data-test="thread-late"><UIcon name="i-lucide-alarm-clock" class="icon-s" /></span>
       <time class="thread__age num" :title="t('shell.home.threads.age')" data-test="thread-age">{{ lasting(Math.max(60, thread.minutes * 60)) }}</time>
       <HomeThreadMenu :thread="thread" :pull="pull" @open="emit('open', thread)" @page="emit('page', thread)" @opened="emit('act', { act: 'opened', thread })" @relaunch="emit('act', { act: 'relaunch', thread })" @pull="emit('act', { act: 'pull', thread })" @decide="emit('act', { act: 'decide', thread })" @close="(outcome) => emit('act', { act: 'close', thread, outcome })" />
     </div>

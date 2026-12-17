@@ -422,3 +422,12 @@ test("563:C5 the card of the hand carries its word and why, on its row and in th
   const [t] = homeCardThreads([{ failed: false, board: "self", listing: listing([card(7, "self", "pr", 30, { learns: "a" })], { 7: { word: "idle" } }) }] as never, [SELF, POST] as never, [{ card: { id: 7 }, word: "asks", since: ago(5), late: true, why: "pourquoi" }] as never, TNOW);
   assert.deepEqual([t!.word, t!.why, t!.late], ["asks", "pourquoi", true]);
 });
+
+test("563:C5 the gesture follows the card and its word, not the type: a learning or a request awaits, asks or failed; a conversation resumes", () => {
+  const row = (o: Record<string, unknown>) => ({ key: "k", type: "learning", state: "director", agent: "", title: "T", place: "", since: "", minutes: 0, session: "", ...o }) as never;
+  for (const type of ["learning", "request"]) {
+    assert.deepEqual(["asks", "awaits", "failed"].map((word) => homeThreadGesture(row({ type, card: 3, word }))), ["asks", "awaits", "failed"]);
+    assert.equal(homeThreadGesture(row({ type, card: 3 })), "awaits");
+  }
+  assert.equal(homeThreadGesture(row({ type: "board", card: undefined, word: "failed" })), "resume");
+});

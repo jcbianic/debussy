@@ -125,3 +125,9 @@ test("a row's gesture goes up as it is, and the composer asked and the pull requ
   (find("[data-test=thread-reply-cancel]") as HTMLElement).click();
   assert.equal((emitted.act![0]![0] as { act: string }).act, "cancel");
 });
+
+test("563:C9 cards not read and nothing at the hand: the notice stands alone, « Rien ne t'attend. » is not said", async () => {
+  const m = await mount(Threads, { ...props([conv("x", "talk", "idle", 5)], { scope: "hand" }), notices: ["cards"] });
+  assert.ok(m.find("[data-test=threads-failed]"));
+  assert.ok(!/Rien ne t'attend/.test(m.find("[data-test=threads-empty]")!.textContent!));
+});

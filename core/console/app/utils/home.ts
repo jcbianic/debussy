@@ -92,8 +92,8 @@ export const homeGesture = (a: Pick<Awaiting, "word">, { label }: Tongue): strin
 /** The gestures of a row of « À toi » (card 563): answer, rule, look, or resume a conversation. The one table of their words. */
 export type HomeGestureKind = "asks" | "awaits" | "failed" | "resume";
 export const HOME_GESTURE_WORDS: Record<HomeGestureKind, MessageKey> = { asks: tk("shell.home.answer"), awaits: tk("shell.home.decide"), failed: tk("shell.home.look"), resume: tk("shell.home.resume") };
-/** The gesture a row waits for: a conversation is resumed, a card by its word (one with none awaits a verdict). */
-export const homeThreadGesture = (th: Pick<HomeThread, "type" | "word">): HomeGestureKind => (th.type !== "card" ? "resume" : th.word === "asks" || th.word === "failed" ? th.word : "awaits");
+/** The gesture a row waits for: a conversation (no card) is resumed, a card (whatever its type) by its word (one with none awaits a verdict). */
+export const homeThreadGesture = (th: Pick<HomeThread, "card" | "word">): HomeGestureKind => (!th.card ? "resume" : th.word === "asks" || th.word === "failed" ? th.word : "awaits");
 
 export type HomeLevel = "ok" | "warn" | "bad" | "unknown";
 export interface HomePart { id: "capacity" | "host" | "quota" | "queue"; label: string; level: HomeLevel | "none"; said: string; to: string }

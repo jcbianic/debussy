@@ -51,7 +51,7 @@ const empty = computed(() => label(THREAD_EMPTY_WORDS[props.scope]));
           <button type="button" class="link" data-test="threads-all-types" @click="emit('types')">{{ t('shell.home.threads.showTypes') }}</button>
         </template>
         <template v-else>
-          <p :class="{ 'threads__said': scope === 'hand' }">{{ empty }}</p>
+          <p v-if="!(scope === 'hand' && notices.includes('cards'))" :class="{ 'threads__said': scope === 'hand' }">{{ empty }}</p>
           <button v-if="scope !== ''" type="button" class="link" @click="emit('scope', '')">{{ t('shell.home.threads.seeAll') }}</button>
           <button v-else type="button" class="link" @click="emit('scope', 'closed')">{{ t('shell.home.threads.seeClosed') }}</button>
         </template>
