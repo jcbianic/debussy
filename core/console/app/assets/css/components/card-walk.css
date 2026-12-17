@@ -1,4 +1,4 @@
-/* The walkthrough (cards 457, 458, 527). What sticks in it docks at `--sk-walk-top`: under the page's header (`--sk-head-bottom`) while the page scrolls, at 0 while the card's panel
+/* The walkthrough (cards 457, 458, 527, 549). What sticks in it docks at `--sk-walk-top`: under the page's header (`--sk-head-bottom`) while the page scrolls, at 0 while the card's panel
    scrolls by itself (card.css: sticky measures from its scroller, which already starts under the header and the tabs). The bar is the panel's first thing and sticks flush at its top.
    The walkthrough (cards 457, 458): its header, then all its steps one under the other, each in two columns (the story on the left, the diff on the right), the story above the
    diff under 720px of the container (not of the screen: the card's rail takes a share). Its rows are the Diff tab's (`.diff--rows`). A pill aims at a step, a file of the list at its first anchor, by their ids
@@ -25,6 +25,9 @@
 .card-walk__step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; scroll-margin-top: calc(var(--sk-walk-top) + var(--sk-walk-bar)); }
 @container card-walk (min-width: 720px) {
   .card-walk__step { grid-template-columns: minmax(300px, 5fr) minmax(0, 9fr); gap: 20px; }
+  /* Card 549: the story stays under the bar while the step's diffs scroll; it stays in its own step's cell (it leaves with it), and scrolls by itself when taller than what the bar leaves.
+     100cqh is the panel's height where the panel scrolls (card.css makes it a size container), the window's elsewhere. */
+  .card-walk__story { position: sticky; top: calc(var(--sk-walk-top) + var(--sk-walk-bar) + 12px); max-height: calc(100cqh - var(--sk-walk-top) - var(--sk-walk-bar) - 24px); overflow-y: auto; }
 }
 .card-walk__story { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-walk__diffs { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

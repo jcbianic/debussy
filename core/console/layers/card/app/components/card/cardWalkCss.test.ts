@@ -37,3 +37,30 @@ test("527:C3 the header of an anchor sticks under the bar, and the file read and
   assert.match(css, /\[data-reading\]/);
   assert.match(css, /\[data-linked\]/);
 });
+
+const story = css.match(/@container card-walk \(min-width:\s*720px\)\s*\{([\s\S]*?)\n\}/)![1]!;
+
+test("549:C1 in two columns, the story sticks under the bar with a gap", () => {
+  const rule = story.match(/\.card-walk__story\s*\{([^}]*)\}/)![1]!;
+  assert.match(rule, /position:\s*sticky/);
+  assert.match(rule, /top:\s*calc\(var\(--sk-walk-top\)\s*\+\s*var\(--sk-walk-bar\)\s*\+\s*\d+px\)/);
+  assert.ok(story.indexOf(".card-walk__story") > story.indexOf(".card-walk__step"), "after the step rule (the 458 test reads up to it)");
+});
+
+test("549:C4 it never exceeds the scroller's height under the bar, and scrolls by itself", () => {
+  const rule = story.match(/\.card-walk__story\s*\{([^}]*)\}/)![1]!;
+  assert.match(rule, /max-height:\s*calc\(100cqh\s*-\s*var\(--sk-walk-top\)\s*-\s*var\(--sk-walk-bar\)[^;]*\)/);
+  assert.match(rule, /overflow-y:\s*auto/);
+});
+
+test("549:C5 in the panel, the story is measured against the panel", () => {
+  const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");
+  assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel:has\(\.card-walk\)\s*\{\s*container-type:\s*size;?\s*\}/);
+});
+
+test("549:C6/C7 outside the query the story does not stick, and the step keeps align-items: start", () => {
+  const outside = css.replace(/@container card-walk[^{]*\{[\s\S]*?\n\}/, "");
+  assert.match(outside, /\.card-walk__story\s*\{/);
+  assert.doesNotMatch(outside.match(/\.card-walk__story\s*\{([^}]*)\}/)![1]!, /sticky/);
+  assert.match(css.match(/\.card-walk__step\s*\{([^}]*)\}/)![1]!, /align-items:\s*start/);
+});

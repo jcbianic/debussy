@@ -87,3 +87,12 @@ test("527:C4 « Valider et passer » validates the step and goes to the next one
   assert.deepEqual(emitted.go, [[1]]);
   assert.equal(findAll("[data-test=walk-seen-next]").length, 1, "the last step has no next one");
 });
+
+test("549:C9 the visit ends on a mark after its last step, and has none without a step", async () => {
+  const { find, findAll } = await mount(Walkthrough, { walk, unfolded: new Set<string>() });
+  const end = find(".card-walk__end")!;
+  assert.ok(end, "a mark");
+  assert.ok(findAll("[data-test=walk-step]").at(-1)!.compareDocumentPosition(end) & 4, "after the last step");
+  const none = await mount(Walkthrough, { walk: cardWalkthrough({ id: 0, steps: [] }, diff), unfolded: new Set<string>() });
+  assert.equal(none.find(".card-walk__end"), null);
+});

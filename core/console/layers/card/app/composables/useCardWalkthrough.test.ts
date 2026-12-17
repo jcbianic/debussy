@@ -203,8 +203,13 @@ test("527:C3 the file read is that of the anchor the reading line reached", asyn
   } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); }
 });
 
-test("527:C1 the reading line is the real base of the stuck bar, in the window's own coordinates", async () => {
-  const bar = document.createElement("div"); bar.className = "card-walk__bar"; bar.getBoundingClientRect = () => ({ bottom: 61 }) as DOMRect; document.body.append(bar);
+/** The margins the observers of the visit are given, the bar being `bar` (its `top` as styled, its box) inside `parent`. */
+async function marginsWith(parent: { top: number; scroll: boolean } | null, bar: { top: string; at: number; height: number }) {
+  const holder = document.createElement("div");
+  if (parent) { holder.style.overflowY = parent.scroll ? "auto" : "visible"; holder.getBoundingClientRect = () => ({ top: parent.top }) as DOMRect; }
+  const el = document.createElement("div"); el.className = "card-walk__bar"; el.style.top = bar.top;
+  el.getBoundingClientRect = () => ({ top: bar.at, bottom: bar.at + bar.height, height: bar.height }) as DOMRect;
+  holder.append(el); document.body.append(holder);
   const target = document.createElement("section"); target.id = "etape-1"; document.body.append(target);
   const margins: string[] = [];
   class Fake { constructor(_cb: unknown, o: { rootMargin?: string } = {}) { margins.push(o.rootMargin ?? ""); } observe() {} disconnect() {} }
@@ -213,9 +218,32 @@ test("527:C1 the reading line is the real base of the stuck bar, in the window's
     serve();
     const { unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
     await settle();
-    assert.ok(margins.length > 0 && margins.every((m) => m.startsWith("-62px ")), `the line sits at 61 px: ${margins.join(" | ")}`);
     await unmount();
-  } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; bar.remove(); target.remove(); }
+    return margins;
+  } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; holder.remove(); target.remove(); }
+}
+
+test("549:C10 (527:C1) the reading line is where the bar sticks, not where it is: the panel's top plus the bar's top and height", async () => {
+  const panel = await marginsWith({ top: 120, scroll: true }, { top: "0px", at: 300, height: 44 });
+  assert.ok(panel.length > 0 && panel.every((m) => m.startsWith("-165px ")), `panel: ${panel.join(" | ")}`);
+  const page = await marginsWith(null, { top: "52px", at: 400, height: 44 });
+  assert.ok(page.length > 0 && page.every((m) => m.startsWith("-97px ")), `page: ${page.join(" | ")}`);
+});
+
+test("549:C9 the last step is read when the end of the visit is on screen, not as soon as it shows", async () => {
+  const els = ["etape-1", "etape-2"].map((id) => { const a = document.createElement("article"); a.id = id; document.body.append(a); return a; });
+  const end = document.createElement("div"); end.className = "card-walk__end"; document.body.append(end);
+  const seen: Element[][] = [];
+  class Fake { list: Element[] = []; constructor() { seen.push(this.list); } observe(el: Element) { this.list.push(el); } disconnect() {} }
+  (globalThis as Record<string, unknown>).IntersectionObserver = Fake;
+  try {
+    serve();
+    const { unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
+    await settle();
+    assert.ok(seen.some((l) => l.includes(end)), "the end mark is observed");
+    assert.ok(seen.filter((l) => l.includes(end)).every((l) => l.length === 1), "the end observer watches the mark alone, not the last step");
+    await unmount();
+  } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); end.remove(); }
 });
 
 test("527:C5 a comment put in the visit's queue is the Diff tab's after a remount, and one send posts them all", async () => {

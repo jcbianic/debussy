@@ -13,12 +13,20 @@ export function useCardWalkthrough(card: () => string, type: () => string, n: ()
   const review = useCardReview(card, () => read.refresh());   // the Diff tab's queue: the comments of the visit are the same
   const walk = computed(() => cardWalkthrough(deposit.value ?? { id: 0, steps: [] }, read.diff.value, read.detail.value?.walked ?? []));
   const count = computed(() => walk.value.steps.length);
-  // The reading line, in the window's coordinates (the observer's): the base of the bar as it is stuck, whether the page or the panel scrolls under it.
-  const line = () => document.querySelector<HTMLElement>(".card-walk__bar")?.getBoundingClientRect().bottom ?? 0;
+  // The reading line, in the window's coordinates (the observer's): the base of the bar as it sticks, which is the top of its scroller (the panel, else the window) plus its `top` and its height,
+  // wherever the page is scrolled when the walk is read (card 549: it is not measured where the bar happens to be).
+  const line = () => {
+    const bar = document.querySelector<HTMLElement>(".card-walk__bar");
+    if (!bar) return 0;
+    let scroller: HTMLElement | null = bar.parentElement;
+    while (scroller && scroller !== document.body && !/auto|scroll|hidden/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    const top = scroller && scroller !== document.body ? scroller.getBoundingClientRect().top : 0;
+    return top + (parseFloat(getComputedStyle(bar).top) || 0) + bar.getBoundingClientRect().height;
+  };
   const reading = useReading(
     () => walk.value.steps.flatMap((_, i) => document.getElementById(cardWalkStepId(i)) ?? []),
     {
-      end: () => document.getElementById(cardWalkStepId(count.value - 1)),
+      end: () => document.querySelector(".card-walk__end"),
       line,
     },
   );
