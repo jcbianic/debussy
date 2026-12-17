@@ -109,6 +109,7 @@ def _citations(
             # when each version was first deposited
             born = {v.n: min(d.at for d in v.deposits) for v in t.versions if v.deposits}
             latest = max((v.n for v in t.versions), default=0)
+            state: Literal["current", "replaced", "absent", "missing"]
             if asked:
                 n = asked
                 state = "missing" if asked not in {v.n for v in t.versions} else "replaced" if asked < latest else "current"
