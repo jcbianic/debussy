@@ -803,3 +803,16 @@ def test_tidy_is_the_directors_alone(sites, two):
         two.cards.tidy("act", [name], caller=Caller("session", "card-1"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY") and where.exists()
     assert two.cards.tidy("act", [name], caller=director("alice")).removed == [name]  # a named Director too
+
+
+def test_an_open_card_that_holds_the_folder_wins_over_the_finished_card_the_name_says(sites, two):
+    app = Path(two.clone("act").path)
+    done, working = card(two), card(two)
+    branches(app, [f"card-{done}-x"])
+    (sites / "sites").mkdir(parents=True, exist_ok=True)
+    worktree(app, sites / "sites" / str(working), f"card-{done}-x")  # named for a finished card, checked out in an open card's folder
+    rest(two, done)
+    finish(two, done)
+    t = two.cards.clone("act")
+    assert t.spent == [] and [(b.name, b.card, b.side) for b in t.branches] == [(f"card-{done}-x", working, "work")]
+    assert two.cards.tidy("act", [f"card-{done}-x"]).kept[0].why == "changed"  # and a tidy leaves it alone

@@ -67,19 +67,29 @@ def _headed(t: Topology, cards: Sequence[Tied]) -> dict[str, Tied]:
 
 def own(t: Topology, cards: Sequence[Tied]) -> dict[str, Tied]:
     """The card that owns each branch, by its head first (see `_headed`), then by its name (`card-<n>` and every `card-<n>-…`, which git says,
-    never `card-<n>0`), then by its folder (a worktree in a card's folder, never in a sibling that shares its prefix). A branch no card owns is
+    never `card-<n>0`), then by its folder (a worktree in a card's folder, never in a sibling that shares its prefix); the folder of an open card wins over the name of a finished one. A branch no card owns is
     not in the answer. Two cards on a branch at the same step: the open one, then the newest."""
-    owned = _headed(t, cards)
+    headed = _headed(t, cards)
     ranked = sorted(cards, key=lambda c: (c.open, c.card), reverse=True)
     names = [b.name for b in t.branches]
+    named: dict[str, Tied] = {}
     for c in ranked:
         for name in claimed([Ref(d.branch(c.card), prefix=True)], names):
-            owned.setdefault(name, c)
+            named.setdefault(name, c)
+    housed: dict[str, Tied] = {}
     for c in ranked:
         if c.home:
             for b in t.branches:
                 if b.worktree and f"{b.worktree}/".startswith(c.home.rstrip("/") + "/"):
-                    owned.setdefault(b.name, c)
+                    housed.setdefault(b.name, c)
+    owned: dict[str, Tied] = {}
+    for name in names:
+        said = headed.get(name) or named.get(name)  # the head, then the name
+        held = housed.get(name)
+        # but an open card that holds the folder keeps the branch a finished card's head or name would take from it (card 554, criterion 7)
+        won = held if held and held.open and not (said and said.open) else said or held
+        if won:
+            owned[name] = won
     return owned
 
 
