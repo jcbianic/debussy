@@ -130,7 +130,7 @@ const reviewed = (...texts: string[]) => {
   store.set(cardFeedbackStore("1"), JSON.stringify(texts.map((text) => ({ artifact: 8, type: "demo", version: 1, text }))));
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
 };
-const unreviewed = () => { store.clear(); Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } }); };
+const unreviewed = () => reviewed();   // a storage that works, as the browser's does: a stand-in that keeps nothing would leave the next files of the run without one
 
 test("560:C2 with a comment waiting in the review the band announces it once, and its link asks the rail for the review", async () => {
   reviewed("Trop sombre");
