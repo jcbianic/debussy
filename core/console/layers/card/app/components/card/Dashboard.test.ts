@@ -648,6 +648,12 @@ test("with a box open, the decisions stay held back, and the foot is gone when n
   assert.equal(!!find(".card-foot"), false);
 });
 
+test("560 with a box open and a verdict that waits (its slot), the foot shows the band alone: the Director comments boxes", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }), verdict);
+  assert.ok(find(".card-foot [data-test=card-decisions]"));
+  assert.equal(!!find("[data-test=card-expected]"), false, "what the box answers stays held back");
+});
+
 // Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.
 test("a pill of the Artefacts ring opens the tab of its type; the ring opens no panel of instruments", async () => {
   const r = relationsFixture.card(2);

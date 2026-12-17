@@ -828,3 +828,9 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
   .card-piece[data-busy] .card-ibtn :is(svg, .iconify), .card-tray .card-ibtn[data-busy] :is(svg, .iconify) { animation: card-ask-breathe 0.9s ease-in-out 8; }
   @keyframes card-ask-breathe { 50% { opacity: 0.35; } }
 }
+
+/* Under 390 px the band, which holds the review's way out (« Conclure au verdict »), is the review's bar: the bar, which would stack a second line on it, is left out (card 560). */
+@media (max-width: 390px) {
+  :has(> .card-dash .card-ask) > .card-review-bar { display: none; }
+}
+.card-ask__carried { margin: 0; padding: 4px 12px 8px; font-size: 13px; }
