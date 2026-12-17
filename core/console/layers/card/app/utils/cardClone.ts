@@ -32,12 +32,15 @@ export function cloneFetch(fetchedAt: string, now: number, tongue: Tongue): { te
   return { text: ago(fetchedAt, now, tongue), stale: now - at > STALE_FETCH_MS };
 }
 
-/** The header's counts: every branch of the clone, the worktrees open on them (a detached one too), those at work, those off circuit and those
- *  at rest: a partition, the brick counts each branch once. */
-export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "off" | "detached" | "at_work" | "at_rest">) {
-  const worktrees = [...tree.branches, ...tree.others, ...tree.off].filter((b) => b.worktree).length + tree.detached.length;
-  return { branches: tree.at_work + tree.off.length + tree.at_rest, worktrees, work: tree.at_work, off: tree.off.length, rest: tree.at_rest };
+/** The header's counts: every branch of the clone, the worktrees open on them (a detached one too), those at work, those off circuit, those
+ *  spent (*à nettoyer*, card 554) and those at rest: a partition, the brick counts each branch once. */
+export function cloneCounts(tree: Pick<CloneTree, "branches" | "others" | "off" | "spent" | "detached" | "at_work" | "at_spent" | "at_rest">) {
+  const worktrees = [...tree.branches, ...tree.others, ...tree.off, ...tree.spent].filter((b) => b.worktree).length + tree.detached.length;
+  return { branches: tree.at_work + tree.off.length + tree.at_spent + tree.at_rest, worktrees, work: tree.at_work, off: tree.off.length, spent: tree.at_spent, rest: tree.at_rest };
 }
+
+/** How many spent worktrees the list shows before it says "… N others": the group may be hundreds. */
+export const SPENT_LIST_LIMIT = 50;
 
 /** What the region says of an off-circuit branch it is arming, or has armed: busy, done (the card it made), or failed (why, in the gateway's words). */
 export type CloneOffRow = { phase: "busy" } | { phase: "done"; card: number } | { phase: "failed"; why: string };

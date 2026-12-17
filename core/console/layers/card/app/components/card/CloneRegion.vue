@@ -94,12 +94,14 @@ const copy = async (path: string) => {
             { label: t('card.clone.counts.worktrees'), value: counts.worktrees },
             { label: t('card.clone.counts.work'), value: counts.work },
             { label: t('card.clone.counts.off'), value: counts.off, ...(counts.off ? { tone: 'warn' as const } : {}) },
+            { label: t('card.clone.counts.spent'), value: counts.spent },
             { label: t('card.clone.counts.rest'), value: counts.rest },
           ]" data-test="clone-counts" />
           <CardCloneLegend />
         </div>
-        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length && !drawn.off.length">{{ t("card.clone.none") }}</BaseEmpty>
+        <BaseEmpty v-if="!drawn.branches.length && !drawn.others.length && !drawn.off.length && !drawn.spent.length">{{ t("card.clone.none") }}</BaseEmpty>
         <CardCloneOffRegion :board="board" :repository="repository" :query="query" />
+        <CardCloneSpentRegion :board="board" :repository="repository" :query="query" />
         <p v-if="query.trim() && !matching.length" class="clone-nomatch" data-test="clone-nomatch">{{ t("card.clone.filter.none", { q: query.trim() }) }}</p>
         <div class="clone-body" :data-open="sheet ? '' : undefined">
           <div ref="box" class="clone-tree-box" data-test="clone-tree-box">

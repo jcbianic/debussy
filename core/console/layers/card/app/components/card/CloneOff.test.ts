@@ -7,7 +7,7 @@ import CloneOff from "./CloneOff.vue";
 
 const NOW = Date.parse("2026-12-12T12:00:00Z");
 const pull = (n: number, extra: Record<string, unknown> = {}) => ({ ref: `o/r#${n}`, number: n, title: "t", url: `https://github.com/o/r/pull/${n}`, refusal: "", why: "", card: null, ...extra }) as CloneBranch["armable"];
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "work", current: false, commit: "abc1234", subject: `Sujet de ${name}`, committed_at: "2026-12-03T10:00:00Z", ahead: 1, behind: 76, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: `/r/.worktrees/${name}`, state: { path: `/r/.worktrees/${name}`, answered: true, missing: false, modified: 0, conflict: false, operation: "" }, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "work", stays: "", current: false, commit: "abc1234", subject: `Sujet de ${name}`, committed_at: "2026-12-03T10:00:00Z", ahead: 1, behind: 76, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: `/r/.worktrees/${name}`, state: { path: `/r/.worktrees/${name}`, answered: true, missing: false, modified: 0, conflict: false, operation: "" }, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
 const props = (branches: CloneBranch[], extra: Record<string, unknown> = {}) => ({ branches, total: branches.length, pullsWhy: "", stale: false, now: NOW, rows: {}, ...extra });
 
 test("the group keeps its title and a count; empty, it says that the check was made", async () => {
