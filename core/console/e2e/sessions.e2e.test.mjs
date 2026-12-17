@@ -7522,10 +7522,12 @@ const READING_DOC = [
   "| Nom | Valeur | " + Array.from({ length: 14 }, (_, i) => `Colonne ${i}`).join(" | ") + " |",
   "|---|---|" + "---|".repeat(14),
   "| un | 1 | " + Array.from({ length: 14 }, (_, i) => `un contenu large ${i}`).join(" | ") + " |", "",
+  "| Qui | Quoi | Pourquoi |", "|---|---|---|",
+  "| " + "une cellule longue qui passe à la ligne ".repeat(4) + " | " + "une autre cellule longue qui passe à la ligne ".repeat(4) + " | " + "et une troisième, tout aussi longue, qui passe à la ligne ".repeat(4) + " |", "",
   "---", "", "Fin.", "",
 ].join("\n");
 
-test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a column of 66 signs, a hierarchy of headings, a table that scrolls, the same on both paths, no review frame, a hover that moves nothing", EACH, async () => {
+test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a column of 72ch, a hierarchy of headings, a table that scrolls, the same on both paths, no review frame, a hover that moves nothing", EACH, async () => {
   writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un document à lire", board: "lecture" }) })).json();
@@ -7562,10 +7564,10 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
     await hydrated();
     await page.locator(".md--page h3").first().waitFor();
     assert.equal(await page.locator(type === "notes" ? ".card-doc--md" : "[data-view=formatted]").count(), 1, `${type}: the path it takes`);
-    // C1: no line of a long paragraph is wider than 75 signs
+    // C1: no line of a long paragraph is wider than 90 signs
     const rows = await lines(".md--page p");
     assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
-    assert.ok(Math.max(...rows) <= 75, `${type}: a line holds ${Math.max(...rows)} signs`);
+    assert.ok(Math.max(...rows) <= 90, `${type}: a line holds ${Math.max(...rows)} signs`);
     // C3: the headings go down strictly, and the third stays above the body
     const size = (selector) => page.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     const [h3, h4, h5, body] = [await size(".md--page h3"), await size(".md--page h4"), await size(".md--page h5"), await size(".md--page p")];
@@ -7601,6 +7603,37 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   await item.hover();
   await page.waitForFunction((e) => getComputedStyle(e).opacity === "1", await judge.elementHandle());
   assert.deepEqual(await text(), before);
+});
+
+test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells wraps instead of scrolling, at 1440px and at 1920px", EACH, async () => {
+  writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une colonne plus large", board: "lecture" }) })).json();
+  const path = join(tmp, "colonne.md");
+  writeFileSync(path, READING_DOC);
+  const put = debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path);
+  assert.equal(put.status, 0, put.stderr);
+  for (const [width, sheet] of [[1440, 1092], [1920, 1152]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+    await hydrated();
+    await page.locator(".md--page h3").first().waitFor();
+    const m = await page.evaluate(() => {
+      const tables = [...document.querySelectorAll(".md__table")];
+      const wrapping = tables.find((t) => t.querySelectorAll("th").length === 3);
+      const wide = tables.find((t) => t.querySelectorAll("th").length > 3);
+      return {
+        p: document.querySelector(".md--page > p").getBoundingClientRect().width,
+        sheet: document.querySelector("[data-view=formatted]").getBoundingClientRect().width,
+        wraps: wrapping.scrollWidth === wrapping.clientWidth,
+        wideScrolls: wide.scrollWidth > wide.clientWidth,
+      };
+    });
+    assert.ok(Math.abs(m.p - 647) <= 2, `${width}: column ${m.p}`);
+    assert.ok(Math.abs(m.sheet - sheet) <= 2, `${width}: sheet ${m.sheet}`);
+    assert.equal(m.wraps, true, `${width}: the table of long cells wraps`);
+    assert.equal(m.wideScrolls, true, `${width}: a wide table still scrolls in its block`);
+  }
 });
 
 const NOTES_BOARD = `[board]
