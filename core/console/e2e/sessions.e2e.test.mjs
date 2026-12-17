@@ -7636,6 +7636,72 @@ test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells
   }
 });
 
+// A long text for the margin: 14 passages of 5 paragraphs, each a screen high, so that the document runs over 10 screens.
+const LONG_DOC = Array.from({ length: 14 }, (_, i) => [`## Partie ${i + 1}`, ...Array.from({ length: 5 }, (_, j) => `Paragraphe ${i + 1}.${j + 1} : ${"un texte assez long pour tenir sur plusieurs lignes de la colonne. ".repeat(6)}`)].join("\n\n")).join("\n\n") + "\n";
+
+test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers another at any scroll, the nearest four of each edge are docked, a passage of four blocks is level with its first one, and a click on a docked line leads to its passage", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un long cadrage annoté", board: "notes" }) })).json();
+  const path = join(tmp, "long.md");
+  writeFileSync(path, LONG_DOC);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const lines = LONG_DOC.split("\n");
+  const lineOf = (needle) => lines.findIndex((l) => l.startsWith(needle)) + 1;
+  const find = (o) => (o && typeof o === "object" ? (Array.isArray(o.comments) && typeof o.id === "number" ? o : Object.values(o).map(find).find(Boolean)) : undefined);
+  const deposit = find(await (await gateway(`/cards/${id}`)).json());
+  assert.ok(deposit, "the deposit is found on the card");
+  // ten threads, one every ~1.4 parts; the fourth covers four blocks (a heading and three paragraphs)
+  const at = (k) => lineOf(`Paragraphe ${1 + Math.floor(k * 1.4)}.${(k % 3) + 1} `);
+  const threads = Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
+  const posted = await gateway(`/cards/${id}/comments`, { method: "POST", headers: json, body: JSON.stringify(threads) });
+  assert.equal(posted.status, 200, await posted.text());
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] .source__inset").length === 10 && [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const state = () => page.evaluate(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].map((e) => {
+    const r = e.getBoundingClientRect();
+    return { rank: Number(e.dataset.rank), dock: e.dataset.docked ?? null, hidden: e.hasAttribute("data-hidden"), top: r.top, bottom: r.bottom, vh: innerHeight };
+  }));
+  // C3: a passage of four blocks, on the screen: its thread is level with the top of its first block (±2px) when nothing pushes it
+  const fourth = at(3);
+  await page.evaluate((n) => document.getElementById(`L${n}`).scrollIntoView({ block: "center" }), fourth);
+  await settle();
+  const level = await page.evaluate((n) => {
+    const t = document.querySelector('[data-view=formatted] .source__inset[data-rank="4"]');
+    return { thread: t.getBoundingClientRect().top, block: document.getElementById(`L${n}`).getBoundingClientRect().top, docked: t.dataset.docked ?? null };
+  }, fourth);
+  assert.equal(level.docked, null, "the thread of a passage on the screen is whole");
+  assert.ok(Math.abs(level.thread - level.block) <= 2, `level with its first block: ${JSON.stringify(level)}`);
+  // C2: at 0, 25, 50, 75 and 100 % of the scroll, no thread shown covers another, and what is hidden is what the four nearest of an edge leave
+  for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+    await page.evaluate((p) => scrollTo(0, p * (document.documentElement.scrollHeight - innerHeight)), part);
+    await settle();
+    const all = await state();
+    const shown = all.filter((x) => !x.hidden);
+    shown.forEach((a, i) => shown.slice(i + 1).forEach((b) => assert.ok(a.bottom <= b.top + 1 || b.bottom <= a.top + 1, `${part}: thread ${a.rank} covers ${b.rank}: ${JSON.stringify(all)}`)));
+    for (const edge of ["up", "down"]) {
+      const docked = all.filter((x) => x.dock === edge);
+      const kept = edge === "up" ? docked.slice(-4) : docked.slice(0, 4);
+      assert.deepEqual(docked.filter((x) => !x.hidden).map((x) => x.rank), kept.map((x) => x.rank), `${part}: the four nearest of ${edge} are shown: ${JSON.stringify(all)}`);
+    }
+  }
+  // C5: a click on a docked line ↓ leads to its passage: it arrives in the first third of the screen and rings
+  await page.evaluate(() => scrollTo(0, 0));
+  await settle();
+  const down = (await state()).find((x) => x.dock === "down" && !x.hidden);
+  assert.ok(down, "a docked line ↓ is shown at the top of the text");
+  await page.locator(`[data-view=formatted] .source__inset[data-rank="${down.rank}"]`).click();
+  await page.waitForFunction((rank) => document.querySelector(`[data-view=formatted] [data-test=source-row][data-pulse]`) && !document.querySelector(`.source__inset[data-rank="${rank}"]`).hasAttribute("data-docked"), down.rank);
+  const arrived = await page.evaluate(() => {
+    const row = document.querySelector("[data-view=formatted] [data-test=source-row][data-pulse]");
+    return { top: row.getBoundingClientRect().top, vh: innerHeight };
+  });
+  assert.ok(arrived.top > 0 && arrived.top < arrived.vh * 0.5, `the passage is in the upper part of the screen: ${JSON.stringify(arrived)}`);
+});
+
 const NOTES_BOARD = `[board]
 name = "Notes"
 [[types]]
