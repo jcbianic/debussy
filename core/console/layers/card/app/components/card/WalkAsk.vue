@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The panel of a question put from the walkthrough (card 548): a slide-over without a veil, so that the step stays readable beside it. Its head says who is asked (`agents`, a native select of
 // name and role; the choice is `agent`) and whether the choice is kept for the next questions; its body is the conversation of that agent about the card, which the Session layer's region reads
-// and writes to (`send` is the owner's route: the card's `converse`); `prefill` is the address the field begins with. Presents only: the region acts.
+// and writes to (one region per agent, remounted when the choice changes, so that its draft and its prefill are the same agent's; `send` is the owner's route: the card's `converse`); `prefill` is the address the field begins with. Presents only: the region acts.
 const { t } = useI18n();
 const props = defineProps<{ card: string; agents: readonly { id: string; name: string; title: string }[]; agent: string; kept: boolean; session: string; prefill: string; send: (text: string) => Promise<unknown> }>();
 const open = defineModel<boolean>("open", { required: true });
@@ -20,7 +20,7 @@ const name = computed(() => props.agents.find((a) => a.id === props.agent)?.name
         </label>
         <small data-test="walk-ask-kept">{{ kept ? t("card.walkthrough.ask.kept") : t("card.walkthrough.ask.default") }}</small>
       </p>
-      <SessionConversationRegion v-if="open && agent" :session="session" :owner="`card-walk-ask:${card}:${agent}`" :send="(text) => send(text)" :composer="{ surface: 'card-agent', about: `card:${card}`, dataTest: 'walk-ask-tell', label: t('card.walkthrough.ask.label'), placeholder: t('card.walkthrough.ask.placeholder'), files: false, prefill }">
+      <SessionConversationRegion v-if="open && agent" :key="agent" :session="session" :owner="`card-walk-ask:${card}:${agent}`" :send="(text) => send(text)" :composer="{ surface: 'card-agent', about: `card:${card}`, dataTest: 'walk-ask-tell', label: t('card.walkthrough.ask.label'), placeholder: t('card.walkthrough.ask.placeholder'), files: false, prefill }">
         <template #empty><BaseEmpty data-test="walk-ask-nothing">{{ t("card.walkthrough.ask.nothing", { agent: name }) }}</BaseEmpty></template>
       </SessionConversationRegion>
     </template>

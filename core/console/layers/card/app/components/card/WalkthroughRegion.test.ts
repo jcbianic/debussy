@@ -300,3 +300,22 @@ test("548:C3 while a question goes, a second click sends no second one", async (
   await settle();
   unmount();
 });
+
+test("548:C2 an address left as it was yields to the next after the agent changed with the panel open", async () => {
+  const { findAll, unmount } = await asking();
+  (findAll("[data-test=walk-ask]")[0] as HTMLElement).click();
+  await settle();
+  const select = document.querySelector("[data-test=walk-ask-agent]") as HTMLSelectElement;
+  select.value = "dev";
+  select.dispatchEvent(new Event("change"));
+  await settle();
+  (findAll("[data-test=walk-ask]")[1] as HTMLElement).click();
+  await settle();
+  assert.match(field().value, /^Étape 2\/2 « .+ » : $/, "the panel open, the other agent");
+  panel().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await settle();
+  (findAll("[data-test=walk-ask-why]")[0] as HTMLElement).click();
+  await settle();
+  assert.match(field().value, /^Étape 1\/2 « .+ », explication : $/, "closed, then another target");
+  unmount();
+});
