@@ -1244,6 +1244,35 @@ class RangeSignal(View):
     need: int = USUAL_MIN
 
 
+class CardMarkFile(View):
+    """A file a mark holds: the deposit's place in the journal (`?f=` of its page), its name, whether pruning dropped it."""
+
+    id: int
+    name: str
+    pruned: bool = False
+
+
+class CardMark(View):
+    """A mark of the card in its handler's thread (`card.marks`): a deposit, put where the thread was when it was made. `where` says
+    the anchor: `lead` (before the handler's first run, or no thread), `during` a run (before its reply), `reply` (under the reply of the run,
+    `run`, that ended last before it); `version` is the one the mark stands for (0: nothing deposited), `latest` the type's last."""
+
+    kind: Literal["deposit", "cite"]
+    where: Literal["lead", "during", "message", "reply"]
+    run: int = 0  # the handler's run (its number); 0 with `lead`
+    message: int = 0  # `message`: the place of the message that cites
+    type: str
+    label: str
+    form: str
+    version: int = 0
+    latest: int = 0
+    state: Literal["current", "replaced", "absent", "missing"] = "current"
+    at: str = ""
+    actor: str = ""
+    actor_name: str = ""
+    files: list[CardMarkFile] = []
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -1295,6 +1324,7 @@ class CardDetail(View):
     )
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
+    marks: list[CardMark] = []  # its deposits placed in its handler's thread (`card.marks`): what the conversation tab draws
     walked: list[
         str
     ] = []  # the prints of the walkthrough steps the Director validated (`Step.print`): the last line `walk` of each says so
