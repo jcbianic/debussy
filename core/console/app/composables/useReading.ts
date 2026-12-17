@@ -13,8 +13,7 @@ export function useReading(targets: () => readonly Element[], options: { line?: 
   function follow() {
     stop();
     const els = targets();
-    reading.value = { ...REST };
-    if (typeof IntersectionObserver === "undefined" || !els.length) return;
+    if (typeof IntersectionObserver === "undefined" || !els.length) { reading.value = { ...REST }; return; }   // else what was read stays read until the observer's first report names every target (card 549)
     const line = options.line?.() ?? (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
     const reached = els.map(() => false);
     const crossing = els.map(() => false);   // the head is on the line now
@@ -41,7 +40,6 @@ export function useReading(targets: () => readonly Element[], options: { line?: 
       observers.push(ending);
       ending.observe(last);
     }
-    settle();
   }
   onMounted(follow);
   watch(() => targets(), () => nextTick(follow));

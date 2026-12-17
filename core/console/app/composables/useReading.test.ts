@@ -71,3 +71,16 @@ test("new targets are watched again and the old observers let go", async () => {
   await unmount();
   assert.equal(observers.at(-1)!.disconnected, true);
 });
+
+test("549:C11 the same targets watched again keep the target read until the observer reports", async () => {
+  with_();
+  const a = el("a"), b = el("b");
+  const list = ref<Element[]>([a, b]);
+  const { result, unmount } = await mountComposable(() => useReading(() => list.value));
+  observers.at(-1)!.notify([at(b, true, 0)]);
+  assert.equal(result.value.at, 1);
+  list.value = [a, b];
+  await settle();
+  assert.equal(result.value.at, 1, "no flash back to the first target");
+  await unmount();
+});
