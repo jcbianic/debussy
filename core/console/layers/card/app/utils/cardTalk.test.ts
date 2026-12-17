@@ -119,3 +119,7 @@ test("a mark's note: the first version, what it replaces, what replaced it (firs
   assert.deepEqual(cardMarkNote(mark({ version: 1, latest: 3, state: "replaced" })), { kind: "replaced", n: 3 });
   assert.deepEqual(cardMarkNote(mark({ version: 2, files: [{ id: 41, name: "a.md", pruned: true }] })), { kind: "pruned", n: 0 });
 });
+
+test("a replaced mark of a form with no page leads to the tab of its type, not to a page that form does not have", () => {
+  assert.equal(cardMarkLinks({ id: 12 }, mark({ form: "link", version: 1, latest: 2, state: "replaced" })).latest, "/cards/12?vue=framing");
+});

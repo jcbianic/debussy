@@ -1770,7 +1770,11 @@ class Cards:
         while the card holds no deposit (no mark to place: the page of a card that deposited nothing pays nothing for them)."""
         if handler is None or not any(v.deposits for g in groups for t in g.types for v in t.versions):
             return []
-        return [rel.Run(r.id, handler.id, r.n, r.status, r.started_at, r.ended_at) for r in self._sessions.get(handler.id).runs]
+        try:
+            runs = self._sessions.get(handler.id).runs
+        except DomainError:  # a session gone since the handler was read: the marks stand at the head of the thread, the page still reads
+            return []
+        return [rel.Run(r.id, handler.id, r.n, r.status, r.started_at, r.ended_at) for r in runs]
 
     def _split_members(self, c: CardEntry) -> tuple[CardEntry, builtins.list[CardEntry]] | None:
         """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): the parent card and her sub-cards not archived, in

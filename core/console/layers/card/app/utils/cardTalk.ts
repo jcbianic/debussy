@@ -63,7 +63,7 @@ export function cardMarkLinks(card: Pick<CardView, "id">, m: CardTalkMark): { op
   const to = (id: number) => (page ? `${cardArtifactPath(card, m.type, m.version)}?f=${id}` : cardTabPath(card, m.type));
   const files = m.files.map((f) => ({ ...f, to: f.pruned ? null : to(f.id) }));
   const first = m.files.find((f) => !f.pruned);
-  return { open: first ? to(first.id) : null, files, latest: m.state === "replaced" ? cardArtifactPath(card, m.type, m.latest) : null };
+  return { open: first ? to(first.id) : null, files, latest: m.state !== "replaced" ? null : page ? cardArtifactPath(card, m.type, m.latest) : cardTabPath(card, m.type) };
 }
 
 /** The note of a mark: « remplacée par vN » when a later version exists (before all), « élagué » when every file is, else « première version » (v1) or « remplace v{n-1} ». */
