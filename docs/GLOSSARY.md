@@ -803,6 +803,12 @@ card (the clone's root too); *spent* when it has a worktree, a finished card and
 *en travail / à nettoyer / au repos*.
 _Avoid_: Active/inactive, stale, dormant, dead
 
+**Tidy**:
+The Director's one gesture on the spent branches of a clone (card 554): the worktrees whose card is delivered, clean, with no operation
+under way and no live session in them, are removed, each read again just before and never forced; the branches and their commits stay.
+What a card keeps, or git refuses, is said with its reason. French: *nettoyer*.
+_Avoid_: Prune, clean up (prune is git's own, which also forgets the worktrees whose folder is gone, and this does not), delete
+
 **Recipe**:
 A command a board names once in its file, which an artifact type cites (ADR 0099). French: *recette*.
 _Avoid_: Script, task, preset

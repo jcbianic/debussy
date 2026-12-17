@@ -1463,8 +1463,34 @@
         "hide": "Masquer la liste",
         "list": "Worktrees à nettoyer",
         "more": "… {n} autre | … {n} autres",
+        "clean": "Nettoyer {n} worktree | Nettoyer {n} worktrees",
+        "cleaning": "Nettoyage…",
+        "confirm": {
+          "title": "Nettoyer {n} worktree ? | Nettoyer {n} worktrees ?",
+          "removed": "Retiré | Retirés ({n})",
+          "kept": "Gardé (carte non livrée) | Gardés (cartes non livrées)",
+          "safety": "Les branches et leurs commits restent · relu juste avant chaque retrait · les fichiers ignorés (dépendances, caches) partent avec le dossier.",
+          "cancel": "Annuler",
+          "ok": "Retirer {n} worktree | Retirer {n} worktrees"
+        },
+        "report": {
+          "removed": "{n} retiré | {n} retirés",
+          "kept": "{n} gardé | {n} gardés",
+          "left": "{n} non traité : relancez | {n} non traités : relancez",
+          "close": "Fermer",
+          "copy": "Copier le chemin {path}"
+        },
         "why": {
-          "undelivered": "fermée sans livraison"
+          "undelivered": "fermée sans livraison",
+          "occupied": "une session y travaille",
+          "missing": "dossier disparu",
+          "mute": "git ne répond pas",
+          "rebase": "rebase en cours",
+          "merge": "fusion en cours",
+          "conflict": "conflit",
+          "modified": "fichiers modifiés ou non suivis",
+          "changed": "changé depuis la lecture",
+          "refused": "git a refusé"
         }
       },
       "off": {

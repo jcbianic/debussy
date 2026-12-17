@@ -266,8 +266,22 @@
 .clone-spent [data-tone="warn"] { color: var(--sk-warn); }
 .clone-spent__toggle { justify-self: start; margin: 0 12px 8px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; font-size: 12.5px; cursor: pointer; }
 .clone-spent__list { margin: 0; padding: 0; list-style: none; }
-.clone-spent__row { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--sk-line); font-size: 12.5px; }
+.clone-spent__row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--sk-line); font-size: 12.5px; }
 .clone-spent__row code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink); font: 600 12.5px/1.2 var(--sk-font-mono); }
 .clone-spent__row .clone-spent__path { min-width: 0; flex: 1; color: var(--sk-ink3); font-weight: 400; }
 .clone-spent__card { color: var(--sk-ink2); font: 12px var(--sk-font-mono); }
 .clone-spent__more { padding: 6px 12px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); font-size: 12px; }
+.clone-spent__act { padding: 0 12px; }
+.clone-spent > [data-test="clone-spent-failed"] { margin: 0 12px; }
+.clone-spent__report { display: grid; gap: 4px; margin: 0 12px 8px; border-top: 1px solid var(--sk-line); }
+.clone-spent__report header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
+.clone-spent__report h3 { margin: 0; color: var(--sk-ink); font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+button.clone-spent__path { padding: 0; border: 0; background: none; font: 12px var(--sk-font-mono); text-align: left; cursor: pointer; }
+.clone-spent__said { flex-basis: 100%; color: var(--sk-ink3); font-size: 11.5px; }
+.clone-spent-confirm { display: grid; gap: 12px; }
+.clone-spent-confirm__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.clone-spent-confirm h3 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.clone-spent-confirm ul { display: grid; gap: 2px; max-height: 40vh; margin: 0; padding: 0; overflow: auto; list-style: none; font-size: 12.5px; }
+.clone-spent-confirm code { font: 12.5px var(--sk-font-mono); }
+.clone-spent-confirm__safety { margin: 0; color: var(--sk-ink3); font-size: 12px; }
+.clone-spent-confirm__acts { display: flex; justify-content: flex-end; gap: 8px; }

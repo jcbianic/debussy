@@ -1463,8 +1463,34 @@
         "hide": "Hide the list",
         "list": "Worktrees to clean",
         "more": "… {n} other | … {n} others",
+        "clean": "Clean {n} worktree | Clean {n} worktrees",
+        "cleaning": "Cleaning…",
+        "confirm": {
+          "title": "Clean {n} worktree? | Clean {n} worktrees?",
+          "removed": "Removed | Removed ({n})",
+          "kept": "Kept (card not delivered) | Kept (cards not delivered)",
+          "safety": "Branches and their commits stay · read again just before each removal · ignored files (dependencies, caches) go with the folder.",
+          "cancel": "Cancel",
+          "ok": "Remove {n} worktree | Remove {n} worktrees"
+        },
+        "report": {
+          "removed": "{n} removed",
+          "kept": "{n} kept",
+          "left": "{n} not done: run it again",
+          "close": "Close",
+          "copy": "Copy the path {path}"
+        },
         "why": {
-          "undelivered": "closed without delivery"
+          "undelivered": "closed without delivery",
+          "occupied": "a session is working in it",
+          "missing": "folder gone",
+          "mute": "git is not answering",
+          "rebase": "rebase under way",
+          "merge": "merge under way",
+          "conflict": "in conflict",
+          "modified": "modified or untracked files",
+          "changed": "changed since the reading",
+          "refused": "git refused"
         }
       },
       "off": {

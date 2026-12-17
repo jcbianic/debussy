@@ -4,8 +4,11 @@
 // why one stays (`stays`); nothing is computed here but the cut of the list.
 import { SPENT_LIST_LIMIT, type CloneBranch } from "../../utils/cardClone.ts";
 import { shortPath } from "../../../../../app/utils/format.ts";
+import type { Schemas } from "~/utils/gateway.gen";
+import { spentSummary } from "../../composables/useCardCloneSpent.ts";
 
-const props = defineProps<{ branches: readonly CloneBranch[]; total: number; all?: readonly CloneBranch[] }>();
+const props = defineProps<{ branches: readonly CloneBranch[]; total: number; all?: readonly CloneBranch[]; clean?: number; can?: boolean; busy?: boolean; report?: Schemas["CloneTidied"]; failed?: string }>();
+const emit = defineEmits<{ ask: []; dismiss: []; copy: [path: string] }>();
 const { t } = useI18n();
 const open = ref(false);
 const group = computed(() => props.all ?? props.branches);
@@ -13,6 +16,14 @@ const removable = computed(() => group.value.filter((b) => !b.stays).length);
 const undelivered = computed(() => group.value.filter((b) => b.stays === "undelivered").length);
 const listed = computed(() => props.branches.slice(0, SPENT_LIST_LIMIT));
 const more = computed(() => Math.max(0, props.branches.length - SPENT_LIST_LIMIT));
+const sum = computed(() => (props.report ? spentSummary(props.report, t) : ""));
+const reasons: Record<string, () => string> = {
+  undelivered: () => t("card.clone.spent.why.undelivered"), occupied: () => t("card.clone.spent.why.occupied"), missing: () => t("card.clone.spent.why.missing"),
+  mute: () => t("card.clone.spent.why.mute"), rebase: () => t("card.clone.spent.why.rebase"), merge: () => t("card.clone.spent.why.merge"),
+  conflict: () => t("card.clone.spent.why.conflict"), modified: () => t("card.clone.spent.why.modified"), changed: () => t("card.clone.spent.why.changed"),
+  refused: () => t("card.clone.spent.why.refused"),
+};
+const whyOf = (why: string) => reasons[why]?.() ?? why;
 </script>
 
 <template>
@@ -26,6 +37,25 @@ const more = computed(() => Math.max(0, props.branches.length - SPENT_LIST_LIMIT
       <li data-tone="ok" data-test="clone-spent-removable">✓ {{ t("card.clone.spent.removable", { n: removable }, removable) }}</li>
       <li v-if="undelivered" data-tone="warn" data-test="clone-spent-undelivered">{{ t("card.clone.spent.undelivered", { n: undelivered }, undelivered) }}</li>
     </ul>
+    <div v-if="total" class="clone-spent__act">
+      <UButton :label="t('card.clone.spent.clean', { n: clean ?? 0 }, clean ?? 0)" icon="i-lucide-brush-cleaning" color="primary" variant="soft" :loading="busy" :disabled="!can" data-test="clone-spent-clean" @click="emit('ask')" />
+    </div>
+    <UAlert v-if="failed" color="error" variant="subtle" :title="failed" data-test="clone-spent-failed" />
+    <section v-if="report" class="clone-spent__report" aria-labelledby="clone-spent-report-title" data-test="clone-spent-report">
+      <header>
+        <h3 id="clone-spent-report-title" data-test="clone-spent-report-sum">{{ sum }}</h3>
+        <UButton :label="t('card.clone.spent.report.close')" color="neutral" variant="ghost" size="xs" data-test="clone-spent-report-close" @click="emit('dismiss')" />
+      </header>
+      <ul v-if="report.kept.length" class="clone-spent__list">
+        <li v-for="k in report.kept" :key="k.branch" class="clone-spent__row" data-test="clone-spent-report-row">
+          <code :title="k.branch">{{ k.branch }}</code>
+          <span v-if="k.card" class="clone-spent__card">#{{ k.card }}</span>
+          <button v-if="k.worktree" type="button" class="clone-spent__path" :title="k.worktree" :aria-label="t('card.clone.spent.report.copy', { path: k.worktree })" data-test="clone-spent-report-path" @click="emit('copy', k.worktree)">{{ shortPath(k.worktree) }}</button>
+          <span class="clone-spent__why" data-tone="warn" data-test="clone-spent-report-why">{{ whyOf(k.why) }}</span>
+          <small v-if="k.said" class="clone-spent__said" data-test="clone-spent-report-said">{{ k.said }}</small>
+        </li>
+      </ul>
+    </section>
     <button v-if="total" type="button" class="clone-spent__toggle" :aria-expanded="open" aria-controls="clone-spent-list" data-test="clone-spent-toggle" @click="open = !open">
       {{ open ? t("card.clone.spent.hide") : t("card.clone.spent.show") }}
     </button>
@@ -34,7 +64,7 @@ const more = computed(() => Math.max(0, props.branches.length - SPENT_LIST_LIMIT
         <code :title="b.name">{{ b.name }}</code>
         <span v-if="b.card" class="clone-spent__card">#{{ b.card }}</span>
         <code class="clone-spent__path" :title="b.worktree">{{ shortPath(b.worktree) }}</code>
-        <span v-if="b.stays" class="clone-spent__why" data-tone="warn" data-test="clone-spent-why">{{ t("card.clone.spent.why.undelivered") }}</span>
+        <span v-if="b.stays" class="clone-spent__why" data-tone="warn" data-test="clone-spent-why">{{ whyOf(b.stays) }}</span>
       </li>
       <li v-if="more" class="clone-spent__more" data-test="clone-spent-more">{{ t("card.clone.spent.more", { n: more }, more) }}</li>
     </ul>

@@ -21,6 +21,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   lines: () => gateway<Schemas["BoardLines"]>("/api/cards/stats"),
   /** The shape of a board's clone (the default repository unless `repository`), read from its refs, never fetched: outside the ledger, read again by the page's period. */
   clone: (board: string, repository = "") => gateway<Schemas["CloneTree"]>(`/api/cards/board/${encodeURIComponent(board)}/clone`, { query: { repository: repository || undefined } }),
+  /** Retires the worktrees of the spent branches `branches` of a board's clone, the names a confirmation showed (card 554): one at a time, read again just before, never forced, no branch touched; the answer comes when it ended or ran out of budget (409: another tidy runs). */
+  tidyClone: (board: string, repository: string, branches: string[]) => gateway<Schemas["CloneTidied"]>(`/api/cards/board/${encodeURIComponent(board)}/clone/tidy`, { method: "POST", query: { repository: repository || undefined }, body: { branches } }),
   /** A card armed from the open pull request `pull` (`owner/name#42`) of a board's repository, of the type `card arm --pull` gives it (409: armed, held, a fork, closed, merged). */
   armPull: (board: string, pull: string) => gateway<Schemas["CardView"]>("/api/cards/arm", { method: "POST", body: { board, pull } }),
   detail: (id: string) => gateway<CardDetail>(at(id)),
