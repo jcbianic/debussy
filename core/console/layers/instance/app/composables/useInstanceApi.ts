@@ -1,7 +1,7 @@
 // The gateway's relay for the instance: a function per route, no rule. The shapes are in utils/instance.ts.
 import type { Persona } from "~/utils/persona";
 import type { Schemas } from "~/utils/gateway.gen";
-import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
+import type { About, DirectorPersona, Instance, InstanceRepository, InstanceExtension, InstanceInvited, InstanceLogins, InstanceSetup, InstanceSteward, InstanceArtifactsFirst, InstanceConsoleCommand, InstanceShortcuts, InstanceTold, UpdateCheck, Upkeep, Waiting } from "../utils/instance";
 type Upload = { name: string; data: string };   // a file as the gateway takes it, in base64 (ADR 0080)
 
 export const useInstanceApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)
@@ -39,6 +39,8 @@ export const useInstanceApi = (gateway = useGateway()) => ({   // with the Direc
   startExtensions: (text: string, extension: string | null, files: Upload[] = []) =>
     gateway<InstanceTold>("/api/instance/extensions/sessions", { method: "POST", body: { text, extension, ...(files.length ? { files } : {}) } }),
   restart: () => gateway<{ asked_at: string }>("/api/instance/restart", { method: "POST" }),
+  /** The artifact types the instance's `[artifacts] first` puts first on every board, as its debussy.toml says them now, or why it does not read. */
+  artifactsFirst: () => gateway<InstanceArtifactsFirst>("/api/instance/artifacts"),
   /** The console's shortcuts the instance chooses, as its debussy.toml says them now (no restart: read at each ask). */
   shortcuts: () => gateway<InstanceShortcuts>("/api/instance/shortcuts"),
   /** The Director's shortcuts, by command id, written over the file's `[shortcuts]` tables. */

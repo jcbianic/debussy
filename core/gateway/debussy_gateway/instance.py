@@ -41,6 +41,8 @@ GET  /instance/conversations
                         the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205)
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
+GET  /instance/artifacts {first, problem}: the artifact types the instance's `[artifacts] first` puts first on every board (card 556), as its file
+                        says them now (read at each ask), or `problem`, why it does not read (then `first` is empty); empty when Debussy runs bare
 GET  /instance/shortcuts {chosen: {command id: [keys]}, problem}: the console's shortcuts the instance chooses, its `[shortcuts]`
                         tables as the file says them now (read at each ask: no restart; `problem`, why they do not read); none bare
 PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those tables; as the file now says them; 422 for a key
@@ -109,6 +111,8 @@ GET  /instance/conversations
                         the open ones and those closed for under 7 days, each `assignment` carrying its `hand` (card 205)
 POST /instance/sessions {text}  a new session of the instance (in its folder, its first message the brief then the text, which
                         may be empty); the Director then speaks to it on its session page; 404 when Debussy runs bare
+GET  /instance/artifacts {first, problem}: the artifact types the instance's `[artifacts] first` puts first on every board (card 556), as its file
+                        says them now (read at each ask), or `problem`, why it does not read (then `first` is empty); empty when Debussy runs bare
 GET  /instance/shortcuts {chosen: {command id: [keys]}, problem}: the console's shortcuts the instance chooses, its `[shortcuts]`
                         tables as the file says them now (read at each ask: no restart; `problem`, why they do not read); none bare
 PUT  /instance/shortcuts {chosen}  the Director's shortcuts, written over those tables; as the file now says them; 422 for a key
@@ -173,7 +177,7 @@ from debussy.instance import (
     Waiting,
 )
 from debussy.kernel.extension import Extension
-from debussy.kernel.instance import Instance
+from debussy.kernel.instance import ArtifactsFirst, Instance
 from debussy.runtime import Restart, UpdateCheck, locked
 from debussy.session import Attachment, Told
 from debussy_gateway.director import Who
@@ -250,6 +254,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.post("/sessions", response_model=Told)
     def start(body: Say, who: Who) -> Told:
         return bricks().instance.start(body.text, files=body.files, caller=who)
+
+    @r.get("/artifacts", response_model=ArtifactsFirst)
+    def artifacts() -> ArtifactsFirst:
+        return bricks().instance.artifacts_first()
 
     @r.get("/shortcuts", response_model=Shortcuts)
     def shortcuts() -> Shortcuts:

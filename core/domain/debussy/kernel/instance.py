@@ -44,6 +44,10 @@ owns it, and its definition is a versioned file of its repository, not a table o
     after = "14d"               # optional: how long a card stays at a final state before it is told, `<n>m|h|d`, 1m to 365d (default 7d)
     prune = true                # optional: the archivist also prunes: only the last version of each type of artifact keeps its file (default false)
 
+    [artifacts]                 # optional: the artifact types every board's cards read first in each step (card 556), the most urgent first;
+    first = ["walkthrough", "review"]   # read at each ask, so a change applies at once; a board's own list comes before it, a type a board does not
+                                # declare is ignored on it; a list that does not read is ignored whole (`artifacts_first` says why), never a reason to stop
+
     [extensions.<name>]         # optional: an extension the instance turns on, its own configuration in the table (ADR 0057; `kernel.extension`)
     language = "fr"             # `enabled = false` turns it off; the kernel keeps the rest as written and the extension validates it
 
@@ -59,6 +63,7 @@ owns it, and its definition is a versioned file of its repository, not a table o
 
     find(Path.cwd())     the first folder from there up that holds a `debussy.toml`, or None
     read(folder)         its `Instance`; a bad file is INVALID, a folder without one NOT_FOUND
+    artifacts_first(folder)   its `[artifacts] first` as the file says it now, or why it does not read (`ArtifactsFirst`; never raises)
     read_local(folder)   the settings of its `.env.local` (`LOCAL_KEYS` only), {} when there is none
     is_port(value)       whether a value is a port: an integer from 1 to 65535 (the one rule, the file's and the environment's)
     debussy_version()    the version of Debussy that runs (its package's, as its tag says it)
@@ -406,6 +411,30 @@ def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, .
         seen.update(ids)
         groups.append((name.strip(), tuple(ids)))
     return tuple(groups)
+
+
+class ArtifactsFirst(View):
+    first: list[str] = Field(default_factory=list)  # the artifact types every board's cards read first, each once, at its first place
+    problem: str = ""  # why the list does not read: it is then ignored whole, and Debussy runs on
+
+
+def artifacts_first(folder: Path) -> ArtifactsFirst:
+    """The instance's `[artifacts] first` as its file says it now, read at each ask and never raising: a file that is missing, a table that
+    is no table, a list that is no list of texts, an unknown key, a TOML that does not parse, give no list and say why."""
+    try:
+        data = tomllib.loads((folder / FILE).read_text()).get("artifacts", {})
+    except OSError:
+        return ArtifactsFirst()
+    except tomllib.TOMLDecodeError as e:
+        return ArtifactsFirst(problem=f"{FILE} : artifacts : le fichier ne se lit pas ({e})")
+    if not isinstance(data, dict):
+        return ArtifactsFirst(problem=f"{FILE} : artifacts : une table [artifacts] est attendue")
+    if unknown := sorted(set(data) - {"first"}):
+        return ArtifactsFirst(problem=f"{FILE} : artifacts.{unknown[0]} : clé inconnue, seule first est attendue")
+    first = data.get("first", [])
+    if not isinstance(first, list) or not all(isinstance(x, str) and x for x in first):
+        return ArtifactsFirst(problem=f"{FILE} : artifacts.first : une liste de types d'artefact (des textes) est attendue")
+    return ArtifactsFirst(first=list(dict.fromkeys(first)))
 
 
 def _relief(table: object, bad: Callable[[str], DomainError]) -> Relief:

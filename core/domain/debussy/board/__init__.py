@@ -185,7 +185,7 @@ from debussy.board.views import (
 from debussy.card import Cards, IssueGroupView
 from debussy.kernel.draft import Draft
 from debussy.kernel.errors import DomainError
-from debussy.kernel.instance import Group
+from debussy.kernel.instance import Group, artifacts_first
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
@@ -198,6 +198,11 @@ def _groups_of(folder: Path) -> tuple[Group, ...]:
         return read_instance(folder).groups
     except DomainError:
         return ()
+
+
+def _first_of(folder: Path) -> tuple[str, ...]:
+    """The instance's `[artifacts] first` as its file says it now (read at each ask: no restart); none while it does not read."""
+    return tuple(artifacts_first(folder).first)
 
 
 def wire(
@@ -233,6 +238,7 @@ def wire(
         clones_at=settings.runtime / "clones",
         folders_at=settings.runtime / "boards",
         groups=lambda: _groups_of(inst.folder),
+        first=lambda: _first_of(inst.folder),
         archive=lambda: inst.archive,
         cards=cards,
         paused=settings.paused,

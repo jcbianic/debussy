@@ -1270,6 +1270,9 @@ class CardDetail(View):
     moves: list[MoveView] = []
     gates: list[GateView] = []  # the gate of each state ahead of it: open, or who holds it and what is missing (`cycle.rules.gates`)
     awaited: list[AwaitedView] = []
+    artifacts_first: list[
+        str
+    ] = []  # the artifact types its board has its cards read first in each step (card 556); empty: the course's order
     held: list[HeldView] = []  # the decisions asked and not receivable yet, each with why (`cycle.rules.held`)
     waiting: list[WaitingLine] = []
     course: list[CourseStage] = []

@@ -99,11 +99,12 @@ from debussy.board.model import post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
-from debussy.board.rules import Rules, cycles
+from debussy.board.rules import Rules, cycles, ranked
 from debussy.board.stewards import StagePass, StewardsRead, TaskPass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
+    ArtifactRank,
     BoardConversation,
     BoardCreated,
     BoardDetail,
@@ -220,6 +221,7 @@ class Boards:
         folders_at: Path | None = None,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
+        first: Callable[[], Sequence[str]] = lambda: (),
         cards: Callable[[], Cards] | None = None,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
@@ -232,7 +234,7 @@ class Boards:
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `folders_at`: where a board with no clone has the folder of its conversations (`<id>` in it; ADR 0121); `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
-        read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
+        read at each ask so that a change applies at once (default: none); `first`: the instance's `[artifacts] first`, read at each ask the same way (card 556; default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
         (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
         Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
@@ -247,7 +249,8 @@ class Boards:
         self._folders = (
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
-        self._groups, self._archive = groups, archive
+        self._groups, self._archive, self._first = groups, archive, first
+        self._seen: tuple[str, ...] | None = None  # the instance's list as `list`, `apply_preset` or `artifacts_first` last read it
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
         self._lock = ledger.lock
@@ -1263,6 +1266,7 @@ class Boards:
         of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
         the machine's: the file is not rewritten. Returns the board."""
         del caller  # a setting of this machine, not of the instance's history
+        first = self._read_first()  # a file: read with the ledger's lock released
         with self._lock, self._store.transaction():
             b = self._need(key)
             known = () if _problem(b.definition) else _parsed(b.definition).presets
@@ -1290,6 +1294,7 @@ class Boards:
                 paused=self._store.state_pause(b.id),
                 halted=bool(self._store.board_paused(b.id)),
                 applied=p.id,
+                first=first,
             )
 
     def paused(self, key: str) -> bool:
@@ -1433,7 +1438,7 @@ class Boards:
         owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first()),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
@@ -1502,6 +1507,7 @@ class Boards:
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
         names = self._names(*found)
         places = self._places()
+        first = self._read_first()
         return BoardListing(
             boards=[
                 ListedBoard(
@@ -1516,6 +1522,7 @@ class Boards:
                             halted[b.id],
                             applied[b.id],
                             places(b.id),
+                            first,
                         )
                     ),
                     hidden=b.id in hidden,
@@ -1574,6 +1581,30 @@ class Boards:
         """The board's cycles, its active definition read once from the ledger alone, as `rules` reads it: what `build.py` hands Card
         as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return cycles(self._active(board)[1])
+
+    def artifacts_first(self, board: str) -> builtins.list[str]:
+        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
+        the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list from its file
+        as at each ask; empty when neither says one. A reading order only: no gate reads it."""
+        return self._ranked(board, self._read_first())
+
+    def artifacts_seen(self, board: str) -> builtins.list[str]:
+        """`artifacts_first` with the instance's list as `list`, `apply_preset` or `artifacts_first` last read it: no file read, what the
+        console polls (the page of a card) asks. The list moves on the next of those reads, which the console makes at each poll of the boards."""
+        return self._ranked(board, self._seen_first())
+
+    def _ranked(self, board: str, first: Sequence[str]) -> builtins.list[str]:
+        x = _read(self._need_read(board))  # one read of the board's row: the page of a card counts its queries
+        declared = {a.id for t in x.cards.types for a in t.artifacts}
+        return [t for t, _ in ranked(x.artifacts_first, first, declared)]
+
+    def _read_first(self) -> tuple[str, ...]:
+        """The instance's list read from its file now, and kept for the polled reads."""
+        self._seen = tuple(self._first())
+        return self._seen
+
+    def _seen_first(self) -> tuple[str, ...]:
+        return self._seen if self._seen is not None else self._read_first()
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger
@@ -1708,6 +1739,7 @@ class Boards:
         halted: bool = False,
         applied: str = "",
         place: tuple[str, int] = ("", 0),
+        first: Sequence[str] = (),
     ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups`, `capacity`, `by_state`, `paused` (its states') and `halted` (the board itself), `place` (its group, `_place`): what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
@@ -1729,6 +1761,8 @@ class Boards:
             applied,
             f"{FOLDER}/{b.id}{SUFFIX}",
         )
+        declared = {a.id for t in view.types for a in t.artifacts}
+        view.artifacts_first = [ArtifactRank(type=t, origin=o) for t, o in ranked(_parsed(b.definition).artifacts_first, first, declared)]
         posts = view.posts()
         known = self._agents.agent_names({p.agent for p in posts})
         for p in posts:

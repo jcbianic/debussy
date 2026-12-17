@@ -729,6 +729,7 @@ class World:
         self.groups: tuple[
             tuple[str, tuple[str, ...]], ...
         ] = ()  # the instance's `[[groups]]`, as the kernel reads them: (name, board ids), changed by a test at will
+        self.first: list[str] = []  # the instance's `[artifacts] first`, changed by a test at will
         self.archive: Archive | None = None  # the instance's `[archive]`, changed by a test at will
         self.on_pulls: dict[str, Pull] = {}  # the pull requests GitHub knows, by their address
         self.pull_labels: dict[
@@ -759,6 +760,7 @@ class World:
             clones_at=self.folder.parent / "runtime" / "clones",
             folders_at=self.folder.parent / "runtime" / "boards",
             groups=lambda: self.groups,
+            first=outside(ledger, "the instance's artifacts list", lambda: self.first),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),

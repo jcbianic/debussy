@@ -14,7 +14,7 @@ const FEATURE = type("feature", {
   artifacts: [artifact("spec", 1, { label: "Spécification", group: "Cadrage", description: LONG, gates: [g("deposit", "idea", "Idée"), g("verdict", "build", "Réalisation", { decision: "cadrage", decision_label: "Verdict de cadrage" })] }), artifact("plan", 2, { group: "Cadrage", description: "Court." }), artifact("demo", 3, { gates: [g("demand", "build", "Réalisation")], form: "server", recipe: "console", optional: true, interactive: "optional" }), artifact("shots", 0, { form: "captures", axes: { device: ["desktop", "phone"] }, interactive: "always" })],
 });
 const BUG = type("bug", { states: ["idea"] });
-const board = { states: [{ id: "idea", label: "Idée" }, { id: "build", label: "Réalisation" }], types: [FEATURE, BUG] };
+const board = { artifacts_first: [], states: [{ id: "idea", label: "Idée" }, { id: "build", label: "Réalisation" }], types: [FEATURE, BUG] };
 const PLACES = { "types[0].artifacts[0]": 20, "types[0].artifacts[1]": 26, "types[0].artifacts[2]": 31, "types[0].artifacts[3]": 40 };
 const mounted = (props = {}) => mount(SettingsArtifacts, { board, places: PLACES, linked: true, ...props });
 
@@ -96,4 +96,24 @@ test("533:C3 the requirement column: the marks in the path's order, a tone for R
 test("533:C4 the legend is on the page, not behind a hover, and defines Facultatif and Sans exigence", async () => {
   const { find } = await mounted();
   assert.match(text(find("[data-test=board-artifacts-legend]")!), /Facultatif : peut ne pas être déposé.*Sans exigence : rien ne l'exige ni ne le demande/);
+});
+
+const ranks = (first: { type: string; origin: "board" | "instance" }[]) => mounted({ board: { ...board, artifacts_first: first } });
+const cell = (el: Element, id: string) => text(el.querySelector(`[data-test=board-artifact-feature-${id}] [data-key='artifacts.first']`)!);
+
+test("556:C6 each artifact says its rank and its origin, the unranked '— · parcours'", async () => {
+  const { find } = await ranks([{ type: "demo", origin: "board" }, { type: "spec", origin: "instance" }]);
+  const body = find("[data-test=board-artifacts-feature]")!;
+  assert.deepEqual(["demo", "spec", "plan", "shots"].map((id) => cell(body, id)), ["1 · board", "2 · instance", "— · parcours", "— · parcours"]);
+});
+
+test("556:C6 the rank counts the types of the tab: a ranked type it does not declare leaves no gap", async () => {
+  const { find } = await ranks([{ type: "elsewhere", origin: "board" }, { type: "shots", origin: "board" }, { type: "plan", origin: "instance" }]);
+  const body = find("[data-test=board-artifacts-feature]")!;
+  assert.deepEqual(["shots", "plan"].map((id) => cell(body, id)), ["1 · board", "2 · instance"]);
+});
+
+test("556:C6 the section says what the rank does", async () => {
+  const { find } = await mounted();
+  assert.match(text(find("[data-test=board-artifacts-rank-legend]")!), /passent en tête/);
 });

@@ -91,6 +91,7 @@ async function copy(text: string) {
           <InstanceLoginsRegion v-if="about.instance" />
           <InstanceBoards v-if="about.instance" />
           <InstanceLibrary v-if="about.instance" />
+          <InstanceArtifactsRegion v-if="about.instance" />
           <InstanceShortcutsPanel v-if="about.instance" :shortcuts="keys.shortcuts.value ?? null" />
           <section class="instance-panel instance-panel--wide" data-test="instance-journal">
             <header class="instance-panel__head"><h2>{{ t("instance.journal") }}</h2></header>

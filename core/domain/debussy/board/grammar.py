@@ -195,6 +195,10 @@ whose grammar is this module's:
                                         # and its handler failed
     late = 60                           # optional: minutes after which a card awaiting the Director is late (default: never)
 
+    [artifacts]                         # optional: how the cards of the board order their artifacts (card 556); reading order only, no gate
+    first = ["review"]                  # optional: the artifact types that come first in each step of a card, in this order, each a type a card
+                                        # type declares ([[types.artifacts]]) and named once; the others keep the order of the course
+
     [watch]                             # optional: the task stewards, who are told of a card that stopped without a word (ADR 0046)
     steward = "gardien"                 # required: their post (like a state's `steward`)
     stalled = "30m"                     # required: how long a card must have stood still, unexplained, to be told (1m to 7d)
@@ -703,6 +707,7 @@ KEYS: dict[
             "columns",
             "types",
             "activity",
+            "artifacts",
             "routines",
             "presets",
             "watch",
@@ -763,6 +768,7 @@ KEYS: dict[
     "types.journal": frozenset({"id", "label", "by", "answers"}),
     "post": frozenset({"agents", "threshold", "brief", "tunable"}),  # the long form of a post, written in a line
     "activity": frozenset({"first", "late"}),
+    "artifacts": frozenset({"first"}),
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
     "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
@@ -815,7 +821,7 @@ class _Reader:
 
     def board(self, data: dict[str, Any]) -> Definition:
         for moved in ("artifacts", "decisions"):  # ADR 0021's board-wide keys: a card type's now (ADR 0022)
-            if moved in data:
+            if moved in data and not (moved == "artifacts" and isinstance(data[moved], dict)):  # a table is `[artifacts] first` (card 556)
                 raise self.bad(moved, f"se déclare dans un type de carte : [[types]] puis [[types.{moved}]]")
         if "roles" in data or "agents" in data:  # the agents' former forms, before ADR 0042 and before ADR 0067
             raise self.bad(
@@ -844,6 +850,7 @@ class _Reader:
         self.repository_ids = {r.id for r in repositories}
         recipes = self.read_recipes(data.get("recipes", []))
         cards = self.cycle(name, data)
+        artifacts_first = self.artifacts_first(data.get("artifacts", {}))
         if late := [i for i, r in enumerate(recipes) if r.ready and r.id not in self.served]:
             raise self.bad(
                 f"recipes[{late[0]}].ready", "ready est le délai d'un serveur pour répondre : aucun server ne cite cette recette"
@@ -894,6 +901,7 @@ class _Reader:
             project=project,
             statuses=dict(self.statuses),
             guide=guide,
+            artifacts_first=artifacts_first,
             members=members,
         )
         self.in_team(x)
@@ -1409,6 +1417,18 @@ class _Reader:
         if not isinstance(value, str) or not ROLE.fullmatch(value):
             raise self.bad(at, f"le nom d'un agent, un mot en minuscules, pas {value!r}")
         return value
+
+    def artifacts_first(self, value: Any) -> tuple[str, ...]:
+        """The board's `[artifacts] first` (card 556): the artifact types its cards read first in each step, each one a card type declares, once."""
+        a = self.table(value, "artifacts")
+        self.keys(a, "artifacts", "artifacts")
+        what = "un type d'artefact d'un type de carte ([[types.artifacts]])"
+        found = [
+            self.ref(x, f"artifacts.first[{i}]", self.artifact_ids, what)
+            for i, x in enumerate(self.items(a.get("first", []), "artifacts.first"))
+        ]
+        self.unique(found, "artifacts.first")
+        return tuple(found)
 
     def activity(self, value: Any) -> Activity:
         a = self.table(value, "activity")

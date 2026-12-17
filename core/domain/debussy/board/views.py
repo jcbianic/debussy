@@ -360,6 +360,13 @@ class RepositoryView(View):
     product: bool = False  # the instance's Product, which a file that names no repository gets as its default one
 
 
+class ArtifactRank(View):
+    """An artifact type read first on a board (card 556): its id, and where its place comes from, the board's own list or the instance's."""
+
+    type: str
+    origin: Literal["board", "instance"]
+
+
 class BoardView(View):
     """A board: who made it and when, and its active definition as the core reads it, its look (its icon and its colour) included; or,
     when that definition no longer reads (Debussy's grammar changed since it was adopted), why (`problem`), with nothing of it but its
@@ -375,6 +382,9 @@ class BoardView(View):
     start: str
     states: list[StateView]
     columns: list[ColumnView]
+    artifacts_first: list[
+        ArtifactRank
+    ] = []  # the artifact types read first on its cards, in order, each with its origin (`[artifacts] first`, card 556)
     types: list[CardTypeView] = []  # its card types, the first the default (the implicit one when its file declares none)
     issues: list[
         IssueGroupView
