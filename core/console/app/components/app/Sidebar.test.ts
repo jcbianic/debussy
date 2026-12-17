@@ -113,3 +113,16 @@ test("the Home's link wears the hand as a warn badge, which a screen reader hear
   assert.equal(find("[data-test=nav-home-badge]")!.getAttribute("data-tone"), "warn");
   assert.equal(find("[data-test=nav-home-badge]")!.textContent, "33 à traiter", "the figure, then its words for a screen reader");
 });
+
+test("561 the drawer (narrow) is drawn whole whatever the fold, and keeps its cross; wide, the fold still shows icons and its button", async () => {
+  const items = [{ id: "main", label: "Principal", items: [entry("home")] }] as unknown as NavSection[];
+  const drawer = await mount(Sidebar, props(brand, { sections: items, collapsed: true, narrow: true, open: true }));
+  assert.equal(drawer.find("[data-test=brand-name]")!.textContent, "Démo", "a drawer folded for room still names the brand");
+  assert.ok(drawer.find(".rail__text"), "and still says its links");
+  assert.equal(drawer.find("#rail")!.hasAttribute("data-collapsed"), false);
+  assert.equal(drawer.find(".rail__fold")!.getAttribute("aria-label"), "Fermer la navigation");
+  const wide = await mount(Sidebar, props(brand, { sections: items, collapsed: true, narrow: false }));
+  assert.equal(wide.find("[data-test=brand-name]"), null);
+  assert.equal(wide.find(".rail__text"), null);
+  assert.ok(wide.find("#rail")!.hasAttribute("data-collapsed"));
+});
