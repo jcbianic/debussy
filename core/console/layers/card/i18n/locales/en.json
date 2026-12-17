@@ -406,6 +406,7 @@
       "absent": "absent"
     },
     "marks": {
+      "cited": "cited",
       "deposited": "deposited",
       "version": "v{n}",
       "first": "first version",

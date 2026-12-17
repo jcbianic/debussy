@@ -61,6 +61,8 @@ class Bubble:
     text: str
 
 
+# The address of a version, as the console builds it (`cardArtifactPath`); `cards.test.ts` reads this very line and matches it against that function.
+ADDRESS = r"/cards/{card}/artifacts/([^/\s?#]+)/(\d+)"
 ARTICLE = re.compile(r"^(?:l['\u2019]|le |la |les |the )", re.IGNORECASE)
 
 
@@ -68,7 +70,7 @@ def _cites(text: str, card: int, words: dict[str, str], types: Collection[str]) 
     """The (type, version) a text names; version 0 for a word. An address wins over the word of its type; a passage names one type."""
     out: list[tuple[str, int]] = []
     seen = set()
-    for m in re.finditer(rf"/cards/{card}/artifacts/([^/\s?#]+)/(\d+)", text):
+    for m in re.finditer(ADDRESS.replace("{card}", str(card)), text):
         if m[1] in types and (m[1], int(m[2])) not in seen:
             seen.add((m[1], int(m[2])))
             out.append((m[1], int(m[2])))

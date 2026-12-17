@@ -276,20 +276,20 @@ const mark = (more = {}) => ({ kind: "deposit", where: "during", run: 1, message
 const RUN = { id: "r1", n: 1, status: "done", started_at: "2026-11-09T10:00:00Z", ended_at: "2026-11-09T10:10:00Z", result: "Fait.", cost_usd: 0.1 };
 const MARKS = [mark(), mark({ where: "reply", run: 1, type: "plan", label: "Plan", files: [{ id: 50, name: "plan.md", pruned: false }] }), mark({ where: "lead", run: 0, type: "note", label: "Note", files: [{ id: 30, name: "note.md", pruned: false }] })];
 
-test("each mark of the card is drawn at its anchor of the thread: the lead at its head, a deposit of a run before its answer, one made after it under it", async () => {  // 555:C1
+test("555:C1 each mark of the card is drawn at its anchor of the thread: the lead at its head, a deposit of a run before its answer, one made after it under it", async () => {
   session = { ...IDLE, runs: [RUN] };
   const { findAll } = await mount(TalkAsks, props({ detail: detail({ waiting: [], handler, marks: MARKS as never }) }));
   const order = findAll("[data-test=chat] [data-test=card-mark], [data-test=chat] [data-test=bubble]").map((e) => e.getAttribute("data-type") ?? e.textContent?.trim());
   assert.deepEqual(order, ["note", "framing", "Fait.", "plan"]);
 });
 
-test("with no handler, the lead marks stand in the empty state before the asks", async () => {  // 555:C6
+test("555:C6 with no handler, the lead marks stand in the empty state before the asks", async () => {
   const { findAll } = await mount(TalkAsks, props({ detail: detail({ waiting: [WAITING], handler: null, marks: [MARKS[2]] as never }) }));
   const order = findAll("[data-test=card-talk-start] [data-test=card-mark], [data-test=card-talk-start] [data-test=card-ask-14]").map((e) => e.getAttribute("data-type") ?? "ask");
   assert.deepEqual(order, ["note", "ask"]);
 });
 
-test("a mark that arrives with a new detail is drawn with no other act", async () => {  // 555:C3
+test("555:C3 a mark that arrives with a new detail is drawn with no other act", async () => {
   session = { ...IDLE, runs: [RUN] };
   const { find, set } = await mount(TalkAsks, props({ detail: detail({ waiting: [], handler }) }));
   assert.equal(find("[data-test=card-mark]"), null);
@@ -297,7 +297,7 @@ test("a mark that arrives with a new detail is drawn with no other act", async (
   assert.ok(find("[data-test=chat] [data-test=card-mark]"));
 });
 
-test("a citation is drawn under the message that cites, and under the answer of its run", async () => {  // 555:C4
+test("555:C4 a citation is drawn under the message that cites, and under the answer of its run", async () => {
   const message = { id: 7, at: "2026-11-09T10:01:00Z", sender: "director", sender_name: "Directeur", body: "Relis le cadrage", text: "Relis le cadrage", state: "read", run: "r1", files: [] };
   session = { ...IDLE, runs: [RUN], messages: [message] };
   const cites = [mark({ kind: "cite", where: "message", message: 7, files: [], actor: "", actor_name: "" }), mark({ kind: "cite", where: "reply", type: "plan", label: "Plan", files: [] })];

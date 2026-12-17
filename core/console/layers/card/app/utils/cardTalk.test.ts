@@ -131,7 +131,7 @@ test("the marks of a message are those under that message of that run", () => {
   assert.deepEqual(cardMarksAt(all, "message", 2, 7).map((m) => [m.run, m.message]), [[2, 7]]);
 });
 
-test("a citation opens its version on its page, the latest when the version is missing, the tab of its type when nothing is deposited", () => {  // 555:C6
+test("555:C6 a citation opens its version on its page, the latest when the version is missing, the tab of its type when nothing is deposited", () => {
   assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 2, latest: 2 })).open, "/cards/12/artifacts/framing/2");
   assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 1, latest: 3, state: "replaced" })).latest, "/cards/12/artifacts/framing/3");
   assert.equal(cardMarkLinks({ id: 12 }, cite({ version: 7, latest: 2, state: "missing" })).open, "/cards/12/artifacts/framing/2");

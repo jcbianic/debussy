@@ -3,10 +3,13 @@ card's artifact groups, and the runs of its handler."""
 
 from types import SimpleNamespace as Bare
 
+import pytest
+
 from debussy.card import NewCard
 from debussy.card import marks as mk
 from debussy.card import relations as rel
-from debussy.kernel.caller import Caller
+from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.session import Tell
 
 NOW = "2026-11-08T12:00:00Z"
 
@@ -33,7 +36,8 @@ def groups(*versions):
 TWO_RUNS = [run(1, "2026-11-08T10:00:00Z", "2026-11-08T10:30:00Z"), run(2, "2026-11-08T11:00:00Z", "2026-11-08T11:30:00Z")]
 
 
-def test_a_deposit_made_during_the_second_run_is_a_mark_of_that_run_before_its_reply():  # 555:C1
+@pytest.mark.proves("555:C1")
+def test_a_deposit_made_during_the_second_run_is_a_mark_of_that_run_before_its_reply():
     got = mk.marks(groups([deposit(41, "2026-11-08T11:10:00Z")]), TWO_RUNS, NOW)
     [m] = got
     assert (m.kind, m.where, m.run, m.type, m.label, m.version, m.latest, m.state) == (
@@ -50,14 +54,16 @@ def test_a_deposit_made_during_the_second_run_is_a_mark_of_that_run_before_its_r
     assert (m.actor, m.actor_name, m.at) == ("s", "Vivaldi", "2026-11-08T11:10:00Z")
 
 
-def test_a_deposit_between_two_runs_goes_under_the_reply_of_the_last_run_that_ended_whoever_made_it():  # 555:C2
+@pytest.mark.proves("555:C2")
+def test_a_deposit_between_two_runs_goes_under_the_reply_of_the_last_run_that_ended_whoever_made_it():
     delegate = deposit(42, "2026-11-08T10:45:00Z", actor="d1", actor_name="Chopin")
     director = deposit(43, "2026-11-08T10:50:00Z", actor="director", actor_name="Directeur")
     got = mk.marks(groups([delegate], [director]), TWO_RUNS, NOW)
     assert [(m.where, m.run, m.actor_name, m.version) for m in got] == [("reply", 1, "Chopin", 1), ("reply", 1, "Directeur", 2)]
 
 
-def test_a_deposit_made_during_a_run_that_has_not_ended_is_during_it():  # 555:C3
+@pytest.mark.proves("555:C3")
+def test_a_deposit_made_during_a_run_that_has_not_ended_is_during_it():
     going = [run(1, "2026-11-08T10:00:00Z", status="running")]
     [m] = mk.marks(groups([deposit(41, "2026-11-08T11:59:00Z")]), going, NOW)
     assert (m.where, m.run) == ("during", 1)
@@ -69,23 +75,27 @@ def test_a_lost_run_lasts_until_the_next_one_begins():
     assert (m.where, m.run) == ("during", 1)
 
 
-def test_a_deposit_before_the_first_run_or_with_no_handler_is_a_lead_mark():  # 555:C6
+@pytest.mark.proves("555:C6")
+def test_a_deposit_before_the_first_run_or_with_no_handler_is_a_lead_mark():
     [early] = mk.marks(groups([deposit(41, "2026-11-08T09:00:00Z")]), TWO_RUNS, NOW)
     [bare] = mk.marks(groups([deposit(41, "2026-11-08T11:10:00Z")]), [], NOW)
     assert [(early.where, early.run), (bare.where, bare.run)] == [("lead", 0), ("lead", 0)]
 
 
-def test_two_files_of_one_version_by_one_author_are_one_mark_with_two_files():  # 555:C6
+@pytest.mark.proves("555:C6")
+def test_two_files_of_one_version_by_one_author_are_one_mark_with_two_files():
     got = mk.marks(groups([deposit(41, "2026-11-08T11:10:00Z", "a.md"), deposit(42, "2026-11-08T11:11:00Z", "b.md")]), TWO_RUNS, NOW)
     assert [[(f.id, f.name) for f in m.files] for m in got] == [[(41, "a.md"), (42, "b.md")]]
 
 
-def test_two_versions_are_two_marks_and_the_first_is_replaced_by_the_latest():  # 555:C6
+@pytest.mark.proves("555:C6")
+def test_two_versions_are_two_marks_and_the_first_is_replaced_by_the_latest():
     got = mk.marks(groups([deposit(41, "2026-11-08T10:10:00Z")], [deposit(50, "2026-11-08T11:10:00Z")]), TWO_RUNS, NOW)
     assert [(m.version, m.latest, m.state, m.run) for m in got] == [(1, 2, "replaced", 1), (2, 2, "current", 2)]
 
 
-def test_a_pruned_file_keeps_its_mark_and_says_it_is_pruned():  # 555:C6
+@pytest.mark.proves("555:C6")
+def test_a_pruned_file_keeps_its_mark_and_says_it_is_pruned():
     [m] = mk.marks(groups([deposit(41, "2026-11-08T11:10:00Z", pruned=True)]), TWO_RUNS, NOW)
     assert [(f.id, f.pruned) for f in m.files] == [(41, True)]
 
@@ -110,7 +120,8 @@ V2 = [deposit(50, "2026-11-08T10:45:00Z")]
 DURING = [deposit(51, "2026-11-08T11:10:00Z")]
 
 
-def test_a_reply_that_names_a_type_by_id_label_or_address_cites_it():  # 555:C4
+@pytest.mark.proves("555:C4")
+def test_a_reply_that_names_a_type_by_id_label_or_address_cites_it():
     for text in ("voir framing", "voir Cadrage", "voir http://h/cards/12/artifacts/framing/2"):
         [m] = cites(text, V1, V2)
         assert (m.kind, m.where, m.run, m.type, m.files) == ("cite", "reply", 2, "framing", []), text
@@ -118,24 +129,28 @@ def test_a_reply_that_names_a_type_by_id_label_or_address_cites_it():  # 555:C4
     assert (by_address.version, by_address.latest, by_address.at) == (2, 2, "2026-11-08T10:45:00Z")
 
 
-def test_the_article_of_a_label_is_not_part_of_the_word_and_a_bubble_cites_a_type_once():  # 555:C4
+@pytest.mark.proves("555:C4")
+def test_the_article_of_a_label_is_not_part_of_the_word_and_a_bubble_cites_a_type_once():
     labelled = shelves(Bare(types=[Bare(type="framing", label="Le cadrage", form="file", cite=True, versions=[Bare(n=1, deposits=V1)])]))
     got = mk.marks(labelled, TWO_RUNS, NOW, 12, [said(2, "le cadrage, puis cadrage, et framing")])
     assert [(m.kind, m.type) for m in got if m.kind == "cite"] == [("cite", "framing")]
 
 
-def test_a_word_that_is_no_type_of_the_card_cites_nothing():  # 555:C5
+@pytest.mark.proves("555:C5")
+def test_a_word_that_is_no_type_of_the_card_cites_nothing():
     assert cites("voir le plan, framings, un autre card /cards/99/artifacts/framing/1", V1) == []
 
 
-def test_an_address_beats_the_word_and_two_versions_by_address_are_two_marks():  # 555:C4
+@pytest.mark.proves("555:C4")
+def test_an_address_beats_the_word_and_two_versions_by_address_are_two_marks():
     [m] = cites("framing, voir /boards/b/cards/12/artifacts/framing/1", V1, V2)
     assert m.version == 1 and m.state == "replaced"
     got = cites("/cards/12/artifacts/framing/1 puis /cards/12/artifacts/framing/2", V1, V2)
     assert [x.version for x in got] == [1, 2]
 
 
-def test_a_type_with_no_deposit_is_absent_then_v1_once_deposited_and_an_unknown_version_is_missing():  # 555:C6
+@pytest.mark.proves("555:C6")
+def test_a_type_with_no_deposit_is_absent_then_v1_once_deposited_and_an_unknown_version_is_missing():
     [none] = cites(
         "voir framing",
     )
@@ -204,7 +219,8 @@ end = "success"
 """
 
 
-def test_a_card_whose_handler_ran_and_deposited_carries_the_mark(world, tmp_path):  # 555:C1
+@pytest.mark.proves("555:C1")
+def test_a_card_whose_handler_ran_and_deposited_carries_the_mark(world, tmp_path):
     world.define("deposits", DEPOSITS)
     world.at = "2026-11-08T10:00:00Z"
     card = world.cards.create(NewCard(title="Une carte", board="deposits")).id
@@ -216,3 +232,21 @@ def test_a_card_whose_handler_ran_and_deposited_carries_the_mark(world, tmp_path
     [m] = world.cards.get(str(card)).marks
     assert (m.kind, m.type, m.version, m.run, m.where) == ("deposit", "spec", 1, 1, "during")
     assert [(x.id, x.name) for x in m.files] == [(dep.id, "a.md")]
+
+
+@pytest.mark.proves("555:C4")
+def test_a_message_and_a_reply_that_name_a_type_reach_the_detail_as_citations(world):
+    world.define("deposits", DEPOSITS)
+    world.at = "2026-11-08T10:00:00Z"
+    card = world.cards.create(NewCard(title="Une carte", board="deposits")).id
+    name = f"card-{card}"
+    world.agent.finish(world.sessions.get(name).runs[0].id, result="rien")
+    world.sessions.sweep()
+    world.at = "2026-11-08T10:05:00Z"
+    told = world.sessions.tell(Tell(name=name, text="Relis la Spec"), DIRECTOR)
+    world.agent.finish(told.run, result="J'ai relu spec.")
+    world.sessions.sweep()
+    detail = world.sessions.get(name)
+    message = next(m for m in detail.messages if m.text == "Relis la Spec")
+    got = [(m.kind, m.where, m.run, m.message, m.type, m.state) for m in world.cards.get(str(card)).marks]
+    assert got == [("cite", "message", 2, message.id, "spec", "absent"), ("cite", "reply", 2, 0, "spec", "absent")]

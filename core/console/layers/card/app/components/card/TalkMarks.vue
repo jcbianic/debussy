@@ -22,7 +22,7 @@ const key = (m: CardTalkMark) => `${m.kind}:${m.type}:${m.version}:${m.actor}:${
           <NuxtLink v-if="f.to" :to="f.to" class="enc__title" data-test="card-mark-file">{{ f.name }}</NuxtLink>
           <span v-else class="enc__title" data-pruned>{{ f.name }}<small class="enc__note"> · {{ t("card.marks.pruned") }}</small></span>
         </template>
-        <NuxtLink v-if="m.kind === 'cite' && cardMarkLinks(card, m).open" :to="cardMarkLinks(card, m).open!" class="enc__title" data-test="card-mark-open">{{ m.label }}</NuxtLink>
+        <NuxtLink v-if="m.kind === 'cite' && cardMarkLinks(card, m).open" :to="cardMarkLinks(card, m).open!" class="enc__title" data-test="card-mark-open">{{ t("card.marks.cited") }}</NuxtLink>
         <span v-if="m.version" class="enc__ver">{{ t("card.marks.version", { n: m.version }) }}</span>
         <span class="enc__note" data-test="card-mark-note">
           <template v-if="cardMarkNote(m).kind === 'first'">{{ t("card.marks.first") }}</template>

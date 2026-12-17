@@ -219,9 +219,16 @@ test("the pieces of a verdict are the types it is taken on, once each, as the bo
 
 test("cardArtifactPath builds the address under /cards/<n>", () => {
   assert.equal(cardArtifactPath({ id: 3 }, "framing", 2), "/cards/3/artifacts/framing/2");
-  // the domain's citations (core/domain/tests/test_card_marks.py) look for this very address in what the thread says: if it changes, change the rule of `card/marks.py`
-  assert.equal(cardArtifactPath({ id: 12 }, "framing", 2), "/cards/12/artifacts/framing/2");
   assert.equal(cardArtifactPath({ id: 3 }, "la démo", 1), "/cards/3/artifacts/la%20d%C3%A9mo/1");
+});
+
+test("555:C4 the address of a version is the one the domain looks for in a thread to cite it", () => {
+  // `ADDRESS` of core/domain/debussy/card/marks.py is read here, not copied: if either side changes its address, this test falls.
+  const source = readFileSync(new URL("../../../../../domain/debussy/card/marks.py", import.meta.url), "utf8");
+  const pattern = /^ADDRESS = r"(.+)"$/m.exec(source)?.[1];
+  assert.ok(pattern, "marks.py no longer declares ADDRESS");
+  const found = new RegExp(pattern.replace("{card}", "12")).exec(`voir http://h${cardArtifactPath({ id: 12 }, "framing", 2)}?f=41 puis`);
+  assert.deepEqual(found?.slice(1), ["framing", "2"]);
 });
 
 test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=", () => {
