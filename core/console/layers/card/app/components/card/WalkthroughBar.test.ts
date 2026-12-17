@@ -70,3 +70,11 @@ test("549:C12 a click on a pill asks for its step, without following the link", 
   assert.deepEqual(emitted.go, [[2]]);
   assert.equal(click.defaultPrevented, true);
 });
+
+test("560:C5 the slot `finish` stands in for the basket, which is its default", async () => {
+  const none = await mount(WalkthroughBar, { ...props(0), queued: 2 });
+  assert.ok(none.find("[data-test=walk-bar-basket]"));
+  const { find } = await mount(WalkthroughBar, { ...props(0), queued: 2 }, { finish: () => h("i", { "data-test": "slotted" }) });
+  assert.equal(find("[data-test=walk-bar-basket]"), null);
+  assert.ok(find("[data-test=slotted]"));
+});

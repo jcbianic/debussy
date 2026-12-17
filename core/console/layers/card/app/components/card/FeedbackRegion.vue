@@ -8,12 +8,13 @@ const { t } = useI18n();
 const feedback = useCardFeedback(() => props.card);
 const band = useCardVerdictBand(() => props.card);
 const verdict = computed(() => band.waits.value && band.carried.value.pieces > 0);
+const going = computed(() => band.carried.value.pieces + band.carried.value.diff);   // what goes with the verdict, the diff's comments too
 </script>
 
 <template>
   <template v-if="shape === 'seen'">
     <template v-if="feedback.count.value">
-      <CardVerdictLink v-if="verdict" :count="band.carried.value.pieces" @go="band.go" />
+      <CardVerdictLink v-if="verdict" :count="going" @go="band.go" />
       <template v-else>
         <CardSeenSend :count="feedback.sendable.value" :to="feedback.to.value" :busy="feedback.sending.value" :failure="feedback.sendFailure.value" @send="feedback.send" />
         <BaseNotice v-if="feedback.sendFailure.value" tone="bad" icon="i-lucide-circle-alert">{{ feedback.sendFailure.value }}</BaseNotice>
@@ -21,6 +22,6 @@ const verdict = computed(() => band.waits.value && band.carried.value.pieces > 0
     </template>
     <p v-else class="card-seen__lead">{{ t("card.captures.seenNothing") }}</p>
   </template>
-  <CardVerdictLink v-else-if="verdict" :count="band.carried.value.pieces" :block="shape === 'block'" @go="band.go" />
+  <CardVerdictLink v-else-if="verdict" :count="going" :block="shape === 'block'" @go="band.go" />
   <CardReviewFinish v-else-if="always || feedback.count.value" :count="feedback.sendable.value" :to="feedback.to.value" :reads="feedback.reading.value" :sending="feedback.sending.value" :failure="feedback.sendFailure.value" :block="shape === 'block'" @send="feedback.send" />
 </template>

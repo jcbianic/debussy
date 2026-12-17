@@ -55,3 +55,11 @@ test("545:C11 the slot `publish` is drawn after the button that sends the queue"
   const { find } = await mount(ChangeQueue, { queue: [QUEUE[0]!] }, { publish: () => h("i", { "data-test": "slotted" }) });
   assert.equal(find("[data-test=card-queue-send]")!.nextElementSibling?.getAttribute("data-test"), "slotted");
 });
+
+test("560:C5 the slot `finish` stands in for the button that sends the queue, which is its default", async () => {
+  const none = await mount(ChangeQueue, { queue: [QUEUE[0]!] });
+  assert.ok(none.find("[data-test=card-queue-send]"));
+  const { find } = await mount(ChangeQueue, { queue: [QUEUE[0]!] }, { finish: () => h("i", { "data-test": "slotted" }) });
+  assert.equal(find("[data-test=card-queue-send]"), null);
+  assert.ok(find("[data-test=slotted]"));
+});
