@@ -47,6 +47,8 @@ or composes the arguments of a verb it has (`test_the_core_composes_no_argument_
                                               read with no fetch and no lock; the root's worktree and those of the branches `drawn` names say
                                               their state (`WorktreeState`), the detached HEADs are listed (`Detached`): 3 + D reads, D the
                                               worktrees read; never None, git that does not answer is `answered=False`
+    retire(root, folder, keep)                the one write into a Product (card 554, ADR 0063 D3 amended): the worktree at `folder` read now, removed with
+                                              `git worktree remove` (never forced) when `keep(state)` is empty, else kept for that reason; `(why, said)`
     drift(root, commit)                       how far a worktree is from the commit deposited (`Drift`: its HEAD, the commits ahead of it, None
                                               when it is no ancestor, and the lines modified): a light read, no line counted; None when `root`
                                               is no worktree's root
@@ -87,7 +89,7 @@ from debussy.git.repository import (
 )
 from debussy.git.review import review_payload
 from debussy.git.topology import Branched, Topology, WorktreeState
-from debussy.git.tree import Drift, Position, Tree, clone_tree, drift, is_repository, position, tree, unpushed
+from debussy.git.tree import Drift, Position, Tree, clone_tree, drift, is_repository, position, retire, tree, unpushed
 
 __all__ = [
     "GH",
@@ -132,6 +134,7 @@ __all__ = [
     "publish",
     "pulled",
     "record",
+    "retire",
     "refresh",
     "removed",
     "review_payload",

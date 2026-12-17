@@ -11,7 +11,10 @@ tree included, renames followed) and the lines of every tracked file. Text is re
                  does not answer). Raises nothing.
     clone_tree(root, drawn, keep)   the shape of the clone at `root` (`Topology`): its trunk and its branches, the state of the root's worktree and
                  of the `drawn` branches' ones, the local branch each ref of `keep` found: 3 + D reads (D ≤ the drawn plus the root), no fetch and no lock; never None, git that
-                 does not answer is `answered=False`."""
+                 does not answer is `answered=False`.
+    retire(root, folder, keep)   the one write of the module into a Product (ADR 0063 D3, amended by card 554): reads the worktree at `folder` now, asks
+                 `keep(state)` why it must stay and, only when the answer is empty, `git worktree remove` it, never forced, branches and commits left
+                 alone; returns `(why, said)`: `("", "")` removed, `(why, "")` kept for `why`, `("refused", words)` git said no or did not answer in time"""
 
 from __future__ import annotations
 
@@ -28,6 +31,7 @@ from debussy.git.topology import FORMAT, SEP, Topology, WorktreeState, read, sta
 from debussy.git.topology import branch as heading
 from debussy.kernel.clock import instant, stamp
 
+RETIRE_TIMEOUT = 60.0  # one `worktree remove`: a hypothesis (card 554), ten times what a heavy worktree is expected to take; killed, it leaves a half-erased tree
 CLONE_TIMEOUT = 5.0  # a read of a clone's refs that takes longer is not answering
 BINARY_SNIFF = 8000  # a file with a NUL byte in its first bytes is binary, as git reads it
 
@@ -116,6 +120,17 @@ def clone_tree(root: Path, drawn: Callable[[Topology], Collection[str]] = lambda
         for b in shape.branches
     )
     return replace(shape, branches=branches, detached=detached, root=_state(root, False))
+
+
+def retire(root: Path, folder: Path, keep: Callable[[WorktreeState], str]) -> tuple[str, str]:
+    """The worktree at `folder` of the clone at `root`, read now, then removed when `keep` of that read says nothing: `git worktree remove`
+    with no `--force`, so that git, which refuses a modified or untracked file, a lock, the main tree, has the last word. Raises nothing."""
+    why = keep(_state(folder, False))
+    if why:
+        return why, ""
+    done = git("worktree", "remove", str(folder), folder=root, timeout=RETIRE_TIMEOUT)
+    reason = (done.err.strip().splitlines() or [done.said])[0].removeprefix("fatal: ")  # its first line is the reason, its last the advice to force
+    return ("", "") if done.ok else ("refused", reason)
 
 
 def _state(folder: Path, gone: bool) -> WorktreeState:

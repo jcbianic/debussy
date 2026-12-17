@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from debussy.git import clone_tree
+from debussy.git import clone_tree, retire
 
 
 def run(where, *args):
@@ -259,3 +259,62 @@ def test_a_branch_owns_its_upstream_when_it_is_the_branch_of_its_name_on_origin(
     run(clone, "branch", "--track", "d", "origin/main")  # follows another branch's name: not its own
     by = {b.name: b for b in clone_tree(clone).branches}
     assert (by["a"].own, by["b"].own, by["c"].own, by["d"].own) == (True, False, True, False)  # c's upstream is gone, but it was its own
+
+
+# ---- card 554: retire, the one write into the Product ----
+
+
+def listed(root):
+    return [line.removeprefix("worktree ") for line in run(root, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+
+
+def test_retire_removes_a_clean_worktree_and_keeps_its_branch(clone, tmp_path):
+    wt = tmp_path / "wt-a"
+    seen = []
+    assert retire(clone, wt, lambda s: seen.append(s) or "") == ("", "")
+    assert str(wt.resolve()) not in [str(Path(p).resolve()) for p in listed(clone)] and not wt.exists()
+    assert run(clone, "branch", "--list", "a") != ""  # the branch and its commits stay
+    assert seen and seen[0].modified == 0
+
+
+def test_retire_asks_keep_with_the_worktree_read_now_and_keeps_it_when_keep_says_why(clone, tmp_path):
+    wt = tmp_path / "wt-a"
+    (wt / "late.txt").write_text("written after any earlier read\n")
+    assert retire(clone, wt, lambda s: "modified" if s.modified else "") == ("modified", "")
+    assert wt.exists() and str(wt.resolve()) in [str(Path(p).resolve()) for p in listed(clone)]
+
+
+def test_retire_never_forces_git_has_the_last_word(clone, tmp_path):
+    wt = tmp_path / "wt-a"
+    (wt / "late.txt").write_text("untracked\n")
+    why, said = retire(clone, wt, lambda s: "")  # keep was wrong: git refuses all the same
+    assert why == "refused" and said and "--force" not in said and wt.exists()  # git's own words, never its advice to force
+
+
+def test_retire_is_refused_for_a_locked_worktree(clone, tmp_path):
+    wt = tmp_path / "wt-a"
+    run(clone, "worktree", "lock", str(wt))
+    why, said = retire(clone, wt, lambda s: "")
+    assert why == "refused" and said and wt.exists()
+
+
+def test_retire_is_refused_for_the_main_tree(clone):
+    why, said = retire(clone, clone, lambda s: "")
+    assert why == "refused" and said and clone.exists()
+
+
+def test_retire_tells_keep_a_folder_that_is_gone_is_missing(clone, tmp_path):
+    wt = tmp_path / "wt-a"
+    shutil.rmtree(wt)
+    seen = []
+    assert retire(clone, wt, lambda s: seen.append(s) or "missing") == ("missing", "")
+    assert seen[0].missing
+
+
+def test_retire_tells_keep_a_rebase_under_way(clone, tmp_path):
+    wt = tmp_path / "wt-a"
+    admin = Path(run(wt, "rev-parse", "--absolute-git-dir"))
+    (admin / "rebase-merge").mkdir()
+    seen = []
+    assert retire(clone, wt, lambda s: seen.append(s) or s.operation) == ("rebase", "")
+    assert seen[0].operation == "rebase" and wt.exists()
