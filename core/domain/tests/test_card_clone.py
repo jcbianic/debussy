@@ -615,3 +615,36 @@ def test_a_card_closed_without_delivery_stays_for_its_reason_and_a_delivered_one
     finish(two, delivered)
     by = {b.name: b for b in two.cards.clone("act").spent}
     assert (by[f"card-{dropped}-t1"].stays, by[f"card-{delivered}-t1"].stays) == ("undelivered", "")
+
+
+# ---- card 554: stays, the reasons a worktree is kept ----
+
+from debussy.card.clone import Tied, stays  # noqa: E402
+from debussy.git import WorktreeState  # noqa: E402
+
+DELIVERED = Tied(1, "t", False, delivered=True)
+DROPPED = Tied(2, "t", False)
+WT = "/clones/app/wt-1"
+
+
+@pytest.mark.parametrize(
+    ("card_", "state", "cwds", "why"),
+    [
+        (DELIVERED, WorktreeState(WT), (), ""),
+        (DROPPED, WorktreeState(WT), (), "undelivered"),
+        (DROPPED, WorktreeState(WT, missing=True, modified=3), (WT,), "undelivered"),  # the card first
+        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="rebase", missing=True), (WT,), "occupied"),
+        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="rebase", missing=True), (), "missing"),
+        (DELIVERED, WorktreeState(WT, answered=False, modified=3, conflict=True, operation="rebase"), (), "mute"),
+        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="rebase"), (), "rebase"),
+        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="merge"), (), "merge"),
+        (DELIVERED, WorktreeState(WT, modified=3, conflict=True), (), "conflict"),
+        (DELIVERED, WorktreeState(WT, modified=3), (), "modified"),
+        (DELIVERED, WorktreeState(WT), (WT + "/core/domain",), "occupied"),  # a session below the worktree
+        (DELIVERED, WorktreeState(WT), ("/clones/app", WT + "-2"), ""),  # the root of the clone, a sibling sharing the prefix
+        (DELIVERED, None, (WT,), ""),  # not read: only the card speaks
+        (DROPPED, None, (), "undelivered"),
+    ],
+)
+def test_stays_gives_the_first_reason_a_worktree_is_kept_and_nothing_when_it_may_go(card_, state, cwds, why):
+    assert stays(card_, state, cwds) == why

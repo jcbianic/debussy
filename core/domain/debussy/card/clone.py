@@ -10,7 +10,8 @@ spent branch is never drawn, nor a branch at rest of a finished card; they are c
     Tied                                  a card tied to a branch: its number, title, whether it is open, its live sessions, its pull request
     off(topology, cards)                  the names of the branches off circuit, said before git reads their worktrees
     own(topology, cards)                  the card that owns each branch: by its head (one of those whose ref found it, an open one before a finished one), by its name (`card-<n>…`), by its folder
-    stays(c)                              why the worktree of a spent branch is kept, empty when it may go: `undelivered` for a card closed without delivery
+    stays(c, state, cwds)                 why the worktree of a spent branch is kept, empty when it may go (`undelivered`, `occupied`, then what git says of it)
+    TIDY_BUDGET                           the seconds after which a tidy starts no more removals: the rest is left, said
     drawn(topology, cards)                the names of the branches drawn and of those off circuit, whose worktree is read: the choice, made before the read
     unread(board, state, …)               the view of a clone that was not read: `absent`, `missing` or `mute`
     read(board, topology, cards, …)       the view of a clone that was read: its drawn branches, the others, what is at work and at rest
@@ -28,6 +29,7 @@ from debussy.git import Branched, Ref, Topology, WorktreeState, claimed
 from debussy.session import SessionView
 
 LIMIT = 15
+TIDY_BUDGET = 120.0  # card 554: no removal starts after this many seconds of one gesture (a hypothesis, to measure at the first real one)
 ALIVE = ("held", "starting", "running")  # the statuses of a session that is alive: the ones `model._working` counts
 
 
@@ -81,9 +83,27 @@ def own(t: Topology, cards: Sequence[Tied]) -> dict[str, Tied]:
     return owned
 
 
-def stays(c: Tied) -> str:
-    """Why the worktree of a spent branch is kept: `undelivered` when its card was closed without being delivered, empty when it may go."""
-    return "" if c.delivered else "undelivered"
+def stays(c: Tied, state: WorktreeState | None = None, cwds: Sequence[str] = ()) -> str:
+    """Why the worktree of a spent branch is kept, empty when it may go. The reasons, in the order they are tried: `undelivered` (its card
+    was closed without delivery), `occupied` (a live session was launched in the worktree or below it, `cwds`, paths resolved by the caller;
+    a session at the clone's root, or in a sibling that shares the prefix, holds nothing), then what git says of it once read (`state`):
+    `missing`, `mute` (git did not answer), `rebase`, `merge`, `conflict`, `modified` (files changed, untracked ones too). Without `state`
+    only the card speaks (`undelivered`). Pure."""
+    if not c.delivered:
+        return "undelivered"
+    if state is None:
+        return ""
+    if any(w == state.path or w.startswith(state.path.rstrip("/") + "/") for w in cwds):
+        return "occupied"
+    if state.missing:
+        return "missing"
+    if not state.answered:
+        return "mute"
+    if state.operation:
+        return state.operation
+    if state.conflict:
+        return "conflict"
+    return "modified" if state.modified else ""
 
 
 def side(b: Branched, c: Tied | None = None, current: bool = False) -> Literal["work", "spent", "rest"]:
