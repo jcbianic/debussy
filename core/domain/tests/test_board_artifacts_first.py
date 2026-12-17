@@ -180,8 +180,13 @@ def test_a_polled_read_takes_the_list_the_last_read_saw_and_reads_no_file(world)
     world.first = ["framing"]
     world.boards.list()  # reads the file
     world.first = ["review"]  # the file changes
-    asked = []
-    world.boards._first = lambda: asked.append(1) or world.first
+    asked: list[int] = []
+
+    def read() -> list[str]:
+        asked.append(1)
+        return list(world.first)
+
+    world.boards._first = read
     assert [r.type for r in world.boards.get("a").board.artifacts_first] == ["framing"]
     assert world.boards.artifacts_seen("a") == ["framing"]
     assert asked == []  # neither read the file
