@@ -1372,6 +1372,7 @@
         "worktrees": "Worktrees",
         "work": "En travail",
         "off": "Hors circuit",
+        "spent": "À nettoyer",
         "rest": "Au repos"
       },
       "absent": "Ce board n'a pas de dépôt : il n'y a pas de clone à lire.",
@@ -1380,7 +1381,7 @@
       "loading": "Lecture du clone…",
       "tree": {
         "work": "En travail",
-        "workHint": "worktree ouvert",
+        "workHint": "carte ouverte",
         "rest": "Au repos",
         "restHint": "sans worktree",
         "trunkHint": "tronc · par défaut",
@@ -1451,6 +1452,46 @@
         "arm": "En faire une carte (la PR est ouverte)",
         "push": "Pousser la branche",
         "draft": "Ouvrir une PR brouillon"
+      },
+      "spent": {
+        "title": "À nettoyer",
+        "hint": "worktree d'une carte finie",
+        "count": "{n} worktree | {n} worktrees",
+        "removable": "{n} retirable | {n} retirables",
+        "undelivered": "{n} fermée sans livraison | {n} fermées sans livraison",
+        "show": "Afficher la liste",
+        "hide": "Masquer la liste",
+        "list": "Worktrees à nettoyer",
+        "more": "… {n} autre | … {n} autres",
+        "clean": "Nettoyer {n} worktree | Nettoyer {n} worktrees",
+        "cleaning": "Nettoyage…",
+        "confirm": {
+          "title": "Nettoyer {n} worktree ? | Nettoyer {n} worktrees ?",
+          "removed": "Retiré | Retirés ({n})",
+          "kept": "Gardé (carte non livrée) | Gardés (cartes non livrées)",
+          "safety": "Les branches et leurs commits restent · relu juste avant chaque retrait · les fichiers ignorés (dépendances, caches) partent avec le dossier.",
+          "cancel": "Annuler",
+          "ok": "Retirer {n} worktree | Retirer {n} worktrees"
+        },
+        "report": {
+          "removed": "{n} retiré | {n} retirés",
+          "kept": "{n} gardé | {n} gardés",
+          "left": "{n} non traité : relancez | {n} non traités : relancez",
+          "close": "Fermer",
+          "copy": "Copier le chemin {path}"
+        },
+        "why": {
+          "undelivered": "fermée sans livraison",
+          "occupied": "une session y travaille",
+          "missing": "dossier disparu",
+          "mute": "git ne répond pas",
+          "rebase": "rebase en cours",
+          "merge": "fusion en cours",
+          "conflict": "conflit",
+          "modified": "fichiers modifiés ou non suivis",
+          "changed": "changé depuis la lecture",
+          "refused": "git a refusé"
+        }
       },
       "off": {
         "title": "Hors circuit",

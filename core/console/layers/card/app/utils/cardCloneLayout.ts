@@ -68,7 +68,7 @@ export function commitsOf(b: CloneBranch): { j: number; open: boolean }[] {
 }
 
 function rowsOf(branches: readonly CloneBranch[], elide: number) {
-  const lanes: Lane[] = branches.map((b) => ({ b, side: b.side, col: 0 }));
+  const lanes: Lane[] = branches.map((b) => ({ b, side: b.side === "spent" ? "rest" : b.side, col: 0 }));   // a drawn branch is never spent: the brick keeps those apart
   const forks = [...new Set([0, ...lanes.map((l) => l.b.behind)])].sort((a, b) => a - b);
   const rows: Row[] = [];
   const maxCol = { work: 0, rest: 0 };

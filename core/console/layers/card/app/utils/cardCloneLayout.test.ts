@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cloneLayout, cloneOrder } from "./cardCloneLayout.ts";
 import type { CloneBranch, CloneTree } from "./cardClone.ts";
 
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 1, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", stays: "", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 1, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
 const work = (name: string, extra: Partial<CloneBranch> = {}) => branch(name, { side: "work", worktree: `/w/${name}`, ...extra });
 const tree = (branches: CloneBranch[], others: CloneBranch[] = []): CloneTree => ({ board: "b", state: "read", trunk: "next", head: "25b9a7d", branches, others, detached: [], at_work: branches.filter((b) => b.side === "work").length, at_rest: branches.filter((b) => b.side === "rest").length, root: null }) as unknown as CloneTree;
 const lane = (l: ReturnType<typeof cloneLayout>, name: string) => l.lanes.find((x) => x.branch.name === name)!;

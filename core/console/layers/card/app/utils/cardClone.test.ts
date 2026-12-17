@@ -5,8 +5,8 @@ import { tongueOf } from "../../../../test/i18n.ts";
 
 const FR = tongueOf("fr");
 const NOW = Date.parse("2026-12-01T12:00:00Z");
-const branch = (name: string, worktree = ""): CloneBranch => ({ name, side: worktree ? "work" : "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 0, behind: 0, upstream: "", gone: false, unpushed: 0, worktree, state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null });
-const tree = (state: CloneTree["state"], extra: Partial<CloneTree> = {}) => ({ board: "b", state, branches: [], others: [], detached: [], off: [], pulls_why: "", at_work: 0, at_rest: 0, ...extra }) as CloneTree;
+const branch = (name: string, worktree = ""): CloneBranch => ({ name, side: worktree ? "work" : "rest", stays: "", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 0, behind: 0, upstream: "", gone: false, unpushed: 0, worktree, state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null });
+const tree = (state: CloneTree["state"], extra: Partial<CloneTree> = {}) => ({ board: "b", state, branches: [], others: [], detached: [], off: [], spent: [], pulls_why: "", at_work: 0, at_spent: 0, at_rest: 0, ...extra }) as CloneTree;
 
 test("a state with nothing to draw has its notice, and a read one has none", () => {
   assert.match(cloneNotice("absent", FR)!, /pas de dépôt/);
@@ -24,12 +24,17 @@ test("the last fetch is dated, and warns after a day or when there never was one
 
 test("the counts are the brick's: every branch drawn or not, the worktrees open on them and the detached ones", () => {
   const counts = cloneCounts(tree("read", { branches: [branch("a", "/w/a"), branch("b")], others: [branch("c", "/w/c"), branch("d")], detached: [{ path: "/w/x", commit: "1" }], at_work: 2, at_rest: 15 }));
-  assert.deepEqual(counts, { branches: 17, worktrees: 3, work: 2, off: 0, rest: 15 });
+  assert.deepEqual(counts, { branches: 17, worktrees: 3, work: 2, off: 0, spent: 0, rest: 15 });
+});
+
+test("554:C1 the spent worktrees are counted apart and are part of the branches and of the worktrees open", () => {
+  const counts = cloneCounts(tree("read", { spent: [branch("s", "/w/s"), branch("t", "/w/t")], at_work: 6, at_spent: 330, at_rest: 12 }));
+  assert.deepEqual(counts, { branches: 348, worktrees: 2, work: 6, off: 0, spent: 330, rest: 12 });
 });
 
 test("472:C1 the counts are a partition: at work, off circuit and at rest add up to the branches, and the off ones' worktrees are open", () => {
   const counts = cloneCounts(tree("read", { branches: [branch("a", "/w/a")], off: [branch("o", "/w/o"), branch("p", "/w/p")], at_work: 290, at_rest: 82 }));
-  assert.deepEqual(counts, { branches: 374, worktrees: 3, work: 290, off: 2, rest: 82 });
+  assert.deepEqual(counts, { branches: 374, worktrees: 3, work: 290, off: 2, spent: 0, rest: 82 });
 });
 
 test("the action of an off-circuit branch: arm it, its pull request is held, it is refused, GitHub did not answer, or no pull request", () => {

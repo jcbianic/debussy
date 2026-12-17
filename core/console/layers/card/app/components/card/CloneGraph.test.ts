@@ -5,7 +5,7 @@ import type { CloneBranch, CloneTree } from "../../utils/cardClone.ts";
 import { cloneLayout } from "../../utils/cardCloneLayout.ts";
 import CloneGraph from "./CloneGraph.vue";
 
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 2, behind: 3, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", stays: "", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 2, behind: 3, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], own: true, armable: null, ...extra });
 const state = { path: "/w/a", answered: true, missing: false, modified: 2, conflict: false, operation: "" as const };
 const tree = (branches: CloneBranch[], extra: Partial<CloneTree> = {}) => ({ board: "b", state: "read", trunk: "next", head: "25b9a7d", branches, others: [], detached: [], at_work: 1, at_rest: 1, root: null, ...extra }) as unknown as CloneTree;
 const props = (t: CloneTree, extra = {}) => ({ tree: t, narrow: false, width: 1000, ...extra });

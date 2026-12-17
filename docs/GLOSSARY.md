@@ -797,10 +797,15 @@ The default branch of a clone: what `origin/HEAD` points at, else the branch che
 against it. French: *tronc*.
 _Avoid_: Main, master, base (a diff's base is another thing: a card's declared ref)
 
-**At work / At rest**:
-The side of a branch in the clone tree. A branch is at work when it has a worktree (soon also an open card or a session alive), at rest
-otherwise. French: *en travail / au repos*.
-_Avoid_: Active/inactive, stale, dormant
+**At work / Spent / At rest**:
+The side of a branch in the clone tree. A branch is at work when its card is open or has a live session, or when it has a worktree and no
+card (the clone's root too); *spent* when it has a worktree, a finished card and no live session (card 554); at rest otherwise. French:
+*en travail / à nettoyer / au repos*.
+_Avoid_: Active/inactive, stale, dormant, dead
+
+**Tidy**:
+The Director's one gesture on the spent branches of a clone: it removes, without force, the worktrees of delivered cards that are clean and hold no live session; the branches stay (card 554, ADR 0063). French: *nettoyer*.
+_Avoid_: Prune, clean up (prune is git's own, which also forgets the worktrees whose folder is gone, and this does not), delete
 
 **Recipe**:
 A command a board names once in its file, which an artifact type cites (ADR 0099). French: *recette*.

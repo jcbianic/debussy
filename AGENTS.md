@@ -10,6 +10,9 @@ and tells an agent no git command. What an agent cannot do (the issues a card is
 Debussy's own versions) lives in the module Git, `core/domain/debussy/git/`, alone. Before a line touches git or GitHub, ask whether an
 agent can do it: if it can, the agent does. When `test_the_core_runs_git_only_in_its_module` or `test_the_core_tells_no_agent_a_git_command`
 fails, git is leaking back: remove the leak, since neither guard takes an exception.
+Debussy writes git in two places only: the instance's own repository, through its module (the draft, ADR 0063 D3), and, in the Director's
+clone, the retirement of a delivered card's worktree (`git.retire`, card 554): never forced, no branch touched, `Worksites` its one caller,
+named in `RETIRERS`. `test_debussy_writes_git_in_the_instance_repository_alone` holds both.
 
 ## What the repository is
 

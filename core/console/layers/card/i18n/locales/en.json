@@ -1372,6 +1372,7 @@
         "worktrees": "Worktrees",
         "work": "At work",
         "off": "Off circuit",
+        "spent": "To clean",
         "rest": "At rest"
       },
       "absent": "This board has no repository: there is no clone to read.",
@@ -1380,7 +1381,7 @@
       "loading": "Reading the clone…",
       "tree": {
         "work": "At work",
-        "workHint": "worktree open",
+        "workHint": "open card",
         "rest": "At rest",
         "restHint": "no worktree",
         "trunkHint": "trunk · default",
@@ -1451,6 +1452,46 @@
         "arm": "Make it a card (the PR is open)",
         "push": "Push the branch",
         "draft": "Open a draft PR"
+      },
+      "spent": {
+        "title": "To clean",
+        "hint": "worktree of a finished card",
+        "count": "{n} worktree | {n} worktrees",
+        "removable": "{n} removable | {n} removable",
+        "undelivered": "{n} closed without delivery | {n} closed without delivery",
+        "show": "Show the list",
+        "hide": "Hide the list",
+        "list": "Worktrees to clean",
+        "more": "… {n} other | … {n} others",
+        "clean": "Clean {n} worktree | Clean {n} worktrees",
+        "cleaning": "Cleaning…",
+        "confirm": {
+          "title": "Clean {n} worktree? | Clean {n} worktrees?",
+          "removed": "Removed | Removed ({n})",
+          "kept": "Kept (card not delivered) | Kept (cards not delivered)",
+          "safety": "Branches and their commits stay · read again just before each removal · ignored files (dependencies, caches) go with the folder.",
+          "cancel": "Cancel",
+          "ok": "Remove {n} worktree | Remove {n} worktrees"
+        },
+        "report": {
+          "removed": "{n} removed",
+          "kept": "{n} kept",
+          "left": "{n} not done: run it again",
+          "close": "Close",
+          "copy": "Copy the path {path}"
+        },
+        "why": {
+          "undelivered": "closed without delivery",
+          "occupied": "a session is working in it",
+          "missing": "folder gone",
+          "mute": "git is not answering",
+          "rebase": "rebase under way",
+          "merge": "merge under way",
+          "conflict": "in conflict",
+          "modified": "modified or untracked files",
+          "changed": "changed since the reading",
+          "refused": "git refused"
+        }
       },
       "off": {
         "title": "Off circuit",

@@ -9,6 +9,7 @@ from debussy.agent import AssignmentTell, Birth
 from debussy.card import Change, NewCard, Write
 from debussy.git import Issue, IssueProject, Pull
 from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
 from debussy.session import Start, Tell
 
 AUTO = """
@@ -1116,3 +1117,28 @@ def test_524_an_excerpt_is_a_422_without_a_line_with_a_mark_or_too_long(client, 
     assert ok.status_code == 200 and "sur « très » (2e occurrence)" in ok.json()["text"]
     kept = [e for e in world.journal.of("card:1") if e.kind == "comment"]
     assert "excerpt" not in kept[-2].data and kept[-1].data["excerpt"] == "très" and kept[-1].data["nth"] == "2"
+
+
+def test_a_boards_clone_is_tidied_by_the_names_it_was_shown(client, world):
+    for r in ("acme/app", "acme/api"):
+        world.remote(r)
+    world.define("cloned", CLONED)
+    world.clone("cloned")
+    got = client.post("/cards/board/cloned/clone/tidy", json={"branches": ["gone-branch"]})
+    assert got.status_code == 200
+    assert got.json() == {
+        "removed": [],
+        "kept": [{"branch": "gone-branch", "card": 0, "worktree": "", "why": "changed", "said": ""}],
+        "left": 0,
+    }
+    tidy = world.cards.tidy
+
+    def under_way(*args, **kwargs):  # a tidy is already running in that clone
+        raise DomainError(Kind.REFUSED, "TIDYING", "un nettoyage est déjà en cours dans ce clone")
+
+    world.cards.tidy = under_way
+    busy = client.post("/cards/board/cloned/clone/tidy", json={"branches": []})
+    assert (busy.status_code, busy.json()["code"]) == (409, "TIDYING")
+    world.cards.tidy = tidy
+    assert client.post("/cards/board/cloned/clone/tidy", params={"repository": "nope"}, json={"branches": []}).status_code == 404
+    assert client.post("/cards/board/nobody/clone/tidy", json={"branches": []}).status_code == 404

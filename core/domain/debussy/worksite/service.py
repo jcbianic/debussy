@@ -42,7 +42,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from debussy import git
-from debussy.git import Pull, Ref, Topology, Tree, branch_changes
+from debussy.git import Pull, Ref, Topology, Tree, WorktreeState, branch_changes
 from debussy.kernel.errors import DomainError, not_found, refused
 from debussy.kernel.process import runs
 from debussy.runners import Runners
@@ -188,6 +188,11 @@ class Worksites:
         """The shape of the clone at `root` (its trunk and its branches), read by the module Git with no fetch and no lock; the worktrees of
         the branches `drawn` names (and the root's) say their state, and the branch each ref of `keep` finds is said; never None, git that does not answer is `answered=False`."""
         return git.clone_tree(root, drawn, keep)
+
+    def retire(self, root: Path, folder: Path, keep: Callable[[WorktreeState], str]) -> tuple[str, str]:
+        """The worktree at `folder` of the clone at `root`, read now, removed by the module Git unless `keep` of what it reads gives a reason
+        (554): `("", "")` removed, `(why, "")` kept, `("refused", said)` git said no. The one write of Debussy into a Product (ADR 0063 D3, amended)."""
+        return git.retire(root, folder, keep)
 
     def drift(self, root: Path, commit: str) -> Drifted | None:
         """How far the work folder at `root` is from `commit`, the one deposited, read by the module Git (a light read) and said by its

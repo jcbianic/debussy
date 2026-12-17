@@ -912,6 +912,8 @@ def clone_lines(t: CloneTree) -> list[str]:
     if t.root is not None:
         lines.append(f"root   {worktree_glyph(t.root)}  {t.root.path}")
     for side, word, count in (("work", "at work", t.at_work), ("off", "off circuit", len(t.off)), ("rest", "at rest", t.at_rest)):
+        if side == "rest" and t.at_spent:
+            lines.append(f"to clean  {t.at_spent}")  # card 554: the worktrees of finished cards, counted here and listed in the JSON
         if side == "off" and not t.off:
             continue  # the block is there when there is something off circuit
         lines.append(f"{word}  {count}")

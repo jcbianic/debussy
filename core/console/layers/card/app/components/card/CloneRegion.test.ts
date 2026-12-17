@@ -14,10 +14,10 @@ startEach(import.meta.url);
 const Page = defineComponent({ props: ["board"], render() { return h(Suspense, null, { default: () => h(CloneRegion, { board: this.board }) }); } });
 
 const state = { path: "/w/a", answered: true, missing: false, modified: 2, conflict: false, operation: "" as const };
-const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 0, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], armable: null, own: false, ...extra });
+const branch = (name: string, extra: Partial<CloneBranch> = {}): CloneBranch => ({ name, side: "rest", stays: "", current: false, commit: "abc1234", subject: "x", committed_at: "", ahead: 1, behind: 0, upstream: `origin/${name}`, gone: false, unpushed: 0, worktree: "", state: null, card: 0, card_title: "", pull_url: "", sessions: [], armable: null, own: false, ...extra });
 const tree = (extra: Record<string, unknown> = {}) => ({
   board: "flux", board_name: "Flux", repository: "app", repositories: ["app", "api"], path: "/w/app", state: "read", trunk: "next", head: "25b9a7d",
-  fetched_at: "2026-12-01T10:00:00Z", read_at: "2026-12-01T12:00:00Z", branches: [branch("work-a", { side: "work", worktree: "/w/a", state }), branch("rest-b")], others: [], off: [], pulls_why: "", detached: [], at_work: 1, at_rest: 1, root: null, ...extra,
+  fetched_at: "2026-12-01T10:00:00Z", read_at: "2026-12-01T12:00:00Z", branches: [branch("work-a", { side: "work", worktree: "/w/a", state }), branch("rest-b")], others: [], off: [], spent: [], pulls_why: "", detached: [], at_work: 1, at_spent: 0, at_rest: 1, root: null, ...extra,
 });
 const acts = () => Object.assign({}, ...(nuxt.states.get("page-acts")!.value as (() => Record<string, (() => void) | undefined>)[]).map((a) => a()));
 
@@ -81,4 +81,16 @@ test("476:C7 mounted, the region gives the clone's commands; unmounted, they are
   assert.equal(given["card.clone.close"], undefined, "no panel open: Échap is left to the page");
   unmount();
   assert.deepEqual(Object.keys(nuxt.states.get("page-acts")!.value as unknown[]), []);
+});
+
+test("554:C1 the header counts the worktrees to clean apart from those at work, and the region lists them", async () => {
+  const spent = branch("card-545-t2", { side: "spent", worktree: "/w/s", card: 545 });
+  gateway.on("GET /api/cards/board/flux/clone", tree({ spent: [spent], at_spent: 1 }));
+  const { find, unmount } = await mount(Page, { board: "flux" });
+  await settle();
+  const counts = find("[data-test=clone-counts]")!.textContent!;
+  assert.match(counts, /En travail\s*1/);
+  assert.match(counts, /À nettoyer\s*1/);
+  assert.ok(find("[data-test=clone-spent]"));
+  unmount();
 });
