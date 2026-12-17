@@ -42,10 +42,12 @@
 .card-walk__seen[aria-pressed="true"] { color: var(--sk-ink); }
 .card-walk__ask--why { float: right; margin: 0 0 0 8px; padding: 2px; border: 0; background: none; color: var(--sk-ink3); cursor: pointer; }
 .card-walk__ask--why:hover { color: var(--sk-ink); }
-.card-walk__ask-line { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 6px 8px; }
+.card-walk__ask-line { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; }   /* under the field's actions, to their right: an outline button of the same size as « Annuler » */
 .card-walk__why::after { content: ""; display: table; clear: both; }
-.card-walk-ask__to { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; font-size: 12px; color: var(--sk-ink2); }
-.card-walk-ask__to select { margin-left: 6px; }
+.card-walk-ask__to { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; color: var(--sk-ink2); }   /* « À », the select and its mention on one line, wrapping whole on a phone */
+.card-walk-ask__to label { display: flex; align-items: center; gap: 8px; }
+.card-walk-ask__to .select { flex: 0 1 auto; width: auto; max-width: 100%; }
+.card-walk-ask__to small { font-size: 12px; color: var(--sk-ink3); }
 .card-walk__actions { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .card-walk__files { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .card-walk__files a { display: flex; align-items: baseline; gap: 8px; padding: 3px 10px; border: 1px solid transparent; border-radius: var(--sk-radius); color: var(--sk-ink); font-size: 12px; text-decoration: none; }

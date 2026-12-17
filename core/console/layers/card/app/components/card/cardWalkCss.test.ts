@@ -71,3 +71,17 @@ test("548:C1 the question panel is a side panel of its own width, not the talk p
   assert.match(panel, /max-width:\s*100vw/);
   assert.doesNotMatch(panel, /sk-talk-width/);
 });
+
+test("548:C2 the panel's head puts « À », the select and its mention on one centred line that wraps whole, the mention in secondary text", () => {
+  const head = css.match(/\.card-walk-ask__to\s*\{([^}]*)\}/)![1]!;
+  assert.match(head, /display:\s*flex/);
+  assert.match(head, /flex-wrap:\s*wrap/);
+  assert.match(head, /align-items:\s*center/);
+  assert.match(css.match(/\.card-walk-ask__to label\s*\{([^}]*)\}/)![1]!, /display:\s*flex[^}]*align-items:\s*center/);
+  assert.match(css.match(/\.card-walk-ask__to \.select\s*\{([^}]*)\}/)![1]!, /width:\s*auto/, "the select is not stretched over its line");
+  assert.match(css.match(/\.card-walk-ask__to small\s*\{([^}]*)\}/)![1]!, /color:\s*var\(--sk-ink3\)/);
+});
+
+test("548:C1 the line's question button sits to the right, under the field's actions", () => {
+  assert.match(css.match(/\.card-walk__ask-line\s*\{([^}]*)\}/)![1]!, /align-items:\s*flex-end/);
+});
