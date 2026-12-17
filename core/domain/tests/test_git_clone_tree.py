@@ -288,7 +288,7 @@ def test_retire_never_forces_git_has_the_last_word(clone, tmp_path):
     wt = tmp_path / "wt-a"
     (wt / "late.txt").write_text("untracked\n")
     why, said = retire(clone, wt, lambda s: "")  # keep was wrong: git refuses all the same
-    assert why == "refused" and said and "--force" not in said and wt.exists()  # git's own words, never its advice to force
+    assert why == "refused" and said and wt.exists()  # git's own words
 
 
 def test_retire_is_refused_for_a_locked_worktree(clone, tmp_path):

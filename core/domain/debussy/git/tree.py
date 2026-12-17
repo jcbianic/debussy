@@ -129,8 +129,7 @@ def retire(root: Path, folder: Path, keep: Callable[[WorktreeState], str]) -> tu
     if why:
         return why, ""
     done = git("worktree", "remove", str(folder), folder=root, timeout=RETIRE_TIMEOUT)
-    reason = (done.err.strip().splitlines() or [done.said])[0].removeprefix("fatal: ")  # its first line is the reason, its last the advice to force
-    return ("", "") if done.ok else ("refused", reason)
+    return ("", "") if done.ok else ("refused", done.said)
 
 
 def _state(folder: Path, gone: bool) -> WorktreeState:
