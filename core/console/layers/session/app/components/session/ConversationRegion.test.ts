@@ -154,6 +154,19 @@ test("the composer's prefill starts an empty draft and never replaces what is wr
   assert.equal(field(find).value, "mon propre mot");
 });
 
+test("a prefill left as it was is replaced by the next, closed and opened again too; once written over it is kept", async () => {
+  serve();
+  const first = await region({ session: "s1", composer: { ...COMPOSER, prefill: "Étape 1 : " } });
+  await first.set({ composer: { ...COMPOSER, prefill: "Étape 2 : " } });
+  assert.equal(field(first.find).value, "Étape 2 : ", "the field opened, the next prefill");
+  first.unmount();
+  const again = await region({ session: "s1", composer: { ...COMPOSER, prefill: "Étape 3 : " } });
+  assert.equal(field(again.find).value, "Étape 3 : ", "mounted again, the draft still held the last prefill");
+  await write(again.find, "Étape 3 : Pourquoi ?");
+  await again.set({ composer: { ...COMPOSER, prefill: "Étape 4 : " } });
+  assert.equal(field(again.find).value, "Étape 3 : Pourquoi ?");
+});
+
 test("without a composer, the field is the session's own: its message, and a help that says whether a run goes", async () => {
   serve();
   gateway.on("GET /api/sessions/s1", { ...detail("s1"), session: { ...detail("s1").session, status: "running" } });

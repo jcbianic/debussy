@@ -141,9 +141,13 @@ export interface CommandEvent { type: "command"; id: string; via: "key" | "palet
 export const announced = <T extends { id: string; run: () => void }>(command: T, via: CommandEvent["via"], say: (event: CommandEvent) => void): T =>
   ({ ...command, run: () => { say({ type: "command", id: command.id, via }); command.run(); } });
 
-/** What defineShortcuts binds: every key of every command. */
-export const shortcuts = (bound: readonly BoundCommand[]): Record<string, { handler: () => void; usingInput: boolean }> =>
-  Object.fromEntries(bound.flatMap((c) => c.keys.map((k) => [shortcutKey(k), { handler: c.run, usingInput: whileTyping(k) }])));
+/** What defineShortcuts binds: every key of every command. `typingNow` says whether the focus is somewhere the Director types: a plain key
+ * then does nothing, even where defineShortcuts lets it through (a `<select>` is no input to it; a chord still acts). */
+export const shortcuts = (bound: readonly BoundCommand[], typingNow: () => boolean = () => false): Record<string, { handler: () => void; usingInput: boolean }> =>
+  Object.fromEntries(bound.flatMap((c) => c.keys.map((k) => {
+    const chord = whileTyping(k);
+    return [shortcutKey(k), { handler: chord ? c.run : () => { if (!typingNow()) c.run(); }, usingInput: chord }];
+  })));
 
 /** Whether the event's target is somewhere the Director types: a field, a text area, a `contenteditable`. */
 export const typing = (el: { tagName?: string; isContentEditable?: boolean } | null | undefined): boolean =>

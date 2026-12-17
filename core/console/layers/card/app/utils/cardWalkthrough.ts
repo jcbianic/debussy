@@ -2,6 +2,7 @@
 // the card reads under `card-diff-<n>`. An anchor designates, it never copies: its rows are cut from the diff here, and one the brick says moved since the deposit
 // (`CardDiff.outdated`) has none, so that the step is told outdated and keeps its why. The rule that an anchor is outdated is the brick's, not this file's. Tested by `pnpm test`.
 import { cardRangeEdges, cardReviewOnFile, cardSpotRange, type CardRangeEdge } from "./cardReview.ts";
+import type { Tongue } from "../../../../app/utils/format.ts";
 import type { CardArtifact, CardChange, CardDiff, CardDiffComment, CardDiffRow, CardShelf } from "./cards.ts";
 
 export type CardWalkthroughDeposit = Pick<CardArtifact, "id" | "steps"> & Partial<Pick<CardArtifact, "preamble" | "commit">>;
@@ -102,3 +103,28 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
   "card.walkthrough.next": at < count - 1 ? () => go(at + 1) : undefined,
   "card.walkthrough.seen": count > 0 ? seen : undefined,
 });
+
+/** What a question is about: a step (`step`) or its explanation (`why`), by its place `at` (from 0) among `of`; or lines of one of its anchors (`lines`: `line` to `end` of `path`, on `side`). */
+type CardWalkPlace = { at: number; of: number; title: string };
+export type CardWalkTarget = (CardWalkPlace & { on: "step" | "why" }) | (CardWalkPlace & { on: "lines"; path: string; line: number; end: number; side: string });
+
+/** The address a question begins with, in the reader's words: « Étape 2/4 « Le tri » », « , explication » for the why, « · a.py:3–5 » for lines (« (avant) » on the old side). */
+export function cardWalkAddress(target: CardWalkTarget, { t }: Tongue): string {
+  const named = { at: target.at + 1, of: target.of, title: target.title };
+  if (target.on === "why") return t("card.walkthrough.ask.addressWhy", named);
+  const step = t("card.walkthrough.ask.address", named);
+  if (target.on !== "lines") return step;
+  return `${step} · ${target.path}:${target.end > target.line ? `${target.line}–${target.end}` : target.line}${target.side === "old" ? ` ${t("card.walkthrough.ask.before")}` : ""}`;
+}
+
+/** A question as it is sent: the text, then the rule that it is a question and not a review, once. */
+export function cardWalkQuestion(text: string, { t }: Tongue): string {
+  const rule = t("card.walkthrough.ask.rule");
+  const body = text.trim();
+  return body.endsWith(rule) ? body : `${body}\n\n${rule}`;
+}
+
+/** The agent a question goes to: the one chosen last if still there, else the first whose role says « architect », else the first. */
+export function cardWalkAskAgent(agents: readonly { id: string; title: string }[], chosen: string): string {
+  return (agents.find((a) => a.id === chosen) ?? agents.find((a) => /archit/i.test(a.title)) ?? agents[0])?.id ?? "";
+}

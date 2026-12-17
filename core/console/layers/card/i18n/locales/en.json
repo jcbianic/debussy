@@ -572,7 +572,22 @@
       "foldMixed": "{n} line of the diff | {n} lines of the diff",
       "gap": "{n} line of the file | {n} lines of the file",
       "reading": "Reading the walkthrough…",
-      "empty": "This version holds no step."
+      "empty": "This version holds no step.",
+      "ask": {
+        "open": "Ask a question",
+        "openWhy": "Ask a question about the explanation",
+        "to": "To",
+        "kept": "Choice kept for your next questions.",
+        "default": "Default.",
+        "nothing": "No question put to {agent} from this page. The answer will show here.",
+        "address": "Step {at}/{of} “{title}”",
+        "addressWhy": "Step {at}/{of} “{title}”, explanation",
+        "rule": "A question, not a review: answer, change nothing.",
+        "before": "(before)",
+        "line": "Ask the question",
+        "label": "Your question",
+        "placeholder": "Your question…"
+      }
     },
     "diff": {
       "hunk": "hunk {at}/{of}",

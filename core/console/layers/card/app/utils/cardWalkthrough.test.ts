@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardIsWalkthrough, cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
+import { cardIsWalkthrough, cardWalkAddress, cardWalkAskAgent, cardWalkQuestion, cardWalkAnchorId, cardWalkStepId, cardWalkthrough, cardWalkthroughActs, type CardWalkthroughDeposit } from "./cardWalkthrough.ts";
 import { CHANGES } from "../../test/fixtures.ts";
 import type { CardDiff } from "./cards.ts";
+import { tongueOf } from "../../../../test/i18n.ts";
 
 const stepsOf = (d: CardWalkthroughDeposit, f: CardDiff | null) => cardWalkthrough(d, f).steps;
 const anchor = (path: string, line: number, end = line, side = "new") => ({ path, side, line, end });
@@ -181,4 +182,34 @@ test("527:C5 an anchor carries the comments already sent on its file's lines, no
 test("527:C6 a file carries the legends of its anchors, the empty ones left out, in order", () => {
   const w = walk([step({ anchors: [{ ...anchor("core/tri.py", 4, 5), legend: "Le verrou saute." }, anchor("notes.md", 1, 2), { ...anchor("core/tri.py", 5, 5), legend: "" }, { ...anchor("core/tri.py", 4, 4), legend: "Et la suite." }] })]);
   assert.deepEqual(w.steps[0]!.files.map((f) => f.legends), [["Le verrou saute.", "Et la suite."], []]);
+});
+
+test("548:C2 the address of a step names its rank and its title; of its explanation, « explication »", () => {
+  const fr = tongueOf("fr");
+  assert.equal(cardWalkAddress({ at: 1, of: 4, title: "Le tri", on: "step" }, fr), "Étape 2/4 « Le tri »");
+  assert.equal(cardWalkAddress({ at: 1, of: 4, title: "Le tri", on: "why" }, fr), "Étape 2/4 « Le tri », explication");
+});
+
+test("548:C2 the address of lines names the path and the range, the old side said", () => {
+  const fr = tongueOf("fr");
+  const at = { at: 1, of: 4, title: "Le tri", on: "lines" as const, path: "a.py", side: "new" };
+  assert.equal(cardWalkAddress({ ...at, line: 3, end: 5 }, fr), "Étape 2/4 « Le tri » · a.py:3–5");
+  assert.equal(cardWalkAddress({ ...at, line: 3, end: 3 }, fr), "Étape 2/4 « Le tri » · a.py:3");
+  assert.equal(cardWalkAddress({ ...at, line: 3, end: 5, side: "old" }, fr), "Étape 2/4 « Le tri » · a.py:3–5 (avant)");
+});
+
+test("548:C3 a question ends on the rule, once", () => {
+  const fr = tongueOf("fr");
+  const once = cardWalkQuestion("Étape 1/2 « Un » : pourquoi ?", fr);
+  assert.equal(once, "Étape 1/2 « Un » : pourquoi ?\n\nQuestion, pas un retour : réponds, ne modifie rien.");
+  assert.equal(cardWalkQuestion(once, fr), once);
+});
+
+test("548:C6 the agent asked is the one chosen last, else the architect, else the first", () => {
+  const agents = [{ id: "dev", title: "Développeur" }, { id: "arch", title: "Architecte" }];
+  assert.equal(cardWalkAskAgent(agents, "dev"), "dev");
+  assert.equal(cardWalkAskAgent(agents, "gone"), "arch");
+  assert.equal(cardWalkAskAgent(agents, ""), "arch");
+  assert.equal(cardWalkAskAgent([agents[0]!], ""), "dev");
+  assert.equal(cardWalkAskAgent([], ""), "");
 });

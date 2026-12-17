@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { h } from "vue";
 import { mount } from "../../../../../test/mount.ts";
+import { settle } from "../../../../../test/composable.ts";
 import WalkthroughAnchor from "./WalkthroughAnchor.vue";
 
 const row = (n: number, kind = "ctx") => ({ kind, old: kind === "add" ? null : n, new: kind === "del" ? null : n, text: `l${n}` });
@@ -173,5 +175,22 @@ test("547:C4 a row both anchored and selected carries both marks, and the anchor
   await click(plusOf(findAll, 3), true);
   assert.deepEqual(edges(findAll), [null, "first", "inside", "last"]);
   assert.deepEqual(anchors(findAll), [null, null, "only", null]);
+  unmount();
+});
+
+test("548:C1 the slot `ask` is drawn under the field only while it is open, with its range and the text written so far", async () => {
+  const seen: Record<string, unknown>[] = [];
+  const slots = { ask: (p: Record<string, unknown>) => { seen.push(p); return h("i", { "data-test": "slot-ask" }); } };
+  const { find, findAll, unmount } = await mount(WalkthroughAnchor, props(), slots as never);
+  assert.equal(find("[data-test=slot-ask]"), null, "nothing while no field is open");
+  (findAll("[data-test=card-comment-add]")[0] as HTMLElement).click();
+  await settle();
+  assert.ok(find("[data-test=card-composer]")!.compareDocumentPosition(find("[data-test=slot-ask]")!) & Node.DOCUMENT_POSITION_FOLLOWING, "under the field");
+  const last = seen.at(-1)!;
+  assert.deepEqual({ path: last.path, side: last.side, text: last.text, typed: typeof last.done }, { path: "a.py", side: "new", text: "", typed: "function" });
+  assert.equal(last.line, last.end);
+  (last.done as () => void)();
+  await settle();
+  assert.equal(find("[data-test=slot-ask]"), null, "`done` closes the field and the slot with it");
   unmount();
 });
