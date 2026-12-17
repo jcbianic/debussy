@@ -137,6 +137,9 @@ id = "question"
 [activity]
 first = "failed"
 
+[artifacts]
+first = ["page"]
+
 [watch]
 steward = "gardien"
 stalled = "30m"
