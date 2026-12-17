@@ -33,6 +33,8 @@ test("an option that asks for a note is chosen once it is written", () => {
   assert.equal(cardCanChoose({ id: "go", label: "Go", green: true, note: false }, ""), true);
   assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "  "), false);
   assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "Trop lent."), true);
+  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "", 2), true, "560: comments that go with the verdict say what the note would");
+  assert.equal(cardCanChoose({ id: "fix", label: "Corriger", green: false, note: true }, "", 0), false);
 });
 
 test("the main option is the green one while the note is empty, the first that asks for a note once one is written", () => {

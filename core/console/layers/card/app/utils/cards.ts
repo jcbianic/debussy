@@ -293,8 +293,8 @@ export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.te
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
 
-/** An option may be chosen once the note it asks for is written. */
-export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
+/** An option may be chosen once the note it asks for is written, or once comments go with the verdict (`carried`: the pieces' and the diff's, which say what the note would). */
+export const cardCanChoose = (o: CardOption, note: string, carried = 0) => !o.note || !!note.trim() || carried > 0;
 
 /** The main button, and what Ctrl/Cmd+Enter sends: the green option while the note is empty, the first option that asks for a note once one is written (the green one when there is none).
  *  « Abandonner » is never main as long as the board declares it after the one that revises; the console does not read an option's id. */

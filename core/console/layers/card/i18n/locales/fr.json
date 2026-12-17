@@ -467,6 +467,10 @@
       "open": "Ouvrir",
       "note": "Une note, pour le handler",
       "noteRequired": "Note requise.",
+      "noteCarried": "Synthèse (facultatif)",
+      "carried": "{n} commentaire partira avec votre verdict. | {n} commentaires partiront avec votre verdict.",
+      "go": "Conclure au verdict ({n})",
+      "goShort": "Verdict ({n})",
       "consequences": {
         "toggle": "Conséquences",
         "opensStage": "Ouvre l'étape « {stage} ».",
@@ -1311,10 +1315,7 @@
       "leadNobody": "{n} commentaire en attente. | {n} commentaires en attente, envoyés ensemble.",
       "summary": "Commentaire de synthèse",
       "summaryPlaceholder": "Un mot d'ensemble sur la revue (facultatif)",
-      "send": "Envoyer la revue",
-      "sendBack": "Envoyer et {option}",
-      "sendOnly": "Envoyer seulement",
-      "back": "{decision} : {option}, votre revue pour note."
+      "send": "Envoyer la revue"
     },
     "server": {
       "label": "Serveur de {name}",

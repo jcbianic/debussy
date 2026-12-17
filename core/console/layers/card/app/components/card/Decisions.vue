@@ -6,19 +6,21 @@
 // the band upwards (not a click in the field), Échap or a second click folds it, and `d` (a command of the page) does either. Unfolded, it says the piece the decision is taken on (its version,
 // when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
 // says (a green option names the stage it opens, `opens`, read in the course), folded unless the viewer opened it (the page holds it, in a session cookie).
-// What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
+// The comments that wait in the review's buffer go with the verdict (`carried`): the band says it once, `n commentaire partira avec votre verdict`, a link that asks the page for them (the event `carried`), the note becomes the summary (optional)
+// and an option that asks for a note goes without one. What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
 import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../utils/cards";
 
 const uid = useId();
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>> }>(),
-  { stale: null, groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number } }>(),
+  { stale: null, carried: () => ({ pieces: 0, diff: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
 const { lasting, shortTime } = useFormat();
-const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string] }>();
+const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string]; carried: [which: "pieces" | "diff"] }>();
+const going = computed(() => props.carried.pieces + props.carried.diff);   // the comments that go with the verdict: said once, for the band
 const open = defineModel<boolean>("open", { default: true });
 const consequences = defineModel<boolean>("consequences", { default: false });
 const notes = ref<Record<string, string>>({});
@@ -52,7 +54,7 @@ function choose(x: CardAwaited, option: string) {
   if (props.busy) return;
   const o = x.options.find((o) => o.id === option);
   if (!o) return;
-  if (cardCanChoose(o, notes.value[x.id] ?? "")) return send(x.id, option);
+  if (cardCanChoose(o, notes.value[x.id] ?? "", going.value)) return send(x.id, option);
   required.value = { ...required.value, [x.id]: true };
   composers[x.id]?.focus();
 }
@@ -91,7 +93,7 @@ function fold(e: KeyboardEvent) {
           <small v-else-if="x.on.length" class="card-decision__on" data-test="card-decision-on">{{ t("card.decisions.onThese", { names: x.on.join(", ") }) }}</small>
         </div>
         <div class="card-decision__note">
-          <BaseComposer :ref="(c) => (composers[x.id] = c as { focus: () => void } | null)" surface="decision-note" :about="`card:${x.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []"
+          <BaseComposer :ref="(c) => (composers[x.id] = c as { focus: () => void } | null)" surface="decision-note" :about="`card:${x.id}`" :model-value="notes[x.id] ?? ''" mode="form" :placeholder="going ? t('card.decisions.noteCarried') : t('card.decisions.note')" :data-test="`card-note-${x.id}`" :files="files[x.id] ?? []"
                         :aria-describedby="`${uid}-${x.id}`" :aria-invalid="required[x.id] || undefined"
                         @update:model-value="(v) => { notes[x.id] = v; required[x.id] = false; }" @update:files="(f) => (files[x.id] = f ?? [])" @submit="submit(x, main)" />
           <div :id="`${uid}-${x.id}`" class="card-decision__live" aria-live="polite">
@@ -134,6 +136,9 @@ function fold(e: KeyboardEvent) {
         </div>
       </div>
     </article>
+    <p v-if="carried.pieces" class="card-ask__carried" data-test="card-carried">
+      <button type="button" class="card-link" data-test="card-carried-pieces" @click="emit('carried', 'pieces')">{{ t("card.decisions.carried", { n: carried.pieces }, carried.pieces) }}</button>
+    </p>
     <BaseNotice v-if="failure" class="card-ask__failure" tone="bad" icon="i-lucide-circle-alert">{{ failure }}</BaseNotice>
   </section>
 </template>

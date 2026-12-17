@@ -207,23 +207,6 @@ test("a mark on a line is sent with its line, and two lines of a text keep both 
   await unmount();
 });
 
-test("349:C2 a decision sent with the review carries the files of each comment, in base64, as the comments route takes them", async () => {
-  fresh();
-  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }];
-  gateway.on("GET /api/cards/9", { card: { id: 9 }, groups, handler: null, seen: 3, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] });
-  gateway.on("POST /api/cards/9/decisions", {});
-  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "9"));
-  await settle();
-  result.add(item({ mark: "adjust", text: "voir joint", files: [new File(["abc"], "a.txt", { type: "text/plain" })] }));
-  result.open();
-  assert.equal(result.back.value?.option.id, "fix");
-  assert.equal(await result.send("Bilan", true), true);
-  const body = gateway.to("POST /api/cards/9/decisions")[0]!.body as { note: string; seen: number; comments: { files: { name: string; data: string }[] }[] };
-  assert.deepEqual({ note: body.note, seen: body.seen, name: body.comments[0]!.files[0]!.name, data: body.comments[0]!.files[0]!.data }, { note: "Bilan", seen: 3, name: "a.txt", data: "YWJj" });
-  assert.equal(result.count.value, 0);
-  await unmount();
-});
-
 test("two sends of the same card at once (two buttons of the page) are one request", async () => {
   fresh();
   gateway.on("GET /api/cards/11", { card: { id: 11 }, groups, handler: null });
@@ -238,78 +221,24 @@ test("two sends of the same card at once (two buttons of the page) are one reque
   await a.unmount(); await b.unmount();
 });
 
-test("a plain send that goes through clears the refusal STALE a way-back send had left", async () => {
+test("560 carry hands the sendable comments to the act: a success empties what went, a failure keeps the whole buffer, and the card's lock holds", async () => {
   fresh();
-  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", note: true, green: false }];
-  let reads = 0;
-  const line = { id: 9, actor_name: "V", at: "2026-12-04T10:00:00Z", kind: "note", text: "x" };
-  gateway.on("GET /api/cards/12", () => ({ card: { id: 12 }, groups, handler: null, seen: ++reads > 1 ? 4 : 3, gate: reads > 1 ? 9 : 0, journal: [line], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] }));
-  gateway.on("POST /api/cards/12/decisions", () => { throw Object.assign(new Error("stale"), { data: { code: "STALE" } }); });
-  gateway.on("POST /api/cards/12/comments", {});
-  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "12"));
+  gateway.on("GET /api/cards/21", { card: { id: 21 }, groups, handler: null });
+  const a = await mountComposable(() => useCardFeedback(() => "21"));
+  const b = await mountComposable(() => useCardFeedback(() => "21"));
   await settle();
-  result.add(item({ mark: "adjust" }));
-  result.open();
-  assert.equal(await result.send("", true), false);
-  assert.ok(result.stale.value);
-  assert.equal(await result.send("", false), true);
-  assert.equal(result.stale.value, null);
-  await unmount();
-});
-
-test("a failure of one send is not shown again once the other kind of send went through", async () => {
-  fresh();
-  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", note: true, green: false }];
-  gateway.on("GET /api/cards/13", { card: { id: 13 }, groups, handler: null, seen: 3, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] });
-  gateway.on("POST /api/cards/13/decisions", () => { throw new Error("réseau"); });
-  gateway.on("POST /api/cards/13/comments", {});
-  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "13"));
-  await settle();
-  result.add(item({ mark: "adjust" }));
-  result.open();
-  assert.equal(await result.send("", true), false);
-  assert.match(result.sendFailure.value, /réseau/);
-  assert.equal(await result.send("", false), true);
-  assert.equal(result.sendFailure.value, "");
-  await unmount();
-});
-
-const awaiting = (card: string) => {
-  const options = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", note: true, green: false }];
-  gateway.on(`GET /api/cards/${card}`, { card: { id: Number(card) }, groups, handler: null, seen: 3, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options, deposits: [{ id: 5 }] }] });
-};
-
-test("349:C1 once worked out, the way back follows the buffer: a bare « conform » then an adjust proposes it, and the adjust marked « conform » takes it back", async () => {
-  fresh();
-  awaiting("14");
-  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "14"));
-  await settle();
-  result.add(item({ artifact: 5, mark: "conform", text: "", line: 1 }));
-  result.open();
-  assert.equal(result.back.value, null);
-  result.add(item({ artifact: 5, mark: "adjust", text: "", line: 2 }));
-  await settle();
-  assert.equal((result.back.value as { option: { id: string } } | null)?.option.id, "fix");
-  result.add(item({ artifact: 5, mark: "conform", text: "", line: 2 }));   // the mark takes the place of the adjust, which said nothing else
-  await settle();
-  assert.equal(result.back.value, null);
-  await unmount();
-});
-
-test("the way back is not worked out before the window or the form asks for it, and `seen` is not read again when the buffer changes", async () => {
-  fresh();
-  awaiting("15");
-  gateway.on("POST /api/cards/15/decisions", {});
-  const { result, unmount } = await mountComposable(() => useCardFeedback(() => "15"));
-  await settle();
-  result.add(item({ mark: "adjust" }));
-  assert.equal(result.back.value, null, "nothing opened yet");
-  result.open();
-  result.add(item({ text: "autre", line: 3 }));
-  await settle();
-  assert.equal(await result.send("", true), true);
-  assert.equal((gateway.to("POST /api/cards/15/decisions")[0]!.body as { seen: number }).seen, 3);
-  await unmount();
+  a.result.add(item({ text: "Bon" }));
+  a.result.add(item({ artifact: 9, text: "Disparu" }));
+  assert.equal(await a.result.carry(async () => false), false);
+  assert.equal(a.result.count.value, 2, "an act that fails keeps the buffer");
+  let taken: unknown;
+  let held: boolean | undefined;
+  const done = await a.result.carry(async (comments) => { taken = comments; held = await b.result.carry(async () => true); return true; });
+  assert.deepEqual([done, held], [true, false], "a second carry of the card, meanwhile, does not start");
+  assert.deepEqual(taken, [{ artifact: 5, text: "Bon" }]);
+  assert.deepEqual(a.result.items.value.map((i) => i.text), ["Disparu"], "what went leaves, what could not go stays");
+  assert.equal(await a.result.carry(async (comments) => comments.length === 0), true, "with nothing to carry, the act still runs");
+  await a.unmount(); await b.unmount();
 });
 
 test("415:C10 the focus is shared by two mounts of the same card, and goes when the buffer changes", async () => {
