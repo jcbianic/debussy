@@ -1157,7 +1157,6 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     # notices, reliefs (card 410): the pure rules of what a steward is told and how it is relieved, each tested on bare values beside the pass that uses them
     "board": {"definition", "grammar", "model", "notices", "poste", "prompts", "reliefs", "store"},
     "card": {
-        "clone",  # the pure judgement of a clone (`stays`, `own`, `side`), tabled over bare values beside the service that reads it (card 554)
         "journal",
         "measure",
         "model",

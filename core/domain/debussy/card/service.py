@@ -1901,12 +1901,14 @@ class Cards:
             raise not_found("REPOSITORY", f"board {board} : pas de dépôt {repository!r} ; ses dépôts : {', '.join(ids) or 'aucun'}")
         return ids, chosen
 
-    def tidy(self, board: str, branches: Sequence[str], repository: str = "", caller: Caller = DIRECTOR) -> CloneTidied:
+    def tidy(
+        self, board: str, branches: Sequence[str], repository: str = "", caller: Caller = DIRECTOR, *, within: float | None = None
+    ) -> CloneTidied:
         """Retire the worktrees of `branches` in the clone of one of the board's repositories (card 554), the names a confirmation showed:
         one at a time, each read again just before, never forced, no branch touched (ADR 0063 D3, amended). A name that is no longer
         *spent* is kept as `changed`; a worktree is kept for its reason (`clone.stays`) or `refused` by git; no removal starts after
         `clone.TIDY_BUDGET` seconds, the rest is `left`. One tidy at a time in a clone: another is refused (`TIDYING`). The Director's alone:
-        it writes into his clone (ADR 0063 D3, amended). The lock released."""
+        it writes into his clone (ADR 0063 D3, amended). `within`: the budget in seconds, `clone.TIDY_BUDGET` when not said. The lock released."""
         d.director_only(caller, "nettoyer les worktrees du clone")
         _, chosen = self._chosen(board, repository)
         if chosen is None or not chosen.present:
@@ -1917,12 +1919,12 @@ class Cards:
                 raise refused("TIDYING", f"board {board} : un nettoyage est déjà en cours dans ce clone")
             self._tidying.add(chosen.path)
         try:
-            return self._tidied(board, chosen, root, branches)
+            return self._tidied(board, chosen, root, branches, cl.TIDY_BUDGET if within is None else within)
         finally:
             with self._tidy_lock:
                 self._tidying.discard(chosen.path)
 
-    def _tidied(self, board: str, chosen: Any, root: Path, branches: Sequence[str]) -> CloneTidied:
+    def _tidied(self, board: str, chosen: Any, root: Path, branches: Sequence[str], budget: float) -> CloneTidied:
         started = time.monotonic()
         cards, heads, _ = self._tied(board, chosen.id, chosen.default, chosen.path)
         shape = self._worksite.clone(root, lambda _: (), heads)  # no worktree read here: each is read just before its removal
@@ -1936,7 +1938,7 @@ class Cards:
             if b is None or name not in owner:
                 kept.append(CloneKept(branch=name, why="changed"))
                 continue
-            if time.monotonic() - started >= cl.TIDY_BUDGET:
+            if time.monotonic() - started >= budget:
                 left += 1
                 continue
             c = owner[name]

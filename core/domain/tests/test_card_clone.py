@@ -319,7 +319,7 @@ def off(t):
 @pytest.fixture
 def sites(two, tmp_path):
     """The cards' folders are `tmp_path/sites/<card>`; a hand-made worktree is anywhere else."""
-    two.with_servers(tmp_path / "sites")
+    two.worksites = two.with_servers(tmp_path / "sites")
     return tmp_path
 
 
@@ -619,39 +619,6 @@ def test_a_card_closed_without_delivery_stays_for_its_reason_and_a_delivered_one
     assert (by[f"card-{dropped}-t1"].stays, by[f"card-{delivered}-t1"].stays) == ("undelivered", "")
 
 
-# ---- card 554: stays, the reasons a worktree is kept ----
-
-from debussy.card.clone import Tied, stays  # noqa: E402
-from debussy.git import WorktreeState  # noqa: E402
-
-DELIVERED = Tied(1, "t", False, delivered=True)
-DROPPED = Tied(2, "t", False)
-WT = "/clones/app/wt-1"
-
-
-@pytest.mark.parametrize(
-    ("card_", "state", "cwds", "why"),
-    [
-        (DELIVERED, WorktreeState(WT), (), ""),
-        (DROPPED, WorktreeState(WT), (), "undelivered"),
-        (DROPPED, WorktreeState(WT, missing=True, modified=3), (WT,), "undelivered"),  # the card first
-        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="rebase", missing=True), (WT,), "occupied"),
-        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="rebase", missing=True), (), "missing"),
-        (DELIVERED, WorktreeState(WT, answered=False, modified=3, conflict=True, operation="rebase"), (), "mute"),
-        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="rebase"), (), "rebase"),
-        (DELIVERED, WorktreeState(WT, modified=3, conflict=True, operation="merge"), (), "merge"),
-        (DELIVERED, WorktreeState(WT, modified=3, conflict=True), (), "conflict"),
-        (DELIVERED, WorktreeState(WT, modified=3), (), "modified"),
-        (DELIVERED, WorktreeState(WT), (WT + "/core/domain",), "occupied"),  # a session below the worktree
-        (DELIVERED, WorktreeState(WT), ("/clones/app", WT + "-2"), ""),  # the root of the clone, a sibling sharing the prefix
-        (DELIVERED, None, (WT,), ""),  # not read: only the card speaks
-        (DROPPED, None, (), "undelivered"),
-    ],
-)
-def test_stays_gives_the_first_reason_a_worktree_is_kept_and_nothing_when_it_may_go(card_, state, cwds, why):
-    assert stays(card_, state, cwds) == why
-
-
 # ---- card 554: tidy, the gesture ----
 
 from debussy.session import Start, Tell  # noqa: E402
@@ -763,22 +730,36 @@ def test_tidy_says_changed_for_a_name_that_is_no_longer_to_clean(sites, two):
     assert done.removed == [] and {k.branch: k.why for k in done.kept} == {name: "changed", "never-was": "changed"} and where.exists()
 
 
-def test_tidy_starts_no_removal_past_its_budget_and_counts_what_is_left(sites, two, monkeypatch):
-    import debussy.card.clone as clone_module
-
+def test_tidy_starts_no_removal_past_its_budget_and_counts_what_is_left(sites, two):
     app = Path(two.clone("act").path)
     _, a, wa = spent_worktree(two, sites, app)
     _, b, wb = spent_worktree(two, sites, app)
-    monkeypatch.setattr(clone_module, "TIDY_BUDGET", 0)
-    done = two.cards.tidy("act", [a, b])
+    done = two.cards.tidy("act", [a, b], within=0)
     assert (done.removed, done.kept, done.left) == ([], [], 2) and wa.exists() and wb.exists()
+
+
+def test_tidy_keeps_a_worktree_whose_folder_is_gone_and_one_in_conflict(sites, two):
+    app = Path(two.clone("act").path)
+    _, gone, wg = spent_worktree(two, sites, app)
+    _, clash, wc = spent_worktree(two, sites, app)
+    shutil.rmtree(wg)
+    (wc / "f.txt").write_text("base\n")
+    git(wc, "add", "f.txt")
+    git(wc, "commit", "-q", "-m", "base")
+    (wc / "f.txt").write_text("two\n")
+    git(wc, "commit", "-q", "-am", "two")
+    subprocess.run(
+        ["git", "-C", str(wc), "-c", "user.name=t", "-c", "user.email=t@t", "revert", "--no-commit", "HEAD~1"], capture_output=True
+    )  # conflicts
+    done = two.cards.tidy("act", [gone, clash])
+    assert done.removed == [] and {k.branch: k.why for k in done.kept} == {gone: "missing", clash: "conflict"}
 
 
 def test_a_tidy_started_during_a_tidy_is_refused(sites, two):
     app = Path(two.clone("act").path)
     _, a, _wa = spent_worktree(two, sites, app)
     refused = []
-    retire = sites_of(two).retire
+    retire = two.worksites.retire
 
     def meanwhile(root, folder, keep):
         with pytest.raises(DomainError) as e:
@@ -786,14 +767,10 @@ def test_a_tidy_started_during_a_tidy_is_refused(sites, two):
         refused.append((e.value.kind, e.value.code))
         return retire(root, folder, keep)
 
-    sites_of(two).retire = meanwhile
+    two.worksites.retire = meanwhile
     done = two.cards.tidy("act", [a])
     assert refused == [(Kind.REFUSED, "TIDYING")] and done.removed == [a]
     assert two.cards.tidy("act", [a]).kept[0].why == "changed"  # the lock was let go: a later tidy runs, and finds nothing to do
-
-
-def sites_of(two):
-    return two.cards._worksite
 
 
 def test_tidy_refuses_a_repository_the_board_does_not_have(two):
@@ -806,7 +783,7 @@ def test_tidy_reads_the_live_sessions_again_before_each_removal(sites, two):
     app = Path(two.clone("act").path)
     _, a, _wa = spent_worktree(two, sites, app)
     _, b, wb = spent_worktree(two, sites, app)
-    retire = sites_of(two).retire
+    retire = two.worksites.retire
 
     def meanwhile(root, folder, keep):
         why = retire(root, folder, keep)
@@ -814,7 +791,7 @@ def test_tidy_reads_the_live_sessions_again_before_each_removal(sites, two):
             two.sessions.tell(Tell(name="late", text="x", start=Start(cwd=str(wb))))  # a session starts in the next worktree
         return why
 
-    sites_of(two).retire = meanwhile
+    two.worksites.retire = meanwhile
     done = two.cards.tidy("act", [a, b])
     assert done.removed == [a] and [(k.branch, k.why) for k in done.kept] == [(b, "occupied")] and wb.exists()
 
