@@ -7665,7 +7665,7 @@ test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers anot
   assert.ok(deposit, "the deposit is found on the card");
   // ten threads, one every ~1.4 parts; the fourth covers four blocks (a heading and three paragraphs)
   const at = (k) => lineOf(`Paragraphe ${1 + Math.floor(k * 1.4)}.${(k % 3) + 1} `);
-  const threads = needles ? needles.map((n, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: lineOf(n) })) : Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
+  const threads = Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
   const posted = await gateway(`/cards/${id}/comments`, { method: "POST", headers: json, body: JSON.stringify(threads) });
   assert.equal(posted.status, 200, await posted.text());
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -7728,7 +7728,7 @@ async function threadsCard(title, width, needles) {
   const find = (o) => (o && typeof o === "object" ? (Array.isArray(o.comments) && typeof o.id === "number" ? o : Object.values(o).map(find).find(Boolean)) : undefined);
   const deposit = find(await (await gateway(`/cards/${id}`)).json());
   const at = (k) => lineOf(`Paragraphe ${1 + Math.floor(k * 1.4)}.${(k % 3) + 1} `);
-  const threads = Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
+  const threads = needles ? needles.map((n, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: lineOf(n) })) : Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
   const posted = await gateway(`/cards/${id}/comments`, { method: "POST", headers: json, body: JSON.stringify(threads) });
   assert.equal(posted.status, 200, await posted.text());
   await page.setViewportSize({ width, height: 1000 });
@@ -7822,12 +7822,12 @@ test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 �
 });
 
 test("543:C4 at the ends of the text: a thread in the last screen is reached by › and j and ends the walk, two in the first third make ‹ lead to the first, k before it does nothing", EACH, async () => {
-  const { settle, said } = await threadsCard("Fil à fil, aux bouts", 1440, ["Paragraphe 1.1 ", "Paragraphe 1.2 ", "Paragraphe 7.1 ", "Paragraphe 14.4 ", "Paragraphe 14.5 "]);
+  const { settle, said } = await threadsCard("Fil à fil, aux bouts", 1440, ["## Partie 1", "Paragraphe 1.1 ", "Paragraphe 7.1 ", "Paragraphe 14.4 ", "Paragraphe 14.5 "]);
   await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
   await page.evaluate(() => window.__scroll.fraction(0));
   await settle();
   const off = (button) => page.locator(`[data-test=margin-bar-${button}]`).isDisabled();
-  const pos = async (n) => { await page.waitForFunction((k) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${k} sur 5`), n); await settle(); };
+  const pos = async (n) => { await page.waitForFunction((k) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${k} sur 5`), n, { timeout: 5000 }).catch(async (e) => { throw new Error(`waiting Fil ${n}: bar says « ${await said()} »`, { cause: e }); }); await settle(); };
   await pos(2);   // the two first threads are above the first third at the load: the second is the current one
   assert.equal(await off("prev"), false, "‹ leads to the first thread");
   await page.locator("[data-test=margin-bar-prev]").click();
