@@ -252,7 +252,9 @@ def test_the_branch_of_a_finished_card_is_never_drawn_even_with_a_worktree(two, 
     two.cards.set(str(finished), Change.to_state("done"))
     t = two.cards.clone("act")
     assert [b.name for b in t.branches] == ["live-work"]
-    assert t.others == [] and [(b.name, b.card, b.side) for b in t.spent] == [("old-work", finished, "spent")]  # card 554: spent, not "others"
+    assert t.others == [] and [(b.name, b.card, b.side) for b in t.spent] == [
+        ("old-work", finished, "spent")
+    ]  # card 554: spent, not "others"
 
 
 def test_an_archived_card_is_finished_for_the_tree(two):
@@ -648,3 +650,153 @@ WT = "/clones/app/wt-1"
 )
 def test_stays_gives_the_first_reason_a_worktree_is_kept_and_nothing_when_it_may_go(card_, state, cwds, why):
     assert stays(card_, state, cwds) == why
+
+
+# ---- card 554: tidy, the gesture ----
+
+from debussy.session import Start, Tell  # noqa: E402
+
+
+def spent_worktree(two, sites, app, tag="t1", delivered=True):
+    """A card with a branch and a worktree outside its folder, its handler's run over; delivered (at `done`) or closed without delivery."""
+    n = card(two)
+    name = f"card-{n}-{tag}"
+    branches(app, [name])
+    where = sites / f"w{n}{tag}"
+    worktree(app, where, name)
+    rest(two, n)
+    if delivered:
+        finish(two, n)
+    else:
+        two.cards.set(str(n), Change.archived())
+    return n, name, where
+
+
+def listed(app):
+    out = subprocess.run(["git", "-C", str(app), "worktree", "list", "--porcelain"], check=True, capture_output=True, text=True).stdout
+    return [Path(line.removeprefix("worktree ")).resolve() for line in out.splitlines() if line.startswith("worktree ")]
+
+
+def local_branches(app):
+    out = subprocess.run(["git", "-C", str(app), "branch", "--format=%(refname:short)"], check=True, capture_output=True, text=True).stdout
+    return out.split()
+
+
+def kept_by_branch(done):
+    return {k.branch: k for k in done.kept}
+
+
+def test_tidy_removes_the_worktree_of_a_delivered_card_and_keeps_its_branch(sites, two):
+    app = Path(two.clone("act").path)
+    _, name, where = spent_worktree(two, sites, app)
+    done = two.cards.tidy("act", [name])
+    assert (done.removed, done.kept, done.left) == ([name], [], 0)
+    assert not where.exists() and where.resolve() not in listed(app) and name in local_branches(app)
+    assert two.cards.clone("act").at_spent == 0  # the clone no longer counts it
+
+
+def test_tidy_keeps_a_worktree_with_a_modified_or_an_untracked_file_and_says_so(sites, two):
+    app = Path(two.clone("act").path)
+    _, a, wa = spent_worktree(two, sites, app)
+    _, b, wb = spent_worktree(two, sites, app)
+    (wa / "new.txt").write_text("untracked\n")
+    (wb / "tracked.txt").write_text("one\n")
+    git(wb, "add", "tracked.txt")
+    git(wb, "commit", "-q", "-m", "tracked")
+    (wb / "tracked.txt").write_text("two\n")  # a tracked file changed
+    done = two.cards.tidy("act", [a, b])
+    kept = kept_by_branch(done)
+    assert done.removed == [] and {k: v.why for k, v in kept.items()} == {a: "modified", b: "modified"}
+    assert wa.exists() and wb.exists() and {wa.resolve(), wb.resolve()} <= set(listed(app))
+    assert (kept[a].card, kept[a].worktree) == (int(a.split("-")[1]), str(wa.resolve()))
+
+
+def test_tidy_keeps_a_worktree_in_a_rebase_or_a_merge(sites, two):
+    app = Path(two.clone("act").path)
+    _, a, wa = spent_worktree(two, sites, app)
+    _, b, wb = spent_worktree(two, sites, app)
+
+    def admin(w):
+        out = subprocess.run(["git", "-C", str(w), "rev-parse", "--absolute-git-dir"], check=True, capture_output=True, text=True).stdout
+        return Path(out.strip())
+
+    (admin(wa) / "rebase-merge").mkdir()
+    (admin(wb) / "MERGE_HEAD").write_text("0" * 40 + "\n")
+    done = two.cards.tidy("act", [a, b])
+    assert done.removed == [] and {k: v.why for k, v in kept_by_branch(done).items()} == {a: "rebase", b: "merge"}
+
+
+def test_tidy_keeps_the_worktree_of_a_card_closed_without_delivery(sites, two):
+    app = Path(two.clone("act").path)
+    _, name, where = spent_worktree(two, sites, app, delivered=False)
+    done = two.cards.tidy("act", [name])
+    assert done.removed == [] and [(k.branch, k.why) for k in done.kept] == [(name, "undelivered")] and where.exists()
+
+
+def test_tidy_keeps_a_worktree_a_live_session_was_launched_in_or_below(sites, two):
+    app = Path(two.clone("act").path)
+    _, a, wa = spent_worktree(two, sites, app)
+    _, b, wb = spent_worktree(two, sites, app)
+    _, c, wc = spent_worktree(two, sites, app)
+    (wb / "sub").mkdir()
+    two.sessions.tell(Tell(name="inside", text="x", start=Start(cwd=str(wa))))
+    two.sessions.tell(Tell(name="below", text="x", start=Start(cwd=str(wb / "sub"))))
+    two.sessions.tell(Tell(name="at-root", text="x", start=Start(cwd=str(app))))  # a session at the clone's root holds nothing
+    done = two.cards.tidy("act", [a, b, c])
+    assert {k.branch: k.why for k in done.kept} == {a: "occupied", b: "occupied"} and done.removed == [c]
+    assert wa.exists() and wb.exists() and not wc.exists()
+
+
+def test_tidy_removes_only_what_it_was_shown(sites, two):
+    app = Path(two.clone("act").path)
+    _, shown, ws = spent_worktree(two, sites, app)
+    _, _other, wo = spent_worktree(two, sites, app)  # spent too, but not in the confirmation
+    done = two.cards.tidy("act", [shown])
+    assert done.removed == [shown] and wo.exists() and not ws.exists()
+
+
+def test_tidy_says_changed_for_a_name_that_is_no_longer_to_clean(sites, two):
+    app = Path(two.clone("act").path)
+    n, name, where = spent_worktree(two, sites, app)
+    two.cards.set(str(n), Change.to_state("framing"))  # the card is reopened between the reading and the gesture
+    done = two.cards.tidy("act", [name, "never-was"])
+    assert done.removed == [] and {k.branch: k.why for k in done.kept} == {name: "changed", "never-was": "changed"} and where.exists()
+
+
+def test_tidy_starts_no_removal_past_its_budget_and_counts_what_is_left(sites, two, monkeypatch):
+    import debussy.card.clone as clone_module
+
+    app = Path(two.clone("act").path)
+    _, a, wa = spent_worktree(two, sites, app)
+    _, b, wb = spent_worktree(two, sites, app)
+    monkeypatch.setattr(clone_module, "TIDY_BUDGET", 0)
+    done = two.cards.tidy("act", [a, b])
+    assert (done.removed, done.kept, done.left) == ([], [], 2) and wa.exists() and wb.exists()
+
+
+def test_a_tidy_started_during_a_tidy_is_refused(sites, two):
+    app = Path(two.clone("act").path)
+    _, a, _wa = spent_worktree(two, sites, app)
+    refused = []
+    retire = sites_of(two).retire
+
+    def meanwhile(root, folder, keep):
+        with pytest.raises(DomainError) as e:
+            two.cards.tidy("act", [a])
+        refused.append((e.value.kind, e.value.code))
+        return retire(root, folder, keep)
+
+    sites_of(two).retire = meanwhile
+    done = two.cards.tidy("act", [a])
+    assert refused == [(Kind.REFUSED, "TIDYING")] and done.removed == [a]
+    assert two.cards.tidy("act", [a]).kept[0].why == "changed"  # the lock was let go: a later tidy runs, and finds nothing to do
+
+
+def sites_of(two):
+    return two.cards._worksite
+
+
+def test_tidy_refuses_a_repository_the_board_does_not_have(two):
+    with pytest.raises(DomainError) as e:
+        two.cards.tidy("act", ["x"], repository="nope")
+    assert e.value.kind == Kind.NOT_FOUND

@@ -2535,7 +2535,9 @@ class CloneBranch(View):
     name: str
     side: Literal["work", "spent", "rest"]
     current: bool = False
-    stays: Literal["", "undelivered"] = ""  # spent only: why its worktree is kept (the card was closed without delivery), empty when it may go
+    stays: Literal["", "undelivered"] = (
+        ""  # spent only: why its worktree is kept (the card was closed without delivery), empty when it may go
+    )
     commit: str = ""
     subject: str = ""
     committed_at: str = ""
@@ -2585,3 +2587,24 @@ class CloneTree(View):
     at_rest: int = 0
     root: CloneWorktree | None = None  # the clone's root, read
     detached: list[CloneDetached] = []  # the worktrees on no branch
+
+
+class CloneKept(View):
+    """A worktree a tidy left (card 554): its `branch`, the `card` that owns it (0 for none), its `worktree` path, and `why` it stayed:
+    `undelivered`, `occupied`, `missing`, `mute`, `rebase`, `merge`, `conflict`, `modified` (see `clone.stays`), `changed` (the name the
+    confirmation showed is no longer to clean) or `refused` (git said no, or did not answer in time: `said` has its words)."""
+
+    branch: str
+    card: int = 0
+    worktree: str = ""
+    why: str
+    said: str = ""
+
+
+class CloneTidied(View):
+    """What a tidy did (card 554): the branches whose worktree was `removed` (the branches themselves stay), the worktrees `kept` with their
+    reason, and `left`, how many it did not get to before its budget ran out: ask again."""
+
+    removed: list[str] = []
+    kept: list[CloneKept] = []
+    left: int = 0

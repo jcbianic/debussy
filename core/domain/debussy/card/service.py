@@ -85,6 +85,7 @@ from __future__ import annotations
 
 import builtins
 import os
+import threading
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -158,6 +159,8 @@ from debussy.card.views import (
     CardProgress,
     CardRelations,
     CardView,
+    CloneKept,
+    CloneTidied,
     CloneTree,
     Comment,
     Commented,
@@ -336,6 +339,8 @@ class Cards:
         self._artifacts = Artifacts(ledger, media=media)
         self._journals = Journal(ledger)  # its journal: the module's, as the owner `card:<n>` (ADR 0062)
         self._lock = ledger.lock
+        self._tidying: set[str] = set()  # the clones a tidy is working in (card 554), one at a time each
+        self._tidy_lock = threading.Lock()
         self._raised()  # the counter above every card folder here, whatever the ledger remembers (card 322)
         self._pass = Pass(
             self._store,
@@ -1865,17 +1870,13 @@ class Cards:
         lock released and never fetched: its trunk and its branches, each at work or at rest. A board with no repository is `absent`, a clone
         that is not there `missing`, a git that does not answer `mute`; a repository the board does not have is refused."""
         rules = self._boards.rules(board)
-        repositories = self._boards.repositories(board)
-        ids = [r.id for r in repositories]
-        chosen = next((r for r in repositories if (r.id == repository if repository else r.default)), None)
-        if repository and chosen is None:
-            raise not_found("REPOSITORY", f"board {board} : pas de dépôt {repository!r} ; ses dépôts : {', '.join(ids) or 'aucun'}")
+        ids, chosen = self._chosen(board, repository)
         at = self._clock()
         if chosen is None:
             return cl.unread(board, rules.name, "absent", "", ids, "", at)
         if not chosen.present:
             return cl.unread(board, rules.name, "missing", chosen.id, ids, chosen.path, at)
-        cards, heads = self._tied(board, chosen.id, chosen.default, chosen.path)
+        cards, heads, _ = self._tied(board, chosen.id, chosen.default, chosen.path)
         shape = self._worksite.clone(Path(chosen.path), lambda t: cl.drawn(t, cards), heads)
         if not shape.answered:
             return cl.unread(board, rules.name, "mute", chosen.id, ids, chosen.path, at)
@@ -1884,6 +1885,62 @@ class Cards:
             self._off_pulls(chosen.repository, named) if named else ({}, "")
         )  # GitHub is asked for the group alone, the lock released
         return cl.read(board, rules.name, chosen.id, ids, chosen.path, shape, cards, at, pulls, why)
+
+    def _chosen(self, board: str, repository: str) -> tuple[builtins.list[str], Any]:
+        """The ids of the board's repositories and the one asked for (the default unless `repository` says; None for a board with none); a
+        repository the board does not have is refused."""
+        repositories = self._boards.repositories(board)
+        ids = [r.id for r in repositories]
+        chosen = next((r for r in repositories if (r.id == repository if repository else r.default)), None)
+        if repository and chosen is None:
+            raise not_found("REPOSITORY", f"board {board} : pas de dépôt {repository!r} ; ses dépôts : {', '.join(ids) or 'aucun'}")
+        return ids, chosen
+
+    def tidy(self, board: str, branches: Sequence[str], repository: str = "") -> CloneTidied:
+        """Retire the worktrees of `branches` in the clone of one of the board's repositories (card 554), the names a confirmation showed:
+        one at a time, each read again just before, never forced, no branch touched (ADR 0063 D3, amended). A name that is no longer
+        *spent* is kept as `changed`; a worktree is kept for its reason (`clone.stays`) or `refused` by git; no removal starts after
+        `clone.TIDY_BUDGET` seconds, the rest is `left`. One tidy at a time in a clone: another is refused (`TIDYING`). The lock released."""
+        _, chosen = self._chosen(board, repository)
+        if chosen is None or not chosen.present:
+            raise not_found("CLONE", f"board {board} : pas de clone à nettoyer")
+        root = Path(chosen.path)
+        with self._tidy_lock:
+            if chosen.path in self._tidying:
+                raise refused("TIDYING", f"board {board} : un nettoyage est déjà en cours dans ce clone")
+            self._tidying.add(chosen.path)
+        try:
+            return self._tidied(board, chosen, root, branches)
+        finally:
+            with self._tidy_lock:
+                self._tidying.discard(chosen.path)
+
+    def _tidied(self, board: str, chosen: Any, root: Path, branches: Sequence[str]) -> CloneTidied:
+        started = time.monotonic()
+        cards, heads, cwds = self._tied(board, chosen.id, chosen.default, chosen.path)
+        shape = self._worksite.clone(root, lambda _: (), heads)  # no worktree read here: each is read just before its removal
+        spent = {b.name: b for b in cl.read("", "", chosen.id, (), chosen.path, shape, cards, "").spent} if shape.answered else {}
+        owner = cl.own(shape, cards)
+        removed: builtins.list[str] = []
+        kept: builtins.list[CloneKept] = []
+        left = 0
+        for name in dict.fromkeys(branches):
+            b = spent.get(name)
+            if b is None or name not in owner:
+                kept.append(CloneKept(branch=name, why="changed"))
+                continue
+            if time.monotonic() - started >= cl.TIDY_BUDGET:
+                left += 1
+                continue
+            c = owner[name]
+            why, said = self._worksite.retire(
+                root, Path(b.worktree), lambda s, c=c: cl.stays(c, replace(s, path=str(Path(s.path).resolve())), cwds)
+            )
+            if not why:
+                removed.append(name)
+            else:
+                kept.append(CloneKept(branch=name, card=c.card, worktree=b.worktree, why=why, said=said))
+        return CloneTidied(removed=removed, kept=kept, left=left)
 
     def _off_pulls(self, repository: str, names: builtins.list[str]) -> tuple[dict[str, ArmablePull], str]:
         """The open pull request of each branch of `names` (its head, not from a fork), with what arming it would meet, from one `gh pr list`
@@ -1900,7 +1957,9 @@ class Cards:
         with self._lock:
             return {name: self._annotated(repository, p) for name, p in heads.items()}, ""
 
-    def _tied(self, board: str, repository: str, default: bool, path: str) -> tuple[builtins.list[cl.Tied], builtins.list[Ref]]:
+    def _tied(
+        self, board: str, repository: str, default: bool, path: str
+    ) -> tuple[builtins.list[cl.Tied], builtins.list[Ref], tuple[str, ...]]:
         """Every card of the board, finished and archived ones too, with the head it asks of this clone (`branches.wanted`, GitHub never
         asked) in the same order, and for an open card its live sessions, reached through its assignments (never the console's page of
         sessions) and its pull request deposited, and each card's folder (`Worksites.home`, a path resolved on the file system, not the ledger). The lock released."""
@@ -1928,7 +1987,10 @@ class Cards:
             delivered = bool(c.state) and rules_of(c.board).cards.outcome(c.state) == "success"
             cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id)), delivered))
             heads.append(w.head)
-        return cards, heads
+        cwds = tuple(
+            sorted({str(Path(v.cwd).resolve()) for v in alive if v.cwd})
+        )  # where a live session was launched: what a tidy may not take away
+        return cards, heads, cwds
 
     def tree(self, key: str) -> Tree:
         """The card's tree: its handler's family, with the sessions of its delegations drawn under the current session of the

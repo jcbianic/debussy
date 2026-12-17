@@ -265,7 +265,9 @@ def test_a_branch_owns_its_upstream_when_it_is_the_branch_of_its_name_on_origin(
 
 
 def listed(root):
-    return [line.removeprefix("worktree ") for line in run(root, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+    return [
+        line.removeprefix("worktree ") for line in run(root, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")
+    ]
 
 
 def test_retire_removes_a_clean_worktree_and_keeps_its_branch(clone, tmp_path):

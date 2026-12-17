@@ -129,7 +129,9 @@ def _seen(b: Branched, current: str, c: Tied | None, head: bool) -> CloneBranch:
     if c and head:
         card |= {"pull_url": c.pull_url, "sessions": list(c.sessions)}
     kept = stays(c) if c and side(b, c, b.name == current) == "spent" else ""
-    return CloneBranch(side=side(b, c, b.name == current), current=b.name == current, stays=kept, **{**vars(b), "state": _worktree(b.state), **card})
+    return CloneBranch(
+        side=side(b, c, b.name == current), current=b.name == current, stays=kept, **{**vars(b), "state": _worktree(b.state), **card}
+    )
 
 
 def _ranked(seen: Sequence[CloneBranch], tied: Mapping[str, Tied]) -> tuple[list[CloneBranch], list[CloneBranch]]:

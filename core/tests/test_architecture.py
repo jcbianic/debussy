@@ -1856,13 +1856,23 @@ def test_the_core_runs_git_only_in_its_module():
     assert runs_git({p.name: p.read_text(encoding="utf-8") for p in (DOMAIN / "git").glob("*.py")})  # the module itself does
 
 
-GIT_WRITES = {"forward", "record", "publish", "drafted", "retire"}  # the verbs of the module Git that write: the instance's repository (card 331), a Product's worktrees (card 554)
-RETIRERS = {"retire": {"domain/debussy/worksite/service.py"}}  # a verb that has callers beyond the instance's module, named: `Worksites` alone retires a worktree
+GIT_WRITES = {
+    "forward",
+    "record",
+    "publish",
+    "drafted",
+    "retire",
+}  # the verbs of the module Git that write: the instance's repository (card 331), a Product's worktrees (card 554)
+RETIRERS = {
+    "retire": {"domain/debussy/worksite/service.py"}
+}  # a verb that has callers beyond the instance's module, named: `Worksites` alone retires a worktree
 
 
 def writes_git_outside(sources: dict[str, str]) -> list[str]:
     """The files of `sources` (by path) that use a verb of the module Git that writes, the callers `RETIRERS` names left out."""
-    return sorted(name for name, text in sources.items() if {v for v in names_used("git", text) & GIT_WRITES if name not in RETIRERS.get(v, ())})
+    return sorted(
+        name for name, text in sources.items() if {v for v in names_used("git", text) & GIT_WRITES if name not in RETIRERS.get(v, ())}
+    )
 
 
 def test_debussy_writes_git_in_the_instance_repository_alone():
