@@ -12,6 +12,7 @@ import Settings from "./Settings.vue";
 const PENDING: Record<string, string[]> = {
   "board": ["project", "guide"],
   "states": ["sort", "steward_after", "steward_relieve_after", "recruits", "produces", "project_status"],
+  "artifacts": ["first"],   // 556: the rank each artifact has is T3's
   "types": ["from"],
   "types.artifacts": ["skill", "default", "contract", "plan", "findings", "walkthrough", "handoff", "publish"],
   "types.journal": ["answers"],

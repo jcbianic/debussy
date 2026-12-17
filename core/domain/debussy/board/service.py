@@ -1578,7 +1578,9 @@ class Boards:
     def artifacts_first(self, board: str) -> builtins.list[str]:
         """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556), its active definition read from the
         ledger alone; empty when it declares none. A reading order only: no gate reads it."""
-        return builtins.list(self._active(board)[1].artifacts_first)
+        return builtins.list(
+            _read(self._need_read(board)).artifacts_first
+        )  # one read of the board's row: the page of a card counts its queries
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger

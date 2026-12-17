@@ -115,7 +115,7 @@ export const BOARD_FAMILIES = [
   { id: "states", tables: ["[[states]]"], list: true, icon: "i-lucide-circle-dot", label: tk("board.settings.family.states"), none: tk("board.settings.none.states") },
   { id: "columns", tables: ["[[columns]]"], list: true, icon: "i-lucide-columns-3", label: tk("board.settings.family.columns"), none: tk("board.settings.none.columns") },
   { id: "types", tables: ["[[types]]", "[[types.decisions]]", "[[types.journal]]"], list: true, icon: "i-lucide-layers", label: tk("board.settings.family.types"), none: tk("board.settings.none.types") },
-  { id: "artifacts", tables: ["[[types.artifacts]]"], list: true, icon: "i-lucide-files", label: tk("board.settings.family.artifacts"), none: tk("board.settings.none.artifacts") },
+  { id: "artifacts", tables: ["[[types.artifacts]]", "[artifacts]"], list: true, icon: "i-lucide-files", label: tk("board.settings.family.artifacts"), none: tk("board.settings.none.artifacts") },
   { id: "activity", tables: ["[activity]"], list: false, icon: "i-lucide-activity", label: tk("board.settings.family.activity"), none: tk("board.settings.none.activity") },
   { id: "watch", tables: ["[watch]"], list: false, icon: "i-lucide-eye", label: tk("board.settings.family.watch"), none: tk("board.settings.none.watch") },
   { id: "split", tables: ["[split]"], list: false, icon: "i-lucide-split", label: tk("board.settings.family.split"), none: tk("board.settings.none.split") },
