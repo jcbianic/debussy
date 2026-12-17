@@ -27,7 +27,7 @@ GET    /cards/board/{board}/releases             the release of each delivered c
 GET    /cards/board/{board}/stats                what a board has cost and delivered: the ledger alone
 GET    /cards/board/{board}/stays                the stays of a board in each state over 30 days, net and raw, with the 30 days before: a read of its own, never polled (it replays each journal)
 GET    /cards/board/{board}/waiting              what waits on a board, by reason, whatever its search: the ledger alone
-POST   /cards/board/{board}/clone/tidy?repository=   {branches}: retire the worktrees of those spent branches, each read again just before and never forced, the branches kept
+POST   /cards/board/{board}/clone/tidy?repository=   {branches}: retire the worktrees of those spent branches, one at a time, never forced, the branches kept (each worktree, its card and the live sessions are read again just before its removal)
                                                  (card 554; the Director's alone; synchronous, bounded by `TIDY_BUDGET`; 409 `TIDYING` while another tidy runs in that clone)
 GET    /cards/board/{board}/clone?repository=    the shape of a board's clone, read from its refs and never fetched (outside the ledger: git, and GitHub for the pull requests of the branches off circuit)
 GET    /cards/stats                              every working board on one line (awaiting, running, queued, failed, delivered over 7 days; a post's board and the instance's own have none): the Home's, the ledger alone

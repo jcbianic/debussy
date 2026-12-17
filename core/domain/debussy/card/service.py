@@ -1876,7 +1876,7 @@ class Cards:
             return cl.unread(board, rules.name, "absent", "", ids, "", at)
         if not chosen.present:
             return cl.unread(board, rules.name, "missing", chosen.id, ids, chosen.path, at)
-        cards, heads, _ = self._tied(board, chosen.id, chosen.default, chosen.path)
+        cards, heads = self._tied(board, chosen.id, chosen.default, chosen.path)
         shape = self._worksite.clone(Path(chosen.path), lambda t: cl.drawn(t, cards), heads)
         if not shape.answered:
             return cl.unread(board, rules.name, "mute", chosen.id, ids, chosen.path, at)
@@ -1913,10 +1913,11 @@ class Cards:
         self, board: str, branches: Sequence[str], repository: str = "", caller: Caller = DIRECTOR, *, within: float | None = None
     ) -> CloneTidied:
         """Retire the worktrees of `branches` in the clone of one of the board's repositories (card 554), the names a confirmation showed:
-        one at a time, each read again just before, never forced, no branch touched (ADR 0063 D3, amended). A name that is no longer
-        *spent* is kept as `changed`; a worktree is kept for its reason (`clone.stays`) or `refused` by git; no removal starts after
-        `clone.TIDY_BUDGET` seconds, the rest is `left`. One tidy at a time in a clone: another is refused (`TIDYING`). The Director's alone:
-        it writes into his clone (ADR 0063 D3, amended). `within`: the budget in seconds, `clone.TIDY_BUDGET` when not said. The lock released."""
+        one at a time, never forced, no branch touched (ADR 0063 D3, amended). Before each removal the worktree is read again (git), so are the
+        live sessions and the card (reopened, archived, no longer delivered: `changed`); which card owns which branch is read once, at the
+        start. A name that is no longer *spent* is `changed`; a worktree is kept for its reason (`clone.stays`) or `refused` by git; no removal
+        starts after `clone.TIDY_BUDGET` seconds (`within`), the rest is `left`. One tidy at a time in a clone: another is refused
+        (`TIDYING`). The Director's alone: it writes into his clone. The lock released."""
         d.director_only(caller, "nettoyer les worktrees du clone")
         _, chosen = self._chosen(board, repository)
         if chosen is None or not chosen.present:
@@ -1934,7 +1935,7 @@ class Cards:
 
     def _tidied(self, board: str, chosen: Any, root: Path, branches: Sequence[str], budget: float) -> CloneTidied:
         started = time.monotonic()
-        cards, heads, _ = self._tied(board, chosen.id, chosen.default, chosen.path)
+        cards, heads = self._tied(board, chosen.id, chosen.default, chosen.path)
         shape = self._worksite.clone(root, lambda _: (), heads)  # no worktree read here: each is read just before its removal
         spent = {b.name: b for b in cl.read("", "", chosen.id, (), chosen.path, shape, cards, "").spent} if shape.answered else {}
         owner = cl.own(shape, cards)
@@ -1983,14 +1984,15 @@ class Cards:
         with self._lock:
             return {name: self._annotated(repository, p) for name, p in heads.items()}, ""
 
-    def _tied(
-        self, board: str, repository: str, default: bool, path: str
-    ) -> tuple[builtins.list[cl.Tied], builtins.list[Ref], tuple[str, ...]]:
+    def _tied(self, board: str, repository: str, default: bool, path: str) -> tuple[builtins.list[cl.Tied], builtins.list[Ref]]:
         """Every card of the board, finished and archived ones too, with the head it asks of this clone (`branches.wanted`, GitHub never
-        asked) in the same order, and for an open card its live sessions, reached through its assignments (never the console's page of
-        sessions) and its pull request deposited, and each card's folder (`Worksites.home`, a path resolved on the file system, not the ledger). The lock released."""
-        live, _reached = self._reading.walk(board)
+        asked) in the same order; for each, whether it is open and delivered, its live sessions (every live session of the instance, climbed to
+        the card that owns it by `agents.roots`, never the console's page), its pull request deposited, and its folder (`Worksites.home`, a path
+        resolved on the file system, not the ledger). The lock released."""
+        rules_of = self._cycle_for
+        ends = [s.id for s in rules_of(board).cards.states if s.end]
         with self._lock:
+            live = self._store.listed(board=board, outside=ends)  # the open cards: neither archived nor at an end state
             every = self._store.listed(board=board, archived=None)
         owners = [d.owner(c.id) for c in every]
         declared = self._journals.of_each(owners, ("branch",))
@@ -2004,7 +2006,6 @@ class Cards:
             if v.id in roots and roots[v.id][0] in by_owner:
                 mine.setdefault(by_owner[roots[v.id][0]], []).append(v)
         opened = {c.id for c in live}
-        rules_of = self._cycle_for
         cards, heads = [], []
         for c, owner in zip(every, owners, strict=True):
             [w] = bs.wanted(c.id, [(repository, default, path, titles.get(repository, ""))], j.declared(declared[owner]))
@@ -2013,7 +2014,7 @@ class Cards:
             delivered = bool(c.state) and rules_of(c.board).cards.outcome(c.state) == "success"
             cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id)), delivered))
             heads.append(w.head)
-        return cards, heads, self._cwds(alive)
+        return cards, heads
 
     def tree(self, key: str) -> Tree:
         """The card's tree: its handler's family, with the sessions of its delegations drawn under the current session of the
