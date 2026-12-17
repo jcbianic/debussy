@@ -26,7 +26,7 @@ export function provideExtensionActs(acts: () => Acts) {
 /** For a page: the acts of the commands its meta declares (`definePageMeta({ commands })`), by id, read again as they change; a command
  * without an act now (`undefined`) is neither bound nor in the palette.
  * A page may also give an act to a command of the console (`CONSOLE_COMMANDS`) that its meta does not declare: the layout takes it when it has none
- * of its own now (j / k on the artifact's threads, ADR 0031 unchanged). */
+ * of its own now (j / k on the artifact's threads, ADR 0031, amendment of card 543). */
 export function useCommands(acts: () => Acts) {
   const declared = usePageActs();
   onMounted(() => { declared.value = [...declared.value, acts]; });

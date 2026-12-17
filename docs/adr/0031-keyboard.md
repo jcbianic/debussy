@@ -125,6 +125,11 @@ colonne), des paires qui prolongent un geste, et que l'instance redéfinit dans 
 | Sessions : la page suivante, la précédente | `sessions.page.next`, `sessions.page.previous` | `n`, `p` |
 | Raccourcis : enregistrer | `shortcuts.save` | `meta+s` |
 
+*Amendement (carte 543).* Une page peut donner, par `useCommands`, l'acte d'une commande de la console (`CONSOLE_COMMANDS`) que sa méta ne
+déclare pas : le layout le prend quand il n'en a pas un de son propre, et c'est lui qui lie la touche. Ainsi `j` / `k` (`thread.next` /
+`thread.prev`) servent le panneau des conversations quand il est ouvert, sinon les fils de la marge de la page de l'artefact. Aucune commande
+nouvelle, aucune touche nouvelle : la règle « une page déclare ses commandes dans sa méta » vaut pour celles qui lui sont propres.
+
 ## Ce qui est écarté, ce qui suit
 
 - Une préférence par personne (un cookie, comme le skin) : demandé au niveau de l'instance, versionné avec elle ; elle viendra avec son

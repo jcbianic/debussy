@@ -343,7 +343,7 @@ function reach(k: number) {
 }
 const current = ref(-1);   // the thread read now (`trackCardMarginNotes` says it): the bar's « Fil k », -1 before the first
 /** ‹ and › of the bar: the thread before or after the current one (› at -1 leads to the first). */
-function stepThread(by: 1 | -1) { reach(Math.min(fils.value.length - 1, Math.max(0, current.value + by))); }
+function stepThread(by: 1 | -1) { if (current.value < 0 && by < 0) return; reach(Math.min(fils.value.length - 1, Math.max(0, current.value + by))); }
 /** j / k step through the threads: given while the Formatted view has some, taken back (only if still ours) when it has none or the text goes. */
 const stepper: CardSteps = (by) => stepThread(by);
 watch(() => !!fils.value.length, (has) => { if (has) props.review?.steps?.(stepper); else props.review?.steps?.(null, stepper); }, { immediate: true });
@@ -392,7 +392,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
     <CardMarginBar v-if="formatted && fils.length" :current="current" :count="fils.length" @step="stepThread" />
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x) && !drafted" :noted="annotated(x)" :waiting="waiting(x)" :pulse="pulses(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :on="{ range: inRange(x) && !drafted, noted: annotated(x), pulse: pulses(x) }" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <template v-if="shown(x.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" />
@@ -411,7 +411,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
           <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
           <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
         </div>
-        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u) && !drafted" :noted="covered(x.u)" :waiting="waiting(x.u)" :pulse="pulses(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :on="{ range: inRange(x.u) && !drafted, noted: covered(x.u), pulse: pulses(x.u) }" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
           <template v-if="shown(x.u.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" />

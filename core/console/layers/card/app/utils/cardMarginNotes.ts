@@ -30,6 +30,7 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
   if (!table || typeof ResizeObserver === "undefined") return { bring: () => {}, stop: () => {} };
   let frame = 0;
   let current = -2;   // the current thread last said (-1: before the first)
+  let pin: { k: number; at: number } | null = null;   // the thread a step led to, while the page has not moved since: at either end of the text the scroll cannot go so far that it is the last above the first third
   let fresh = false;   // the window was resized: the docked lines are unfolded again to be measured
   const whole = new WeakMap<HTMLElement, number>();   // the whole height of an inset, taken while it is whole (docked, it is a line)
   const rowAt = (from: number) => table.querySelector<HTMLElement>(`:scope > .source__row[data-from="${from}"]`);
@@ -62,7 +63,9 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
     const bottom = Math.max(top, Math.min(seen.bottom - origin, Math.max(natural, min)));
     const items: MarginItem[] = info.map((x) => ({ top: x.top, bottom: x.bottom, height: x.height, keep: !x.fil }));
     const trait = seen.top + (seen.bottom - seen.top) / 3 - origin + 1;   // the first third of the screen, a pixel of tolerance for the scroll's rounding
-    const now = list.length ? cardMarginCurrent(list.map((f) => (rowAt(f.at)?.getBoundingClientRect().top ?? origin) - origin), trait) : -1;
+    const scrolled = (scroller(root) ?? document.scrollingElement)?.scrollTop ?? 0;
+    if (pin && (Math.abs(scrolled - pin.at) > 1 || pin.k >= list.length)) pin = null;
+    const now = pin ? pin.k : list.length ? cardMarginCurrent(list.map((f) => (rowAt(f.at)?.getBoundingClientRect().top ?? origin) - origin), trait) : -1;
     if (now !== current) { current = now; said(now); }
     const currentItem = now < 0 ? -1 : info.findIndex((x) => x.fil === list[now]);
     const bar = root.querySelector<HTMLElement>(":scope > .source__margin-bar");
@@ -100,6 +103,8 @@ export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly Mar
       const by = scroller(root);
       const seen = band(by);
       (by ?? window).scrollBy({ top: el.getBoundingClientRect().top - (seen.top + (seen.bottom - seen.top) / 3), behavior: "instant" });
+      pin = { k, at: (by ?? document.scrollingElement)?.scrollTop ?? 0 };
+      soon();   // at an end of the text the scroll may not move, and no `scroll` comes to say the thread is the current one
     },
     stop() {
       resize.disconnect(); mutation.disconnect();

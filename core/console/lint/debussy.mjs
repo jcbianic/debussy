@@ -205,7 +205,7 @@ export const WIDE = {
   BaseCardTile: 21, BaseColumns: 23,
   AgentRail: 24,
   BoardAgentPanel: 23, BoardSteward: 31, BoardStewardsPanel: 23,
-  CardArtifactPage: 32, CardDashboard: 67, CardRail: 31, CardTalk: 27, CardTextUnit: 21,
+  CardArtifactPage: 32, CardDashboard: 67, CardRail: 31, CardTalk: 27,
 };
 
 /** Why each debt of WIDE is there (a name per entry, the same keys): the rule that holds a list of exceptions says it (AGENTS.md). The first eight are the ones ADR 0104 D4
@@ -220,7 +220,6 @@ export const WHY = {
   CardArtifactPage: "ADR 0104 D4 (ArtifactPage, 46, now 42 with CardFeedbackRegion, card 349, now 32 with CardServerRegion, card 500): cut by a region per form of artifact",
   CardDashboard: "ADR 0104 D4 (Dashboard, 94, now 68 with the Diff's regions, T6, and CardFeedbackRegion, card 349): each region of T7-T10 lowers it",
   CardRail: "ADR 0104 D4 (Rail, 39, 35 with CardFeedbackRegion, card 349, now 31 with its feedback fold a slot of the page, card 415): cut by a region per fold",
-  CardTextUnit: "measured, not named by ADR 0104 D4: 20 entries, 21 with `pulse` (card 543: a passage a thread leads to rings once, sent or waiting); cut it where the gutter and the judge group are separate presenters",
   CardTalk: "ADR 0104 D4 (Talk, 25, now 27 with the joined conversation's passage): kept until `CardTalkRegion` takes the tab's acts (T6)",
 };
 
