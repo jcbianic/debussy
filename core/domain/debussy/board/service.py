@@ -1575,6 +1575,11 @@ class Boards:
         as `cycle_for` (ADR 0065, D10), so that it judges a card without naming Board."""
         return cycles(self._active(board)[1])
 
+    def artifacts_first(self, board: str) -> builtins.list[str]:
+        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556), its active definition read from the
+        ledger alone; empty when it declares none. A reading order only: no gate reads it."""
+        return builtins.list(self._active(board)[1].artifacts_first)
+
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger
         alone; none when it declares none (the caller's default steps hold). Refused as `rules` is when the definition no longer reads."""
