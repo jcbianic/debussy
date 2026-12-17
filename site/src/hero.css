@@ -16,11 +16,14 @@
    right of the moon's road, so that the moon, its reflection, the lit window and the boat stay in view. ============ */
 .hero { position: relative; --moon-x: 57vw; }
 @media (width < 1100px) { .hero { --moon-x: 50vw; } }
+/* The title's column is set, never read from its content: at least 46.5rem, the width the row of calls gave it before the demo's
+   button, so the film keeps its size and the boat and the lit window stay in view between them. */
 .hero__in {
-  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(32px, 4vw, 64px);
+  --title-w: calc(90 * round(calc(1.5 * var(--px)), 1px) + 14 * var(--px));
+  position: relative; display: grid; grid-template-columns: max(46.5rem, var(--title-w)) minmax(0, 1fr); column-gap: clamp(32px, 4vw, 64px);
   min-height: var(--hero-h); padding: 88px var(--gutter) clamp(24px, 4svh, 48px);
 }
-.title { --u: round(calc(1.5 * var(--px)), 1px); align-self: start; display: grid; gap: calc(5 * var(--px)); width: min(100%, calc(90 * var(--u) + 14 * var(--px))); padding: calc(7 * var(--px)) calc(7 * var(--px)) calc(6 * var(--px)); }
+.title { --u: round(calc(1.5 * var(--px)), 1px); align-self: start; display: grid; gap: calc(5 * var(--px)); width: min(100%, var(--title-w)); padding: calc(7 * var(--px)) calc(7 * var(--px)) calc(6 * var(--px)); }
 .title h1 { display: grid; gap: calc(3 * var(--u)); color: var(--moon); font-size: 2rem; line-height: 1.15; }
 .title__promise { max-width: 44ch; color: var(--status); }
 /* Two calls, install and the demo: side by side when they fit, each on its own row when not. Under them, two links: an existing
