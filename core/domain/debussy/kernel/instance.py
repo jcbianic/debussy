@@ -414,7 +414,7 @@ def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, .
 
 
 class ArtifactsFirst(View):
-    first: list[str] = []  # the artifact types every board's cards read first, each once, at its first place
+    first: list[str] = Field(default_factory=list)  # the artifact types every board's cards read first, each once, at its first place
     problem: str = ""  # why the list does not read: it is then ignored whole, and Debussy runs on
 
 

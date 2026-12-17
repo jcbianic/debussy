@@ -185,8 +185,7 @@ from debussy.board.views import (
 from debussy.card import Cards, IssueGroupView
 from debussy.kernel.draft import Draft
 from debussy.kernel.errors import DomainError
-from debussy.kernel.instance import Group
-from debussy.kernel.instance import artifacts_first
+from debussy.kernel.instance import Group, artifacts_first
 from debussy.kernel.instance import read as read_instance
 from debussy.kernel.settings import Settings
 from debussy.kernel.sqlite import Ledger
