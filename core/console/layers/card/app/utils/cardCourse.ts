@@ -98,6 +98,7 @@ export type CardArtifactBar = { groups: { key: string; stage: string; tabs: Card
 /** The course drawn as a band: the pieces of the course for which `cardIsArtifact` holds (so the Échange, the Journal, the Timeline, the Metrics and the Contract are not there), grouped by the stage of the rail that holds each piece
  *  (stages are told apart by their key, not their name), the Diff in the result stage. Given a `stage` (its key), the groups are that stage's and the strays, the Diff apart. `at`, `count`, `prev` and `next` stay on every piece. */
 export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Partial<Pick<CardDetail, "artifacts_first">>, tab: string, stage?: string): CardArtifactBar {
+  // Membership only (which stage holds a type): the rank is applied below, not through the rail's order.
   const stages = cardCourseRail({ course: d.course, outcome: "" }).flatMap((r, at) => (r.kind === "stage" ? [{ key: r.stage, label: r.label, at, pieces: r.pieces }] : []));
   const result = d.course.find((g) => g.result)?.stage;
   const place = (type: string) => stages.find((g) => g.pieces.includes(type));
