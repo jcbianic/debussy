@@ -1103,3 +1103,14 @@ test("543:C3 in the Formatted view, the rail's target makes the passage of the t
   await new Promise((res) => setTimeout(res, 0));
   assert.deepEqual(pulsed(findAll), ["7"]);
 });
+
+// 543 ticket 03: the bar « Fil k sur N » exists when the Formatted view has a thread.
+test("543:C2 no bar without a thread, nor in the Source view; one pending thread is enough in the Formatted view", async () => {
+  const none = await mount(ArtifactSource, of({ formatted: true }));
+  assert.equal(none.find("[data-test=margin-bar]"), null);
+  const source = await mount(ArtifactSource, of({ deposit: { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent] } }));
+  assert.equal(source.find("[data-test=margin-bar]"), null);
+  const queued = [{ artifact: 5, line: 4, text: "À envoyer.", type: "framing", version: 1 }];
+  const waiting = await mount(ArtifactSource, of({ formatted: true, queued, review: reviewing(queued, [1]).review }));
+  assert.match(waiting.find("[data-test=margin-bar]")!.textContent!.replace(/\s+/g, " ").trim(), /1 fil|sur 1/);
+});

@@ -341,6 +341,9 @@ function reach(k: number) {
   pulsing.value = null;
   void nextTick(() => { pulsing.value = { line: f.line, end: f.end }; });
 }
+const current = ref(-1);   // the thread read now (`trackCardMarginNotes` says it): the bar's « Fil k », -1 before the first
+/** ‹ and › of the bar: the thread before or after the current one (› at -1 leads to the first). */
+function stepThread(by: 1 | -1) { reach(Math.min(fils.value.length - 1, Math.max(0, current.value + by))); }
 /** A click on a docked line (↑ k, ↓ k) leads to its thread. */
 function dockClick(e: MouseEvent) {
   const rank = Number((e.target as Element | null)?.closest<HTMLElement>(".source__inset[data-docked]")?.getAttribute("data-rank"));
@@ -366,7 +369,7 @@ watch(() => props.review?.target, async (target) => {
 });
 /** The Formatted view's threads sit in the margin when the CSS says so: the util lays them out on the visible band, level with their passage, docked when it is out of it. */
 const tracker = shallowRef<CardMargin | null>(null);
-watch([root, () => props.formatted], ([el, formatted]) => { tracker.value?.stop(); tracker.value = el && formatted ? trackCardMarginNotes(el, () => fils.value) : null; }, { flush: "post", immediate: true });
+watch([root, () => props.formatted], ([el, formatted]) => { tracker.value?.stop(); tracker.value = el && formatted ? trackCardMarginNotes(el, () => fils.value, (k) => { current.value = k; }) : null; }, { flush: "post", immediate: true });
 onBeforeUnmount(() => tracker.value?.stop());
 watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
@@ -382,6 +385,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
       <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
+    <CardMarginBar v-if="formatted && fils.length" :current="current" :count="fils.length" @step="stepThread" />
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
         <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x) && !drafted" :noted="annotated(x)" :waiting="waiting(x)" :pulse="pulses(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
