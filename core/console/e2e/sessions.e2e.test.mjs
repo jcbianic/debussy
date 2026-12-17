@@ -7605,7 +7605,7 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   assert.deepEqual(await text(), before);
 });
 
-test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells wraps instead of scrolling, at 1440px and at 1920px", EACH, async () => {
+test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells wraps instead of scrolling, at 1440px and at 1920px (the rail a gutter, the sheet 72rem)", EACH, async () => {
   writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une colonne plus large", board: "lecture" }) })).json();
@@ -7613,7 +7613,7 @@ test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells
   writeFileSync(path, READING_DOC);
   const put = debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path);
   assert.equal(put.status, 0, put.stderr);
-  for (const [width, sheet] of [[1440, 1092], [1920, 1152]]) {
+  for (const [width, sheet] of [[1440, 1152], [1920, 1152]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
     await hydrated();
