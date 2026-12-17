@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../test/i18n.ts";
 import { readFileSync } from "node:fs";
-import { homeBand, homeBoardLines, homeGesture, homeCanClose, homeCardThreads, homeGroups, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
+import { homeBand, homeBoardLines, homeGesture, homeCanClose, homeCardThreads, homeGroups, homeHand, homeHandOff, homeHealth, homeIsFresh, homeThreadCounts, homeThreadView, homeThreads } from "./home.ts";
 const FR_TONGUE = tongueOf("fr");
 
 const wait = (id: number, board: string, since: string, o: { word?: string; late?: boolean } = {}) =>
@@ -358,3 +358,51 @@ test("a conversation can be closed unless it is already closed; a card never", (
   assert.equal(homeCanClose(th({ state: "closed" })), false);
   assert.equal(homeCanClose(th({ type: "learning", card: 7 })), false);
 });
+
+// Card 563: « À toi » by board.
+const HNOW = Date.parse("2026-11-27T12:00:00Z");
+const hand = (cards: unknown[], threads = homeThreads([], HNOW), looks = boards) => homeHand(threads, cards as never, looks, HNOW);
+
+test("563:C1 563:C2 the cards go to the group of their board, the threads at the Director's hand to « Hors board » alone", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 5), conv("b", "steward", "director", 9, { board: "debussy", board_name: "Debussy" })], HNOW);
+  const groups = hand([wait(1, "debussy", "2026-11-26T10:00:00Z", { word: "asks" }), wait(2, "site", "2026-11-26T09:00:00Z")], threads);
+  assert.deepEqual(groups.map((g) => g.key).sort(), ["board:debussy", "board:site", "off"], "the board of each card, and one group off the boards");
+  const off = groups.find((g) => g.key === "off")!;
+  assert.equal(off.board, null);
+  assert.deepEqual(off.rows.map((r) => r.key), ["a", "b"], "the order of the threads given");
+  const site = groups.find((g) => g.key === "board:site")!;
+  assert.equal(site.board!.name, "Site");
+  assert.deepEqual(site.rows.map((r) => [r.key, r.type, r.state, r.card, r.place]), [["card:2", "card", "director", 2, ""]]);
+});
+
+test("563:C3 each card or thread is in one group: the rows add up to the hand", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 5)], HNOW);
+  const groups = hand([wait(1, "debussy", "2026-11-26T10:00:00Z"), wait(2, "debussy", "2026-11-26T09:00:00Z"), wait(3, "site", "2026-11-26T09:00:00Z")], threads);
+  assert.equal(groups.reduce((n, g) => n + g.rows.length, 0), 4);
+});
+
+test("563:C4 the longest wait comes first in a group, the groups by their longest wait, with the late ones counted", () => {
+  const groups = hand([
+    wait(1, "debussy", "2026-11-27T10:00:00Z", { late: true }), wait(2, "debussy", "2026-11-27T08:00:00Z"),
+    wait(3, "site", "2026-11-26T12:00:00Z", { late: true }), wait(4, "site", "2026-11-27T11:00:00Z", { late: true }),
+  ]);
+  assert.deepEqual(groups.map((g) => g.key), ["board:site", "board:debussy"]);
+  assert.deepEqual(groups.map((g) => g.rows.map((r) => r.card)), [[3, 4], [2, 1]]);
+  assert.deepEqual(groups.map((g) => [g.late, g.oldest]), [[2, 1440], [1, 240]]);
+  assert.equal(groups[1]!.rows[1]!.late, true);
+});
+
+test("563:C4 « Hors board » takes its place by the longest wait of its threads", () => {
+  const threads = homeThreads([conv("a", "talk", "director", 3000)], HNOW);
+  const groups = hand([wait(1, "debussy", "2026-11-26T10:00:00Z")], threads);
+  assert.deepEqual(groups.map((g) => [g.key, g.oldest]), [["off", 3000], ["board:debussy", 1560]]);
+});
+
+test("563:C8 a board the list does not know is named by the board_name the card carries, never by its id", () => {
+  const card = { card: { id: 7, board: "b-9f3", board_name: "Ailleurs", title: "x" }, word: "asks", since: "2026-11-26T10:00:00Z", late: false };
+  const [g] = hand([card]);
+  assert.equal(g!.board!.name, "Ailleurs");
+  assert.equal(g!.key, "board:b-9f3");
+});
+
+test("563 nothing that waits is no group", () => assert.deepEqual(hand([]), []));

@@ -459,9 +459,17 @@
         "sent": "Request sent. It is followed in the threads.",
         "none": "No request possible: talk to the instance's steward first."
       },
+      "hand": {
+        "said": "{label}: {n} request, the oldest has waited {since}.|{label}: {n} requests, the oldest has waited {since}.",
+        "saidLate": "{label}: {n} request, {late} late, the oldest has waited {since}.|{label}: {n} requests, {late} late, the oldest has waited {since}.",
+        "oldest": "Longest wait",
+        "fold": "Fold or unfold this group"
+      },
       "threads": {
         "title": "Threads",
         "scope": "Off board",
+        "scopeHand": "yours · boards included",
+        "late": "Late",
         "label": "Filter by state",
         "typesLabel": "Filter by type",
         "all": "All",
@@ -476,7 +484,8 @@
           "board": "Board steward",
           "instance": "Instance steward",
           "learning": "Learning",
-          "request": "Request"
+          "request": "Request",
+          "card": "Card"
         },
         "typeHidden": "{type} (hidden)",
         "reading": "Reading the threads",
@@ -484,13 +493,12 @@
         "showTypes": "Show all",
         "empty": {
           "all": "No thread open, nor closed in the last 24 h.",
-          "hand": "No thread awaits your reply.",
+          "hand": "Nothing awaits you.",
           "agent": "No agent is working on a thread right now.",
           "queued": "The line is empty.",
           "failed": "No thread has failed.",
           "closed": "No thread closed in the last 7 days."
         },
-        "cardsWait": "But {n} card waits on the boards: unfold its ✋.|But {n} cards wait on the boards: unfold their ✋.",
         "seeAll": "See every thread",
         "seeClosed": "See the closed ones over 7 days",
         "hidden": "{n} thread closed for over 24 h, hidden.|{n} threads closed for over 24 h, hidden.",
@@ -501,7 +509,8 @@
         "notice": {
           "conversations": "The conversations could not be read: a missing line says nothing.",
           "learnings": "The learnings could not be read: a missing line says nothing.",
-          "requests": "The requests could not be read: a missing line says nothing."
+          "requests": "The requests could not be read: a missing line says nothing.",
+          "cards": "The cards waiting on the boards could not be read: a missing line says nothing."
         },
         "step": "Stage {at} of {of}: {label}",
         "outcome": {

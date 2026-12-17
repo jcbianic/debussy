@@ -72,14 +72,14 @@ export function homeBoardLines(lines: readonly Line[], boards: readonly HomeBoar
 }
 
 /** The cards by board: each group's cards the longest wait first, the groups ordered by their longest wait. Only a presentation: which
- * cards wait, and whether one is late, are the brick's. A board the list does not know is drawn by its id. */
+ * cards wait, and whether one is late, are the brick's. A board the list does not know is drawn by the name its card carries, else by its id. */
 export function homeGroups(cards: readonly Awaiting[], boards: readonly HomeBoard[]): HomeGroup[] {
   const known = new Map(boards.map((b) => [b.id, b]));
   const by = new Map<string, Awaiting[]>();
   for (const a of cards) by.set(a.card.board, [...(by.get(a.card.board) ?? []), a]);
   return [...by]
     .map(([id, list]) => ({
-      board: known.get(id) ?? { id, name: id || "Sans board", color: "", icon: "" },
+      board: known.get(id) ?? { id, name: list[0]!.card.board_name || id || "Sans board", color: "", icon: "" },
       cards: [...list].sort((x, y) => at(x) - at(y)),
       late: list.filter((a) => a.late).length,
     }))
@@ -180,7 +180,8 @@ export function homeBand(i: { loading: boolean; hand: number; agent: number; que
 
 
 /** What a thread is, as the Director tells them apart: a conversation with an agent, the steward of a board, the steward of the instance, a learning (a card of the instance's own board that makes an agent learn), a request (a card of a post's board). */
-export type ThreadType = "conversation" | "board" | "instance" | "learning" | "request";
+/** `card`: a card of a working board shown as a row of « À toi » (card 563); it is no type to filter by, so it is not in `THREAD_TYPES`. */
+export type ThreadType = "conversation" | "board" | "instance" | "learning" | "request" | "card";
 export const THREAD_TYPES: readonly ThreadType[] = ["conversation", "board", "instance", "learning", "request"];
 /** Whose turn it is: the brick's `hand.who`. */
 export type ThreadState = Conversation["assignment"]["hand"]["who"];
@@ -190,7 +191,7 @@ export interface HomeStep { at: number; of: number; label: string }
 export type ThreadOutcome = "success" | "failure" | "done" | "dropped";
 /** A thread as a row: `key` (the assignment's, or `card:<n>`), what to call it, where it is held, whose turn it is, since when (`minutes` before the clock given). `session`: the session that is read, "" when there is none yet.
  * A card's thread (T5) has its number in `card` (0 for a conversation), its `step` (null when its state is no stage: the one it was abandoned in) and, closed, its `outcome` (the state's end). */
-export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
+export interface HomeThread { key: string; type: ThreadType; state: ThreadState; agent: string; title: string; place: string; since: string; minutes: number; session: string; card?: number; step?: HomeStep | null; outcome?: ThreadOutcome | ""; said?: string; late?: boolean; door?: HomeDoor; waiting?: Schemas["WaitingLine"][] }
 /** A gesture on a thread, as its row says it to the Home (T6): the menu's, a reply sent or a question answered, the composer cancelled, and the menu opened (what it needs is read then). */
 export type ThreadAct =
   | { act: "relaunch" | "pull" | "decide" | "cancel" | "opened"; thread: HomeThread }
@@ -203,6 +204,21 @@ export type ThreadAct =
 export const homeOpensInPanel = (th: Pick<HomeThread, "card">): boolean => !th.card;
 export const homeCanClose = (th: HomeThread): boolean => !th.card && th.state !== "closed";
 export const homeCanReply = (th: HomeThread): boolean => (th.door ? th.door.kind !== "instance" || !!th.session : !!th.waiting?.length);
+/** A group of « À toi » (card 563): one working board's cards that await, or « Hors board » (`board` null): the threads at the Director's hand. `oldest`: its longest wait, in minutes. */
+export interface HomeHandGroup { key: string; board: HomeBoard | null; rows: HomeThread[]; late: number; oldest: number }
+
+/** The hand by board: each board's cards as rows, the longest wait first (`homeGroups`); « Hors board » the threads' rows in the order given; the groups by their longest wait.
+ * Only a presentation: what waits and whether it is late are the brick's. */
+export function homeHand(threads: readonly HomeThread[], cards: readonly Awaiting[], boards: readonly HomeBoard[], now: number): HomeHandGroup[] {
+  const minutes = (a: Awaiting) => Math.max(0, Math.floor((now - at(a)) / 60_000));
+  const groups: HomeHandGroup[] = homeGroups(cards, boards).map((g) => ({
+    key: `board:${g.board.id}`, board: g.board, late: g.late, oldest: minutes(g.cards[0]!),
+    rows: g.cards.map((a) => ({ key: `card:${a.card.id}`, type: "card", state: "director", agent: "", title: a.card.title, place: "", since: a.since, minutes: minutes(a), session: "", card: a.card.id, late: a.late, ...(a.waiting?.length ? { waiting: a.waiting } : {}) })),
+  }));
+  if (threads.length) groups.push({ key: "off", board: null, rows: [...threads], late: threads.filter((t) => t.late).length, oldest: Math.max(...threads.map((t) => t.minutes)) });
+  return groups.sort((x, y) => y.oldest - x.oldest);
+}
+
 /** What a conversation is spoken to by (T6): its kind, the agent it plays (`agent`, an id), the board it is held at, its name and the agent a discussion is about; the layout picks the door of each kind. `said`: what it last said when it is at the Director's hand. */
 export interface HomeDoor { kind: Conversation["kind"]; agent: string; board: string; name: string; about: string }
 
@@ -307,7 +323,7 @@ export const THREAD_STATE_WORDS: Record<ThreadState, MessageKey> = {
 };
 export const THREAD_TYPE_WORDS: Record<ThreadType, MessageKey> = {
   conversation: tk("shell.home.threads.types.conversation"), board: tk("shell.home.threads.types.board"), instance: tk("shell.home.threads.types.instance"),
-  learning: tk("shell.home.threads.types.learning"), request: tk("shell.home.threads.types.request"),
+  learning: tk("shell.home.threads.types.learning"), request: tk("shell.home.threads.types.request"), card: tk("shell.home.threads.types.card"),
 };
 export const THREAD_EMPTY_WORDS: Record<HomeScope, MessageKey> = {
   "": tk("shell.home.threads.empty.all"), hand: tk("shell.home.threads.empty.hand"), agent: tk("shell.home.threads.empty.agent"), queued: tk("shell.home.threads.empty.queued"),
@@ -315,9 +331,9 @@ export const THREAD_EMPTY_WORDS: Record<HomeScope, MessageKey> = {
 };
 
 /** The sources of the threads: a read that fails is told by its own notice, the others stay shown. */
-export type HomeSource = "conversations" | "learnings" | "requests";
+export type HomeSource = "conversations" | "learnings" | "requests" | "cards";
 export const THREAD_NOTICE_WORDS: Record<HomeSource, MessageKey> = {
-  conversations: tk("shell.home.threads.notice.conversations"), learnings: tk("shell.home.threads.notice.learnings"), requests: tk("shell.home.threads.notice.requests"),
+  conversations: tk("shell.home.threads.notice.conversations"), learnings: tk("shell.home.threads.notice.learnings"), requests: tk("shell.home.threads.notice.requests"), cards: tk("shell.home.threads.notice.cards"),
 };
 export const THREAD_OUTCOME_WORDS: Record<ThreadOutcome, MessageKey> = {
   success: tk("shell.home.threads.outcome.success"), failure: tk("shell.home.threads.outcome.failure"), done: tk("shell.home.threads.outcome.done"), dropped: tk("shell.home.threads.outcome.dropped"),
