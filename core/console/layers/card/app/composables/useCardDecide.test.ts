@@ -90,3 +90,16 @@ test("560:C1 a refusal STALE is let go of when the Director leaves the card: bac
   assert.equal(result.stale.value, null);
   await unmount();
 });
+
+test("560:C1 a refusal STALE does not outlive the page that met it: unmounted, the next mount of the card has none", async () => {
+  const data = ref<CardDetail | null>(detail(5, 5));
+  gateway.on("POST /api/cards/1/decisions", () => { throw gateway.failure(409, "alice a décidé", "STALE"); });
+  const first = await mountComposable(() => useCardDecide(() => "1", () => data.value, async () => { data.value = detail(9, 8, [line(8), line(9, "progress")]); }));
+  first.result.catchUp();
+  await first.result.decide(CHOICE);
+  assert.ok(first.result.stale.value);
+  await first.unmount();
+  const again = await mountComposable(() => useCardDecide(() => "1", () => data.value, async () => {}));
+  assert.equal(again.result.stale.value, null);
+  await again.unmount();
+});

@@ -13,14 +13,14 @@ import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../util
 const uid = useId();
 
 const props = withDefaults(
-  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number } }>(),
-  { stale: null, carried: () => ({ pieces: 0, diff: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
+  defineProps<{ decisions: readonly CardAwaited[]; busy: boolean; failure: string; stale?: CardRefusal | null; groups?: readonly CardGroup[]; viewing?: string; types?: readonly { id: string; label: string }[]; steps?: readonly { state: string; label: string; demandable: readonly string[] }[]; opens?: Readonly<Record<string, string>>; lands?: Readonly<Record<string, string>>; carried?: { pieces: number; diff: number; going: number } }>(),
+  { stale: null, carried: () => ({ pieces: 0, diff: 0, going: 0 }), groups: () => [], viewing: undefined, types: () => [], steps: () => [], opens: () => ({}), lands: () => ({}) },
 );
 const { t } = useI18n();
 const tongue = useTongue();
 const { lasting, shortTime } = useFormat();
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string]; carried: [which: "pieces" | "diff"] }>();
-const going = computed(() => props.carried.pieces + props.carried.diff);   // the comments that go with the verdict: said once, for the band
+const going = computed(() => props.carried.going);   // the comments that go with the verdict (`useCardVerdictBand` sums them)
 const open = defineModel<boolean>("open", { default: true });
 const consequences = defineModel<boolean>("consequences", { default: false });
 const notes = ref<Record<string, string>>({});

@@ -158,3 +158,13 @@ test("415:C11 the window lists what the handler will read, a strike worded as it
   assert.deepEqual(findAll("[data-test=review-finish-read]").map((r) => r.textContent!.replace(/\s+/g, " ").trim()), ["L43 sur « trois choses » · Supprimer “trois choses”. trop long", "L5 à revoir"]);
   unmount();
 });
+
+test("560:C5 the same rule leads to the band with only the diff's comments waiting: the places of the pieces lead there too", async () => {
+  keep("7", []);
+  store.set("debussy:card:7:review", JSON.stringify([{ path: "core/tri.py", line: 5, side: "new", text: "un" }]));
+  gateway.on("GET /api/cards/7", AWAITING);
+  const { find, unmount } = await mount(FeedbackRegion, { card: "7", shape: "block" });
+  await settle();
+  assert.equal(find("[data-test=verdict-link]")!.textContent!.trim(), "Conclure au verdict (1)");
+  unmount();
+});

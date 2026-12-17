@@ -6,7 +6,6 @@ const now = useNow();
 const { pull, files, sources, reading, selected, busy, failure, queue, sending, sendFailure, read, select, act, enqueue, send, discard, amend } = useCardDiff(() => props.card);
 const { merging, merge } = useCardMerge(() => props.card, async () => { await read(); });
 const band = useCardVerdictBand(() => props.card);
-const going = computed(() => band.carried.value.pieces + band.carried.value.diff);   // where a verdict awaits, the queue goes with it: the queue leads to the band (card 560)
 </script>
 
 <template>
@@ -15,6 +14,6 @@ const going = computed(() => band.carried.value.pieces + band.carried.value.diff
     @reread="read" @select="select" @act="act" @comment="enqueue" @send="send" @discard="discard" @amend="amend" @merge="merge"
   >
     <template #publish><CardPublishRegion :key="pull()" :card="card" :pull="pull()" /></template>
-    <template v-if="band.waits.value && going" #finish><CardVerdictLink :count="going" @go="band.go" /></template>
+    <template v-if="band.leads.value" #finish><CardVerdictLink :count="band.carried.value.going" @go="band.go" /></template>
   </CardChanges>
 </template>

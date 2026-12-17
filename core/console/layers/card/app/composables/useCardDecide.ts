@@ -40,5 +40,6 @@ export function useCardDecide(id: () => string, data: () => CardDetail | null | 
   };
   /** Leaving a card lets go of what was held of it: a refusal, and the place read, which the card read again on its return renews. */
   watch(id, (_, left) => { if (left in table.value) table.value = { ...table.value, [left]: { seen: 0, stale: null } }; });
+  onBeforeUnmount(() => { if (stale.value) stale.value = null; });   // an avis left behind on a page that is no card's would come back, and draw the region for nothing
   return { deciding, decide, stale, catchUp, dismiss: () => { stale.value = null; } };
 }

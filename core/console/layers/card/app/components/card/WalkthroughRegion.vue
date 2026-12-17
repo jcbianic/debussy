@@ -6,12 +6,11 @@ const props = defineProps<{ card: string; type: string; n: number }>();
 const ask = useCardWalkAsk(() => props.card);
 const { walk, title, at, file, flash, go, goFile, unfolded, toggle, opened, unfold, mark, marking, failure, busy, queue, enqueue, amend, discard, send, sending, sendFailure } = useCardWalkthrough(() => props.card, () => props.type, () => props.n);
 const band = useCardVerdictBand(() => props.card);
-const going = computed(() => band.carried.value.pieces + band.carried.value.diff);   // where a verdict awaits, the queue goes with it: the bar leads to the band (card 560)
 </script>
 
 <template>
   <CardWalkthrough :walk="walk" :title="title" :at="at" :file="file" :flash="flash" :unfolded="unfolded" :opened="opened" :busy="busy || marking" :failure="failure || sendFailure" :queue="queue" :sending="sending" @comment="enqueue" @amend="amend" @discard="discard" @send="send" @mark="mark" @toggle="toggle" @go="go" @file="goFile" @unfold="unfold"><template #publish><CardPublishRegion :card="card" /></template>
-    <template v-if="band.waits.value && going" #finish><CardVerdictLink :count="going" @go="band.go" /></template>
+    <template v-if="band.leads.value" #finish><CardVerdictLink :count="band.carried.value.going" @go="band.go" /></template>
     <template #ask="{ on, at: k, of, title: stepTitle, path, line, end, side, text, done }">
       <div v-if="on === 'lines'" class="card-walk__ask-line" @vue:unmounted="ask.forget()">
         <UButton type="button" size="sm" color="neutral" variant="outline" icon="i-lucide-message-circle-question-mark" :label="t('card.walkthrough.ask.line')" :disabled="ask.busy.value" data-test="walk-ask-line" @click="ask.ask({ at: k, of, title: stepTitle, on: 'lines', path, line, end, side }, text).then((ok) => ok && done())" />

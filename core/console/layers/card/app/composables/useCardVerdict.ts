@@ -27,7 +27,9 @@ export function useCardVerdictBand(card: () => string) {
   const feedback = useCardFeedback(card);
   const review = useCardReview(card, async () => {});   // the Diff's read follows the journal, which a verdict moves (`useCardDiffRead.moved`)
   const aside = useAside();
-  const carried = computed(() => ({ pieces: feedback.sendable.value, diff: review.queue.value.length }));
+  const carried = computed(() => ({ pieces: feedback.sendable.value, diff: review.queue.value.length, going: feedback.sendable.value + review.queue.value.length }));
+  /** Where the review leads to the band instead of sending: a verdict waits and something goes with it, from the pieces or the diff. The one rule of every place that leads there. */
+  const leads = computed(() => waits.value && carried.value.going > 0);
   /** The review leads to the band: unfolded and in view, the note ready, or the card's page when this one does not draw it. */
   const go = async () => {
     open.value = true;
@@ -38,7 +40,7 @@ export function useCardVerdictBand(card: () => string) {
     band?.scrollIntoView?.({ block: "end" });
     band?.querySelector<HTMLElement>("textarea")?.focus();
   };
-  return { open, waits, shown, carried, go, drawn: { mount: () => { drawn.value = { ...drawn.value, [card()]: true }; }, leave: () => { drawn.value = { ...drawn.value, [card()]: false }; } }, unfold: () => { open.value = true; }, toggle: () => { open.value = !open.value; } };
+  return { open, waits, shown, carried, leads, go, drawn: { mount: () => { drawn.value = { ...drawn.value, [card()]: true }; }, leave: () => { drawn.value = { ...drawn.value, [card()]: false }; } }, unfold: () => { open.value = true; }, toggle: () => { open.value = !open.value; } };
 }
 
 export function useCardVerdict(card: () => string) {

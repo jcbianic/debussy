@@ -100,8 +100,8 @@ def checked[L: Writes[object]](line: L, caller: Caller) -> L:
         _checked_comments(line.comments, caller)
     if isinstance(line, Decide) and line.comments:
         _checked_comments(line.comments, caller)
-    if isinstance(line, Decide) and len(line.review) > REVIEW_MAX:
-        raise invalid("REVIEW", f"un lot de revue : {REVIEW_MAX} commentaires au plus, pas {len(line.review)}")
+    if isinstance(line, Decide) and line.review:
+        checked(Review(comments=line.review), caller)
     if isinstance(line, Review):
         if not line.comments:
             raise invalid("REVIEW", "un lot de revue porte au moins un commentaire")
