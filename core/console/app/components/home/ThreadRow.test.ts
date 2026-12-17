@@ -161,3 +161,10 @@ test("a thread just made is marked, once, for the list to show it", async () => 
   assert.equal((await mount(ThreadRow, { thread: thread(), fresh: true })).find("li")!.hasAttribute("data-fresh"), true);
   assert.equal((await mount(ThreadRow, { thread: thread() })).find("li")!.hasAttribute("data-fresh"), false);
 });
+
+test("563 a late row carries the alarm clock before its age, and a row on time none", async () => {
+  const late = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4, late: true }) });
+  assert.ok(late.find("[data-test=thread-late]"));
+  assert.equal(late.find("[data-test=thread-late]")!.getAttribute("title"), "En retard");
+  assert.equal((await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4 }) })).find("[data-test=thread-late]"), null);
+});
