@@ -276,6 +276,20 @@ test("j and k step through the threads: gestures of the console, plain keys that
   assert.deepEqual(chosen.map((c) => [c.id, c.keys]), [["thread.next", ["n"]], ["thread.prev", ["k"]]]);
 });
 
+test("548:C9 a plain key does nothing while a select has the focus; a chord still acts", () => {
+  ran.length = 0;
+  let focus: { tagName?: string } | null = { tagName: "SELECT" };
+  const config = shortcuts(keymap([command("card.next", ["arrowright"]), command("palette", ["meta+k"]), command("go.sessions", ["g s"])]), () => typing(focus));
+  config.arrowright!.handler();
+  config["g-s"]!.handler();
+  assert.deepEqual(ran, []);
+  config.meta_k!.handler();
+  assert.deepEqual(ran, ["palette"]);
+  focus = { tagName: "BODY" };
+  config.arrowright!.handler();
+  assert.deepEqual(ran, ["palette", "card.next"]);
+});
+
 const keyEvent = (key: string, more: Partial<Parameters<typeof symbolUnderAlt>[1]> = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, altGraph: false, ...more });
 const symbols = [{ ...command("card.column.next", ["}"]), keys: ["}"] }, { ...command("card.course.next", ["]"]), keys: ["]"] }, { ...command("card.pause", ["shift+p"]), keys: ["shift+p"] }, { ...command("alt.b", ["alt+b"]), keys: ["alt+b"] }, { ...command("card.decide", ["d"]), keys: ["d"] }];
 
