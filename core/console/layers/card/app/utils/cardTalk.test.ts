@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ADVICE, GROUPS, QUESTIONS, QUESTIONS_DONE, WAITING, journalLine } from "../../test/fixtures.ts";
 import type { CardDetail } from "./cards.ts";
-import { cardTalkAsks, cardTalkTarget } from "./cardTalk.ts";
+import { cardMarkLinks, cardMarkNote, cardMarksAt, cardTalkAsks, cardTalkTarget } from "./cardTalk.ts";
+import type { CardMark } from "./cardTalk.ts";
 
 const line = journalLine;
 const asked = (id: number, at: string) => line(id, { kind: "question", label: "Question au Directeur", text: "Une page ou deux ?", at });
@@ -79,4 +80,42 @@ test("a questionnaire answered follows the exit rule of an ask answered", () => 
   assert.deepEqual(cardTalkAsks(detail({ groups }), null).map((a) => a.state), ["done"]);
   assert.equal(cardTalkAsks(detail({ groups }), "2026-11-09T10:20:00Z").length, 1, "no run since the answer");
   assert.equal(cardTalkAsks(detail({ groups }), "2026-11-09T10:40:00Z").length, 0, "a run carries it");
+});
+
+const mark = (more: Partial<CardMark> = {}): CardMark => ({ kind: "deposit", where: "during", run: 2, message: 0, type: "framing", label: "Cadrage", form: "file", version: 2, latest: 2, state: "current", at: "2026-11-09T10:05:00Z", actor: "s", actor_name: "Vivaldi", files: [{ id: 41, name: "cadrage.md", pruned: false }], ...more });
+
+test("the marks of an anchor are those that stand there: the head of the thread, a run's `during`, a run's reply", () => {
+  const all = [mark({ where: "lead", run: 0 }), mark({ run: 2 }), mark({ where: "reply", run: 2 }), mark({ run: 3 })];
+  assert.deepEqual(cardMarksAt(all, "lead").map((m) => m.where), ["lead"]);
+  assert.deepEqual(cardMarksAt(all, "during", 2).map((m) => [m.where, m.run]), [["during", 2]]);
+  assert.deepEqual(cardMarksAt(all, "reply", 2).map((m) => [m.where, m.run]), [["reply", 2]]);
+  assert.deepEqual(cardMarksAt(all, "reply", 5), []);
+});
+
+test("a mark of a form with a page opens its version on its first file, and each file opens its own", () => {
+  const links = cardMarkLinks({ id: 12 }, mark({ files: [{ id: 41, name: "a.md", pruned: false }, { id: 42, name: "b.md", pruned: false }] }));
+  assert.equal(links.open, "/cards/12/artifacts/framing/2?f=41");
+  assert.deepEqual(links.files.map((f) => f.to), ["/cards/12/artifacts/framing/2?f=41", "/cards/12/artifacts/framing/2?f=42"]);
+  assert.equal(links.latest, null);
+});
+
+test("a pruned file has no link, and the mark opens on the first file that is left", () => {
+  const links = cardMarkLinks({ id: 12 }, mark({ files: [{ id: 41, name: "a.md", pruned: true }, { id: 42, name: "b.md", pruned: false }] }));
+  assert.deepEqual(links.files.map((f) => f.to), [null, "/cards/12/artifacts/framing/2?f=42"]);
+  assert.equal(links.open, "/cards/12/artifacts/framing/2?f=42");
+  assert.equal(cardMarkLinks({ id: 12 }, mark({ files: [{ id: 41, name: "a.md", pruned: true }] })).open, null);
+});
+
+test("a replaced mark leads to the latest version, a form with no page opens the tab of its type", () => {
+  assert.equal(cardMarkLinks({ id: 12 }, mark({ version: 1, latest: 3, state: "replaced" })).latest, "/cards/12/artifacts/framing/3");
+  const link = cardMarkLinks({ id: 12 }, mark({ form: "link" }));
+  assert.equal(link.open, "/cards/12?vue=framing");
+  assert.equal(link.files[0]!.to, "/cards/12?vue=framing");
+});
+
+test("a mark's note: the first version, what it replaces, what replaced it (first), a file pruned", () => {
+  assert.deepEqual(cardMarkNote(mark({ version: 1 })), { kind: "first", n: 1 });
+  assert.deepEqual(cardMarkNote(mark({ version: 3, latest: 3 })), { kind: "replaces", n: 2 });
+  assert.deepEqual(cardMarkNote(mark({ version: 1, latest: 3, state: "replaced" })), { kind: "replaced", n: 3 });
+  assert.deepEqual(cardMarkNote(mark({ version: 2, files: [{ id: 41, name: "a.md", pruned: true }] })), { kind: "pruned", n: 0 });
 });
