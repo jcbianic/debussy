@@ -572,7 +572,21 @@
       "foldMixed": "{n} ligne de la diff | {n} lignes de la diff",
       "gap": "{n} ligne du fichier | {n} lignes du fichier",
       "reading": "Lecture de la visite…",
-      "empty": "Cette version ne porte aucune étape."
+      "empty": "Cette version ne porte aucune étape.",
+      "ask": {
+        "open": "Poser une question",
+        "openWhy": "Poser une question sur l'explication",
+        "to": "À",
+        "kept": "Choix retenu pour vos prochaines questions.",
+        "default": "Par défaut.",
+        "nothing": "Aucune question posée à {agent} depuis cette page. Sa réponse s'affichera ici.",
+        "close": "Fermer",
+        "address": "Étape {at}/{of} « {title} »",
+        "addressWhy": "Étape {at}/{of} « {title} », explication",
+        "rule": "Question, pas un retour : réponds, ne modifie rien.",
+        "label": "Votre question",
+        "placeholder": "Votre question…"
+      }
     },
     "diff": {
       "hunk": "hunk {at}/{of}",
