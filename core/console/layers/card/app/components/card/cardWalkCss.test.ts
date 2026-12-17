@@ -64,3 +64,10 @@ test("549:C6/C7 outside the query the story does not stick, and the step keeps a
   assert.doesNotMatch(outside.match(/\.card-walk__story\s*\{([^}]*)\}/)![1]!, /sticky/);
   assert.match(css.match(/\.card-walk__step\s*\{([^}]*)\}/)![1]!, /align-items:\s*start/);
 });
+
+test("548:C1 the question panel is a side panel of its own width, not the talk panels': 28rem, the whole window when narrower", () => {
+  const panel = css.match(/\.card-walk-ask\s*\{([^}]*)\}/)![1]!;
+  assert.match(panel, /width:\s*min\(28rem,\s*100vw\)/);
+  assert.match(panel, /max-width:\s*100vw/);
+  assert.doesNotMatch(panel, /sk-talk-width/);
+});
