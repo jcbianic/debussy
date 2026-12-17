@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardMarginStack, cardMarginLayout, cardMarginFils } from "./cardMargin.ts";
+import { cardMarginStack, cardMarginLayout, cardMarginFils, cardMarginCurrent } from "./cardMargin.ts";
 
 test("a lone note is level with its block", () => {
   assert.deepEqual(cardMarginStack([120], [40], 8), [120]);
@@ -71,4 +71,29 @@ test("two comments ending on the same block make one thread, anchored on the sma
   const units = [{ from: 1, to: 2 }, { from: 3, to: 4 }, { from: 5, to: 9 }, { from: 10, to: 10 }] as never[];
   const by = new Map([[10, [{ line: 6, end_line: 10 }, { line: 5 }]], [3, [{ line: 3 }]]]);
   assert.deepEqual(cardMarginFils(units, by), [{ key: 3, at: 3, last: 3, line: 3, end: 3 }, { key: 10, at: 5, last: 10, line: 5, end: 10 }]);
+});
+
+test("03 the current thread is the last whose passage starts above the line, one that starts exactly on it counts, -1 before the first", () => {
+  assert.equal(cardMarginCurrent([300, 500, 900], 100), -1);
+  assert.equal(cardMarginCurrent([300, 500, 900], 300), 0);
+  assert.equal(cardMarginCurrent([300, 500, 900], 800), 1);
+  assert.equal(cardMarginCurrent([300, 500, 900], 5000), 2);
+  assert.equal(cardMarginCurrent([], 5000), -1);
+});
+test("03 the bar heads the band: the threads start 8px under it", () => {
+  const [a, b] = cardMarginLayout([item(100), item(150)], BAND, { ...RULES, bar: 32 });
+  assert.equal(a!.top, 100 + 32 + 8);
+  assert.equal(b!.top, 140 + 60 + 8);
+});
+test("03 the current thread is never docked: the one passed it keeps, the threads on the band before it go up when it must", () => {
+  // thread 0 wholly above the band, but current: kept whole at the head
+  const kept = cardMarginLayout([item(20, 60, 60), item(400)], BAND, { ...RULES, current: 0 });
+  assert.equal(kept[0]!.dock, undefined);
+  assert.equal(kept[0]!.top, 100);
+  // four on the band and a tall current last, lines to come below: it does not fit, so the threads before it go up rather than it down
+  const items = [item(150, 200), item(160, 200), item(170, 200), item(180, 200), item(190, 200), item(200, 200), item(2000)];
+  const slots = cardMarginLayout(items, { top: 100, bottom: 600 }, { ...RULES, current: 5 });
+  assert.equal(slots[5]!.dock, undefined, "the current is whole");
+  assert.ok(slots.slice(0, 5).some((s) => s.dock === "up"), "some of those before it went up");
+  assert.ok(slots[5]!.top + 200 <= 600, "and it fits");
 });
