@@ -645,17 +645,24 @@ class Sessions:
         return listing.model_copy(update={"sessions": self._labelled(listing.sessions)})
 
     def find(
-        self, *, owner: str = "", owners: Sequence[str] = (), role: str = "", archived: bool | None = False, limit: int = 0
+        self,
+        *,
+        owner: str = "",
+        owners: Sequence[str] = (),
+        role: str = "",
+        statuses: Sequence[str] = (),
+        archived: bool | None = False,
+        limit: int = 0,
     ) -> builtins.list[SessionView]:
         """The sessions a brick above asks for, newest first: those `owner` names (`<kind>:<ref>`, `session:<name>`), or any of
-        `owners`, in `role`, not archived by default (`archived=None`: all), `limit` of them (0: all); each says what its tree does and
+        `owners`, in `role`, in any of `statuses` (none given: any), not archived by default (`archived=None`: all), `limit` of them (0: all); each says what its tree does and
         costs. The sessions alone: no count, no capacity, no summary, which are the console's page (`list`)."""
         if limit < 0:
             raise invalid("PAGE", f"page invalide : limit compte des sessions, pas {limit}")
         with self._lock:
             narrowed = self._owner(owner) if owner else None
             several = tuple(self._owner(o) for o in owners if o)
-            found = [self._view(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, archived=archived, limit=limit)]
+            found = [self._view(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, statuses=tuple(statuses), archived=archived, limit=limit)]
         return self._labelled(found)
 
     def states(self, ids: Iterable[str]) -> dict[str, SessionState]:

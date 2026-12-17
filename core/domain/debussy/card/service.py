@@ -1911,20 +1911,22 @@ class Cards:
         declared = self._journals.of_each(owners, ("branch",))
         deposits = self._artifacts.of_each(d.owner(c.id) for c in live)
         titles = {r.id: r.repository for r in self._boards.repositories(board)}
-        whose = {
-            o: c.id for c in live for o in (d.owner(c.id), *(a.key for a in reached[d.owner(c.id)].assignments))
-        }  # who owns sessions, by card
+        by_owner = {o: c.id for c, o in zip(every, owners, strict=True)}
         mine: dict[int, builtins.list[SessionView]] = {}
-        for v in self._sessions.find(owners=list(whose), archived=False) if whose else ():  # no owner would ask for every session
-            if v.status in cl.ALIVE and v.owner in whose:
-                mine.setdefault(whose[v.owner], []).append(v)
+        alive = self._sessions.find(statuses=cl.ALIVE, archived=False)  # the live sessions of the instance, a few: never the console's page
+        roots = self._agents.roots([v.id for v in alive]) if alive else {}
+        for v in alive:
+            if v.id in roots and roots[v.id][0] in by_owner:
+                mine.setdefault(by_owner[roots[v.id][0]], []).append(v)
         opened = {c.id for c in live}
+        rules_of = self._cycle_for
         cards, heads = [], []
         for c, owner in zip(every, owners, strict=True):
             [w] = bs.wanted(c.id, [(repository, default, path, titles.get(repository, ""))], j.declared(declared[owner]))
             held = [(n, a.deposit.url) for n, a in sorted(deposits.get(owner, {}).items()) if is_pull(a.deposit.url)]
             pull = (bs.pulls_of(held, titles).get(repository) or [(0, "")])[-1][1]
-            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id))))
+            delivered = bool(c.state) and rules_of(c.board).cards.outcome(c.state) == "success"
+            cards.append(cl.Tied(c.id, c.title, c.id in opened, tuple(mine.get(c.id, ())), pull, self._worksite.home(str(c.id)), delivered))
             heads.append(w.head)
         return cards, heads
 

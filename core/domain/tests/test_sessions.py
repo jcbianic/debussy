@@ -29,6 +29,14 @@ def settle(w, told, **kw):
     w.sessions.sweep()
 
 
+def test_find_keeps_only_the_sessions_in_the_statuses_asked(world):
+    done = tell(world, "done", "a", START)
+    tell(world, "live", "b", START)
+    settle(world, done)
+    assert [x.name for x in world.sessions.find(statuses=("starting", "running", "held"))] == ["live"]
+    assert {x.name for x in world.sessions.find()} == {"done", "live"}  # none asked: any
+
+
 # ---- tell: start, queue, resume, hold, refuse
 
 

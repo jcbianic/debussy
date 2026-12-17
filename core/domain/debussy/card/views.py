@@ -2527,13 +2527,15 @@ class CloneDetached(View):
 
 
 class CloneBranch(View):
-    """A branch of a clone (`CloneTree`): its `side` (`work`: it has a worktree, an open card or a live session; `rest`: none of them), whether it is the one checked out at
+    """A branch of a clone (`CloneTree`): its `side` (`work`: its card is open or has a live session, or it has a worktree and no card, or it is the root's; `spent`,
+    *à nettoyer* (card 554): it has a worktree and a finished card with no live session; `rest`: none of them), whether it is the one checked out at
     the clone's root, its commits ahead of (`ahead`) and behind (`behind`) the trunk, the remote branch it follows (`upstream`, empty for
     none; `gone`: deleted there; `unpushed`: its commits not there) and its last commit."""
 
     name: str
-    side: Literal["work", "rest"]
+    side: Literal["work", "spent", "rest"]
     current: bool = False
+    stays: Literal["", "undelivered"] = ""  # spent only: why its worktree is kept (the card was closed without delivery), empty when it may go
     commit: str = ""
     subject: str = ""
     committed_at: str = ""
@@ -2557,7 +2559,7 @@ class CloneTree(View):
     no repository), `missing` (its clone is not there), `mute` (git did not answer), `read`. `trunk` is the default branch (`trunk_from`:
     `origin`, or `head`: the branch of the root, the clone has no `origin/HEAD`). `branches`: the ones drawn, in the order of the
     drawing (at most 15); `others`: the rest; `off`: the branches **off circuit** (a worktree, no card, a remote branch still there, work in advance),
-    all of them, the ones with a pull request first, then the newest, in neither of the other two lists. `at_work`, `len(off)` and `at_rest`
+    all of them, the ones with a pull request first, then the newest, in neither of the other two lists. `at_work`, `len(off)`, `at_spent` and `at_rest`
     count every branch once. `pulls_why`: why GitHub did not give the pull requests of `off`, empty when it did or none was asked. `alert`: the clone asks for a look (git is `mute`, or a
     worktree read, the root's or a drawn branch's, is `missing`, in `conflict` or in the middle of an `operation`), computed from that read."""
 
@@ -2576,8 +2578,10 @@ class CloneTree(View):
     branches: list[CloneBranch] = []
     others: list[CloneBranch] = []
     off: list[CloneBranch] = []
+    spent: list[CloneBranch] = []  # the branches *à nettoyer*, newest first: a worktree of a finished card, none of them read nor drawn
     pulls_why: str = ""
     at_work: int = 0
+    at_spent: int = 0
     at_rest: int = 0
     root: CloneWorktree | None = None  # the clone's root, read
     detached: list[CloneDetached] = []  # the worktrees on no branch

@@ -229,7 +229,7 @@ def test_a_card_not_declaring_its_head_is_tied_to_the_newest_branch_of_its_prefi
     n = card(two)
     branches(app, [f"card-{n}-old", f"card-{n}-new", f"card-{n}0", "card-9"])
     by = by_name(two.cards.clone("act"))
-    assert (by[f"card-{n}-new"].card, by[f"card-{n}-old"].card) == (n, 0)
+    assert (by[f"card-{n}-new"].card, by[f"card-{n}-old"].card) == (n, n)  # card 554: the name owns every branch of its prefix
     assert by[f"card-{n}0"].card == 0  # `card-10` is not card 1's
 
 
@@ -238,7 +238,8 @@ def test_a_card_that_declares_its_head_is_not_tied_to_the_branch_of_its_prefix(t
     n = card(two, "feature-x")
     branches(app, [f"card-{n}-old", "feature-x"])
     by = by_name(two.cards.clone("act"))
-    assert (by["feature-x"].card, by[f"card-{n}-old"].card) == (n, 0)
+    assert (by["feature-x"].card, by[f"card-{n}-old"].card) == (n, n)  # card 554: owned by its name, the head is `feature-x`
+    assert by[f"card-{n}-old"].sessions == [] and by["feature-x"].sessions  # the sessions are on the head alone
 
 
 def test_the_branch_of_a_finished_card_is_never_drawn_even_with_a_worktree(two, tmp_path):
@@ -247,16 +248,18 @@ def test_the_branch_of_a_finished_card_is_never_drawn_even_with_a_worktree(two, 
     finished = card(two, "old-work")
     card(two, "live-work")
     git(app, "worktree", "add", "-q", str(tmp_path / "old"), "old-work")
+    rest(two, finished)  # card 554: a live session on a card keeps its branch at work, so the handler ends its run first
     two.cards.set(str(finished), Change.to_state("done"))
     t = two.cards.clone("act")
     assert [b.name for b in t.branches] == ["live-work"]
-    assert [(b.name, b.card, b.side) for b in t.others] == [("old-work", finished, "work")] and t.others[0].sessions == []
+    assert t.others == [] and [(b.name, b.card, b.side) for b in t.spent] == [("old-work", finished, "spent")]  # card 554: spent, not "others"
 
 
 def test_an_archived_card_is_finished_for_the_tree(two):
     app = Path(two.clone("act").path)
     branches(app, ["gone-work"])
     n = card(two, "gone-work")
+    rest(two, n)  # card 554: the handler has ended its run (a live session would keep the branch at work)
     two.cards.set(str(n), Change.archived())
     t = two.cards.clone("act")
     assert (t.branches, [b.name for b in t.others]) == ([], ["gone-work"])
@@ -517,3 +520,98 @@ def test_an_absent_or_missing_clone_does_not_alert(world):
     assert world.cards.clone("mail").alert is False
     world.define("act", ACT)
     assert world.cards.clone("act").alert is False
+
+
+# --- the spent group (card 554, T1): the worktree of a finished card, read apart from the work
+
+
+def finish(world, n):
+    world.cards.set(str(n), Change.to_state("done"))
+
+
+def test_the_worktree_of_a_delegation_branch_of_a_delivered_card_is_spent_and_not_at_work(sites, two):
+    app = Path(two.clone("act").path)
+    n = card(two)
+    branches(app, [f"card-{n}-t2"])
+    worktree(app, sites / "w", f"card-{n}-t2")
+    rest(two, n)
+    assert (two.cards.clone("act").at_work, two.cards.clone("act").at_spent) == (1, 0)  # the card is open: its worktree is work
+    finish(two, n)
+    t = two.cards.clone("act")
+    assert (t.at_work, t.at_spent, t.at_rest) == (0, 1, 0)
+    assert [(b.name, b.card, b.side, b.state) for b in t.spent] == [(f"card-{n}-t2", n, "spent", None)]  # never read
+    assert t.branches == [] and t.others == [] and t.off == []
+
+
+def test_a_worktree_in_the_folder_of_a_finished_card_is_spent_whatever_its_name(sites, two):
+    app = Path(two.clone("act").path)
+    n = card(two)
+    branches(app, ["odd-name"])
+    (sites / "sites").mkdir(parents=True, exist_ok=True)
+    worktree(app, sites / "sites" / str(n), "odd-name")
+    rest(two, n)
+    finish(two, n)
+    t = two.cards.clone("act")
+    assert [(b.name, b.card) for b in t.spent] == [("odd-name", n)]
+
+
+def test_the_head_wins_over_the_name_for_the_card_that_owns_a_branch(two):
+    app = Path(two.clone("act").path)
+    a = card(two, "feature-x")
+    b = card(two)
+    branches(app, ["feature-x"])
+    assert by_name(two.cards.clone("act"))["feature-x"].card == a and a != b
+
+
+def test_a_branch_without_a_worktree_of_a_finished_card_is_at_rest_among_the_others(two):
+    app = Path(two.clone("act").path)
+    n = card(two)
+    branches(app, [f"card-{n}-t1"])
+    rest(two, n)
+    finish(two, n)
+    t = two.cards.clone("act")
+    assert [(b.name, b.side) for b in t.others] == [(f"card-{n}-t1", "rest")] and t.spent == [] and t.at_rest == 1
+
+
+def test_a_worktree_with_no_card_is_still_at_work(two, tmp_path):
+    app = Path(two.clone("act").path)
+    branches(app, ["hand-made"])
+    git(app, "worktree", "add", "-q", str(tmp_path / "hm"), "hand-made")
+    t = two.cards.clone("act")
+    assert (t.at_work, t.at_spent) == (1, 0) and t.spent == []
+
+
+def test_the_branch_of_the_root_is_never_spent(two):
+    app = Path(two.clone("act").path)
+    n = card(two, "feature-x")
+    branches(app, ["feature-x"])
+    git(app, "checkout", "-q", "feature-x")
+    rest(two, n)
+    finish(two, n)
+    t = two.cards.clone("act")
+    assert t.spent == [] and (t.at_work, t.at_spent) == (1, 0) and [b.name for b in t.branches] == ["feature-x"]
+
+
+def test_a_finished_card_with_a_live_session_is_at_work_and_drawn(sites, two):
+    app = Path(two.clone("act").path)
+    n = card(two, "feature-x")
+    branches(app, ["feature-x"])
+    worktree(app, sites / "w", "feature-x")
+    finish(two, n)  # its handler's session is still alive
+    t = two.cards.clone("act")
+    assert [(b.name, b.side) for b in t.branches] == [("feature-x", "work")] and t.spent == [] and t.at_work == 1
+    assert [s.id for s in t.branches[0].sessions] == [two.cards.get(str(n)).handler.id]
+
+
+def test_a_card_closed_without_delivery_stays_for_its_reason_and_a_delivered_one_does_not(sites, two):
+    app = Path(two.clone("act").path)
+    dropped, delivered = card(two), card(two)
+    branches(app, [f"card-{dropped}-t1", f"card-{delivered}-t1"])
+    worktree(app, sites / "a", f"card-{dropped}-t1")
+    worktree(app, sites / "b", f"card-{delivered}-t1")
+    for n in (dropped, delivered):
+        rest(two, n)
+    two.cards.set(str(dropped), Change.archived())  # closed, never at an end state
+    finish(two, delivered)
+    by = {b.name: b for b in two.cards.clone("act").spent}
+    assert (by[f"card-{dropped}-t1"].stays, by[f"card-{delivered}-t1"].stays) == ("undelivered", "")
