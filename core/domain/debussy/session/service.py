@@ -662,7 +662,12 @@ class Sessions:
         with self._lock:
             narrowed = self._owner(owner) if owner else None
             several = tuple(self._owner(o) for o in owners if o)
-            found = [self._view(x) for x in self._store.listed(owner=narrowed, owners=several, role=role, statuses=tuple(statuses), archived=archived, limit=limit)]
+            found = [
+                self._view(x)
+                for x in self._store.listed(
+                    owner=narrowed, owners=several, role=role, statuses=tuple(statuses), archived=archived, limit=limit
+                )
+            ]
         return self._labelled(found)
 
     def states(self, ids: Iterable[str]) -> dict[str, SessionState]:
