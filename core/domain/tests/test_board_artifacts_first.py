@@ -157,3 +157,17 @@ def test_wire_reads_the_instances_list_at_each_ask_and_none_while_it_does_not_re
     assert boards.artifacts_first("a") == ["framing"]
     (tmp_path / "debussy.toml").write_text(head + "[artifacts]\nfirst = 3\n")
     assert boards.artifacts_first("a") == []  # 556:C4: an unreadable list leaves the board its own
+
+
+# T3: the view carries each ranked type with where its place comes from.
+@pytest.mark.proves("556:C6")
+def test_556_C6_the_board_view_says_each_rank_and_its_origin(world):
+    world.first = ["framing", "walkthrough"]
+    world.define("a", TWO)
+    assert [(r.type, r.origin) for r in world.boards.get("a").board.artifacts_first] == [("review", "board"), ("framing", "instance")]
+
+
+@pytest.mark.proves("556:C6")
+def test_556_C6_the_board_view_ranks_nothing_without_a_list(world):
+    world.define("a", board())
+    assert world.boards.get("a").board.artifacts_first == []

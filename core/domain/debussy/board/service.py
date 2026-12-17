@@ -104,6 +104,7 @@ from debussy.board.stewards import StagePass, StewardsRead, TaskPass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
+    ArtifactRank,
     BoardConversation,
     BoardCreated,
     BoardDetail,
@@ -1291,6 +1292,7 @@ class Boards:
                 paused=self._store.state_pause(b.id),
                 halted=bool(self._store.board_paused(b.id)),
                 applied=p.id,
+                first=self._first(),
             )
 
     def paused(self, key: str) -> bool:
@@ -1434,7 +1436,7 @@ class Boards:
         owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id)),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._first()),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
@@ -1503,6 +1505,7 @@ class Boards:
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
         names = self._names(*found)
         places = self._places()
+        first = self._first()
         return BoardListing(
             boards=[
                 ListedBoard(
@@ -1517,6 +1520,7 @@ class Boards:
                             halted[b.id],
                             applied[b.id],
                             places(b.id),
+                            first,
                         )
                     ),
                     hidden=b.id in hidden,
@@ -1717,6 +1721,7 @@ class Boards:
         halted: bool = False,
         applied: str = "",
         place: tuple[str, int] = ("", 0),
+        first: Sequence[str] = (),
     ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups`, `capacity`, `by_state`, `paused` (its states') and `halted` (the board itself), `place` (its group, `_place`): what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
@@ -1738,6 +1743,8 @@ class Boards:
             applied,
             f"{FOLDER}/{b.id}{SUFFIX}",
         )
+        declared = {a.id for t in view.types for a in t.artifacts}
+        view.artifacts_first = [ArtifactRank(type=t, origin=o) for t, o in ranked(_parsed(b.definition).artifacts_first, first, declared)]
         posts = view.posts()
         known = self._agents.agent_names({p.agent for p in posts})
         for p in posts:

@@ -6,11 +6,11 @@ import type { BoardView } from "../../utils/boards";
 import { artifactMarks, type ArtifactMark } from "../../utils/boardArtifacts.ts";
 
 type Type = BoardView["types"][number];
-const props = defineProps<{ board: Pick<BoardView, "states" | "types">; places: Record<string, number> | null; linked: boolean }>();
+const props = defineProps<{ board: Pick<BoardView, "states" | "types" | "artifacts_first">; places: Record<string, number> | null; linked: boolean }>();
 defineEmits<{ reveal: [line: number] }>();
 const tab = defineModel<string>("tab", { default: "" });
 const { t } = useI18n();
-const cols = computed(() => ({ artifact: t("board.settings.artifacts.artifact"), description: t("board.settings.artifacts.description"), requirement: t("board.settings.artifacts.requirement"), line: t("board.settings.artifacts.line") }));
+const cols = computed(() => ({ artifact: t("board.settings.artifacts.artifact"), rank: t("board.settings.artifacts.rank"), description: t("board.settings.artifacts.description"), requirement: t("board.settings.artifacts.requirement"), line: t("board.settings.artifacts.line") }));
 const chosen = computed(() => (props.board.types.some((x) => x.id === tab.value) ? tab.value : props.board.types[0]?.id));
 const options = computed(() => props.board.types.map((x) => ({ id: x.id, label: x.label || x.id, tag: String(x.artifacts.length) })));
 const path = (ty: Type) => ty.states.map((id) => props.board.states.find((s) => s.id === id)?.label || id).join(" → ");
@@ -20,6 +20,13 @@ const grouped = (ty: Type) => {
   const groups = new Map<string, Type["artifacts"]>();
   for (const a of ty.artifacts) groups.set(a.group, [...(groups.get(a.group) ?? []), a]);
   return [...groups].map(([group, artifacts]) => ({ group, artifacts }));
+};
+// An artifact's rank among the ranked types this tab declares (no gap for one it does not), and where it comes from; unranked, the course's order holds.
+const rank = (ty: Type, id: string) => {
+  const own = props.board.artifacts_first.filter((r) => ty.artifacts.some((a) => a.id === r.type));
+  const at = own.findIndex((r) => r.type === id);
+  if (at < 0) return `— · ${t("board.settings.artifacts.origin.course")}`;
+  return `${at + 1} · ${own[at]!.origin === "board" ? t("board.settings.artifacts.origin.board") : t("board.settings.artifacts.origin.instance")}`;
 };
 const at = (m: ArtifactMark) => ("states" in m ? m.states.join(", ") : "");
 // A mark's words, and its tone for the two that oblige (required, a decision); the rest are neutral.
@@ -40,6 +47,7 @@ const line = (i: number, a: Type["artifacts"][number]) => boardLine(props.places
   <div data-test="board-artifacts">
     <BaseSegmented v-if="board.types.length" :model-value="chosen!" :options="options" :label="t('board.settings.artifacts.tabs')" @update:model-value="tab = $event" />
     <p class="board-settings__hint" data-test="board-artifacts-legend">{{ t("board.settings.artifacts.legend") }}</p>
+    <p class="board-settings__hint" data-test="board-artifacts-rank-legend">{{ t("board.settings.artifacts.rankLegend") }}</p>
     <div v-for="(ty, i) in board.types" :key="ty.id" :hidden.attr="ty.id === chosen ? undefined : 'until-found'" :data-test="`board-artifacts-${ty.id}`" @beforematch="tab = ty.id">
       <p class="board-settings__hint" data-test="board-artifacts-path">{{ path(ty) }}</p>
       <p class="board-settings__hint" data-test="board-artifacts-counts">{{ t("board.settings.artifacts.count", { n: ty.artifacts.length }, ty.artifacts.length) }} · {{ t("board.settings.artifacts.bare", { n: bare(ty) }, bare(ty)) }}</p>
@@ -49,7 +57,7 @@ const line = (i: number, a: Type["artifacts"][number]) => boardLine(props.places
             <tr><th v-for="(c, k) in cols" :key="k" scope="col">{{ c }}</th></tr>
           </thead>
           <tbody v-for="g in grouped(ty)" :key="g.group">
-            <tr v-if="g.group" class="board-t__group"><th colspan="4" scope="colgroup" data-key="types.artifacts.group">{{ g.group }}</th></tr>
+            <tr v-if="g.group" class="board-t__group"><th colspan="5" scope="colgroup" data-key="types.artifacts.group">{{ g.group }}</th></tr>
             <tr v-for="a in g.artifacts" :key="a.id" :data-test="`board-artifact-${ty.id}-${a.id}`">
               <td :data-l="cols.artifact">
                 <div>
@@ -61,6 +69,7 @@ const line = (i: number, a: Type["artifacts"][number]) => boardLine(props.places
                   <code v-if="a.recipe" data-key="types.artifacts.recipe">{{ a.recipe }}</code>
                 </div>
               </td>
+              <td :data-l="cols.rank"><div data-key="artifacts.first">{{ rank(ty, a.id) }}</div></td>
               <td :data-l="cols.description">
                 <div data-key="types.artifacts.description">
                   <BoardDescription v-if="a.description" :text="a.description" :limit="90" />
