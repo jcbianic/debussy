@@ -60,7 +60,7 @@ test("an option is quiet when it is neither the green one nor the first that ask
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
-  type, label: type, form: "file", description: "", count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
+  type, label: type, form: "file", description: "", cite: true, count: ids.length, awaited: false, open: 0, questions: 0, answered: 0,
   versions: ids.length ? [{ n: 1, conform: 0, adjust: 0, proofs: [], decision: null, deposits: ids.map((id) => ({ id, type, label: type, name: "f", at: "", actor: "", actor_name: "", actor_kind: "", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0, proposals: [], steps: [], preamble: "" })), commit: "", commit_at: "" }] : [],
   ...more,
 });
@@ -220,6 +220,15 @@ test("the pieces of a verdict are the types it is taken on, once each, as the bo
 test("cardArtifactPath builds the address under /cards/<n>", () => {
   assert.equal(cardArtifactPath({ id: 3 }, "framing", 2), "/cards/3/artifacts/framing/2");
   assert.equal(cardArtifactPath({ id: 3 }, "la démo", 1), "/cards/3/artifacts/la%20d%C3%A9mo/1");
+});
+
+test("555:C4 the address of a version is the one the domain looks for in a thread to cite it", () => {
+  // `ADDRESS` of core/domain/debussy/card/marks.py is read here, not copied: if either side changes its address, this test falls.
+  const source = readFileSync(new URL("../../../../../domain/debussy/card/marks.py", import.meta.url), "utf8");
+  const pattern = /^ADDRESS = r"(.+)"$/m.exec(source)?.[1];
+  assert.ok(pattern, "marks.py no longer declares ADDRESS");
+  const found = new RegExp(pattern.replace("{card}", "12")).exec(`voir http://h${cardArtifactPath({ id: 12 }, "framing", 2)}?f=41 puis`);
+  assert.deepEqual(found?.slice(1), ["framing", "2"]);
 });
 
 test("cardArtifactCrumbs ends on the card with the tab, so that up keeps ?vue=", () => {

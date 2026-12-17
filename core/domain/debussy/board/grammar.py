@@ -129,6 +129,8 @@ whose grammar is this module's:
                                         # one per card type, and not the plan, the review nor the contract
     handoff = true                      # optional (default: false), and only with form = "file", "link" or "captures": this artifact is what the card hands to
                                         # the team that follows it; a plan cites its last version closed by a green decision (card 424); at most one per card type
+    cite = false                        # optional (default: true): the conversation of the card draws an encart under a message that names this artifact (by its
+                                        # id, its label or its address); false when its id or label is a common word (« version »), so that only its address cites it
     skill = "demo"                      # optional: the recipe, the name of the skill (installed on the agent, ADR 0066) that knows how to
                                         # produce and deposit this type; the handler reads it under the artifact in `board show --card-type`
     axes = { device = ["mobile", "desktop"], theme = ["clair", "sombre"] }
@@ -761,6 +763,7 @@ KEYS: dict[
             "findings",
             "walkthrough",
             "handoff",
+            "cite",
         }
     ),
     "types.decisions": frozenset({"id", "label", "on", "options"}),
@@ -1722,6 +1725,9 @@ class _Reader:
             raise self.bad(
                 f"{at}.handoff", "une remise est un fichier, un lien ou des captures : les autres formes ne se citent pas par version"
             )
+        cite = a.get("cite", True)
+        if not isinstance(cite, bool):
+            raise self.bad(f"{at}.cite", "true ou false")
         skill = self.word(a["skill"], f"{at}.skill") if "skill" in a else self.recipes[recipe][1].skill if recipe else ""
         return ArtifactType(
             id,
@@ -1746,6 +1752,7 @@ class _Reader:
             findings=findings,
             walkthrough=walkthrough,
             handoff=handoff,
+            cite=cite,
         )
 
     def server(self, a: dict[str, Any], at: str) -> tuple[tuple[str, ...], str, str, int, str]:

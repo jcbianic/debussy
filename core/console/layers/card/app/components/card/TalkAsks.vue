@@ -3,6 +3,7 @@
 // saw move, `moved`: a message told, a reply written), else its empty state (no handler, or the thread still loading); in both, the questions the handler asked at the end
 // (CardTalkAsk: waiting, or answered and not yet carried by a run: the thread's last run says which) and the field, which answers the ask it targets (`cardTalkTarget`: the last that waits, or the one chosen, none after ✕) or else tells the
 // handler. On a narrow screen a badge « Question en attente ↓ » shows while no ask that waits is on screen and scrolls to the first.
+// The deposits of the card stand in it where the domain placed them (`detail.marks`, `CardTalkMarks`): at its head (`lead`, also first in the empty state), before the answer of the run they were made in (`during`), under the answer (`beneath`).
 // The delegations at work or waiting to be read end the thread, before the asks (`CardDelegationsRegion`, card 453; it reads them itself).
 // A questionnaire ask draws its steps in its bubble; « Autre… » there aims the field at the question (`other`) and the field's send writes that
 // question's draft, nothing leaves. Presenter: it reads nothing but the thread, by the region, and writes nothing; the page holds the drafts and the acts (`tell`, `reply`, `answer`).
@@ -86,10 +87,14 @@ const scrollToFirst = () => root.value?.querySelector("[data-ask][data-state=pen
       <template #empty="{ reading }">
         <BaseEmpty v-if="reading">{{ t("card.talk.reading") }}</BaseEmpty>
         <BaseEmpty v-else>{{ t("card.talk.noHandler") }}</BaseEmpty>
+        <CardTalkMarks :marks="cardMarksAt(detail.marks, 'lead')" :card="detail.card" />
         <div v-if="asks.length" class="card-talk-asks__tail">
           <CardTalkAsk v-for="a in asksAfter(null)" :key="a.id" v-bind="bubble(a)" @update:drafts="(d) => keep(a.id, d)" @update:contexts="(c) => (contexts = c)" @pick="pick" @send="send" @other="aim" />
         </div>
       </template>
+      <template #lead><CardTalkMarks :marks="cardMarksAt(detail.marks, 'lead')" :card="detail.card" /></template>
+      <template #during="{ run }"><CardTalkMarks :marks="cardMarksAt(detail.marks, 'during', run)" :card="detail.card" /></template>
+      <template #beneath="p"><CardTalkMarks :marks="'message' in p ? cardMarksAt(detail.marks, 'message', p.run, Number(p.message)) : cardMarksAt(detail.marks, 'reply', p.run)" :card="detail.card" /></template>
       <template #tail="{ last }">
         <CardDelegationsRegion :card="String(detail.card.id)" />
         <div v-if="asksAfter(last).length" class="card-talk-asks__tail">

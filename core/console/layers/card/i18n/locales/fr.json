@@ -405,6 +405,17 @@
       "total": "totale",
       "absent": "absente"
     },
+    "marks": {
+      "cited": "cité",
+      "deposited": "a déposé",
+      "version": "v{n}",
+      "first": "première version",
+      "replaces": "remplace v{n}",
+      "replaced": "remplacée par v{n}",
+      "absent": "pas encore de dépôt",
+      "missing": "version introuvable",
+      "pruned": "élagué"
+    },
     "asks": {
       "label": "Ce qui attend une réponse",
       "waits": "Attend ta réponse · depuis {time}",

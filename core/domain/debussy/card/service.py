@@ -113,6 +113,7 @@ from debussy.card import contract as ct
 from debussy.card import delegations as dg
 from debussy.card import journal as j
 from debussy.card import lines as ln
+from debussy.card import marks as mk
 from debussy.card import measure as ms
 from debussy.card import model as d
 from debussy.card import reading as rd
@@ -141,6 +142,7 @@ from debussy.card.views import (
     ArmableIssues,
     ArmablePull,
     ArmablePulls,
+    ArtifactGroup,
     Ask,
     Born,
     Branch,
@@ -1715,6 +1717,7 @@ class Cards:
         measure = j.card_measure(last, cycles.cards.targets if cycles else None) if last else None
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         groups = j.groups(journal, held, w, names, awaited, working)
+        thread, said = self._thread(handler, groups)  # the handler's runs, read from the ledger with the card's lock released
         return CardDetail(
             follows=follows,
             followed_by=followed_by,
@@ -1765,7 +1768,26 @@ class Cards:
             seen=max((e.id for e in journal if e.id is not None), default=0),
             gate=j.gate(journal),
             walked=j.walked(journal),
+            marks=mk.marks(groups, thread, now, c.id, said),
         )
+
+    def _thread(
+        self, handler: SessionView | None, groups: builtins.list[ArtifactGroup]
+    ) -> tuple[builtins.list[rel.Run], builtins.list[mk.Bubble]]:
+        """The runs of the card's handler, oldest first, and what its thread says (the messages its runs read, and their replies):
+        `marks` places the deposits among the runs and finds the citations in the bubbles. Nothing without a handler, and nothing read
+        while the card declares no type (no mark to make: the page of a card with no artifact pays nothing for them)."""
+        if handler is None or not any(g.types for g in groups):
+            return [], []
+        try:
+            read = self._sessions.get(handler.id)
+        except DomainError:  # a session gone since the handler was read: the marks stand at the head of the thread, the page still reads
+            return [], []
+        runs = [rel.Run(r.id, handler.id, r.n, r.status, r.started_at, r.ended_at) for r in read.runs]
+        number = {r.id: r.n for r in read.runs}
+        bubbles = [mk.Bubble(number[m.run], m.id, m.at, m.text) for m in read.messages if m.id and m.run in number]
+        bubbles += [mk.Bubble(r.n, 0, r.ended_at or "", r.result) for r in read.runs if r.result]
+        return runs, bubbles
 
     def _split_members(self, c: CardEntry) -> tuple[CardEntry, builtins.list[CardEntry]] | None:
         """The split `c` belongs to, as its parent card or as a sub-card (ADR 0069): the parent card and her sub-cards not archived, in

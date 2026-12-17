@@ -5,18 +5,18 @@ import type { CardAwaited, CardChange, CardDetail, CardDiffSource, CardGroup, Ca
 const deposit = (id: number, type: string, name: string, more = {}) => ({ id, type, label: type, name, at: `2026-11-0${id < 10 ? 8 : 9}T10:00:00Z`, actor: "id-1", actor_name: "card-1", actor_kind: "session", questions: [], url: "", plan: false, key: "", config: "", side: "", ref: "", description: "", expect: "", commit: "", commit_at: "", path: "", comments: [], nodes: [], tally: {}, pruned: false, recipe: "", recipe_label: "", job: 0, proposals: [], steps: [], preamble: "", ...more });
 
 export const FRAMING: CardShelf = {
-  type: "framing", label: "Le cadrage", form: "file", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
+  type: "framing", label: "Le cadrage", form: "file", description: "", cite: true, count: 2, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [
     { n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(3, "framing", "cadrage.md")], decision: { id: 4, decision: "framing", option: "revise", text: "Verdict de cadrage : Réviser", green: false, note: "Garde le tri actuel.", at: "", actor: "director", actor_name: "director" } },
     { n: 2, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(5, "framing", "cadrage.md")], decision: { id: 6, decision: "framing", option: "go", text: "Verdict de cadrage : Go", green: true, note: "", at: "", actor: "director", actor_name: "director" } },
   ],
 };
 export const DEMO: CardShelf = {
-  type: "demo", label: "La démo", form: "file", description: "", count: 2, awaited: true, open: 0, questions: 0, answered: 0,
+  type: "demo", label: "La démo", form: "file", description: "", cite: true, count: 2, awaited: true, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(8, "demo", "avant.png"), deposit(9, "demo", "apres.png")], decision: null }],
 };
 export const QUESTIONS: CardShelf = {
-  type: "questions", label: "Questions", form: "questionnaire", description: "", count: 1, awaited: false, open: 1, questions: 2, answered: 1,
+  type: "questions", label: "Questions", form: "questionnaire", description: "", cite: true, count: 1, awaited: false, open: 1, questions: 2, answered: 1,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(12, "questions", "questions.toml", { questions: [
     { id: "mobile", text: "Garder la colonne ?", context: "Elle prend 30 %.", recommend: "keep", why: "Elle sert à trier.",
       options: [{ id: "keep", label: "La garder" }, { id: "drop", label: "La retirer" }], after: null, asked: true,
@@ -56,12 +56,12 @@ export const BRANCHING_DONE: CardShelf = {
 };
 /** An artifact of the form `server`: one version, deposited at a commit (no file, no address). */
 export const SERVER: CardShelf = {
-  type: "app", label: "L'application", form: "server", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0,
+  type: "app", label: "L'application", form: "server", description: "", cite: true, count: 1, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "abc1234", commit_at: "", decision: null, deposits: [deposit(20, "app", "L'application", { commit: "abc1234", path: "/panier" })] }],
 };
 export const PR_URL = "https://github.com/acme/produit/pull/12";
 export const PR: CardShelf = {
-  type: "pr", label: "La PR", form: "link", description: "", count: 2, awaited: false, open: 0, questions: 0, answered: 0,
+  type: "pr", label: "La PR", form: "link", description: "", cite: true, count: 2, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [
     { n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(14, "pr", "Le tableau", { url: PR_URL })], decision: null },
     { n: 2, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", deposits: [deposit(15, "pr", "Le tableau, corrigé", { url: `${PR_URL}0` })], decision: null },
@@ -89,7 +89,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
   board_name: "Self",
   board_icon: "rocket",
   activity: { word: "awaits", since: "2026-11-09T09:05:00Z", late: false, stalled: false, handler: "id-1", handler_name: "card-42", handler_agent: "", active: 0, at_work: [], participants: [], cost_usd: 0, deposited: [], progress: "", progress_at: "", turn: 0, paused: false, paused_since: "", paused_reason: "", waits_for: "", waits_on: "", waits_at: "", kept_by: "", failure: "", quota_cut_at: "", missed: [], jobs: [] },
-  title_provisional: false, tuned: null, seen: 0, gate: 0, walked: [], journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], held: [], waiting: [],
+  title_provisional: false, tuned: null, seen: 0, gate: 0, walked: [], marks: [], journal: [], sessions: [], moves: [], gates: [], handler: null, type: null, outcome: "", stray: false, retypes: [], writable: [], artifacts: [], decisions: [], awaited: [AWAITED], held: [], waiting: [],
   course: [
     { stage: "framing", label: "Cadrage", status: "visited", seconds: 60, result: false, decisions: [], pieces: [], steps: [{ state: "framing", label: "Cadrage", status: "visited", visits: [{ entered: "a", left: "b" }], seconds: 60 }] },
     { stage: "validation", label: "À valider", status: "current", seconds: 60, result: true, decisions: [{ decision: "validation", label: "Validation", status: "awaited", option: "", option_label: "", green: false, before: "delivered", opens: "validation", pieces: [{ type: "demo", role: "judged" }] }], pieces: [], steps: [{ state: "validation", label: "À valider", status: "current", visits: [{ entered: "b", left: null }], seconds: 60 }] },
@@ -100,7 +100,7 @@ export const detail = (more: Partial<CardDetail> = {}): CardDetail => ({
 
 const shot = (id: number, side: string, ref: string, more = {}) => deposit(id, "screens", `${side}.png`, { key: "board", config: "device=mobile,theme=dark", side, ref, ...more });
 export const CAPTURES: CardShelf = {
-  type: "screens", label: "Les écrans", form: "captures", description: "", count: 3, awaited: false, open: 0, questions: 0, answered: 0,
+  type: "screens", label: "Les écrans", form: "captures", description: "", cite: true, count: 3, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{
     n: 1, decision: null, commit: "", commit_at: "", conform: 0, adjust: 0, deposits: [deposit(20, "screens", "plan.toml", { plan: true })],
     proofs: [
@@ -168,7 +168,7 @@ export const DAG_NODES = [
 ];
 export const DAG_TALLY = { done: 1, ready: 2, blocked: 1, dashed: 1 };
 export const DAG: CardShelf = {
-  type: "plan", label: "Le DAG", form: "dag", description: "", count: 1, awaited: false, open: 5, questions: 9, answered: 2,
+  type: "plan", label: "Le DAG", form: "dag", description: "", cite: true, count: 1, awaited: false, open: 5, questions: 9, answered: 2,
   versions: [{ n: 3, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(40, "plan", "plan.toml", { nodes: DAG_NODES, tally: DAG_TALLY })] }],
 };
 
@@ -187,7 +187,7 @@ export const SHELVES = [FRAMING, QUESTIONS, DEMO, PR];
 
 /** A walkthrough of two steps (deposit 21, version 1), anchored on `CHANGES`: the first on `core/tri.py` (its point of attention, one context), the second on `notes.md` and on `core/tri.py` again. */
 export const WALKTHROUGH: CardShelf = {
-  type: "walkthrough", label: "La visite", form: "file", description: "", count: 1, awaited: false, open: 0, questions: 0, answered: 0,
+  type: "walkthrough", label: "La visite", form: "file", description: "", cite: true, count: 1, awaited: false, open: 0, questions: 0, answered: 0,
   versions: [{ n: 1, conform: 0, adjust: 0, proofs: [], commit: "", commit_at: "", decision: null, deposits: [deposit(21, "walkthrough", "visite.md", { preamble: "Le **tri** devient stable, et les notes le disent.", commit: "abc1234def", steps: [
     { title: "Le tri devient stable", print: "p1", line: 3, why: "Le tri **garde** l'ordre.", attention: "Un `sorted` copie la liste.", anchors: [{ path: "core/tri.py", side: "new", line: 4, end: 5, legend: "" }], contexts: [{ lang: "python", path: "core/tri.py", line: 1, end: 2, body: "def f():\n    pass" }] },
     { title: "Les notes", print: "p2", line: 12, why: "On le dit.", attention: "", anchors: [{ path: "notes.md", side: "new", line: 1, end: 2, legend: "" }, { path: "core/tri.py", side: "new", line: 4, end: 5, legend: "" }], contexts: [] },

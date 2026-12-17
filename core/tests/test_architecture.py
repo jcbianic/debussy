@@ -1158,6 +1158,7 @@ REACHED_BY_TESTS: dict[str, set[str]] = {
     "board": {"definition", "grammar", "model", "notices", "poste", "prompts", "reliefs", "store"},
     "card": {
         "journal",
+        "marks",
         "measure",
         "model",
         "prune",
