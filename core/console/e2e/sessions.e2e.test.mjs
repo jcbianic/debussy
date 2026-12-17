@@ -7676,7 +7676,7 @@ test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers anot
   const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const state = () => page.evaluate(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].map((e) => {
     const r = e.getBoundingClientRect();
-    return { rank: Number(e.dataset.rank), dock: e.dataset.docked ?? null, hidden: e.hasAttribute("data-hidden"), top: r.top, bottom: r.bottom, vh: __scroll.band().bottom };
+    return { rank: Number(e.dataset.rank), dock: e.dataset.docked ?? null, hidden: e.hasAttribute("data-hidden"), top: r.top, bottom: r.bottom, vh: window.__scroll.band().bottom };
   }));
   // C3: a passage of four blocks, on the screen: its thread is level with the top of its first block (±2px) when nothing pushes it
   const fourth = at(3);
@@ -7690,7 +7690,7 @@ test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers anot
   assert.ok(Math.abs(level.thread - level.block) <= 2, `level with its first block: ${JSON.stringify(level)}`);
   // C2: at 0, 25, 50, 75 and 100 % of the scroll, no thread shown covers another, and what is hidden is what the four nearest of an edge leave
   for (const part of [0, 0.25, 0.5, 0.75, 1]) {
-    await page.evaluate((p) => __scroll.fraction(p), part);
+    await page.evaluate((p) => window.__scroll.fraction(p), part);
     await settle();
     const all = await state();
     const shown = all.filter((x) => !x.hidden);
@@ -7702,7 +7702,7 @@ test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers anot
     }
   }
   // C5: a click on a docked line ↓ leads to its passage: it arrives in the first third of the screen and rings
-  await page.evaluate(() => __scroll.fraction(0));
+  await page.evaluate(() => window.__scroll.fraction(0));
   await settle();
   const down = (await state()).find((x) => x.dock === "down" && !x.hidden);
   assert.ok(down, "a docked line ↓ is shown at the top of the text");
@@ -7710,7 +7710,7 @@ test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers anot
   await page.waitForFunction((rank) => document.querySelector(`[data-view=formatted] [data-test=source-row][data-pulse]`) && !document.querySelector(`.source__inset[data-rank="${rank}"]`).hasAttribute("data-docked"), down.rank);
   const arrived = await page.evaluate(() => {
     const row = document.querySelector("[data-view=formatted] [data-test=source-row][data-pulse]");
-    return { top: row.getBoundingClientRect().top, vh: __scroll.band().bottom };
+    return { top: row.getBoundingClientRect().top, vh: window.__scroll.band().bottom };
   });
   assert.ok(arrived.top > 0 && arrived.top < arrived.vh * 0.5, `the passage is in the upper part of the screen: ${JSON.stringify(arrived)}`);
 });
@@ -7747,13 +7747,13 @@ test("543:C2 the bar « Fil k sur N » heads the visible part of the margin at a
     await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
     assert.match(await said(), /^(10 fils · › pour le premier|Fil \d+ sur 10)$/);
     for (const part of [0, 0.25, 0.5, 0.75, 1]) {
-      await page.evaluate((p) => __scroll.fraction(p), part);
+      await page.evaluate((p) => window.__scroll.fraction(p), part);
       await settle();
       const m = await page.evaluate(() => {
         const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
         const bar = document.querySelector("[data-test=margin-bar]");
-        const vt = __scroll.band().top;
-        return { bar: box(bar), position: getComputedStyle(bar).position, vt, vh: __scroll.band().bottom, column: box(document.querySelector("[data-view=formatted] p")), insets: [...document.querySelectorAll("[data-view=formatted] .source__inset:not([data-hidden])")].map(box) };
+        const vt = window.__scroll.band().top;
+        return { bar: box(bar), position: getComputedStyle(bar).position, vt, vh: window.__scroll.band().bottom, column: box(document.querySelector("[data-view=formatted] p")), insets: [...document.querySelectorAll("[data-view=formatted] .source__inset:not([data-hidden])")].map(box) };
       });
       assert.equal(m.position, "absolute", `${width}: ${part}: on a wide sheet`);
       assert.ok(m.bar.top >= m.vt - 1 && m.bar.bottom <= m.vh, `${width}: ${part}: the bar is in the visible part: ${JSON.stringify(m)}`);
@@ -7766,13 +7766,12 @@ test("543:C2 the bar « Fil k sur N » heads the visible part of the margin at a
 test("543:C4 ‹ and › lead from thread to thread: the passage at the first third and ringing, the thread whole and current, the bar saying « Fil k sur 10 », the buttons off at the ends", EACH, async () => {
   const { settle, said } = await threadsCard("Fil à fil, aux boutons", 1440);
   await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
-  await page.evaluate(() => __scroll.fraction(0));
+  await page.evaluate(() => window.__scroll.fraction(0));
   await settle();
   const state = () => page.evaluate(() => {
-    const vt = __scroll.band().top;
     const pulsed = document.querySelector("[data-view=formatted] [data-pulse]");
     const current = document.querySelector("[data-view=formatted] .source__inset[data-current]");
-    return { trait: __scroll.trait(), pulse: pulsed?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null, atEnd: __scroll.atEnd(), prev: document.querySelector("[data-test=margin-bar-prev]").disabled, next: document.querySelector("[data-test=margin-bar-next]").disabled };
+    return { trait: window.__scroll.trait(), pulse: pulsed?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null, atEnd: window.__scroll.atEnd(), prev: document.querySelector("[data-test=margin-bar-prev]").disabled, next: document.querySelector("[data-test=margin-bar-next]").disabled };
   });
   const started = /Fil (\d+) sur 10/.exec(await said());
   assert.equal((await state()).prev, true, "‹ is off before the first thread");
@@ -7798,7 +7797,7 @@ test("543:C4 ‹ and › lead from thread to thread: the passage at the first th
 test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 → 4 → 3 → 4", EACH, async () => {
   const { settle, said } = await threadsCard("Fil à fil, au clavier", 1440);
   await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
-  await page.evaluate(() => __scroll.fraction(0));
+  await page.evaluate(() => window.__scroll.fraction(0));
   await settle();
   await page.waitForFunction(() => document.querySelector("[data-test=margin-bar-pos]").textContent.includes("Fil 1 sur 10"));   // the first thread is in the first third at the load, as the prototype opens
   const at = async (n, key) => {
@@ -7807,7 +7806,7 @@ test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 �
     await settle();
     const s = await page.evaluate(() => {
       const current = document.querySelector("[data-view=formatted] .source__inset[data-current]");
-      return { trait: __scroll.trait(), pulse: document.querySelector("[data-view=formatted] [data-pulse]")?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null };
+      return { trait: window.__scroll.trait(), pulse: document.querySelector("[data-view=formatted] [data-pulse]")?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null };
     });
     assert.equal(s.rank, n, `the thread ${n} is current: ${JSON.stringify(s)}`);
     assert.equal(s.docked, null, `the thread ${n} is whole`);
@@ -7836,7 +7835,7 @@ test("543:C6 with the conversations' panel closed, the palette lists « Fil suiv
 
 test("543:C9 on a narrow sheet (900px) the bar is stuck at the top right of the sheet, the threads sit under their passage, and › leads to the next thread", EACH, async () => {
   const { settle, said } = await threadsCard("Fil à fil, étroit", 900);
-  await page.evaluate(() => __scroll.fraction(0));
+  await page.evaluate(() => window.__scroll.fraction(0));
   await settle();
   const start = await said();
   const next = /Fil (\d+) sur 10/.exec(start) ? Number(/Fil (\d+)/.exec(start)[1]) + 1 : 1;
@@ -7846,7 +7845,7 @@ test("543:C9 on a narrow sheet (900px) the bar is stuck at the top right of the 
   const m = await page.evaluate(() => {
     const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
     const bar = document.querySelector("[data-test=margin-bar]");
-    return { bar: box(bar), position: getComputedStyle(bar).position, sheet: box(document.querySelector("[data-view=formatted]")), insets: [...document.querySelectorAll("[data-view=formatted] .source__inset")].map((e) => getComputedStyle(e).position), vt: __scroll.band().top };
+    return { bar: box(bar), position: getComputedStyle(bar).position, sheet: box(document.querySelector("[data-view=formatted]")), insets: [...document.querySelectorAll("[data-view=formatted] .source__inset")].map((e) => getComputedStyle(e).position), vt: window.__scroll.band().top };
   });
   const before = await said();
   await page.keyboard.press("j");   // 543:C9, j works at 900px too
