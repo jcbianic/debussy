@@ -250,6 +250,7 @@ class Boards:
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
         self._groups, self._archive, self._first = groups, archive, first
+        self._seen: tuple[str, ...] | None = None  # the instance's list as `list`, `apply_preset` or `artifacts_first` last read it
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
         self._lock = ledger.lock
@@ -1265,7 +1266,7 @@ class Boards:
         of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
         the machine's: the file is not rewritten. Returns the board."""
         del caller  # a setting of this machine, not of the instance's history
-        first = self._first()  # a file: read with the ledger's lock released
+        first = self._read_first()  # a file: read with the ledger's lock released
         with self._lock, self._store.transaction():
             b = self._need(key)
             known = () if _problem(b.definition) else _parsed(b.definition).presets
@@ -1437,7 +1438,7 @@ class Boards:
         owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._first()),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first()),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
@@ -1506,7 +1507,7 @@ class Boards:
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
         names = self._names(*found)
         places = self._places()
-        first = self._first()
+        first = self._read_first()
         return BoardListing(
             boards=[
                 ListedBoard(
@@ -1585,9 +1586,25 @@ class Boards:
         """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
         the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list from its file
         as at each ask; empty when neither says one. A reading order only: no gate reads it."""
+        return self._ranked(board, self._read_first())
+
+    def artifacts_seen(self, board: str) -> builtins.list[str]:
+        """`artifacts_first` with the instance's list as `list`, `apply_preset` or `artifacts_first` last read it: no file read, what the
+        console polls (the page of a card) asks. The list moves on the next of those reads, which the console makes at each poll of the boards."""
+        return self._ranked(board, self._seen_first())
+
+    def _ranked(self, board: str, first: Sequence[str]) -> builtins.list[str]:
         x = _read(self._need_read(board))  # one read of the board's row: the page of a card counts its queries
         declared = {a.id for t in x.cards.types for a in t.artifacts}
-        return [t for t, _ in ranked(x.artifacts_first, self._first(), declared)]
+        return [t for t, _ in ranked(x.artifacts_first, first, declared)]
+
+    def _read_first(self) -> tuple[str, ...]:
+        """The instance's list read from its file now, and kept for the polled reads."""
+        self._seen = tuple(self._first())
+        return self._seen
+
+    def _seen_first(self) -> tuple[str, ...]:
+        return self._seen if self._seen is not None else self._read_first()
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger

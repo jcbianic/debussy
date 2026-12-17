@@ -171,3 +171,19 @@ def test_556_C6_the_board_view_says_each_rank_and_its_origin(world):
 def test_556_C6_the_board_view_ranks_nothing_without_a_list(world):
     world.define("a", board())
     assert world.boards.get("a").board.artifacts_first == []
+
+
+def test_a_polled_read_takes_the_list_the_last_read_saw_and_reads_no_file(world):
+    """What the console polls touches no file (AGENTS.md): the board's page and a card's detail are given the list `list` (or the verb
+    `artifacts_first`) last read, and the file is read again by those, never by the polling."""
+    world.define("a", board())
+    world.first = ["framing"]
+    world.boards.list()  # reads the file
+    world.first = ["review"]  # the file changes
+    asked = []
+    world.boards._first = lambda: asked.append(1) or world.first
+    assert [r.type for r in world.boards.get("a").board.artifacts_first] == ["framing"]
+    assert world.boards.artifacts_seen("a") == ["framing"]
+    assert asked == []  # neither read the file
+    assert world.boards.artifacts_first("a") == ["review"]  # the verb does
+    assert world.boards.artifacts_seen("a") == ["review"]
