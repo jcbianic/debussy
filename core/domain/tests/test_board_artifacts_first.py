@@ -3,9 +3,13 @@ type of the board declares; `Cards.get` carries it as `CardDetail.artifacts_firs
 
 import pytest
 
-from debussy.board import grammar
+from debussy import ids
+from debussy.board import grammar, wire
 from debussy.card import NewCard
 from debussy.kernel.errors import DomainError
+from debussy.kernel.instance import Instance
+from debussy.kernel.settings import Settings
+from debussy.schema import open_ledger
 
 BOARD = """
 [board]
@@ -84,3 +88,72 @@ def test_556_C5_the_list_opens_no_gate(world):
     without = card_on(world, "none", board())
     with_list = card_on(world, "first", board('[artifacts]\nfirst = ["review"]'), "2")
     assert (with_list.gates, with_list.held, with_list.awaited) == (without.gates, without.held, without.awaited)
+
+
+# T2: the instance's list, combined with the board's.
+TWO = board('[artifacts]\nfirst = ["review"]')
+
+
+@pytest.mark.proves("556:C7")
+def test_556_C7_no_list_at_all_puts_nothing_first(world):
+    world.define("a", board())
+    assert world.boards.artifacts_first("a") == []
+
+
+@pytest.mark.proves("556:C7")
+def test_556_C7_the_instance_alone_puts_its_list_first(world):
+    world.first = ["review", "framing"]
+    world.define("a", board())
+    assert world.boards.artifacts_first("a") == ["review", "framing"]
+
+
+@pytest.mark.proves("556:C7")
+def test_556_C7_the_board_alone_keeps_its_list(world):
+    world.define("a", TWO)
+    assert world.boards.artifacts_first("a") == ["review"]
+
+
+@pytest.mark.proves("556:C7")
+@pytest.mark.proves("556:C3")
+def test_556_C7_the_board_comes_first_then_the_instance_for_what_it_names_not(world):
+    world.first = ["framing", "review"]
+    world.define("a", TWO)
+    assert world.boards.artifacts_first("a") == ["review", "framing"]
+
+
+@pytest.mark.proves("556:C7")
+def test_556_C7_an_id_of_the_instance_the_board_does_not_declare_is_ignored(world):
+    world.first = ["walkthrough", "framing"]
+    world.define("a", board())
+    assert world.boards.artifacts_first("a") == ["framing"]
+
+
+def test_the_combined_list_reaches_the_card(world):
+    world.first = ["framing"]
+    assert card_on(world, "a", TWO).artifacts_first == ["review", "framing"]
+
+
+@pytest.mark.proves("556:C5")
+def test_556_C5_the_two_lists_open_no_gate(world):
+    without = card_on(world, "none", board())
+    world.first = ["framing"]
+    both = card_on(world, "a", TWO, "2")
+    assert (both.gates, both.held, both.awaited) == (without.gates, without.held, without.awaited)
+
+
+@pytest.mark.proves("556:C4")
+def test_wire_reads_the_instances_list_at_each_ask_and_none_while_it_does_not_read(world, tmp_path):
+    ledger = open_ledger(":memory:")
+    ids.Ids(ledger).adopt(["a"], "board")
+    inst = Instance(folder=tmp_path, id="i", name="Inst", version="0.1.0")
+    boards = wire(ledger, Settings(home=None, runtime=tmp_path / "r", instance=inst), world.assignments)
+    (tmp_path / "boards").mkdir()
+    (tmp_path / "boards" / "a.toml").write_text(board())
+    boards.sync()
+    head = '[instance]\nid = "i"\nname = "Inst"\nversion = "0.1.0"\n'
+    (tmp_path / "debussy.toml").write_text(head + '[artifacts]\nfirst = ["review"]\n')
+    assert boards.artifacts_first("a") == ["review"]  # no restart
+    (tmp_path / "debussy.toml").write_text(head + '[artifacts]\nfirst = ["framing"]\n')
+    assert boards.artifacts_first("a") == ["framing"]
+    (tmp_path / "debussy.toml").write_text(head + "[artifacts]\nfirst = 3\n")
+    assert boards.artifacts_first("a") == []  # 556:C4: an unreadable list leaves the board its own

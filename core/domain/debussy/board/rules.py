@@ -6,8 +6,9 @@ outside the pure rules' import contract."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
+from typing import Literal
 
 from debussy.board import definition, prompts
 from debussy.board.model import STAGE_STEWARD
@@ -19,6 +20,13 @@ from debussy.kernel.instance import Archive
 def _told(post: Post, data: str) -> str:
     """What an assignment of `post` is told first: the post's brief (the work to do there, ADR 0067), then the data of its birth."""
     return "\n\n".join(x for x in (post.brief, data) if x)
+
+
+def ranked(board: Iterable[str], instance: Iterable[str], declared: Collection[str]) -> list[tuple[str, Literal["board", "instance"]]]:
+    """The artifact types read first on a board, each with where its place comes from (card 556): the board's own list, then the instance's
+    for the types the board declares and has not named. The one rule: what the instance names and the board does not declare is ignored."""
+    own = list(board)
+    return [(t, "board") for t in own] + [(t, "instance") for t in dict.fromkeys(instance) if t in declared and t not in own]
 
 
 @dataclass(frozen=True)

@@ -99,7 +99,7 @@ from debussy.board.model import post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
-from debussy.board.rules import Rules, cycles
+from debussy.board.rules import Rules, cycles, ranked
 from debussy.board.stewards import StagePass, StewardsRead, TaskPass
 from debussy.board.store import BoardStore
 from debussy.board.views import (
@@ -220,6 +220,7 @@ class Boards:
         folders_at: Path | None = None,
         groups: Callable[[], Sequence[Group]] = lambda: (),
         archive: Callable[[], Archive | None] = lambda: None,
+        first: Callable[[], Sequence[str]] = lambda: (),
         cards: Callable[[], Cards] | None = None,
         paused: Callable[[], bool] = lambda: False,
         quota: Callable[[str], bool] = lambda worst: True,
@@ -232,7 +233,7 @@ class Boards:
         the pass reads and the Director's editor shows another thing, see `_drafted`. `files`: the instance's folder of boards (None: Debussy runs for no instance); `cwd`: the instance's repository, where its
         sessions work; `instance`: its name; `product`: its Product (owner/name), a board's repository by default; `folders_at`: where a board with no clone has the folder of its conversations (`<id>` in it; ADR 0121); `clones_at`: where
         a board's clone is when no path is designated (`<runtime>/clones`), made there by whoever works on its cards; `groups`: the instance's `[[groups]]`,
-        read at each ask so that a change applies at once (default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
+        read at each ask so that a change applies at once (default: none); `first`: the instance's `[artifacts] first`, read at each ask the same way (card 556; default: none); `archive`: the instance's `[archive]` (ADR 0055), whose archivist
         holds the stage steward's post at the final states (default: none); `cards`: the Card brick, below
         (ADR 0065, D1), asked when a routine is read or opens its card, handed late by the composition root, which wires Card after
         Board; `paused`: whether Debussy is paused (what a routine waits for); `quota`: whether the account's quota is at worst the
@@ -247,7 +248,7 @@ class Boards:
         self._folders = (
             folders_at  # where a board with no clone keeps its conversations' folder, `<id>` in it (ADR 0121; None: the instance's)
         )
-        self._groups, self._archive = groups, archive
+        self._groups, self._archive, self._first = groups, archive, first
         self._lib: Declared | None = declared(upstream) if upstream is not None else None
         self._upstream = upstream  # the fonds: the avatars a board pulled brings (`upstream.avatars`)
         self._lock = ledger.lock
@@ -1576,11 +1577,12 @@ class Boards:
         return cycles(self._active(board)[1])
 
     def artifacts_first(self, board: str) -> builtins.list[str]:
-        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556), its active definition read from the
-        ledger alone; empty when it declares none. A reading order only: no gate reads it."""
-        return builtins.list(
-            _read(self._need_read(board)).artifacts_first
-        )  # one read of the board's row: the page of a card counts its queries
+        """The artifact types the board's cards read first in each step (`[artifacts] first`, card 556): its own list, then the instance's for
+        the types it declares and has not named (`ranked`). Its active definition read from the ledger alone, the instance's list from its file
+        as at each ask; empty when neither says one. A reading order only: no gate reads it."""
+        x = _read(self._need_read(board))  # one read of the board's row: the page of a card counts its queries
+        declared = {a.id for t in x.cards.types for a in t.artifacts}
+        return [t for t, _ in ranked(x.artifacts_first, self._first(), declared)]
 
     def test_steps(self, board: str) -> builtins.list[TestStepView]:
         """The steps `debussy test` runs for the board's cards, in order (ADR 0052): its active definition's `[[test]]`, read from the ledger
