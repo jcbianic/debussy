@@ -68,6 +68,14 @@ d'agent. Tout passe par le module Git ; les deux gardes de D5 tiennent sans exce
 qui écrivent n'ont qu'un appelant, le module de l'instance (`test_debussy_writes_git_in_the_instance_repository_alone`). Le commit
 demandé à l'Instance Steward (carte 193) part avec T4.*
 
+*Amendement du 2026-12-17 (carte 554) : une quatrième exception, le retrait des worktrees des cartes livrées. Depuis la vue Clone, le
+Directeur retire en un geste les worktrees de son clone dont la carte est livrée, propres, sans opération en cours ni session vivante.
+Aucun agent n'est là pour le faire. Debussy relit chaque worktree juste avant, le retire sans forcer (`git worktree remove`, jamais
+`--force` : git garde le dernier mot et refuse un fichier modifié ou non suivi, un verrou, l'arbre principal), et ne touche ni à une branche
+ni à un commit. Un seul verbe du module Git écrit dans le Product, `retire`, et il n'a qu'un appelant, `Worksites` : la garde des écritures
+l'admet nommément (`RETIRERS`, `test_debussy_writes_git_in_the_instance_repository_alone`) et ne l'admet pour aucun autre verbe ni aucun autre
+fichier. Les fichiers ignorés du worktree (dépendances, caches) partent avec le dossier : c'est la sémantique de git, et la confirmation le dit.*
+
 **D4. Un module, pas une extension, pour l'instant.** Une extension demanderait des prises que le core n'a pas (un panneau dans la page
 d'une carte, une remarque à adresse opaque). Le module rassemble ce qui reste ; s'il devait sortir du core, ce serait d'un bloc.
 
