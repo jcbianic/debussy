@@ -206,7 +206,7 @@ from debussy.cycle import (
     Gap,
     GateView,
 )
-from debussy.git import FilePatch, Issue, Pull, Ref, is_pull, pulled
+from debussy.git import FilePatch, Issue, Pull, Ref, WorktreeState, is_pull, pulled
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Wait
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director, shown
 from debussy.kernel.clock import instant, now
@@ -1933,9 +1933,11 @@ class Cards:
                 left += 1
                 continue
             c = owner[name]
-            why, said = self._worksite.retire(
-                root, Path(b.worktree), lambda s, c=c: cl.stays(c, replace(s, path=str(Path(s.path).resolve())), cwds)
-            )
+
+            def keep(s: WorktreeState, c: cl.Tied = c) -> str:
+                return cl.stays(c, replace(s, path=str(Path(s.path).resolve())), cwds)
+
+            why, said = self._worksite.retire(root, Path(b.worktree), keep)
             if not why:
                 removed.append(name)
             else:

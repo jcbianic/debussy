@@ -128,7 +128,9 @@ def _seen(b: Branched, current: str, c: Tied | None, head: bool) -> CloneBranch:
     card = {"card": c.card, "card_title": c.title} if c else {}
     if c and head:
         card |= {"pull_url": c.pull_url, "sessions": list(c.sessions)}
-    kept = stays(c) if c and side(b, c, b.name == current) == "spent" else ""
+    kept: Literal["", "undelivered"] = (
+        "undelivered" if c and side(b, c, b.name == current) == "spent" and stays(c) else ""
+    )  # read: the card alone speaks
     return CloneBranch(
         side=side(b, c, b.name == current), current=b.name == current, stays=kept, **{**vars(b), "state": _worktree(b.state), **card}
     )

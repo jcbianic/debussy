@@ -273,7 +273,12 @@ def listed(root):
 def test_retire_removes_a_clean_worktree_and_keeps_its_branch(clone, tmp_path):
     wt = tmp_path / "wt-a"
     seen = []
-    assert retire(clone, wt, lambda s: seen.append(s) or "") == ("", "")
+
+    def keep(s):
+        seen.append(s)
+        return ""
+
+    assert retire(clone, wt, keep) == ("", "")
     assert str(wt.resolve()) not in [str(Path(p).resolve()) for p in listed(clone)] and not wt.exists()
     assert run(clone, "branch", "--list", "a") != ""  # the branch and its commits stay
     assert seen and seen[0].modified == 0
@@ -309,7 +314,12 @@ def test_retire_tells_keep_a_folder_that_is_gone_is_missing(clone, tmp_path):
     wt = tmp_path / "wt-a"
     shutil.rmtree(wt)
     seen = []
-    assert retire(clone, wt, lambda s: seen.append(s) or "missing") == ("missing", "")
+
+    def keep(s):
+        seen.append(s)
+        return "missing"
+
+    assert retire(clone, wt, keep) == ("missing", "")
     assert seen[0].missing
 
 
@@ -318,5 +328,10 @@ def test_retire_tells_keep_a_rebase_under_way(clone, tmp_path):
     admin = Path(run(wt, "rev-parse", "--absolute-git-dir"))
     (admin / "rebase-merge").mkdir()
     seen = []
-    assert retire(clone, wt, lambda s: seen.append(s) or s.operation) == ("rebase", "")
+
+    def keep(s):
+        seen.append(s)
+        return s.operation
+
+    assert retire(clone, wt, keep) == ("rebase", "")
     assert seen[0].operation == "rebase" and wt.exists()
