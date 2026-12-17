@@ -1901,11 +1901,13 @@ class Cards:
             raise not_found("REPOSITORY", f"board {board} : pas de dépôt {repository!r} ; ses dépôts : {', '.join(ids) or 'aucun'}")
         return ids, chosen
 
-    def tidy(self, board: str, branches: Sequence[str], repository: str = "") -> CloneTidied:
+    def tidy(self, board: str, branches: Sequence[str], repository: str = "", caller: Caller = DIRECTOR) -> CloneTidied:
         """Retire the worktrees of `branches` in the clone of one of the board's repositories (card 554), the names a confirmation showed:
         one at a time, each read again just before, never forced, no branch touched (ADR 0063 D3, amended). A name that is no longer
         *spent* is kept as `changed`; a worktree is kept for its reason (`clone.stays`) or `refused` by git; no removal starts after
-        `clone.TIDY_BUDGET` seconds, the rest is `left`. One tidy at a time in a clone: another is refused (`TIDYING`). The lock released."""
+        `clone.TIDY_BUDGET` seconds, the rest is `left`. One tidy at a time in a clone: another is refused (`TIDYING`). The Director's alone:
+        it writes into his clone (ADR 0063 D3, amended). The lock released."""
+        d.director_only(caller, "nettoyer les worktrees du clone")
         _, chosen = self._chosen(board, repository)
         if chosen is None or not chosen.present:
             raise not_found("CLONE", f"board {board} : pas de clone à nettoyer")

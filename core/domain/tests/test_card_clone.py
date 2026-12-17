@@ -9,7 +9,7 @@ import pytest
 
 from debussy.card import Branch, Change, NewCard, Pulled
 from debussy.git import Pull
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller, director
 from debussy.kernel.errors import DomainError, Kind
 
 ACT = """
@@ -817,3 +817,12 @@ def test_tidy_reads_the_live_sessions_again_before_each_removal(sites, two):
     sites_of(two).retire = meanwhile
     done = two.cards.tidy("act", [a, b])
     assert done.removed == [a] and [(k.branch, k.why) for k in done.kept] == [(b, "occupied")] and wb.exists()
+
+
+def test_tidy_is_the_directors_alone(sites, two):
+    app = Path(two.clone("act").path)
+    _, name, where = spent_worktree(two, sites, app)
+    with pytest.raises(DomainError) as e:
+        two.cards.tidy("act", [name], caller=Caller("session", "card-1"))
+    assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY") and where.exists()
+    assert two.cards.tidy("act", [name], caller=director("alice")).removed == [name]  # a named Director too
