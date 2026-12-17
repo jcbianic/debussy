@@ -7522,10 +7522,12 @@ const READING_DOC = [
   "| Nom | Valeur | " + Array.from({ length: 14 }, (_, i) => `Colonne ${i}`).join(" | ") + " |",
   "|---|---|" + "---|".repeat(14),
   "| un | 1 | " + Array.from({ length: 14 }, (_, i) => `un contenu large ${i}`).join(" | ") + " |", "",
+  "| Qui | Quoi | Pourquoi |", "|---|---|---|",
+  "| " + "une cellule longue qui passe à la ligne ".repeat(4) + " | " + "une autre cellule longue qui passe à la ligne ".repeat(4) + " | " + "et une troisième, tout aussi longue, qui passe à la ligne ".repeat(4) + " |", "",
   "---", "", "Fin.", "",
 ].join("\n");
 
-test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a column of 66 signs, a hierarchy of headings, a table that scrolls, the same on both paths, no review frame, a hover that moves nothing", EACH, async () => {
+test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a column of 72ch, a hierarchy of headings, a table that scrolls, the same on both paths, no review frame, a hover that moves nothing", EACH, async () => {
   writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un document à lire", board: "lecture" }) })).json();
@@ -7562,10 +7564,10 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
     await hydrated();
     await page.locator(".md--page h3").first().waitFor();
     assert.equal(await page.locator(type === "notes" ? ".card-doc--md" : "[data-view=formatted]").count(), 1, `${type}: the path it takes`);
-    // C1: no line of a long paragraph is wider than 75 signs
+    // C1: no line of a long paragraph is wider than 90 signs
     const rows = await lines(".md--page p");
     assert.ok(rows.length >= 3, `${type}: the paragraph runs over several lines`);
-    assert.ok(Math.max(...rows) <= 75, `${type}: a line holds ${Math.max(...rows)} signs`);
+    assert.ok(Math.max(...rows) <= 90, `${type}: a line holds ${Math.max(...rows)} signs`);
     // C3: the headings go down strictly, and the third stays above the body
     const size = (selector) => page.locator(selector).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     const [h3, h4, h5, body] = [await size(".md--page h3"), await size(".md--page h4"), await size(".md--page h5"), await size(".md--page p")];
@@ -7601,6 +7603,289 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   await item.hover();
   await page.waitForFunction((e) => getComputedStyle(e).opacity === "1", await judge.elementHandle());
   assert.deepEqual(await text(), before);
+});
+
+test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells wraps instead of scrolling, at 1440px and at 1920px (the rail a gutter, the sheet 72rem)", EACH, async () => {
+  writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une colonne plus large", board: "lecture" }) })).json();
+  const path = join(tmp, "colonne.md");
+  writeFileSync(path, READING_DOC);
+  const put = debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path);
+  assert.equal(put.status, 0, put.stderr);
+  for (const [width, sheet] of [[1440, 1152], [1920, 1152]]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
+    await hydrated();
+    await page.locator(".md--page h3").first().waitFor();
+    const m = await page.evaluate(() => {
+      const tables = [...document.querySelectorAll(".md__table")];
+      const wrapping = tables.find((t) => t.querySelectorAll("th").length === 3);
+      const wide = tables.find((t) => t.querySelectorAll("th").length > 3);
+      return {
+        p: document.querySelector(".md--page > p").getBoundingClientRect().width,
+        sheet: document.querySelector("[data-view=formatted]").getBoundingClientRect().width,
+        wraps: wrapping.scrollWidth === wrapping.clientWidth,
+        wideScrolls: wide.scrollWidth > wide.clientWidth,
+      };
+    });
+    assert.ok(Math.abs(m.p - 647) <= 2, `${width}: column ${m.p}`);
+    assert.ok(Math.abs(m.sheet - sheet) <= 2, `${width}: sheet ${m.sheet}`);
+    assert.equal(m.wraps, true, `${width}: the table of long cells wraps`);
+    assert.equal(m.wideScrolls, true, `${width}: a wide table still scrolls in its block`);
+  }
+});
+
+// A long text for the margin: 14 passages of 5 paragraphs, each a screen high, so that the document runs over 10 screens.
+/** The page's scroller, as the margin reads it: the artifact page scrolls in its own element on a tall screen and in the window on a short one. Installed before each load. */
+const SCROLLING = () => {
+  const scroller = () => { for (let p = document.querySelector(".source__table")?.parentElement; p && p !== document.documentElement; p = p.parentElement) if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) return p; return null; };
+  const band = () => { const by = scroller(); if (by) { const r = by.getBoundingClientRect(); return { top: r.top + (parseFloat(getComputedStyle(by).scrollPaddingTop) || 0), bottom: r.bottom }; } return { top: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, bottom: innerHeight }; };
+  window.__scroll = {
+    band,
+    trait: () => { const b = band(); return b.top + (b.bottom - b.top) / 3; },
+    fraction: (p) => { const by = scroller(); if (by) by.scrollTo(0, p * (by.scrollHeight - by.clientHeight)); else scrollTo(0, p * (document.documentElement.scrollHeight - innerHeight)); },
+    atEnd: () => { const by = scroller(); return by ? by.scrollTop + by.clientHeight >= by.scrollHeight - 2 : innerHeight + scrollY >= document.documentElement.scrollHeight - 2; },
+  };
+};
+
+const LONG_DOC = Array.from({ length: 14 }, (_, i) => [`## Partie ${i + 1}`, ...Array.from({ length: 5 }, (_, j) => `Paragraphe ${i + 1}.${j + 1} : ${"un texte assez long pour tenir sur plusieurs lignes de la colonne. ".repeat(6)}`)].join("\n\n")).join("\n\n") + "\n";
+
+test("543:C2 543:C3 543:C5 the margin follows the reading: no thread covers another at any scroll, the nearest four of each edge are docked, a passage of four blocks is level with its first one, and a click on a docked line leads to its passage", EACH, async () => {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Un long cadrage annoté", board: "notes" }) })).json();
+  const path = join(tmp, "long.md");
+  writeFileSync(path, LONG_DOC);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const lines = LONG_DOC.split("\n");
+  const lineOf = (needle) => lines.findIndex((l) => l.startsWith(needle)) + 1;
+  const find = (o) => (o && typeof o === "object" ? (Array.isArray(o.comments) && typeof o.id === "number" ? o : Object.values(o).map(find).find(Boolean)) : undefined);
+  const deposit = find(await (await gateway(`/cards/${id}`)).json());
+  assert.ok(deposit, "the deposit is found on the card");
+  // ten threads, one every ~1.4 parts; the fourth covers four blocks (a heading and three paragraphs)
+  const at = (k) => lineOf(`Paragraphe ${1 + Math.floor(k * 1.4)}.${(k % 3) + 1} `);
+  const threads = Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
+  const posted = await gateway(`/cards/${id}/comments`, { method: "POST", headers: json, body: JSON.stringify(threads) });
+  assert.equal(posted.status, 200, await posted.text());
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.addInitScript(SCROLLING);
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  await page.waitForFunction(() => document.querySelectorAll("[data-view=formatted] .source__inset").length === 10 && [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const state = () => page.evaluate(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].map((e) => {
+    const r = e.getBoundingClientRect();
+    return { rank: Number(e.dataset.rank), dock: e.dataset.docked ?? null, hidden: e.hasAttribute("data-hidden"), top: r.top, bottom: r.bottom, vh: window.__scroll.band().bottom };
+  }));
+  // C3: a passage of four blocks, on the screen: its thread is level with the top of its first block (±2px) when nothing pushes it
+  const fourth = at(3);
+  await page.evaluate((n) => document.getElementById(`L${n}`).scrollIntoView({ block: "center" }), fourth);
+  await settle();
+  const level = await page.evaluate((n) => {
+    const t = document.querySelector('[data-view=formatted] .source__inset[data-rank="4"]');
+    return { thread: t.getBoundingClientRect().top, block: document.getElementById(`L${n}`).getBoundingClientRect().top, docked: t.dataset.docked ?? null };
+  }, fourth);
+  assert.equal(level.docked, null, "the thread of a passage on the screen is whole");
+  assert.ok(Math.abs(level.thread - level.block) <= 2, `level with its first block: ${JSON.stringify(level)}`);
+  // C2: at 0, 25, 50, 75 and 100 % of the scroll, no thread shown covers another, and what is hidden is what the four nearest of an edge leave
+  for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+    await page.evaluate((p) => window.__scroll.fraction(p), part);
+    await settle();
+    const all = await state();
+    const shown = all.filter((x) => !x.hidden);
+    shown.forEach((a, i) => shown.slice(i + 1).forEach((b) => assert.ok(a.bottom <= b.top + 1 || b.bottom <= a.top + 1, `${part}: thread ${a.rank} covers ${b.rank}: ${JSON.stringify(all)}`)));
+    for (const edge of ["up", "down"]) {
+      const docked = all.filter((x) => x.dock === edge);
+      const kept = edge === "up" ? docked.slice(-4) : docked.slice(0, 4);
+      assert.deepEqual(docked.filter((x) => !x.hidden).map((x) => x.rank), kept.map((x) => x.rank), `${part}: the four nearest of ${edge} are shown: ${JSON.stringify(all)}`);
+    }
+  }
+  // C5: a click on a docked line ↓ leads to its passage: it arrives in the first third of the screen and rings
+  await page.evaluate(() => window.__scroll.fraction(0));
+  await settle();
+  const down = (await state()).find((x) => x.dock === "down" && !x.hidden);
+  assert.ok(down, "a docked line ↓ is shown at the top of the text");
+  await page.locator(`[data-view=formatted] .source__inset[data-rank="${down.rank}"]`).click();
+  await page.waitForFunction((rank) => document.querySelector(`[data-view=formatted] [data-test=source-row][data-pulse]`) && !document.querySelector(`.source__inset[data-rank="${rank}"]`).hasAttribute("data-docked"), down.rank);
+  const arrived = await page.evaluate(() => {
+    const row = document.querySelector("[data-view=formatted] [data-test=source-row][data-pulse]");
+    return { top: row.getBoundingClientRect().top, vh: window.__scroll.band().bottom };
+  });
+  assert.ok(arrived.top > 0 && arrived.top < arrived.vh * 0.5, `the passage is in the upper part of the screen: ${JSON.stringify(arrived)}`);
+});
+
+/** A card with LONG_DOC deposited as its framing and ten threads sent on it (the fourth over four blocks); the page is open on it at `width`. */
+async function threadsCard(title, width, needles) {
+  writeFileSync(join(instance, "boards", "notes.toml"), NOTES_BOARD);
+  for (let i = 0; i < 100 && (await gateway(`/boards/notes`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
+  const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title, board: "notes" }) })).json();
+  const path = join(tmp, "long.md");
+  writeFileSync(path, LONG_DOC);
+  assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path).status, 0);
+  const lines = LONG_DOC.split("\n");
+  const lineOf = (needle) => lines.findIndex((l) => l.startsWith(needle)) + 1;
+  const find = (o) => (o && typeof o === "object" ? (Array.isArray(o.comments) && typeof o.id === "number" ? o : Object.values(o).map(find).find(Boolean)) : undefined);
+  const deposit = find(await (await gateway(`/cards/${id}`)).json());
+  const at = (k) => lineOf(`Paragraphe ${1 + Math.floor(k * 1.4)}.${(k % 3) + 1} `);
+  const threads = needles ? needles.map((n, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: lineOf(n) })) : Array.from({ length: 10 }, (_, k) => ({ artifact: deposit.id, text: `Fil numéro ${k + 1}`, line: at(k), ...(k === 3 ? { end_line: at(k) + 6 } : {}) }));
+  const posted = await gateway(`/cards/${id}/comments`, { method: "POST", headers: json, body: JSON.stringify(threads) });
+  assert.equal(posted.status, 200, await posted.text());
+  await page.setViewportSize({ width, height: 1000 });
+  await page.addInitScript(SCROLLING);
+  await page.goto(`${BASE}/boards/notes/cards/${id}/artifacts/framing/1`);
+  await hydrated();
+  await page.waitForFunction((n) => document.querySelectorAll("[data-view=formatted] .source__inset").length === n && document.querySelector("[data-test=margin-bar]"), threads.length);
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const said = () => page.locator("[data-test=margin-bar-pos]").evaluate((e) => e.textContent.replace(/\s+/g, " ").trim());
+  return { id, at, settle, said };
+}
+
+test("543:C2 the bar « Fil k sur N » heads the visible part of the margin at any scroll, at 1440px and at 1920px, and no thread shown covers it", EACH, async () => {
+  for (const width of [1440, 1920]) {
+    const { settle, said } = await threadsCard(`Fil à fil ${width}`, width);
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+    assert.match(await said(), /^(10 fils · › pour le premier|Fil \d+ sur 10)$/);
+    for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+      await page.evaluate((p) => window.__scroll.fraction(p), part);
+      await settle();
+      const m = await page.evaluate(() => {
+        const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+        const bar = document.querySelector("[data-test=margin-bar]");
+        const vt = window.__scroll.band().top;
+        return { bar: box(bar), position: getComputedStyle(bar).position, vt, vh: window.__scroll.band().bottom, column: box(document.querySelector("[data-view=formatted] p")), insets: [...document.querySelectorAll("[data-view=formatted] .source__inset:not([data-hidden])")].map(box) };
+      });
+      assert.equal(m.position, "absolute", `${width}: ${part}: on a wide sheet`);
+      assert.ok(m.bar.top >= m.vt - 1 && m.bar.bottom <= m.vh, `${width}: ${part}: the bar is in the visible part: ${JSON.stringify(m)}`);
+      assert.ok(m.bar.left >= m.column.right, `${width}: ${part}: the bar is in the margin: ${JSON.stringify(m)}`);
+      m.insets.forEach((i) => assert.ok(i.bottom <= m.bar.top + 1 || i.top >= m.bar.bottom - 1, `${width}: ${part}: a thread covers the bar: ${JSON.stringify(m)}`));
+    }
+  }
+});
+
+test("543:C4 ‹ and › lead from thread to thread: the passage at the first third and ringing, the thread whole and current, the bar saying « Fil k sur 10 », the buttons off at the ends", EACH, async () => {
+  const { settle, said } = await threadsCard("Fil à fil, aux boutons", 1440);
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  await page.evaluate(() => window.__scroll.fraction(0));
+  await settle();
+  const state = () => page.evaluate(() => {
+    const pulsed = document.querySelector("[data-view=formatted] [data-pulse]");
+    const current = document.querySelector("[data-view=formatted] .source__inset[data-current]");
+    return { trait: window.__scroll.trait(), pulse: pulsed?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null, atEnd: window.__scroll.atEnd(), prev: document.querySelector("[data-test=margin-bar-prev]").disabled, next: document.querySelector("[data-test=margin-bar-next]").disabled };
+  });
+  const started = /Fil (\d+) sur 10/.exec(await said());
+  assert.equal((await state()).prev, true, "‹ is off before the first thread");
+  let k = started ? Number(started[1]) : 0;
+  const stepTo = async (to, button) => {
+    await page.locator(`[data-test=margin-bar-${button}]`).click();
+    await page.waitForFunction((n) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${n} sur 10`), to);
+    await settle();
+    const s = await state();
+    assert.equal(s.rank, to, `the thread ${to} is current (${button}): ${JSON.stringify(s)}`);
+    assert.equal(s.docked, null, `the thread ${to} is whole`);
+    assert.ok(s.pulse !== null, `the passage ${to} rings`);
+    assert.ok(Math.abs(s.pulse - s.trait) <= 6 || s.atEnd, `the passage ${to} is at the first third: ${JSON.stringify(s)}`);
+    return s;
+  };
+  while (k < 10) { await stepTo(k + 1, "next"); k++; }
+  assert.equal((await state()).next, true, "› is off at the last thread");
+  await stepTo(9, "prev");
+  await stepTo(8, "prev");
+  await stepTo(9, "next");
+});
+
+test("543:C4 j and k lead from thread to thread as the buttons do: Fil 2 → 3 → 4 → 3 → 4", EACH, async () => {
+  const { settle, said } = await threadsCard("Fil à fil, au clavier", 1440);
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  await page.evaluate(() => window.__scroll.fraction(0));
+  await settle();
+  await page.waitForFunction(() => document.querySelector("[data-test=margin-bar-pos]").textContent.includes("Fil 1 sur 10"));   // the first thread is in the first third at the load, as the prototype opens
+  const at = async (n, key) => {
+    await page.keyboard.press(key);
+    await page.waitForFunction((k) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${k} sur 10`), n);
+    await settle();
+    const s = await page.evaluate(() => {
+      const current = document.querySelector("[data-view=formatted] .source__inset[data-current]");
+      return { trait: window.__scroll.trait(), pulse: document.querySelector("[data-view=formatted] [data-pulse]")?.getBoundingClientRect().top ?? null, rank: current ? Number(current.dataset.rank) : null, docked: current?.dataset.docked ?? null };
+    });
+    assert.equal(s.rank, n, `the thread ${n} is current: ${JSON.stringify(s)}`);
+    assert.equal(s.docked, null, `the thread ${n} is whole`);
+    assert.ok(s.pulse !== null && Math.abs(s.pulse - s.trait) <= 6, `the passage ${n} is at the first third: ${JSON.stringify(s)}`);
+  };
+  await at(2, "j");
+  await at(3, "j");
+  await at(4, "j");
+  await at(3, "k");
+  await page.locator("[data-test=margin-bar-next]").click();
+  await page.waitForFunction(() => document.querySelector("[data-test=margin-bar-pos]").textContent.includes("Fil 4 sur 10"));
+  assert.match(await said(), /Fil 4 sur 10/);
+});
+
+test("543:C4 at the ends of the text: a thread in the last screen is reached by › and j and ends the walk, two in the first third make ‹ lead to the first, k before it does nothing", EACH, async () => {
+  const { settle, said } = await threadsCard("Fil à fil, aux bouts", 1440, ["## Partie 1", "Paragraphe 1.1 ", "Paragraphe 7.1 ", "Paragraphe 14.4 ", "Paragraphe 14.5 "]);
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-view=formatted] .source__inset")].every((e) => e.style.top));
+  await page.evaluate(() => window.__scroll.fraction(0));
+  await settle();
+  const off = (button) => page.locator(`[data-test=margin-bar-${button}]`).isDisabled();
+  const pos = async (n) => { await page.waitForFunction((k) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${k} sur 5`), n, { timeout: 5000 }).catch(async (e) => { throw new Error(`waiting Fil ${n}: bar says « ${await said()} »`, { cause: e }); }); await settle(); };
+  await pos(2);   // the two first threads are above the first third at the load: the second is the current one
+  assert.equal(await off("prev"), false, "‹ leads to the first thread");
+  await page.locator("[data-test=margin-bar-prev]").click();
+  await pos(1);
+  assert.equal(await off("prev"), true, "‹ is off at the first thread");
+  await page.keyboard.press("k");
+  await settle();
+  assert.match(await said(), /Fil 1 sur 5/, "k at the first thread does nothing");
+  await page.keyboard.press("j");
+  await pos(2);
+  await page.keyboard.press("j");
+  await pos(3);
+  await page.keyboard.press("j");
+  await pos(4);
+  assert.equal(await off("next"), false, "› leads to the thread of the last screen");
+  await page.locator("[data-test=margin-bar-next]").click();
+  await pos(5);   // its passage is in the last screen: the scroll is at its end and cannot bring it to the first third
+  assert.equal(await off("next"), true, "› is off at the last thread");
+  await page.keyboard.press("j");
+  await settle();
+  assert.match(await said(), /Fil 5 sur 5/);
+  await page.keyboard.press("k");
+  await pos(4);
+});
+
+test("543:C6 with the conversations' panel closed, the palette lists « Fil suivant » and « Fil précédent » on the artifact page", EACH, async () => {
+  await threadsCard("Fil à fil, palette", 1440);
+  await page.keyboard.press("?");
+  const palette = page.locator("[role=dialog]:not([data-test=rail-peek])");
+  await palette.waitFor();
+  const text = await palette.innerText();
+  assert.match(text, /Fil suivant/);
+  assert.match(text, /Fil précédent/);
+  assert.doesNotMatch(text, /de la liste/);
+  await page.keyboard.press("Escape");
+});
+
+test("543:C9 on a narrow sheet (900px) the bar is stuck at the top right of the sheet, the threads sit under their passage, and › leads to the next thread", EACH, async () => {
+  const { settle, said } = await threadsCard("Fil à fil, étroit", 900);
+  await page.evaluate(() => window.__scroll.fraction(0));
+  await settle();
+  const start = await said();
+  const next = /Fil (\d+) sur 10/.exec(start) ? Number(/Fil (\d+)/.exec(start)[1]) + 1 : 1;
+  await page.locator("[data-test=margin-bar-next]").click();
+  await page.waitForFunction((n) => document.querySelector("[data-test=margin-bar-pos]").textContent.includes(`Fil ${n} sur 10`), next);
+  await settle();
+  const m = await page.evaluate(() => {
+    const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+    const bar = document.querySelector("[data-test=margin-bar]");
+    return { bar: box(bar), position: getComputedStyle(bar).position, sheet: box(document.querySelector("[data-view=formatted]")), insets: [...document.querySelectorAll("[data-view=formatted] .source__inset")].map((e) => getComputedStyle(e).position), vt: window.__scroll.band().top };
+  });
+  const before = await said();
+  await page.keyboard.press("j");   // 543:C9, j works at 900px too
+  await page.waitForFunction((was) => document.querySelector("[data-test=margin-bar-pos]").textContent.trim().replace(/\s+/g, " ") !== was, before);
+  assert.equal(m.position, "sticky");
+  assert.ok(m.insets.every((p) => p === "static"), `the threads are under their passage: ${JSON.stringify(m.insets)}`);
+  assert.ok(m.bar.right <= m.sheet.right && m.bar.right >= m.sheet.right - 40, `at the right of the sheet: ${JSON.stringify(m)}`);
+  assert.ok(m.bar.top >= m.vt - 1 && m.bar.top <= m.vt + 40, `stuck under the header: ${JSON.stringify(m)}`);
 });
 
 const NOTES_BOARD = `[board]

@@ -8,15 +8,16 @@
 // units are tinted, and a « + » clicked inside them opens the field on all of them; the − and + of the field do it on a touch screen, where the
 // « + » is always shown. Selecting text does as much in both views (`trackCardTextSelection`): a button « Commenter » under the end of the selection,
 // a child of the root (not of a unit: no row's CSS moves it), opens the field on the units touched; a selection alone opens nothing, so copying stays as it is. Every listener of the
-// gestures is on the table: none on `window` (the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
+// gestures is on the table: none on `window` but the margin's, passive (`scroll`, `resize`: the threads follow the reading, `trackCardMarginNotes`; the selection's are on `document`, the one place `selectionchange` exists). The comment is emitted (`comment`, `{ line, end_line, mark? }`: 👍 👎 are offered in a markdown text that is not a diff), the buffer
 // is the card's. Under a unit: the threads whose last line it holds (the deposit's own, an artifact is immutable, then those waiting in the
 // buffer, « En attente »: those are at the rail, a card each, and the unit keeps their tint and, at its end, their number (`review.numbers`); hovering a unit lights its card
 // and a card lit (`review.focus`) tints its passage, a click on a number reveals its card: `review`: what the page gives of the buffer): both views show the same threads; the Formatted view also draws the items waiting (read only) in its margin, each lit with its passage (`hover`, `data-queued`). One
 // whose first line is no longer as it was (`anchor`) closes the file, « sur une ancienne version ». A comment on the artifact as a whole
 // (`line` 0) is not a line's and is not drawn here; a diff deposited is tinted by what its lines begin with.
 import type { CardArtifact, CardRevision } from "../../utils/cards";
-import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
+import type { CardFeedbackItem, CardReview, CardSteps } from "../../utils/cardFeedback";
 import type { CardUnit } from "../../utils/cardText";
+import type { CardMargin } from "../../utils/cardMarginNotes";
 import type { Voice } from "~/utils/persona";
 /** A comment on lines, as the page puts it in the card's buffer (it adds the type and the version). */
 type SourceComment = Pick<CardFeedbackItem, "artifact" | "line" | "end_line" | "text" | "quote" | "files" | "mark" | "excerpt" | "nth" | "strike">;
@@ -77,7 +78,7 @@ const queuedAt = computed(() => new Map([...cardNotesByUnit(units.value, queuedH
 const tagsAt = computed(() => new Map([...queuedAt.value].map(([from, list]) => [from, list.map(({ index, n, kind }) => ({ index, n, kind }))])));
 const pendingOn = (u: CardUnit) => queuedHere.value.filter((c) => u.from <= endOf(c) && u.to >= c.line);
 const lit = (u: CardUnit) => props.review?.focus != null && pendingOn(u).some((c) => c.index === props.review!.focus);
-const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), pulse: pulsing.value === u.from, words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
+const waiting = (u: CardUnit) => (pendingOn(u).length ? { lit: lit(u), words: pendingOn(u).every((c) => cited.value.has(c.index)), strike: pendingOn(u).some((c) => c.strike), tags: tagsAt.value.get(u.from) ?? [] } : undefined);
 /** The pending items whose words are highlighted in the text (`paint`): their unit is no longer tinted as a whole. Without the highlight API, or when the words are not found, none: the unit is tinted, as it was. */
 const cited = ref<ReadonlySet<number>>(new Set());
 /** The words of the open field are highlighted (`draft`): the unit of its range is then no longer tinted as a whole (card 524). */
@@ -155,7 +156,8 @@ function hover(e: Event) {
   hovered = index;
   props.review?.hover(index);
 }
-const pulsing = ref(0);   // the line the rail asked to go to: its unit pulses once
+const pulsing = ref<{ line: number; end: number } | null>(null);   // the passage the rail, the bar or a docked line asked to go to: its units pulse once
+const pulses = (u: CardUnit) => !!pulsing.value && u.from <= pulsing.value.end && u.to >= pulsing.value.line;
 const lost = computed(() => mine.value.filter((c) => (c.line ?? 0) > 0 && !whole({ line: c.line!, end_line: c.end_line })));
 const noted = computed(() => [...live.value, ...queuedHere.value].filter((c) => endOf(c) > c.line));
 /** The unit the field is open under, by its first line: the one that holds the range's last line. */
@@ -329,27 +331,55 @@ onMounted(async () => {
   const u = units.value[cardUnitAt(units.value, Number(hash.slice(2)))];
   if (u) document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
 });
-/** The rail asked to go to an item (`review.target`): the band that holds its line unfolds, the unit is brought up and pulses. */
+/** The threads of the margin (Formatted view): the insets of the sent and waiting comments, in the text's order. */
+const fils = computed(() => (props.formatted ? cardMarginFils(units.value, cardNotesByUnit(units.value, [...live.value, ...queuedHere.value])) : []));
+/** The one gesture that leads to a thread: its passage is brought to the first third of the screen and pulses. */
+function reach(k: number) {
+  const f = fils.value[k];
+  if (!f) return;
+  tracker.value?.bring(k);
+  pulsing.value = null;
+  void nextTick(() => { pulsing.value = { line: f.line, end: f.end }; });
+}
+const current = ref(-1);   // the thread read now (`trackCardMarginNotes` says it): the bar's « Fil k », -1 before the first
+/** ‹ and › of the bar: the thread before or after the current one (› at -1 leads to the first). */
+function stepThread(by: 1 | -1) { if (current.value < 0 && by < 0) return; reach(Math.min(fils.value.length - 1, Math.max(0, current.value + by))); }
+/** j / k step through the threads: given while the Formatted view has some, taken back (only if still ours) when it has none or the text goes. */
+const stepper: CardSteps = (by) => stepThread(by);
+watch(() => !!fils.value.length, (has) => { if (has) props.review?.steps?.(stepper); else props.review?.steps?.(null, stepper); }, { immediate: true });
+onBeforeUnmount(() => props.review?.steps?.(null, stepper));
+/** A click on a docked line (↑ k, ↓ k) leads to its thread. */
+function dockClick(e: MouseEvent) {
+  const rank = Number((e.target as Element | null)?.closest<HTMLElement>(".source__inset[data-docked]")?.getAttribute("data-rank"));
+  if (rank > 0) reach(rank - 1);
+}
+/** The rail asked to go to an item (`review.target`): in the Formatted view, to the thread that holds it; elsewhere the band that holds its line unfolds, the unit is brought up and pulses. */
 watch(() => props.review?.target, async (target) => {
   const item = target ? mine.value.find((c) => c.index === target.index) : undefined;
   if (!item?.line) return;
+  if (props.formatted) {
+    const key = units.value[cardUnitAt(units.value, item.end_line || item.line)]?.from;
+    const k = fils.value.findIndex((f) => f.key === key);
+    if (k >= 0) reach(k);
+    return;
+  }
   hashed.value = item.line;
-  pulsing.value = 0;
+  pulsing.value = null;
   await nextTick();
   const u = units.value[cardUnitAt(units.value, item.line)];
   if (!u) return;
   document.getElementById(`L${u.from}`)?.scrollIntoView?.({ block: "center" });
-  pulsing.value = u.from;
+  pulsing.value = { line: u.from, end: u.to };
 });
-/** The Formatted view's threads sit in the margin when the CSS says so: the util puts each level with its passage, one under the other. */
-let stopMargin = () => {};
-watch([root, () => props.formatted], ([el, formatted]) => { stopMargin(); stopMargin = el && formatted ? trackCardMarginNotes(el) : () => {}; }, { flush: "post", immediate: true });
-onBeforeUnmount(() => stopMargin());
+/** The Formatted view's threads sit in the margin when the CSS says so: the util lays them out on the visible band, level with their passage, docked when it is out of it. */
+const tracker = shallowRef<CardMargin | null>(null);
+watch([root, () => props.formatted], ([el, formatted]) => { tracker.value?.stop(); tracker.value = el && formatted ? trackCardMarginNotes(el, () => fils.value, (k) => { current.value = k; }) : null; }, { flush: "post", immediate: true });
+onBeforeUnmount(() => tracker.value?.stop());
 watch(() => props.deposit.id, () => { close(); dragging.value = false; before = null; });
 </script>
 
 <template>
-  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @mouseover="hover" @animationend="pulsing = 0" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
+  <section ref="root" class="source" :class="{ 'source--margin': margin }" data-test="source" :data-view="formatted ? 'formatted' : changing ? 'changes' : 'source'" :aria-label="t('card.source.label', { name: deposit.name })" :style="formatted ? undefined : { '--sk-source-digits': digits }" :data-dragging="dragging || undefined" @mouseover="hover" @animationend="pulsing = null" @click="dockClick" @pointerover="over" @pointerup="up" @pointerleave="leave" @pointercancel="leave">
     <header class="source__head">
       <UIcon name="i-lucide-file-text" class="icon-s" />
       <b class="source__name mono">{{ deposit.name }}</b>
@@ -359,9 +389,10 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
       <small v-if="changing && revision" class="source__hint" data-test="source-head-changes"><b>{{ t("card.source.changesHead", { from: revision.against, to: version }) }}</b> · {{ t("card.source.changesHelp") }}</small>
       <small v-else-if="margin" class="source__hint" data-test="source-hint"><template v-if="formatted && hasItems">{{ t("card.source.hintItems") }}</template><template v-else-if="formatted">{{ t("card.source.hintSelect") }}</template><template v-else>{{ t("card.source.hint") }}</template></small>
     </header>
+    <CardMarginBar v-if="formatted && fils.length" :current="current" :count="fils.length" @step="stepThread" />
     <BaseMarkdown v-if="formatted" :text="lines.join('\n')" outlined page class="source__table source__table--md" role="table">
       <template #unit="x">
-        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :marked="inRange(x) && !drafted" :noted="annotated(x)" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
+        <CardTextUnit :unit="x" :margin="margin" :numbered="false" :on="{ range: inRange(x) && !drafted, noted: annotated(x), pulse: pulses(x) }" :waiting="waiting(x)" :item="itemOf(x)" :strikes="itemOf(x) ? (struckAt(x) ? 'set' : 'can') : undefined" :mark="markOf(x)" :proposal="stateOf(x)" :carry="carryOf(x)" @judge="judged(x)($event)" @strike="strike(x)" @talk="open(x, false)" @reveal="review?.reveal($event)">
           <div class="md md--page"><BaseMarkdownBlock :block="x.unit.block" :under="x.under" :unit="x.unit" /></div>
           <template v-if="shown(x.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.from)" @add="add" @cancel="close" @step="move" />
@@ -380,7 +411,7 @@ watch(() => props.deposit.id, () => { close(); dragging.value = false; before = 
           <span class="source__o" role="cell">{{ x.old }}</span><span class="source__n" role="cell" />
           <div class="source__cell" role="cell"><i class="source__sign" aria-hidden="true">−</i><code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code></div>
         </div>
-        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :marked="inRange(x.u) && !drafted" :noted="covered(x.u)" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
+        <CardTextUnit v-else :unit="x.u" :margin="margin" :old="x.old" :on="{ range: inRange(x.u) && !drafted, noted: covered(x.u), pulse: pulses(x.u) }" :waiting="waiting(x.u)" :kind="x.kind" :proposal="stateOf(x.u)" :carry="carryOf(x.u)" @judge="judged(x.u)($event)" @reveal="review?.reveal($event)" @press="(e, plus) => down(x.u!, e, plus)" @mark="(e) => clicked(() => mark(x.u!, e))" @ask="(e) => clicked(() => ask(x.u!, e))">
           <code><BaseTokens v-if="x.text" :tokens="x.tokens" /><template v-else>{{ " " }}</template></code>
           <template v-if="shown(x.u.from)" #notes>
             <CardArtifactNotes v-bind="notes(x.u.from)" @add="add" @cancel="close" @step="move" />

@@ -382,3 +382,20 @@ test("524:C4 an item goes with its excerpt, but without it when it has a mark or
   ]);
   unmount();
 });
+
+test("543:C4 the stepping act is shared by the mounts of the card, and only the mount that gave it takes it back", async () => {
+  fresh();
+  const a = await mountComposable(() => use("8"));
+  const b = await mountComposable(() => use("8"));
+  assert.equal(a.result.steps.value, undefined);
+  const mine = () => {};
+  const other = () => {};
+  a.result.review.value.steps!(mine);
+  assert.equal(b.result.steps.value, mine);
+  b.result.review.value.steps!(null, other);   // not its own: stays
+  assert.equal(a.result.steps.value, mine);
+  b.result.review.value.steps!(null, mine);
+  assert.equal(a.result.steps.value, undefined);
+  await a.unmount();
+  await b.unmount();
+});

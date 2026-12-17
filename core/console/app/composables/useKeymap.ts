@@ -24,7 +24,9 @@ export function provideExtensionActs(acts: () => Acts) {
 }
 
 /** For a page: the acts of the commands its meta declares (`definePageMeta({ commands })`), by id, read again as they change; a command
- * without an act now (`undefined`) is neither bound nor in the palette. */
+ * without an act now (`undefined`) is neither bound nor in the palette.
+ * A page may also give an act to a command of the console (`CONSOLE_COMMANDS`) that its meta does not declare: the layout takes it when it has none
+ * of its own now (j / k on the artifact's threads, ADR 0031, amendment of card 543). */
 export function useCommands(acts: () => Acts) {
   const declared = usePageActs();
   onMounted(() => { declared.value = [...declared.value, acts]; });
@@ -35,7 +37,7 @@ export function useCommands(acts: () => Acts) {
  * keys the instance chooses (`chosen`, its `[shortcuts]`) or its own, bound to the keyboard; the keymap, for the palette and the
  * tooltips. It gives the pages the keymap and the catalogue (useKeyboard). Every command says what it is before it runs (ADR 0086,
  * `emitConsoleEvent`): by its key, `via: "key"`; `run(id)`, the palette's, `via: "palette"`. */
-export function useKeymap(o: { destinations: () => readonly Destination[]; acts: () => Partial<Record<ConsoleCommandId, () => void>>;
+export function useKeymap(o: { destinations: () => readonly Destination[]; acts: (page: Acts) => Partial<Record<ConsoleCommandId, () => void>>;
   chosen: () => Readonly<Record<string, readonly string[]>> | undefined }) {
   const route = useRoute();
   const routes = useRouter().getRoutes();
@@ -44,12 +46,15 @@ export function useKeymap(o: { destinations: () => readonly Destination[]; acts:
   const tongue = useTongue();
   const declared = (useAppConfig().extensionCommands ?? []) as ExtensionCommandSpec[];
   const go = (to: string) => void navigateTo(to);
-  const bound = computed(() => keymap([
-    ...pageCommands(route.meta.commands, Object.assign({}, ...page.value.map((a) => a())), tongue.value),
+  const bound = computed(() => {
+    const pageActs: Acts = Object.assign({}, ...page.value.map((a) => a()));
+    return keymap([
+    ...pageCommands(route.meta.commands, pageActs, tongue.value),
     ...o.destinations().map((d) => goCommand(d, go)),
-    ...consoleCommands(o.acts(), tongue.value),
+    ...consoleCommands(o.acts(pageActs), tongue.value),
     ...extensionCommands(declared, Object.assign({}, ...extension.value.map((a) => a())), tongue.value),
-  ], o.chosen() ?? {}));
+  ], o.chosen() ?? {});
+  });
   const pages = [...new Set(routes.flatMap((r) => (r.meta.commands ? [r.meta.commands] : [])))];
   const catalogue = computed(() => keyCatalogue([
     ...o.destinations().map((d) => goCommand(d, go)),

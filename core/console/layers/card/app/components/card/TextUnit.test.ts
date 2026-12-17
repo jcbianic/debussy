@@ -12,7 +12,7 @@ test("a unit's gutter says its lines, and its « + » says what it comments", as
   assert.equal(one.find("[data-test=source-add]")!.getAttribute("aria-label"), "Commenter la ligne 3");
   assert.equal(one.find("#L3")!.getAttribute("data-to"), "3");
   one.unmount();
-  const block = await mount(TextUnit, { unit: { from: 3, to: 4 }, margin: true, marked: true, noted: true }, { default: () => h("p", "Un para") });
+  const block = await mount(TextUnit, { unit: { from: 3, to: 4 }, margin: true, on: { range: true, noted: true } }, { default: () => h("p", "Un para") });
   assert.equal(block.find("[data-test=source-n]")!.textContent!.trim(), "3–4");
   assert.equal(block.find("[data-test=source-add]")!.getAttribute("aria-label"), "Commenter les lignes 3 à 4");
   assert.equal(block.find("[data-test=source-row] [role=cell] p")!.textContent, "Un para");
@@ -41,7 +41,7 @@ test("the number marks, the « + » asks, and a press on either may begin a drag
 });
 
 test("without its numbers a unit keeps its anchor, its span, its tints and its notes, and draws no gutter", async () => {
-  const { find, unmount } = await mount(TextUnit, { unit: { from: 3, to: 4 }, margin: true, numbered: false, marked: true, noted: true }, { default: () => h("p", "Un para"), notes: () => h("i", "fil") });
+  const { find, unmount } = await mount(TextUnit, { unit: { from: 3, to: 4 }, margin: true, numbered: false, on: { range: true, noted: true } }, { default: () => h("p", "Un para"), notes: () => h("i", "fil") });
   assert.equal(find("[data-test=source-n]"), null);
   assert.equal(find("[data-test=source-add]"), null);
   assert.equal(find(".source__n"), null);
@@ -63,9 +63,14 @@ test("488:C2 a numbered unit draws no Supprimer in its cell, whatever `strikes` 
 });
 
 test("488:C5 the tag of a waiting passage sits in the line's cell, right after its content", async () => {
-  const waiting = { lit: false, pulse: false, tags: [{ index: 0, n: 1, kind: "comment" }] };
+  const waiting = { lit: false, tags: [{ index: 0, n: 1, kind: "comment" }] };
   const { find } = await mount(TextUnit, { unit: { from: 3, to: 3 }, margin: true, waiting }, { default: () => h("code", "x") });
   const tag = find(".source__cell > [data-test=source-tag]")!;
   assert.ok(tag);
   assert.equal(tag.previousElementSibling!.tagName, "CODE");
+});
+
+test("543:C3 `pulse` rings the row once, though no element waits", async () => {
+  const { find } = await mount(TextUnit, { unit: { from: 3, to: 3 }, margin: true, on: { pulse: true } }, { default: () => h("code", "x") });
+  assert.equal(find("[data-test=source-row]")!.getAttribute("data-pulse"), "true");
 });

@@ -109,6 +109,7 @@
 .page:has(.card-artifact) { box-sizing: border-box; min-height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); }
 /* From 700 px tall the page is the window's height, no more: the document never scrolls and what the version shows (a long text) scrolls inside the page, under the bar. */
 @media (min-height: 700px) { .page:has(.card-artifact) { height: calc(100dvh - var(--sk-bar-h)); } .page__main > .card-artifact { overflow-y: auto; } }
+@media (min-height: 700px) { .card-artifact .source__margin-bar { top: 8px; } }   /* 543: the page scrolls in itself here, so the narrow bar sticks to its top, not under the window's header */
 /* The rail is as tall as the window less the bar, and so is the page (border box): the page's own foot padding would push the rail past its row and make the document scroll by that much, for a page that has nothing more to show. The rail rests on that padding instead. */
 .page:has(.card-artifact) .page__rail { margin-bottom: calc(-1 * var(--sk-fab-clear)); }
 .page:has(.card-artifact) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
@@ -235,7 +236,7 @@
 .source__row:hover .source__add, .source__add:focus-visible { opacity: 1; }
 @media (hover: none) { .source__add { opacity: 1; } }
 .source[data-dragging], .source[data-dragging] * { cursor: row-resize; user-select: none; }
-.source__inset { padding: 10px 12px; border-block: 1px solid var(--sk-line); background: var(--sk-surface); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
+.source__inset { overflow-anchor: none; padding: 10px 12px; border-block: 1px solid var(--sk-line); background: var(--sk-surface); font: 13px/1.5 var(--sk-font-ui); white-space: normal; }
 .source__inset > .card-notes, .source > .card-notes { max-width: 780px; padding: 0; border: 0; background: none; gap: 8px; }
 .source__inset > .card-notes { margin: 0; }
 .source > .card-notes { padding: 10px 12px; border-top: 1px solid var(--sk-line); max-width: none; }
@@ -342,7 +343,8 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
 .source__table--md .source__row:is([data-proposal="adjust"], [data-mark="adjust"]) { --sk-trait: var(--sk-bad); }
 .source__table--md .source__row[data-strike] { --sk-trait: var(--sk-strike); }
 .source__table--md .source__row[data-focus] { box-shadow: -11px 0 0 0 var(--sk-float), -16px 0 0 0 var(--sk-trait); }
-.source__table--md .source__row[data-pulse] { animation: none; }
+.source__table--md .source__row[data-pulse] { animation: source-pulse-trait 1.2s ease-out 1; }   /* the Formatted view has no tint to flash: its rule (the trait) thickens once */
+@keyframes source-pulse-trait { from { box-shadow: -11px 0 0 0 var(--sk-float), -20px 0 0 0 var(--sk-accent); } }
 /* The numbers of the pending items (before the text in the Formatted view): floated into the left margin, net width nil, so that they take no line and shorten none. */
 /* A pending item in the margin (card 537): its badge takes the tints of `.source__tag` (not its class: in the Formatted view that one floats at -32px); the one lit, with its passage, is ringed. */
 .card-thread__n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-warn); color: var(--sk-tint-on); font: 600 11px/1 var(--sk-font-ui); }
@@ -364,3 +366,30 @@ body:has([data-rail-pending]) #aside-menu::after { content: ""; position: absolu
   .source__table--md { margin-right: -20px; }   /* the sheet's right padding goes to the margin: the notes take what the column leaves, 14rem at least */
   .source__table--md > .source__inset { position: absolute; right: 0; left: calc(var(--sk-col) + 136px); min-width: 14rem; max-width: none; margin: 0; }
 }
+/* A thread of the margin out of its passage's reach is one line (`data-docked`, `trackCardMarginNotes`): ↑ k or ↓ k, its author and the start of its text; a click on it leads to
+   the thread (`reach`). Its height is the util's `ROW`. The ones beyond the four nearest of an edge are `data-hidden`. */
+.source__inset[data-docked] { height: 30px; padding: 0 12px; overflow: hidden; cursor: pointer; border-radius: var(--sk-radius); }
+.source__inset[data-docked]::before { position: absolute; inset-block: 0; left: 12px; display: flex; align-items: center; color: var(--sk-ink3); font: 600 12px var(--sk-font-ui); }
+.source__inset[data-docked="up"]::before { content: "↑ " attr(data-rank); }
+.source__inset[data-docked="down"]::before { content: "↓ " attr(data-rank); }
+.source__inset[data-docked] > .card-notes { margin-left: 3.2em; height: 100%; }
+.source__inset[data-docked] .card-notes > :not(:first-child), .source__inset[data-docked] .card-thread > :not(.card-thread__body), .source__inset[data-docked] .card-thread__body > :not(.card-thread__head, .card-thread__text) { display: none; }
+.source__inset[data-docked] .card-thread { flex-direction: row; height: 100%; border: 0; background: none; }
+.source__inset[data-docked] .card-thread__body { flex-direction: row; align-items: center; min-width: 0; padding: 0; gap: 8px; }
+.source__inset[data-docked] .card-thread__head > :not(.card-thread__who) { display: none; }
+.source__inset[data-docked] .card-thread__text { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
+.source__inset[data-hidden] { visibility: hidden; }
+
+/* The bar of the margin (`CardMarginBar`: « Fil k sur N ‹ ›`), sister of the Formatted table. On a wide sheet it heads the visible band of the margin (`position: absolute`,
+   `trackCardMarginNotes` writes its `top`), level with the insets; its left is theirs: the sheet's padding, the column (`--sk-col`, which it declares here at the reading size
+   as the table does) and the 136px the insets leave. On a narrow sheet it is in the flow, stuck at the top right. */
+.source__margin-bar { overflow-anchor: none; --sk-col: var(--sk-read-col); position: sticky; top: calc(var(--sk-dock-compact) + 12px); z-index: 2; display: flex; align-items: center; gap: 4px; width: fit-content; height: 32px; margin: 0 0 8px auto; padding: 0 4px 0 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 600 12px var(--sk-font-ui); color: var(--sk-ink2); }
+.source__margin-bar button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--sk-radius); color: var(--sk-ink2); cursor: pointer; }
+.source__margin-bar button:hover:not(:disabled) { background: color-mix(in oklab, var(--sk-ink) 8%, var(--sk-surface)); color: var(--sk-ink); }
+.source__margin-bar button:disabled { opacity: .35; cursor: default; }
+.source__margin-pos { margin-right: auto; padding-right: 8px; white-space: nowrap; }
+@container (min-width: 940px) {
+  .source__margin-bar { position: absolute; left: calc(28px + var(--sk-col) + 136px); right: 8px; width: auto; min-width: 14rem; margin: 0; }
+}
+/* The thread read now keeps its whole inset, ruled in the accent. */
+.source__inset[data-current] { border-color: var(--sk-accent); }

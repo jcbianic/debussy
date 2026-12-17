@@ -1071,3 +1071,62 @@ test("537:C5 an item taken out of the buffer leaves the margin; the Source view 
   const source = await mount(ArtifactSource, of({ lines: BULLETS537, queued, review: r.review }));
   assert.equal(queuedNote(source.find), null, "the Source view keeps them at the rail");
 });
+
+// The margin's one gesture (`reach`): a passage of a thread pulses whole, whoever asks.
+const THREADS = ["# T", "", "un", "", "deux", "", "trois", ""];
+const threaded = () => {
+  const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [
+    { ...sent, id: 1, line: 3, end_line: 5, anchor: "un", text: "Un." },
+    { ...sent, id: 2, line: 7, anchor: "trois", text: "Trois." },
+  ] };
+  return of({ deposit, lines: THREADS, formatted: true });
+};
+const pulsed = (findAll: (s: string) => Element[]) => findAll("[data-test=source-row][data-pulse]").map((r) => r.getAttribute("data-from"));
+
+test("543:C5 a click on a docked line makes the passage of its thread pulse, all of it", async () => {
+  const { find, findAll, set } = await mount(ArtifactSource, threaded());
+  const inset = findAll(".source__inset")[0]!;
+  inset.setAttribute("data-docked", "down");
+  inset.setAttribute("data-rank", "1");
+  await click(inset);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(pulsed(findAll), ["3", "5"]);
+  assert.ok(find("[data-test=source-row][data-from='7']")!.getAttribute("data-pulse") === null);
+  void set;
+});
+
+test("543:C3 in the Formatted view, the rail's target makes the passage of the thread that holds it pulse", async () => {
+  const queued = [{ artifact: 5, line: 7, text: "À envoyer.", type: "framing", version: 2 }];
+  const r = reviewing(queued, [1]);
+  const { findAll, set } = await mount(ArtifactSource, { ...threaded(), queued, review: r.review });
+  await set({ review: r.give(null, { index: 0 }) });
+  await new Promise((res) => setTimeout(res, 0));
+  assert.deepEqual(pulsed(findAll), ["7"]);
+});
+
+// 543 ticket 03: the bar « Fil k sur N » exists when the Formatted view has a thread.
+test("543:C2 no bar without a thread, nor in the Source view; one pending thread is enough in the Formatted view", async () => {
+  const none = await mount(ArtifactSource, of({ formatted: true }));
+  assert.equal(none.find("[data-test=margin-bar]"), null);
+  const source = await mount(ArtifactSource, of({ deposit: { ...FRAMING.versions[1]!.deposits[0]!, comments: [sent] } }));
+  assert.equal(source.find("[data-test=margin-bar]"), null);
+  const queued = [{ artifact: 5, line: 4, text: "À envoyer.", type: "framing", version: 1 }];
+  const waiting = await mount(ArtifactSource, of({ formatted: true, queued, review: reviewing(queued, [1]).review }));
+  assert.match(waiting.find("[data-test=margin-bar]")!.textContent!.replace(/\s+/g, " ").trim(), /1 fil|sur 1/);
+});
+
+// 543 ticket 04: j / k are the page's; the text gives the act that steps through its threads while it has some.
+test("543:C4 the text gives the page its stepping act in the Formatted view with a thread, and takes it back with none or when it goes", async () => {
+  const given: ((null | ((by: 1 | -1) => void)))[] = [];
+  const r = reviewing([], []);
+  const review = { ...r.review, steps: (a: null | ((by: 1 | -1) => void), own?: unknown) => { given.push(a ?? (own ? null : undefined as never)); } };
+  const none = await mount(ArtifactSource, of({ formatted: true, review }));
+  assert.equal(given.some((a) => typeof a === "function"), false);
+  none.unmount();
+  given.length = 0;
+  const queued = [{ artifact: 5, line: 4, text: "À envoyer.", type: "framing", version: 1 }];
+  const withThread = await mount(ArtifactSource, of({ formatted: true, queued, review: { ...reviewing(queued, [1]).review, steps: review.steps } }));
+  assert.equal(typeof given.at(-1), "function");
+  withThread.unmount();
+  assert.equal(given.at(-1), null);
+});

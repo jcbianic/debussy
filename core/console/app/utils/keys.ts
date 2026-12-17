@@ -42,7 +42,9 @@ export const goId = (to: string): string => ["go", ...to.split("/").filter(Boole
 export const goCommand = (d: Destination, go: (to: string) => void): Command =>
   ({ id: d.command ?? goId(d.to), label: d.label, group: "go", icon: d.icon, keys: d.keys, run: () => go(d.to) });
 
-/** The console's own gestures: the layout gives each its act, or none when it has nothing to do on this page. */
+/** The console's own gestures: the layout gives each its act, or none when it has nothing to do on this page. `thread.next` / `thread.prev` (j / k)
+ * serve two readings: the panel of the conversations when it is open, else the page's own act (the artifact's margin threads), which the layout takes
+ * from `useCommands`; no page names them in its meta. */
 export const CONSOLE_COMMANDS = {
   palette: { label: tk("shell.commands.palette"), icon: "i-lucide-command", keys: ["meta+k", "?"] },
   search: { label: tk("shell.commands.search"), icon: "i-lucide-search", keys: ["/"] },
