@@ -1265,6 +1265,7 @@ class Boards:
         of its states, its paused states (the others are resumed), and leaves the rest, the board's pause included. Kept by the ledger,
         the machine's: the file is not rewritten. Returns the board."""
         del caller  # a setting of this machine, not of the instance's history
+        first = self._first()  # a file: read with the ledger's lock released
         with self._lock, self._store.transaction():
             b = self._need(key)
             known = () if _problem(b.definition) else _parsed(b.definition).presets
@@ -1292,7 +1293,7 @@ class Boards:
                 paused=self._store.state_pause(b.id),
                 halted=bool(self._store.board_paused(b.id)),
                 applied=p.id,
-                first=self._first(),
+                first=first,
             )
 
     def paused(self, key: str) -> bool:

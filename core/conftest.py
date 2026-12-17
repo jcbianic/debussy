@@ -760,7 +760,7 @@ class World:
             clones_at=self.folder.parent / "runtime" / "clones",
             folders_at=self.folder.parent / "runtime" / "boards",
             groups=lambda: self.groups,
-            first=lambda: self.first,
+            first=outside(ledger, "the instance's artifacts list", lambda: self.first),
             cards=lambda: self.cards,
             paused=lambda: self.paused,
             quota=lambda worst: levels.index(self.quota) <= levels.index(worst),
