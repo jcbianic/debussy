@@ -21,6 +21,8 @@ export type UpdateCheck = Schemas["UpdateCheck"];
 /** The instance's upkeep (GET /instance/upkeep): its sessions, its definition and what changed in it, the phase of the restart and
  * update cycle, the pause, the Product, and what waits for the Director. */
 export type Upkeep = Omit<Schemas["UpkeepState"], "phase"> & { phase: Phase };
+/** Where the update the Director asked stands, composed by the gateway: its step, why it did not get through, and whether nothing takes it up (`held`). */
+export type Updating = Schemas["Updating"];
 /** What waits in the instance's draft (GET /instance/draft): the subjects of the gestures not published yet, a publication asked, and
  * how the last one went (`outcome`). */
 export type Waiting = Schemas["debussy__instance__service__Waiting"];
@@ -204,8 +206,11 @@ export const instanceVersions = (a: About | null | undefined, u: UpdateCheck | n
   a?.updatable && !a.checkout && u ? [...u.behind] : [];
 
 /** A restart (or an update) is asked or going on: its button waits. */
-export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kind"]): boolean =>
-  !!u && (u.phase.state === "asked" || u.phase.state === "going") && u.phase.kind === kind;
+export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kind"]): boolean => {
+  if (!u) return false;
+  if (kind === "update") return !!u.update && u.update.step !== "done" && !u.update.reason;   // held is still under way
+  return (u.phase.state === "asked" || u.phase.state === "going") && u.phase.kind === kind;
+};
 
 /** The label and icon of an act's button; `confirm`: the confirmation's label when the act wants one (it restarts everything). */
 export function instanceActButton(act: AttentionAct, { t }: Tongue): { label: string; icon: string; confirm?: string } | null {
@@ -256,42 +261,53 @@ export function instanceRefusal(e: unknown, act: RefusedAct, { t, label }: Tongu
  * sees that), back (the phase is done or failed). */
 export interface Transition { kind: "restart" | "update"; phase: "asked" | "going" | "down" | "back" }
 
-/** An update's stages, in the order its cycle goes through them (`Phase.stage`): the index of the step each is at. */
-const STAGE_AT: Record<string, number> = { preparing: 0, ready: 1, switching: 2 };
+/** An update's steps, in the order it goes through them: the index of the step each `Updating.step` is at (`asked` is still the publication). */
+const STEP_AT: Record<Updating["step"], number> = { asked: 0, publishing: 0, aligning: 1, preparing: 2, ready: 3, switching: 4, done: 5 };
+/** The step a reason names, when it is not the one the update stands at (a publication that conflicts or fails is the first; an alignment refused, the second). */
+const REASON_AT: Partial<Record<Updating["reason"], number>> = { conflict: 0, failed: 0, align_refused: 1 };
 
-/** A transition's steps, each done, going on, to come or (an update that failed, in its preparation) failed. An update's steps are those of
- * its cycle: preparation, ready, switch; `phase` says which one it is at. Down (the gateway no longer answers) is at the switch at least, whatever the last stage read. */
-export function instanceTransitionSteps(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): { label: string; state: "done" | "now" | "todo" | "bad" }[] {
+/** A transition's steps, each done, going on, held (an update nothing takes up), to come or (an update that did not get through) failed.
+ * A restart's: asked, going, back. An update's six: publication, alignment, preparation, ready, switch, done, from its `update` field;
+ * a checkout's update (no target) has no pin, so no publication or alignment. Down (the gateway no longer answers) is at the switch at least,
+ * whatever the last step read. */
+export function instanceTransitionSteps(tr: Transition, update: Updating | null | undefined, { t }: Tongue): { label: string; state: "done" | "now" | "held" | "todo" | "bad" }[] {
   if (tr.kind === "restart") {
     const at = { asked: 0, going: 1, down: 1, back: 3 }[tr.phase];
     return [t("instance.transition.asked"), t("instance.transition.going"), t("instance.transition.back")].map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
   }
-  const installed = !!phase?.target;
   const labels = [
-    installed ? t("instance.transition.prepInstalled") : t("instance.transition.prepCheckout"),
+    t("instance.transition.publish"), t("instance.transition.align"),
+    update && !update.target ? t("instance.transition.prepCheckout") : t("instance.transition.prepInstalled"),
     t("instance.transition.ready"), t("instance.transition.switch"), t("instance.transition.done"),
   ];
-  if (tr.phase === "back" && phase?.state === "failed") return labels.map((label, i) => ({ label, state: i === 0 ? "bad" : "todo" }));
-  const stage = phase?.kind === "update" ? (STAGE_AT[phase.stage] ?? 0) : 0;
-  const at = tr.phase === "back" ? labels.length : tr.phase === "down" ? Math.max(stage, 2) : stage;
-  return labels.map((label, i) => ({ label, state: i < at ? "done" : i === at ? "now" : "todo" }));
+  const first = update && !update.target ? 2 : 0;   // a checkout's update starts at its preparation
+  const step = update ? STEP_AT[update.step] : 0;
+  const bad = update?.reason ? (REASON_AT[update.reason] ?? step) : -1;
+  const at = (tr.phase === "back" || update?.step === "done") && !update?.reason ? labels.length : tr.phase === "down" ? Math.max(step, 4) : step;
+  return labels.map((label, i): { label: string; state: "done" | "now" | "held" | "todo" | "bad" } => ({ label, state: i === bad ? "bad" : bad >= 0 ? (i < bad ? "done" : "todo") : i < at ? "done" : i === at ? (update?.held ? "held" : "now") : "todo" })).slice(first);
 }
 
 /** A transition's title. */
-export function instanceTransitionTitle(tr: Transition, phase: Phase | null | undefined, { t }: Tongue): string {
+export function instanceTransitionTitle(tr: Transition, update: Updating | null | undefined, { t }: Tongue): string {
   if (tr.kind === "restart") return tr.phase === "back" ? t("instance.transition.restartBack") : t("instance.transition.restarting");
-  if (tr.phase === "back") return phase?.state === "failed" ? t("instance.transition.updateFailed") : t("instance.transition.updateBack");
-  return phase?.kind === "update" && phase.target ? t("instance.transition.updatingTo", { target: phase.target }) : t("instance.transition.updating");
+  const target = update?.target ?? "";
+  if (update?.reason) return t("instance.transition.failedTo", { target, running: update.running });
+  if (tr.phase === "back") return t("instance.transition.updateBack");
+  if (update?.held) return t("instance.transition.held", { target });
+  return target ? t("instance.transition.updatingTo", { target }) : t("instance.transition.updating");
 }
 
 /** The transition followed after a read of the upkeep: `prev` the former one, `u` what the gateway says (null: it does not answer).
- * Nothing under way and no answer: nothing; the phase asked, then going; no answer in between: down; an answer whose phase is no longer
- * asked or going (done, or failed): back. */
+ * A restart goes by its phase (asked, going); an update by its own field `update`, composed by the gateway, which says `asked` at the click
+ * whatever the former cycle was. No answer in between: down. An answer that is no longer under way (the restart done or failed, the update
+ * done or failed, or gone): back. What was over before the page followed it is not followed. */
 export function nextInstanceTransition(prev: Transition | null, u: Upkeep | null): Transition | null {
   if (u === null) return prev && prev.phase !== "back" ? { ...prev, phase: "down" } : prev;
-  const p = u.phase;
-  if (prev?.kind === "update" && prev.phase === "asked" && p.state === "nothing") return prev;   // the pin's pull request is merged first: the cycle is asked after
-  if ((p.state === "asked" || p.state === "going") && p.kind) return { kind: p.kind, phase: prev?.phase === "down" && p.state === "going" ? "down" : p.state };
+  const p = u.phase, up = u.update;
+  if ((p.state === "asked" || p.state === "going") && p.kind === "restart") return { kind: "restart", phase: prev?.phase === "down" && p.state === "going" ? "down" : p.state };
+  if (up && up.step !== "done" && !up.reason) {
+    return { kind: "update", phase: prev?.kind === "update" && prev.phase === "down" && up.step !== "asked" ? "down" : up.step === "asked" ? "asked" : "going" };
+  }
   return prev && prev.phase !== "back" ? { ...prev, phase: "back" } : prev;
 }
 
