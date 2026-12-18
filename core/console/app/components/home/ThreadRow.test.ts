@@ -161,3 +161,69 @@ test("a thread just made is marked, once, for the list to show it", async () => 
   assert.equal((await mount(ThreadRow, { thread: thread(), fresh: true })).find("li")!.hasAttribute("data-fresh"), true);
   assert.equal((await mount(ThreadRow, { thread: thread() })).find("li")!.hasAttribute("data-fresh"), false);
 });
+
+test("563 a late row carries the alarm clock before its age, and a row on time none", async () => {
+  const late = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4, late: true }), grouped: true });
+  assert.ok(late.find("[data-test=thread-late]"));
+  assert.equal(late.find("[data-test=thread-late]")!.getAttribute("title"), "En retard");
+  assert.equal((await mount(ThreadRow, { thread: thread({ type: "card", state: "director", card: 4 }) })).find("[data-test=thread-late]"), null);
+});
+
+const grouped = (o: Partial<HomeThread> = {}) => mount(ThreadRow, { thread: thread({ type: "card", state: "director", agent: "", session: "", card: 5, word: "awaits", ...o }), grouped: true });
+
+test("563:C5 in a group the first icon is the gesture's: hand, hammer, alert, bubble", async () => {
+  const cases = [["asks", "i-lucide-hand"], ["awaits", "i-lucide-gavel"], ["failed", "i-lucide-circle-alert"]] as const;
+  for (const [word, icon] of cases) {
+    const m = await grouped({ word, waiting: word === "asks" ? [{ id: 1, text: "?", answerable: [], actor_name: "", label: "" }] as never : undefined });
+    assert.equal(m.find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
+    assert.equal(m.find("li")!.getAttribute("data-grouped"), "true");
+  }
+  const talk = await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true });
+  assert.equal(talk.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-message-circle");
+});
+
+test("563:C5 a card that leads to its page says the gesture's word, and « Trancher → » asks for the page", async () => {
+  const m = await grouped();
+  const go = m.find("[data-test=thread-go]") as HTMLElement;
+  assert.equal(go.textContent!.trim(), "Trancher →");
+  go.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  assert.equal(m.emitted.page!.length, 1);
+  assert.equal((await grouped({ word: "failed" })).find("[data-test=thread-go]")!.textContent!.trim(), "Voir pourquoi →");
+});
+
+test("563:C5 a card with a question has no button: it is answered in place; a conversation has none either", async () => {
+  assert.equal((await grouped({ word: "asks", waiting: [{ id: 1, text: "?", answerable: [], actor_name: "", label: "" }] as never })).find("[data-test=thread-go]"), null);
+  assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true })).find("[data-test=thread-go]"), null);
+});
+
+test("563:C5 the reason of a stop is read on the row; out of a group nothing changes", async () => {
+  assert.equal((await grouped({ word: "failed", why: "outil manquant" })).find("[data-test=thread-why]")!.textContent!.trim(), "outil manquant");
+  const plain = await mount(ThreadRow, { thread: thread({ type: "card", state: "director", session: "", card: 5, word: "failed", why: "x" }) });
+  assert.equal(plain.find("[data-test=thread-go]"), null);
+  assert.equal(plain.find("[data-test=thread-why]"), null);
+  assert.equal(plain.find("li")!.getAttribute("data-grouped"), null);
+  assert.equal(plain.find("[data-test=thread-state] *")!.getAttribute("data-icon"), "i-lucide-hand");
+});
+
+test("563:C5 the alarm clock is the group's: out of a group a late row has none", async () => {
+  assert.equal((await mount(ThreadRow, { thread: thread({ type: "request", state: "director", session: "", card: 4, late: true }) })).find("[data-test=thread-late]"), null);
+});
+
+test("563:C5 a learning or a request that awaits a verdict or failed says « Trancher → » or « Voir pourquoi → », with its gesture's icon", async () => {
+  for (const [word, go, icon] of [["awaits", "Trancher →", "i-lucide-gavel"], ["failed", "Voir pourquoi →", "i-lucide-circle-alert"]] as const) {
+    for (const type of ["learning", "request"] as const) {
+      const m = await grouped({ type, word });
+      assert.equal(m.find("[data-test=thread-go]")!.textContent!.trim(), go);
+      assert.equal(m.find("[data-test=thread-state] *")!.getAttribute("data-icon"), icon);
+    }
+  }
+});
+
+test("563:C5 a conversation in a group says « Reprendre »: the gesture's icon is titled with it", async () => {
+  const m = await mount(ThreadRow, { thread: thread({ state: "director" }), grouped: true });
+  assert.equal(m.find("[data-test=thread-state]")!.getAttribute("title"), "Reprendre");
+  assert.match(m.find("[data-test=thread-state] .sr-only")!.textContent!, /Reprendre/);
+  const card = await grouped({ word: "awaits" });
+  assert.equal(card.find("[data-test=thread-state]")!.getAttribute("title"), "Trancher");
+  assert.equal((await mount(ThreadRow, { thread: thread({ state: "director" }) })).find("[data-test=thread-state]")!.getAttribute("title"), "À toi", "out of a group, the state");
+});

@@ -381,6 +381,7 @@
       "answer": "Répondre",
       "decide": "Trancher",
       "health": "Ça tourne ?",
+      "resume": "Reprendre",
       "look": "Voir pourquoi",
       "healthOk": "Ça tourne.",
       "healthUnknown": "État inconnu : {part}, {said}.",
@@ -459,9 +460,16 @@
         "sent": "Demande envoyée. Elle est suivie dans les fils.",
         "none": "Aucune demande possible : parle d'abord au steward de l'instance."
       },
+      "hand": {
+        "said": "{label} : {n} demande, la plus ancienne attend depuis {since}.|{label} : {n} demandes, la plus ancienne attend depuis {since}.",
+        "saidLate": "{label} : {n} demande, dont {late} en retard, la plus ancienne attend depuis {since}.|{label} : {n} demandes, dont {late} en retard, la plus ancienne attend depuis {since}.",
+        "oldest": "Attente la plus longue"
+      },
       "threads": {
         "title": "Fils",
         "scope": "Hors board",
+        "scopeHand": "à toi · boards compris",
+        "late": "En retard",
         "label": "Filtrer par état",
         "typesLabel": "Filtrer par type",
         "all": "Tout",
@@ -476,7 +484,8 @@
           "board": "Steward du board",
           "instance": "Steward de l'instance",
           "learning": "Apprentissage",
-          "request": "Requête"
+          "request": "Requête",
+          "card": "Carte"
         },
         "typeHidden": "{type} (masqués)",
         "reading": "Lecture des fils",
@@ -484,13 +493,12 @@
         "showTypes": "Tout afficher",
         "empty": {
           "all": "Aucun fil ouvert ni clos depuis 24 h.",
-          "hand": "Aucun fil n'attend ta réponse.",
+          "hand": "Rien ne t'attend.",
           "agent": "Aucun agent ne travaille sur un fil en ce moment.",
           "queued": "La file est vide.",
           "failed": "Aucun fil en échec.",
           "closed": "Aucun fil clos ces 7 derniers jours."
         },
-        "cardsWait": "Mais {n} carte attend sur les boards : déplie son ✋.|Mais {n} cartes attendent sur les boards : déplie leur ✋.",
         "seeAll": "Voir tous les fils",
         "seeClosed": "Voir les clos sur 7 jours",
         "hidden": "{n} fil clos depuis plus de 24 h, masqué.|{n} fils clos depuis plus de 24 h, masqués.",
@@ -501,7 +509,8 @@
         "notice": {
           "conversations": "Les conversations n'ont pas pu être lues : l'absence d'une ligne ne dit rien.",
           "learnings": "Les apprentissages n'ont pas pu être lus : l'absence d'une ligne ne dit rien.",
-          "requests": "Les requêtes n'ont pas pu être lues : l'absence d'une ligne ne dit rien."
+          "requests": "Les requêtes n'ont pas pu être lues : l'absence d'une ligne ne dit rien.",
+          "cards": "Les cartes en attente sur les boards n'ont pas pu être lues : l'absence d'une ligne ne dit rien."
         },
         "step": "Étape {at} sur {of} : {label}",
         "outcome": {

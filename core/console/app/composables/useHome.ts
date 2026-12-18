@@ -4,7 +4,7 @@
 // told apart from one that found nothing: `cards` and `attention` are `loading`, `failed` or `ok`, and nothing waits (`calm`) only when
 // both read. The instance's upkeep keeps its last good answer when a later read fails: its failure shows only if it never read.
 import type { InjectionKey } from "vue";
-import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, THREAD_OUTCOME_WORDS, homeBoardLines, homeCardThreads, homeGroups, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
+import { homeBand, homeCanClose, homeCanReply, homeOpensInPanel, THREAD_OUTCOME_WORDS, homeBoardLines, homeCardThreads, homeGroups, homeHand, homeHealth, homeMadeBoards, homeThreadCounts, homeThreadView, homeThreadBoards, homeThreads, THREAD_TYPES, type HomeFilter, type HomeSource, type HomeThread, type HomeRead, type HomeReads, type HomeScope, type ThreadAct, type ThreadType } from "../utils/home";
 import type { AskReply } from "../utils/receipt";
 import type { Schemas } from "../utils/gateway.gen";
 
@@ -53,6 +53,14 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
   const scope = ref<HomeScope>("");
   const types = ref<ThreadType[]>([...THREAD_TYPES]);
   const threadView = computed(() => homeThreadView(threads.value, scope.value, types.value, reads.held?.value));
+  // « À toi » by board (card 563): the cards the band counts as cards (`cardsWaiting`) in a group each, the threads at the hand in « Hors board ». The fold is the page's, so a refresh, an answer or a group that empties and comes back leave it as it was.
+  const handGroups = computed(() => (scope.value === "hand"
+    ? homeHand(homeThreadView(threads.value, "hand", types.value, reads.held?.value).rows, (reads.cards.value ?? []).filter((a) => !threaded.value.has(a.card.board)), looks.value, now.value) : null));
+  const folded = ref<string[]>([]);
+  const fold = (key: string) => { folded.value = folded.value.includes(key) ? folded.value.filter((k) => k !== key) : [...folded.value, key]; };
+  // Under « À toi » the list is reading until the cards are, and a card read that failed is a notice: it is never taken for « nothing ».
+  const listRead = computed<"loading" | "ok">(() => (threadsRead.value === "loading" || (scope.value === "hand" && cards.value === "loading") ? "loading" : "ok"));
+  const listNotices = computed<HomeSource[]>(() => [...notices.value, ...(scope.value === "hand" && cards.value === "failed" ? ["cards" as const] : [])]);
   const toggleType = (type: ThreadType) => { types.value = types.value.includes(type) ? types.value.filter((k) => k !== type) : THREAD_TYPES.filter((k) => k === type || types.value.includes(k)); };
   const allTypes = () => { types.value = [...THREAD_TYPES]; };
   // A card's thread leads to the card's page (its gestures come in T6); a conversation opens the layout's panel.
@@ -157,7 +165,7 @@ export function useHome(reads: HomeReads | undefined = inject(HOME)) {
     if (a.act === "pull") return openPull(a.thread.card ?? 0);
     if (a.thread.type === "learning" && a.thread.card) return readPull(a.thread.card);   // « opened »: the menu needs the card's pull request
   };
-  return { setup: reads.setup, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, cardsWaiting };
+  return { setup: reads.setup, hand: computed(() => counts.value.hand), openDemand, made, act, canReply, canClose, composing, compose, reply, close, relaunchThread, pulls, readPull, openPull, decideThread, boardsRead, boardLines, unfolded, unfold, resumeBoard, cards, attention, items, groups, total, calm, health, relaunch, relaunching, refusedAt, answered, answer, retell, answering: acting.busy, loading, band, filter, pick, fresh, threadsRead, notices, threads, threadView, scope, types, setScope, toggleType, allTypes, openThread, pageThread, handGroups, folded, fold, listRead, listNotices };
 }
 
 /** Why the line is held, as the attention says it (its `why`); « » when it is not held. */

@@ -21,8 +21,8 @@ const now = useNow();
       <component :is="home.setup" v-if="home.setup" mode="home" />
       <template v-if="!home.fresh.value">
         <div class="home__body">
-          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.threadsRead.value === 'loading' ? 'loading' : 'ok'" :notices="home.notices.value" :cards="home.cardsWaiting.value" :composing="home.composing.value" :fresh="home.made.value" :pulls="home.pulls.value" :busy="home.answering.value"
-                       @scope="home.setScope" @type="home.toggleType" @types="home.allTypes" @open="home.openThread" @page="home.pageThread" @act="home.act" />
+          <HomeThreads :view="home.threadView.value" :scope="home.scope.value" :types="home.types.value" :read="home.listRead.value" :hand="home.handGroups.value" :folded="home.folded.value" :notices="home.listNotices.value" :composing="home.composing.value" :fresh="home.made.value" :pulls="home.pulls.value" :busy="home.answering.value"
+                       @scope="home.setScope" @type="home.toggleType" @types="home.allTypes" @fold="home.fold" @open="home.openThread" @page="home.pageThread" @act="home.act" />
           <div class="home__side">
             <HomeBoards :lines="home.boardLines.value" :read="home.boardsRead.value" :unfolded="home.unfolded.value" :now="now" :answering="home.answering.value" @unfold="home.unfold" @reply="home.answer" @resume="home.resumeBoard" />
           </div>

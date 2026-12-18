@@ -313,10 +313,80 @@ test("a click on a thread asks the layout's panel to open it; ⌘-click goes to 
   await unmount();
 });
 
-test("the cards that wait on the boards are counted for the hand's empty state", async () => {
-  const { result, unmount } = await open(reads({ cards: ref([wait(1, "site", "2026-11-17T10:00:00Z")]) }));
-  assert.equal(result.cardsWaiting.value, 1);
+const mine = (o: Record<string, unknown> = {}) => reads({
+  boards: ref([board("debussy"), board("site")]), conversations: ref([thread("a", "director")]),
+  cards: ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-17T10:00:00Z")]), ...o,
+});
+
+test("563:C10 the groups of the hand are only under « À toi »: every other filter stays a flat list", async () => {
+  const { result, unmount } = await open(mine());
+  for (const s of ["", "agent", "queued", "failed", "closed"] as const) { result.setScope(s); assert.equal(result.handGroups.value, null, s || "all"); }
+  result.setScope("hand");
+  assert.deepEqual(result.handGroups.value!.map((g) => g.key).sort(), ["board:debussy", "board:site", "off"]);
   await unmount();
+});
+
+test("563:C3 the rows of the groups add up to the hand of the band, a card counted once", async () => {
+  const { result, unmount } = await open(mine());
+  result.setScope("hand");
+  assert.equal(result.handGroups.value!.reduce((n, g) => n + g.rows.length, 0), 4);
+  assert.equal(result.band.value.counts[0]!.n, 4);
+  await unmount();
+});
+
+test("563:C3 a card of a board whose cards are threads is counted once, off the boards", async () => {
+  const { result, unmount } = await open(reads({
+    boards: ref([board("debussy"), own]), cards: ref([wait(5, "self", "2026-11-27T11:30:00Z"), wait(6, "debussy", "2026-11-27T11:30:00Z")]), cardThreads: ref([listed("self", 5)]),
+  }));
+  result.setScope("hand");
+  assert.deepEqual(result.handGroups.value!.map((g) => [g.key, g.rows.length]).sort(), [["board:debussy", 1], ["off", 1]]);
+  assert.equal(result.band.value.counts[0]!.n, 2);
+  await unmount();
+});
+
+test("563:C7 a folded group stays folded when the reads change, and when it empties then comes back; the others are never folded by it", async () => {
+  const cards = ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z")]);
+  const { result, unmount } = await open(reads({ cards }));
+  assert.deepEqual(result.folded.value, [], "all unfolded on arrival");
+  result.fold("board:site");
+  cards.value = [wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(4, "site", "2026-11-17T12:00:00Z")];
+  await settle();
+  assert.deepEqual(result.folded.value, ["board:site"]);
+  cards.value = [wait(2, "debussy", "2026-11-16T10:00:00Z")];
+  await settle();
+  cards.value = [wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(5, "site", "2026-11-17T12:00:00Z")];
+  await settle();
+  assert.deepEqual(result.folded.value, ["board:site"], "it comes back folded");
+  result.fold("board:site");
+  assert.deepEqual(result.folded.value, [], "a second press unfolds it");
+  await unmount();
+});
+
+test("563:C6 a card that was answered leaves its group, the group that empties is gone, and the fold of the others holds", async () => {
+  const cards = ref([wait(1, "site", "2026-11-17T10:00:00Z"), wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-16T11:00:00Z")]);
+  const { result, unmount } = await open(reads({ cards }));
+  result.setScope("hand");
+  result.fold("board:debussy");
+  cards.value = [wait(2, "debussy", "2026-11-16T10:00:00Z"), wait(3, "debussy", "2026-11-16T11:00:00Z")];
+  await settle();
+  assert.deepEqual(result.handGroups.value!.map((g) => [g.key, g.rows.length]), [["board:debussy", 2]]);
+  assert.deepEqual(result.folded.value, ["board:debussy"]);
+  await unmount();
+});
+
+test("563:C9 under « À toi » the list is reading while the cards are, and their failure is a notice, never « nothing »", async () => {
+  const loading = await open(reads({ cards: ref(undefined) }));
+  assert.equal(loading.result.listRead.value, "ok", "under « Tout » nothing changes");
+  loading.result.setScope("hand");
+  assert.equal(loading.result.listRead.value, "loading");
+  await loading.unmount();
+  const failed = await open(reads({ cardsError: ref(new Error("502")) }));
+  failed.result.setScope("hand");
+  assert.deepEqual(failed.result.listNotices.value, ["cards"]);
+  assert.equal(failed.result.listRead.value, "ok");
+  failed.result.setScope("");
+  assert.deepEqual(failed.result.listNotices.value, []);
+  await failed.unmount();
 });
 
 // The cards as threads (card 205, T5): the own board's learnings and the post boards' requests.
