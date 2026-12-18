@@ -30,7 +30,7 @@ def refused_as_no_taker(call):
 def test_an_update_is_refused_when_start_is_dead_and_nothing_is_written(drafted_repo):
     r = drafted_repo
     r.world.published, r.world.start_alive = ["0.0.2"], False
-    keeper, locked = r.world.keeper(named(r)), []
+    keeper, locked = r.world.keeper(named(r)), list[object]()
     refused_as_no_taker(lambda: keeper.update(DIRECTOR, "0.0.2", lock=locked.append))
     assert keeper.draft().subjects == [] and not keeper.draft().asked and locked == []
 
