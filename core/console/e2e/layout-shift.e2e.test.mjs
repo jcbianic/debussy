@@ -300,11 +300,13 @@ for (const width of [1200, 1440]) {
       let steps = 0;
       while (await next.getAttribute("aria-disabled") !== "true" && steps < 5) {
         const url = page.url();
+        await page.evaluate(() => { window.__t = []; clearInterval(window.__i); window.__i = setInterval(() => { const st = window.useNuxtApp().payload.state; const r = document.querySelector(".page"); const n = document.querySelector("[data-test=card-column-next]"); window.__t.push([Math.round(performance.now()), location.pathname, r ? r.getAttributeNames().filter((x) => x !== "class" && x !== "style").join("+") : "-", String(st["$saside-squeezed"]) + "/" + String(st["$saside-folded"]) + "/" + String(st["$ssidebar-squeezed"]), n ? Math.round(n.getBoundingClientRect().x) : -1, document.querySelector("[data-test=aside-fold]")?.getAttribute("aria-expanded")]); }, 40); });   // TEMP-566
         await next.click();
         await page.waitForFunction((u) => location.href !== u, url);
         const x = await arrow();
         steps++;
         walk.push(`${new URL(page.url()).pathname} ${x.toFixed(1)}`);
+        console.log("TEMP566TRACE", width, JSON.stringify(await page.evaluate(() => { clearInterval(window.__i); const out = []; let last = ""; for (const e of window.__t) { const k = e.slice(1).join("|"); if (k !== last) out.push(e.join("|")); last = k; } return out; })), JSON.stringify(await page.evaluate(() => ({ cookie: document.cookie.split("; ").filter((c) => /width|sidebar|aside/.test(c)), w: innerWidth }))));   // TEMP-566
         assert.ok(Math.abs(x - first) <= 1, `the arrow moved from ${first} to ${x} at ${page.url()}`);
       }
       t.diagnostic(`${walk.join(" | ")}`);
