@@ -307,6 +307,7 @@ for (const width of [1200, 1440]) {
         const x = await arrow();
         steps++;
         walk.push(`${new URL(page.url()).pathname} ${x.toFixed(1)}`);
+        if (Math.abs(x - first) > 1) console.log("TEMP566SQ", width, JSON.stringify(await page.evaluate(() => window.__sq)));   // TEMP-566
         console.log("TEMP566TRACE", width, JSON.stringify(await page.evaluate(() => { clearInterval(window.__i); const out = []; let last = ""; for (const e of window.__t) { const k = e.slice(1).join("|"); if (k !== last) out.push(e.join("|")); last = k; } return out; })), JSON.stringify(await page.evaluate(() => ({ cookie: document.cookie.split("; ").filter((c) => /width|sidebar|aside/.test(c)), w: innerWidth }))));   // TEMP-566
         assert.ok(Math.abs(x - first) <= 1, `the arrow moved from ${first} to ${x} at ${page.url()}`);
       }
