@@ -188,3 +188,14 @@ test("414:C9 a merge not aligned with no cause listed keeps its reason, with no 
   assert.match(text(find("[data-test=draft-why]")), /le distant ne répond pas/);
   assert.doesNotMatch(text(find("[data-test=draft-pop]")), /ci-dessus/);
 });
+
+test("567:C1 a refused publication opens the popover again on the refusal", async () => {
+  const { find, set } = await mount(DraftPill, props(waiting({ subjects: three, count: 3 })));
+  const pop = find("[data-popover]")!;
+  (find("[data-test=draft-publish]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  assert.equal(pop.hasAttribute("data-open"), false);
+  await set({ failure: "rien ne prend les demandes" });
+  assert.equal(pop.hasAttribute("data-open"), true);
+  assert.equal(text(find("[data-test=draft-failure]")), "rien ne prend les demandes");
+});

@@ -511,6 +511,9 @@ class Keeper:
                 blockers = aligning.blockers(git.standing(i.folder))
                 self._draft.keep(Outcome(state="align_refused", title=title, url=url, why=e.why, blockers=blockers))
             raise
+        except Exception as e:  # the follow-up stopped (typer.Exit after a failed sync): the request must not stay under way
+            self._update_failed(e)
+            raise
         if self._draft is not None:
             restart = done.reloaded.restart if done.reloaded is not None else []
             self._draft.keep(
@@ -624,13 +627,21 @@ class Keeper:
         moved = self._runtime.repin(folder, lock or (lambda _: None), version)
         if self._draft is None:
             self._ask_update(moved.after, others, before)
-            (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+            try:
+                (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+            except Exception as e:
+                self._update_failed(e)
+                raise
             if self._folder is not None:
                 updating.stamp(self._folder, self._runtime.phase().asked_at, moved.after)
             return self.draft()
         self._draft.record(["pyproject.toml", "uv.lock"], f"Pin Debussy {moved.after}", caller)
         self._ask_update(moved.after, others, before)
         return self.draft()
+
+    def _update_failed(self, e: Exception) -> None:
+        if self._folder is not None:
+            updating.fail(self._folder, str(e) or "le suivi de la mise à jour s'est arrêté : voir la sortie de la commande qui l'a lancée")
 
     def _ask_update(self, target: str, others: int, outcome: Outcome | None) -> None:
         if self._folder is not None:

@@ -58,6 +58,7 @@ const head = computed(() => {
   }
 });
 const canPublish = computed(() => state.value === "pending" || state.value === "conflict" || state.value === "failed");
+watch(() => props.failure, (f) => { if (f) open.value = true; });   // a refusal is said where the click was: the window closed at the click, so it opens again on it
 function publish() { open.value = false; emit("publish"); }
 function restart() { open.value = false; emit("restart"); }
 </script>

@@ -110,3 +110,16 @@ test("567:C1 a dead start turns the pill bad, shows its words with the command i
   assert.equal(find("[data-test=update-taker-alert]"), null);
   assert.equal(pill.getAttribute("data-tone"), "warn");
 });
+
+test("567:C1 a refused click opens the popover again on the refusal, where the click was", async () => {
+  const { find, set } = await mount(UpdatePill, props());
+  const pop = find("[data-popover]")!;
+  (find("[data-test=apply]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  (find("[data-test=apply-confirm]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  assert.equal(pop.hasAttribute("data-open"), false, "the click closes the window");
+  await set({ applyError: "rien ne prend les demandes" });
+  assert.equal(pop.hasAttribute("data-open"), true);
+  assert.match(text(find("[data-test=update-pop]")), /rien ne prend les demandes/);
+});

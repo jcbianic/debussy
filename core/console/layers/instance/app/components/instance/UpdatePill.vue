@@ -25,6 +25,7 @@ const label = computed(() => {
 });
 const versions = computed(() => instanceVersions(props.about, props.update));
 function apply(...version: [string?]) { open.value = false; emit("apply", ...version); }
+watch(() => props.applyError, (e) => { if (e) open.value = true; });   // a refusal is said where the click was: the window closed at the click, so it opens again on it
 </script>
 
 <template>

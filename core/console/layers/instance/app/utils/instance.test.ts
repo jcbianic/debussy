@@ -252,7 +252,7 @@ test("an update with no field any more is over; a restart goes by its phase whil
 test("a restart or an update waits for its button while it is asked or going on, and for that kind alone", () => {
   assert.equal(instanceBusy(upkeepAt("asked", "restart"), "restart"), true);
   assert.equal(instanceBusy(upkeepAt("nothing", null, updating({ step: "preparing" })), "update"), true);
-  assert.equal(instanceBusy(upkeepAt("nothing", null, updating({ step: "preparing", held: true })), "update"), true);
+  assert.equal(instanceBusy(upkeepAt("nothing", null, updating({ step: "preparing", held: true })), "update"), false);   // held: the buttons stay live
   assert.equal(instanceBusy(upkeepAt("going", "update", updating({ step: "ready" })), "restart"), false);
   assert.equal(instanceBusy(upkeepAt("done", "update", updating({ step: "done" })), "update"), false);
   assert.equal(instanceBusy(upkeepAt("nothing", null, updating({ step: "publishing", reason: "conflict" })), "update"), false);

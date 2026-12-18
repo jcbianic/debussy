@@ -3,6 +3,7 @@
 asked); `progress`, pure, composes from it, the publication's outcome and the cycle's phase the one `Updating` the console shows.
 
     ask(runtime, target, at, others, outcome)   the request written (an earlier one is overwritten)
+    fail(runtime, why)                          the request's failure kept, when the follow-up raised and no outcome or cycle will say it
     stamp(runtime, cycle)                       the cycle the alignment asked, kept on the request (when it names the version asked)
     read(runtime)                               the request, or None
     progress(asked, outcome, phase, running, taker)   the `Updating` to show, or None
@@ -33,6 +34,7 @@ class Request(BaseModel):
     others: int = 0  # the other gestures the publication carries
     outcome: Outcome | None = None  # how the last publication stood at the click: only a different one is news
     cycle: str = ""  # `asked_at` of the cycle the alignment asked for this version; empty until then
+    failed: str = ""  # why the follow-up stopped (it raised where nothing else is kept); empty until then
 
 
 class Updating(View):
@@ -67,6 +69,12 @@ def stamp(runtime: Path, cycle: str, target: str | None) -> None:
     """The cycle the alignment asked kept on the request, when the request is for `target`."""
     if (asked := read(runtime)) is not None and asked.target == target and cycle:
         (runtime / UPDATING).write_text(asked.model_copy(update={"cycle": cycle}).model_dump_json())
+
+
+def fail(runtime: Path, why: str) -> None:
+    """The request ended by a failure nothing else records: it is no longer « under way » for ever."""
+    if (asked := read(runtime)) is not None and not asked.failed:
+        (runtime / UPDATING).write_text(asked.model_copy(update={"failed": why}).model_dump_json())
 
 
 def _pr(url: str) -> str:
@@ -105,6 +113,16 @@ def _cycle(phase: Phase, running: str, taker: bool, asked: Request | None) -> Up
 def progress(asked: Request | None, outcome: Outcome | None, phase: Phase, running: str, taker: bool) -> Updating | None:
     if asked is None or running == asked.target:  # nothing asked from here, or reached: the cycle alone says it
         return _cycle(phase, running, taker, None) if phase.kind == "update" else None
+    if asked.failed:  # the follow-up raised: the way out is what it said
+        return Updating(
+            step="aligning",
+            target=asked.target,
+            running=running,
+            asked_at=asked.asked_at,
+            others=asked.others,
+            reason="failed",
+            why=asked.failed,
+        )
     if asked.cycle:  # the alignment asked our cycle
         if phase.kind == "update" and phase.asked_at == asked.cycle:
             return _cycle(phase, running, taker, asked)

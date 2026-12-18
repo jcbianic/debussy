@@ -157,3 +157,19 @@ def test_without_a_draft_the_cycle_asked_at_once_is_the_one_followed(instance_re
     assert keeper.state().update.step == "preparing"
     Cycle(r.state).take()
     assert keeper.state().update.step == "preparing"
+
+
+@pytest.mark.proves("567:C4")
+def test_a_follow_up_that_raises_leaves_a_failure_not_a_request_under_way_for_ever(instance_repo):
+    r = instance_repo
+    r.world.published = ["0.0.2"]
+    keeper = r.world.keeper(named(r))
+
+    def follow(version):
+        raise RuntimeError  # the CLI's `typer.Exit` after a failed `uv sync --locked`: it says nothing
+
+    with pytest.raises(RuntimeError):
+        keeper.update(DIRECTOR, "0.0.2", lock=lock, follow=follow)
+    up = keeper.state().update
+    assert (up.step, up.reason, up.held) == ("aligning", "failed", False)
+    assert up.why

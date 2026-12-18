@@ -208,7 +208,7 @@ export const instanceVersions = (a: About | null | undefined, u: UpdateCheck | n
 /** A restart (or an update) is asked or going on: its button waits. */
 export const instanceBusy = (u: Upkeep | null | undefined, kind: Transition["kind"]): boolean => {
   if (!u) return false;
-  if (kind === "update") return !!u.update && u.update.step !== "done" && !u.update.reason;   // held is still under way
+  if (kind === "update") return !!u.update && u.update.step !== "done" && !u.update.reason && !u.update.held;   // held waits for a `debussy start`: the buttons stay live (the refusal says why)
   return (u.phase.state === "asked" || u.phase.state === "going") && u.phase.kind === kind;
 };
 
