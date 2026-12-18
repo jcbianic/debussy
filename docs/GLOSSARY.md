@@ -678,6 +678,10 @@ A card **split** into 2 to 20 **sub-cards** on its board, in one act: the sub-ca
 have ended (ADR 0069). It and its sub-cards may `tell` each other, never sisters (ADR 0109). French: *carte mère*, *sous-carte*, *découpage*.
 _Avoid_: Epic, family, child, subtask
 
+**Bounds (of a parent card)**:
+The states from its least advanced sub-card at work to its most advanced, in the board's order: the parent card stays between them, brought back to the bound it crossed and refused any move outside (ADR 0069). French: *bornes*.
+_Avoid_: Range, clamp, placing the mother
+
 **Theme**:
 The subject of the product a card moved forward: one short name, one per card, that an agent gives and the Director corrects; the
 Director's own stands (ADR 0111). A card with none is « sans thème ». French: *thème*.
