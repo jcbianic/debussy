@@ -1,6 +1,6 @@
 // End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
 // `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the instance's folders, to read its ledger and logs).
-import { test, before, beforeEach, after } from "node:test";
+import { test, before, beforeEach, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -127,6 +127,12 @@ before(async () => {
   page.on("console", (m) => m.type() === "error" && errors.push((m.location().url ? `${m.text()} (${m.location().url})` : m.text()) + (/Hydration/.test(m.text()) ? ` [during: ${running}]` : "")));
 }, { timeout: 600_000 });   // the first `debussy start` builds the console
 
+// TEMP-566 (to remove): what the page was when a test failed
+afterEach(async (t) => {
+  if (t.passed !== false) return;
+  let d; try { d = await page.evaluate(() => ({ url: location.href, w: innerWidth, h: innerHeight, shell: document.querySelector(".shell")?.getAttributeNames().join(","), collapsed: document.querySelector(".shell")?.hasAttribute("data-collapsed"), drawer: document.querySelector("#rail")?.getAttribute("data-drawer"), cookies: document.cookie, ls: Object.keys(localStorage).join(","), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 300) })); } catch (e) { d = { err: String(e) }; }
+  console.log("TEMP566", JSON.stringify({ test: t.name.slice(0, 60), ...d }));
+}); // END TEMP-566
 beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
 
 // What the run leaves is put away when it ends and when it is killed (`onKilled`: `after` does not run then); once, whichever comes first.
