@@ -7614,7 +7614,7 @@ test("462:C1 462:C2 462:C3 462:C4 462:C5 462:C6 a markdown reads as a page: a co
   assert.deepEqual(await text(), before);
 });
 
-test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells wraps instead of scrolling, at 1440px and at 1920px (the rail a gutter, the sheet 72rem)", EACH, async () => {
+test("572:C1 572:C2 572:C3 543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells wraps instead of scrolling, at 1440px and at 1920px (the rail a gutter, the sheet 72rem)", EACH, async () => {
   writeFileSync(join(instance, "boards", "lecture.toml"), READING_BOARD);
   for (let i = 0; i < 100 && (await gateway(`/boards/lecture`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une colonne plus large", board: "lecture" }) })).json();
@@ -7622,7 +7622,7 @@ test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells
   writeFileSync(path, READING_DOC);
   const put = debussy("card", "artifact", "--id", String(id), "--type", "framing", "--file", path);
   assert.equal(put.status, 0, put.stderr);
-  for (const [width, sheet] of [[1440, 1152], [1920, 1152]]) {
+  for (const [width, sheet] of [[1440, 1152], [1920, 1152], [2560, 1152]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${BASE}/boards/lecture/cards/${id}/artifacts/framing/1`);
     await hydrated();
@@ -7634,12 +7634,16 @@ test("543:C1 543:C7 the reading column is 72ch (647px) and a table of long cells
       return {
         p: document.querySelector(".md--page > p").getBoundingClientRect().width,
         sheet: document.querySelector("[data-view=formatted]").getBoundingClientRect().width,
+        gap: document.querySelector(".md--page > p").getBoundingClientRect().left - document.querySelector(".page").getBoundingClientRect().left,
+        flush: document.querySelector("[data-view=formatted]").getBoundingClientRect().left - document.querySelector(".page__main").getBoundingClientRect().left,
         wraps: wrapping.scrollWidth === wrapping.clientWidth,
         wideScrolls: wide.scrollWidth > wide.clientWidth,
       };
     });
     assert.ok(Math.abs(m.p - 647) <= 2, `${width}: column ${m.p}`);
     assert.ok(Math.abs(m.sheet - sheet) <= 2, `${width}: sheet ${m.sheet}`);
+    assert.ok(Math.abs(m.gap - 56) <= 1, `${width}: left margin ${m.gap}`);
+    assert.ok(Math.abs(m.flush) <= 1, `${width}: sheet flush with main ${m.flush}`);
     assert.equal(m.wraps, true, `${width}: the table of long cells wraps`);
     assert.equal(m.wideScrolls, true, `${width}: a wide table still scrolls in its block`);
   }
