@@ -373,7 +373,10 @@ class Cycle:
         ids = [s.id for s in self.states]
         if ids.index(low.id) <= ids.index(to.id) <= ids.index(high.id):
             return ""
-        at = lambda s: ", ".join(str(k.number) for k in f.children if not k.outcome and k.state == s.id)  # noqa: E731
+
+        def at(s: State) -> str:
+            return ", ".join(str(k.number) for k in f.children if not k.outcome and k.state == s.id)
+
         return f"la carte mère reste entre {low.id} ({at(low)}) et {high.id} ({at(high)}), où sont ses sous-cartes au travail : pas {to.id}"
 
     def gates(self, f: Facts) -> tuple[Gate, ...]:

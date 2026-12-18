@@ -869,12 +869,12 @@ def bounded(sealed):
 
 
 @pytest.mark.proves("573:C5")
-def test_a_mother_is_refused_a_state_outside_her_sub_cards_and_nothing_is_written(bounded):
+@pytest.mark.parametrize("to", ["framing", "validation"])
+def test_a_mother_is_refused_a_state_outside_her_sub_cards_and_nothing_is_written(bounded, to):
     before = kinds(bounded, 1)
-    for to in ("framing", "validation"):
-        err = refusal(lambda: bounded.cards.set("1", Change.to_state(to)))
-        assert (err.kind, err.code) == (Kind.REFUSED, "BOUNDS")
-        assert "build (2, 3)" in err.why
+    err = refusal(lambda: bounded.cards.set("1", Change.to_state(to)))
+    assert (err.kind, err.code) == (Kind.REFUSED, "BOUNDS")
+    assert "build (2, 3)" in err.why
     assert bounded.cards.get("1").card.state == "build" and kinds(bounded, 1) == before
 
 
