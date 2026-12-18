@@ -1,6 +1,6 @@
 // End to end, the Session, Card and Board bricks, the instance and the account: everything is started by `debussy start` (ledger, the console built unless a build of its sources for this gateway is there, gateway, console), with a fake
 // `claude`, a fake `gh` and a real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the instance's folders, to read its ledger and logs).
-import { test, before, beforeEach, afterEach, after } from "node:test";
+import { test, before, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -127,12 +127,6 @@ before(async () => {
   page.on("console", (m) => m.type() === "error" && errors.push((m.location().url ? `${m.text()} (${m.location().url})` : m.text()) + (/Hydration/.test(m.text()) ? ` [during: ${running}]` : "")));
 }, { timeout: 600_000 });   // the first `debussy start` builds the console
 
-// TEMP-566 (to remove): what the page was when a test failed
-afterEach(async (t) => {
-  if (t.passed !== false) return;
-  let d; try { d = await page.evaluate(() => ({ url: location.href, w: innerWidth, h: innerHeight, shell: document.querySelector(".shell")?.getAttributeNames().join(","), collapsed: document.querySelector(".shell")?.hasAttribute("data-collapsed"), drawer: document.querySelector("#rail")?.getAttribute("data-drawer"), cookies: document.cookie, ls: Object.keys(localStorage).join(","), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 300), main: (document.querySelector("main")?.innerText ?? "nomain").replace(/\s+/g, " ").slice(0, 400), tests: [...document.querySelectorAll("main [data-test]")].slice(0, 12).map((e) => e.getAttribute("data-test")).join(",") })); } catch (e) { d = { err: String(e) }; }
-  console.log("TEMP566", JSON.stringify({ test: t.name.slice(0, 60), ...d }));
-}); // END TEMP-566
 beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
 
 // What the run leaves is put away when it ends and when it is killed (`onKilled`: `after` does not run then); once, whichever comes first.
@@ -2012,8 +2006,6 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   const cards = new RegExp(`/api/cards/board/${fluxId}$`);
   const matched = (url) => cards.test(url.pathname);
   const hold = async (route) => { await held; await route.continue().catch(() => {}); };   // released as the route is removed, the page may be gone: nothing left to continue
-  page.on("request", (r) => { if (/\/api\/cards\/board\//.test(r.url())) console.log("TEMP566REQ", Date.now(), r.method(), r.url(), r.resourceType()); });   // TEMP-566
-  console.log("TEMP566ROUTES", fluxId, String(cards));   // TEMP-566
   await page.route(matched, hold);   // its cards, held back (unrouted by the same two: a route left on keeps the browser's cache off)
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
