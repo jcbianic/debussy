@@ -320,7 +320,7 @@ async function at(width, path, run) {
 }
 const folded = (p) => p.locator("[data-test=aside-fold]").getAttribute("aria-expanded").then((v) => v === "false");
 // An open rail is read two frames after hydration: the first ResizeObserver callback must have passed.
-const settled = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));   // and every animation and transition ended: a panel measured on its way in is not at its width
+const settled = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 // True when the middle of `selector`, scrolled into view, is the element itself (or inside it): nothing lies over it.
 const reachable = (p, selector) => p.locator(selector).evaluate((el) => {
   el.scrollIntoView({ block: "center" });
@@ -356,7 +356,7 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
 });
 
 // 539: the conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
-const railWidth = async (p) => (await p.locator("[data-test=page-rail]").boundingBox()).width;
+const railWidth = async (p) => Math.round((await p.locator("[data-test=page-rail]").boundingBox()).width * 10) / 10;   // a layout unit is 1/64 px: 480 is read 479.99994 on some machines
 const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
 
 // The engine reads `plans/plan.toml` into the ledger on its next pass, like the board file: the team is there from then on.
@@ -414,7 +414,7 @@ test("539:C5 at 1200 px the rail is a gutter, and the Conversation icon opens a 
     await p.locator("[data-test=rail-gutter] button").last().click();
     await p.locator("[data-test=rail-peek]:popover-open").waitFor();
     const box = await p.locator("[data-test=rail-peek]").boundingBox();
-    assert.equal(box.width, 480);
+    assert.equal(Math.round(box.width * 10) / 10, 480);
     assert.ok(box.x >= 0 && box.x + box.width <= 1200, JSON.stringify(box));
   });
 });

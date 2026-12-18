@@ -307,6 +307,7 @@ for (const width of [1200, 1440]) {
         const x = await arrow();
         steps++;
         walk.push(`${new URL(page.url()).pathname} ${x.toFixed(1)}`);
+        if (Math.abs(x - first) > 1) console.log("TEMP566SHIFT", JSON.stringify(await page.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return [e.getAttribute("data-test") || e.className, Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height)]; }; const root = document.querySelector(".page"); return { shell: document.querySelector(".shell")?.hasAttribute("data-collapsed"), root: [...root.getAttributeNames()], aside: document.querySelector("[data-test=aside-fold]")?.getAttribute("aria-expanded"), head: [...document.querySelectorAll(".page-head, .page-head > *, .page-head__actions > *")].map(r), font: getComputedStyle(document.body).fontFamily }; })));   // TEMP-566
         assert.ok(Math.abs(x - first) <= 1, `the arrow moved from ${first} to ${x} at ${page.url()}`);
       }
       t.diagnostic(`${walk.join(" | ")}`);

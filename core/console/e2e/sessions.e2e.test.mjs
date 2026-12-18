@@ -130,7 +130,7 @@ before(async () => {
 // TEMP-566 (to remove): what the page was when a test failed
 afterEach(async (t) => {
   if (t.passed !== false) return;
-  let d; try { d = await page.evaluate(() => ({ url: location.href, w: innerWidth, h: innerHeight, shell: document.querySelector(".shell")?.getAttributeNames().join(","), collapsed: document.querySelector(".shell")?.hasAttribute("data-collapsed"), drawer: document.querySelector("#rail")?.getAttribute("data-drawer"), cookies: document.cookie, ls: Object.keys(localStorage).join(","), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 300) })); } catch (e) { d = { err: String(e) }; }
+  let d; try { d = await page.evaluate(() => ({ url: location.href, w: innerWidth, h: innerHeight, shell: document.querySelector(".shell")?.getAttributeNames().join(","), collapsed: document.querySelector(".shell")?.hasAttribute("data-collapsed"), drawer: document.querySelector("#rail")?.getAttribute("data-drawer"), cookies: document.cookie, ls: Object.keys(localStorage).join(","), text: document.body.innerText.replace(/\s+/g, " ").slice(0, 300), main: (document.querySelector("main")?.innerText ?? "nomain").replace(/\s+/g, " ").slice(0, 400), tests: [...document.querySelectorAll("main [data-test]")].slice(0, 12).map((e) => e.getAttribute("data-test")).join(",") })); } catch (e) { d = { err: String(e) }; }
   console.log("TEMP566", JSON.stringify({ test: t.name.slice(0, 60), ...d }));
 }); // END TEMP-566
 beforeEach((t) => { running = t.name; });   // a hydration mismatch says which test was running (the page's own timing is not touched)
