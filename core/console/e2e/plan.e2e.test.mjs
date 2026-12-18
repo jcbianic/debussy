@@ -388,7 +388,7 @@ test("539:C2 without a recruit, or with one out of the team, the rail is 320 px 
   }
 });
 
-test("539:C3 closing the conversation gives the rail and the sidebar back, and writes no preference; 539:C4 the board's rail stays 320 px", EACH, async () => {
+test("539:C3 closing the conversation gives the rail back and leaves the sidebar as it is (561), and writes no preference; 539:C4 the board's rail stays 320 px", EACH, async () => {
   await at(1440, "/plan?recrue=satie", async (p) => {
     await p.locator("section.plan-talk").waitFor();
     await settled(p);
@@ -397,12 +397,12 @@ test("539:C3 closing the conversation gives the rail and the sidebar back, and w
     await p.waitForFunction(() => !document.querySelector("section.plan-talk"));
     await settled(p);
     assert.equal(await railWidth(p), 320);
-    assert.equal(await sidebarFolded(p), false);
+    assert.equal(await sidebarFolded(p), true, "card 561: closing the conversation gives the claim back, never the fold: only the Director's gesture unfolds the sidebar");
     await p.goto(`${BASE}/boards/${BOARD}`);
     await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
     await settled(p);
     assert.equal(await railWidth(p), 320, "the board's rail");
-    assert.equal(await sidebarFolded(p), false);
+    assert.equal(await sidebarFolded(p), false, "a full load starts from the Director's choice, which nothing wrote");
     const now = JSON.stringify((await p.context().cookies()).filter((c) => c.name.startsWith("debussy-")).map((c) => [c.name, c.value]).sort());
     assert.equal(now, was, "no preference was written");
   });
