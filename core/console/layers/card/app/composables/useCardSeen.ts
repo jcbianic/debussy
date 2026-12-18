@@ -7,6 +7,7 @@
 export function useCardSeen(
   id: () => string, runs: () => number | undefined, open: () => boolean,
   pieces: { pieces: () => readonly { type: string; version: number }[]; shown: () => { type: string; version: number } | null } = { pieces: () => [], shown: () => null },
+  early = false,   // the page is not hydrating (a card reached from the console, and a card after it): nothing the server drew is to agree with, the store is read at setup, so that the first draw is on the tab the card opens on
 ) {
   const key = (card: string) => `debussy:card-seen:${card}`;
   const seen = ref(0);
@@ -15,7 +16,7 @@ export function useCardSeen(
   const arrived = ref<string[]>([]);
   const taken = ref("");
   const fresh = (all: readonly { type: string; version: number }[]) => all.filter((p) => p.version > (read.value[p.type] ?? 0)).map((p) => p.type);
-  let mounted = false;   // the browser's store is read from the mount on: a watcher that runs before it (the card arriving as an async setup ends) would give the hydrating render what the server did not draw
+  let mounted = early && typeof localStorage !== "undefined";   // the browser's store is read from the mount on: a watcher that runs before it (the card arriving as an async setup ends) would give the hydrating render what the server did not draw
   const sync = () => {
     if (!mounted || typeof localStorage === "undefined" || runs() === undefined) return;
     if (taken.value !== id()) {
@@ -35,6 +36,7 @@ export function useCardSeen(
     localStorage.setItem(key(id()), JSON.stringify({ runs: seen.value, pieces: read.value }));
   };
   watch([id, runs, open, pieces.pieces, pieces.shown], sync);
+  if (mounted) sync();   // `early`: the card is already read (an async setup ended), the news are taken before the first draw
   onMounted(() => { mounted = true; sync(); });
   return {
     opened, arrived, taken, unread: computed(() => cardTalkUnread(runs(), seen.value)),

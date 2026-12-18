@@ -136,3 +136,15 @@ test("nothing is read from the browser before the page is mounted, even when the
   app.unmount();
   el.remove();
 });
+
+test("566 a card reached from the console (`early`) takes its news at setup, before its first draw: the tab it opens on is not provisional; one that is hydrating waits for the mount", async () => {
+  localStorage.clear();
+  const at = { early: null as null | { taken: string; opened: boolean }, late: null as null | { taken: string; opened: boolean } };
+  const first = await mountComposable(() => { const s = useCardSeen(() => "31", () => 2, () => false, undefined, true); at.early = { taken: s.taken.value, opened: s.opened.value }; return s; });
+  assert.deepEqual(at.early, { taken: "31", opened: true }, "the handler said something not read: known before the first draw");
+  await first.unmount();
+  const second = await mountComposable(() => { const s = useCardSeen(() => "32", () => 2, () => false); at.late = { taken: s.taken.value, opened: s.opened.value }; return s; });
+  assert.deepEqual(at.late, { taken: "", opened: false }, "hydrating: the browser's store is read from the mount on");
+  assert.equal(second.result.taken.value, "32");
+  await second.unmount();
+});

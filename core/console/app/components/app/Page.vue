@@ -51,14 +51,6 @@ if (aside && kept !== undefined) aside.squeezed.value = kept;   // `move`: the f
 else if (aside && props.focus !== undefined) aside.squeezed.value = props.focus;   // after the claim, which clears it
 else if (aside && props.needs) tight = aside.squeezed.value;   // what the claim guessed from the window's width is the last fit: a `needs` that leaves gives the rail back
 watch(() => props.focus, (f) => { if (aside) aside.squeezed.value = f ?? false; });
-if (import.meta.client) {   // TEMP-566
-  const w = window as unknown as { __sq?: unknown[][] }, id = Math.random().toString(36).slice(2, 6), at = () => Math.round(performance.now());   // TEMP-566
-  w.__sq ??= [];   // TEMP-566
-  w.__sq.push([at(), id, "setup", location.pathname, "move=" + String(props.move), "kept=" + String(kept), "focus=" + String(props.focus), "sq=" + String(aside?.squeezed.value)]);   // TEMP-566
-  if (aside) watch(() => aside.squeezed.value, (v) => w.__sq!.push([at(), id, "sq->", String(v), "focus=" + String(props.focus), location.pathname]));   // TEMP-566
-  watch(() => props.focus, (f) => w.__sq!.push([at(), id, "focus->", String(f), location.pathname]));   // TEMP-566
-  onBeforeUnmount(() => w.__sq!.push([at(), id, "unmount", location.pathname]));   // TEMP-566
-}   // TEMP-566
 const card = props.head === "card";   // a header that stays a card: never compact, never stuck, it scrolls away with the page's top
 const BAR = 52;  // the shell's bar (`--sk-bar-h`, topbar.css)
 const sentinel = ref<HTMLElement>();
