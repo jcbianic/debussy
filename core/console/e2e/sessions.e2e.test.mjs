@@ -1999,7 +1999,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
-test("a click on a board in the sidebar draws its page at once: its name, then its cards as they come", EACH, async () => {
+test("a click on a board in the sidebar draws its page once its cards are read (532): the page it leaves stays until then", EACH, async () => {
   await page.goto(`${BASE}/`);
   let release;
   const held = new Promise((ok) => { release = ok; });
@@ -2010,14 +2010,18 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
     await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
-    await page.locator("[data-test=board-reading]").waitFor();   // the page, before its cards
-    await page.locator(".page-title", { hasText: "Le flux" }).waitFor();
+    // The page is drawn whole, its cards read (532: what draws its geometry is awaited before the first draw, the browser's too): while they are held, the address
+    // is the board's and the page it leaves stays, with no half-drawn board in its place.
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator(".page-title", { hasText: "Le flux" }).count(), 0, "no board page before its cards");
+    assert.equal(await page.locator("[data-test=board-reading]").count(), 0, "no « reading » placeholder: the page waits whole");
     assert.equal(await page.locator("[data-test=board-columns]").count(), 0);
   } finally {
     release();
     await page.unroute(matched, hold);
   }
-  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  await page.locator(".page-title", { hasText: "Le flux" }).waitFor();
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();   // its name and its columns come together
   assert.equal(await page.locator("[data-test=board-reading]").count(), 0);
 });
 
