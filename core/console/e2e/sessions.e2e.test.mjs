@@ -2886,6 +2886,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await goTab("journal");
   await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await openPiece("demo");
+  await page.locator("[data-test=card-decisions]").waitFor();   // a Gate is passable once receivable (544): the handler has treated the message sent above, then the decision replaces « Validation non recevable » at the foot
   // Its decisions are docked at the foot of the screen, whatever the height of the page, on a ground that is opaque under every palette, with every style.
   for (const [palette, style] of [["orbite", "orbite"], ["contraste", "orbite"], ["contraste", "extremes"]]) {
     const pair = `${palette}+${style}`;
@@ -2969,7 +2970,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const questions = join(tmp, "questions.toml");
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
-  await page.locator("[data-test=card-tab-questions] [data-test=card-bar-awaits]").waitFor({ state: "attached" });   // an open question, read on the next poll
+  await page.locator("[data-test=card-course]").getByText("1 question ouverte").first().waitFor();   // an open question, read on the next poll: said in the course (the bar holds the stage chosen in the rail only, and the piece opens by its address below)
   await openPiece("questions");
   await page.click("[data-test=card-answer-tri-a]");   // a choice stays on the question; « Récapitulatif » leads on, nothing is sent before it
   await page.click("[data-test=card-next]");
