@@ -841,7 +841,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_skill_cli.py": 196,
     "cli/tests/test_stack.py": 1210,
     "cli/tests/test_timing_cli.py": 220,
-    "cli/tests/test_update_installed.py": 243,
+    "cli/tests/test_update_installed.py": 248,
     "cli/tests/test_update_notes_cli.py": 25,  # card 455: `debussy update notes`, and the end of `update apply` (the hint only when something moved)
     "gateway/tests/gateway_harness.py": 118,
     "gateway/tests/test_account_gateway.py": 108,
