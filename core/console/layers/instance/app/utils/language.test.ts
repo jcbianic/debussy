@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import {
   extensionState, extensionSuggestions, extensionWhy, instanceActButton, instanceDefinitionFacts, instanceEngine, instanceExtensionsRestart, instanceExtensionsSaid,
-  instanceHint, instanceLastRestart, instanceShortcutsSaid, instanceTransitionSteps, instanceTransitionTitle, stewardText, updateLag, updatePill, updateVerdict,
+  instanceHint, instanceLastRestart, instanceRefusal, instanceShortcutsSaid, instanceTransitionSteps, instanceTransitionTitle, stewardText, updateLag, updatePill, updateVerdict,
 } from "./instance.ts";
 
 const fr = tongueOf("fr");
@@ -54,4 +54,11 @@ test("the acts, the extensions, the shortcuts and the steward's pill are said in
   assert.equal(stewardText([{ status: "running", pending: 2 }] as never, en), "1 running · 2 waiting");
   assert.equal(stewardText([{ status: "done", pending: 0 }] as never, en), "at rest");
   assert.deepEqual(instanceDefinitionFacts({ name: "N", id: "i", version: "v", ports: { gateway: 1, console: 2 } } as never, [], en).map((f) => f.label), ["Name", "Id", "Version", "Product", "Icon", "Ports (debussy.toml)"]);
+});
+
+test("567:C1 the refusal of a click is said in English, per act", () => {
+  const no = { data: { code: "NO_TAKER" } };
+  assert.match(instanceRefusal(no, "update", en)!, /^Update refused: nothing takes requests\. .* Nothing was written\.$/);
+  assert.match(instanceRefusal(no, "restart", en)!, /^Restart refused: nothing takes requests\. .* Nothing was written\.$/);
+  assert.match(instanceRefusal(no, "publish", en)!, /^Publication refused: nothing takes requests\. .* The draft is kept\.$/);
 });

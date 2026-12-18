@@ -212,6 +212,14 @@
       "pauseYes": "oui : rien de nouveau ne démarre",
       "pauseNo": "non"
     },
+    "refused": {
+      "update": "Mise à jour refusée : rien ne prend les demandes.",
+      "restart": "Redémarrage refusé : rien ne prend les demandes.",
+      "publish": "Publication refusée : rien ne prend les demandes.",
+      "then": "La boucle de `debussy start` est arrêtée ; relancez-la dans un terminal, puis réessayez.",
+      "nothingWritten": "Rien n'a été écrit.",
+      "draftKept": "Le brouillon est gardé."
+    },
     "restart": {
       "button": "Redémarrer"
     },

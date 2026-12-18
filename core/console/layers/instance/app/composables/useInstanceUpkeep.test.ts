@@ -100,3 +100,15 @@ test("the files of a new subject go in base64 with the text, and are forgotten o
   assert.deepEqual(result.files.value, []);
   await unmount();
 });
+
+test("567:C1 a restart refused NO_TAKER says it in the console's words, opens no follow-up and reads the state again", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/restart", () => { throw gateway.failure(409, "no taker", "NO_TAKER"); });
+  const { result, unmount } = await open();
+  nuxt.refreshed.length = 0;
+  assert.equal(await result.restart(), false);
+  assert.match(result.restartFailure.value, /^Redémarrage refusé : rien ne prend les demandes\./);
+  assert.equal(result.transition.value, null);
+  assert.deepEqual(nuxt.refreshed, [["instance-upkeep"]]);
+  await unmount();
+});

@@ -4,7 +4,7 @@ import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionsAlert, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
-  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instanceAlert, attentionCommands, instancePillTone,
+  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instanceAlert, attentionCommands, instancePillTone, instanceRefusal,
   type About, type Attention, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
@@ -351,4 +351,13 @@ test("567:C1 a dead start is the pill's alert before the ledger's, its command i
   assert.equal(instanceAlert(null), null);
   assert.deepEqual(attentionCommands(taker), [{ id: "start", server: "", command: "debussy start" }]);
   assert.equal(instancePillTone("ok", instanceAlert({ attention: [taker] })), "bad");
+});
+
+test("567:C1 a NO_TAKER refusal is said by the console, per act, and any other error is left to the gateway's message", () => {
+  const no = { data: { detail: "x", code: "NO_TAKER" } };
+  assert.equal(instanceRefusal(no, "update", FR_TONGUE), "Mise à jour refusée : rien ne prend les demandes. La boucle de `debussy start` est arrêtée ; relancez-la dans un terminal, puis réessayez. Rien n'a été écrit.");
+  assert.equal(instanceRefusal(no, "restart", FR_TONGUE), "Redémarrage refusé : rien ne prend les demandes. La boucle de `debussy start` est arrêtée ; relancez-la dans un terminal, puis réessayez. Rien n'a été écrit.");
+  assert.equal(instanceRefusal(no, "publish", FR_TONGUE), "Publication refusée : rien ne prend les demandes. La boucle de `debussy start` est arrêtée ; relancez-la dans un terminal, puis réessayez. Le brouillon est gardé.");
+  assert.equal(instanceRefusal({ data: { code: "EXISTS" } }, "update", FR_TONGUE), null);
+  assert.equal(instanceRefusal(new Error("x"), "update", FR_TONGUE), null);
 });

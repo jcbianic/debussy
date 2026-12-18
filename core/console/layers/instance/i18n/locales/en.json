@@ -212,6 +212,14 @@
       "pauseYes": "yes: nothing new starts",
       "pauseNo": "no"
     },
+    "refused": {
+      "update": "Update refused: nothing takes requests.",
+      "restart": "Restart refused: nothing takes requests.",
+      "publish": "Publication refused: nothing takes requests.",
+      "then": "The loop of `debussy start` is stopped; start it again in a terminal, then try again.",
+      "nothingWritten": "Nothing was written.",
+      "draftKept": "The draft is kept."
+    },
     "restart": {
       "button": "Restart"
     },

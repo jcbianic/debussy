@@ -71,7 +71,7 @@ async function copy(text: string) {
         <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :now="now" @dismiss="upkept.dismiss" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
-          <BaseNotice v-for="f in [restartFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
+          <BaseNotice v-for="f in [restartFailure, applyFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
           <InstanceAttention :now="now" :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" @copy="copy" />
         </template>
         <div class="instance-panels">

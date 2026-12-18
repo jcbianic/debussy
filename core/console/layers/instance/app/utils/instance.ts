@@ -6,6 +6,7 @@ import type { CatalogueEntry, Destination, PageCommands } from "~/utils/keys";
 import type { Brand, NavItem } from "~/utils/nav";
 import { changeSaid } from "../../../../app/utils/attention.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
+import { errorCode } from "../../../../app/utils/gateway.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tone } from "~/utils/tone";
 
@@ -236,6 +237,20 @@ export const attentionCommands = (a: Attention): readonly { id: string; server: 
 /** Where the act `connectors` leads: the page of the connectors, on the row of the first server the line names. */
 export const connectorsPath = (a: Attention | undefined): string =>
   `/library/connectors${a?.connectors[0] ? `#mcp-${a.connectors[0].server}` : ""}`;
+
+/** An act the Director clicks and the gateway may refuse for want of a taker. */
+export type RefusedAct = "update" | "restart" | "publish";
+const REFUSED: Record<RefusedAct, { said: MessageKey; kept: MessageKey }> = {
+  update: { said: tk("instance.refused.update"), kept: tk("instance.refused.nothingWritten") },
+  restart: { said: tk("instance.refused.restart"), kept: tk("instance.refused.nothingWritten") },
+  publish: { said: tk("instance.refused.publish"), kept: tk("instance.refused.draftKept") },
+};
+
+/** What the console says when the gateway refuses an act with `NO_TAKER` (nothing takes the requests: the loop of `debussy start` is dead), in its own words and not the gateway's; null for any other error. */
+export function instanceRefusal(e: unknown, act: RefusedAct, { t, label }: Tongue): string | null {
+  if (errorCode(e) !== "NO_TAKER") return null;
+  return `${label(REFUSED[act].said)} ${t("instance.refused.then")} ${label(REFUSED[act].kept)}`;
+}
 
 /** A restart or an update seen from the page: asked, going (taken: the gateway still answers), down (it no longer does: only the console
  * sees that), back (the phase is done or failed). */
