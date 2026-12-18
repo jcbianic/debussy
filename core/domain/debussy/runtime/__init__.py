@@ -11,6 +11,7 @@ instance's module):
     runtime.last()                          # the last check that answered, or None
     runtime.notes(since=None, until=None)   # UpdateNotes: what the versions in `since < v <= until` ask of the instance (default: the running one
                                             # to the newest of its channel), from the package's notes.toml (notes.py); `partial` says what is not readable
+    runtime.taker()                         # whether something takes the requests: the `debussy start` DEBUSSY_START_PID names lives (True when none is named)
     runtime.phase(); runtime.restart(); runtime.update(version)
                                             # where the cycle is; a restart or an update asked of the `debussy start` that runs
     runtime.repin(folder, lock, version=None)
@@ -28,7 +29,8 @@ Behind it: notes.py (the notes a version ships: a file of the package, filtered 
 pyproject.toml pins, read and moved: pure), cycle.py (the restart and update cycle: its files and their order, and an update's stages),
 backup.py (the ledger kept before an update), lock.py (the lock of a pin moved in the draft: `uv lock`), store.py (the engine that serves the ledger, in it: SCHEMA_V2; SCHEMA_V3 drops the former mode table), service.py (`Runtime`).
 
-DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)"""
+DEBUSSY_UPSTREAM   Debussy's repository, where its versions are published (default: UPSTREAM)
+DEBUSSY_START_PID  the pid of the `debussy start` that launched the gateway (`stack.commands` gives it): its loop takes the requests"""
 
 from __future__ import annotations
 
@@ -41,7 +43,7 @@ from debussy.kernel.sqlite import Ledger
 from debussy.runtime.cycle import Cycle, Phase
 from debussy.runtime.lock import locked
 from debussy.runtime.notes import UpdateNotes, shipped_text, tag_reader
-from debussy.runtime.service import Restart, Runtime
+from debussy.runtime.service import Restart, Runtime, lived
 from debussy.runtime.store import SCHEMA_V1, SCHEMA_V2, SCHEMA_V3
 from debussy.runtime.update import UPSTREAM, UpdateCheck, Updates, releases, remote_tags
 
@@ -59,12 +61,14 @@ def wire(
     running: str = "",
     notes: Callable[[], str] = shipped_text,
     notes_at: Callable[[str], str] | None = None,
+    alive: Callable[[int], bool] = lived,
 ) -> Runtime:
     """The runtime on the ledger and the settings: the instance's channel, Debussy's repository (`tags`
     reads its versions: `git ls-remote` here, any list in the tests), the cycle's files in the runtime's folder. `running`: the version updates are counted from
     (default: Debussy's own, its package's; the tests fix one, so that they do not move with each version). `notes`: the text of the
     notes file (`notes.toml` of the package here, any text in the tests); `notes_at(version)`: the same file at the tag of a version above the
-    one that runs (the upstream's, through the module Git, here; None in the tests that read none)."""
+    one that runs (the upstream's, through the module Git, here; None in the tests that read none). `alive(pid)`: whether a process lives
+    (`os.kill(pid, 0)` here; the tests play it), asked of the `start` that DEBUSSY_START_PID names."""
     channel = settings.instance.channel if settings.instance else "stable"
     updates = Updates(releases(upstream(settings), running=running or debussy_version(), channel=channel, tags=tags), clock=clock)
     pyproject = settings.instance.folder / "pyproject.toml" if settings.instance else None
@@ -84,6 +88,8 @@ def wire(
         if tags is remote_tags
         else None,
         running=running or debussy_version(),
+        start=int(pid) if (pid := settings.env.get("DEBUSSY_START_PID", "")).isdigit() else None,
+        alive=alive,
     )
 
 

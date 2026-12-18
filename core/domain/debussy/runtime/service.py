@@ -27,6 +27,7 @@ Who may ask a restart or an update is the instance's to say: the runtime names n
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -44,6 +45,17 @@ from debussy.runtime.notes import UpdateNotes, parse, select, version
 from debussy.runtime.pin import CLI, NOT_PINNED, pinned, pins, repinned
 from debussy.runtime.store import Engine, RuntimeStore
 from debussy.runtime.update import UpdateCheck, Updates, head, key
+
+
+def lived(pid: int) -> bool:
+    """Whether the process `pid` lives (a signal 0: it sends nothing)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _discordant(text: str) -> list[str]:
@@ -92,6 +104,8 @@ class Runtime:
         notes: Callable[[], str] = lambda: "",
         notes_at: Callable[[str], str] | None = None,
         running: str = "",
+        start: int | None = None,
+        alive: Callable[[int], bool] = lived,
     ):
         """`pyproject`: the instance's `pyproject.toml`, where it pins Debussy; None: Debussy runs for no instance (its own tests): it
         has no mode, and nothing to update. `backups`: where the ledger is kept before an update."""
@@ -101,6 +115,7 @@ class Runtime:
         self._bare = pyproject is None
         self._about: RuntimeView | None = None
         self._notes, self._notes_at, self._running = notes, notes_at, running or debussy_version()
+        self._start, self._alive = start, alive
 
     def about(self) -> RuntimeView:
         if self._about is None:
@@ -157,6 +172,11 @@ class Runtime:
                 unread = f"les notes au-dessus de {running} ne se lisent pas au tag de {end} ({e.why}) : lues jusqu'à {running}, pas jusqu'à {end}"
         found = select(parse(text), start, end)
         return UpdateNotes(running=running, since=start, until=end, notes=found, partial=unread)
+
+    def taker(self) -> bool:
+        """Whether something takes the requests (update, restart, publication): the `debussy start` that launched this gateway lives. True when
+        none is named (the CLI at a terminal, a gateway started by hand: the CLI decides alone)."""
+        return self._start is None or self._alive(self._start)
 
     def phase(self) -> Phase:
         return self._cycle.phase()

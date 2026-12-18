@@ -516,15 +516,22 @@ class Keeper:
             return Waiting(armed=False)
         return Waiting(armed=True, subjects=d.waiting(), asked=d.asked(), outcome=d.outcome())
 
+    def _taken(self) -> None:
+        """REFUSED `NO_TAKER` when the `debussy start` that launched the gateway is gone: the request would wait for a loop that does not run.
+        Asked before anything is written."""
+        if not self._runtime.taker():
+            raise refused("NO_TAKER", "rien ne prend les demandes : le `debussy start` qui a lancé Debussy ne tourne plus. Relancez-le")
+
     def ask_publication(self, caller: Caller) -> Waiting:
         """The Director asks for the draft to be published: the request is left for the publisher (the loop of `debussy start`), which does it.
-        REFUSED `DIRECTOR_ONLY`, `NO_DRAFT`, `NOTHING_TO_PUBLISH`."""
+        REFUSED `DIRECTOR_ONLY`, `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `NO_TAKER`."""
         if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
         if self._draft is None:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
         if not self._draft.waiting():
             raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
+        self._taken()
         self._draft.ask()
         return self.draft()
 
@@ -567,6 +574,8 @@ class Keeper:
         return done
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
+        """REFUSED `NO_TAKER` when no `debussy start` is there to restart."""
+        self._taken()
         return self._upkeep.restart(caller)
 
     def _need(self) -> Instance:
@@ -590,10 +599,11 @@ class Keeper:
         """Update Debussy to `version` (default: the newest its channel offers): the pin and its lock (`lock(folder)`, the caller's: it
         needs the network) written in the draft, recorded as « Pin Debussy N+1 » and, as any gesture of the Director, asked for
         publication; the alignment that follows the merge asks the update (ADR 0064 D4 amended). REFUSED `DIRECTOR_ONLY`, `FROM_CHECKOUT`,
-        `NO_PIN`, `UP_TO_DATE`, `BAD_VERSION`, `ROOT_BEHIND`, `DRAFT_BUSY`; a lock that fails (the network) leaves the draft as it was.
+        `NO_PIN`, `UP_TO_DATE`, `BAD_VERSION`, `ROOT_BEHIND`, `NO_TAKER`, `DRAFT_BUSY`; a lock that fails (the network) leaves the draft as it was.
         An instance that keeps no draft has the pin written in place, and `follow(version)` called at once (default: the update asked of
         the `debussy start` that runs)."""
         self._upkeep.may_update(caller)
+        self._taken()
         if caller.kind != "session":
             self.ensure_aligned()
         folder = self._w.root

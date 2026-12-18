@@ -7,6 +7,7 @@ each from the first that gives it: an option of `debussy start`, DEBUSSY_GATEWAY
 only service of the two that may listen off loopback (ADR 0107): `listen_refusal`, pure, says when `debussy start` must not start on it.
 When `[runners] listen` is written, a third service, the door of the runners (`debussy_gateway.door`, ADR 0106 D6), listens in TLS on that
 address (`runners_refusal`: the same refusals) with a certificate `certificate` makes once under the runtime and whose fingerprint it returns.
+The gateway is given `DEBUSSY_START_PID`, this process's pid: the loop of `debussy start` takes the update, restart and publication requests, and the gateway refuses them (`NO_TAKER`) once it is gone.
 `prepare_steps` and `commands` are pure (they read the filesystem, start nothing): they say what to run on a given `Site`.
 `Stack` runs them: `run` (steps in order: install the console's dependencies, build it), `up` (start each service in its own process
 group and wait until it answers), `wait` (block until one exits, a restart is asked, or until interrupted), `down` (stop them all). The processes, the
@@ -88,6 +89,7 @@ PIDFILE = "debussy.pid"
 LAYERS = "DEBUSSY_CONSOLE_LAYERS"  # for the build and the dev server: the extensions' console layers, folders joined by `os.pathsep`
 LISTEN = "DEBUSSY_LISTEN_ADDRESS"  # the address the console listens on
 EXPOSED = "DEBUSSY_LISTEN_EXPOSED"  # for the gateway: the hub listens off loopback, so the key opens no door
+START_PID = "DEBUSSY_START_PID"  # for the gateway: the pid of the `debussy start` that launched it, whose loop takes the update, restart and publication requests
 HOSTS = "DEBUSSY_CONSOLE_HOSTS"  # for the console: the `Host` values it answers to (`server/middleware/hub.ts`), comma-separated
 RESTART = "restart"  # what `Stack.wait` says when it stops for a restart, not for a service that died
 
@@ -460,7 +462,8 @@ def commands(s: Site, *, dev: bool = False, console: bool = True) -> list[Comman
             {"DEBUSSY_RUNTIME": str(s.runtime), "DEBUSSY_GATEWAY_PORT": str(s.gateway_port)}
             | ({"DEBUSSY_HOME": str(s.home)} if s.home else {})
             | ({"DEBUSSY_INSTANCE": str(s.instance)} if s.instance else {})
-            | ({EXPOSED: "1"} if s.exposed else {}),
+            | ({EXPOSED: "1"} if s.exposed else {})
+            | {START_PID: str(os.getpid())},
             url=f"{s.gateway_url}/health",
             origin=s.gateway_from,
         )

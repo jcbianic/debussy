@@ -33,7 +33,7 @@ GET  /instance/draft    {armed, subjects, count, asked, outcome}: what waits in 
                         conflict | align_refused | failed, with title, url, why, at, invalid, blockers, restart, following; every `align`, by hand too, rewrites it); a read of files, outside the ledger
 POST /instance/draft/publish
                         ask the `debussy start` that runs to publish the draft (202): the Director's alone (a gesture of his publishes
-                        by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH`, 404 `NO_DRAFT`
+                        by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH` or `NO_TAKER` (the `start` that launched the gateway is gone), 404 `NO_DRAFT`
 GET  /instance/conversations
                         {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
                         assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
@@ -67,7 +67,7 @@ POST /instance/reload   what needs no restart, done now: the boards synced ({syn
                         ({boards: [{id, state: invalid | unreadable | unloaded, why}]}), and what still needs a restart (`restart`: the
                         fields of `debussy.toml` that differ; `problem` when it does not read)
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
-                        definition does not read, 404 when Debussy runs bare
+                        definition does not read, 404 when Debussy runs bare, 409 `NO_TAKER` (the `start` that launched the gateway is gone)
 GET  /palettes            [PaletteView]: the palettes the instance pulled and those the plugged libraries offer, each with its tokens by mode
                         (`light`, `dark`), `update` set when its file moved in its source; read when shown, never polled
 GET  /palettes/{word}/preview?source=   the screen of a palette of that source, written nowhere; 422 `BAD_PALETTE` (naming the key and the mode)
@@ -80,10 +80,10 @@ POST /instance/update {version}
                         update Debussy (202) to `version` of its channel (default: the last): its pin and lock written in the draft as « Pin
                         Debussy N », the publication asked as any gesture of the Director's (`Waiting`, as GET /instance/draft says it); the
                         merge then aligns the root, and the alignment asks the update, whose stages are `phase` of GET /instance/upkeep. A
-                        checkout is refused, and an instance with no draft has its pin written in place and the update asked at once. No body
+                        checkout is refused, 409 `NO_TAKER` when the `start` that launched the gateway is gone, and an instance with no draft has its pin written in place and the update asked at once. No body
                         is the default. 422 for a version the channel does not offer (and one asked of a checkout), `LOCK_FAILED` when `uv lock`
                         fails (the draft is as it was), 409 when the instance pins Debussy by no tag or there is nothing above the running
-                        version, 404 when Debussy runs bare
+                        version, 409 `NO_TAKER` when the `start` that launched the gateway is gone, 404 when Debussy runs bare
 GET  /instance/curtain  {file, scene, layers, bytes}: the scene of the waiting screen the instance declares (`[instance] curtain`), read at each
                         ask (no restart), checked and rewritten (ADR 0114): `scene` null when it declares none (the lake); 422
                         `BAD_CURTAIN`, with the line and the reason, for a file that is absent, outside the folder or refused
@@ -103,7 +103,7 @@ GET  /instance/draft    {armed, subjects, count, asked, outcome}: what waits in 
                         conflict | align_refused | failed, with title, url, why, files); a read of files, outside the ledger
 POST /instance/draft/publish
                         ask the `debussy start` that runs to publish the draft (202): the Director's alone (a gesture of his publishes
-                        by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH`, 404 `NO_DRAFT`
+                        by itself); 403 for a session, 409 `NOTHING_TO_PUBLISH` or `NO_TAKER` (the `start` that launched the gateway is gone), 404 `NO_DRAFT`
 GET  /instance/conversations
                         {conversations: [{kind: talk | steward | recruit | instance | about, board, board_name, about, about_name,
                         assignment}]}: the conversations the Director may take up, in one read of the ledger: theirs with an agent, the
@@ -137,7 +137,7 @@ POST /instance/reload   what needs no restart, done now: the boards synced ({syn
                         ({boards: [{id, state: invalid | unreadable | unloaded, why}]}), and what still needs a restart (`restart`: the
                         fields of `debussy.toml` that differ; `problem` when it does not read)
 POST /instance/restart  ask the `debussy start` that runs to restart, for the definition to be read again (202); 422 while the
-                        definition does not read, 404 when Debussy runs bare
+                        definition does not read, 404 when Debussy runs bare, 409 `NO_TAKER` (the `start` that launched the gateway is gone)
 GET  /palettes            [PaletteView]: the palettes the instance pulled and those the plugged libraries offer, each with its tokens by mode
                         (`light`, `dark`), `update` set when its file moved in its source; read when shown, never polled
 GET  /palettes/{word}/preview?source=   the screen of a palette of that source, written nowhere; 422 `BAD_PALETTE` (naming the key and the mode)
@@ -151,7 +151,7 @@ POST /instance/update {version}
                         synced, an installed Debussy moved to `version` of its channel (default: the last), its pin rewritten and
                         pushed; where it is, the cycle's stages, is `phase` of GET /instance/upkeep. No body is the default. 422 for a
                         version the channel does not offer (and one asked of a checkout), 409 when the instance pins Debussy by no tag
-                        or there is nothing above the running version, 404 when Debussy runs bare"""
+                        or there is nothing above the running version, 409 `NO_TAKER` when the `start` that launched the gateway is gone, 404 when Debussy runs bare"""
 
 from __future__ import annotations
 
