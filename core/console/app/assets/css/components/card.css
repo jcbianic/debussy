@@ -69,11 +69,11 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }   /* above the card's panel (the dashboard): a rule under it */
 .page[data-focus] .card-artifact-bar__end { display: flex; }
 /* The artifact's page has one line of header (card 462): in focus the bar of the artifacts (its tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier ») sits in the header's line, between the meta (who, when) and the review's act,
-   and the page's row of tools gives up its own Formaté / Source (the bar has it). Out of focus the bar is not drawn and the row keeps it. Under 1100px the line wraps: the bar takes a line of its own. */
+   and the page's row of tools gives up its own Formaté / Source (the bar has it). Out of focus the bar is not drawn and the row keeps it. Under 1280px the line wraps (the bar, with its « Revue » and « Déplier », and the review's act need about 1080px of header): the bar takes a line of its own. */
 .page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar { flex: 1 1 0; min-width: 0; padding-bottom: 0; border-bottom: 0; }   /* in the header's line: no rule, no room under */
 .page[data-focus] .card-artifact__tools [data-test="artifact-views"] { display: none; }
 .page[data-focus] .card-artifact__tools:not(:has([data-test="artifact-files"], [data-test="artifact-older"], [data-test="artifact-decision"])) { display: none; }   /* nothing left in the row: no empty row, no gap above the text */
-@media (max-width: 1100px) {
+@media (max-width: 1280px) {
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) { flex-wrap: wrap; }   /* the header that holds the bar only: the card's own header (its bar is above its panel) keeps its line */
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main { flex-wrap: wrap; flex: 1 1 100%; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main > .card-artifact-bar { flex: 1 1 100%; flex-wrap: wrap; }

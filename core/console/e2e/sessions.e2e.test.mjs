@@ -1894,10 +1894,10 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   await page.locator("[data-test=board-grid-file]").waitFor();
-  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 13);   // a tile per family of the file, under its intertitle
+  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 14);   // a tile per family of the file, under its intertitle
   assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 2);   // and two read across
-  assert.equal(await page.locator("[data-test=board-toc] a").count(), 15);
-  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /13 familles · \d+ réglées · \d+ par défaut/);
+  assert.equal(await page.locator("[data-test=board-toc] a").count(), 16);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 familles · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");   // the dock waits while the grids are in view
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);   // the drawing is in the states
   await page.click("[data-test=board-settings-all]");   // long enough for a section to scroll up under the dock
@@ -5811,7 +5811,7 @@ test("on a card's page, from the first render and with no scroll, the header is 
       assert.equal(at.headH, 56, `${where}: the header is ${at.headH} px tall`);
       assert.ok(at.course >= 52 + 56, `${where}: the frieze is at ${at.course}, over the header`);
       if (width > 900) {
-        assert.ok(Math.abs(at.courseW - 290) <= 4, `${where}: the frieze is ${at.courseW} px wide, not about 290`);
+        assert.ok(Math.abs(at.courseW - 220) <= 4, `${where}: the frieze is ${at.courseW} px wide, not about 220`);   // the course column of .card-split, 220 px since card 523
         assert.ok(at.panelX >= at.courseRight, `${where}: the panel is not at the right of the frieze`);
       } else assert.ok(at.panel > at.course, `${where}: the frieze is not above the panel`);   // under 900 px it leads the reading
       if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${tab}-${width}.png`) });   // for a demo, not a check
@@ -8210,9 +8210,9 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
   assert.equal(journal.status, 0, journal.stderr);
-  assert.match(journal.stdout, /:6-7 : Cette liste\./);
-  assert.match(journal.stdout, /:3-4 : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
-  assert.match(journal.stdout, /:1 : Le titre\./);   // the triple-click took the title alone
+  assert.match(journal.stdout, /:6-7 sur « un deux » : Cette liste\./);
+  assert.match(journal.stdout, /:3-4 sur « Un paragraphe » : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
+  assert.match(journal.stdout, /:1 sur « Cadrage » : Le titre\./);   // the triple-click took the title alone
   assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
   // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
   await page.locator("[data-test=artifact-views]:visible").getByText("Source").click();   // the views are in the header's line in focus, in the page's row of tools out of it: the one in view
