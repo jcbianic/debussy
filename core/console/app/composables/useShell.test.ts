@@ -59,7 +59,7 @@ test("459 asideShow is a request the rail answers: it names the section, and ask
   assert.notEqual(aside.show.value, first, "the same name again still changes the value, so that a watcher sees it");
 });
 
-test("539 a conditional claim takes the fold when it turns true and releases it a tick after it turns false, unless taken again", async () => {
+test("539 a conditional claim takes the fold when it turns true, and takes it afresh after it turned false", async () => {
   const folded = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
   const on = ref(false);
   const { unmount } = await mountComposable(() => useSidebarClaim(() => on.value));
@@ -77,9 +77,24 @@ test("539 a conditional claim takes the fold when it turns true and releases it 
   assert.equal(folded(), true, "taken afresh, folded again");
   on.value = false; on.value = true; await settle();
   assert.equal(folded(), true, "off then on within a tick keeps the fold");
-  on.value = false; await settle();
-  assert.equal(folded(), false, "released a tick after it turns false");
   await unmount();
+});
+
+test("561:C1, 561:C4 a claim that turns false, or whose page leaves, leaves the sidebar folded", async () => {
+  const state = () => nuxt.states.get("sidebar-squeezed")!;
+  const on = ref(true);
+  const { unmount } = await mountComposable(() => useSidebarClaim(() => on.value));
+  await settle();
+  assert.equal(state().value, true);
+  on.value = false; await settle();
+  assert.equal(state().value, true, "the claim turned false: the sidebar stays folded");
+  await unmount(); await settle();
+  assert.equal(state().value, true, "the page left: the sidebar stays folded");
+  state().value = false;   // the Director unfolds
+  const again = await mountComposable(() => useSidebarClaim(() => true));
+  await settle();
+  assert.equal(state().value, true, "the claim was given back: a page that arrives afresh folds again");
+  await again.unmount();
 });
 
 // 532: the layout tells the window's width in a cookie, so that the next draw (the server's too) knows the room before it measures anything.

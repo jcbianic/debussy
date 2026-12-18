@@ -1,6 +1,7 @@
 // End to end, the guard of card 532: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an
 // artifact; the Home is read, never guarded) at 1200 and at 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input
 // (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
+// Card 561: the way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind.
 // Every measure is reported (`t.diagnostic`): its score, its main movers, and the time a click takes to reach the board. Run alone: `node --test e2e/layout-shift.e2e.test.mjs` (through `debussy run`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -15,9 +16,10 @@ const THRESHOLD = 0.02;
 const WINDOW = 3000;   // ms after the arrival on the screen
 
 const BOARD = "shiftb";   // an id of the emitted form, which a new ledger adopts (ADR 0076)
-const TOML = `[board]
+const BOARD3 = "shift3";   // 3 columns: at 1200 px the only board whose rail changes state with the sidebar (688 px asked; 732 left folded, 496 unfolded)
+const toml = (states) => `[board]
 name = "Les décalages"
-${["a", "b", "c", "d", "e"].map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n${s === "b" ? 'when = { decision = "validation" }\n' : ""}`).join("")}[[types]]
+${states.map((s, i) => `[[states]]\nid = "${s}"\nlabel = "Étape ${i + 1}"\n${s === "b" ? 'when = { decision = "validation" }\n' : ""}`).join("")}[[types]]
 id = "work"
 handler = "card-handler"
 [[types.artifacts]]
@@ -39,6 +41,7 @@ every = "30m"
 title = "Hygiène"
 brief = "Passer en revue."
 `;
+const TOML = toml(["a", "b", "c", "d", "e"]);
 const PLAN = "# Le plan\n\n" + Array.from({ length: 6 }, (_, i) => `Le paragraphe ${i + 1} du plan court sur la ligne. `.repeat(6)).join("\n\n") + "\n";
 
 let instance, browser, withPlan, withoutPlan, third;
@@ -49,17 +52,20 @@ async function until(what, ask) {
   for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
   throw new Error(`${what} never answered: ${ask().stderr}`);
 }
-const create = async (title) => JSON.parse((await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", title, "--type", "work", "--json"))).stdout).id;
+const create = async (title, board = BOARD) => JSON.parse((await until("the card", () => instance.debussy("card", "create", "--board", board, "--title", title, "--type", "work", "--json"))).stdout).id;
 
 before(async () => {
   instance = await throwaway({ core: process.env.E2E_CORE || undefined });
   mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${BOARD}.toml`), TOML);
-  assert.equal(instance.adopt("board", BOARD).status, 0, "the board is not adopted");
+  writeFileSync(join(instance.instance, "boards", `${BOARD3}.toml`), toml(["a", "b", "c"]));
+  assert.equal(instance.adopt("board", BOARD, BOARD3).status, 0, "the boards are not adopted");
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
+  await until("the board of 3 columns", () => instance.debussy("board", "show", "--id", BOARD3));
   withoutPlan = await create("Une carte sans plan");
   withPlan = await create("Une carte avec un plan");
   third = await create("Une troisième carte");
+  await create("Une carte à trois colonnes", BOARD3);
   const dir = join(instance.instance, "..", "depot");
   mkdirSync(dir, { recursive: true });
   const plan = join(dir, "plan.md");
@@ -308,3 +314,70 @@ for (const width of [1200, 1440]) {
     }
   });
 }
+
+// Card 561: back from a card, the board keeps the sidebar the card folded; only the Director's gesture unfolds it. A probe notes the board's state at each mutation, from the first draw: shell fold, rail fold, x and width of the first tile.
+async function backFromCard(width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  await instance.signIn(context);
+  await context.addInitScript(() => {
+    window.__board = [];
+    const log = () => {
+      const tile = document.querySelector("[data-test=board-card]");
+      if (!tile) return;
+      const r = tile.getBoundingClientRect();
+      const now = [!!document.querySelector(".shell[data-collapsed]"), !!document.querySelector(".page[data-folded]"), Math.round(r.x), Math.round(r.width)].join(" ");
+      if (window.__board.at(-1) !== now) window.__board.push(now);
+    };
+    window.__log = log;
+    new MutationObserver(log).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  const page = await context.newPage();
+  await page.goto(`${instance.url}/`);
+  await hydrated(page);
+  await page.goto(`${instance.url}/boards/${BOARD3}`);
+  await page.locator("[data-test=board-card]").first().waitFor();
+  await hydrated(page);
+  assert.ok(await page.locator(".shell:not([data-collapsed])").count(), "the sidebar is not open at the start: the test proves nothing");
+  await page.locator("[data-test=board-card] a.cardtile__title").first().click();
+  await page.locator("[data-test=card-panel]").waitFor();
+  await settle(1000);
+  assert.ok(await page.locator(".shell[data-collapsed]").count(), "the card did not fold the sidebar: the test proves nothing");
+  await page.evaluate(() => { window.__board = []; });
+  await page.locator(`.crumbs a[href="/boards/${BOARD3}"]`).click();
+  await page.locator("[data-test=board-card]").first().waitFor();
+  await settle(2500);
+  await page.evaluate(() => window.__log());
+  return { context, page };
+}
+
+for (const width of [1200, 1440]) {
+  test(`561:C1, 561:C2, 561:C5, 561:C6 back from a card, the board keeps the sidebar folded and nothing moves (${width})`, { timeout: 120_000 }, async () => {
+    const { context, page } = await backFromCard(width);
+    try {
+      const seen = await page.evaluate(() => window.__board);
+      assert.equal(seen.length, 1, `the board changed state after its first draw: ${JSON.stringify(seen)}`);
+      assert.ok(seen[0].startsWith("true "), `the board is drawn with the sidebar unfolded: ${seen[0]}`);
+      await page.reload();
+      await hydrated(page);
+      await page.locator("[data-test=board-card]").first().waitFor();
+      assert.ok(await page.locator(".shell:not([data-collapsed])").count(), "a full load does not follow the remembered choice");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("561:C3 back from a card, the sidebar's button unfolds it and nothing else moves (1440)", { timeout: 120_000 }, async () => {
+  const { context, page } = await backFromCard(1440);
+  try {
+    await page.evaluate(() => { window.__board = []; });
+    await page.locator("#rail .rail__fold").click();
+    await settle(2000);
+    await page.evaluate(() => window.__log());
+    const seen = await page.evaluate(() => window.__board);
+    assert.equal(seen.length, 1, `more than the sidebar moved: ${JSON.stringify(seen)}`);
+    assert.ok(seen[0].startsWith("false "), `the button did not unfold the sidebar: ${seen[0]}`);
+  } finally {
+    await context.close();
+  }
+});
