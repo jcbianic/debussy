@@ -113,14 +113,14 @@ def _cycle(phase: Phase, running: str, taker: bool, asked: Request | None) -> Up
 def progress(asked: Request | None, outcome: Outcome | None, phase: Phase, running: str, taker: bool) -> Updating | None:
     if asked is None or running == asked.target:  # nothing asked from here, or reached: the cycle alone says it
         return _cycle(phase, running, taker, None) if phase.kind == "update" else None
-    if asked.failed:  # the follow-up raised: the way out is what it said
+    if asked.failed:  # the follow-up raised (after the merge): the cycle failed, the old code still runs
         return Updating(
-            step="aligning",
+            step="preparing",
             target=asked.target,
             running=running,
             asked_at=asked.asked_at,
             others=asked.others,
-            reason="failed",
+            reason="cycle",
             why=asked.failed,
         )
     if asked.cycle:  # the alignment asked our cycle

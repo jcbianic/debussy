@@ -7,7 +7,8 @@ import json
 
 import pytest
 
-from conftest import BOARD
+from conftest import BOARD, PYPROJECT
+from debussy.instance import updating
 from debussy.kernel.caller import DIRECTOR
 from debussy.runtime import Cycle
 
@@ -171,5 +172,23 @@ def test_a_follow_up_that_raises_leaves_a_failure_not_a_request_under_way_for_ev
     with pytest.raises(RuntimeError):
         keeper.update(DIRECTOR, "0.0.2", lock=lock, follow=follow)
     up = keeper.state().update
-    assert (up.step, up.reason, up.held) == ("aligning", "failed", False)
+    assert (up.step, up.reason, up.held) == ("preparing", "cycle", False)
     assert up.why
+
+
+@pytest.mark.proves("567:C4")
+def test_an_alignment_after_the_merge_whose_follow_up_raises_is_a_cycle_failure_with_no_act(instance_repo):
+    """`uv sync --locked` failing in the preparation, once the pull request is merged: not « publication failed », nothing to retry."""
+    r = instance_repo
+    r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "pin")
+    keeper = r.world.keeper(named(r))
+    updating.ask(keeper._folder, "0.0.2", "2026-01-01T00:00:00Z", 0, None)
+
+    def follow(version):
+        raise RuntimeError("uv sync --locked a échoué")
+
+    with pytest.raises(RuntimeError):
+        keeper.align(DIRECTOR, follow)
+    up = keeper.state().update
+    assert (up.step, up.reason, up.held) == ("preparing", "cycle", False)
+    assert "uv sync --locked" in up.why
