@@ -537,12 +537,17 @@ def test_the_step_titles_of_the_install_section_keep_their_text_in_one_span(tmp_
     assert re.search(r'<h3 class="step__h"><span data-t="s3h">', html)
 
 
-def test_the_hero_offers_a_new_instance_and_an_existing_one_while_the_header_and_the_dock_keep_install(tmp_path):
-    html = built(tmp_path)["index.html"]
+def test_the_hero_offers_install_and_the_demo_as_buttons_and_an_existing_instance_as_a_link(tmp_path):
+    """Card 519, variant A: Install stays the one filled button, Try the demo takes the outlined one, an existing instance a link."""
+    pages = built(tmp_path)
+    html = pages["index.html"]
     hero = re.search(r'<div class="title__actions" id="hero-cta">(.*?)</div>', html, re.S)
     assert hero
     actions = hero.group(1)
-    assert re.findall(r'<a class="btn [^"]*" href="#install"><span data-t="(\w+)">', actions) == ["cta_new", "cta_existing"]
+    buttons = re.findall(r'<a class="btn ([^"]*)" href="([^"]*)"><span data-t="(\w+)">', actions)
+    assert buttons == [("btn--primary", "#install", "cta_new"), ("btn--ghost", "docs/try-the-demo/index.html", "cta_demo")]
+    assert '<a href="#install" data-t="cta_existing">I already have an instance</a>' in actions
+    assert "docs/try-the-demo/index.html" in pages
     assert 'href="#install" data-t="cta_top">Install<' in html
     assert re.search(r'<div class="dock" id="dock"><a [^>]*href="#install" data-t="cta_install">Install<', html)
 
@@ -683,6 +688,7 @@ def test_check_film_refuses_a_file_over_its_weight(tmp_path, monkeypatch):
 
 # The doc pages after the first two: each page's keys are traced in its own section of traceabilite.md.
 TRACED = {
+    "docs/try-the-demo/index.html": "Docs · Essayer la démo",
     "docs/review/index.html": "Docs · Relire et décider",
     "docs/board-file/index.html": "Docs · Le fichier du board",
     "docs/artifacts/index.html": "Docs · Artefacts",
@@ -703,7 +709,8 @@ def test_every_key_of_a_later_page_is_cited_in_its_section_of_the_traceability(t
 
 
 def test_every_doc_page_is_traced():
-    assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS[2:]}
+    first_two = {"concepts", "get-started"}  # traced by their own tests, above
+    assert set(TRACED) == {f"docs/{d.slug}/index.html" for d in build.DOCS if d.slug not in first_two}
 
 
 # The buttons, verdicts and pages of the console that the doc pages tell the Director to use, in both languages: each must be a label of the console.
@@ -907,3 +914,98 @@ def test_the_artifacts_example_says_which_artifact_types_each_card_type_of_debus
     for card_type, kept in (("quick", ["framing", "questions", "demo", "pr"]), ("large", ["framing", "plan", "architecture", "questions"])):
         item = next(li for li in re.findall(r"<li>.*?</li>", example, re.S) if f"<code>{card_type}</code>:" in li)
         assert re.findall(r"<code>(\w+)</code>", item)[1:] == kept
+
+
+# ============ Card 519: Try the demo ============
+
+TRY = "docs/try-the-demo/index.html"
+AGENT = "Claude" + " Code"
+
+
+def demo_page(html: str, path: str = TRY) -> Any:
+    return build.Page(path, html, build.POLICY.get(path, build.Policy(translated=True)))
+
+
+def with_french(main: str, fr: dict[str, str]) -> str:
+    """A page as the build writes it: <main>, then its script with the French of the keys it uses, one line each."""
+    return f"<main>{main}</main><script>{build.page_script(build.Page('p', main, build.Policy()), fr, '')}</script>"
+
+
+def test_try_the_demo_comes_second_in_the_docs_between_concepts_and_get_started():
+    assert [d.slug for d in build.DOCS][:3] == ["concepts", "try-the-demo", "get-started"]
+
+
+def test_only_try_the_demo_may_name_the_agent_in_its_main_and_the_demos_repositories():
+    assert [p for p, pol in build.POLICY.items() if pol.agent_in_main] == [TRY]
+    assert [p for p, pol in build.POLICY.items() if pol.demo] == [TRY]
+
+
+def test_try_the_demo_may_name_the_agent_in_its_main_and_in_the_french_of_its_keys():
+    build.check(demo_page(with_french(f'<p data-t="a">Run {AGENT}.</p>', {"a": f"Lancez {AGENT}."})))
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        f'<main><p data-t="a">Run it.</p></main><p data-t="b">{AGENT}</p>',  # outside <main>
+        f'<main><p data-t="a">Ask {"Claude"}.</p></main>',  # the first word alone is still banned
+        f'<main><p data-t="a">Run it.</p></main><p data-t="b">B</p><script>\nconst FR = {{\n "a": "x",\n "b": "{AGENT}"\n}};</script>',
+        # the French of a key that <main> does not use
+    ],
+)
+def test_try_the_demo_names_the_agent_nowhere_else(html):
+    with pytest.raises(AssertionError):
+        build.check(demo_page(html))
+
+
+def test_another_doc_page_may_not_name_the_agent_in_its_main():
+    with pytest.raises(AssertionError):
+        build.check(demo_page(f'<main><p data-t="a">Run {AGENT}.</p></main>', CONCEPTS))
+
+
+def test_try_the_demo_may_link_to_and_clone_the_demo_and_its_product():
+    main = (
+        f'<pre translate="no"><code>git clone {build.DEMO} &amp;&amp; cd lumignon</code></pre>'
+        f'<pre translate="no"><code>git clone {build.GAME}</code></pre><a href="{build.GAME}" translate="no">x</a>'
+    )
+    build.check(demo_page(f"<main>{main}</main>"))
+
+
+@pytest.mark.parametrize(
+    "url", [build.DEMO + "/commit/abc", build.GAME + ".evil.example", build.DEMO + "#x", "https://github.com/jcbianic/other"]
+)
+def test_try_the_demo_refuses_any_other_address(url):
+    with pytest.raises(AssertionError):
+        build.check(demo_page(f'<main><a href="{url}" translate="no">x</a></main>'))
+
+
+@pytest.mark.parametrize("url", [build.DEMO, build.GAME])
+def test_another_page_may_not_name_the_demos_repositories(url):
+    with pytest.raises(AssertionError):
+        build.check(demo_page(f'<main><a href="{url}" translate="no">x</a></main>', CONCEPTS))
+
+
+def test_try_the_demo_and_get_started_lead_to_each_other(tmp_path):
+    pages = built(tmp_path)
+    assert 'href="../get-started/index.html"' in pages[TRY]
+    assert 'href="../try-the-demo/index.html"' in pages[GET_STARTED]
+
+
+def test_try_the_demo_opens_on_the_account_and_the_quota_its_agents_spend(tmp_path):
+    html = built(tmp_path)[TRY]
+    head = re.search(r'<div class="dochead">.*?<p class="dochead__lede".*?</p>\s*(<div class="alert" role="note">.*?</ul>)', html, re.S)
+    assert head, "the page opens on its warning, under its lede"
+    for said in ("under your account", "use your quota", "your fork", "signed in for this instance"):
+        assert said in head.group(1), said
+    assert not re.search(r"\d+\.\d+\.\d+-nightly", html), "the page gives no nightly's number"
+
+
+def test_try_the_demo_runs_the_users_own_agents_only(tmp_path):
+    """The Director's note on card 519: own alone. No replayed demo, and reset, which seeds it again, is never a gesture."""
+    main = re.search(r"<main.*?</main>", built(tmp_path)[TRY], re.S)
+    assert main
+    commands = re.findall(r"<code>(\./lumignon[^<]*)</code>", main.group(0))
+    assert set(commands) == {"./lumignon own", "./lumignon reset"}
+    assert not re.search(r"<pre[^>]*>(?:(?!</pre>).)*\./lumignon (?:play|reset)", main.group(0), re.S), "no block to copy but own's"
+    warns = re.findall(r'<p class="warn">.*?</p>', main.group(0), re.S)
+    assert [w for w in warns if "./lumignon reset" in w and "Do not run" in w], "reset is named only to say not to run it"

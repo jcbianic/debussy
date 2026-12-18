@@ -29,6 +29,9 @@ from urllib.parse import quote, urlparse
 BASE_URL = "https://debussy.sh/"
 BASE_PATH = urlparse(BASE_URL).path
 REPO = "https://github.com/jcbianic/debussy"
+# The demo instance and its Product, public repositories: named by the page "Try the demo" alone (Policy.demo), to clone or to open.
+DEMO = "https://github.com/jcbianic/lumignon"
+GAME = "https://github.com/jcbianic/lanterne"
 # The install command, the same as the product's README: shown as text to copy, never fetched by the page.
 INSTALL = "curl -fsSL https://raw.githubusercontent.com/jcbianic/debussy/main/install.sh | sh"
 # The prompt the visitor pastes into their agent: English only, read in full on the page, copied exactly as shown. It carries the
@@ -231,6 +234,8 @@ class Policy:
     prompt: bool = False        # carries the agent prompt (#cmd-prompt), checked against PROMPT
     share: bool = False         # carries the canonical link and the og:/twitter: tags
     agent_in_needs: bool = False  # may name the agent, inside <section id="needs"> only
+    agent_in_main: bool = False  # may name the agent in <main>, and in the French of the keys <main> uses
+    demo: bool = False          # may name DEMO and GAME, the demo's two repositories, each whole (a link, or the clone command's text)
     absolute_links: bool = False  # may link by absolute path (the 404's way back)
     translated: bool = False    # a doc page: every text and label is translated, and none says a word the glossary retires
     media: bool = False         # plays the film: may name the files of MEDIA, in a src= or poster=, and swap their language (SWAP)
@@ -249,6 +254,7 @@ POLICY = {
     "index.html": Policy(install=2, prompt=True, share=True, agent_in_needs=True, media=True),
     "404.html": Policy(absolute_links=True),
     "docs/concepts/index.html": Policy(translated=True, max_words=1000),
+    "docs/try-the-demo/index.html": Policy(translated=True, max_words=1000, agent_in_main=True, demo=True),
     "docs/get-started/index.html": Policy(install=1, translated=True),
     "docs/review/index.html": Policy(translated=True, max_words=1000),
     "docs/board-file/index.html": Policy(translated=True, max_words=1000),
@@ -270,6 +276,7 @@ class Doc:
 # a fragment docs/<slug>.html, its French keys, and a line of POLICY.
 DOCS = [
     Doc("concepts", "Concepts", "The four words that carry Debussy: the agent, the card, the artifact and the board, and what you do with each."),
+    Doc("try-the-demo", "Try the demo", "Lumignon, an example Debussy instance to clone and run with your own agents, on your account and your quota."),
     Doc("get-started", "Get started", "From installing Debussy to the first question an agent asks you, in seven steps."),
     Doc("review", "Review and decide", "How to answer, mark, send back and decide on what your agents file, on one card followed from start to end."),
     Doc("board-file", "Your board’s file", "A board’s TOML file, key by key: its states, conditions, card types, decisions and routines, and how a change takes effect."),
@@ -375,6 +382,9 @@ def doc_html(slug: str, fr: dict) -> Page:
 #   4. MEDIA: on a page whose policy says media (the home page), the film of the console, a closed list of files of this site that sit
 #      beside the page (media/): a src= or poster= naming exactly one of them, and the one line of script.js that swaps -en for -fr.
 #      They are not remote: the page still asks nothing of anyone else, and MAX_BYTES counts the page alone (MEDIA_MAX_BYTES, each file).
+#   5. DEMO and GAME: on a page whose policy says demo ("Try the demo"), the demo instance's repository and its Product's, each whole
+#      (nothing may follow it but a space, a quote or a tag): the clone command the reader copies, and the links to read them. Public
+#      repositories, never fetched by the page.
 #   (And the SVG namespace inside the favicon's data: URI, a name that is never fetched.)
 # Every other http(s) or protocol-relative URL fails the build, as do the loading constructs below, even with a relative address.
 # HTML comments are dropped before checking: they load nothing.
@@ -394,7 +404,8 @@ LOADS = [
     r"\b(?:fetch|sendBeacon)\s*\(", r"\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Worker|SharedWorker)\b",  # JS requests
 ]
 # Words the page never says, stored reversed so that a grep of the repository for them finds only the page's own lines.
-# The first is the agent's name: it is said once, as "Claude Code", in the requirements (the <section id="needs">), and nowhere else.
+# The first is the agent's name: it is said, as "Claude Code", in the home page's requirements (the <section id="needs">) and in the
+# <main> of "Try the demo" (its own mode needs it, logged in for the instance), and nowhere else.
 BANNED = [w[::-1] for w in ("edualc", "ebiv", "lues tuot", "uqitamotua", "citamotua",
                             "tsiltiaw", "etnetta'd etsil", "etnetta’d etsil", "ssecca daer", "pu ngis", "noitpircsni")]
 AGENT = "Claude Code"
@@ -403,6 +414,18 @@ MEDIA = tuple(f"media/console-{lang}.{ext}" for lang in ("en", "fr") for ext in 
 MEDIA_MAX_BYTES = 10 * 1024 * 1024  # each: the film plays on a phone's connection, and the public repository keeps every version of it
 SWAP = "el.setAttribute(a, el.getAttribute(a).replace(/-(?:en|fr)\\./, `-${l}.`))"
 NEEDS = re.compile(r'<section class="section needs-s" id="needs".*?</section>', re.S)
+MAIN = re.compile(r"<main\b.*?</main>", re.S)
+DEMO_URL = re.compile("(?:" + "|".join(map(re.escape, (DEMO, GAME))) + r")(?![\w./#?-])")
+
+
+def unsay_agent_in_main(html: str) -> str:
+    """The page with the agent's name taken out of <main> and out of the French of the keys <main> uses (one line each of the
+    dictionary, see page_script): what is left must not name it."""
+    main = MAIN.search(html)
+    assert main, "a page that may name the agent in <main> has a <main>"
+    keys = page_keys(main.group(0))
+    html = MAIN.sub(lambda m: m.group(0).replace(AGENT, ""), html)
+    return re.sub(r'^ "([^"]+)": .*$', lambda m: m.group(0).replace(AGENT, "") if m.group(1) in keys else m.group(0), html, flags=re.M)
 
 
 # Words the glossary retires for these concepts, in both languages, whole words, plural included (role="group" is an attribute, not text).
@@ -499,9 +522,12 @@ def check(page: Page) -> None:
     loads = [m.group(0) for rx in LOADS for m in re.finditer(rx, checked, re.I)]
     assert not loads, (name, loads)
     stripped = LINK.sub(r"\1#\2", checked).replace(INSTALL, "").replace(SVG_NS, "")
+    if policy.demo:
+        stripped = DEMO_URL.sub("", stripped)
     remote = re.findall(r"(?:https?:)?//[\w.-]+\.[a-z]{2,}[^\s\"'<)]*", stripped, re.I)
     assert not remote, (name, remote)
     said = NEEDS.sub(lambda m: m.group(0).replace(AGENT, ""), checked) if policy.agent_in_needs else checked
+    said = unsay_agent_in_main(said) if policy.agent_in_main else said
     banned = re.findall("|".join(map(re.escape, BANNED)), said, re.I)
     assert not banned, (name, banned)
     size = len(html.encode("utf-8"))

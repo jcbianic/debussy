@@ -1,0 +1,139 @@
+  <div class="dochead">
+    <h1 data-t="doc_try_the_demo">Try the demo</h1>
+    <p class="dochead__lede" data-t="td_lede">Lumignon is a Debussy instance you clone and run with your own agents. Its Product is Lanterne, a small browser game: a cave, a halo of light that shrinks, fireflies to catch. Three agents, Wren, Flint and Moss, move it forward on your cards, and wait for your verdict.</p>
+    <div class="alert" role="note">
+      <svg class="px" aria-hidden="true"><use href="#i-alert"/></svg>
+      <div>
+        <p class="alert__h" data-t="td_al_h">The agents are real</p>
+        <ul class="alert__l">
+          <li data-t="td_al1">They run on Claude Code, <b>under your account</b>, and <b>use your quota</b>.</li>
+          <li data-t="td_al2">They cannot push to <code>jcbianic/lanterne</code>: they work in <b>your fork</b>.</li>
+          <li data-t="td_al3">Claude Code must be <b>signed in for this instance</b>, not only on your machine.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="doc gs">
+    <nav class="toc toc--steps" data-ta="aria-label:toc_label" aria-label="On this page">
+      <div class="toc__in">
+        <p class="label" data-t="toc_h">On this page</p>
+        <ol>
+          <li><a href="#step-1"><span>1</span><span data-t="td1t">What you need</span></a></li>
+          <li><a href="#step-2"><span>2</span><span data-t="td2t">Fork and clone</span></a></li>
+          <li><a href="#step-3"><span>3</span><span data-t="td3t">Start</span></a></li>
+          <li><a href="#step-4"><span>4</span><span data-t="td4t">Sign in</span></a></li>
+          <li><a href="#step-5"><span>5</span><span data-t="td5t">First card</span></a></li>
+          <li><a href="#step-6"><span>6</span><span data-t="td6t">Stop and come back</span></a></li>
+          <li><a href="#step-7"><span>7</span><span data-t="td7t">Take it as an example</span></a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="doc__body">
+      <ol class="steps">
+        <li class="step" id="step-1">
+          <h2 class="step__h"><span data-t="td1h">Check what you need</span></h2>
+          <ul class="need__l">
+            <li><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="td1a">macOS or Linux.</span></li>
+            <li><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="td1b">Python 3, <code>uv</code>, git, Node 22 and pnpm.</span></li>
+            <li><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="td1c">Claude Code, installed. Debussy does not start without it.</span></li>
+            <li><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="td1d">A GitHub account, to fork Lanterne.</span></li>
+          </ul>
+          <p class="note" data-t="td1note">You do not need the <code>debussy</code> command: the script runs <code>uv sync</code>, which downloads Python 3.14 and Debussy, a nightly build, into the folder.</p>
+        </li>
+
+        <li class="step" id="step-2">
+          <h2 class="step__h"><span data-t="td2h">Fork Lanterne, clone Lumignon</span></h2>
+          <ol class="seq">
+            <li><span class="seq__n">1</span><span data-t="td2a">Fork <code>jcbianic/lanterne</code> on GitHub.</span></li>
+            <li><span class="seq__n">2</span><span data-t="td2b">Clone Lumignon:</span></li>
+          </ol>
+          <div class="cmd">
+            <pre translate="no" tabindex="0" id="td-clone"><span class="cmd__p" aria-hidden="true">$ </span><code>git clone https://github.com/jcbianic/lumignon &amp;&amp; cd lumignon</code></pre>
+            <button class="cmd__copy" type="button" data-copy="td-clone"><span data-t="copy">Copy</span></button>
+          </div>
+          <ol class="seq" start="3">
+            <li><span class="seq__n">3</span><span data-t="td2c">In <code>debussy.toml</code>, set <code>product</code> to your fork.</span></li>
+          </ol>
+          <div class="file">
+            <div class="file__bar"><b translate="no">debussy.toml</b><span data-t="td2file">one line changes</span></div>
+            <pre translate="no" tabindex="0"><span class="k">[instance]</span>
+id = <span class="s">"lumignon"</span>
+name = <span class="s">"Lumignon"</span>
+version = <span class="s">"0.1.0"</span>
+language = <span class="s">"en"</span>
+product = <span class="s">"<span class="ph" data-t="td_you">you</span>/lanterne"</span>  <span class="c"># was "jcbianic/lanterne"</span></pre>
+          </div>
+        </li>
+
+        <li class="step" id="step-3">
+          <h2 class="step__h"><span data-t="td3h">Start it</span></h2>
+          <div class="cmd">
+            <pre translate="no" tabindex="0" id="td-own"><span class="cmd__p" aria-hidden="true">$ </span><code>./lumignon own</code></pre>
+            <button class="cmd__copy" type="button" data-copy="td-own"><span data-t="copy">Copy</span></button>
+          </div>
+          <p class="see"><svg class="px" aria-hidden="true"><use href="#i-check"/></svg><span data-t="td3see"><b>You see</b>, the first time, Debussy installed in the folder and the console built, which can take several minutes, then the three agents and the Lanterne board created, with no card. The script prints a login link. Open it and <b>Create the first login</b>.</span></p>
+          <p class="note" data-t="td3note">Debussy already runs on this machine? Give Lumignon ports of its own: uncomment <code>[ports]</code> in its <code>debussy.toml</code>.</p>
+        </li>
+
+        <li class="step" id="step-4">
+          <h2 class="step__h"><span data-t="td4h">Sign Claude Code in for this instance</span></h2>
+          <p class="step__do" data-t="td4do">In the console, open <b>Account</b>, then <b>Log in</b>.</p>
+          <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="td4warn">Debussy runs Claude Code with a folder of its own for this instance, so you sign in once more, even if Claude Code is signed in on your machine. Usually with the same account.</span></p>
+        </li>
+
+        <li class="step" id="step-5">
+          <h2 class="step__h"><span data-t="td5h">Create your first card</span></h2>
+          <p class="step__do" data-t="td5do">On the Lanterne board: <b>New card</b>. Write <b>What is asked</b>, a change to the game, then <b>Put</b>.</p>
+          <ol class="seq">
+            <li><span class="seq__n">1</span><span data-t="td5a">Wren frames the card and asks you what is yours to choose. You answer, then give the <b>Framing verdict</b>.</span></li>
+            <li><span class="seq__n">2</span><span data-t="td5b">On <b>Go</b>, Wren hands the code to Flint and the look to Moss, on a branch of your fork, and opens the pull request as a draft.</span></li>
+            <li><span class="seq__n">3</span><span data-t="td5c">Wren files screenshots of the game. You give the <b>Validation</b>.</span></li>
+            <li><span class="seq__n">4</span><span data-t="td5d">You merge the pull request yourself. The agents never decide or merge in your place.</span></li>
+          </ol>
+          <p class="refs"><span data-t="ref">Concept</span><a href="../review/index.html"><span data-t="doc_review">Review and decide</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a><a href="../concepts/index.html#card"><span data-t="ref_dec">A decision is always yours</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+
+        <li class="step" id="step-6">
+          <h2 class="step__h"><span data-t="td6h">Stop, come back, start over</span></h2>
+          <p class="step__do" data-t="td6do"><b>Ctrl-C</b> stops it. <code>./lumignon own</code> again starts it as you left it: your board, its cards and the login stay in the folder.</p>
+          <p class="note" data-t="td6over">To start over, delete the folder and clone again, then sign Claude Code in once more. Your fork keeps what the agents pushed.</p>
+          <p class="warn"><svg class="px" aria-hidden="true"><use href="#i-alert"/></svg><span data-t="td6warn">Do not run <code>./lumignon reset</code>: it erases your board, its cards and its agents.</span></p>
+        </li>
+
+        <li class="step" id="step-7">
+          <h2 class="step__h"><span data-t="td7h">Take it as an example</span></h2>
+          <p class="step__do" data-t="td7do">Everything that makes the instance is in the repository, in plain files. Read them, copy them into your own instance.</p>
+          <div class="file">
+            <div class="file__bar"><b translate="no">lumignon/</b><span data-t="td7bar">where to look</span></div>
+            <pre translate="no" tabindex="0" class="tree"><span class="k">debussy.toml</span>                  <span class="c" data-t="td7a"># the instance: its name, its Product, its language</span>
+<span class="k">pyproject.toml</span>                <span class="c" data-t="td7b"># Debussy pinned on a tag, installed by uv sync</span>
+agents/  boards/              <span class="c" data-t="td7j"># written at the first start, from demo/templates/</span>
+demo/
+  templates/
+    <span class="k">board.toml</span>                <span class="c" data-t="td7c"># the Lanterne board: its states, its decisions</span>
+    agents/
+      <span class="k">wren.toml</span>               <span class="c" data-t="td7d"># frames the card, hands out the work, asks you</span>
+      <span class="k">flint.toml</span>              <span class="c" data-t="td7e"># the developer: the game's code</span>
+      <span class="k">moss.toml</span>               <span class="c" data-t="td7f"># the designer: light, colours, screenshots</span>
+  <span class="k">seed.py</span>                     <span class="c" data-t="td7g"># the debussy commands that create them</span>
+<span class="k">lumignon</span>                      <span class="c" data-t="td7i"># the script: ./lumignon own</span></pre>
+          </div>
+          <p class="refs"><span data-t="td7more">And</span><a href="https://github.com/jcbianic/lanterne" translate="no">jcbianic/lanterne<svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a><span class="refs__note" data-t="td7lan">the game: static files, open <code>index.html</code> to play</span></p>
+          <p class="refs"><span data-t="ref">Concept</span><a href="../board-file/index.html"><span data-t="doc_board_file">Your board’s file</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a><a href="../agents/index.html"><span data-t="doc_agents">Your agents</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+        </li>
+      </ol>
+      <span class="sr-only" role="status" id="copy-status"></span>
+
+      <div class="own">
+        <div>
+          <h2 data-t="td_own_h">Your own instance</h2>
+          <p data-t="td_own">Your Product, your boards, your team: seven steps, from install to the first question.</p>
+        </div>
+        <a class="btn btn--primary" href="../get-started/index.html"><span data-t="doc_get_started">Get started</span><svg class="px" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+
+      {{PAGER}}
+    </div>
+  </div>
