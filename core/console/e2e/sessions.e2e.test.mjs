@@ -5580,8 +5580,8 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await openFold("Demandes");
   await rail.locator("[data-test=card-demands] li").first().waitFor();
   assert.deepEqual(await rail.locator("[data-test=card-demands] li").allInnerTexts(), ["Le cadrage · obligatoire · manquant · pour Construction", "Le prototype · facultatif · manquant · pour Construction"]);
-  assert.equal(await page.locator("[data-test=card-tab-framing] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · manquant");
-  assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
+  assert.equal(await page.locator("[data-test=card-line-framing] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · manquant");
+  assert.equal(await page.locator("[data-test=card-line-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
   await shot("2-card");
   // The framing is deposited: the verdict is awaited, and carries what is asked for the step after: the captures, for « À valider ».
   const framing = join(tmp, "framing.md");
@@ -5598,7 +5598,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=card-option-framing-go]");
   await openFold("Demandes");   // the reload folded it again
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
-  assert.match(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
+  assert.match(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
   // « Construction » opens (the framing came after its demand, the prototype is only optional); « À valider » waits for the captures.
   assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its handler would
   await page.reload();
@@ -5606,7 +5606,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   const held = debussy("card", "state", "--id", id, "--to", "validation");
   assert.equal(held.status, 3);
   assert.match(held.stdout + held.stderr, /les artefacts demandés : « Les captures »/);
-  assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");   // never in the way
+  assert.equal(await page.locator("[data-test=card-line-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");   // never in the way
   await shot("4-refused");
   const captures = join(tmp, "captures.md");
   writeFileSync(captures, "avant / après\n");
@@ -5614,7 +5614,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.equal(debussy("card", "state", "--id", id, "--to", "validation").status, 0);
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
-  assert.equal(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
+  assert.equal(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
   await shot("5-opened");
 });
 
