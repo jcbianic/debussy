@@ -774,7 +774,7 @@ test("462 the bar above the card's panel keeps its rule; only the one in a page'
   assert.match(cardCss, /\.card-artifact-bar \{[^}]*padding-bottom: 8px; border-bottom: 1px solid var\(--sk-line\)/);
   assert.match(cardCss, /\.page-head__main > \.card-artifact-bar \{[^}]*padding-bottom: 0; border-bottom: 0/);
   // the wrap of the header's line is the page of an artifact's (its header holds the bar), never the card's own header
-  const media = cardCss.slice(cardCss.indexOf("@media (max-width: 1100px)"), cardCss.indexOf("}\n}", cardCss.indexOf("@media (max-width: 1100px)")));
+  const media = cardCss.slice(cardCss.indexOf("@media (max-width: 1280px)"), cardCss.indexOf("}\n}", cardCss.indexOf("@media (max-width: 1280px)")));
   const wraps = media.slice(media.indexOf("{") + 1).split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("page-head"));
   assert.ok(wraps.length >= 3);
   for (const sel of wraps) assert.match(sel, /\.page-head:has\(> \.page-head__main > \.card-artifact-bar\)/, sel);

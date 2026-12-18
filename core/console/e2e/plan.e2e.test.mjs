@@ -356,7 +356,7 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
 });
 
 // 539: the conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
-const railWidth = async (p) => (await p.locator("[data-test=page-rail]").boundingBox()).width;
+const railWidth = async (p) => Math.round((await p.locator("[data-test=page-rail]").boundingBox()).width * 10) / 10;   // a layout unit is 1/64 px: 480 is read 479.99994 on some machines
 const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
 
 // The engine reads `plans/plan.toml` into the ledger on its next pass, like the board file: the team is there from then on.
@@ -388,7 +388,7 @@ test("539:C2 without a recruit, or with one out of the team, the rail is 320 px 
   }
 });
 
-test("539:C3 closing the conversation gives the rail and the sidebar back, and writes no preference; 539:C4 the board's rail stays 320 px", EACH, async () => {
+test("539:C3 closing the conversation gives the rail back and leaves the sidebar as it is (561), and writes no preference; 539:C4 the board's rail stays 320 px", EACH, async () => {
   await at(1440, "/plan?recrue=satie", async (p) => {
     await p.locator("section.plan-talk").waitFor();
     await settled(p);
@@ -397,12 +397,12 @@ test("539:C3 closing the conversation gives the rail and the sidebar back, and w
     await p.waitForFunction(() => !document.querySelector("section.plan-talk"));
     await settled(p);
     assert.equal(await railWidth(p), 320);
-    assert.equal(await sidebarFolded(p), false);
+    assert.equal(await sidebarFolded(p), true, "card 561: closing the conversation gives the claim back, never the fold: only the Director's gesture unfolds the sidebar");
     await p.goto(`${BASE}/boards/${BOARD}`);
     await p.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
     await settled(p);
     assert.equal(await railWidth(p), 320, "the board's rail");
-    assert.equal(await sidebarFolded(p), false);
+    assert.equal(await sidebarFolded(p), false, "a full load starts from the Director's choice, which nothing wrote");
     const now = JSON.stringify((await p.context().cookies()).filter((c) => c.name.startsWith("debussy-")).map((c) => [c.name, c.value]).sort());
     assert.equal(now, was, "no preference was written");
   });
@@ -414,7 +414,7 @@ test("539:C5 at 1200 px the rail is a gutter, and the Conversation icon opens a 
     await p.locator("[data-test=rail-gutter] button").last().click();
     await p.locator("[data-test=rail-peek]:popover-open").waitFor();
     const box = await p.locator("[data-test=rail-peek]").boundingBox();
-    assert.equal(box.width, 480);
+    assert.equal(Math.round(box.width * 10) / 10, 480);
     assert.ok(box.x >= 0 && box.x + box.width <= 1200, JSON.stringify(box));
   });
 });

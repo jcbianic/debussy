@@ -292,7 +292,13 @@ for (const width of [1200, 1440]) {
       await page.goto(`${instance.url}${SCREENS["card-echange"].path()}`);
       await hydrated(page);
       const next = page.locator("[data-test=card-column-next]");
-      const arrow = async () => { await page.locator(".page:not([data-move])").waitFor(); await settle(300); return (await next.boundingBox()).x; };
+      // The arrow of the page that has arrived: the one of the card the address names, alone in the window, its move over. `.page:not([data-move])` alone is also the page that is leaving (it has no move), which a slow runner measures
+      // while the next one still slides in.
+      const arrow = async () => {
+        const id = new URL(page.url()).pathname.match(/\/cards\/(\d+)/)?.[1];
+        await page.waitForFunction((n) => { const pages = document.querySelectorAll(".page"); return pages.length === 1 && !pages[0].hasAttribute("data-move") && new RegExp(`n° ${n}(?!\\d)`).test(pages[0].querySelector(".page-head")?.textContent ?? ""); }, id);
+        await settle(300);
+        return (await next.boundingBox()).x; };
       const previous = page.locator("[data-test=card-column-previous]");
       for (let i = 0; i < 5 && await previous.getAttribute("aria-disabled") !== "true"; i++) { const url = page.url(); await previous.click(); await page.waitForFunction((u) => location.href !== u, url); await arrow(); }   // back to the head of the column
       const first = await arrow();

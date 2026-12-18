@@ -1888,10 +1888,10 @@ test("the view opens on a grid of tiles and its contents, a tile leads to its se
   await page.goto(`${BASE}/instance/boards/${SELF}`);
   await hydrated();
   await page.locator("[data-test=board-grid-file]").waitFor();
-  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 13);   // a tile per family of the file, under its intertitle
+  assert.equal(await page.locator("[data-test=board-grid-file] a[data-test^=board-tile-]").count(), 14);   // a tile per family of the file, under its intertitle
   assert.equal(await page.locator("[data-test=board-grid-elsewhere] a[data-test^=board-tile-]").count(), 2);   // and two read across
-  assert.equal(await page.locator("[data-test=board-toc] a").count(), 15);
-  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /13 familles · \d+ réglées · \d+ par défaut/);
+  assert.equal(await page.locator("[data-test=board-toc] a").count(), 16);
+  assert.match(await page.locator("[data-test=board-health-tally]").innerText(), /14 familles · \d+ réglées · \d+ par défaut/);
   assert.equal(await page.locator("[data-test=board-toc]").evaluate((n) => getComputedStyle(n).opacity), "0");   // the dock waits while the grids are in view
   assert.ok(await page.locator("[data-grammar='[[states]]'][data-declared=true]").count() > 0);   // the drawing is in the states
   await page.click("[data-test=board-settings-all]");   // long enough for a section to scroll up under the dock
@@ -1999,7 +1999,7 @@ test("once its file is written, the pass registers the board: its sidebar entry,
   assert.deepEqual(await page.locator("[data-test=board-columns] .columns__head b").allInnerTexts(), ["À faire", "En cours", "Fait"]);
 });
 
-test("a click on a board in the sidebar draws its page at once: its name, then its cards as they come", EACH, async () => {
+test("a click on a board in the sidebar draws its page once its cards are read (532): the page it leaves stays until then", EACH, async () => {
   await page.goto(`${BASE}/`);
   let release;
   const held = new Promise((ok) => { release = ok; });
@@ -2010,14 +2010,18 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
     await page.waitForURL(new RegExp(`/boards/${fluxId}$`));
-    await page.locator("[data-test=board-reading]").waitFor();   // the page, before its cards
-    await page.locator(".page-title", { hasText: "Le flux" }).waitFor();
+    // The page is drawn whole, its cards read (532: what draws its geometry is awaited before the first draw, the browser's too): while they are held, the address
+    // is the board's and the page it leaves stays, with no half-drawn board in its place.
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator(".page-title", { hasText: "Le flux" }).count(), 0, "no board page before its cards");
+    assert.equal(await page.locator("[data-test=board-reading]").count(), 0, "no « reading » placeholder: the page waits whole");
     assert.equal(await page.locator("[data-test=board-columns]").count(), 0);
   } finally {
     release();
     await page.unroute(matched, hold);
   }
-  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();
+  await page.locator(".page-title", { hasText: "Le flux" }).waitFor();
+  await page.locator("[data-test=board-columns] .columns__head b", { hasText: "Fait" }).waitFor();   // its name and its columns come together
   assert.equal(await page.locator("[data-test=board-reading]").count(), 0);
 });
 
@@ -2522,7 +2526,7 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await hydrated();
   // C5: the bar is drawn in focus, one tab per artifact, the open one selected; the position follows ‹ › and the tabs, and the screen stays in focus.
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, then the card's own views");
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, the Diff of the result stage (523), then the card's own views");
   assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
   assert.equal(await pos(), "1/2");
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
@@ -2873,6 +2877,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await openPiece("demo");
   await page.locator("[data-test=card-course] [data-test=card-stage-review]", { hasText: "En revue" }).locator(".card-stage__second", { hasText: "en cours" }).waitFor({ state: "attached" });   // the stage the card is in, by the first of its states
   await page.locator("[data-test=card-decision-since]").waitFor();
+  await page.locator("[data-test=card-decisions]").waitFor();   // the handler has treated the message sent above (544: while it works, the Gate is held and a line written now races it)
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await openFold("Réglages");
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
@@ -2880,6 +2885,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await goTab("journal");
   await page.locator("[data-test=journal] li", { hasText: "Réponse : Montre-moi d'abord la démo." }).waitFor();   // its label, from its type
   await openPiece("demo");
+  await page.locator("[data-test=card-decisions]").waitFor();   // a Gate is passable once receivable (544): the handler has treated the message sent above, then the decision replaces « Validation non recevable » at the foot
   // Its decisions are docked at the foot of the screen, whatever the height of the page, on a ground that is opaque under every palette, with every style.
   for (const [palette, style] of [["orbite", "orbite"], ["contraste", "orbite"], ["contraste", "extremes"]]) {
     const pair = `${palette}+${style}`;
@@ -2963,7 +2969,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   const questions = join(tmp, "questions.toml");
   writeFileSync(questions, "[[questions]]\nid = 'tri'\ntext = 'Quel tri par défaut ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id = 'a', label = 'Activité'}, {id = 'c', label = 'Création'}]\nrecommend = 'a'\n");
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", questions).status, 0);
-  await page.locator("[data-test=card-tab-questions] [data-test=card-bar-awaits]").waitFor({ state: "attached" });   // an open question, read on the next poll
+  await page.locator("[data-test=card-course]").getByText("1 question ouverte").first().waitFor();   // an open question, read on the next poll: said in the course (the bar holds the stage chosen in the rail only, and the piece opens by its address below)
   await openPiece("questions");
   await page.click("[data-test=card-answer-tri-a]");   // a choice stays on the question; « Récapitulatif » leads on, nothing is sent before it
   await page.click("[data-test=card-next]");
@@ -5573,8 +5579,8 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await openFold("Demandes");
   await rail.locator("[data-test=card-demands] li").first().waitFor();
   assert.deepEqual(await rail.locator("[data-test=card-demands] li").allInnerTexts(), ["Le cadrage · obligatoire · manquant · pour Construction", "Le prototype · facultatif · manquant · pour Construction"]);
-  assert.equal(await page.locator("[data-test=card-tab-framing] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · manquant");
-  assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
+  assert.equal(await page.locator("[data-test=card-line-framing] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · manquant");
+  assert.equal(await page.locator("[data-test=card-line-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");
   await shot("2-card");
   // The framing is deposited: the verdict is awaited, and carries what is asked for the step after: the captures, for « À valider ».
   const framing = join(tmp, "framing.md");
@@ -5591,7 +5597,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   await page.click("[data-test=card-option-framing-go]");
   await openFold("Demandes");   // the reload folded it again
   await rail.locator("[data-test=card-demands] li", { hasText: "Les captures" }).waitFor();
-  assert.match(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
+  assert.match(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), /^demandé · obligatoire · manquant$/);
   // « Construction » opens (the framing came after its demand, the prototype is only optional); « À valider » waits for the captures.
   assert.equal(debussy("card", "state", "--id", id, "--to", "build").status, 0);   // as its handler would
   await page.reload();
@@ -5599,7 +5605,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   const held = debussy("card", "state", "--id", id, "--to", "validation");
   assert.equal(held.status, 3);
   assert.match(held.stdout + held.stderr, /les artefacts demandés : « Les captures »/);
-  assert.equal(await page.locator("[data-test=card-tab-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");   // never in the way
+  assert.equal(await page.locator("[data-test=card-line-proto] .card-tab__ask").getAttribute("title"), "demandé · facultatif · manquant");   // never in the way
   await shot("4-refused");
   const captures = join(tmp, "captures.md");
   writeFileSync(captures, "avant / après\n");
@@ -5607,7 +5613,7 @@ test("the Director asks for artifacts step by step, and the board keeps the card
   assert.equal(debussy("card", "state", "--id", id, "--to", "validation").status, 0);
   await page.reload();
   await page.waitForFunction(() => document.querySelector("[data-test=card-state]")?.textContent?.trim() === "validation");
-  assert.equal(await page.locator("[data-test=card-tab-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
+  assert.equal(await page.locator("[data-test=card-line-shots] .card-tab__ask").getAttribute("title"), "demandé · obligatoire · déposé");
   await shot("5-opened");
 });
 
@@ -5805,7 +5811,7 @@ test("on a card's page, from the first render and with no scroll, the header is 
       assert.equal(at.headH, 56, `${where}: the header is ${at.headH} px tall`);
       assert.ok(at.course >= 52 + 56, `${where}: the frieze is at ${at.course}, over the header`);
       if (width > 900) {
-        assert.ok(Math.abs(at.courseW - 290) <= 4, `${where}: the frieze is ${at.courseW} px wide, not about 290`);
+        assert.ok(Math.abs(at.courseW - 220) <= 4, `${where}: the frieze is ${at.courseW} px wide, not about 220`);   // the course column of .card-split, 220 px since card 523
         assert.ok(at.panelX >= at.courseRight, `${where}: the panel is not at the right of the frieze`);
       } else assert.ok(at.panel > at.course, `${where}: the frieze is not above the panel`);   // under 900 px it leads the reading
       if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, `card-${tab}-${width}.png`) });   // for a demo, not a check
@@ -8204,9 +8210,9 @@ test("a framing is commented in the Formatted view, blocks and a range, in one s
   assert.equal(posts.length, 1, "one send, one request");
   const journal = debussy("journal", "--scope", `card:${id}`);
   assert.equal(journal.status, 0, journal.stderr);
-  assert.match(journal.stdout, /:6-7 : Cette liste\./);
-  assert.match(journal.stdout, /:3-4 : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
-  assert.match(journal.stdout, /:1 : Le titre\./);   // the triple-click took the title alone
+  assert.match(journal.stdout, /:6-7 sur « un deux » : Cette liste\./);
+  assert.match(journal.stdout, /:3-4 sur « Un paragraphe » : Ce paragraphe\./);   // the block takes lines 3 and 4 of the brick: the \u2028 breaks it
+  assert.match(journal.stdout, /:1 sur « Cadrage » : Le titre\./);   // the triple-click took the title alone
   assert.equal((journal.stdout.match(/ : (Le titre|Ce paragraphe|Cette liste)\./g) ?? []).length, 3, journal.stdout);
   // the Source view shows the same notes, and the block « Fin… » (after the exotic breaks) sits on the line the brick counts
   await page.locator("[data-test=artifact-views]:visible").getByText("Source").click();   // the views are in the header's line in focus, in the page's row of tools out of it: the one in view
@@ -9417,7 +9423,8 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", file).status, 0);
   await page.goto(`${BASE}/cards/${id}`);
   await hydrated();
-  await goTab("echange");
+  await page.locator("[data-test=card-bar-talk]").click();   // the Échange leads the bar as a button of its own (526), not as a tab
+  await page.locator("[data-test=card-bar-talk][aria-pressed=true]").waitFor({ state: "attached" });
   const bubble = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "Quel tri par défaut ?" });
   await bubble.waitFor();
   assert.equal(await bubble.locator("[data-test=composer]").count(), 0, "no field of its own in the bubble");
