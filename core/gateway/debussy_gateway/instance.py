@@ -25,6 +25,9 @@ GET  /instance/repository?fresh=
 GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
                         says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
                         phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused,
+                        update: the update the Director asked, composed by the server: {step: asked | publishing | aligning | preparing |
+                        ready | switching | done, target, running, asked_at, pr, url, others, reason: '' | conflict | failed |
+                        align_refused | cycle, why, held: under way and nothing takes it up} | null,
                         ledger: the schema version of the ledger now, reads: the one this Debussy reads up to (they differ when
                         another Debussy migrated the ledger, or an older copy replaced it: `ledger_mismatch` in attention),
                         attention: what waits for the Director, the most pressing first, each with its act}
@@ -95,6 +98,9 @@ GET  /instance/update?fresh=
 GET  /instance/upkeep   {sessions: the instance's sessions, newest first, defined: the definition as its file
                         says it now | null, problem, changed: it differs from the one Debussy runs with, changes: the fields that differ,
                         phase: where the restart and update cycle is (nothing | asked | going | done | failed, with its kind and times), paused,
+                        update: the update the Director asked, composed by the server: {step: asked | publishing | aligning | preparing |
+                        ready | switching | done, target, running, asked_at, pr, url, others, reason: '' | conflict | failed |
+                        align_refused | cycle, why, held: under way and nothing takes it up} | null,
                         ledger: the schema version of the ledger now, reads: the one this Debussy reads up to (they differ when
                         another Debussy migrated the ledger, or an older copy replaced it: `ledger_mismatch` in attention),
                         attention: what waits for the Director, the most pressing first, each with its act}

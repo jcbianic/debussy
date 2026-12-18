@@ -76,7 +76,7 @@ from debussy import git
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, equip, palette, rename, rewording, setup, style
+from debussy.instance import curtain, equip, palette, rename, rewording, setup, style, updating
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -93,11 +93,10 @@ from debussy.instance.scaffold import DEFAULT_LIBRARY
 from debussy.instance.setup import SETUP_THREAD, SETUP_TOPIC, Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
-from debussy.instance import updating
 from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
-from debussy.kernel.draft import Gestures
 from debussy.kernel.clock import now
+from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, ArtifactsFirst, Instance, artifacts_first, read
@@ -296,8 +295,8 @@ class Keeper:
             ledger=runs.ledger,
             reads=runs.reads,
         )
-        asked = updating.read(self._folder) if self._folder is not None else None
-        followed = updating.progress(asked, self._draft.outcome() if self._draft is not None else None, st.phase, runs.debussy, taker)
+        request = updating.read(self._folder) if self._folder is not None else None
+        followed = updating.progress(request, self._draft.outcome() if self._draft is not None else None, st.phase, runs.debussy, taker)
         return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads, "update": followed})
 
     def repository(self, fresh: bool = False) -> InstanceRepository:
@@ -517,7 +516,9 @@ class Keeper:
             self._draft.keep(
                 Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
             )
-            if done.following == "asked" and self._folder is not None:  # the alignment asked an update: the one of the request, if it is for it
+            if (
+                done.following == "asked" and self._folder is not None
+            ):  # the alignment asked an update: the one of the request, if it is for it
                 updating.stamp(self._folder, self._runtime.phase().asked_at, done.pin_after)
         return done
 

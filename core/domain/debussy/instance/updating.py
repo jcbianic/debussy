@@ -74,36 +74,44 @@ def _pr(url: str) -> str:
 
 
 def _cycle(phase: Phase, running: str, taker: bool, asked: Request | None) -> Updating:
-    base = {"target": phase.target, "running": running, "asked_at": asked.asked_at if asked else phase.asked_at}
-    if asked is not None:
-        base |= {"target": asked.target, "others": asked.others}
+    target = asked.target if asked else phase.target
     step: Step
     reason: Reason = ""
     why = ""
     if phase.state == "asked":
         step = "preparing"
     elif phase.state == "going":
-        step = phase.stage if phase.stage in ("ready", "switching") else "preparing"  # type: ignore[assignment]
+        step = "ready" if phase.stage == "ready" else "switching" if phase.stage == "switching" else "preparing"
         if phase.why:
             reason, why = "cycle", phase.why
     elif phase.state == "failed":
         step, reason, why = "preparing", "cycle", phase.why
-    elif not base["target"] or running == base["target"]:
+    elif not target or running == target:
         step = "done"
     else:
         step, reason, why = "preparing", "cycle", phase.why
-    held = not taker and not reason and step != "done"
-    return Updating(step=step, reason=reason, why=why, held=held, **base)
+    return Updating(
+        step=step,
+        target=target,
+        running=running,
+        asked_at=asked.asked_at if asked else phase.asked_at,
+        others=asked.others if asked else 0,
+        reason=reason,
+        why=why,
+        held=not taker and not reason and step != "done",
+    )
 
 
 def progress(asked: Request | None, outcome: Outcome | None, phase: Phase, running: str, taker: bool) -> Updating | None:
     if asked is None or running == asked.target:  # nothing asked from here, or reached: the cycle alone says it
         return _cycle(phase, running, taker, None) if phase.kind == "update" else None
-    base = {"target": asked.target, "running": running, "asked_at": asked.asked_at, "others": asked.others}
     if asked.cycle:  # the alignment asked our cycle
         if phase.kind == "update" and phase.asked_at == asked.cycle:
             return _cycle(phase, running, taker, asked)
-        return Updating(step="preparing", reason="cycle", held=False, **base)  # a newer cycle overwrote it before the target
+        # a newer cycle overwrote it before the target
+        return Updating(
+            step="preparing", target=asked.target, running=running, asked_at=asked.asked_at, others=asked.others, reason="cycle"
+        )
     new = outcome if outcome != asked.outcome else None
     step: Step = "asked"
     reason: Reason = ""
@@ -119,5 +127,15 @@ def progress(asked: Request | None, outcome: Outcome | None, phase: Phase, runni
                 step, reason, why = "aligning", "align_refused", new.why
             case "published":
                 step = "aligning"
-    held = not taker and not reason
-    return Updating(step=step, reason=reason, why=why, url=url, pr=_pr(url), held=held, **base)
+    return Updating(
+        step=step,
+        target=asked.target,
+        running=running,
+        asked_at=asked.asked_at,
+        pr=_pr(url),
+        url=url,
+        others=asked.others,
+        reason=reason,
+        why=why,
+        held=not taker and not reason,
+    )

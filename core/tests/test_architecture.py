@@ -129,7 +129,8 @@ ADAPTERS = {
         "draft",
         "repository",
         "equip",
-    },  # equip: the default library's copy, agent and persona, files and the network through the Library and Agent (card 421, T2); icon: by pathlib; align: the root's git, a lock file (card 331); draft: the worktree's lock file and its publication (card 331); repository: the module Git's reading, by a call (card 343)
+        "updating",
+    },  # updating: the request of an update, a file of the runtime (UPDATING), read and written beside the draft's (card 567, T5); equip: the default library's copy, agent and persona, files and the network through the Library and Agent (card 421, T2); icon: by pathlib; align: the root's git, a lock file (card 331); draft: the worktree's lock file and its publication (card 331); repository: the module Git's reading, by a call (card 343)
     "runtime": {"service", "store", "cycle", "update", "backup", "lock", "notes"},  # notes: reads the package's notes.toml
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -860,7 +861,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_gateway.py": 655,
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
-    "gateway/tests/test_instance_draft_gateway.py": 80,  # card 567 (T2): the three routes refused NO_TAKER when the start is dead (C1)
+    "gateway/tests/test_instance_draft_gateway.py": 82,  # card 567 (T2): the three routes refused NO_TAKER when the start is dead (C1)
     "gateway/tests/test_journal_gateway.py": 70,
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,

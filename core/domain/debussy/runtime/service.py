@@ -120,7 +120,7 @@ class Runtime:
     def about(self) -> RuntimeView:
         if self._about is None:
             self._about = RuntimeView(
-                debussy=debussy_version(),
+                debussy=self._running,
                 checkout=self._checkout,
                 commit=head(self._checkout),
                 pinned=pinned(self._pin_file()),

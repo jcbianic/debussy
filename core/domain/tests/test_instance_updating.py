@@ -6,6 +6,8 @@ import dataclasses
 
 import pytest
 
+from conftest import BOARD
+from debussy.instance.draft import Outcome
 from debussy.kernel.caller import DIRECTOR
 from debussy.runtime import Cycle
 
@@ -36,3 +38,122 @@ def test_an_older_update_done_never_reads_done_after_the_click(drafted_repo):
     keeper = click(r, "0.0.2")
     up = keeper.state().update
     assert (up.step, up.target, up.reason) == ("asked", "0.0.2", "")
+
+
+def keeping(r, **outcome):
+    r.world.draft.keep(Outcome(**outcome))
+
+
+def following(r):
+    runtime = r.world.runtime_for(r.settings)
+
+    def follow(version):
+        runtime.update(version, agreed=True)
+        return "asked"
+
+    return follow
+
+
+def test_a_publication_kept_after_the_click_is_publishing(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    keeping(r, state="publishing")
+    assert keeper.state().update.step == "publishing"
+
+
+@pytest.mark.proves("567:C4")
+def test_a_conflict_is_publishing_with_its_reason_and_its_pull_request(drafted_repo):
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    keeper = click(r)
+    r.land({"boards/x.toml": BOARD.format(name="Distant")}, "someone else")
+    keeper.publish_asked(following(r))
+    up = keeper.state().update
+    assert (up.step, up.reason, up.others) == ("publishing", "conflict", 1)
+    assert up.url.startswith("http") and up.pr == up.url.rsplit("/", 1)[1] and up.pr
+
+
+@pytest.mark.proves("567:C4")
+def test_a_failed_publication_says_why_and_a_refused_alignment_is_aligning(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    keeping(r, state="failed", why="github is down")
+    up = keeper.state().update
+    assert (up.step, up.reason, up.why) == ("publishing", "failed", "github is down")
+    keeping(r, state="align_refused", why="the root is dirty", url="https://example.test/pull/7")
+    up = keeper.state().update
+    assert (up.step, up.reason, up.why, up.pr) == ("aligning", "align_refused", "the root is dirty", "7")
+
+
+def test_a_published_update_stamps_the_cycle_and_follows_it_to_the_switch(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    keeper.publish_asked(following(r))
+    up = keeper.state().update
+    assert (up.step, up.reason, up.held) == ("preparing", "", False)
+    cycle = Cycle(r.state)
+    cycle.take()
+    cycle.advance("ready")
+    assert keeper.state().update.step == "ready"
+    cycle.advance("switching")
+    assert keeper.state().update.step == "switching"
+    cycle.fail("uv sync failed")
+    up = keeper.state().update
+    assert (up.reason, up.why) == ("cycle", "uv sync failed")
+
+
+def test_a_newer_cycle_over_ours_before_the_target_is_a_cycle_failure(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    keeper.publish_asked(following(r))
+    cycle = Cycle(r.state)
+    cycle.take()
+    cycle.settle("0.0.0")  # a restart took the slot meanwhile
+    r.world.runtime_for(r.settings).restart()
+    cycle.take()
+    assert keeper.state().update.reason == "cycle"
+
+
+def test_reaching_the_target_is_done(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    keeper.publish_asked(following(r))
+    cycle = Cycle(r.state)
+    cycle.take()
+    cycle.settle("0.0.2")
+    r.world.running = "0.0.2"
+    assert r.world.keeper(named(r)).state().update.step == "done"
+
+
+def test_a_dead_start_holds_an_update_under_way_but_not_a_failed_one(drafted_repo):
+    r = drafted_repo
+    keeper = click(r)
+    keeping(r, state="publishing")
+    r.world.start_alive = False
+    up = keeper.state().update
+    assert (up.step, up.held) == ("publishing", True)
+    keeping(r, state="failed", why="no")
+    assert keeper.state().update.held is False
+
+
+def test_with_no_request_a_cycle_going_is_followed_and_an_old_done_stays_done(drafted_repo):
+    r = drafted_repo
+    keeper = r.world.keeper(named(r))
+    assert keeper.state().update is None
+    runtime, cycle = r.world.runtime_for(r.settings), Cycle(r.state)
+    runtime.update("0.0.1", agreed=True)
+    assert keeper.state().update.step == "preparing"
+    cycle.take()
+    cycle.advance("switching")
+    assert keeper.state().update.step == "switching"
+    cycle.settle("0.0.1")
+    r.world.running = "0.0.1"
+    assert r.world.keeper(named(r)).state().update.step == "done"
+
+
+def test_without_a_draft_the_cycle_asked_at_once_is_the_one_followed(instance_repo):
+    r = instance_repo
+    keeper = click(r)
+    assert keeper.state().update.step == "preparing"
+    Cycle(r.state).take()
+    assert keeper.state().update.step == "preparing"
