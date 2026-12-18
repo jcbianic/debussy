@@ -3,11 +3,11 @@ stands (asked, publishing, aligning, preparing, ready, switching, done), why it 
 takes it up any more (`held`). It reads the request the click wrote, how the publication went and the cycle's record."""
 
 import dataclasses
+import json
 
 import pytest
 
 from conftest import BOARD
-from debussy.instance.draft import Outcome
 from debussy.kernel.caller import DIRECTOR
 from debussy.runtime import Cycle
 
@@ -41,7 +41,7 @@ def test_an_older_update_done_never_reads_done_after_the_click(drafted_repo):
 
 
 def keeping(r, **outcome):
-    r.world.draft.keep(Outcome(**outcome))
+    (r.state / "PUBLISHED").write_text(json.dumps(outcome))  # the file the draft keeps how a publication went in, as the package writes it
 
 
 def following(r):

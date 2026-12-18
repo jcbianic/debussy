@@ -148,4 +148,4 @@ def test_a_pin_merged_whose_sync_fails_exits_1_keeps_debussy_on_its_version_and_
     assert f"update apply --version {v}" in out.output and "pins it again" in out.output  # a way out: a pull request that pins what runs
     assert r.head() == r.origin()  # the root is the remote's: nothing was rewritten
     shown = align(FakeStack(), "instance", "show")
-    assert f"debussy {v}" in shown.output
+    assert f"debussy {r.world.running}" in shown.output  # `about()`: the version the runtime runs (in production, `debussy_version()`)

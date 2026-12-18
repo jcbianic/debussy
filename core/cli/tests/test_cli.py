@@ -840,14 +840,14 @@ def test_list_pages_searches_and_says_how_many_there_are(cli, spawn):
 # ---- instance
 
 
-def test_instance_show_without_an_instance_says_debussy_runs_bare(monkeypatch, tmp_path, cli):
+def test_instance_show_without_an_instance_says_debussy_runs_bare(monkeypatch, tmp_path, cli, world):
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
     r = cli("instance", "show")
-    assert r.exit_code == 0 and f"debussy {debussy_version()}" in r.output and "instance - (none" in r.output
+    assert r.exit_code == 0 and f"debussy {world.running}" in r.output and "instance - (none" in r.output
     assert f"state {tmp_path / 'runtime'}" in r.output
 
 
-def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, cli):
+def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, cli, world):
     (tmp_path / "debussy.toml").write_text('[instance]\nid = "acme"\nname = "Acme"\nversion = "0.1.0"\nicon = "logo.svg"\n')
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     r = cli("instance", "show")
@@ -855,7 +855,7 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     assert "language fr" in r.output  # the console's, as the definition says it (fr when it says none)
     assert "state /st/debussy/acme" in r.output and "shortcuts - (the console's own)" in r.output
     j = json.loads(cli("instance", "show", "--json").output)
-    assert j["debussy"] == debussy_version() and j["instance"]["id"] == "acme"
+    assert j["debussy"] == world.running and j["instance"]["id"] == "acme"
     with (tmp_path / "debussy.toml").open("a") as f:
         f.write('[shortcuts]\npalette = ["meta+k", "?"]\ngo.account = false\n')
     assert "shortcuts palette=meta+k|?, go.account=none" in cli("instance", "show").output
@@ -948,14 +948,14 @@ def test_instance_show_says_why_a_declared_extension_is_not_loaded(monkeypatch, 
     }
 
 
-def test_instance_show_says_which_commit_runs_from_a_checkout(monkeypatch, tmp_path, cli):
+def test_instance_show_says_which_commit_runs_from_a_checkout(monkeypatch, tmp_path, cli, world):
     src = tmp_path / "src"
     git = ["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t"]
     subprocess.run(["git", "init", "-q", str(src)], check=True)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "one"], check=True)
     head = subprocess.run([*git, "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(src)}, cwd=tmp_path))
-    assert f"debussy {debussy_version()} (commit {head})" in cli("instance", "show").output
+    assert f"debussy {world.running} (commit {head})" in cli("instance", "show").output
     j = json.loads(cli("instance", "show", "--json").output)
     assert (j["checkout"], j["commit"]) == (str(src), head)
 

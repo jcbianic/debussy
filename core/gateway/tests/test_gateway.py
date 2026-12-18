@@ -226,7 +226,7 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
 
 def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway, world, tmp_path):
     bare = client.get("/instance").json()
-    assert (bare["debussy"], bare["instance"], bare["updatable"]) == (debussy_version(), None, False)
+    assert (bare["debussy"], bare["instance"], bare["updatable"]) == (world.running, None, False)
     i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
     src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
     d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
