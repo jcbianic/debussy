@@ -8,12 +8,13 @@
                            (the module Git); when that does not answer, the package's notes are given and stderr says what is missing
     debussy update apply [--version V]
                            the instance's pin moved to `--version` of its channel (default: the newest), the ledger copied first
-                           (ADR 0064 D4, D6), the Python packages synced. REFUSED (FROM_CHECKOUT, exit 3, nothing run) from a
+                           (ADR 0064 D4, D6), the Python packages synced (`uv sync --locked`: a pin without a consistent lock fails
+                           there, the root's `uv.lock` untouched). REFUSED (FROM_CHECKOUT, exit 3, nothing run) from a
                            checkout: Debussy run from its sources is never updated (ADR 0064 D2). While Debussy is up, it asks the
                            `debussy start` that runs (`<runtime>/UPDATE`, as the console's « Mettre à jour » does): that one prepares
-                           the new code and builds the next console aside while it runs, then stops a second or so, switches, runs
-                           again on the new code and commits and pushes the pin. Not running, the pin is
-                           moved and the packages synced here, then pushed.
+                           the new code and builds the next console aside while it runs, then stops a second or so, switches and runs
+                           again on the new code. The pin is written in the draft and published as a merged pull request (by the
+                           `start` that runs, or here when nothing runs), then the instance aligns on it.
     debussy update         short for `debussy update apply`
     debussy test     the steps to pass before pushing, in order, the first failure stops the rest, in the tree of the repository it is run in.
                      The steps are the caller's board's (`[[test]]` in `boards/<id>.toml`: a session of a board's cards, or `--board ID`), else
@@ -78,8 +79,9 @@ def way_out() -> str:
 
 
 def sync_step(s: Site) -> Command:
-    """The Python packages of the instance's project, whose environment runs Debussy (its `.venv`), as its lockfile follows the pin."""
-    return Command("sync", ("uv", "sync"), Path(sys.prefix).parent)
+    """The Python packages of the instance's project, whose environment runs Debussy (its `.venv`), as its lockfile follows the pin. `--locked`: the lockfile is never rewritten in the root; a pin
+    without a consistent lock fails here, with uv's reason."""
+    return Command("sync", ("uv", "sync", "--locked"), Path(sys.prefix).parent)
 
 
 _timer = time.monotonic  # what times a light step (a test plays it)

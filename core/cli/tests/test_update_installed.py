@@ -241,3 +241,8 @@ def test_a_publication_the_director_asked_is_done_by_the_loop_and_debussy_runs_o
     assert r.exit_code == 0, r.output
     assert "publish: published board edit x" in r.output and r.output.count("debussy is up") == 1
     assert published == ["asked"] and runtime.asked_update == "0.9.0"
+
+
+def test_sync_step_keeps_the_lockfile_as_it_is():
+    """The preparation of an update never rewrites `uv.lock` in the root: a pin without a consistent lock fails with uv's reason."""
+    assert checkout.sync_step(SimpleNamespace()).argv == ("uv", "sync", "--locked")
