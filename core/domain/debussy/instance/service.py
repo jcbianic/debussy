@@ -93,9 +93,11 @@ from debussy.instance.scaffold import DEFAULT_LIBRARY
 from debussy.instance.setup import SETUP_THREAD, SETUP_TOPIC, Setup
 from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
+from debussy.instance import updating
 from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
 from debussy.kernel.draft import Gestures
+from debussy.kernel.clock import now
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
 from debussy.kernel.instance import FILE, ArtifactsFirst, Instance, artifacts_first, read
@@ -294,7 +296,9 @@ class Keeper:
             ledger=runs.ledger,
             reads=runs.reads,
         )
-        return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads})
+        asked = updating.read(self._folder) if self._folder is not None else None
+        followed = updating.progress(asked, self._draft.outcome() if self._draft is not None else None, st.phase, runs.debussy, taker)
+        return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads, "update": followed})
 
     def repository(self, fresh: bool = False) -> InstanceRepository:
         """Where the instance's folder stands against the branch it follows: a local reading each time; `fresh` fetches first, at most once
@@ -513,6 +517,8 @@ class Keeper:
             self._draft.keep(
                 Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
             )
+            if done.following == "asked" and self._folder is not None:  # the alignment asked an update: the one of the request, if it is for it
+                updating.stamp(self._folder, self._runtime.phase().asked_at, done.pin_after)
         return done
 
     def draft(self) -> Waiting:
@@ -612,9 +618,19 @@ class Keeper:
         if caller.kind != "session":
             self.ensure_aligned()
         folder = self._w.root
+        before = self._draft.outcome() if self._draft is not None else None  # read before `record`: only a different outcome is news
+        others = len(self._draft.waiting()) if self._draft is not None else 0
         moved = self._runtime.repin(folder, lock or (lambda _: None), version)
         if self._draft is None:
+            self._ask_update(moved.after, others, before)
             (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+            if self._folder is not None:
+                updating.stamp(self._folder, self._runtime.phase().asked_at, moved.after)
             return self.draft()
         self._draft.record(["pyproject.toml", "uv.lock"], f"Pin Debussy {moved.after}", caller)
+        self._ask_update(moved.after, others, before)
         return self.draft()
+
+    def _ask_update(self, target: str, others: int, outcome: Outcome | None) -> None:
+        if self._folder is not None:
+            updating.ask(self._folder, target, now(), others, outcome)
