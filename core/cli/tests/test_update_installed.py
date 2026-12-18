@@ -3,6 +3,7 @@
 faked (the stack), as in test_cli.py."""
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -245,4 +246,4 @@ def test_a_publication_the_director_asked_is_done_by_the_loop_and_debussy_runs_o
 
 def test_sync_step_keeps_the_lockfile_as_it_is():
     """The preparation of an update never rewrites `uv.lock` in the root: a pin without a consistent lock fails with uv's reason."""
-    assert checkout.sync_step(SimpleNamespace()).argv == ("uv", "sync", "--locked")
+    assert checkout.sync_step(cast(Any, SimpleNamespace())).argv == ("uv", "sync", "--locked")
