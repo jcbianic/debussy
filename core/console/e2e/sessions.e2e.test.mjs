@@ -2528,7 +2528,7 @@ test("459 T2 the bar of the artifacts: a tab per artifact, ‹ › and n / N, «
   await hydrated();
   // C5: the bar is drawn in focus, one tab per artifact, the open one selected; the position follows ‹ › and the tabs, and the screen stays in focus.
   assert.equal(await bar.isVisible(), true);
-  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, then the card's own views");
+  assert.deepEqual(await bar.locator("[role=tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-test"))), ["card-tab-framing", "card-tab-plan", "card-tab-diff", "card-tab-metrics", "card-tab-journal", "card-tab-timeline"], "the pieces, the Diff of the result stage (523), then the card's own views");
   assert.equal(await page.locator("[data-test=card-tab-framing]").getAttribute("aria-selected"), "true");
   assert.equal(await pos(), "1/2");
   assert.equal(await page.locator("[data-test=card-bar-prev]").isDisabled(), true);
