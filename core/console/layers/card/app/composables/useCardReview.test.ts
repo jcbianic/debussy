@@ -67,3 +67,44 @@ test("a refused batch keeps the queue and says why; an empty queue sends nothing
   assert.match(result.sendFailure.value, /pas dans le diff/);
   await unmount();
 });
+
+test("560:C5 two mounts of a card share one queue; the other card's stays apart", async () => {
+  fresh();
+  const a = await mountComposable(() => useCardReview(() => "42", async () => {}));
+  const b = await mountComposable(() => useCardReview(() => "42", async () => {}));
+  const other = await mountComposable(() => useCardReview(() => "43", async () => {}));
+  a.result.enqueue(C1);
+  assert.deepEqual(b.result.queue.value.map((c) => c.text), ["un"]);
+  assert.deepEqual(other.result.queue.value, []);
+  b.result.discard(0);
+  assert.deepEqual(a.result.queue.value, []);
+  await a.unmount(); await b.unmount(); await other.unmount();
+});
+
+test("560:C5 carry freezes the queue for an act: what went leaves it, else all is kept, and the diff is not read again", async () => {
+  fresh();
+  let reread = 0;
+  const { result, unmount } = await mountComposable(() => useCardReview(() => "42", async () => { reread++; }));
+  result.enqueue(C1);
+  const seen: unknown[] = [];
+  assert.equal(await result.carry(async (r) => { seen.push(r); result.enqueue(C2); return false; }), false);
+  assert.deepEqual(result.queue.value.map((c) => c.text), ["un", "deux"]);   // refused: all is kept
+  assert.equal(await result.carry(async (r) => { seen.push(r); return true; }), true);
+  assert.deepEqual(seen, [[C1], [C1, C2]]);
+  assert.deepEqual(result.queue.value, []);
+  assert.equal(reread, 0);
+  assert.equal(await result.carry(async () => true), true);   // nothing waits: the act still runs, with nothing
+  await unmount();
+});
+
+test("560:C5 a second carry of the same card does not start while the first goes", async () => {
+  fresh();
+  const { result, unmount } = await mountComposable(() => useCardReview(() => "42", async () => {}));
+  result.enqueue(C1);
+  let release = () => {};
+  const first = result.carry(() => new Promise<boolean>((r) => { release = () => r(true); }));
+  assert.equal(await result.carry(async () => true), false);
+  release();
+  assert.equal(await first, true);
+  await unmount();
+});

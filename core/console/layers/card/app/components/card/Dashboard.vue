@@ -8,7 +8,7 @@ import type { CardRailGesture } from "../../utils/cardCourse";
 import type { CardDagFreshness } from "../../utils/dag";
 import type { CardAnswerDrafts, CardBoxDrafts } from "../../utils/cardDrafts";
 import type { CardTextView } from "../../utils/cardText";
-import type { CardAnswers, CardSource, CardChoice, CardRefusal, CardDetail, CardLinkState, CardReply, CardCost, CardRecap } from "../../utils/cards";
+import type { CardAnswers, CardSource, CardDetail, CardLinkState, CardReply, CardCost, CardRecap } from "../../utils/cards";
 import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardPrototypeMessage } from "../../utils/cardPrototype";
 import type { CardTimelineView } from "../../utils/cardTimeline";
@@ -22,12 +22,10 @@ const props = defineProps<{
   telling?: boolean; told?: string;
   lines: readonly JournalLine[]; more?: boolean; journalBusy?: boolean; journalFailure?: string; journalDigest?: JournalDigest;
   links?: Readonly<Record<number, CardLinkState>>; linksBusy?: boolean;
-  deciding?: boolean; decideFailure?: string; stale?: CardRefusal | null; dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
+  dagFresh?: Readonly<Record<string, CardDagFreshness>>; answering?: boolean; answerFailure?: string; review?: CardReview; feedbackWho?: Voice; replying?: boolean; replyFailure?: string;
   proposal?: CardPrototypeMessage | null; prototyping?: boolean; prototypeFailure?: string;
   asking?: { type: string; busy: boolean; failure: string };   // the gesture of the rail awaited or refused (536)
 }>();
-const decideOpen = defineModel<boolean>("decideOpen", { default: true });   // the verdict band, unfolded: the page holds it (`d`, « Décider »)
-const consequences = defineModel<boolean>("consequences", { default: false });   // its consequences, open: the page keeps it for the session
 const who = defineModel<JournalWho>("who", { default: "all" });
 const message = defineModel<string>("message", { default: "" });
 const files = defineModel<File[]>("files", { default: () => [] });
@@ -39,7 +37,7 @@ const view = defineModel<CardTextView>("view", { default: "formatted" });   // F
 // The party whose conversation is joined from the star (its key; null: none): the page holds it.
 const joined = defineModel<string | null>("joined", { default: null });
 const contexts = defineModel<Set<string>>("contexts", { default: () => new Set<string>() });
-const emit = defineEmits<{ rail: [gesture: CardRailGesture]; want: [parties: string[]]; tab: [id: string]; decide: [choice: CardChoice]; closeStale: []; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
+const emit = defineEmits<{ rail: [gesture: CardRailGesture]; want: [parties: string[]]; tab: [id: string]; answer: [a: CardAnswers]; reply: [r: CardReply]; buffer: [item: CardFeedbackItem]; amendFeedback: [index: number, text: string, files?: File[]]; discardFeedback: [index: number]; older: []; links: []; tell: []; session: [id: string]; frame: [el: HTMLIFrameElement, mounted: boolean]; version: [n: number]; sendPrototype: []; dropPrototype: [] }>();
 // What the talk tab must keep while another tab is open: the replay's time, the ring unfolded and the pill chosen in it (CardTalk).
 const talkView = defineModel<"chat" | "tree" | "relations">("lecture", { default: "chat" });
 const pair = defineModel<string | null>("pair", { default: null });
@@ -55,8 +53,6 @@ const linksHead = computed(() => {
 });
 /** The dag of the open tab: the last deposit of its last version, which holds the boxes as they are now. */
 const dag = computed(() => shelf.value?.form === "dag" ? shelf.value.versions.at(-1)?.deposits.at(-1) : undefined);
-const lands = computed(() => cardLandings(props.detail.course));   // the step each decision goes on to, when it opens the stage the card is in
-const opens = computed(() => cardOpensStages(props.detail.course));   // the stage each decision opens, for the consequences of its green option
 // While an answer is awaited the verdict is held back: the Director chooses first.
 const expected = computed(() => cardAnswerAwaited(props.detail.groups));
 /** A box of the dag is open: the page is the answer being given, so the foot does not ask for it again. */
@@ -201,15 +197,11 @@ onBeforeUnmount(() => clearTimeout(forgetting));
       </section>
       </div>
     </div>
-    <div v-if="(detail.awaited.length || refer || expected.length || detail.held.length || stale || detail.contract?.judged) && !(inBox && !refer) && !detail.card.archived_at" class="card-foot">
-      <CardStale v-if="stale" :stale="stale" @close="emit('closeStale')" />
+    <div v-if="($slots.verdict || refer || expected.length || detail.held.length || detail.contract?.judged) && !(inBox && !refer && !$slots.verdict) && !detail.card.archived_at" class="card-foot">
       <CardWaiting v-if="refer" :lines="detail.waiting" @open="talkView = 'chat'; emit('tab', CARD_TALK_TAB)" />
       <CardExpected v-if="expected.length && !inBox" :shelves="expected" :card="detail.card" :board-icon="detail.board_icon" :board-name="detail.board_name" @open="(t) => emit('tab', t)" />
       <CardContractTally v-if="detail.contract?.judged" :tally="detail.contract.tally" />
-      <CardDecisions
-        v-if="detail.awaited.length && !expected.length" v-model:open="decideOpen" v-model:consequences="consequences" :decisions="detail.awaited" :groups="detail.groups" :viewing="tab" :busy="deciding ?? false" :failure="decideFailure ?? ''" :stale="stale" :types="detail.type?.artifacts ?? []" :steps="detail.ask_steps" :opens="opens" :lands="lands"
-        @decide="(c) => emit('decide', c)" @open="(t) => emit('tab', t)"
-      />
+      <slot name="verdict" />
       <CardHeld v-if="detail.held.length && !detail.awaited.length" :held="detail.held" />
     </div>
   </div>

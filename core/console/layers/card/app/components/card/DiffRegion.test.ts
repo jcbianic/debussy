@@ -9,7 +9,7 @@ import DiffRegion from "./DiffRegion.vue";
 
 startEach(import.meta.url);
 
-const card = (over: Record<string, unknown> = {}) => ({ card: { id: 42 }, activity: { word: "run", active: true, cost_usd: 1, paused_since: null }, journal: [], ...over });
+const card = (over: Record<string, unknown> = {}) => ({ card: { id: 42 }, awaited: [], groups: [], activity: { word: "run", active: true, cost_usd: 1, paused_since: null }, journal: [], ...over });
 const serve = (now: () => unknown = () => card()) => {
   gateway.on("GET /api/cards/42", now);
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE] });
@@ -77,4 +77,16 @@ test("`v` marks the open file seen, through the commands the region gives while 
   unmount();
   assert.equal(acts()["card.diff.seen"], undefined, "no command once the tab is shut");
   globalThis.localStorage.removeItem("debussy:card:42:diff-seen");
+});
+
+test("560:C5 where a verdict awaits, the queue leads to it instead of sending; where none does, it sends", async () => {
+  const store = new Map<string, string>();
+  keep(store);
+  store.set("debussy:card:42:review", JSON.stringify([{ path: "core/tri.py", line: 5, side: "new", text: "un" }]));
+  serve(() => card({ awaited: [{ decision: "validation", label: "Validation", since: "2026-11-09T09:06:00Z", options: [] }] }));
+  const { find, unmount } = await mount(DiffRegion, { card: "42" });
+  await settle();
+  assert.equal(find("[data-test=card-queue-send]"), null);
+  assert.match(find("[data-test=verdict-link]")!.textContent!, /Conclure au verdict \(1\)/);
+  unmount();
 });

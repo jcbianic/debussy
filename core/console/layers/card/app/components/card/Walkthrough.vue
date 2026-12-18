@@ -12,7 +12,7 @@ const open = (i: number) => (props.walk.steps[i]?.contexts ?? []).flatMap((_, c)
 
 <template>
   <div class="card-walk" data-test="walkthrough">
-    <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" :queued="queue?.length ?? 0" :sending="sending" @go="(to) => emit('go', to)" @send="emit('send')"><template #publish><slot name="publish" /></template></CardWalkthroughBar>
+    <CardWalkthroughBar v-if="walk.steps.length" :steps="walk.steps" :at="at ?? 0" :queued="queue?.length ?? 0" :sending="sending" @go="(to) => emit('go', to)" @send="emit('send')"><template #publish><slot name="publish" /></template><template #finish><slot name="finish" /></template></CardWalkthroughBar>
     <header v-if="walk.steps.length" class="card-walk__intro" data-test="walk-header">
       <h2 v-if="title" data-test="walk-title">{{ title }}</h2>
       <div v-if="walk.preamble" class="card-walk__preamble" data-test="walk-preamble"><BaseMarkdown :text="walk.preamble" /></div>

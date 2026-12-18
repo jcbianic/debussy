@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, settle, startEach } from "../../../../test/composable.ts";
 import { useCard } from "./useCard.ts";
+import { useCardDecide } from "./useCardDecide.ts";
 
 startEach(import.meta.url);
+
+/** The decision is the verdict region's (card 560); what he read is the card's, held by card: a decider of the same card, as the region's, sends what the page's acts moved on. */
+const withDecider = (card: ReturnType<typeof useCard>) => ({ ...card, decide: useCardDecide(() => "1", () => card.data.value, card.refresh).decide });
 
 test("what a prototype proposed is sent as an answer or a journal line; a refusal is said apart from the questionnaire's, and the next one goes", async () => {
   gateway.on("GET /api/cards/1", {});
@@ -89,7 +93,7 @@ test("a line written from the rail takes its files with it, and its draft is emp
 test("the files of a verdict, a reply, and a send go as uploads in base64, and none are sent when there are none", async () => {
   for (const route of ["decisions", "journal", "answers"]) gateway.on(`POST /api/cards/1/${route}`, {});
   gateway.on("GET /api/cards/1", { seen: 3 });
-  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  const { result, unmount } = await mountComposable(() => withDecider(useCard(ref("1"))));
   await settle();
   result.catchUp();
   const photo = new File([new Uint8Array([0x89, 0x50])], "photo.png", { type: "image/png" });
@@ -112,7 +116,7 @@ test("an act of the page that went through moves seen on, so that the decision t
   gateway.on("POST /api/cards/1/answers", () => { seen = 8; return {}; });
   gateway.on("POST /api/cards/1/demand", () => { seen = 11; return {}; });
   gateway.on("POST /api/cards/1/decisions", {});
-  const { result, unmount } = await mountComposable(() => useCard(ref("1")));
+  const { result, unmount } = await mountComposable(() => withDecider(useCard(ref("1"))));
   await settle();
   result.catchUp();   // the band opened on what he read
   seen = 7;

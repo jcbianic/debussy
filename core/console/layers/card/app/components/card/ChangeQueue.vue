@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The review's queue (the diff's, or the lines of a file of text: anything with a path, a line, perhaps an end_line, and a text), « En attente (n) »: each comment with its file and line, taken back (`discard`) or reworded (`amend`), and the
-// button that sends them all as one batch (`send`). An entry is a button that goes to its comment in the diff (`goto`, by its index), unless `present` says its file is not in the diff read: it is then dimmed, and its title says why. What the gateway refused is said under it, the queue kept. Nothing is sent by itself.
+// button that sends them all as one batch (`send`). An entry is a button that goes to its comment in the diff (`goto`, by its index), unless `present` says its file is not in the diff read: it is then dimmed, and its title says why. What the gateway refused is said under it, the queue kept. Nothing is sent by itself; where a verdict awaits, the `finish` slot stands in for the send with the way to it (card 560).
 
 const { t } = useI18n();
 defineProps<{ queue: readonly { path: string; line: number; end_line?: number | null; text: string; files?: File[] }[]; present?: (path: string) => boolean; sending?: boolean; failure?: string }>();
@@ -37,7 +37,9 @@ function save(i: number) {
       </li>
     </ul>
     <BaseNotice v-if="failure" tone="bad" icon="i-lucide-unplug">{{ failure }}</BaseNotice>
-    <button type="button" class="card-composer__go" :disabled="!queue.length || sending" data-test="card-queue-send" @click="emit('send')">{{ sending ? t("card.queue.sending") : t("card.queue.send") }}</button>
+    <slot name="finish">
+      <button type="button" class="card-composer__go" :disabled="!queue.length || sending" data-test="card-queue-send" @click="emit('send')">{{ sending ? t("card.queue.sending") : t("card.queue.send") }}</button>
+    </slot>
     <slot name="publish" />
   </section>
 </template>

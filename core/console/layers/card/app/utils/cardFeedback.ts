@@ -2,7 +2,7 @@
 // drawn on a capture. Tested by `pnpm test`.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
-import { type CardView, type CardShelf, type CardZone, type CardFrame, type CardComment, type CardAwaited, type CardOption, cardArtifactPath, cardMainOption } from "./cards.ts";
+import { type CardView, type CardShelf, type CardZone, type CardFrame, type CardComment, cardArtifactPath } from "./cards.ts";
 import { cardIsRecord } from "./cardDrafts.ts";
 import type { MdOutlineEntry } from "../../../../app/utils/markdown.ts";
 import { cardSpanText } from "./cardReview.ts";
@@ -195,21 +195,6 @@ export const cardFeedbackTo = (handler: { label: string } | null | undefined, au
 /** Where a click on an item of the buffer leads: the page of its version, on its file, at its line when it has one (`#L<n>`, the anchor of the source's row). */
 export const cardFeedbackPath = (card: Pick<CardView, "id">, group: Pick<CardFeedbackGroup, "type" | "version">, item: Pick<CardFeedbackItem, "artifact" | "line">) =>
   `${cardArtifactPath(card, group.type, group.version)}?f=${item.artifact}${item.line ? `#L${item.line}` : ""}`;
-
-/** The way back a review proposes: the first decision the card awaits one of whose deposits (those of the current version) is commented by an item that says something (a bare `conform` says nothing),
- *  with the option that goes back (`cardMainOption` with a note, never the green one); null when there is none. */
-export function cardFeedbackBack(items: readonly Pick<CardFeedbackItem, "artifact" | "mark" | "text" | "files" | "attached">[], awaited: readonly Pick<CardAwaited, "id" | "label" | "options" | "deposits">[]): { decision: string; label: string; option: CardOption } | null {
-  const said = items.filter((i) => i.mark !== "conform" || !cardFeedbackIsBare(i));
-  for (const a of awaited) {
-    if (!said.some((i) => a.deposits.some((d) => d.id === i.artifact))) continue;
-    const option = cardMainOption(a.options, "-");
-    if (option && !option.green) return { decision: a.id, label: a.label, option };
-  }
-  return null;
-}
-
-/** The label of an option as it goes in « Envoyer et <option> »: its first letter in lower case, unless the label opens with an acronym (two capitals). */
-export const cardFeedbackBackLabel = (label: string): string => (/^\p{Lu}{2}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
 
 /** What a text is given of the buffer, in one piece so that no component between the page and the text widens: the items waiting, the number of each (`cardFeedbackNumbers`), the item lit (its place in the buffer),
  *  the one the rail asks the text to go to (a new object each time) and the two gestures the text makes: hovering a passage (`hover`, none: out of any) and clicking a number (`reveal`), and the one the text offers while a selection is picked: its act of striking it (`pick`, none when the selection goes), which the page gives to ⌫. */

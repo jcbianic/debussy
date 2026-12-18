@@ -10,7 +10,7 @@ startEach(import.meta.url);
 
 
 test("457:C4 the steps come from card-<n> and the anchors from card-diff-<n>, in one read of the diff, and every step is on the page", async () => {
-  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }] }));
+  gateway.on("GET /api/cards/42", detail({ awaited: [], groups: [{ label: "Construction", types: [WALKTHROUGH] }] }));
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: WALKTHROUGH_OUTDATED });
   const { find, findAll, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
   await settle();
@@ -24,7 +24,7 @@ test("457:C4 the steps come from card-<n> and the anchors from card-diff-<n>, in
 
 test("527:C4 a click on a step's box writes the validation on the card and the count reads it back", async () => {
   const walked: string[] = [];
-  gateway.on("GET /api/cards/42", () => detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }], walked: [...walked] }));
+  gateway.on("GET /api/cards/42", () => detail({ awaited: [], groups: [{ label: "Construction", types: [WALKTHROUGH] }], walked: [...walked] }));
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
   gateway.on("POST /api/cards/42/walk", () => { walked.push("p1"); return { entry: {} }; });
   const { find, findAll, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
@@ -37,7 +37,7 @@ test("527:C4 a click on a step's box writes the validation on the card and the c
 });
 
 test("527:C5 a comment put on a line of the visit waits in the bar's basket, and one send posts it", async () => {
-  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }] }));
+  gateway.on("GET /api/cards/42", detail({ awaited: [], groups: [{ label: "Construction", types: [WALKTHROUGH] }] }));
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
   gateway.on("POST /api/cards/42/review", { count: 1, told: "ok", why: "" });
   const store = new Map<string, string>();
@@ -71,7 +71,7 @@ const ANSWERED = { runs: [{ id: "r1", n: 1, status: "done", started_at: "2026-12
 const served = { s9: PENDING as { runs: unknown[]; messages: unknown[] } };
 const asking = async () => {
   served.s9 = PENDING;
-  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }], agents: AGENTS as never }));
+  gateway.on("GET /api/cards/42", detail({ awaited: [], groups: [{ label: "Construction", types: [WALKTHROUGH] }], agents: AGENTS as never }));
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: [] });
   gateway.on("GET /api/sessions/s9", () => ({ session: { id: "s9", name: "card-42-arch", status: "idle", owner: "director" }, ...served.s9 }));
   gateway.on("GET /api/sessions/s9/trace", { runs: [] });
@@ -261,7 +261,7 @@ test("548:C6 a choice that is no longer among the agents is not said kept: the d
   select.dispatchEvent(new Event("change"));
   await settle();
   unmount();
-  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }], agents: AGENTS.filter((a) => a.id !== "dev") as never }));
+  gateway.on("GET /api/cards/42", detail({ awaited: [], groups: [{ label: "Construction", types: [WALKTHROUGH] }], agents: AGENTS.filter((a) => a.id !== "dev") as never }));
   const again = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
   await settle();
   (again.findAll("[data-test=walk-ask]")[0] as HTMLElement).click();
@@ -317,5 +317,17 @@ test("548:C2 an address left as it was yields to the next after the agent change
   (findAll("[data-test=walk-ask-why]")[0] as HTMLElement).click();
   await settle();
   assert.match(field().value, /^Étape 1\/2 « .+ », explication : $/, "closed, then another target");
+  unmount();
+});
+
+test("560:C5 where a verdict awaits, a comment waiting in the queue turns the bar's basket into the way to the verdict", async () => {
+  const store = new Map<string, string>([["debussy:card:42:review", JSON.stringify([{ path: "core/tri.py", line: 5, side: "new", text: "un" }])]]);
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
+  gateway.on("GET /api/cards/42", detail({ groups: [{ label: "Construction", types: [WALKTHROUGH] }] }));
+  gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources: [SOURCE], outdated: WALKTHROUGH_OUTDATED });
+  const { find, unmount } = await mount(WalkthroughRegion, { card: "42", type: "walkthrough", n: 1 });
+  await settle();
+  assert.equal(find("[data-test=walk-bar-basket]"), null);
+  assert.match(find("[data-test=verdict-link]")!.textContent!, /Conclure au verdict \(1\)/);
   unmount();
 });

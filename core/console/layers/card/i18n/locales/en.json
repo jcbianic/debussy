@@ -467,6 +467,12 @@
       "open": "Open",
       "note": "A note, for the handler",
       "noteRequired": "Note required.",
+      "noteCarried": "Summary (optional)",
+      "carried": "{n} comment will go with your verdict. | {n} comments will go with your verdict.",
+      "carriedWith": "Going with your verdict:",
+      "carriedPieces": "{n} on the pieces",
+      "carriedDiff": "{n} on the diff",
+      "go": "Conclude at the verdict ({n})",
       "consequences": {
         "toggle": "Consequences",
         "opensStage": "Opens the stage “{stage}”.",
@@ -1311,10 +1317,7 @@
       "leadNobody": "{n} pending comment. | {n} pending comments, sent together.",
       "summary": "Summary comment",
       "summaryPlaceholder": "A word on the review as a whole (optional)",
-      "send": "Submit review",
-      "sendBack": "Send and {option}",
-      "sendOnly": "Send only",
-      "back": "{decision}: {option}, with your review as the note."
+      "send": "Submit review"
     },
     "server": {
       "label": "Server of {name}",

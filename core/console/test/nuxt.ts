@@ -1,6 +1,6 @@
 // Stand-ins for the Nuxt auto-imports a composable uses, and the fake gateway behind `$fetch`: what a composable's test (test/composable.ts)
 // runs against. Not Nuxt: only what the composables ask of it, kept as near its contract as a test needs. `reset()` between tests.
-import { computed, reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
+import { computed, onScopeDispose, reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref, type WatchSource } from "vue";
 
 /** What @nuxtjs/i18n auto-imports: the real one, which mountComposable (test/composable.ts) has installed (test/i18n.ts). */
 export { useI18n } from "vue-i18n";
@@ -58,7 +58,7 @@ export const nuxt = {
   navigations: [] as unknown[],
   toasts: [] as { id?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
-  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void> }>(),
+  data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Set<() => void> }>(),
   refreshed: [] as string[][],
   reloads: 0,
   /** What `useRuntimeConfig().app` says: the build this page was loaded from. */
@@ -102,6 +102,10 @@ export function useAsyncData<T, D = undefined>(
   const data = shallowRef<T | D | undefined>(entry().data.value as T | D | undefined);
   const error = shallowRef<unknown>(undefined);
   const sync = () => { data.value = entry().data.value as T | D | undefined; error.value = entry().error.value; };
+  // Whoever reads the key sees an answer whoever asked for it (the timer of a key is held by one reader, as in Nuxt where `data` is the key's).
+  const peers = (entry().peers ??= new Set<() => void>());
+  peers.add(sync);
+  onScopeDispose(() => peers.delete(sync));
   const status = shallowRef<"idle" | "pending" | "success" | "error">("idle");
   async function refresh() {
     const own = entry();
@@ -112,6 +116,7 @@ export function useAsyncData<T, D = undefined>(
     own.reading = undefined;
     done();
     sync();
+    for (const peer of own.peers ?? []) peer();
   }
   // As Nuxt does at first, for a read of the browser's (`server: false`): a key being read by another component is not read again by this one.
   const held = entry();

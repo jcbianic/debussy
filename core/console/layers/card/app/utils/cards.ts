@@ -41,7 +41,7 @@ export type CardJournalKind = Schemas["JournalKindView"];
 export type CardWrite = { kind: string; text: string; to?: number; files?: File[] };
 export const emptyCardWrite = (): CardWrite => ({ kind: "", text: "" });
 /** What the Director chose on an awaited decision. */
-export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"]; files?: File[]; comments?: CardComment[] };
+export type CardChoice = { decision: string; option: string; note: string; ask?: Schemas["Ask"]; files?: File[]; comments?: CardComment[]; review?: CardReviewComment[] };
 /** A decision as the gateway takes it: what the Director chose, and the place of the last line he had read (`seen`, ADR 0102). */
 export type CardDecideBody = CardChoice & { seen: number };
 /** The refusal STALE, as the page shows it: the line that changed the gate (`from`: the place read, `to`: the place read now); the decision was not sent, and `choice`, what the Director wrote with it, is kept for the band to take back. */
@@ -293,8 +293,8 @@ export const cardArtifactIsSvg = (a: Pick<CardArtifact, "name">) => /\.svg$/i.te
 /** Whether an artifact is shown as a video in a player, by its name. */
 export const cardArtifactIsVideo = (a: Pick<CardArtifact, "name">) => /\.(mp4|webm|mov|m4v|ogv)$/i.test(a.name);
 
-/** An option may be chosen once the note it asks for is written. */
-export const cardCanChoose = (o: CardOption, note: string) => !o.note || !!note.trim();
+/** An option may be chosen once the note it asks for is written, or once comments go with the verdict (`carried`: the pieces' and the diff's, which say what the note would). */
+export const cardCanChoose = (o: CardOption, note: string, carried = 0) => !o.note || !!note.trim() || carried > 0;
 
 /** The main button, and what Ctrl/Cmd+Enter sends: the green option while the note is empty, the first option that asks for a note once one is written (the green one when there is none).
  *  « Abandonner » is never main as long as the board declares it after the one that revises; the console does not read an option's id. */

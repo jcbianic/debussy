@@ -3666,7 +3666,7 @@ test("a zone is traced with the mouse, noted, kept across a reload, sent in the 
 
 const ECRANS_VALIDATION = `${ECRANS.replace('label = "En revue"\n', 'label = "En revue"\n[[states]]\nid = "delivered"\nlabel = "Livrée"\nwhen = { decision = "validation" }\n').replace('[[states]]', '[[types.decisions]]\nid = "validation"\nlabel = "Validation"\non = ["screens"]\noptions = [{ id = "ok", label = "Validé", green = true }, { id = "fix", label = "Corriger", note = true }]\n[[states]]')}`;
 
-test("349: a zone « à ajuster » on the demo a decision awaits, then « Envoyer et corriger »: one decision, the review as comments, and the card no longer awaits the Director", EACH, async () => {
+test("560:C3 a zone « à ajuster » on the demo a decision awaits: the review leads to the band, « Corriger » on an empty note is one decision with the zone as its comment, and the card no longer awaits the Director", EACH, async () => {
   writeFileSync(join(instance, "boards", "ecrans.toml"), ECRANS_VALIDATION);
   for (let i = 0; i < 100 && (await gateway(`/boards/ecrans`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 200));
   const { id } = await (await gateway(`/cards`, { method: "POST", headers: json, body: JSON.stringify({ title: "Une démo à corriger", board: "ecrans" }) })).json();
@@ -3694,12 +3694,15 @@ test("349: a zone « à ajuster » on the demo a decision awaits, then « Envoye
   await page.locator(`${after} [data-test=zone][data-state=pending]`).waitFor();
   const decisions = [];
   page.on("request", (r) => { if (r.method() === "POST" && /\/cards\/\d+\/(decisions|comments)$/.test(r.url())) decisions.push(r.url().split("/").pop()); });
-  await page.click(".page-head [data-test=review-finish]");
-  assert.match(await page.locator("[data-test=card-buffer-send-back]").innerText(), /Envoyer et corriger/);
-  assert.match(await page.locator("[data-test=card-buffer-send]").innerText(), /Envoyer seulement/);
-  await page.click("[data-test=card-buffer-send-back]");
-  await page.locator(`${after} [data-test=zone][data-state=sent]`).waitFor();
+  assert.equal(await page.locator(".page-head [data-test=review-finish]").count(), 0, "a verdict waits: the review has no send of its own");
+  await page.click(".page-head [data-test=verdict-link]");   // the artifact's page draws no band: it leads to the card's page, where the band is open
+  await page.locator("[data-test=card-decisions]").waitFor();
+  assert.match(await page.locator("[data-test=card-carried]").innerText(), /1 commentaire partira avec votre verdict/);
+  await hydrated();
+  await page.click("[data-test=card-option-validation-fix]");   // an empty note: the comment says what the note would
+  await page.locator("[data-test=card-decisions]").waitFor({ state: "detached" });
   assert.deepEqual(decisions, ["decisions"], "one send, one decision, no comments request");
+  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => /:feedback$/.test(k))), [], "the buffer is empty once the verdict went");
   const journal = debussy("journal", "--scope", `card:${id}`);
   assert.equal(journal.status, 0, journal.stderr);
   assert.match(journal.stdout, /après, zone 20–60 % × 20–40 % : Le bouton déborde\./);

@@ -10,7 +10,7 @@ import DiffTallyRegion from "./DiffTallyRegion.vue";
 
 startEach(import.meta.url);
 
-const card = () => ({ card: { id: 42 }, activity: { word: "run", active: true, cost_usd: 1, paused_since: null }, journal: [] });
+const card = () => ({ card: { id: 42 }, awaited: [], groups: [], activity: { word: "run", active: true, cost_usd: 1, paused_since: null }, journal: [] });
 const serve = (sources: unknown[] = [SOURCE]) => {
   gateway.on("GET /api/cards/42", card());
   gateway.on("GET /api/cards/42/diff", { card: 42, branch: "card-42", files: CHANGES, sources });

@@ -611,6 +611,9 @@ class Decide(BaseModel, Writes["Decided"]):
     ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
     files: list[Attachment] = []  # kept by the card, named by the decision's line and told with its note (ADR 0080)
     comments: list[Comment] = []  # a send of comments written with the decision, before it, in its transaction (card 349)
+    review: list[
+        ReviewComment
+    ] = []  # the comments on lines of the card's diff, written with the decision after those, in its transaction (card 560)
 
 
 class Pruned(View):

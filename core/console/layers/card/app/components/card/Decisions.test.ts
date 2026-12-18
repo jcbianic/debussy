@@ -401,3 +401,27 @@ test("a decision refused STALE comes back to the field, even once the band was d
   const sent = emitted.decide!.at(-1)![0] as typeof choice;
   assert.deepEqual([sent.decision, sent.option, sent.note, sent.files.map((f) => f.name), sent.ask.required, sent.ask.optional], ["validation", "fix", "Trop lent.", ["p.png"], ["shots"], []]);
 });
+
+test("560:C2 comments that go with the verdict are announced once, their link asks for them, and the note becomes the summary", async () => {
+  const { find, emitted, set } = await mount(Decisions, BASE);
+  assert.equal(find("[data-test=card-carried]"), null, "nothing waits in the review: nothing is said");
+  assert.equal((find("[data-test=card-note-validation]") as HTMLTextAreaElement).placeholder, "Une note, pour le handler");
+  await set({ carried: { pieces: 1, diff: 0, going: 1 } });
+  assert.equal(find("[data-test=card-carried]")!.textContent!.trim(), "1 commentaire partira avec votre verdict.");
+  assert.equal((find("[data-test=card-note-validation]") as HTMLTextAreaElement).placeholder, "Synthèse (facultatif)");
+  (find("[data-test=card-carried-pieces]") as HTMLElement).click();
+  assert.deepEqual(emitted.carried, [["pieces"]]);
+  await set({ carried: { pieces: 3, diff: 0, going: 3 } });
+  assert.match(find("[data-test=card-carried]")!.textContent!, /3 commentaires partiront avec votre verdict/);
+});
+
+test("560:C3 an option that asks for a note goes with an empty note once comments go with it; without, it still asks", async () => {
+  const { find, emitted, set } = await mount(Decisions, BASE);
+  (find("[data-test=card-option-validation-fix]") as HTMLElement).click();
+  await nextTick();
+  assert.equal(emitted.decide, undefined);
+  assert.ok(find("[data-test=card-note-required-validation]"));
+  await set({ carried: { pieces: 1, diff: 0, going: 1 } });
+  (find("[data-test=card-option-validation-fix]") as HTMLElement).click();
+  assert.deepEqual(emitted.decide, [[{ decision: "validation", option: "fix", note: "" }]]);
+});

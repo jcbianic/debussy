@@ -27,10 +27,12 @@ afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
+// The verdict is a region's (CardVerdictRegion, card 560): the page puts it in the `verdict` slot while the band is shown; here, a stand-in.
+const verdict = { verdict: () => h("div", { "data-test": "card-decisions" }, "la région") };
 const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, reading: { texts: {} }, lines: [], ...more });
 
 test("a card's page draws its rail, its bar of tabs, the open type and, at its foot, what it awaits: the description and the totals are the rail's", async () => {
-  const { find } = await mount(Dashboard, props());
+  const { find } = await mount(Dashboard, props(), verdict);
   assert.ok(!find("[data-test=card-brief]"), "the description is the rail's");
   assert.ok(!find("[data-test=card-totals]"), "the totals are the rail's");
   assert.ok(find("[data-test=card-artifact-bar] [data-test=card-tab-demo]"), "the pieces are the bar's");
@@ -38,20 +40,13 @@ test("a card's page draws its rail, its bar of tabs, the open type and, at its f
   assert.equal(find("[data-test=card-tabs]"), null, "no tabs by category");
   assert.equal(find("[data-test=card-pieces]"), null, "no chips for the pieces of the verdict");
   assert.ok(find("[data-test=card-versions]"));
-  assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
+  assert.ok(find(".card-foot [data-test=card-decisions]"), "the verdict slot is the foot's, which shows with it");
 });
 
-test("the verdict band is the page's to unfold (`decideOpen`) and its consequences are the page's too; « Ouvrir » shows when the tab open is not its piece", async () => {
-  const { find, emitted, set } = await mount(Dashboard, props({ decideOpen: false, consequences: true, tab: "framing" }));
-  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "false");
-  assert.ok(find("[data-test=card-consequences]"));
-  (find("[data-test=card-decision-open]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted.tab?.at(-1), ["demo"]);
-  (find("[data-test=card-decision-toggle]") as HTMLButtonElement).click();
-  assert.deepEqual(emitted["update:decideOpen"]?.at(-1), [true]);
-  await set({ decideOpen: true, tab: "demo" });
-  assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "true");
-  assert.equal(find("[data-test=card-decision-open]"), null);
+test("without a verdict slot, the foot draws no decision and, with nothing else to say, no foot", async () => {
+  const { find } = await mount(Dashboard, props());
+  assert.equal(find("[data-test=card-decisions]"), null);
+  assert.equal(find(".card-foot"), null);
 });
 
 const HELD: CardHeldDecision = { ...AWAITED, reasons: [{ kind: "missing" as const, who: "handler" as const, what: "", type: "demo", label: "La démo", count: 0, line: 0 }, { kind: "question" as const, who: "director" as const, what: "", type: "questions", label: "Les questions", count: 0, line: 0 }] };
@@ -84,7 +79,7 @@ test("a file, a prototype and a captures tab have no head of their own; the pane
   assert.equal(panel.getAttribute("aria-label"), "Échange");
 });
 
-test("while an answer is awaited, the foot says so in one line and draws no decision; once given, the decision is back", async () => {
+test("while an answer is awaited, the foot says so in one line; once given, the line is gone", async () => {
   const { find, set, emitted } = await mount(Dashboard, props({ detail: detail() }));
   assert.equal(find("[data-test=card-decisions]"), null);
   const line = find("[data-test=card-expected]")!;
@@ -93,7 +88,6 @@ test("while an answer is awaited, the foot says so in one line and draws no deci
   assert.deepEqual(emitted.tab, [["questions"]]);
   await set({ detail: answered() });
   assert.equal(find("[data-test=card-expected]"), null);
-  assert.ok(find("[data-test=card-decisions] [data-decision=validation]"));
 });
 
 const CONTRACT = { type: "framing", criteria: 2, promised: 2, rows: [], tickets: 0, promise: null, commit: "", off: [], outside: [], structure: {}, tally: { verified: 1, unproven: 1 }, judged: true };
@@ -220,8 +214,9 @@ test("the timeline's tab draws the journal told as time once it is read, and say
 });
 
 test("a question that waits is a line at the foot, with the decisions: no ticket, and « Répondre » opens the conversation", async () => {
+  const waits = await mount(Dashboard, props({ tab: "demo", detail: answered({ waiting: [WAITING, ADVICE] }) }), verdict);
+  assert.ok(waits.find(".card-foot [data-test=card-waiting]") && waits.find(".card-foot [data-test=card-decisions]"));
   const { find, emitted, set } = await mount(Dashboard, props({ tab: "demo", detail: answered({ waiting: [WAITING, ADVICE] }) }));
-  assert.ok(find(".card-foot [data-test=card-waiting]") && find(".card-foot [data-test=card-decisions]"));
   assert.equal(find("[data-test^=card-ticket-]"), null, "no dashed ticket");
   assert.equal(find("[data-test=card-reply-14]"), null, "no field of its own");
   await set({ lecture: "tree" });
@@ -651,6 +646,12 @@ test("with a box open, the decisions stay held back, and the foot is gone when n
   const { find } = await mount(Dashboard, dagProps({ box: "donnees" }));
   assert.equal(!!find("[data-test=card-decisions]"), false);
   assert.equal(!!find(".card-foot"), false);
+});
+
+test("560 with a box open and a verdict that waits (its slot), the foot shows the band alone: the Director comments boxes", async () => {
+  const { find } = await mount(Dashboard, dagProps({ box: "donnees" }), verdict);
+  assert.ok(find(".card-foot [data-test=card-decisions]"));
+  assert.equal(!!find("[data-test=card-expected]"), false, "what the box answers stays held back");
 });
 
 // Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.

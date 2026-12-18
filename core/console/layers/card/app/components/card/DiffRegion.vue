@@ -5,6 +5,7 @@ const props = defineProps<{ card: string }>();
 const now = useNow();
 const { pull, files, sources, reading, selected, busy, failure, queue, sending, sendFailure, read, select, act, enqueue, send, discard, amend } = useCardDiff(() => props.card);
 const { merging, merge } = useCardMerge(() => props.card, async () => { await read(); });
+const band = useCardVerdictBand(() => props.card);
 </script>
 
 <template>
@@ -13,5 +14,6 @@ const { merging, merge } = useCardMerge(() => props.card, async () => { await re
     @reread="read" @select="select" @act="act" @comment="enqueue" @send="send" @discard="discard" @amend="amend" @merge="merge"
   >
     <template #publish><CardPublishRegion :key="pull()" :card="card" :pull="pull()" /></template>
+    <template v-if="band.leads.value" #finish><CardVerdictLink :count="band.carried.value.going" @go="band.go" /></template>
   </CardChanges>
 </template>
