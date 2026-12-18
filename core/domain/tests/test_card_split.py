@@ -425,8 +425,8 @@ def test_the_mother_alone_read_opens_a_group_of_her_own_and_is_counted(drawn):
 
 
 def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
-    drawn.cards.set("1", Change.to_state("build"))
     drawn.cards.set("3", Change.to_state("build"))
+    drawn.cards.set("1", Change.to_state("build"))
     on = drawn.cards.reads.on_board("cut")
     assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(2, [2, 4])]
     assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[1].groups] == [(1, [1, 3])]
@@ -434,7 +434,7 @@ def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
 
 
 def test_a_mother_off_her_path_stays_an_ordinary_card(drawn):
-    drawn.cards.set("1", Change.to_state("build"))
+    drawn.ledger.db.execute("UPDATE cards SET state='build' WHERE id=1")  # a mother left there by a board of before card 573
     drawn.define("cut", COLUMNS.replace('"build", "review"', '"review"').replace('[[states]]\nid = "build"\n\n', ""))
     on = drawn.cards.reads.on_board("cut")
     assert [p for p in placed(on) if p[0] == 1] == [(1, "", "build", "stray")]
@@ -457,6 +457,7 @@ def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_ea
     sealed.cards.split("1", pieces("A", "B", "C"))
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("closed"))  # an end state of failure counts as ended
+    sealed.cards.set("4", Change.to_state("validation"))  # the mother may not go ahead of her sub-cards: this one is at her gate
     err = refusal(lambda: sealed.cards.set("1", Change.to_state("validation")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
     assert err.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 4 est en cours"
@@ -466,6 +467,8 @@ def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_ea
 
 def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
     sealed.cards.split("1", pieces("A", "B"))
+    for n in ("2", "3"):
+        sealed.cards.set(n, Change.to_state("validation"))
     moves = {m.state: m.refused for m in sealed.cards.get("1").moves}
     assert "toutes ses sous-cartes" in moves["validation"]
     sealed.cards.set("2", Change.to_state("done"))
@@ -662,7 +665,6 @@ def test_a_board_without_split_cuts_as_before(cut):
 
 def test_the_last_sub_card_to_end_wakes_the_mother_for_delivered_once(mothers):
     mothers.cards.split("1", pieces("A", "B"))
-    mothers.cards.set("1", Change.to_state("go"))  # `delivered` is ahead of her only from `go`
     mothers.cards.set("2", Change.to_state("closed"))
     assert woke(mothers) == []
     mothers.cards.set("3", Change.to_state("closed"))
@@ -748,40 +750,40 @@ def frame(w, card):
 def mother_in_go(w, *titles):
     w.cards.split("1", pieces(*titles))
     frame(w, 1)
+    frame(w, 2)
+    w.cards.set("2", Change.to_state("go"))  # a mother does not go ahead of her sub-cards (card 573)
     w.cards.set("1", Change.to_state("go"))
 
 
 def test_a_mother_enters_ongoing_only_once_her_go_is_green_and_each_sub_card_is_framed(framed):
     mother_in_go(framed, "A", "B")
-    frame(framed, 2)
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
-    assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
-    assert (
-        err.why
-        == "pour entrer dans ongoing, il faut que toutes ses sous-cartes aient une décision verte « Verdict de cadrage » : 3 ne l'a pas"
-    )
+    assert (err.kind, err.code) == (Kind.REFUSED, "BOUNDS")  # 3 is not even framed, so not past `framing`
     frame(framed, 3)
+    framed.cards.set("3", Change.to_state("go"))
+    for n in ("2", "3"):
+        framed.cards.set(n, Change.to_state("ongoing"))
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
 def test_a_sub_card_that_redeposits_its_framing_after_its_go_no_longer_counts(framed):
     mother_in_go(framed, "A", "B")
-    frame(framed, 2)
     frame(framed, 3)
+    framed.cards.set("3", Change.to_state("go"))
+    for n in ("2", "3"):
+        framed.cards.set(n, Change.to_state("ongoing"))
     f = framed.tmp / "again.md"
     f.write_text("cadrage revu")
     framed.cards.deposits.deposit("3", "framing", [f], DIRECTOR)
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
     assert "3 ne l'a pas" in err.why
-    frame(framed, 3)
-    assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
 def test_an_archived_sub_card_leaves_the_count(framed):
     mother_in_go(framed, "A", "B")
-    frame(framed, 2)
     framed.cards.set("3", Change.archived())
+    framed.cards.set("2", Change.to_state("ongoing"))
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
@@ -851,3 +853,41 @@ def test_a_card_is_not_cut_when_its_mother_would_have_no_gate_reading_her_sub_ca
     assert world.cards.list(board="cut").total == 1
     assert world.cards.get("1").type.id == "work"
     assert not {"type", "split"} & set(kinds(world, 1))
+
+
+# ---------------------------------------------------------------------------------------- the bounds of a mother (card 573)
+
+
+@pytest.fixture
+def bounded(sealed):
+    """Card 1 cut into 2 and 3, both at `build`, and the mother with them."""
+    sealed.cards.split("1", pieces("A", "B"))
+    for n in ("2", "3"):
+        sealed.cards.set(n, Change.to_state("build"))
+    sealed.cards.set("1", Change.to_state("build"))
+    return sealed
+
+
+@pytest.mark.proves("573:C5")
+def test_a_mother_is_refused_a_state_outside_her_sub_cards_and_nothing_is_written(bounded):
+    before = kinds(bounded, 1)
+    for to in ("framing", "validation"):
+        err = refusal(lambda: bounded.cards.set("1", Change.to_state(to)))
+        assert (err.kind, err.code) == (Kind.REFUSED, "BOUNDS")
+        assert "build (2, 3)" in err.why
+    assert bounded.cards.get("1").card.state == "build" and kinds(bounded, 1) == before
+
+
+@pytest.mark.proves("573:C6")
+def test_a_mother_may_still_be_closed_and_is_still_refused_validation_by_her_condition(bounded):
+    bounded.cards.set("3", Change.to_state("validation"))  # inside her bounds now: only her own condition refuses
+    assert refusal(lambda: bounded.cards.set("1", Change.to_state("validation"))).code == "CONDITION"
+    bounded.cards.set("1", Change.to_state("closed"))
+    assert bounded.cards.get("1").card.state == "closed"
+
+
+def test_a_mother_none_of_whose_sub_cards_is_at_work_is_not_bounded(bounded):
+    for n in ("2", "3"):
+        bounded.cards.set(n, Change.to_state("closed"))
+    bounded.cards.set("1", Change.to_state("framing"))
+    assert bounded.cards.get("1").card.state == "framing"
