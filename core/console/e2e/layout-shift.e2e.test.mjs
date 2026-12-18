@@ -87,6 +87,8 @@ async function handlerRuns(id) {
 }
 const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const settle = (ms) => new Promise((done) => setTimeout(done, ms));
+/** Until every animation and transition of the page has ended: what is measured is the page at rest, not on a slow runner a frame into a move. */
+const atRest = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));
 
 /** The screens: where they are, what says they are drawn, and (for the console's own clicks) where they come from and what is clicked there. */
 const SCREENS = {
@@ -292,7 +294,7 @@ for (const width of [1200, 1440]) {
       await page.goto(`${instance.url}${SCREENS["card-echange"].path()}`);
       await hydrated(page);
       const next = page.locator("[data-test=card-column-next]");
-      const arrow = async () => { await page.locator(".page:not([data-move])").waitFor(); await settle(300); return (await next.boundingBox()).x; };
+      const arrow = async () => { await page.locator(".page:not([data-move])").waitFor(); await settle(300); await atRest(page); return (await next.boundingBox()).x; };
       const previous = page.locator("[data-test=card-column-previous]");
       for (let i = 0; i < 5 && await previous.getAttribute("aria-disabled") !== "true"; i++) { const url = page.url(); await previous.click(); await page.waitForFunction((u) => location.href !== u, url); await arrow(); }   // back to the head of the column
       const first = await arrow();

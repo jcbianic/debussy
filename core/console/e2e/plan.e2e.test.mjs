@@ -320,7 +320,7 @@ async function at(width, path, run) {
 }
 const folded = (p) => p.locator("[data-test=aside-fold]").getAttribute("aria-expanded").then((v) => v === "false");
 // An open rail is read two frames after hydration: the first ResizeObserver callback must have passed.
-const settled = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+const settled = (p) => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined)))));   // and every animation and transition ended: a panel measured on its way in is not at its width
 // True when the middle of `selector`, scrolled into view, is the element itself (or inside it): nothing lies over it.
 const reachable = (p, selector) => p.locator(selector).evaluate((el) => {
   el.scrollIntoView({ block: "center" });

@@ -2012,6 +2012,8 @@ test("a click on a board in the sidebar draws its page at once: its name, then i
   const cards = new RegExp(`/api/cards/board/${fluxId}$`);
   const matched = (url) => cards.test(url.pathname);
   const hold = async (route) => { await held; await route.continue().catch(() => {}); };   // released as the route is removed, the page may be gone: nothing left to continue
+  page.on("request", (r) => { if (/\/api\/cards\/board\//.test(r.url())) console.log("TEMP566REQ", Date.now(), r.method(), r.url(), r.resourceType()); });   // TEMP-566
+  console.log("TEMP566ROUTES", fluxId, String(cards));   // TEMP-566
   await page.route(matched, hold);   // its cards, held back (unrouted by the same two: a route left on keeps the browser's cache off)
   try {
     await page.locator(`[data-test=nav-board-${fluxId}]`).click();
