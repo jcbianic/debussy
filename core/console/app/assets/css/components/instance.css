@@ -124,6 +124,10 @@
 @media (width < 700px) { .instance-pill__version { display: none; } }
 .instance-pop { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; box-sizing: border-box; width: min(320px, calc(100vw - 32px)); padding: 14px; overflow-wrap: anywhere; }
 .instance-pop > * { min-width: 0; }
+/* A notice of the popover: its words, then the command on a line of its own (a flex row would squeeze it into a column of one letter). */
+.instance-pop__notice { flex-wrap: wrap; align-items: flex-start; }
+.instance-pop__notice-text { flex: 1 1 0; min-width: 0; }
+.instance-pop__notice .instance-attention__login { flex: 1 1 100%; color: var(--sk-ink); }
 .instance-pop .instance-attention__login { min-width: 0; }
 .instance-pop .instance-attention__login code { flex: 1 1 0; min-width: 0; word-break: break-all; }
 .instance-pop .instance-attention__login .btn, .instance-pop .instance-attention__login button { flex: none; }

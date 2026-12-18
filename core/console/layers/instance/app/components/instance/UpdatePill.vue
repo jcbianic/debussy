@@ -13,6 +13,11 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { ago, zone } = useFormat();
 const open = ref(false);
+const toast = useToast();
+async function copy(command: string) {
+  const done = await copyText(command);
+  toast.add(done ? { title: t("instance.repository.copied"), description: command } : { title: t("instance.repository.copyFailed"), description: command, color: "error" });
+}
 const verdict = computed(() => (props.update ? updateVerdict(props.update, tongue.value) : null));
 const lag = computed(() => updatePill(props.update, tongue.value));
 const mismatch = computed(() => ledgerMismatch(props.upkeep));
@@ -50,7 +55,13 @@ watch(() => props.applyError, (e) => { if (e) open.value = true; });   // a refu
         <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, now) }) }}</p>
         <p v-if="upkeep" class="instance-pop__hint" data-test="update-ledger">{{ t("instance.update.ledger", { ledger: upkeep.ledger, reads: upkeep.reads }) }}</p>
         <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, now).title }} {{ attentionWords(mismatch, tongue, zone, now).detail }}</BaseNotice>
-        <BaseNotice v-if="alert?.kind === 'no_taker'" tone="bad" icon="i-lucide-circle-alert" data-test="update-taker-alert">{{ attentionWords(alert, tongue, zone, now).title }} {{ attentionWords(alert, tongue, zone, now).detail }} <code class="mono">{{ alert.command }}</code></BaseNotice>
+        <BaseNotice v-if="alert?.kind === 'no_taker'" tone="bad" icon="i-lucide-circle-alert" data-test="update-taker-alert" class="instance-pop__notice">
+          <span class="instance-pop__notice-text">{{ attentionWords(alert, tongue, zone, now).title }} {{ attentionWords(alert, tongue, zone, now).detail }}</span>
+          <span class="instance-attention__login" data-test="update-taker-command">
+            <code class="mono">{{ alert.command }}</code>
+            <UButton size="xs" color="neutral" variant="ghost" icon="i-lucide-copy" :aria-label="t('instance.repository.copy')" @click="copy(alert.command)" />
+          </span>
+        </BaseNotice>
         <BaseNotice v-if="checkError" tone="bad" icon="i-lucide-unplug">{{ checkError }}</BaseNotice>
         <BaseNotice v-if="applyError" tone="bad" icon="i-lucide-circle-alert">{{ applyError }}</BaseNotice>
         <InstanceUpdateActs :checking="checking" :updatable="about.updatable" :applying="applying" :updating="false" :versions="versions" @check="$emit('check')" @apply="apply" />

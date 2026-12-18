@@ -106,6 +106,10 @@ test("567:C1 a dead start turns the pill bad, shows its words with the command i
   assert.equal(pill.getAttribute("data-tone"), "bad");
   assert.match(text(find("[data-test=update-taker-alert]")), /^Rien ne prend vos demandes.*debussy start$/);
   assert.equal(find("[data-test=update-ledger-alert]"), null);
+  const command = find("[data-test=update-taker-command]")!;   // its own line under the words, with its copy button, never a flex column of the notice's
+  assert.equal(text(command.querySelector("code")), "debussy start");
+  assert.ok(command.querySelector("button"));
+  assert.equal(command.parentElement, find("[data-test=update-taker-alert]"));
   await set({ upkeep: { ledger: 74, reads: 74, attention: [] } });
   assert.equal(find("[data-test=update-taker-alert]"), null);
   assert.equal(pill.getAttribute("data-tone"), "warn");
