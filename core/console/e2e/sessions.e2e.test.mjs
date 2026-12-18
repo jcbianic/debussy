@@ -2879,6 +2879,7 @@ test("a card's handler deposits a demo, the Director decides on it from the card
   await openPiece("demo");
   await page.locator("[data-test=card-course] [data-test=card-stage-review]", { hasText: "En revue" }).locator(".card-stage__second", { hasText: "en cours" }).waitFor({ state: "attached" });   // the stage the card is in, by the first of its states
   await page.locator("[data-test=card-decision-since]").waitFor();
+  await page.locator("[data-test=card-decisions]").waitFor();   // the handler has treated the message sent above (544: while it works, the Gate is held and a line written now races it)
   // A line of a kind its type declares, written from the rail: its journal says it, with its label.
   await openFold("Réglages");
   await page.fill("[data-test=card-line]", "Montre-moi d'abord la démo.");
@@ -9424,7 +9425,8 @@ test("a questionnaire is a bubble in the conversation: an option is chosen there
   assert.equal(debussy("card", "artifact", "--id", String(id), "--type", "questions", "--file", file).status, 0);
   await page.goto(`${BASE}/cards/${id}`);
   await hydrated();
-  await goTab("echange");
+  await page.locator("[data-test=card-bar-talk]").click();   // the Échange leads the bar as a button of its own (526), not as a tab
+  await page.locator("[data-test=card-bar-talk][aria-pressed=true]").waitFor({ state: "attached" });
   const bubble = page.locator("[data-test=card-talk-asks] [data-test^=card-ask-][data-state=pending]", { hasText: "Quel tri par défaut ?" });
   await bubble.waitFor();
   assert.equal(await bubble.locator("[data-test=composer]").count(), 0, "no field of its own in the bubble");
