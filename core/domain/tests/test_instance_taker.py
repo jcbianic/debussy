@@ -63,3 +63,30 @@ def test_with_a_live_start_or_none_named_the_three_pass(drafted_repo, pid):
     assert keeper.ask_publication(DIRECTOR).asked
     assert keeper.restart(DIRECTOR).asked_at
     assert Cycle(r.state).phase().state == "asked"
+
+
+def kinds(keeper):
+    return [a.kind for a in keeper.state().attention]
+
+
+@pytest.mark.proves("567:C1")
+def test_a_dead_start_is_the_first_attention_with_the_gestures_asked(drafted_repo):
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), Caller(kind="session", ref="s"))
+    r.world.start_alive = True
+    keeper = r.world.keeper(named(r))
+    keeper.ask_publication(DIRECTOR)
+    r.world.start_alive = False
+    first = keeper.state().attention[0]
+    assert (first.kind, first.tone, first.command, first.count) == ("no_taker", "bad", "debussy start", len(keeper.draft().subjects))
+    assert first.count > 0
+
+
+@pytest.mark.proves("567:C2")
+def test_the_alert_goes_when_start_is_relaunched(drafted_repo):
+    r = drafted_repo
+    r.world.start_alive = False
+    keeper = r.world.keeper(named(r))
+    assert "no_taker" in kinds(keeper)
+    r.world.start_alive = True
+    assert "no_taker" not in kinds(keeper)

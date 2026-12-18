@@ -3,6 +3,9 @@
     changes(running, defined)   the fields of `debussy.toml` that differ between the definition Debussy runs with and the file now
     attention(...)              the list of what waits, the most pressing first, each with its act (what the page offers to do):
 
+        no_taker        bad    the `debussy start` that launched the gateway is dead: nothing takes an update, a restart or a
+                               publication (`command`: the one that starts it again, which the console copies; `count`: the gestures
+                               a publication already asked is holding)                                         —
         ledger_mismatch bad    the ledger is at another version than the code      —
                                reads: a newer Debussy migrated it, or an older copy replaced it
         unreadable      bad    debussy.toml does not read                      start (a session of the instance, to fix it)
@@ -93,6 +96,7 @@ def _to_fix(t: ConnectorTrouble) -> ConnectorToFix:
 
 class Attention(View):
     kind: Literal[
+        "no_taker",
         "ledger_mismatch",
         "unreadable",
         "not_restarted",
@@ -125,12 +129,12 @@ class Attention(View):
     status: Literal["", "failed", "lost"] = ""  # session_failed: how it ended
     why: str = ""  # a text another module wrote, shown as it comes: unreadable (the reading error), not_restarted (the cycle's), queue_held
     cycle: Literal["", "update", "restart"] = ""  # not_restarted: which cycle failed
-    count: int = 0  # quota: how many cards wait in line for it; behind: how many commits or versions; unfilled: how many agents; template_changed: how many avatars and personas
+    count: int = 0  # quota: how many cards wait in line for it; behind: how many commits or versions; no_taker: the gestures a publication asked holds; unfilled: how many agents; template_changed: how many avatars and personas
     by: Literal["", "commit", "tag"] = ""  # behind: counted in commits (a dev instance) or in tags
     latest: str = ""  # behind: the newest
     running: str = ""  # behind: the version that runs
     source: str = ""  # behind: where a dev instance's commits come from
-    command: str = ""  # repo_behind: the command that pulls, composed by the module Git
+    command: str = ""  # repo_behind: the command that pulls, composed by the module Git; no_taker: the one that starts again
     updatable: bool = False  # behind: the console may update it
     changes: list[Change] = Field(default_factory=list)  # changed: the fields that differ
     unfilled: list[Unfilled] = Field(default_factory=list)  # unfilled: the agents, with their posts
@@ -224,11 +228,15 @@ def attention(
     queued: int = 0,
     connectors: ConnectorTroubles | None = None,
     repository: InstanceRepository | None = None,
+    taker: bool = True,
+    asked: int = 0,
 ) -> list[Attention]:
     if instance is None:
         return []
     out: list[Attention] = []
-    if ledger != reads:  # first: a ledger this code reads wrongly skews everything else; no act, a restart may not mend it
+    if not taker:  # before all: while it lasts no act of the page succeeds, not even the restart `ledger_mismatch` would ask
+        out.append(Attention(kind="no_taker", tone="bad", command="debussy start", count=asked))
+    if ledger != reads:  # then: a ledger this code reads wrongly skews everything else; no act, a restart may not mend it
         out.append(Attention(kind="ledger_mismatch", tone="bad", ledger=ledger, reads=reads))
     if problem:
         out.append(Attention(kind="unreadable", tone="bad", why=problem, act="start"))

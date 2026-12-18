@@ -645,3 +645,15 @@ def test_a_remote_server_to_reconnect_carries_the_command_that_logs_in_and_only_
         ("linear", ""),  # failed is not a login to make
         ("notes", ""),
     ]
+
+
+def test_nobody_taking_the_requests_comes_first_with_its_command_and_the_gestures_waiting():
+    i = Instance(folder=Path("/x"), id="d", name="D", version="0.0.0", product="o/r")
+    base = dict(
+        instance=i, updatable=False, problem="", changed=[], sessions=[], cycle=Phase(), paused=False, budget_held=False,
+        budget_recomputed=False, queue_held="", update=None, ledger=1, reads=2,
+    )  # fmt: skip
+    out = attention(**base, taker=False, asked=3)
+    assert [a.kind for a in out][:2] == ["no_taker", "ledger_mismatch"]
+    assert (out[0].tone, out[0].act, out[0].command, out[0].count) == ("bad", "", "debussy start", 3)
+    assert "no_taker" not in [a.kind for a in attention(**base)]

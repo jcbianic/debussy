@@ -265,8 +265,13 @@ class Keeper:
     def _state(self) -> UpkeepState:
         st = self._upkeep.state()
         runs = self._runtime.about()  # read once: the ledger's version and the rest are of the same moment
+        taker = self._runtime.taker()  # read once
+        d = self._draft
+        asked = len(d.waiting()) if not taker and d is not None and d.asked() else 0  # git is read only for a dead start with a request
         waits = attention(
             instance=self.definition,
+            taker=taker,
+            asked=asked,
             updatable=self._about(runs).updatable,
             problem=st.problem,
             changed=st.changes,
