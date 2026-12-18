@@ -103,8 +103,8 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
       - name: Full suite
-        working-directory: core
-        run: uv run debussy test
+        working-directory: core/console
+        run: node --test --test-concurrency=1 --test-force-exit e2e/layout-shift.e2e.test.mjs   # TEMP-566
       - name: Summary
         if: always()
         run: >

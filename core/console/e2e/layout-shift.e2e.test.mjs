@@ -87,6 +87,7 @@ async function handlerRuns(id) {
 }
 const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const settle = (ms) => new Promise((done) => setTimeout(done, ms));
+const headDump = (page) => page.evaluate(() => [".page-head", ".page-head__main", ".page-head__main > *", ".page-head__actions", ".page-head__actions > *", ".card-column", ".card-column > *", ".card-column__btns > *"].flatMap((q) => [...document.querySelectorAll(q)].map((e) => { const b = e.getBoundingClientRect(); return [q.split(" ").pop() + ":" + (e.getAttribute("data-test") || e.className.toString().slice(0, 28)), Math.round(b.x * 10) / 10, Math.round(b.width * 10) / 10, e.scrollWidth, e.clientWidth, e.textContent.trim().slice(0, 24)].join("|"); })));   // TEMP-566
 
 /** The screens: where they are, what says they are drawn, and (for the console's own clicks) where they come from and what is clicked there. */
 const SCREENS = {
@@ -296,6 +297,7 @@ for (const width of [1200, 1440]) {
       const previous = page.locator("[data-test=card-column-previous]");
       for (let i = 0; i < 5 && await previous.getAttribute("aria-disabled") !== "true"; i++) { const url = page.url(); await previous.click(); await page.waitForFunction((u) => location.href !== u, url); await arrow(); }   // back to the head of the column
       const first = await arrow();
+      console.log("TEMP566HEADDUMP", width, page.url(), JSON.stringify(await headDump(page)));   // TEMP-566
       const walk = [`${width}: ${first.toFixed(1)}`];
       let steps = 0;
       while (await next.getAttribute("aria-disabled") !== "true" && steps < 5) {
@@ -305,6 +307,7 @@ for (const width of [1200, 1440]) {
         const x = await arrow();
         steps++;
         walk.push(`${new URL(page.url()).pathname} ${x.toFixed(1)}`);
+        if (Math.abs(x - first) > 1) console.log("TEMP566FAILDUMP", width, page.url(), JSON.stringify(await headDump(page)));   // TEMP-566
         assert.ok(Math.abs(x - first) <= 1, `the arrow moved from ${first} to ${x} at ${page.url()}`);
       }
       t.diagnostic(`${walk.join(" | ")}`);
