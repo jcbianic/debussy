@@ -50,7 +50,7 @@ the module (the CLI, the gateway, `debussy.build`):
 
 Behind it: curtain.py (the grammar of a scene, pure), palette.py and style.py (the grammars of a palette and of a style, pure), copied.py (their files and their pull, one mechanism), scaffold.py (a new instance's files), equip.py (what the default library gives it), icon.py (its icon as the console changes it, the favicon drawn from it), shortcuts.py
 (the console's shortcuts the instance chooses: their grammar, their tables), extensions.py (what a session on the extensions is told), align.py (the root brought up to its remote: the rule that stops it, the order), draft.py (the draft: a worktree where the definition's writes wait, and their publication), upkeep.py (the instance's sessions, who may restart and
-update), attention.py (what waits for the Director, pure), repository.py (where the folder stands against its followed branch, card 343), service.py (`Keeper`).
+update), attention.py (what waits for the Director, pure), repository.py (where the folder stands against its followed branch, card 343), updating.py (the update asked: its request `<runtime>/UPDATING` and `UpkeepState.update`, composed by `progress`, card 567), service.py (`Keeper`).
 
 `rewording.py`: the request and the proposal of a draft reworded by an agent, and what it is told (pure).
 `rename.py`: the instance's name, as `debussy.toml` writes it (`debussy instance rename`).

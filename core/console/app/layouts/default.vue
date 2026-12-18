@@ -73,7 +73,7 @@ const leave = () => logout().then(() => reloadQuota());   // the header's card: 
 const { about, update, check, checking, failure, apply, applying, applyFailure } = useInstance();
 const now = useNow();
 const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");   // the header's « Publier (N) »: what waits in the instance's draft, and the publication it asks
-const { restart: restartInstance } = useInstanceUpkeep();   // the pill's « Redémarrer »: what the alignment says only a restart applies
+const { restart: restartInstance, restartFailure } = useInstanceUpkeep();   // the pill's « Redémarrer »: what the alignment says only a restart applies
 const awaiting = useCardsAwaiting(onHome);   // the Home's, with the readings above and the upkeep's attention: the shell names no brick, so the layout hands them over
 const stats = useCardStats(onHome);   // the Home's boards, one line each: one call, whatever the number of boards
 const conversations = useInstanceConversations();   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`)
@@ -186,7 +186,7 @@ await settledReads();   // what the header and the sidebar draw is read before t
           <AccountQuotaCard :providers="providers ?? []" :quota="quota" :vibe="vibeQuota" :now="now" :account="account ?? null" :leaving="leaving" :failure="logoutFailure" :queued="quotaQueued" :relaunching="relaunching" :tried="tried" @open="readAccount()" @logout="leave" @pace="pace" @relaunch="relaunch(quotaQueued)" @settled="dismiss()" />
           <InstanceStewardPill v-model="steward.draft.value" v-model:files="steward.files.value" :sessions="steward.sessions.value" :persona="steward.persona.value" :busy="steward.starting.value"
                               :failure="steward.startFailure.value" :now="now" @start="steward.start" />
-          <InstanceDraftPill v-model:open="instanceDraft.open.value" :draft="instanceDraft.draft.value ?? null" :state="instanceDraft.state.value" :force="instanceDraft.force.value" :publishing="instanceDraft.publishing.value" :failure="instanceDraft.failure.value"
+          <InstanceDraftPill v-model:open="instanceDraft.open.value" :draft="instanceDraft.draft.value ?? null" :state="instanceDraft.state.value" :force="instanceDraft.force.value" :publishing="instanceDraft.publishing.value" :failure="instanceDraft.failure.value || restartFailure"
                              @publish="instanceDraft.publish" @restart="restartInstance" />
           <InstanceRepositoryRegion />
           <InstanceUpdatePill :about="about ?? null" :update="update" :upkeep="steward.upkeep.value ?? null" :now="now" :checking="checking" :check-error="failure" :applying="applying"

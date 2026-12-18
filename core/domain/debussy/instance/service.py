@@ -76,7 +76,7 @@ from debussy import git
 from debussy.agent import AgentPost, Assignments, AssignmentTell, Attachment, Birth
 from debussy.board import Orphan
 from debussy.instance import align as aligning
-from debussy.instance import curtain, equip, palette, rename, rewording, setup, style
+from debussy.instance import curtain, equip, palette, rename, rewording, setup, style, updating
 from debussy.instance import extensions as talk
 from debussy.instance import icon as icons
 from debussy.instance import shortcuts as keys
@@ -95,6 +95,7 @@ from debussy.instance.shortcuts import ConsoleCommand, Shortcuts
 from debussy.instance.style import StyleView
 from debussy.instance.upkeep import STEWARD, Conversations, Reloaded, Upkeep, UpkeepState
 from debussy.kernel.caller import DIRECTOR, Caller, engine, is_director
+from debussy.kernel.clock import now
 from debussy.kernel.draft import Gestures
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.kernel.extension import Extension
@@ -265,8 +266,13 @@ class Keeper:
     def _state(self) -> UpkeepState:
         st = self._upkeep.state()
         runs = self._runtime.about()  # read once: the ledger's version and the rest are of the same moment
+        taker = self._runtime.taker()  # read once
+        d = self._draft
+        asked = len(d.waiting()) if not taker and d is not None and d.asked() else 0  # git is read only for a dead start with a request
         waits = attention(
             instance=self.definition,
+            taker=taker,
+            asked=asked,
             updatable=self._about(runs).updatable,
             problem=st.problem,
             changed=st.changes,
@@ -289,7 +295,9 @@ class Keeper:
             ledger=runs.ledger,
             reads=runs.reads,
         )
-        return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads})
+        request = updating.read(self._folder) if self._folder is not None else None
+        followed = updating.progress(request, self._draft.outcome() if self._draft is not None else None, st.phase, runs.debussy, taker)
+        return st.model_copy(update={"attention": waits, "ledger": runs.ledger, "reads": runs.reads, "update": followed})
 
     def repository(self, fresh: bool = False) -> InstanceRepository:
         """Where the instance's folder stands against the branch it follows: a local reading each time; `fresh` fetches first, at most once
@@ -503,11 +511,18 @@ class Keeper:
                 blockers = aligning.blockers(git.standing(i.folder))
                 self._draft.keep(Outcome(state="align_refused", title=title, url=url, why=e.why, blockers=blockers))
             raise
+        except Exception as e:  # the follow-up stopped (typer.Exit after a failed sync): the request must not stay under way
+            self._update_failed(e)
+            raise
         if self._draft is not None:
             restart = done.reloaded.restart if done.reloaded is not None else []
             self._draft.keep(
                 Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
             )
+            if (
+                done.following == "asked" and self._folder is not None
+            ):  # the alignment asked an update: the one of the request, if it is for it
+                updating.stamp(self._folder, self._runtime.phase().asked_at, done.pin_after)
         return done
 
     def draft(self) -> Waiting:
@@ -516,15 +531,22 @@ class Keeper:
             return Waiting(armed=False)
         return Waiting(armed=True, subjects=d.waiting(), asked=d.asked(), outcome=d.outcome())
 
+    def _taken(self) -> None:
+        """REFUSED `NO_TAKER` when the `debussy start` that launched the gateway is gone: the request would wait for a loop that does not run.
+        Asked before anything is written."""
+        if not self._runtime.taker():
+            raise refused("NO_TAKER", "rien ne prend les demandes : le `debussy start` qui a lancé Debussy ne tourne plus. Relancez-le")
+
     def ask_publication(self, caller: Caller) -> Waiting:
         """The Director asks for the draft to be published: the request is left for the publisher (the loop of `debussy start`), which does it.
-        REFUSED `DIRECTOR_ONLY`, `NO_DRAFT`, `NOTHING_TO_PUBLISH`."""
+        REFUSED `DIRECTOR_ONLY`, `NO_DRAFT`, `NOTHING_TO_PUBLISH`, `NO_TAKER`."""
         if not is_director(caller):
             raise refused("DIRECTOR_ONLY", "seul le Directeur publie le brouillon")
         if self._draft is None:
             raise refused("NO_DRAFT", "l'instance n'a pas de brouillon : sa définition s'écrit sur place")
         if not self._draft.waiting():
             raise refused("NOTHING_TO_PUBLISH", "le brouillon est vide : rien n'attend")
+        self._taken()
         self._draft.ask()
         return self.draft()
 
@@ -567,6 +589,8 @@ class Keeper:
         return done
 
     def restart(self, caller: Caller = DIRECTOR) -> Restart:
+        """REFUSED `NO_TAKER` when no `debussy start` is there to restart."""
+        self._taken()
         return self._upkeep.restart(caller)
 
     def _need(self) -> Instance:
@@ -590,16 +614,35 @@ class Keeper:
         """Update Debussy to `version` (default: the newest its channel offers): the pin and its lock (`lock(folder)`, the caller's: it
         needs the network) written in the draft, recorded as « Pin Debussy N+1 » and, as any gesture of the Director, asked for
         publication; the alignment that follows the merge asks the update (ADR 0064 D4 amended). REFUSED `DIRECTOR_ONLY`, `FROM_CHECKOUT`,
-        `NO_PIN`, `UP_TO_DATE`, `BAD_VERSION`, `ROOT_BEHIND`, `DRAFT_BUSY`; a lock that fails (the network) leaves the draft as it was.
+        `NO_PIN`, `UP_TO_DATE`, `BAD_VERSION`, `ROOT_BEHIND`, `NO_TAKER`, `DRAFT_BUSY`; a lock that fails (the network) leaves the draft as it was.
         An instance that keeps no draft has the pin written in place, and `follow(version)` called at once (default: the update asked of
         the `debussy start` that runs)."""
         self._upkeep.may_update(caller)
+        self._taken()
         if caller.kind != "session":
             self.ensure_aligned()
         folder = self._w.root
+        before = self._draft.outcome() if self._draft is not None else None  # read before `record`: only a different outcome is news
+        others = len(self._draft.waiting()) if self._draft is not None else 0
         moved = self._runtime.repin(folder, lock or (lambda _: None), version)
         if self._draft is None:
-            (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+            self._ask_update(moved.after, others, before)
+            try:
+                (follow or (lambda v: self._runtime.update(v, agreed=True)))(moved.after)
+            except Exception as e:
+                self._update_failed(e)
+                raise
+            if self._folder is not None:
+                updating.stamp(self._folder, self._runtime.phase().asked_at, moved.after)
             return self.draft()
         self._draft.record(["pyproject.toml", "uv.lock"], f"Pin Debussy {moved.after}", caller)
+        self._ask_update(moved.after, others, before)
         return self.draft()
+
+    def _update_failed(self, e: Exception) -> None:
+        if self._folder is not None:
+            updating.fail(self._folder, str(e) or "le suivi de la mise à jour s'est arrêté : voir la sortie de la commande qui l'a lancée")
+
+    def _ask_update(self, target: str, others: int, outcome: Outcome | None) -> None:
+        if self._folder is not None:
+            updating.ask(self._folder, target, now(), others, outcome)

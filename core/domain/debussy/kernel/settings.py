@@ -8,6 +8,8 @@ DEBUSSY_INSTANCE  the instance's folder, its repository, which holds `debussy.to
 DEBUSSY_RUNTIME   the instance's state: the ledger (debussy.sqlite), the logs. Default: out of the instance's repository, so that no
                   agent working there reaches it by accident (ADR 0015), `$XDG_STATE_HOME/debussy/<id>` (`~/.local/state/debussy/<id>`);
                   without an instance, <home>/runtime, and installed without one, nothing: NOT_FOUND
+DEBUSSY_START_PID the pid of the `debussy start` that launched the gateway (`stack.commands` gives it): its loop takes the update, restart and publication
+                  requests, and a request is refused (`NO_TAKER`) once that process is gone; none named (a CLI at a terminal, a gateway by hand), one is assumed
 DEBUSSY_TOKEN     a run's token (ADR 0075, amended): the Debussy of a run's work, not told its runtime (DEBUSSY_RUNTIME), finds none: not by the folder it
                   runs in when that folder is under an instance, nor by a DEBUSSY_INSTANCE it names (NOT_FOUND `IN_THE_WORK`); a checkout with no instance above it keeps its own
 <instance>/.env.local   this machine's settings for the instance, git-ignored (`kernel.instance.read_local`): DEBUSSY_GATEWAY_PORT,

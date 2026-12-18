@@ -58,10 +58,11 @@ test("a restart whose gateway is already down when the page reads again is follo
 test("an update asked by another page is followed here too: the transition is shared", async () => {
   gateway.on("GET /api/instance/upkeep", upkeep("idle"));
   const { result, unmount } = await open();
-  gateway.on("GET /api/instance/upkeep", upkeep("going", "update"));
+  const taken = { ...upkeep("going", "update"), update: { step: "preparing", target: "0.4.0", running: "0.3.0", asked_at: "a", pr: "", url: "", others: 0, reason: "", why: "", held: false } };
+  gateway.on("GET /api/instance/upkeep", taken);
   await tick(2000);
   assert.deepEqual(result.transition.value, { kind: "update", phase: "going" });
-  assert.deepEqual(result.upkeep.value, upkeep("going", "update"));
+  assert.deepEqual(result.upkeep.value, taken);
   await unmount();
 });
 
@@ -98,5 +99,38 @@ test("the files of a new subject go in base64 with the text, and are forgotten o
   await settle();
   assert.deepEqual(gateway.to("POST /api/instance/sessions")[0]!.body, { text: "", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
   assert.deepEqual(result.files.value, []);
+  await unmount();
+});
+
+test("567:C1 a restart refused NO_TAKER says it in the console's words, opens no follow-up and reads the state again", async () => {
+  gateway.on("GET /api/instance/upkeep", upkeep("idle"));
+  gateway.on("POST /api/instance/restart", () => { throw gateway.failure(409, "no taker", "NO_TAKER"); });
+  const { result, unmount } = await open();
+  nuxt.refreshed.length = 0;
+  assert.equal(await result.restart(), false);
+  assert.match(result.restartFailure.value, /^Redémarrage refusé : rien ne prend les demandes\./);
+  assert.equal(result.transition.value, null);
+  assert.deepEqual(nuxt.refreshed, [["instance-upkeep"]]);
+  await unmount();
+});
+
+test("an update is followed by the field the gateway composes, not by the phase of a former cycle", async () => {
+  const step = (s: string, extra: object = {}) => ({ ...upkeep("done", "update"), update: { step: s, target: "0.4.0", running: "0.3.0", asked_at: "a", pr: "", url: "", others: 0, reason: "", why: "", held: false, ...extra } });
+  gateway.on("GET /api/instance/upkeep", step("done"));
+  const { result, unmount } = await open();
+  assert.equal(result.transition.value, null, "an update done before the page opened is not followed");
+
+  gateway.on("GET /api/instance/upkeep", step("asked"));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "update", phase: "asked" }, "the phase says done, the update says asked");
+
+  gateway.on("GET /api/instance/upkeep", step("aligning", { pr: "42", held: true }));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "update", phase: "going" }, "held is followed");
+  assert.equal(result.upkeep.value?.update?.pr, "42");
+
+  gateway.on("GET /api/instance/upkeep", step("publishing", { reason: "conflict" }));
+  await tick(2000);
+  assert.deepEqual(result.transition.value, { kind: "update", phase: "back" });
   await unmount();
 });

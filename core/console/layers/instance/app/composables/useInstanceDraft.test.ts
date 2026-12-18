@@ -108,3 +108,13 @@ test("414:C10 the palette's command is there only when a gesture waits, and open
   }
   assert.equal(published, 0);
 });
+
+test("567:C1 a NO_TAKER ask says it in the console's words, and the state is read again", async () => {
+  gateway.on("GET /api/instance/draft", waiting({ subjects: ["x"], count: 1 }));
+  gateway.on("POST /api/instance/draft/publish", () => { throw gateway.failure(409, "no taker", "NO_TAKER"); });
+  const { result, unmount } = await open();
+  assert.equal(await result.publish(), false);
+  assert.match(result.failure.value, /^Publication refusée : rien ne prend les demandes\./);
+  assert.match(result.failure.value, /Le brouillon est gardé\.$/);
+  await unmount();
+});

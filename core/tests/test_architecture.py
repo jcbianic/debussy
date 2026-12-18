@@ -129,7 +129,8 @@ ADAPTERS = {
         "draft",
         "repository",
         "equip",
-    },  # equip: the default library's copy, agent and persona, files and the network through the Library and Agent (card 421, T2); icon: by pathlib; align: the root's git, a lock file (card 331); draft: the worktree's lock file and its publication (card 331); repository: the module Git's reading, by a call (card 343)
+        "updating",
+    },  # updating: the request of an update, a file of the runtime (UPDATING), read and written beside the draft's (card 567, T5); equip: the default library's copy, agent and persona, files and the network through the Library and Agent (card 421, T2); icon: by pathlib; align: the root's git, a lock file (card 331); draft: the worktree's lock file and its publication (card 331); repository: the module Git's reading, by a call (card 343)
     "runtime": {"service", "store", "cycle", "update", "backup", "lock", "notes"},  # notes: reads the package's notes.toml
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -742,8 +743,8 @@ INTERFACE = {
     # card 235 (T3): - Cycle.ask: private, the runtime alone asks (restart, update). 16 -> 15 verbs
     "runtime": (
         13,
-        16,
-    ),  # card 455 (T1): + UpdateNotes and Runtime.notes: what the versions between two ask of the instance, from the package's notes.toml; card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
+        17,
+    ),  # card 567 (T2): + Runtime.taker: whether the `debussy start` that launched the gateway lives, which the instance asks before it writes an update, a restart or a publication request (NO_TAKER); card 455 (T1): + UpdateNotes and Runtime.notes: what the versions between two ask of the instance, from the package's notes.toml; card 331 (T7): - publish, - Cycle.pin_failed, + locked: the pin is no longer committed or pushed by the runtime, the draft carries it (`repin` writes it there, `locked` makes its lock). card 331 (T2): + pin, follow: the pin read now (`about().pinned` is read once), and an update to the pin a merge moved (the ledger kept, `sync` run, nothing written). - set_dev, runs_from, + SCHEMA_V3: the dev mode is gone (card 190); + repin, publish: an installed Debussy moves its pin (ADR 0064 D4) and publishes it (card 12); + SCHEMA_V2, own, serve: the engine inscribed in the ledger, and a session's CLI refused when it is not that one (card 77); - own: that refusal is gone, a run's Debussy no more finds the instance by its folder (IN_THE_WORK, ADR 0075, card 221, T3)
     # counted since the honest pins, a measurement corrected, not growth: + 4: ArtifactType's `answered` and `reference`, `Deposit.every_question`, `Question.option`
     "artifact": (
         38,
@@ -839,9 +840,9 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_session_transcript_cli.py": 57,
     "cli/tests/test_site_commands.py": 105,  # card 528 (T1): + the Artifacts page, whose command is checked
     "cli/tests/test_skill_cli.py": 196,
-    "cli/tests/test_stack.py": 1210,
+    "cli/tests/test_stack.py": 1211,  # card 567 (T2): the gateway's env carries DEBUSSY_START_PID
     "cli/tests/test_timing_cli.py": 220,
-    "cli/tests/test_update_installed.py": 243,
+    "cli/tests/test_update_installed.py": 249,
     "cli/tests/test_update_notes_cli.py": 25,  # card 455: `debussy update notes`, and the end of `update apply` (the hint only when something moved)
     "gateway/tests/gateway_harness.py": 118,
     "gateway/tests/test_account_gateway.py": 108,
@@ -860,7 +861,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_gateway.py": 655,
     "gateway/tests/test_host_gateway.py": 20,
     "gateway/tests/test_hub_http.py": 151,
-    "gateway/tests/test_instance_draft_gateway.py": 65,
+    "gateway/tests/test_instance_draft_gateway.py": 82,  # card 567 (T2): the three routes refused NO_TAKER when the start is dead (C1)
     "gateway/tests/test_journal_gateway.py": 70,
     "gateway/tests/test_logins_gateway.py": 148,
     "gateway/tests/test_palette_gateway.py": 53,

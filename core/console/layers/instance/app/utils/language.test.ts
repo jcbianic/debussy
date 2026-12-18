@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
 import {
   extensionState, extensionSuggestions, extensionWhy, instanceActButton, instanceDefinitionFacts, instanceEngine, instanceExtensionsRestart, instanceExtensionsSaid,
-  instanceHint, instanceLastRestart, instanceShortcutsSaid, instanceTransitionSteps, instanceTransitionTitle, stewardText, updateLag, updatePill, updateVerdict,
+  instanceHint, instanceLastRestart, instanceRefusal, instanceShortcutsSaid, instanceTransitionSteps, instanceTransitionTitle, stewardText, updateLag, updatePill, updateVerdict,
 } from "./instance.ts";
 
 const fr = tongueOf("fr");
@@ -31,10 +31,14 @@ test("the last restart or update, its steps and its title are said in English, a
   assert.equal(instanceLastRestart(phase({ kind: "restart" }), ago, en)!.text, "Restarted <D>");
   assert.equal(instanceLastRestart(phase({ pin: "denied" }), ago, en)!.text, "Updated <D>, Debussy 0.2.2; the pin was not pushed: denied");
   assert.deepEqual(instanceTransitionSteps({ kind: "restart", phase: "going" }, null, en).map((s) => s.label), ["Asked", "Stopping and restarting the gateway and the console", "Back"]);
-  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }, phase({ target: "" }), en).map((s) => s.label),
+  const upd = (over: object = {}) => ({ step: "preparing", target: "0.2.2", running: "0.2.1", asked_at: "A", pr: "", url: "", others: 0, reason: "", why: "", held: false, ...over }) as never;
+  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }, upd({ target: "" }), en).map((s) => s.label),
     ["Preparation: git pull, uv sync, console alongside", "Ready", "Switching to the new code", "Done"]);
-  assert.equal(instanceTransitionTitle({ kind: "update", phase: "going" }, phase({ state: "going" }), en), "Updating Debussy to 0.2.2");
-  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, phase({ state: "failed" }), en), "The update failed: Debussy runs as before");
+  assert.deepEqual(instanceTransitionSteps({ kind: "update", phase: "going" }, upd(), fr).map((s) => s.label),
+    ["Publication", "Alignement", "Préparation : paquets, console à côté", "Prête", "Bascule sur le nouveau code", "Réussie"]);
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "going" }, upd(), en), "Updating Debussy to 0.2.2");
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "back" }, upd({ reason: "failed" }), en), "The update to 0.2.2 did not get through: Debussy still runs 0.2.1");
+  assert.equal(instanceTransitionTitle({ kind: "update", phase: "going" }, upd({ held: true }), fr), "Mise à jour vers 0.2.2 suspendue");
 });
 
 test("the acts, the extensions, the shortcuts and the steward's pill are said in English, and in French", () => {
@@ -54,4 +58,11 @@ test("the acts, the extensions, the shortcuts and the steward's pill are said in
   assert.equal(stewardText([{ status: "running", pending: 2 }] as never, en), "1 running · 2 waiting");
   assert.equal(stewardText([{ status: "done", pending: 0 }] as never, en), "at rest");
   assert.deepEqual(instanceDefinitionFacts({ name: "N", id: "i", version: "v", ports: { gateway: 1, console: 2 } } as never, [], en).map((f) => f.label), ["Name", "Id", "Version", "Product", "Icon", "Ports (debussy.toml)"]);
+});
+
+test("567:C1 the refusal of a click is said in English, per act", () => {
+  const no = { data: { code: "NO_TAKER" } };
+  assert.match(instanceRefusal(no, "update", en)!, /^Update refused: nothing takes requests\. .* Nothing was written\.$/);
+  assert.match(instanceRefusal(no, "restart", en)!, /^Restart refused: nothing takes requests\. .* Nothing was written\.$/);
+  assert.match(instanceRefusal(no, "publish", en)!, /^Publication refused: nothing takes requests\. .* The draft is kept\.$/);
 });

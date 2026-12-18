@@ -827,6 +827,8 @@ class World:
         )
         self.published: list[str] = []  # the versions of Debussy the fake upstream publishes
         self.upstream_down = False  # the fake upstream does not answer
+        self.start_alive = True  # the `start` DEBUSSY_START_PID names lives
+        self.running = "0.0.0"  # the version the runtime of a keeper made now runs
         self.clock = clock
         bare = Settings(home=None, runtime=self.folder.parent / "runtime")  # Debussy runs bare: no instance; its Data in the test's folder
         self.instance = self.keeper(bare)
@@ -1040,7 +1042,12 @@ class World:
         """The runtime on the world's ledger, for `settings`, Debussy's repository the fake upstream (`published`)."""
         s = dataclasses.replace(settings, env={**settings.env, "DEBUSSY_UPSTREAM": UPSTREAM})
         return runtime.wire(
-            self.ledger, s, tags=outside(self.ledger, "Debussy's repository", self._tags), clock=self.clock, running="0.0.0"
+            self.ledger,
+            s,
+            tags=outside(self.ledger, "Debussy's repository", self._tags),
+            clock=self.clock,
+            running=self.running,
+            alive=lambda pid: self.start_alive,
         )
 
     def _tags(self, url):

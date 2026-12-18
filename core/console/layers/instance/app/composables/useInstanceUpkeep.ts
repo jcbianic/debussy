@@ -3,7 +3,7 @@
 // change its icon. The update is asked from useInstanceUpdate, which owns it (the header's pill asks it too). A
 // restart or an update is followed (`transition`, shared): asked, going, then down while the gateway and the console no longer answer
 // (the reads fail, silently), then back once the phase is done: what runs is read again, its name and version may have changed.
-import { nextInstanceTransition } from "../utils/instance";
+import { instanceRefusal, nextInstanceTransition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
   const api = useInstanceApi();
@@ -24,9 +24,15 @@ export function useInstanceUpkeep() {
   const files = ref<File[]>([]);   // what goes with it
   const opening = useAct();
   const start = () => opening.run(async () => { const t = await api.start(draft.value, await Promise.all(files.value.map(toUpload))); draft.value = ""; files.value = []; await navigateTo(sessionPath({ id: t.session })); });
+  const tongue = useTongue();
   const again = useAct();
   const restart = () => again.run(async () => {
-    await api.restart();
+    try { await api.restart(); } catch (e) {
+      const refusal = instanceRefusal(e, "restart", tongue.value);
+      if (!refusal) throw e;
+      await refreshNuxtData(["instance-upkeep"]);   // the alert shows at once if it was missing
+      throw new Error(refusal, { cause: e });
+    }
     transition.value = { kind: "restart", phase: "asked" };   // followed from the ask: the next read may find the gateway already down
     await poll();
   });

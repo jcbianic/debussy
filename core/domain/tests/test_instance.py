@@ -95,7 +95,7 @@ def test_the_four_packages_take_their_version_from_the_tag_alone():
 
 def test_about_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
     a = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path)))).about()
-    assert a.debussy == debussy_version() and a.instance is not None and a.instance.id == "acme"
+    assert a.debussy == world.running and a.instance is not None and a.instance.id == "acme"
     assert world.instance.about().instance is None
 
 

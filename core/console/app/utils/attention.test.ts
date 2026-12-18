@@ -120,3 +120,15 @@ test("343:C1 the instance's repository, behind and not pushed, is worded in both
     ["The instance's repository has 1 commit the instance does not run", "origin/main"]);
   both(a({ kind: "repo_ahead", tone: "info", count: 1 }), ["1 commit de l'instance n'est pas poussé", ""], ["1 commit of the instance is not pushed", ""]);
 });
+
+test("567:C1 nobody taking the requests is worded in both languages, with the gestures a publication already asked", () => {
+  const title = ["Rien ne prend vos demandes : la boucle de `debussy start` est arrêtée", "Nothing takes your requests: the loop of `debussy start` is stopped"];
+  both(a({ kind: "no_taker", tone: "bad", command: "debussy start" }),
+    [title[0]!, "Mettre à jour, publier et redémarrer sont refusés tant qu'elle ne tourne pas. Relancez-la dans un terminal, dans le dossier de l'instance."],
+    [title[1]!, "Updating, publishing and restarting are refused until it runs. Start it again in a terminal, in the instance's folder."]);
+  both(a({ kind: "no_taker", tone: "bad", command: "debussy start", count: 1 }),
+    [title[0]!, "Mettre à jour, publier et redémarrer sont refusés tant qu'elle ne tourne pas. Relancez-la dans un terminal, dans le dossier de l'instance. À la relance, elle publie aussitôt le brouillon demandé : 1 geste."],
+    [title[1]!, "Updating, publishing and restarting are refused until it runs. Start it again in a terminal, in the instance's folder. When it starts again, it publishes the requested draft at once: 1 gesture."]);
+  assert.match(attentionWords(a({ kind: "no_taker", count: 3 }), fr, "UTC", PAST).detail, /3 gestes\.$/);
+  assert.match(attentionWords(a({ kind: "no_taker", count: 3 }), en, "UTC", PAST).detail, /3 gestures\.$/);
+});

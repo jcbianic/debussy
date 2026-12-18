@@ -64,6 +64,7 @@ def test_bare_there_is_nothing_to_keep(world):
             "stage": "",
             "pin": "",
         },
+        "update": None,
         "paused": False,
         "budget_held": False,
         "budget_recomputed": False,

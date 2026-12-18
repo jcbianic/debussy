@@ -34,6 +34,10 @@ const servers = (a: Attention) => a.connectors.map((c) => c.server).join(", ");
 export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: number): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {
+    case "no_taker": {
+      const detail = t("shell.attention.no_taker.detail");
+      return { title: t("shell.attention.no_taker.title"), detail: a.count ? `${detail} ${t("shell.attention.no_taker.detailAsked", { n: a.count })}` : detail };
+    }
     case "ledger_mismatch": {
       const newer = a.ledger > a.reads;
       return {

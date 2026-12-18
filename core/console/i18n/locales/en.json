@@ -729,6 +729,11 @@
       "change": "{field}: {running} → {defined}",
       "off": "off",
       "reconfigured": "configuration changed",
+      "no_taker": {
+        "title": "Nothing takes your requests: the loop of `debussy start` is stopped",
+        "detail": "Updating, publishing and restarting are refused until it runs. Start it again in a terminal, in the instance's folder.",
+        "detailAsked": "When it starts again, it publishes the requested draft at once: {n} gesture. | {n} gestures."
+      },
       "ledger_mismatch": {
         "newer": "The ledger is at v{ledger}, this Debussy reads up to v{reads}: a newer Debussy migrated it",
         "older": "The ledger is at v{ledger}, this Debussy reads up to v{reads}: it was replaced by an older copy",

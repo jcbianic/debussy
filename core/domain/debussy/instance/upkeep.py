@@ -69,6 +69,7 @@ from debussy.board import BoardConversation, Boards, Orphan, Synced, read_post
 from debussy.cycle import Post
 from debussy.instance.attention import HOT, Attention, Change, changes
 from debussy.instance.setup import SETUP_THREAD
+from debussy.instance.updating import Updating
 from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import now, seconds
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
@@ -92,6 +93,9 @@ class UpkeepState(View):
     phase: Phase = Field(
         default_factory=Phase
     )  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
+    update: Updating | None = (
+        None  # the update the Director asked, where it stands (`Keeper.state` composes it: updating.py); None: none to show
+    )
     paused: bool = False  # <runtime>/PAUSE: nothing new starts
     budget_held: bool = False  # the sessions' budget is reached: what would start waits (`Sessions.capacity`)
     budget_recomputed: bool = False  # the budget still counts what a migration recomputed (`Sessions.capacity`)

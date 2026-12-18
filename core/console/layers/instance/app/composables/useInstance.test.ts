@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gateway, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
+import { gateway, nuxt, mountComposable, settle, tick, startEach } from "../../../../test/composable.ts";
 import { useInstance } from "./useInstance.ts";
 
 startEach(import.meta.url);
@@ -20,5 +20,20 @@ test("what runs is read again when the check says another version runs than the 
   await tick(300_000);
   await settle();
   assert.equal(result.about.value?.debussy, "0.2.0-nightly.4");
+  await unmount();
+});
+
+test("567:C1 an update refused NO_TAKER says it in the console's words, does not navigate, opens no follow-up and reads the state again", async () => {
+  gateway.on("GET /api/instance", about("0.2.0"));
+  gateway.on("GET /api/instance/update", check("0.2.0"));
+  gateway.on("POST /api/instance/update", () => { throw gateway.failure(409, "no taker", "NO_TAKER"); });
+  const { result, unmount } = await mountComposable(() => useInstance());
+  await result.ready;
+  nuxt.refreshed.length = 0;
+  assert.equal(await result.apply(), false);
+  assert.match(result.applyFailure.value, /^Mise à jour refusée : rien ne prend les demandes\./);
+  assert.deepEqual(nuxt.refreshed, [["instance-upkeep"]]);
+  assert.deepEqual(nuxt.navigations, []);
+  assert.equal((nuxt.states.get("instance-transition") as { value: unknown } | undefined)?.value ?? null, null);
   await unmount();
 });

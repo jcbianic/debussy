@@ -24,6 +24,7 @@ const journalLink = (l: JournalLine) => (journalOwner(l).kind === "card" ? cardP
 const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: Number(owner.slice(5)) }) : boardPath(owner.split(":").slice(1).join(":")));
 await Promise.all([ready, upkept.ready, journal.ready, keys.ready, avatar.ready]);
 const now = useNow();
+const instanceDraft = useInstanceDraft(() => about.value?.instance?.id ?? "");   // the header's window: a conflict opens it, a failed publication asks again from here
 const stamp = useInstanceIconStamp();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -68,10 +69,11 @@ async function copy(text: string) {
     <template v-else-if="about">
       <div class="instance-page">
         <InstanceSetupRegion mode="instance" />
-        <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :now="now" @dismiss="upkept.dismiss" />
+        <InstanceTransition v-if="transition" :transition="transition" :phase="upkeep?.phase ?? null" :update="upkeep?.update ?? null" :now="now"
+                            @dismiss="upkept.dismiss" @draft="instanceDraft.open.value = true" @publish="instanceDraft.publish" />
         <BaseNotice v-if="!about.instance" icon="i-lucide-info"><i18n-t keypath="instance.bare" tag="span"><template #file><code>{{ INSTANCE_FILE }}</code></template></i18n-t></BaseNotice>
         <template v-else>
-          <BaseNotice v-for="f in [restartFailure, iconFailure].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
+          <BaseNotice v-for="f in [restartFailure, applyFailure, iconFailure, instanceDraft.failure.value].filter(Boolean)" :key="f" tone="bad" icon="i-lucide-circle-alert">{{ f }}</BaseNotice>
           <InstanceAttention :now="now" :items="upkeep?.attention ?? []" :busy="busyAct" @act="act" @copy="copy" />
         </template>
         <div class="instance-panels">
@@ -82,7 +84,7 @@ async function copy(text: string) {
                                   :removing="avatar.removing.value" :failure="avatar.sendFailure.value || avatar.removeFailure.value"
                                   @send="avatar.send" @remove="avatar.remove" />
           <InstanceDebussyPanel :update="update" :checking="checking" :check-error="failure" :phase="upkeep?.phase ?? null" :now="now"
-                                :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" :apply-error="applyFailure"
+                                :updatable="about.updatable" :applying="applying" :updating="instanceBusy(upkeep, 'update')" apply-error=""
                                 :versions="instanceVersions(about, update)" @check="check" @apply="apply" />
           <InstanceSessions v-if="about.instance" v-model="draft" v-model:files="upkept.files.value" :sessions="upkeep?.sessions ?? []" :busy="starting" :failure="startFailure" :now="now"
                             :evolve="evolution.available.value" @start="upkept.start" @evolve="evolution.open.value = true" />

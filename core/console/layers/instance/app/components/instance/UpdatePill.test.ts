@@ -98,3 +98,32 @@ test("before the upkeep is read, the popover has no ledger line", async () => {
   const { find } = await mount(UpdatePill, props({ upkeep: null }));
   assert.equal(find("[data-test=update-ledger]"), null);
 });
+
+test("567:C1 a dead start turns the pill bad, shows its words with the command in the popover, and goes with the next reading", async () => {
+  const taker: Attention = { ...alert, kind: "no_taker", command: "debussy start", ledger: 0, reads: 0 };
+  const { find, set } = await mount(UpdatePill, props({ upkeep: { ledger: 74, reads: 74, attention: [taker] } }));
+  const pill = find("[data-test=update-pill]")!;
+  assert.equal(pill.getAttribute("data-tone"), "bad");
+  assert.match(text(find("[data-test=update-taker-alert]")), /^Rien ne prend vos demandes.*debussy start$/);
+  assert.equal(find("[data-test=update-ledger-alert]"), null);
+  const command = find("[data-test=update-taker-command]")!;   // its own line under the words, with its copy button, never a flex column of the notice's
+  assert.equal(text(command.querySelector("code")), "debussy start");
+  assert.ok(command.querySelector("button"));
+  assert.equal(command.parentElement, find("[data-test=update-taker-alert]"));
+  await set({ upkeep: { ledger: 74, reads: 74, attention: [] } });
+  assert.equal(find("[data-test=update-taker-alert]"), null);
+  assert.equal(pill.getAttribute("data-tone"), "warn");
+});
+
+test("567:C1 a refused click opens the popover again on the refusal, where the click was", async () => {
+  const { find, set } = await mount(UpdatePill, props());
+  const pop = find("[data-popover]")!;
+  (find("[data-test=apply]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  (find("[data-test=apply-confirm]") as HTMLButtonElement).click();
+  await Promise.resolve();
+  assert.equal(pop.hasAttribute("data-open"), false, "the click closes the window");
+  await set({ applyError: "rien ne prend les demandes" });
+  assert.equal(pop.hasAttribute("data-open"), true);
+  assert.match(text(find("[data-test=update-pop]")), /rien ne prend les demandes/);
+});
