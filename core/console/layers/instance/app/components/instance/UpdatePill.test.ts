@@ -98,3 +98,15 @@ test("before the upkeep is read, the popover has no ledger line", async () => {
   const { find } = await mount(UpdatePill, props({ upkeep: null }));
   assert.equal(find("[data-test=update-ledger]"), null);
 });
+
+test("567:C1 a dead start turns the pill bad, shows its words with the command in the popover, and goes with the next reading", async () => {
+  const taker: Attention = { ...alert, kind: "no_taker", command: "debussy start", ledger: 0, reads: 0 };
+  const { find, set } = await mount(UpdatePill, props({ upkeep: { ledger: 74, reads: 74, attention: [taker] } }));
+  const pill = find("[data-test=update-pill]")!;
+  assert.equal(pill.getAttribute("data-tone"), "bad");
+  assert.match(text(find("[data-test=update-taker-alert]")), /^Rien ne prend vos demandes.*debussy start$/);
+  assert.equal(find("[data-test=update-ledger-alert]"), null);
+  await set({ upkeep: { ledger: 74, reads: 74, attention: [] } });
+  assert.equal(find("[data-test=update-taker-alert]"), null);
+  assert.equal(pill.getAttribute("data-tone"), "warn");
+});

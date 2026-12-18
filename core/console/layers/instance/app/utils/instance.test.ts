@@ -4,7 +4,7 @@ import {
   debussyVersion, instanceActButton, instanceBrand, instanceDefinitionFacts, displayName, instanceEngine, instanceFaviconUrl, instanceIconUrl, instanceInitial,
   instanceBusy, instanceHint, instanceLastRestart, instanceShortcutChoice, instanceShortcutCommands, instanceShortcutDraft, instanceShortcutsChanged, instanceShortcutsSaid, instanceTitle,
   EXTENSIONS_NAV, extensionsAlert, extensionState, extensionWhy, extensionSuggestions, instanceExtensionsSaid, instanceExtensionsRestart,
-  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instancePillTone,
+  INSTANCE_STEWARD_NAV, nextInstanceTransition, instanceProductUrl, instanceTransitionSteps, instanceTransitionTitle, instanceVersions, updateLag, updatePill, updateVerdict, instanceVersionTrack, ledgerMismatch, instanceAlert, attentionCommands, instancePillTone,
   type About, type Attention, type Instance, type Phase, type Transition, type UpdateCheck, type Upkeep,
 } from "./instance.ts";
 import { isCurrent } from "../../../../app/utils/nav.ts";
@@ -340,4 +340,15 @@ test("446:C3 the Extensions link of the foot carries the count of the extensions
   const two = extensionsAlert(EXTENSIONS_NAV, [e("a", "failed"), e("b", "loaded"), e("c", "failed")], FR_TONGUE);
   assert.deepEqual([two.badge, two.badgeTone, two.badgeLabel], [2, "warn", "2 extensions en faute"]);
   assert.equal(extensionsAlert(EXTENSIONS_NAV, [e("a", "failed")], FR_TONGUE).badgeLabel, "1 extension en faute");
+});
+
+test("567:C1 a dead start is the pill's alert before the ledger's, its command is copiable, and its tone is bad", () => {
+  const base = { kind: "ledger_mismatch", tone: "bad", act: "", session: "", session_name: "", session_title: "", status: "", why: "", cycle: "", count: 0, by: "", latest: "", running: "", source: "", updatable: false, changes: [], unfilled: [], connectors: [], agents: [], names: [], window: "", until: "", ledger: 75, reads: 74, command: "" } as Attention;
+  const taker: Attention = { ...base, kind: "no_taker", command: "debussy start" };
+  assert.equal(instanceAlert({ attention: [taker, base] }), taker);
+  assert.equal(instanceAlert({ attention: [base] }), base);
+  assert.equal(instanceAlert({ attention: [] }), null);
+  assert.equal(instanceAlert(null), null);
+  assert.deepEqual(attentionCommands(taker), [{ id: "start", server: "", command: "debussy start" }]);
+  assert.equal(instancePillTone("ok", instanceAlert({ attention: [taker] })), "bad");
 });

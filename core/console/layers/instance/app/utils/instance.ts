@@ -87,7 +87,11 @@ export function debussyVersion(a: About, u?: UpdateCheck | null): string {
 export const ledgerMismatch = (u: Pick<Upkeep, "attention"> | null | undefined): Attention | null =>
   u?.attention.find((a) => a.kind === "ledger_mismatch") ?? null;
 
-/** The tone of the header's pill: a ledger at odds with the code is bad, whatever the check of the versions says. */
+/** The attention the header's pill takes up: nothing takes the requests (a dead `debussy start`) before a ledger at odds with the code, as the list orders them. */
+export const instanceAlert = (u: Pick<Upkeep, "attention"> | null | undefined): Attention | null =>
+  u?.attention.find((a) => a.kind === "no_taker") ?? ledgerMismatch(u);
+
+/** The tone of the header's pill: an alert (`instanceAlert`: a dead start, a ledger at odds with the code) is bad, whatever the check of the versions says. */
 export const instancePillTone = (verdict: Tone | null | undefined, mismatch: Attention | null): Tone => (mismatch ? "bad" : (verdict ?? "neutral"));
 
 /** What Debussy's lag is, said in the header's pill; null: nothing to say (up to date, nothing published, not checked yet). */
@@ -223,9 +227,10 @@ export const attentionAgents = (a: Attention): readonly { id: string; name: stri
   return [...seen.values()];
 };
 
-/** What an attention offers to copy: the command the gateway gave for a connector (`command`: only a remote server that needs its login has one), and the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came; `server` is then empty). */
+/** What an attention offers to copy: the command the gateway gave for a connector (`command`: only a remote server that needs its login has one), the command that pulls the instance's repository (`repo_behind`: the module Git's, as it came) and the one that starts `debussy start` again (`no_taker`); `server` is then empty. */
 export const attentionCommands = (a: Attention): readonly { id: string; server: string; command: string }[] =>
   a.kind === "repo_behind" ? (a.command ? [{ id: "repository", server: "", command: a.command }] : [])
+    : a.kind === "no_taker" ? (a.command ? [{ id: "start", server: "", command: a.command }] : [])
     : a.connectors.filter((c) => c.command).map((c) => ({ id: c.server, server: c.server, command: c.command }));
 
 /** Where the act `connectors` leads: the page of the connectors, on the row of the first server the line names. */

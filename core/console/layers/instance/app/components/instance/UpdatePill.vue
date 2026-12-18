@@ -16,7 +16,8 @@ const open = ref(false);
 const verdict = computed(() => (props.update ? updateVerdict(props.update, tongue.value) : null));
 const lag = computed(() => updatePill(props.update, tongue.value));
 const mismatch = computed(() => ledgerMismatch(props.upkeep));
-const tone = computed(() => instancePillTone(verdict.value?.tone, mismatch.value));
+const alert = computed(() => instanceAlert(props.upkeep));
+const tone = computed(() => instancePillTone(verdict.value?.tone, alert.value));
 const label = computed(() => {
   const version = debussyVersion(props.about!, props.update);
   const gap = !mismatch.value || !props.upkeep ? "" : ` · ${props.upkeep.ledger > props.upkeep.reads ? t("instance.update.ledgerAhead") : t("instance.update.ledgerBehind")}`;
@@ -48,6 +49,7 @@ function apply(...version: [string?]) { open.value = false; emit("apply", ...ver
         <p v-if="update" class="instance-pop__hint" :title="update.source">{{ t("instance.update.checked", { ago: ago(update.checked_at, now) }) }}</p>
         <p v-if="upkeep" class="instance-pop__hint" data-test="update-ledger">{{ t("instance.update.ledger", { ledger: upkeep.ledger, reads: upkeep.reads }) }}</p>
         <BaseNotice v-if="mismatch" tone="bad" icon="i-lucide-database-zap" data-test="update-ledger-alert">{{ attentionWords(mismatch, tongue, zone, now).title }} {{ attentionWords(mismatch, tongue, zone, now).detail }}</BaseNotice>
+        <BaseNotice v-if="alert?.kind === 'no_taker'" tone="bad" icon="i-lucide-circle-alert" data-test="update-taker-alert">{{ attentionWords(alert, tongue, zone, now).title }} {{ attentionWords(alert, tongue, zone, now).detail }} <code class="mono">{{ alert.command }}</code></BaseNotice>
         <BaseNotice v-if="checkError" tone="bad" icon="i-lucide-unplug">{{ checkError }}</BaseNotice>
         <BaseNotice v-if="applyError" tone="bad" icon="i-lucide-circle-alert">{{ applyError }}</BaseNotice>
         <InstanceUpdateActs :checking="checking" :updatable="about.updatable" :applying="applying" :updating="false" :versions="versions" @check="$emit('check')" @apply="apply" />
