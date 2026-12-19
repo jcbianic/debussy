@@ -26,7 +26,7 @@ const PENDING_TABLES = ["targets.usual", "team.architect"];
 // A table whose keys are not the grammar's: those of `presets.states` are the ids of the board's states (`build` is the docstring example's), as on the Python side (EXEMPT).
 const EXEMPT = ["presets.states", "targets.usual"];
 
-const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }, { id: "ship", label: "Livrée", sources: ["todo"], when: "artifact = pr", demandable: ["spec"], end: "success", fold: true, start: false, steward: { function: "stage-steward", agent: "w", agent_name: "W" } }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, artifacts_first: [{ type: "a", origin: "board" }], types: [{ id: "t", label: "T", birth: "", handler: { function: "handler", agent: "w", agent_name: "W" }, states: ["todo"], artifacts: [{ id: "a", label: "A", group: "G", form: "server", optional: true, interactive: "optional", recipe: "p", skill: "", axes: { device: ["desktop"] }, default: {}, description: "", index: 0, gates: [] }], decisions: [{ id: "go", label: "Go", on: ["a"], options: [{ id: "y", label: "Oui", green: true, note: false }] }], journal: [{ id: "q", label: "Q", by: "session", answers: "" }] }], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0, empty: false }], presets: [{ id: "calm", label: "Calme" }], issues: [], tests: [{ id: "unit", argv: ["pnpm", "test"], cwd: "core", heavy: true }, { id: "lint", argv: ["pnpm", "lint"], cwd: "", heavy: false }], targets: [{ measure: "cost", on: "t", value: 8 }, { measure: "lead", on: "t", value: 86400 }, { measure: "stay", on: "todo", value: 900 }], split_parent: "t", is_self: false, activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
+const view = (more = {}) => ({ id: "b", name: "B", post: false, problem: "", states: [{ id: "todo", label: "À faire", sources: null, when: "", demandable: [], end: "", fold: false, start: true, steward: null }, { id: "ship", label: "Livrée", sources: ["todo"], when: "artifact = pr", demandable: ["spec"], end: "success", fold: true, start: false, steward: { function: "stage-steward", agent: "w", agent_name: "W" } }], columns: [{ id: "next", label: "Prochain", states: ["todo"], drain: false }], state_capacity: {}, state_pause: {}, artifacts_first: [{ type: "a", origin: "board" }], types: [{ id: "t", label: "T", birth: "", handler: { function: "handler", agent: "w", agent_name: "W" }, states: ["todo"], artifacts: [{ id: "a", label: "A", group: "G", form: "server", optional: true, interactive: "optional", recipe: "p", skill: "", axes: { device: ["desktop"] }, default: {}, description: "", index: 0, gates: [] }], decisions: [{ id: "go", label: "Go", on: ["a"], options: [{ id: "y", label: "Oui", green: true, note: false }] }], journal: [{ id: "q", label: "Q", by: "session", answers: "" }] }], repositories: [{ id: "app", repository: "acme/app", role: "", default: true, product: false }], recipes: [{ id: "p", label: "P", argv: ["pnpm", "e2e"], cwd: "", repository: "", ready: 0, skill: "", cited_by: [] }], capacity: 2, paused: false, preset: "calm", modified: false, routines: [{ id: "r", label: "R", every: 60, type: "", title: "T", brief: "", quota: "", places: 0, empty: false }], presets: [{ id: "calm", label: "Calme" }], issues: [], lots: [], tests: [{ id: "unit", argv: ["pnpm", "test"], cwd: "core", heavy: true }, { id: "lint", argv: ["pnpm", "lint"], cwd: "", heavy: false }], targets: [{ measure: "cost", on: "t", value: 8 }, { measure: "lead", on: "t", value: 86400 }, { measure: "stay", on: "todo", value: 900 }], split_parent: "t", is_self: false, activity: { first: "awaits", late: 0 }, watch: { steward: { function: "task-steward", agent: "w", agent_name: "W" }, pool: 3, stalled: 30, tries: 2 }, ...more });
 const detail = (board = {}) => ({ board: view(board), clones: [] }) as never;
 
 // A board with nothing but a name and a state, and a rich one (types with artifacts, repositories, recipes, routines, presets, tests: lines written by hand).
@@ -124,6 +124,12 @@ test("the clones and the groups of issues act, so the page lends them: the clone
   assert.ok(find("[data-test=board-settings-groups] [data-test=lent-groups]"));
 });
 
+test("568:C6 the lots act too, so the page lends them: they sit in their own section, beside the groups", async () => {
+  const families = boardSettings(detail(), RICH, [], []);
+  const { find } = await mount(Settings, { detail: detail(), families, places: RICH, linked: true, recruits: [], routines: [] }, { lots: () => h("p", { "data-test": "lent-lots" }, "l") });
+  assert.ok(find("[data-test=board-settings-lots] [data-test=lent-lots]"));
+});
+
 test("the sections Dépôts, Recettes and Presets say the view: a repository, a recipe, this machine's pace and the file's presets", async () => {
   const { find } = await sections(RICH);
   assert.match(find("[data-test=board-settings-repositories]")!.textContent!, /acme\/app/);
@@ -160,7 +166,7 @@ test("an unreadable board keeps what the ledger knows, with no link into the fil
 test("every section is folded by default, its body still in the page (hidden until found)", async () => {
   const { findAll } = await sections(RICH);
   const folds = findAll(".board-fold");
-  assert.equal(folds.length, 16);
+  assert.equal(folds.length, 17);
   assert.ok(folds.every((f) => f.getAttribute("data-open") === null && f.querySelector(".board-fold__body")!.getAttribute("hidden") === "until-found"));
 });
 
@@ -187,7 +193,7 @@ test("a section opened by hand makes the button say « Tout replier »", async (
 test("the tiles are two grids, each under its intertitle: the file's families in the order of its grammar, then those read across", async () => {
   const { find, findAll } = await sections(RICH);
   assert.deepEqual(findAll("[data-test=board-grid-file] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "split", "targets", "routines", "presets", "test"]);
-  assert.deepEqual(findAll("[data-test=board-grid-elsewhere] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["posts", "groups"]);
+  assert.deepEqual(findAll("[data-test=board-grid-elsewhere] a").map((a) => a.getAttribute("data-test")!.replace("board-tile-", "")), ["posts", "groups", "lots"]);
   assert.match(find("[data-test=board-grid-file-title]")!.textContent!, /Le fichier.*dans l'ordre de sa grammaire/);
   assert.match(find("[data-test=board-grid-elsewhere-title]")!.textContent!, /Ailleurs.*lecture croisée/);
 });
