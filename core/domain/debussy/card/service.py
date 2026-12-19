@@ -701,7 +701,7 @@ class Cards:
         owner = d.owner(c.id)
         if not is_director(caller) and j.directors(self._journals.last([owner], ("lot",)).get(owner)):
             raise refused("DIRECTOR_LOT", "le Directeur a donné ce lot : lui seul le change")
-        to = ""
+        to, goal = "", ""
         if change.to:
             found = self._boards.lots(c.board)
             lot = next((x for x in found if ch.fold(x.name) == ch.fold(change.to)), None)
@@ -710,13 +710,13 @@ class Cards:
                 raise invalid("LOT", f"le board {c.board} n'a pas de lot {change.to!r} ; ses lots ouverts : {open_}")
             if lot.state == "landed" and lot.name != c.lot:
                 raise refused("LANDED", f"le lot {lot.name!r} a atterri : une carte n'y entre plus")
-            to = lot.name
+            to, goal = lot.name, lot.goal
         if c.lot == to:
             return None
         at = self._clock()
         self._store.set_lot(c.id, to, at)
         told = f"Ta carte {c.id} « {c.title} » change de lot : {c.lot or 'aucun'} devient {to or 'aucun'}."
-        if to and (goal := next(x.goal for x in self._boards.lots(c.board) if x.name == to)):
+        if goal:
             told += f" Objectif du lot : {goal}"
         return _Made(at, "lot", to, {"from": c.lot}, then=lambda now: self._tells(now, told, caller))
 
