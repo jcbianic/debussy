@@ -1,6 +1,6 @@
 // A board's lots (card 568, ADR 0123): read by the key its configuration page reads (`board-<id>`: one read), declared, landed or removed, then read again.
 // The page's region speaks to the gateway only through here.
-import { boardLotForm, emptyBoardLot, toBoardLandRequest, toBoardLotRequest, type BoardLot } from "../utils/boardLots";
+import { emptyBoardLot, toBoardLandRequest, toBoardLotRequest, type BoardLot } from "../utils/boardLots";
 
 export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
