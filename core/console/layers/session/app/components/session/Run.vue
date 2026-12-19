@@ -28,7 +28,8 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
       <BasePill v-if="run.live" tone="active">{{ t('session.live') }}</BasePill>
       <BasePill v-else-if="run.failed" tone="bad">{{ t('session.failed') }}</BasePill>
     </div>
-    <div v-for="m in run.asked" :key="m.id ?? m.at" class="chat__said" :data-side="senderSpeaker(m, who).side" :data-sender="m.sender">
+    <template v-for="m in run.asked" :key="m.id ?? m.at">
+    <div class="chat__said" :data-side="senderSpeaker(m, who).side" :data-sender="m.sender">
       <BasePersona :voice="senderSpeaker(m, who).voice" :side="senderSpeaker(m, who).side">
         <details v-if="m.preamble" class="chat__preamble" data-test="preamble">
           <summary>{{ t('session.runs.brief', { n: m.preamble.split("\n").length }) }}</summary>
@@ -37,8 +38,9 @@ defineEmits<{ "in-force": []; unfold: [n: number, i: number]; retry: [n: number,
         <BaseBubble v-if="m.text || m.files.length" :side="senderSpeaker(m, who).bubble" :copy="m.text" data-test="bubble">{{ m.text }}<SessionFiles :session="session" :files="m.files" /></BaseBubble>
       </BasePersona>
       <small class="chat__seen"><UIcon name="i-lucide-check-check" class="icon-s chat__tick" />{{ m.sender_name }} · {{ shortTime(m.at) }} · {{ t('session.runs.read') }}</small>
-      <slot v-if="m.id != null" name="beneath" :run="run.n" :message="m.id" />
     </div>
+    <slot v-if="m.id != null" name="beneath" :run="run.n" :message="m.id" />
+    </template>
     <slot name="during" :run="run.n" />
     <BasePersona class="chat__agent" :voice="agentVoice(persona, harness)">
       <template #meta>
