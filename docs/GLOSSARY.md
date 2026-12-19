@@ -687,6 +687,10 @@ The subject of the product a card moved forward: one short name, one per card, t
 Director's own stands (ADR 0111). A card with none is « sans thème ». French: *thème*.
 _Avoid_: Tag, label, category, epic
 
+**Lot**:
+A release target a board declares: a name (`1.9.0`, 40 characters at most), a goal, and a state, `open` then `landed` (the Director's gesture). Cards are attached to it (ADR 0123). Distinct from the *Release* of the Plan (an intention across boards), from a *Target* (indicative figures, ADR 0078) and from the `lot` card type of an instance. Debussy materializes nothing: a branch or a milestone is the instance's own rule. French: *lot*.
+_Avoid_: Release, target, milestone, version
+
 **Recap**:
 What a finished card keeps of itself: the words its archivist wrote and the figures Debussy computed (ADR 0055). French: *récap*.
 _Avoid_: Summary, report, post-mortem
