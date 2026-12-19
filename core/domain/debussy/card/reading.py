@@ -321,8 +321,8 @@ class Reading:
             return turns, None, turn, paused
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         resumed = self._pass.resumptions([c for c in population if c.state in capacities or c.state in pauses])
-        with self._lock:
-            mothers = self._store.children(c.id for c in population)
+        with self._lock:  # read only where there is a line to draw
+            mothers = self._store.children(c.id for c in population) if capacities or pauses else {}
         lines = self._pass.lines(capacities, pauses, population, aside, resumed, mothers)
         for c in cards:
             if c.id in live and not turn[c.id] and c.id not in aside and c.state in lines:
