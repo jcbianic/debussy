@@ -99,7 +99,7 @@ try {
     home: { path: "/", ready: "[data-test=home-total], main", link: `a[href="/"]` },
     board: { path: `/boards/${ids[0]}`, ready: "[data-test=board-new-card], [data-test=board-card]", link: `a[href="/boards/${ids[0]}"]` },
     card: { path: `/cards/${work.id}`, ready: "[data-test=card-panel]", link: `a.cardtile__title >> nth=0`, via: "board" },
-    sessions: { path: "/observability/sessions", ready: "[data-test=session-tab]", link: `a[href="/observability/sessions"]` },
+    sessions: { path: "/observability/sessions", ready: "[data-test=tree], [data-test=tree-empty]", link: `a[href="/observability/sessions"]` },
     plan: { path: "/plan", ready: "[data-test=plan-capture-open]", link: `a[href="/plan"]` },
   };
   const START = "home";   // the page navigations leave from (the card's, the board's)
