@@ -124,3 +124,24 @@ def test_a_ledger_from_before_lots_is_migrated_with_no_lot_on_any_card(tmp_path)
     del old
     migrated = Ledger(path, MIGRATIONS, migrate=True)
     assert [r["lot"] for r in migrated.db.execute("SELECT lot FROM cards")] == [""]
+
+
+def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, monkeypatch):
+    """`unlot` counts the cards outside Board's lock: the lot is closed to new cards for the count, then removed, or opened again."""
+    reads = lots.cards.reads
+    count = reads.lotted
+    seen = []
+
+    def counting(board):
+        if not seen:   # the first count only: the one that decides
+            seen.append(refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"))))   # a card reaches for the lot in the window
+        return count(board)
+
+    monkeypatch.setattr(reads, "lotted", counting)
+    assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
+    assert seen == [(Kind.REFUSED, "LANDED")]
+    assert lots.cards.get("1").card.lot == ""
+    lots.boards.lot("lots", SetLot(name="2.1.0"))
+    lots.cards.set("2", Change.lotted("2.1.0"))
+    assert refusal(lambda: lots.boards.unlot("lots", "2.1.0")) == (Kind.REFUSED, "CARRIED")
+    assert [(x.name, x.state) for x in lots.boards.lots("lots")] == [("2.1.0", "open"), ("1.8.0", "landed")]   # refused: open again, in its place
