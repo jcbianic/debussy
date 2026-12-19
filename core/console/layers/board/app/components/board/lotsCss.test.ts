@@ -15,3 +15,20 @@ test("568:lots the table may shrink to the region (a flex child does not by defa
 test("568:lots the actions wrap one under another when the cell is narrow, none is left out of reach", () => {
   assert.match(rules(".board-lots__actions"), /flex-wrap:\s*wrap/);
 });
+
+// Narrow (a phone, or the sidebar and rail taking their share), five columns do not fit: a lot is a card of labelled cells (the pattern of `.board-t`), by the table's own width.
+const narrow = /@container\s*\(max-width:\s*(\d+)px\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/.exec(css.slice(css.indexOf(".board-lots {")))!;
+const inNarrow = (selector: string) => [...narrow[2]!.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1]!.split(",").some((s) => s.trim() === selector)).map((m) => m[2]!).join(";");
+
+test("568:lots the region's table is a container, and under its threshold the rows stack as cards", () => {
+  assert.match(rules(".board-lots .table-wrap"), /container-type:\s*inline-size/);
+  assert.ok(Number(narrow[1]) >= 480);
+  assert.match(inNarrow(".board-lots .table tr"), /display:\s*block/);
+  assert.match(inNarrow(".board-lots .table td"), /display:\s*flex/);
+  assert.match(inNarrow(".board-lots .table td::before"), /content:\s*attr\(data-l\)/);
+});
+
+test("568:lots the headers are said by the cells when stacked, and the actions start at the left, free to wrap", () => {
+  assert.match(inNarrow(".board-lots .table thead"), /clip-path/);
+  assert.match(inNarrow(".board-lots__actions"), /justify-content:\s*flex-start/);
+});
