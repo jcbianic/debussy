@@ -1052,8 +1052,13 @@ def test_the_reunion_is_told_once_and_the_mother_enters_delivered_from_where_she
 
 
 def test_a_mother_brought_back_to_a_state_that_wakes_is_not_woken_there(clamped):
-    woken_at = []
-    clamped.cards._pass._wake = lambda board, state: (lambda text, caller: woken_at.append(text) or True) if state == "plan" else None
+    woken_at: list[str] = []
+
+    def tell(text, caller):
+        woken_at.append(text)
+        return True
+
+    clamped.cards._pass._wake = lambda board, state: tell if state == "plan" else None
     put_at(clamped, c1="go", c2="plan", c3="validation")
     clamped.cards.sweep()
     clamped.cards.sweep()  # the first brings her back, the next would wake her
