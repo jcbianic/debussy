@@ -855,7 +855,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_changes_gateway.py": 62,
     "gateway/tests/test_cli_gateway.py": 222,
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 395,  # card 568 (T2): + the two routes of the lots in the contract (one case each) and the path word `lot`; card 554 (T2): + the route that tidies a clone, its 409 and its 404 (one test), its row in the contract; card 556 (T2): + the case of GET /instance/artifacts; card 527 (T0): + the case of /cards/{id}/walk; card 463 (T4): + the two cases of /account/found and /account/adopt; (T3a): + the three of /account/providers ; card 545: + the case of /cards/{id}/pulls/{artifact}/publish
+    "gateway/tests/test_contract_gateway.py": 396,  # card 568 (T2): + the route of a card's lot (one case), and the two routes of the lots in the contract (one case each) and the path word `lot`; card 554 (T2): + the route that tidies a clone, its 409 and its 404 (one test), its row in the contract; card 556 (T2): + the case of GET /instance/artifacts; card 527 (T0): + the case of /cards/{id}/walk; card 463 (T4): + the two cases of /account/found and /account/adopt; (T3a): + the three of /account/providers ; card 545: + the case of /cards/{id}/pulls/{artifact}/publish
     "gateway/tests/test_director_gateway.py": 452,
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 655,
