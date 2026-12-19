@@ -575,25 +575,23 @@ class BoardReads:
         ]
 
     def _lines(self, caller: Caller, now: str) -> builtins.list[BoardLine]:
-        """`lines`, board by board."""
+        """`lines`, every board read in one pass."""
+        working = self._boards.working()
+        read, failed = self._reading.boards([b.id for b in working if not b.problem], live=True)
+        cycles = {b: self._cycle_for(b) for b in read}
+        won = {b: [s.id for s in y.cards.states if y.cards.outcome(s.id) == "success"] for b, y in cycles.items()}
+        with self._lock:
+            delivered = self._store.delivered_since(won, shifted(now, -st.WEEK))
         found = []
-        for b in self._boards.working():
-            if b.problem:
-                found.append(BoardLine(board=b.id, board_name=b.name, problem=b.problem))
+        for b in working:
+            if b.problem or b.id in failed:  # a board gone unreadable between the listing and the reading says why
+                found.append(BoardLine(board=b.id, board_name=b.name, problem=b.problem or failed[b.id].why))
                 continue
-            try:
-                on = self._reading.board(b.id, live=True)
-                cycles = self._cycle_for(b.id)
-            except DomainError as e:  # went unreadable between the listing and the reading
-                found.append(BoardLine(board=b.id, board_name=b.name, problem=e.why))
-                continue
+            on = read[b.id]
             doing = st.count(
                 [(p.activity.word, d.waits_for_the_director(p.activity.word, p.activity.failure)) for p in _every_placed(on)], b.paused
             )
             mine = [p for p in _every_placed(on) if d.counts_for(p.card.director, caller)]
-            won = [s.id for s in cycles.cards.states if cycles.cards.outcome(s.id) == "success"]
-            with self._lock:
-                delivered = self._store.delivered_since(b.id, won, shifted(now, -st.WEEK))
             found.append(
                 BoardLine(
                     board=b.id,
@@ -604,11 +602,18 @@ class BoardReads:
                     running=doing.running,
                     queued=doing.queued,
                     failed=doing.failed,
-                    delivered_7d=delivered,
+                    delivered_7d=delivered.get(b.id, 0),
                     paused=b.paused,
                 )
             )
         return found
+
+    def _paused(self, board: str) -> bool:
+        """Whether the board is paused; a board gone is left aside as one that does not read."""
+        try:
+            return self._boards.paused(board)
+        except DomainError:
+            return True
 
     def _awaiting(self, board: str, caller: Caller) -> AwaitingCards:
         if board:
@@ -619,13 +624,8 @@ class BoardReads:
         waits: builtins.list[AwaitingCard] = []
         answers: builtins.list[AnsweredCard] = []
         with self._agents.naming(), self._boards.surveying():  # every board's reading names the agents on one `stat` of their files
-            for b in boards:
-                try:
-                    if self._boards.paused(b):
-                        continue
-                    on = self._reading.board(b, live=True, receipts=True)
-                except DomainError:
-                    continue
+            reading = [b for b in boards if not self._paused(b)]
+            for on in self._reading.boards(reading, live=True, receipts=True)[0].values():
                 waits += [
                     AwaitingCard(
                         card=p.card,
