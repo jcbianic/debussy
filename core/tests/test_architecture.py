@@ -818,7 +818,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_checkout.py": 696,
     "cli/tests/test_cli.py": 1505,  # card 455: `update apply` ends on `update notes`, direct and with a start running
     "cli/tests/test_cli_root.py": 129,
-    "cli/tests/test_contract_cli.py": 262,  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
+    "cli/tests/test_contract_cli.py": 264,  # card 568 (T1): the contract cases of `board lot` and `board unlot`  # card 541 (T1): `help` is proved in test_help_cli.py ; card 545: + the case of `card publish`
     "cli/tests/test_director_cli.py": 125,
     "cli/tests/test_help_cli.py": 398,  # card 541 (fingerprints: a topic follows the glossary); (review 1): per-entry reasons, the root read from the group, the three gestures; (T4) the page of a command, framed on a terminal and plain redirected, its JSON, the also lines; a name that is topic and command is suggested once
     "cli/tests/test_host_cli.py": 67,
