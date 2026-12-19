@@ -133,8 +133,8 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
     seen = []
 
     def counting(board):
-        if not seen:   # the first count only: the one that decides
-            seen.append(refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"))))   # a card reaches for the lot in the window
+        if not seen:  # the first count only: the one that decides
+            seen.append(refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"))))  # a card reaches for the lot in the window
         return count(board)
 
     monkeypatch.setattr(reads, "lotted", counting)
@@ -144,4 +144,7 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
     lots.boards.lot("lots", SetLot(name="2.1.0"))
     lots.cards.set("2", Change.lotted("2.1.0"))
     assert refusal(lambda: lots.boards.unlot("lots", "2.1.0")) == (Kind.REFUSED, "CARRIED")
-    assert [(x.name, x.state) for x in lots.boards.lots("lots")] == [("2.1.0", "open"), ("1.8.0", "landed")]   # refused: open again, in its place
+    assert [(x.name, x.state) for x in lots.boards.lots("lots")] == [
+        ("2.1.0", "open"),
+        ("1.8.0", "landed"),
+    ]  # refused: open again, in its place
