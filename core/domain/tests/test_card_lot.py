@@ -148,3 +148,31 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
         ("2.1.0", "open"),
         ("1.8.0", "landed"),
     ]  # refused: open again, in its place
+
+
+def test_a_session_cannot_remove_a_landed_lot_to_declare_it_open_again(lots):
+    """Landed is the Director's (`DIRECTOR`): removing a landed lot, then declaring the name open, would be a way to reopen it."""
+    session = Caller("session", "card-1")
+    assert refusal(lambda: lots.boards.unlot("lots", "1.8.0", session)) == (Kind.REFUSED, "DIRECTOR")
+    assert [x.name for x in lots.boards.lots("lots")] == ["1.9.0", "1.8.0"]
+    assert [x.name for x in lots.boards.unlot("lots", "1.9.0", session).lots] == ["1.8.0"]   # an open, empty lot, a session removes
+
+
+def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, monkeypatch):
+    """The lot a card carries is opened again after the count with the goal it holds then, not the one `unlot` read first."""
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    reads = lots.cards.reads
+    count = reads.lotted
+
+    done: list[bool] = []
+
+    def counting(board):
+        if not done:
+            done.append(True)
+            lots.boards.lot("lots", SetLot(name="1.9.0", goal="Le nouvel objectif"))   # another gesture, in the window
+        return count(board)
+
+    monkeypatch.setattr(reads, "lotted", counting)
+    assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
+    (x,) = (x for x in lots.boards.lots("lots") if x.name == "1.9.0")
+    assert (x.state, x.goal) == ("open", "Le nouvel objectif")
