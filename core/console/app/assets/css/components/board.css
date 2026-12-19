@@ -1189,13 +1189,25 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lots { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 22px; min-width: 0; overflow-x: auto; }
 .board-lots__head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .board-lots__head p { margin: 2px 0 0; color: var(--sk-ink2); font-size: 12.5px; }
-.board-lots .table-wrap { min-width: 0; }   /* a flex child never shrinks under its content: it is cut off by the region instead of scrolling */
+.board-lots .table-wrap { min-width: 0; container-type: inline-size; }   /* a flex child never shrinks under its content: it is cut off by the region instead of scrolling */
 .board-lots .table td { white-space: normal; overflow-wrap: break-word; vertical-align: top; }   /* the goal wraps in its column; the base table keeps every cell on one line */
 .board-lots .table td:last-child { min-width: 11ch; }
 .board-lots__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }   /* « Changer l'objectif », « Atterrir », « Retirer »: one under another when the cell is narrow */
 .board-lots__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-lots__open { color: var(--sk-ok); }
 .board-lots__landed { color: var(--sk-ink3); }
+/* Five columns fit ~520 px: narrower than that, whatever the screen, a lot is a card of labelled cells (the pattern of .board-t) and its actions are in reach. */
+@container (max-width: 520px) {
+  .board-lots .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .board-lots .table, .board-lots .table tbody, .board-lots .table tr, .board-lots .table td { display: block; }
+  .board-lots .table tr { padding: 8px 12px; border-bottom: var(--sk-stroke) solid var(--sk-line); }
+  .board-lots .table tr:last-child { border-bottom: 0; }
+  .board-lots .table td { display: flex; gap: 10px; padding: 2px 0; border: 0; text-align: left; }
+  .board-lots .table td::before { content: attr(data-l); flex: 0 0 92px; color: var(--sk-ink3); font: 600 11px/20px var(--sk-font-mono); }
+  .board-lots .table td:first-child::before, .board-lots .table td:last-child::before { display: none; }
+  .board-lots .table td:last-child { min-width: 0; }
+  .board-lots__actions { justify-content: flex-start; }
+}
 .board-lots__fold > summary { margin: 4px 0 8px; color: var(--sk-ink2); font-size: 13px; cursor: pointer; }
 .board-lots__add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-sunk); }
 .board-lots__add > * { flex: 1 1 120px; max-width: none; }
