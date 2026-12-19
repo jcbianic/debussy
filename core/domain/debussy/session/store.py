@@ -716,8 +716,10 @@ class SessionStore:
 
     def spent(self, since: str, runner: str = "") -> float:
         """What the runs of the sessions at this runner ('' the hub's own) started at or after `since` cost, in dollars (a run that has not said yet counts for nothing)."""
+        # CROSS JOIN fixes the order: the runs of the period by `runs_started`, then each one's session, not every session of the runner first
         sql = (
-            "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ? AND session_id IN (SELECT id FROM sessions WHERE runner = ?)"
+            "SELECT COALESCE(SUM(r.cost_usd), 0) FROM runs r CROSS JOIN sessions s ON s.id = r.session_id"
+            " WHERE r.started_at >= ? AND s.runner = ?"
         )
         return float(self._db.execute(sql, (since, runner)).fetchone()[0])
 
@@ -777,9 +779,10 @@ class SessionStore:
         return int(self._db.execute(sql, (runner,)).fetchone()[0])
 
     def last_rate_limits(self, runner: str = "") -> Run | None:
-        """The run of a session at this runner ('' the hub's own) that read the account's rate limits last, or None when none has."""
+        """The run of a session at this runner ('' the hub's own) that read the account's rate limits last, or None when none has. CROSS JOIN
+        fixes the order: the newest runs by `runs_rate_limits_at`, the first whose session is at the runner, not every session of the runner."""
         row = self._db.execute(
-            "SELECT r.* FROM runs r JOIN sessions s ON s.id = r.session_id WHERE r.rate_limits_at IS NOT NULL AND s.runner = ?"
+            "SELECT r.* FROM runs r CROSS JOIN sessions s ON s.id = r.session_id WHERE r.rate_limits_at IS NOT NULL AND s.runner = ?"
             " ORDER BY r.rate_limits_at DESC, r.id DESC LIMIT 1",
             (runner,),
         ).fetchone()

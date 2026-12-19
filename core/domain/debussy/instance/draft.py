@@ -3,6 +3,7 @@ definition waits, one commit a gesture, until it is published (ADR 0063 D3 amend
 `Draft` (the first, `InPlace`, writes where the definition is read).
 
     Worktree(root, runtime, gh)   the draft of the repository whose folder is `root`, kept in `runtime`
+    .folder                       its folder, where it is or would be: no git, nothing made (what a read looks at, `Gestures.seen`)
     .root                         its folder, the worktree made or put back on `origin/<default>` when nothing waits in it; REFUSED `DRAFT_BUSY`
                                   while an agent resolves the draft (the verb has written nothing yet)
     .record(paths, said, caller)  the gesture a commit; REFUSED `DRAFT_BUSY` while an agent resolves the draft
@@ -66,6 +67,10 @@ class Worktree:
     def __init__(self, root: Path, runtime: Path, gh: git.Gh):
         self._repo, self._runtime, self._gh = root, runtime, gh
         self._folder = runtime / FOLDER
+
+    @property
+    def folder(self) -> Path:
+        return self._folder
 
     @contextmanager
     def _one_at_a_time(self) -> Iterator[None]:
