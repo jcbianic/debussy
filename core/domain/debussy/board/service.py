@@ -97,7 +97,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
-from debussy.board.model import post_of, steward_name
+from debussy.board.model import Lot, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
@@ -1366,17 +1366,33 @@ class Boards:
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):
-        REFUSED `CARRIED` otherwise. The cards are counted by Card, the lock released. Returns the board's lots."""
+        REFUSED `CARRIED` otherwise. The cards are counted by Card, this lock released; so that no card takes the lot meanwhile (Card
+        checks the lot and writes under its own lock, and the count waits for it), an open lot is shown landed for the count, then removed,
+        or opened again in its place. Returns the board's lots."""
+        folded = fold(name.strip())
         with self._lock:
             b = self._need(key)
             id = self._without_model(b)
-            there = self._store.lot(id, fold(name.strip()))
+            there = self._store.lot(id, folded)
+            if there and there.state == "open":
+                self._store.set_lot(id, folded, Lot(there.name, there.goal, "landed"))
         if not there:
             raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
-        if n := self._carried(id).get(there.name, 0):
+        def reopen() -> None:
+            if there.state == "open":
+                with self._lock:
+                    self._store.set_lot(id, folded, there)
+
+        try:
+            n = self._carried(id).get(there.name, 0)
+        except BaseException:
+            reopen()
+            raise
+        if n:
+            reopen()
             raise refused("CARRIED", f"le lot {there.name!r} porte {n} carte{'s' if n > 1 else ''} : on ne retire qu'un lot vide")
         with self._lock, self._store.transaction():
-            if self._store.drop_lot(id, fold(name.strip())):
+            if self._store.drop_lot(id, folded):
                 self._write(id, caller, "lot", there.name, {"act": "removed"})
         return self._lot_views(b, self._carried(id))
 
