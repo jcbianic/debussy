@@ -123,12 +123,12 @@ from debussy.board.views import (
     Describe,
     FileView,
     GroupIssues,
-    LotView,
-    Lots,
     Holding,
     IssueGroups,
     IssueSource,
     ListedBoard,
+    Lots,
+    LotView,
     NewBoard,
     NewIncident,
     NewRecruit,
@@ -1484,7 +1484,9 @@ class Boards:
         owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots),
+            board=self._view(
+                b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots
+            ),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),

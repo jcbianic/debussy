@@ -922,7 +922,11 @@ def test_the_director_lands_and_reopens_a_lot_a_session_is_refused(world, cli):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
     (folder / "ravel.toml").write_text("")
-    inside = {"DEBUSSY_SESSION_ID": world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7"))).session}
+    inside = {
+        "DEBUSSY_SESSION_ID": world.assignments.tell(
+            AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7"))
+        ).session
+    }
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", env=inside).exit_code == 0  # a session may declare one
     refused = cli("board", "lot", "--id", "p", "--name", "1.9.0", "--landed", env=inside)
     assert refused.exit_code == 3 and "DIRECTOR" in refused.output
