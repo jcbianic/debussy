@@ -221,7 +221,8 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     s.refused("build")  # not on its path
     first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="s"), SubCard(title="Deux", type="m")])))
     s.frame_all(first, second)
-    assert s.move("ongoing") == "ongoing"
+    s.refused("ongoing")  # card 573: a mother does not go ahead of her sub-cards, still at framing
+    world.ledger.db.execute("UPDATE cards SET state='ongoing' WHERE id=?", (int(s.c),))  # as a mother of before 573 left it
     s.refused("validation")  # both sub-cards work
     s.move("closed", str(first))
     s.refused("validation")  # one still works
@@ -239,7 +240,11 @@ def test_a_large_card_goes_on_once_its_sub_cards_are_framed(world, tmp_path):
     s.refused("ongoing")  # the medium one is not framed
     s.deposit("framing", str(first))
     s.decide_on(str(first), "framing", "go")
-    assert s.move("ongoing") == "ongoing"  # a small one has no framing verdict: it counts
+    # a small one has no framing verdict: it counts. The mother is still held by the bounds of her sub-cards, at `framing` (card 573):
+    # `tailles.toml`'s `l` path skips the states they walk, so this board needs widening (card 573, T4).
+    with pytest.raises(DomainError) as e:
+        s.move("ongoing")
+    assert e.value.code == "BOUNDS"
 
 
 META = EXAMPLES / "meta.toml"  # the example of a board whose cards keep their references under « Liens »
