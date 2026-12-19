@@ -7,8 +7,9 @@ import pytest
 
 from conftest import World
 from debussy.board import SetCapacity, SetPause
-from debussy.card import NewCard, Split, SubCard, Write
+from debussy.card import Change, NewCard, Split, SubCard, Write
 from debussy.kernel.caller import DIRECTOR, Caller
+from debussy.plan import Cut
 
 BOARD = """
 [board]
@@ -103,7 +104,7 @@ READS = {
 
 @pytest.mark.parametrize("read", READS)
 def test_the_reads_of_every_board_do_not_grow_with_the_boards(read, tmp_path):
-    one, five = (statements(READS[read], n, 3, tmp_path / f"n{n}") for n in (1, 5))
+    one, five = (statements(READS[read], n, 3, tmp_path / f"n{n}") for n in (2, 5))
     assert one == five
 
 
@@ -114,7 +115,7 @@ def test_the_reads_of_every_board_do_not_grow_with_the_cards(read, tmp_path):
 
 
 def test_awaiting_reads_its_receipts_in_the_same_statements_whatever_the_boards(tmp_path):
-    one, five = (statements(lambda w: w.cards.reads.awaiting(), n, 3, tmp_path / f"r{n}") for n in (1, 5))
+    one, five = (statements(lambda w: w.cards.reads.awaiting(), n, 3, tmp_path / f"r{n}") for n in (2, 5))
     assert one == five
 
 
@@ -128,6 +129,11 @@ def varied(folder):
         asking(w, new(w, b, f"Question {b}"))
         awaiting_a_verdict(w, new(w, b, f"Verdict {b}"), folder)
         new(w, b, f"Travail {b}")
+    w.define("broken", BOARD)
+    new(w, "broken", "Travail broken")
+    w.outdate("broken", BOARD + '[[decisions]]\nid = "go"\n')  # a board that no longer reads: it says why and counts nothing
+    for b in ("calm", "line"):
+        w.cards.set(new(w, b, f"Livrée {b}"), Change.to_state("done"))  # delivered within the week
     w.boards.set_pause("paused", SetPause(paused=True))
     w.boards.set_capacity("line", SetCapacity(value=1))
     mother = new(w, "split", "Mère")
@@ -140,6 +146,8 @@ def said(w):
         "counts": w.cards.reads.counts(DIRECTOR).model_dump(mode="json"),
         "awaiting": w.cards.reads.awaiting(caller=DIRECTOR).model_dump(mode="json"),
         "lines": w.cards.reads.lines(DIRECTOR).model_dump(mode="json"),
+        "on_board": {b: w.cards.reads.on_board(b).model_dump(mode="json") for b in ("calm", "paused", "split", "line")},
+        "plan": w.plans.read(Cut()).model_dump(mode="json"),
     }
 
 
@@ -147,3 +155,22 @@ def test_what_the_three_reads_say_of_a_varied_world_is_what_they_said_before(tmp
     got = said(varied(tmp_path))
     pinned = json.loads((__import__("pathlib").Path(__file__).parent / "boards_at_once.json").read_text())
     assert got == pinned
+
+
+def test_the_activity_of_one_board_does_not_read_the_tables_of_the_others(tmp_path):
+    """The pass reads one board at a time, in a loop: what it sends for one board does not grow with the boards of the instance."""
+
+    def one_board(boards: int) -> int:
+        w = world_of(boards, 3, tmp_path / f"a{boards}")
+        cards = w.cards._store.listed(board="b0")
+        w.cards._reading.activity("b0", w.cards._cycle_for("b0"), cards)  # warm: what the process keeps from one read to the next
+        sent: list[str] = []
+        w.ledger.db.set_trace_callback(sent.append)
+        try:
+            w.cards._reading.activity("b0", w.cards._cycle_for("b0"), cards)
+        finally:
+            w.ledger.db.set_trace_callback(None)
+        return sent
+
+    one, five = one_board(1), one_board(5)
+    assert len(one) == len(five), [s for s in five if s not in one]

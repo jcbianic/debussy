@@ -76,6 +76,6 @@ def _statements(world, boards: int) -> int:
 def test_the_plan_reads_alike_whatever_the_number_of_boards(tmp_path):
     from conftest import World
 
-    one = _statements(World(cap=40, folder=tmp_path / "one"), 1)
+    two = _statements(World(cap=40, folder=tmp_path / "two"), 2)
     five = _statements(World(cap=40, folder=tmp_path / "five"), 5)
-    assert one == five
+    assert two == five

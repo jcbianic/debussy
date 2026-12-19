@@ -385,7 +385,10 @@ class BoardReads:
         have none (their requests and learnings are threads of the Home). Its figures are each board's own reading of its cards in
         progress, so `awaiting` is what `awaiting` counts for the caller, plus the cards that reached a success state within `st.WEEK`. A board that no
         longer reads says why and counts nothing. Cheap, from the ledger alone: the console polls it."""
-        with self._agents.naming(), self._boards.surveying():  # every board's reading names the agents on one `stat` of their files
+        with (
+            self._agents.naming(),
+            self._boards.surveying(),  # `working` reads each board's pause
+        ):  # every board's reading names the agents on one `stat` of their files
             return BoardLines(boards=self._lines(caller, self._clock()))
 
     def awaiting(self, board: str = "", caller: Caller = DIRECTOR) -> AwaitingCards:
@@ -623,7 +626,10 @@ class BoardReads:
                 boards = self._store.boards()
         waits: builtins.list[AwaitingCard] = []
         answers: builtins.list[AnsweredCard] = []
-        with self._agents.naming(), self._boards.surveying():  # every board's reading names the agents on one `stat` of their files
+        with (
+            self._agents.naming(),
+            self._reading.surveying(len(boards)),
+        ):  # every board's reading names the agents on one `stat` of their files
             reading = [b for b in boards if not self._paused(b)]
             for on in self._reading.boards(reading, live=True, receipts=True)[0].values():
                 waits += [
