@@ -16,6 +16,7 @@ import builtins
 import contextlib
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, Protocol
@@ -237,7 +238,7 @@ class Reading:
         population but `cards`) has its work read only when it counts: for the board's header (`whole`), or when a card waits a place that
         a capacity or a pause may refuse. A card that works reads no line. `population`: the cards neither archived nor at an end, when the
         caller holds all of them already (a board read whole): they are not read twice."""
-        with self._boards.surveying():  # Board's, read outside the lock: the ledger alone
+        with self.surveying(len(slices)):  # Board's, read outside the lock: the ledger alone
             return self._activities(slices, whole)
 
     def _activities(self, slices: Sequence[_Slice], whole: bool) -> builtins.list[_ActivityRead]:
@@ -279,7 +280,7 @@ class Reading:
         jobs = self._jobs(known)  # the queue, read with the lock released
         agent_names = self._agents.agent_names({s.role for o in owners for s in [*owned[o], *delegated[o]] if s.role})  # once
         costs = self.costs(everyone, {c.id: self._own_cost(owned[d.owner(c.id)], delegated[d.owner(c.id)]) for c in everyone})
-        lined = self._lined(slices, lines_of) if whole else None
+        lined = self._lined(slices, lines_of) if whole and len(slices) > 1 else None  # one board reads its own
         now = self._clock()
         found = []
         for x, rules, hold, cards, line in zip(slices, rules_of, holds, cards_of, lines_of, strict=True):
@@ -495,15 +496,19 @@ class Reading:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
-        with self._agents.naming(), self._boards.surveying():
+        with self._agents.naming():  # one board: its tables are asked of by its id, not read whole
             return self._read_boards([board], query, only, agent, live, receipts, measured)[0][board]
 
-    def boards(
-        self, ids: Sequence[str], *, live: bool = False, receipts: bool = False
-    ) -> tuple[dict[str, CardsOnBoard], dict[str, DomainError]]:
+    def surveying(self, boards: int) -> AbstractContextManager[None]:
+        """Board's survey (`Boards.surveying`) when `boards` are read, none for one: its tables are asked of by its id, and a loop of reads
+        of one board each (the pass) must not read them whole each time."""
+        return self._boards.surveying() if boards > 1 else contextlib.nullcontext()
+
+    def boards(self, ids: Sequence[str], *, live: bool, receipts: bool = False) -> tuple[dict[str, CardsOnBoard], dict[str, DomainError]]:
         """`board` of each of `ids`, all in one pass (card 577): the statements it sends do not grow with the boards nor with their
-        cards. A board that does not read is not there but in the second answer, with why; the others are read."""
-        with self._agents.naming(), self._boards.surveying():
+        cards. A board that does not read is not there but in the second answer, with why; the others are read. Only `live`: the filters
+        of a page name one board (`board`)."""
+        with self._agents.naming(), self.surveying(len(ids)):
             return self._read_boards(list(ids), "", None, "", live, receipts, None, lenient=True)
 
     def _read_boards(

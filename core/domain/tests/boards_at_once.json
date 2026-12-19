@@ -316,10 +316,15 @@
    "split": 2
   },
   "boards": {
+   "broken": {
+    "framing": 1
+   },
    "calm": {
+    "done": 1,
     "framing": 3
    },
    "line": {
+    "done": 1,
     "framing": 3
    },
    "paused": {
@@ -333,10 +338,21 @@
  "lines": {
   "boards": [
    {
+    "awaiting": 0,
+    "board": "broken",
+    "board_name": "Tableau",
+    "delivered_7d": 0,
+    "failed": 0,
+    "paused": false,
+    "problem": "decisions : se déclare dans un type de carte : [[types]] puis [[types.decisions]]",
+    "queued": 0,
+    "running": 0
+   },
+   {
     "awaiting": 2,
     "board": "calm",
     "board_name": "Tableau",
-    "delivered_7d": 0,
+    "delivered_7d": 1,
     "failed": 0,
     "paused": false,
     "problem": "",
@@ -347,7 +363,7 @@
     "awaiting": 2,
     "board": "line",
     "board_name": "Tableau",
-    "delivered_7d": 0,
+    "delivered_7d": 1,
     "failed": 0,
     "paused": false,
     "problem": "",
@@ -377,5 +393,2086 @@
     "running": 4
    }
   ]
+ },
+ "on_board": {
+  "calm": {
+   "board": "calm",
+   "columns": [
+    {
+     "count": 3,
+     "drain": false,
+     "groups": [],
+     "id": "framing",
+     "label": "framing",
+     "states": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0005",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Travail calm",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "calm",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 3,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Travail calm",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [
+           {
+            "asked": "",
+            "count": 1,
+            "id": "framing",
+            "label": "Le cadrage"
+           }
+          ],
+          "failure": "",
+          "handler": "id-0003",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Verdict calm",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "Verdict de cadrage",
+          "word": "awaits"
+         },
+         "answered": [],
+         "awaited": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ]
+          }
+         ],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "calm",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 2,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Verdict calm",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0001",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Question calm",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "réponse à la question 12",
+          "word": "asks"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "calm",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 1,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Question calm",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            },
+            {
+             "count": 0,
+             "kind": "question",
+             "label": "Question au Directeur",
+             "line": 12,
+             "type": "",
+             "what": "question en attente",
+             "who": "director"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": [
+          {
+           "actor": "id-0099",
+           "actor_name": "id-0099",
+           "agent": "",
+           "answerable": [
+            {
+             "answers": "question",
+             "by": "director",
+             "id": "answer",
+             "label": "Réponse du Directeur"
+            }
+           ],
+           "at": "2026-11-19T10:00:00Z",
+           "by": "director",
+           "has_face": false,
+           "id": 12,
+           "kind": "question",
+           "label": "Question au Directeur",
+           "text": "Une page ou deux ?"
+          }
+         ]
+        }
+       ],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "framing",
+       "start": true,
+       "state": "framing",
+       "total": 3
+      }
+     ]
+    },
+    {
+     "count": 0,
+     "drain": false,
+     "groups": [],
+     "id": "build",
+     "label": "build",
+     "states": [
+      {
+       "cards": [],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "build",
+       "start": false,
+       "state": "build",
+       "total": 0
+      }
+     ]
+    },
+    {
+     "count": 1,
+     "drain": false,
+     "groups": [],
+     "id": "done",
+     "label": "done",
+     "states": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0027",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Livrée calm",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "done"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "calm",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 14,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "done",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Livrée calm",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "success",
+         "title_provisional": false,
+         "waiting": []
+        }
+       ],
+       "end": "success",
+       "fold": false,
+       "grouped": 0,
+       "label": "done",
+       "start": false,
+       "state": "done",
+       "total": 1
+      }
+     ]
+    }
+   ],
+   "open": 3,
+   "splits": [],
+   "state_lines": {},
+   "strays": [],
+   "total": 4,
+   "turns": {
+    "active": [
+     1,
+     2,
+     3
+    ],
+    "capacity": 0,
+    "paused": false,
+    "queue": []
+   }
+  },
+  "line": {
+   "board": "line",
+   "columns": [
+    {
+     "count": 3,
+     "drain": false,
+     "groups": [],
+     "id": "framing",
+     "label": "framing",
+     "states": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0023",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Travail line",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "line",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 12,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Travail line",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [
+           {
+            "asked": "",
+            "count": 1,
+            "id": "framing",
+            "label": "Le cadrage"
+           }
+          ],
+          "failure": "",
+          "handler": "id-0021",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Verdict line",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "Verdict de cadrage",
+          "word": "awaits"
+         },
+         "answered": [],
+         "awaited": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ]
+          }
+         ],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "line",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 11,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Verdict line",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0019",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Question line",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "réponse à la question 36",
+          "word": "asks"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "line",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 10,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Question line",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            },
+            {
+             "count": 0,
+             "kind": "question",
+             "label": "Question au Directeur",
+             "line": 36,
+             "type": "",
+             "what": "question en attente",
+             "who": "director"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": [
+          {
+           "actor": "id-0099",
+           "actor_name": "id-0099",
+           "agent": "",
+           "answerable": [
+            {
+             "answers": "question",
+             "by": "director",
+             "id": "answer",
+             "label": "Réponse du Directeur"
+            }
+           ],
+           "at": "2026-11-19T10:00:00Z",
+           "by": "director",
+           "has_face": false,
+           "id": 36,
+           "kind": "question",
+           "label": "Question au Directeur",
+           "text": "Une page ou deux ?"
+          }
+         ]
+        }
+       ],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "framing",
+       "start": true,
+       "state": "framing",
+       "total": 3
+      }
+     ]
+    },
+    {
+     "count": 0,
+     "drain": false,
+     "groups": [],
+     "id": "build",
+     "label": "build",
+     "states": [
+      {
+       "cards": [],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "build",
+       "start": false,
+       "state": "build",
+       "total": 0
+      }
+     ]
+    },
+    {
+     "count": 1,
+     "drain": false,
+     "groups": [],
+     "id": "done",
+     "label": "done",
+     "states": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0029",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Livrée line",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "done"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "line",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 15,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "done",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Livrée line",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "success",
+         "title_provisional": false,
+         "waiting": []
+        }
+       ],
+       "end": "success",
+       "fold": false,
+       "grouped": 0,
+       "label": "done",
+       "start": false,
+       "state": "done",
+       "total": 1
+      }
+     ]
+    }
+   ],
+   "open": 3,
+   "splits": [],
+   "state_lines": {},
+   "strays": [],
+   "total": 4,
+   "turns": {
+    "active": [
+     10,
+     11,
+     12
+    ],
+    "capacity": 1,
+    "paused": false,
+    "queue": []
+   }
+  },
+  "paused": {
+   "board": "paused",
+   "columns": [
+    {
+     "count": 3,
+     "drain": false,
+     "groups": [],
+     "id": "framing",
+     "label": "framing",
+     "states": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0011",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Travail paused",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "paused",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 6,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Travail paused",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [
+           {
+            "asked": "",
+            "count": 1,
+            "id": "framing",
+            "label": "Le cadrage"
+           }
+          ],
+          "failure": "",
+          "handler": "id-0009",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Verdict paused",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "Verdict de cadrage",
+          "word": "awaits"
+         },
+         "answered": [],
+         "awaited": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ]
+          }
+         ],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "paused",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 5,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Verdict paused",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0007",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Question paused",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "réponse à la question 20",
+          "word": "asks"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "paused",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 4,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Question paused",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            },
+            {
+             "count": 0,
+             "kind": "question",
+             "label": "Question au Directeur",
+             "line": 20,
+             "type": "",
+             "what": "question en attente",
+             "who": "director"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": [
+          {
+           "actor": "id-0099",
+           "actor_name": "id-0099",
+           "agent": "",
+           "answerable": [
+            {
+             "answers": "question",
+             "by": "director",
+             "id": "answer",
+             "label": "Réponse du Directeur"
+            }
+           ],
+           "at": "2026-11-19T10:00:00Z",
+           "by": "director",
+           "has_face": false,
+           "id": 20,
+           "kind": "question",
+           "label": "Question au Directeur",
+           "text": "Une page ou deux ?"
+          }
+         ]
+        }
+       ],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "framing",
+       "start": true,
+       "state": "framing",
+       "total": 3
+      }
+     ]
+    },
+    {
+     "count": 0,
+     "drain": false,
+     "groups": [],
+     "id": "build",
+     "label": "build",
+     "states": [
+      {
+       "cards": [],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "build",
+       "start": false,
+       "state": "build",
+       "total": 0
+      }
+     ]
+    },
+    {
+     "count": 0,
+     "drain": false,
+     "groups": [],
+     "id": "done",
+     "label": "done",
+     "states": [
+      {
+       "cards": [],
+       "end": "success",
+       "fold": false,
+       "grouped": 0,
+       "label": "done",
+       "start": false,
+       "state": "done",
+       "total": 0
+      }
+     ]
+    }
+   ],
+   "open": 3,
+   "splits": [],
+   "state_lines": {},
+   "strays": [],
+   "total": 3,
+   "turns": {
+    "active": [
+     4,
+     5,
+     6
+    ],
+    "capacity": 0,
+    "paused": true,
+    "queue": []
+   }
+  },
+  "split": {
+   "board": "split",
+   "columns": [
+    {
+     "count": 6,
+     "drain": false,
+     "groups": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0031",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Mère",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "split",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 16,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Mère",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0033",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Un",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "split",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 17,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 16,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Un",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0035",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Deux",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "split",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 18,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 16,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Deux",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        }
+       ],
+       "here": 2,
+       "parent": 16
+      }
+     ],
+     "id": "framing",
+     "label": "framing",
+     "states": [
+      {
+       "cards": [
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0017",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Travail split",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "",
+          "waits_on": "",
+          "word": "running"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "split",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 9,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Travail split",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [
+           {
+            "asked": "",
+            "count": 1,
+            "id": "framing",
+            "label": "Le cadrage"
+           }
+          ],
+          "failure": "",
+          "handler": "id-0015",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Verdict split",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "Verdict de cadrage",
+          "word": "awaits"
+         },
+         "answered": [],
+         "awaited": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ]
+          }
+         ],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "split",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 8,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Verdict split",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": []
+        },
+        {
+         "activity": {
+          "active": 1,
+          "at_work": [],
+          "cost_usd": 0.0,
+          "deposited": [],
+          "failure": "",
+          "handler": "id-0013",
+          "handler_agent": "card-handler",
+          "handler_name": "card-handler · Question split",
+          "jobs": [],
+          "kept_by": "",
+          "late": false,
+          "missed": [],
+          "participants": [],
+          "paused": false,
+          "paused_reason": "",
+          "paused_since": "",
+          "progress": "",
+          "progress_at": "",
+          "quota_cut_at": "",
+          "since": "2026-11-19T10:00:00Z",
+          "stalled": false,
+          "turn": 0,
+          "waits_at": "",
+          "waits_for": "director",
+          "waits_on": "réponse à la question 28",
+          "word": "asks"
+         },
+         "answered": [],
+         "awaited": [],
+         "card": {
+          "archived_at": null,
+          "asked_from": "",
+          "asked_from_name": "",
+          "board": "split",
+          "board_name": "Tableau",
+          "brief": "",
+          "brief_files": [],
+          "created_at": "2026-11-19T10:00:00Z",
+          "director": "",
+          "id": 7,
+          "issue": "",
+          "issue_url": "",
+          "learns": "",
+          "learns_name": "",
+          "parent": 0,
+          "pull": "",
+          "pull_url": "",
+          "requester": "director",
+          "requester_name": "director",
+          "routine": "",
+          "state": "framing",
+          "state_at": "2026-11-19T10:00:00Z",
+          "theme": "",
+          "title": "Question split",
+          "tuning": null,
+          "type": "idea",
+          "updated_at": "2026-11-19T10:00:00Z"
+         },
+         "held": [
+          {
+           "id": "framing",
+           "label": "Verdict de cadrage",
+           "on": [
+            "framing"
+           ],
+           "options": [
+            {
+             "green": true,
+             "id": "go",
+             "label": "Go",
+             "note": false
+            }
+           ],
+           "reasons": [
+            {
+             "count": 0,
+             "kind": "missing",
+             "label": "Le cadrage",
+             "line": 0,
+             "type": "framing",
+             "what": "déposer « Le cadrage »",
+             "who": "handler"
+            },
+            {
+             "count": 0,
+             "kind": "question",
+             "label": "Question au Directeur",
+             "line": 28,
+             "type": "",
+             "what": "question en attente",
+             "who": "director"
+            }
+           ]
+          }
+         ],
+         "out": 0,
+         "outcome": "",
+         "title_provisional": false,
+         "waiting": [
+          {
+           "actor": "id-0099",
+           "actor_name": "id-0099",
+           "agent": "",
+           "answerable": [
+            {
+             "answers": "question",
+             "by": "director",
+             "id": "answer",
+             "label": "Réponse du Directeur"
+            }
+           ],
+           "at": "2026-11-19T10:00:00Z",
+           "by": "director",
+           "has_face": false,
+           "id": 28,
+           "kind": "question",
+           "label": "Question au Directeur",
+           "text": "Une page ou deux ?"
+          }
+         ]
+        }
+       ],
+       "end": "",
+       "fold": false,
+       "grouped": 2,
+       "label": "framing",
+       "start": true,
+       "state": "framing",
+       "total": 5
+      }
+     ]
+    },
+    {
+     "count": 0,
+     "drain": false,
+     "groups": [],
+     "id": "build",
+     "label": "build",
+     "states": [
+      {
+       "cards": [],
+       "end": "",
+       "fold": false,
+       "grouped": 0,
+       "label": "build",
+       "start": false,
+       "state": "build",
+       "total": 0
+      }
+     ]
+    },
+    {
+     "count": 0,
+     "drain": false,
+     "groups": [],
+     "id": "done",
+     "label": "done",
+     "states": [
+      {
+       "cards": [],
+       "end": "success",
+       "fold": false,
+       "grouped": 0,
+       "label": "done",
+       "start": false,
+       "state": "done",
+       "total": 0
+      }
+     ]
+    }
+   ],
+   "open": 6,
+   "splits": [
+    {
+     "cards": [
+      {
+       "column": "framing",
+       "id": 17,
+       "outcome": "",
+       "state": "framing",
+       "title": "Un",
+       "word": "running"
+      },
+      {
+       "column": "framing",
+       "id": 18,
+       "outcome": "",
+       "state": "framing",
+       "title": "Deux",
+       "word": "running"
+      }
+     ],
+     "columns": [
+      "framing"
+     ],
+     "done": 0,
+     "parent": 16,
+     "title": "Mère",
+     "total": 2,
+     "waiting": 0
+    }
+   ],
+   "state_lines": {},
+   "strays": [],
+   "total": 6,
+   "turns": {
+    "active": [
+     7,
+     8,
+     9,
+     16,
+     17,
+     18
+    ],
+    "capacity": 0,
+    "paused": false,
+    "queue": []
+   }
+  }
+ },
+ "plan": {
+  "columns": [
+   {
+    "key": "live",
+    "live": true,
+    "tiles": []
+   },
+   {
+    "key": "now",
+    "live": false,
+    "tiles": []
+   },
+   {
+    "key": "next",
+    "live": false,
+    "tiles": []
+   },
+   {
+    "key": "later",
+    "live": false,
+    "tiles": []
+   },
+   {
+    "key": "",
+    "live": false,
+    "tiles": []
+   }
+  ],
+  "cut": {
+   "boards": [],
+   "columns": "horizon",
+   "rows": "none",
+   "scope": "all"
+  },
+  "feature": null,
+  "problem": "",
+  "releases": [],
+  "rows": [],
+  "triage": [],
+  "yours": []
  }
 }
