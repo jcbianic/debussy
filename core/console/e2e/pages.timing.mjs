@@ -113,7 +113,7 @@ try {
     page.on("response", async (r) => {
       const url = new URL(r.url());
       if (!url.pathname.startsWith("/api/")) return;
-      const t = r.timing();
+      const t = r.request().timing();
       api.push({ url: url.pathname + url.search, status: r.status(), ms: t.responseEnd > 0 ? t.responseEnd - t.startTime : null, total: serverTotal(r.headers()["server-timing"]), at: Date.now() });
     });
     page.on("console", (m) => { if (/Hydration/i.test(m.text())) hydration.push(m.text()); });
