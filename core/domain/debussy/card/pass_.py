@@ -132,7 +132,8 @@ class Pass:
         that has a limit or is paused, who is in line. A card put aside (`aside`) is in no line; one resumed enters its line at the
         time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5). A mother (`parents`: the cards
         that have sub-cards, archived ones too) holds no place and waits for none: her sub-cards do the work, and one that held the
-        place of a state would shut her own sub-cards out of it (card 573)."""
+        place of a state would shut her own sub-cards out of it (card 573). She stays out for good, once her sub-cards ended too: a choice wider
+        than the framing, which asked it of a placed mother only."""
         away, back = {*aside, *parents}, resumed or {}
         return {
             s: d.lined(
