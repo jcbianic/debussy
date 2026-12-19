@@ -143,6 +143,7 @@ CHANGES = {
     "type": Change.to_type("fix"),
     "title": Change.titled("Autre titre"),
     "theme": Change.themed("La conversation"),
+    "lot": Change.lotted(""),
     "archived": Change.archived(),
     "back in the lists": Change.archived(on=False),
     "aside": Change.aside(),

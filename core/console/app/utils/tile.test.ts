@@ -10,7 +10,7 @@ const NOW = Date.parse("2026-11-09T12:00:00Z");
 const on = (activity: Partial<PlacedActivity>, awaited: PlacedCard["awaited"] = [], waiting: PlacedCard["waiting"] = []): PlacedCard => ({
   held: [],
   card: { tuning: null, pull: "", pull_url: "", id: 1, title: "T", brief: "", brief_files: [], learns: "", theme: "", lot: "", learns_name: "", asked_from: "", asked_from_name: "", board: "flux", board_name: "Flux", state: "todo", state_at: "", created_at: "2026-11-09T09:00:00Z", updated_at: "", requester: "director", director: "", requester_name: "director", archived_at: null, type: "", issue: "", issue_url: "", routine: "", parent: 0 },
-  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: 0, title_provisional: false, lot: null, lots: [],
+  activity: { ...QUIET, ...activity }, awaited, waiting, answered: [], outcome: "", out: 0, title_provisional: false,
 });
 
 test("what a card awaits reads as its decisions' labels, and nothing when it awaits nothing", () => {
