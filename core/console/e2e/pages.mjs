@@ -2,7 +2,7 @@
 // the alone / burst ratio of the shell's reads, and the verdicts of the hypotheses 3 to 5 of the framing, with their thresholds named here.
 
 export const CONTENTION_RATIO = 3;        // H3: a shell read this many times slower in the burst of a reload than alone
-export const WAITS_GAP_MS = 300;          // H4: the content shows this long after the slowest read of the page ended
+export const WAITS_SLOW_MS = 300;         // H4: the slowest read the page waited on is at least this long (else nothing to wait for)
 export const BUNDLE_COLD_GAP_MS = 500;    // H5: a cold reload this much slower than a warm one
 export const BUNDLE_CLIENT_MS = 1000;     // H5: the content shows this long after the document's first byte
 
@@ -38,11 +38,23 @@ export const contention = (alone, burst) => Object.keys(alone).filter((k) => k i
   return { read, alone: one(a), burst: one(b), ratio: one(b / a) };
 });
 
-/** H3, the contention: confirmed when one read of the shell takes CONTENTION_RATIO times longer in the burst than alone. */
-export const verdictH3 = (rows) => ({ confirmed: rows.some((r) => r.ratio >= CONTENTION_RATIO), worst: rows.reduce((w, r) => (!w || r.ratio > w.ratio ? r : w), null) });
+/** H3, the contention: confirmed when one read of the shell takes CONTENTION_RATIO times longer in the burst than alone; `null` (not measured) when no read was measured both ways. */
+export const verdictH3 = (rows) => rows.length
+  ? { confirmed: rows.some((r) => r.ratio >= CONTENTION_RATIO), worst: rows.reduce((w, r) => (!w || r.ratio > w.ratio ? r : w), null) }
+  : { confirmed: null, worst: null };
 
-/** H4, the page waits for all its reads: in navigation, `content` (ms to the content) minus `slowest` (ms to the end of the page's slowest `/api` read). */
-export const verdictH4 = ({ content, slowest }) => ({ gap: content - slowest, confirmed: content - slowest >= WAITS_GAP_MS });
+/**
+ * H4, the page waits for all its reads. `content` is the ms to the content from the click, `reads` the `{ start, end }` (ms from the click, `end` at the end of the body) of the page's `/api` reads.
+ * The polls that started once the content showed are left out. If the page waits, the content never shows before the end of the slowest read: `gap` (content - slowest end) is not negative,
+ * and `confirmed` when that read is itself at least WAITS_SLOW_MS long. `null` when no read started before the content.
+ */
+export function verdictH4({ content, reads }) {
+  const before = reads.filter((r) => r.start < content);
+  if (!before.length) return { gap: null, slowest: null, confirmed: null };
+  const slowest = Math.max(...before.map((r) => r.end));
+  const gap = content - slowest;
+  return { gap, slowest, confirmed: gap >= 0 && slowest >= WAITS_SLOW_MS };
+}
 
 /** H5, the bundle: the cold reload against the warm one, and the content against the document's first byte. */
 export function verdictH5({ cold, warm, content, responseStart }) {
