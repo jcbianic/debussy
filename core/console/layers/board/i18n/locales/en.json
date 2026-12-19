@@ -614,6 +614,23 @@
       "notMade": "not cloned yet",
       "state": "{where} — {made}"
     },
+    "lots": {
+      "title": "Lots",
+      "hint": "What the board ships in one go, in the order of delivery · declared on this machine, not in the file.",
+      "col": { "name": "Lot", "goal": "Goal", "cards": "Cards", "state": "State" },
+      "state": { "open": "open", "landed": "landed" },
+      "none": "No lot: the board does not group its cards into deliveries yet.",
+      "add": "New lot",
+      "nameLabel": "Lot name",
+      "namePlaceholder": "name (1.9.0)",
+      "goalLabel": "Lot goal",
+      "goalPlaceholder": "What this lot puts forward",
+      "set": "Declare the lot",
+      "goal": "Change the goal",
+      "land": "Land",
+      "remove": "Remove",
+      "note": "A landed lot takes no more cards. A lot is removed only when empty. Debussy creates no branch or tag: landing is the Director's gesture."
+    },
     "groups": {
       "title": "Issue and PR groups",
       "hintSeveral": "The issues of the repository chosen for each group, from which the board arms its cards · set on this machine, not in the file.",
@@ -1128,7 +1145,8 @@
         "presets": "Presets",
         "test": "Tests",
         "posts": "Posts",
-        "groups": "Issue groups"
+        "groups": "Issue groups",
+        "lots": "Lots"
       },
       "none": {
         "board": "The board's name is the only required key.",
@@ -1146,7 +1164,8 @@
         "presets": "No preset: the pace is set by hand, on the board's page.",
         "test": "No step declared: in a Debussy repository, `debussy test` runs Debussy's own steps; elsewhere, nothing.",
         "posts": "No post is held.",
-        "groups": "No issue group: no card is armed from an issue."
+        "groups": "No issue group: no card is armed from an issue.",
+        "lots": "No lot: the cards are not grouped into deliveries."
       },
       "status": {
         "set": "set",
@@ -1289,7 +1308,8 @@
         "presets": "preset | presets",
         "test": "step | steps",
         "agents": "agent | agents",
-        "groups": "group | groups"
+        "groups": "group | groups",
+        "lots": "lot | lots"
       },
       "facts": {
         "identity": "name, description, look",

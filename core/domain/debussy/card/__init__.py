@@ -122,7 +122,7 @@ from collections.abc import Callable, Sequence
 from debussy.agent import Assignments
 from debussy.card.births import Learn, RoutineRun
 from debussy.card.board import BOARD_ID, BOARD_ID_MAX, WORD, Board, checked_state
-from debussy.card.change import Change
+from debussy.card.change import Change, fold
 from debussy.card.lines import Measure
 from debussy.card.measure import TRACKABLE
 from debussy.card.model import DENIED, ENTRY_KINDS, TARGET_PROOF, Job, stop_told, target_key
@@ -399,6 +399,7 @@ __all__ = [
     "Write",
     "Written",
     "checked_state",
+    "fold",
     "stop_told",
     "target_key",
     "wire",

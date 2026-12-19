@@ -115,6 +115,10 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   group: (id: string, f: BoardGroupForm) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups`, { method: "PUT", body: toBoardGroupRequest(f) }),
   /** One of the board's issue groups removed. */
   ungroup: (id: string, group: string) => gateway<Schemas["IssueGroups"]>(`${at(id)}/groups/${encodeURIComponent(group)}`, { method: "DELETE" }),
+  /** One of the board's lots set (card 568): declared open, its goal changed, or landed (the Director's); answers its lots. */
+  lot: (id: string, body: Schemas["SetLot"]) => gateway<Schemas["Lots"]>(`${at(id)}/lots`, { method: "PUT", body }),
+  /** One of its lots removed (it must be empty). */
+  unlot: (id: string, name: string) => gateway<Schemas["Lots"]>(`${at(id)}/lots/${encodeURIComponent(name)}`, { method: "DELETE" }),
   /** The issues of one of the board's groups (kept a minute by the module Git, anew when `fresh`; a read of its own, never polled), each with the card armed from it. */
   issues: (id: string, group: string, fresh = false) => gateway<BoardArmable>(`/api/cards/board/${encodeURIComponent(id)}/issues`, { query: { group, fresh: fresh ? 1 : undefined } }),
   /** A card armed from an issue of one of the board's groups: its title and text, the issue kept (409: it has its card, or left the group). */

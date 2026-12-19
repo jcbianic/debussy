@@ -28,6 +28,7 @@ FILL = {
     "post": "board-steward",
     "routine": "x",
     "group": "g",
+    "lot": "1.9.0",
     "harness": "vibe",
 }
 
@@ -196,6 +197,8 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("PUT", "/boards/{id}/clone", {"path": "/nulle/part"}, 200, {"path": "/nulle/part", "designated": True}),
     ("PUT", "/boards/{id}/groups", {"id": "g"}, 200, {"groups": [{"id": "g"}]}),
     ("DELETE", "/boards/{id}/groups/{group}", None, 404, {"code": "GROUP"}),
+    ("PUT", "/boards/{id}/lots", {"name": "1.9.0", "goal": "g"}, 200, {"lots": [{"name": "1.9.0", "state": "open"}]}),
+    ("DELETE", "/boards/{id}/lots/{lot}", None, 404, {"code": "LOT"}),
     ("GET", "/library/boards", None, 409, {"code": "NO_INSTANCE"}),
     ("GET", "/library/boards/{word}/preview?source=x", None, 409, {"code": "NO_INSTANCE"}),
     ("POST", "/library/boards/{word}/pull", {"source": "/nulle/part"}, 409, {"code": "NO_INSTANCE"}),

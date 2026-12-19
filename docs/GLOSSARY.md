@@ -687,6 +687,10 @@ The subject of the product a card moved forward: one short name, one per card, t
 Director's own stands (ADR 0111). A card with none is « sans thème ». French: *thème*.
 _Avoid_: Tag, label, category, epic
 
+**Lot**:
+A release target a board declares, by a name (`1.9.0`) and a goal, `open` until the Director lands it (ADR 0123). Not the Plan's *Release*, nor a *Target*. French: *lot*.
+_Avoid_: Release, target, milestone, version
+
 **Recap**:
 What a finished card keeps of itself: the words its archivist wrote and the figures Debussy computed (ADR 0055). French: *récap*.
 _Avoid_: Summary, report, post-mortem

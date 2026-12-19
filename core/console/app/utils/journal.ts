@@ -3,6 +3,7 @@
 // that show a journal (a card's, a board's, the instance's) share it; the links are theirs. Tested by `pnpm test`.
 import type { Schemas } from "~/utils/gateway.gen";
 import { dayLabel, dayOf, type Tongue } from "./format.ts";
+import { tk, type MessageKey } from "./i18n.ts";
 import { isDirectorKey } from "./role.ts";
 
 /** A line of a journal, as a person reads it: its owner (a card, a board), the state it was at, who wrote it, its data. */
@@ -48,8 +49,14 @@ export function journalOwner(l: Pick<JournalLine, "owner">): { kind: string; ref
 
 type Said = Pick<JournalLine, "kind" | "text"> & Partial<Pick<JournalLine, "state_label" | "label" | "owner" | "note" | "about">>;
 
+/** What a board's lot line says, by its act. */
+const BOARD_LOT: Record<string, MessageKey> = {
+  created: tk("shell.journal.line.boardLot.created"), goal: tk("shell.journal.line.boardLot.goal"), landed: tk("shell.journal.line.boardLot.landed"),
+  opened: tk("shell.journal.line.boardLot.opened"), removed: tk("shell.journal.line.boardLot.removed"),
+};
+
 /** A board's line in words, after who signed it. */
-function boardText(l: Said, { t }: Tongue): string {
+function boardText(l: Said, { t, label }: Tongue): string {
   const text = l.text;
   if (l.kind === "created") return t("shell.journal.line.boardCreated", { text });
   if (l.kind === "defined") return text ? t("shell.journal.line.boardDefined", { text }) : t("shell.journal.line.boardDefinedBare");
@@ -63,6 +70,7 @@ function boardText(l: Said, { t }: Tongue): string {
     if (cause) return card ? t("shell.journal.line.boardIncidentCauseCard", args) : t("shell.journal.line.boardIncidentCause", args);
     return card ? t("shell.journal.line.boardIncidentCard", args) : t("shell.journal.line.boardIncident", args);
   }
+  if (l.kind === "lot") return label(BOARD_LOT[l.note ?? ""] ?? tk("shell.journal.line.boardLot.bare"), { text });   // a gesture on a lot (card 568): the act is the line's note
   return t("shell.journal.line.boardNoted", { text });
 }
 
