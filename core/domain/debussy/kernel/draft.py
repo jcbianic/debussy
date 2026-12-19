@@ -84,7 +84,9 @@ class Gestures:
     def seen(self, path: Path) -> Path:
         """`path` as the Director sees the draft, for a read: the draft's folder when it exists (one `stat`), else the instance's. No git, no
         draft made, none put back, none refused: `at` is the writer's door, this is the reader's (card 577)."""
-        if self._folder is None or not self.draft.folder.is_dir():
+        if (
+            self._folder is None or self.draft.folder == self._folder or not self.draft.folder.is_dir()
+        ):  # in place: written where it is read
             return path
         return self.draft.folder / path.relative_to(self._folder)
 
