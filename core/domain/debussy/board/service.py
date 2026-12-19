@@ -1385,6 +1385,7 @@ class Boards:
                 self._store.set_lot(id, folded, Lot(there.name, there.goal, "landed"))
         if not there:
             raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
+
         def reopen() -> None:
             if there.state == "open":
                 with self._lock:
