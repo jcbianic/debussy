@@ -222,8 +222,8 @@ class Lot:
 def checked_lot(name: str, goal: str = "") -> tuple[str, str]:
     """A lot's name and goal as a caller set them, trimmed, or refused: the name one line of 1 to `LOT_NAME_MAX` characters, the goal at most `LOT_GOAL_MAX`."""
     name, goal = name.strip(), goal.strip()
-    if not name or len(name) > LOT_NAME_MAX or "\n" in name:
-        raise invalid("LOT", f"le nom d'un lot : une ligne, de 1 à {LOT_NAME_MAX} caractères")
+    if not name or len(name) > LOT_NAME_MAX or "\n" in name or "/" in name:
+        raise invalid("LOT", f"le nom d'un lot : une ligne, de 1 à {LOT_NAME_MAX} caractères, sans « / » (il est un mot de l'adresse du lot)")
     if len(goal) > LOT_GOAL_MAX:
         raise invalid("GOAL", f"l'objectif d'un lot : {LOT_GOAL_MAX} caractères au plus")
     return name, goal
