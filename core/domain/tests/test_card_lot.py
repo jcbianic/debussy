@@ -155,7 +155,7 @@ def test_a_session_cannot_remove_a_landed_lot_to_declare_it_open_again(lots):
     session = Caller("session", "card-1")
     assert refusal(lambda: lots.boards.unlot("lots", "1.8.0", session)) == (Kind.REFUSED, "DIRECTOR")
     assert [x.name for x in lots.boards.lots("lots")] == ["1.9.0", "1.8.0"]
-    assert [x.name for x in lots.boards.unlot("lots", "1.9.0", session).lots] == ["1.8.0"]   # an open, empty lot, a session removes
+    assert [x.name for x in lots.boards.unlot("lots", "1.9.0", session).lots] == ["1.8.0"]  # an open, empty lot, a session removes
 
 
 def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, monkeypatch):
@@ -169,7 +169,7 @@ def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, mon
     def counting(board):
         if not done:
             done.append(True)
-            lots.boards.lot("lots", SetLot(name="1.9.0", goal="Le nouvel objectif"))   # another gesture, in the window
+            lots.boards.lot("lots", SetLot(name="1.9.0", goal="Le nouvel objectif"))  # another gesture, in the window
         return count(board)
 
     monkeypatch.setattr(reads, "lotted", counting)
