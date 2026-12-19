@@ -1019,7 +1019,13 @@ def test_archiving_the_sub_card_furthest_behind_brings_the_mother_up_and_the_one
 
 
 def test_a_mother_whose_bound_is_off_her_path_stays_where_she_is(world):
-    world.define("cut", CLAMPED.replace('states = ["framing", "go", "plan", "implement", "review", "validation", "delivered", "closed"]\nfrom = { delivered = ["framing", "go", "plan", "implement", "review", "validation"] }', 'states = ["framing", "go", "delivered", "closed"]\nfrom = { delivered = ["framing", "go"] }'))
+    world.define(
+        "cut",
+        CLAMPED.replace(
+            'states = ["framing", "go", "plan", "implement", "review", "validation", "delivered", "closed"]\nfrom = { delivered = ["framing", "go", "plan", "implement", "review", "validation"] }',
+            'states = ["framing", "go", "delivered", "closed"]\nfrom = { delivered = ["framing", "go"] }',
+        ),
+    )
     world.cards.create(NewCard(title="Regrouper", board="cut"))
     world.cards.split("1", pieces("A", "B"))
     put_at(world, c1="go", c2="plan", c3="validation")
@@ -1040,7 +1046,9 @@ def test_the_reunion_is_told_once_and_the_mother_enters_delivered_from_where_she
 
 
 def test_the_bringing_back_does_not_ask_what_the_state_asks_to_enter(world):
-    world.define("cut", CLAMPED.replace('id = "plan"', 'id = "plan"\nwhen = { decision = "verdict" }'))  # `plan` asks a decision the mother never took
+    world.define(
+        "cut", CLAMPED.replace('id = "plan"', 'id = "plan"\nwhen = { decision = "verdict" }')
+    )  # `plan` asks a decision the mother never took
     world.cards.create(NewCard(title="Regrouper", board="cut"))
     world.cards.split("1", pieces("A", "B"))
     put_at(world, c1="go", c2="plan", c3="validation")
