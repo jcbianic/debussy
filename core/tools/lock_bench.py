@@ -214,7 +214,10 @@ def slow_call(debussy: Any, spec: str) -> Callable[[], object]:
     """`agent=<id>` is `assignments.agent(<id>)`, the page Agent's read: the slowest of the copy measured by routes.py on card 146;
     `stays=<board>` is `cards.reads.stays(<board>)`, the board's statistics (card 577)."""
     kind, _, ref = spec.partition("=")
-    calls: dict[str, Callable[[], object]] = {"agent": lambda: debussy.assignments.agent(ref), "stays": lambda: debussy.cards.reads.stays(ref)}
+    calls: dict[str, Callable[[], object]] = {
+        "agent": lambda: debussy.assignments.agent(ref),
+        "stays": lambda: debussy.cards.reads.stays(ref),
+    }
     if kind not in calls:
         raise SystemExit(f"--slow {spec!r}: known: {', '.join(f'{k}=<id>' for k in calls)}")
     return calls[kind]

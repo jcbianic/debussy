@@ -280,13 +280,14 @@ def test_the_stays_read_the_work_only_of_the_cards_that_left_the_column_within_t
     standing = in_build(w, at(9))  # still in it
     worked(w, standing, at(9, 1))
     read = []
-    tree = w.sessions.tree
+    trees = w.sessions.trees
 
-    def spy(sid, *a, **k):
-        read.append(sid)
-        return tree(sid, *a, **k)
+    def spy(keys, *a, **k):
+        keys = list(keys)
+        read.extend(keys)
+        return trees(keys, *a, **k)
 
-    monkeypatch.setattr(w.sessions, "tree", spy)
+    monkeypatch.setattr(w.sessions, "trees", spy)
     drains(w)
     ids = {s.id for n in inside for s in w.sessions.find(owner=f"card:{n}", archived=None)}
     assert set(read) == ids
@@ -300,7 +301,7 @@ def test_a_board_with_no_drain_column_reads_no_session(world, monkeypatch):
     def boom(*a, **k):
         raise AssertionError("a session was read")
 
-    for verb in ("tree", "find", "get", "names"):
+    for verb in ("tree", "trees", "find", "get", "names"):
         monkeypatch.setattr(world.sessions, verb, boom)
     world.at = NOW
     assert world.cards.reads.stays("d").drains == []

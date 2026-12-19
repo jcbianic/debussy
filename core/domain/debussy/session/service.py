@@ -830,6 +830,23 @@ class Sessions:
         names = self._read(named)
         return tree.assemble(focus.id, s.id, found, runs, kept, names, partial=partial, under=under)
 
+    def trees(self, keys: Iterable[str]) -> dict[str, Tree]:
+        """The tree of each of these sessions by id, each the head of its family (a session no session owns), as `tree` tells it but
+        with no message: one read of the ledger and one of the labels whatever their number, which a caller that sums or replays the
+        work of many sessions reads instead of `tree` for each. An id that answers to no session is left out."""
+        with self._lock:
+            families = self._store.families(keys, tree.MAX_SESSIONS + 1)
+            who = {x.owner.ref for found, _ in families.values() for x in found if x.owner.kind == "session"}
+            named = {
+                **self._store.names(who),
+                **{x.id: (x.name, party_key(x.owner)) for found, _ in families.values() for x in found},
+            }
+        names = self._read(named)
+        return {
+            root: tree.assemble(root, root, found[: tree.MAX_SESSIONS], runs, [], names, partial=len(found) > tree.MAX_SESSIONS)
+            for root, (found, runs) in families.items()
+        }
+
     # --------------------------------------------------------------------------------------------------------------- internals
 
     def _root(self, s: SessionEntry) -> SessionEntry:

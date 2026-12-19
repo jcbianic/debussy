@@ -380,3 +380,21 @@ def test_a_session_that_serves_a_brick_above_still_addresses_by_owner_and_role(w
     boss = say(world, "boss", "go", cwd="/w", owner="ticket:12")
     told = world.sessions.tell(Tell(role="helper", owner="ticket:12", text="x", start=Start(cwd="/w")), session_of(boss))
     assert told.outcome == "started"
+
+
+def test_the_trees_of_many_sessions_are_each_what_tree_tells_without_its_messages_in_the_reads_of_one(world):
+    lead, *_ = family(world)
+    other = say(world, "solo", "seul", cwd="/w")
+    keys = [lead.session, other.session]
+    got = world.sessions.trees(keys)
+    assert {k: v.sessions for k, v in got.items()} == {k: world.sessions.tree(k).sessions for k in keys}  # the sessions, with their runs
+    assert all(v.messages == [] for v in got.values())
+    assert world.sessions.trees(["absent"]) == {}
+    seen: list[str] = []
+    world.ledger.db.set_trace_callback(seen.append)
+    world.sessions.trees(keys[:1])
+    one = len(seen)
+    seen.clear()
+    world.sessions.trees(keys)
+    world.ledger.db.set_trace_callback(None)
+    assert len(seen) == one
