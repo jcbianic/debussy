@@ -1,12 +1,12 @@
 /* The deposits of a card in the thread of its handler (CardTalkMarks): a line « HH:MM · {who} a déposé », then its encart, compact (card 555).
    Taken from the prototype of the card: `.jline`, `.enc`, `.enc__*`, in the compact density alone, with its 390 px rule. */
 .card-talk-marks { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; container-type: inline-size; }
-.card-talk-mark { display: grid; gap: 4px; min-width: 0; }
+.card-talk-mark { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
 .card-talk-mark .jline { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: start; gap: 2px 8px; margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .card-talk-mark .jline time { color: var(--sk-ink3); font: 11.5px/1.65 var(--sk-font-mono); }
 .card-talk-mark .jline > svg { margin-top: 2px; color: var(--sk-ink3); }
 .card-talk-mark .jline__what b { color: var(--sk-ink); font-weight: 600; }
-.card-talk-mark .enc { --sk-enc-tint: var(--sk-accent); position: relative; display: inline-flex; align-items: center; gap: 8px; justify-self: start; grid-column: 1; max-width: 100%; min-height: 34px; padding: 4px 10px 4px 4px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-float); color: var(--sk-ink); text-align: left; box-shadow: 0 1px 2px color-mix(in oklab, var(--sk-shadow) 25%, transparent); transition: border-color .15s, box-shadow .2s ease-out; }
+.card-talk-mark .enc { --sk-enc-tint: var(--sk-accent); position: relative; display: flex; align-items: center; gap: 8px; grid-column: 1; max-width: 100%; min-height: 34px; padding: 4px 10px 4px 4px; border: 1px solid var(--sk-line2); border-radius: 10px; background: var(--sk-float); color: var(--sk-ink); text-align: left; box-shadow: 0 1px 2px color-mix(in oklab, var(--sk-shadow) 25%, transparent); transition: border-color .15s, box-shadow .2s ease-out; }
 .card-talk-mark .enc:hover { border-color: color-mix(in oklab, var(--sk-enc-tint) 60%, var(--sk-line2)); box-shadow: 0 4px 14px -6px var(--sk-cast); }
 .card-talk-mark .enc__ico { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 7px; background: color-mix(in oklab, var(--sk-enc-tint) 14%, transparent); color: color-mix(in oklab, var(--sk-enc-tint) 85%, var(--sk-ink)); }
 .card-talk-mark .enc__kind { flex: none; color: var(--sk-ink3); font: 500 10.5px var(--sk-font-mono); letter-spacing: .12em; text-transform: uppercase; }
@@ -22,8 +22,14 @@
 .card-talk-mark[data-kind="cite"] .enc { border-style: dashed; }
 @container (max-width: 520px) {
   .card-talk-mark .enc { flex-wrap: wrap; row-gap: 0; }
-  .card-talk-mark .enc__note { flex-basis: 100%; margin: -4px 0 2px 34px; }
+  .card-talk-mark .enc > .enc__note { flex-basis: 100%; margin: -4px 0 2px 34px; }
   .card-talk-mark .enc__title { flex: 1 1 0; }
+}
+
+/* wide: the version and the note sit together at the right edge of the encart; the note alone when there is no version */
+@container (width > 520px) {
+  .card-talk-mark .enc > :is(.enc__ver, .enc__note) { margin-left: auto; }
+  .card-talk-mark .enc > .enc__ver + .enc__note { margin-left: 0; }
 }
 
 /* a citation of a type with nothing deposited yet: the encart is drawn dotted, it fills when the deposit comes */

@@ -163,6 +163,14 @@ test("a click on the mark says so, for the conversation to open the text in forc
   assert.equal(emitted["in-force"]?.length, 1);
 });
 
+test("the `beneath` of a message sits in the run, after the bubble of the message, never inside it, so that it can take the width of the thread", async () => {
+  const [{ h }] = [await import("vue")];
+  const { find } = await mount(Run, { session: "s", run: run(), now }, { beneath: (p: { message?: number }) => (p.message == null ? undefined : h("i", { "data-test": "beneath" }, "b")) } as never);
+  const beneath = find("[data-test=beneath]");
+  assert.equal(beneath?.parentElement?.classList.contains("chat__run"), true);
+  assert.equal(beneath?.closest(".chat__said"), null);
+});
+
 test("a run opens `beneath` under each message that has a place, then `during` before the reply, then `beneath` under the reply, what a page knows of the thread going there", async () => {
   const [{ h }] = [await import("vue")];
   const seen: string[] = [];
