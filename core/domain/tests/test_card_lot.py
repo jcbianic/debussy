@@ -130,7 +130,7 @@ def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, mo
     """`unlot` counts the cards outside Board's lock: the lot is closed to new cards for the count, then removed, or opened again."""
     reads = lots.cards.reads
     count = reads.lotted
-    seen = []
+    seen: list[tuple[Kind, str]] = []
 
     def counting(board):
         if not seen:  # the first count only: the one that decides
