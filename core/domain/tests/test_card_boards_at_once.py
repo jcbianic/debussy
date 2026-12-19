@@ -160,7 +160,7 @@ def test_what_the_three_reads_say_of_a_varied_world_is_what_they_said_before(tmp
 def test_the_activity_of_one_board_does_not_read_the_tables_of_the_others(tmp_path):
     """The pass reads one board at a time, in a loop: what it sends for one board does not grow with the boards of the instance."""
 
-    def one_board(boards: int) -> int:
+    def one_board(boards: int) -> list[str]:
         w = world_of(boards, 3, tmp_path / f"a{boards}")
         cards = w.cards._store.listed(board="b0")
         w.cards._reading.activity("b0", w.cards._cycle_for("b0"), cards)  # warm: what the process keeps from one read to the next
