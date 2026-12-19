@@ -617,7 +617,7 @@
     "lots": {
       "title": "Lots",
       "hint": "What the board ships in one go, in the order of delivery · declared on this machine, not in the file.",
-      "col": { "name": "Lot", "goal": "Goal", "state": "State" },
+      "col": { "name": "Lot", "goal": "Goal", "cards": "Cards", "state": "State" },
       "state": { "open": "open", "landed": "landed" },
       "none": "No lot: the board does not group its cards into deliveries yet.",
       "add": "New lot",

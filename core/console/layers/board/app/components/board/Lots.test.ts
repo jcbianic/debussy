@@ -53,3 +53,20 @@ test("without a lot the region says so; a refusal of the domain is shown", async
   assert.ok(find("[data-test=board-lots-none]"));
   assert.match(find("[data-test=board-lot-error]")!.textContent!, /un lot atterri/);
 });
+
+test("568: a row says how many cards its lot carries", async () => {
+  const { find } = await mount(Lots, props());
+  const count = (n: string) => find(`[data-test="board-lot-${n}"] [data-test=board-lot-cards]`)!.textContent!.trim();
+  assert.deepEqual([count("1.9.0"), count("1.10.0"), count("1.8.0")], ["0", "3", "0"]);
+});
+
+test("568: « Changer l'objectif » keeps the name: the form of a lot being changed cannot rename it", async () => {
+  const { find, set } = await mount(Lots, props());
+  const name = find("[data-test=board-lot-name]") as HTMLInputElement;
+  assert.equal(name.disabled, false);
+  (find('[data-test="board-lot-1.10.0"] [data-test=board-lot-goal]') as HTMLButtonElement).click();
+  await set({ form: { name: "1.10.0", goal: "Le suivant" } });
+  assert.equal(name.disabled, true);
+  await set({ form: EMPTY });   // the page emptied the form once the goal was set
+  assert.equal(name.disabled, false);
+});

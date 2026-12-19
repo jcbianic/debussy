@@ -617,7 +617,7 @@
     "lots": {
       "title": "Lots",
       "hint": "Ce que le board livre en une fois, dans l'ordre de la livraison · déclarés sur cette machine, pas dans le fichier.",
-      "col": { "name": "Lot", "goal": "Objectif", "state": "État" },
+      "col": { "name": "Lot", "goal": "Objectif", "cards": "Cartes", "state": "État" },
       "state": { "open": "ouvert", "landed": "atterri" },
       "none": "Aucun lot : le board ne regroupe pas encore ses cartes en livraisons.",
       "add": "Nouveau lot",
