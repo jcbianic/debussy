@@ -227,6 +227,8 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     s.move("closed", str(first))
     s.refused("validation")  # one still works
     s.move("closed", str(second))
+    # card 573 (T2): the first one ended, the mother was brought back to the second's framing; her path skips what it walks (T4 widens it)
+    world.ledger.db.execute("UPDATE cards SET state='ongoing' WHERE id=?", (int(s.c),))
     assert s.move("validation") == "validation"
     s.refused("build")
     assert s.move("delivered") == "delivered"
