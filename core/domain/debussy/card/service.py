@@ -698,12 +698,23 @@ class Cards:
             return None
         at = self._clock()
         self._store.archive(c.id, at if change.on else None, at)
+
+        def mother(now: CardEntry) -> None:
+            if now.parent and now.board:  # a sub-card in or out of the count: its mother may leave her bounds (card 573)
+                self._pass.reunions(now.board, caller)
+
         if not change.on:
-            return _Made(at, "unarchived", change.reason, then=lambda now: self._pass.follows(now.id, caller))
+
+            def back(now: CardEntry) -> None:
+                self._pass.follows(now.id, caller)
+                mother(now)
+
+            return _Made(at, "unarchived", change.reason, then=back)
 
         def then(now: CardEntry) -> None:
             self._worksite.stop(str(now.id), why="archive")
             self._pass.follows(now.id, caller)  # its followers are told last, once the servers are stopped
+            mother(now)
 
         return _Made(at, "archived", change.reason, then=then)
 

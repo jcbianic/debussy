@@ -364,6 +364,19 @@ class Cycle:
         at = [rank[k.state] for k in f.children if not k.outcome and k.state in rank]
         return (self.states[min(at)], self.states[max(at)]) if at else None
 
+    def _clamp(self, f: Facts) -> str:
+        """Where a mother outside the bounds of her sub-cards at work is brought back (card 573): the bound she has crossed, or empty. Empty
+        too when she is at an end or at a state the board does not declare, when she has no bounds, and when that bound is not on the path of
+        her type: a mother that cannot stand there stays where she is, not a stray."""
+        at, b = self.state(f.state), self._bounds(f)
+        if at is None or at.end or b is None:
+            return ""
+        ids = [s.id for s in self.states]
+        low, high = b
+        i = ids.index(at.id)
+        to = low if i < ids.index(low.id) else high if i > ids.index(high.id) else None
+        return to.id if to is not None and self.on_path(self.type_of(f), to.id) else ""
+
     def _outside(self, f: Facts, to: State) -> str:
         """Why a mother may not enter `to`: it is not an end and lies outside the bounds of her sub-cards at work (empty: she may)."""
         b = self._bounds(f)

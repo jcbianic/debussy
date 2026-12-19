@@ -18,7 +18,7 @@ from debussy.card.model import CardEntry, Lent, Summons, Wake, announced, follow
 from debussy.card.store import CardStore
 from debussy.card.views import Released
 from debussy.cycle import Cycles, Facts, Gap
-from debussy.journal import Journal
+from debussy.journal import Entry, Journal
 from debussy.kernel.caller import Caller, engine
 from debussy.kernel.errors import DomainError
 from debussy.kernel.media import Media
@@ -303,7 +303,8 @@ class Pass:
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
         and where to read it. A message, never a barrier; one put aside is told by a later pass, once it resumes. Idempotent: the pass, a
-        move and a decision on a sub-card ask it."""
+        move, an archiving and a decision on a sub-card ask it. The mothers are first brought back into their bounds (`clamp`)."""
+        self.clamp(board, caller)  # the mothers are read where they stand now
         try:
             cycles = self._cycle_for(board)
         except DomainError:
@@ -313,6 +314,36 @@ class Pass:
             told = self._store.told("children", (c.id for c, _ in found))
             aside = self._store.paused(c.id for c, _ in found)
         self.deliver(reunited(found, told, aside), caller)
+
+    def clamp(self, board: str, caller: Caller) -> None:
+        """Each mother alive that stands outside the bounds of her sub-cards at work is brought back to the bound she crossed (card 573,
+        `CycleRules.clamp`), without `admit`: a fact, not a move she asked. The state, its line (the engine's, with the sub-cards at that
+        bound for `children`) and the proof `clamped` are written together; once the lock is released those who follow her are told her
+        passage. Neither the state's steward, nor its line, nor its wakes are told: she holds no place there. Idempotent."""
+        try:
+            cycles = self._cycle_for(board)
+        except DomainError:
+            return
+        ends = [s.id for s in cycles.cards.states if s.end]
+        brought: builtins.list[int] = []
+        with self._lock, self._store.transaction():
+            live = self._store.listed(board=board, outside=ends)
+            family = self._store.sub_states(c.id for c in live)
+            for c in live:
+                if c.id not in family:
+                    continue
+                kids = cycles.cards.children([(n, Facts(state=state, type=type)) for n, state, type in family[c.id]])
+                to = cycles.cards.clamp(Facts(state=c.state, type=c.type, children=kids))
+                if not to or to == c.state:
+                    continue
+                at = self._clock()
+                at_bound = " ".join(str(k.number) for k in kids if not k.outcome and k.state == to)
+                self._store.set_state(c.id, to, at)
+                self._journals.write(Entry(d.owner(c.id), at, engine("clamp"), "state", to, data={"children": at_bound}, state=to))
+                self._store.set_told(c.id, "clamped", (to, at))
+                brought.append(c.id)
+        for id in brought:
+            self.follows(id, caller)
 
     def follows(self, card: int | None, caller: Caller) -> None:
         """What each follower of `card` (every follower when None) is told of it, once, to its handler: its passage, from where it was last
