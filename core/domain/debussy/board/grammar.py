@@ -1125,11 +1125,11 @@ class _Reader:
                 f"la mère découpée à {at} ne serait jamais réveillée ; ouvre un tel état depuis {at} (`from`)",
             )
         if mother is not None:
-            self.follows(cycle, mother)
+            self.bounded(cycle, mother)
         return cycle
 
-    def follows(self, cycle: Cycle, mother: CardType) -> None:
-        """A mother follows her sub-cards (card 573): her path holds every state, an end aside, that another type goes through, and from each
+    def bounded(self, cycle: Cycle, mother: CardType) -> None:
+        """A mother is bounded by her sub-cards (card 573): her path holds every state, an end aside, that another type goes through, and from each
         a reunion is one step ahead. Else the mother brought back there would be off her path, or never woken to reach her end (card 387)."""
         for s in cycle.states:
             if s.end or not any(cycle.on_path(t, s.id) for t in cycle.types if t.id != mother.id):
