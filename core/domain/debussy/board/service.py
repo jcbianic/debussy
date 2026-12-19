@@ -1390,7 +1390,7 @@ class Boards:
     def lots(self, board: str) -> list[LotView]:
         """The board's lots, open ones first, from the ledger alone and with no count of cards: the verb Card asks (ADR 0065, D5; ADR 0123 D5)."""
         with self._lock:
-            return self._lot_views(self._need(board)).lots
+            return [LotView(name=x.name, goal=x.goal, state=x.state) for x in self._store.lots(board)]
 
     def _carried(self, board: str) -> dict[str, int]:
         """How many cards each lot of the board carries, archived ones too, read from Card with this brick's lock released."""

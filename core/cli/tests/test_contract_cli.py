@@ -30,6 +30,7 @@ CARD = [
     ("card state --id {card} --to done", 0, "state 1 done"),
     ("card type --id {card} --to idea", 0, "type 1 idea"),
     ("card theme --id {card} --to blue", 0, "theme 1 blue"),
+    ("card lot --id {card} --to 9.9.9", 2, "LOT"),
     ("card rename --id {card} --title New", 0, "renamed 1 « New »"),
     ("card split --id {card} --title S --brief b", 2, "SPLIT_COUNT"),
     ("card archive --id {card} --reason r", 0, "archived 1"),

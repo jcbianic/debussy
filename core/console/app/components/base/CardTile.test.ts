@@ -25,7 +25,7 @@ const placed = (activity: Partial<PlacedActivity> = {}, more: Partial<PlacedCard
   answered: [],
   outcome: "",
   out: 0,
-  title_provisional: false, lot: null, lots: [],
+  title_provisional: false,
   ...more,
 });
 /** A tile as a page draws it: the card's page and its handler's are the page's to name (props), not the tile's. */
