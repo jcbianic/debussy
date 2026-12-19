@@ -54,7 +54,7 @@ PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?,
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 PUT    /boards/{id}/lots             {name, goal?, landed?}  one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or landed
                                      or reopened (`landed`); answers its lots
-DELETE /boards/{id}/lots/{name}      one of its lots removed; 404 LOT
+DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
 
 GET    /library/boards               the boards the plugged libraries offer (`BoardOffer`: `update` set when the file moved in its source, a pill);
                                      a read of the copies, the console reads it when it shows it, never polled
@@ -306,9 +306,9 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     def set_lot(id: str, body: SetLot, who: Who) -> Lots:
         return bricks().boards.lot(id, body, who)
 
-    @r.delete("/{id}/lots/{name}", response_model=Lots)
-    def remove_lot(id: str, name: str, who: Who) -> Lots:
-        return bricks().boards.unlot(id, name, who)
+    @r.delete("/{id}/lots/{lot}", response_model=Lots)
+    def remove_lot(id: str, lot: str, who: Who) -> Lots:
+        return bricks().boards.unlot(id, lot, who)
 
     return r
 
