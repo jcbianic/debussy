@@ -29,7 +29,7 @@ from debussy.kernel.text import checked_title
 
 Field = Literal["state", "type", "title", "theme", "lot", "archived", "aside", "following"]
 THEME_MAX = 40  # a theme is a name, not a sentence
-LOT_MAX = 40  # as a lot is, on its board (Board's `checked_lot`)
+LOT_MAX = 40  # a lot's name, on its board and on a card: written here once (Board's `checked_lot` reads it)
 
 
 @dataclass(frozen=True)
@@ -93,10 +93,12 @@ def checked_theme(text: str) -> str:
 
 
 def checked_lot(text: str) -> str:
-    """A lot's name as a card names it: its whitespace folded to single spaces, `LOT_MAX` characters at most, on one line; empty
-    detaches the card. INVALID otherwise (which lots exist is its board's, `Cards.set`)."""
+    """A lot's name, the one rule of Board and of Card: its whitespace folded to single spaces, `LOT_MAX` characters at most, on one line,
+    no `/` (the word of its address); empty detaches the card (a board refuses it). INVALID otherwise (which lots exist is its board's)."""
     if "\n" in text.strip() or "\r" in text.strip():
         raise invalid("TEXT", "un lot tient sur une ligne")
+    if "/" in text:
+        raise invalid("TEXT", "un lot ne porte pas de « / » : c'est un mot de son adresse")
     text = " ".join(text.split())
     if len(text) > LOT_MAX:
         raise invalid("TEXT", f"un lot : {LOT_MAX} caractères au plus")

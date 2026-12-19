@@ -337,7 +337,7 @@ class LotView(View):
     name: str
     goal: str
     state: str
-    cards: int = 0
+    cards: int = 0  # counted by `get` and by the verbs that answer `Lots`: 0 is « empty » there; in the list of boards and in `Boards.lots` it is « not counted »: never read 0 as empty from those
 
 
 class Lots(View):

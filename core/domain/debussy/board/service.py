@@ -1373,23 +1373,29 @@ class Boards:
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
         """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):
-        REFUSED `CARRIED` otherwise. The cards are counted by Card, this lock released; so that no card takes the lot meanwhile (Card
-        checks the lot and writes under its own lock, and the count waits for it), an open lot is shown landed for the count, then removed,
-        or opened again in its place. Returns the board's lots."""
+        REFUSED `CARRIED` otherwise. A landed lot is removed by the Director alone (REFUSED `DIRECTOR`): a session could else remove it,
+        then declare it open. The cards are counted by Card, this lock released; so that no card takes the lot meanwhile (Card checks the
+        lot and writes under its own lock, and the count waits for it), an open lot is shown landed for the count (one transaction), then
+        removed, or opened again in its place with the goal it holds by then, a gesture of another caller in the window being kept.
+        Returns the board's lots."""
         folded = fold(name.strip())
-        with self._lock:
+        with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
             there = self._store.lot(id, folded)
-            if there and there.state == "open":
+            if not there:
+                raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
+            if there.state == "landed" and not is_director(caller):
+                raise refused("DIRECTOR", "seul le Directeur retire un lot atterri")
+            if there.state == "open":
                 self._store.set_lot(id, folded, Lot(there.name, there.goal, "landed"))
-        if not there:
-            raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
 
         def reopen() -> None:
             if there.state == "open":
-                with self._lock:
-                    self._store.set_lot(id, folded, there)
+                with self._lock, self._store.transaction():
+                    now = self._store.lot(id, folded)
+                    if now and now.state == "landed":
+                        self._store.set_lot(id, folded, Lot(now.name, now.goal, "open"))
 
         try:
             n = self._carried(id).get(there.name, 0)
