@@ -627,8 +627,6 @@
       "goalPlaceholder": "Ce que ce lot met en avant",
       "set": "Déclarer le lot",
       "goal": "Changer l'objectif",
-      "save": "Enregistrer",
-      "cancel": "Annuler",
       "land": "Atterrir",
       "remove": "Retirer",
       "note": "Un lot atterri ne prend plus de carte. Un lot ne se retire que vide. Debussy ne crée ni branche ni tag : atterrir est un geste du Directeur."
