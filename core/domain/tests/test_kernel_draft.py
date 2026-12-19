@@ -8,6 +8,7 @@ from debussy.kernel.draft import Gestures, InPlace
 
 class Spy:
     root = Path("/x")
+    folder = Path("/x")
 
     def __init__(self):
         self.recorded = []
@@ -63,13 +64,10 @@ def test_seen_is_the_path_itself_in_place_and_asks_git_nothing(tmp_path):
 
 
 def test_seen_is_the_drafts_folder_when_it_exists_and_the_instances_when_it_does_not(tmp_path):
-    class Folded(Spy):
-        def __init__(self, folder):
-            super().__init__()
-            self.folder = folder
-
     instance, draft = tmp_path / "inst", tmp_path / "draft"
-    gestures = Gestures(Folded(draft), instance)
+    spy = Spy()
+    spy.folder = draft
+    gestures = Gestures(spy, instance)
     assert gestures.seen(instance / "agents") == instance / "agents"  # no draft yet
     draft.mkdir()
     assert gestures.seen(instance / "agents") == draft / "agents"
