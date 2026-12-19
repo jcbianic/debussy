@@ -579,8 +579,8 @@ handler = "card-handler"
 id = "large"
 label = "Large"
 handler = "card-handler"
-states = ["framing", "go", "delivered"]
-from = { delivered = ["framing", "go"] }
+states = ["framing", "go", "build", "delivered"]
+from = { delivered = ["framing", "go", "build"] }
 
 [[states]]
 id = "framing"
@@ -593,6 +593,7 @@ id = "build"
 
 [[states]]
 id = "delivered"
+end = "success"
 when = { children = "ended" }
 
 [[states]]
@@ -634,20 +635,6 @@ def test_a_split_that_fails_leaves_the_mother_s_type(mothers):
     assert e.kind == Kind.INVALID
     assert mothers.cards.list().total == 1 and mothers.cards.get("1").type.id == "work"
     assert "type" not in kinds(mothers, 1) and "split" not in kinds(mothers, 1)
-
-
-def test_a_parent_type_whose_path_misses_the_mother_s_state_refuses_the_split(world):
-    world.define(
-        "cut",
-        MOTHERS.replace(
-            'states = ["framing", "go", "delivered"]\nfrom = { delivered = ["framing", "go"] }', 'states = ["go", "delivered"]'
-        ),
-    )
-    world.cards.create(NewCard(title="Regrouper", board="cut"))
-    before = kinds(world, 1)
-    e = refusal(lambda: world.cards.split("1", pieces("A", "B")))
-    assert (e.kind, e.code) == (Kind.REFUSED, "PATH") and "ne se découpe pas à cet état" in e.why
-    assert kinds(world, 1) == before and world.cards.get("1").type.id == "work" and world.cards.list().total == 1
 
 
 def test_a_mother_already_of_the_parent_type_is_not_retyped(mothers):
@@ -724,6 +711,7 @@ when = [{ decision = "framing" }, { children = { decision = "framing" } }]
 [[states]]
 id = "done"
 end = "success"
+when = { children = "ended" }
 
 [split]
 parent = "large"
@@ -948,6 +936,7 @@ id = "validation"
 
 [[states]]
 id = "delivered"
+end = "success"
 when = { children = "ended" }
 
 [[states]]
@@ -1029,9 +1018,10 @@ def test_a_mother_whose_bound_is_off_her_path_stays_where_she_is(world):
         CLAMPED.replace(
             'states = ["framing", "go", "plan", "implement", "review", "validation", "delivered", "closed"]\nfrom = { delivered = ["framing", "go", "plan", "implement", "review", "validation"] }',
             'states = ["framing", "go", "delivered", "closed"]\nfrom = { delivered = ["framing", "go"] }',
-        ),
+        ).replace('[split]\nparent = "large"\n', ""),  # no `[split]`: the grammar would refuse a mother whose path skips a state
     )
     world.cards.create(NewCard(title="Regrouper", board="cut"))
+    world.cards.set("1", Change.to_type("large"))
     world.cards.split("1", pieces("A", "B"))
     put_at(world, c1="go", c2="plan", c3="validation")
     world.cards.sweep()
