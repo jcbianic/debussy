@@ -850,7 +850,7 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_vibe_quota_gateway.py": 56,
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
-    "gateway/tests/test_board_gateway.py": 551,
+    "gateway/tests/test_board_gateway.py": 564,  # card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1144,  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 62,
     "gateway/tests/test_cli_gateway.py": 222,
