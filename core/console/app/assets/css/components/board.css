@@ -1189,7 +1189,10 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lots { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 22px; min-width: 0; overflow-x: auto; }
 .board-lots__head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .board-lots__head p { margin: 2px 0 0; color: var(--sk-ink2); font-size: 12.5px; }
-.board-lots__actions { display: inline-flex; gap: 10px; }
+.board-lots .table-wrap { min-width: 0; }   /* a flex child never shrinks under its content: it is cut off by the region instead of scrolling */
+.board-lots .table td { white-space: normal; overflow-wrap: break-word; vertical-align: top; }   /* the goal wraps in its column; the base table keeps every cell on one line */
+.board-lots .table td:last-child { min-width: 11ch; }
+.board-lots__actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }   /* « Changer l'objectif », « Atterrir », « Retirer »: one under another when the cell is narrow */
 .board-lots__actions button { color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .board-lots__open { color: var(--sk-ok); }
 .board-lots__landed { color: var(--sk-ink3); }
