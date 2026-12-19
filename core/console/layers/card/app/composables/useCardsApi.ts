@@ -48,6 +48,8 @@ export const useCardsApi = (gateway = useGateway()) => ({   // with the Director
   rename: (id: string, title: string) => gateway<CardView>(`${at(id)}/title`, { method: "POST", body: { title } }),
   /** The card's theme becomes `to` (one short line; empty takes it away); the journal keeps the old one. */
   setTheme: (id: string, to: string) => gateway<CardView>(`${at(id)}/theme`, { method: "POST", body: { to } }),
+  /** The card is carried by the open lot `to` of its board (card 568); empty takes it away; the journal keeps the old one. */
+  setLot: (id: string, to: string) => gateway<CardView>(`${at(id)}/lot`, { method: "POST", body: { to } }),
   /** The themes a board's delivered cards carry (the route of the board's Delivered tab: this layer keeps its own relay, calling no other layer's), the largest cluster first. */
   boardThemes: async (board: string) => (await gateway<Schemas["BoardDelivered"]>(`/api/cards/board/${encodeURIComponent(board)}/delivered`)).themes.map((t) => t.theme).filter(Boolean),
   /** The card's type becomes `to`, if its board admits it from where the card is; otherwise the gateway says why (409). */

@@ -82,6 +82,9 @@ const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander
       <BaseFold name="card-theme" :title="t('card.theme.title')" icon="i-lucide-tag">
         <CardTheme :theme="data.card.theme" :busy="theming.busy.value" :failure="theming.failure.value" :suggestions="theming.suggestions.value" @set="theming.set" />
       </BaseFold>
+      <BaseFold v-if="data.card.board" name="card-lot" :title="t('card.lot.title')" icon="i-lucide-package">
+        <CardLotRegion :id="id" />
+      </BaseFold>
       <CardRail
         v-model:line="line" v-model:metrics="metricsOpen" :detail="data" :pending="feedback.count.value" :evolve="evolution.available.value" :unread="unread" :busy="busy" :failure="failure" :asking="asking.busy.value"
         :ask-failure="asking.failure.value" :writing="writing.busy.value"
