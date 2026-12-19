@@ -213,10 +213,30 @@ def _summ(times: list[float], waits: list[float]) -> dict[str, float]:
 def slow_call(debussy: Any, spec: str) -> Callable[[], object]:
     """`agent=<id>` is `assignments.agent(<id>)`, the page Agent's read: the slowest of the copy measured by routes.py on card 146."""
     kind, _, ref = spec.partition("=")
-    calls: dict[str, Callable[[], object]] = {"agent": lambda: debussy.assignments.agent(ref)}
+    calls: dict[str, Callable[[], object]] = {
+        "agent": lambda: debussy.assignments.agent(ref),
+        "counts": lambda: _fresh(debussy).counts(),
+        "awaiting": lambda: _fresh(debussy).awaiting(),
+        "lines": lambda: debussy.cards.reads.lines(),
+        "plan": lambda: _plan(debussy),
+    }
     if kind not in calls:
         raise SystemExit(f"--slow {spec!r}: known: {', '.join(f'{k}=<id>' for k in calls)}")
     return calls[kind]
+
+
+def _plan(debussy: Any) -> object:
+    """`GET /plan`'s read, the default cut."""
+    from debussy.plan import Cut
+
+    return debussy.plans.read(Cut())
+
+
+def _fresh(debussy: Any) -> Any:
+    """The card reads with `awaiting`'s memory emptied, so that each call reads the boards."""
+    reads = debussy.cards.reads
+    reads._awaited.clear()
+    return reads
 
 
 def timed_counts(debussy: Any, reps: int, during: threading.Event) -> list[float]:
@@ -306,7 +326,9 @@ def profile(a: argparse.Namespace) -> dict[str, Any]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("http", "inproc", "profile"))
-    ap.add_argument("--slow", required=True, help="http: the slowest route; inproc, profile: `agent=<id>`")
+    ap.add_argument(
+        "--slow", required=True, help="http: the slowest route; inproc, profile: `agent=<id>`, `counts`, `awaiting`, `lines` or `plan`"
+    )
     ap.add_argument("--reps", type=int, default=20)
     ap.add_argument("--head-start", type=float, default=0.3, help="seconds the slow read runs before the timing starts")
     ap.add_argument("--port", type=int, default=0, help="0: any free port")
