@@ -109,3 +109,18 @@ def test_a_lot_with_a_card_is_not_removed_even_by_an_archived_one(lots):
     lots.cards.set("1", Change.archived(on=False))
     lots.cards.set("1", Change.lotted(""))
     assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
+
+
+def test_a_ledger_from_before_lots_is_migrated_with_no_lot_on_any_card(tmp_path):
+    from debussy import card as card_brick
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS
+
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V32)], migrate=True)
+    old.db.execute(
+        "INSERT INTO cards (title, created_at, updated_at, requester_kind, requester_ref) VALUES ('Une', 't', 't', 'director', '')"
+    )
+    del old
+    migrated = Ledger(path, MIGRATIONS, migrate=True)
+    assert [r["lot"] for r in migrated.db.execute("SELECT lot FROM cards")] == [""]
