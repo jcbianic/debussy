@@ -1,0 +1,111 @@
+"""A card's lot (card 568, T2): the release target of its board it is carried by, one name, one line of the journal (`lot`) that says who and from
+what. The Director's lot is his alone to change; its board's open lots only; its handler is told. Through the interface, on an in-memory ledger."""
+
+import json
+
+import pytest
+
+from debussy.board import SetLot
+from debussy.card import Change, NewCard
+from debussy.card import model as d
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def session_of(w, card):
+    return Caller("session", w.cards.get(str(card)).handler.id)
+
+
+def written(w, card):
+    """What the card's `lot` lines hold, raw: a view of the journal does not carry a line's data."""
+    sql = "SELECT text, data FROM journal WHERE owner_kind='card' AND owner_ref=? AND kind='lot' ORDER BY id"
+    return [(text, json.loads(data)["from"]) for text, data in w.ledger.db.execute(sql, (str(card),))]
+
+
+@pytest.fixture
+def lots(world):
+    """Two cards on the board `lots` (handlers: sessions `card-1`, `card-2`), one on another board; the lot `1.9.0` open, `1.8.0` landed."""
+    world.board("build", "lots")
+    world.board("build", "other")
+    for title in ("Une", "Deux"):
+        world.cards.create(NewCard(title=title, board="lots"))
+    world.cards.create(NewCard(title="Trois", board="other"))
+    world.boards.lot("lots", SetLot(name="1.9.0", goal="Met en avant les exercices"))
+    world.boards.lot("lots", SetLot(name="1.8.0"))
+    world.boards.lot("lots", SetLot(name="1.8.0", landed=True))
+    world.boards.lot("other", SetLot(name="2.0.0"))
+    return world
+
+
+@pytest.mark.proves("568:C7")
+def test_a_card_takes_an_open_lot_of_its_board(lots):
+    assert lots.cards.get("1").card.lot == ""
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    read = lots.cards.get("1")
+    assert read.card.lot == "1.9.0"
+    assert (read.lot.name, read.lot.goal, read.lot.state) == ("1.9.0", "Met en avant les exercices", "open")
+    assert read.lots == ["1.9.0"]  # the open lots of its board: what the rail offers
+    assert {c.id: c.lot for c in lots.cards.list(board="lots").cards} == {1: "1.9.0", 2: ""}
+    assert lots.boards.get("lots").board.lots[0].cards == 1
+
+
+@pytest.mark.proves("568:C8")
+def test_an_unknown_lot_another_board_s_or_a_landed_one_is_refused(lots):
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.7.0"))) == (Kind.INVALID, "LOT")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("2.0.0"))) == (Kind.INVALID, "LOT")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.8.0"))) == (Kind.REFUSED, "LANDED")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("x" * 41)))[1] == "TEXT"
+    assert lots.cards.get("1").card.lot == ""
+
+
+@pytest.mark.proves("568:C9")
+def test_the_director_s_lot_wakes_the_handler_and_the_journal_keeps_both(lots):
+    told = len(lots.sessions.get("card-1").messages)
+    lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))  # its own handler: not told of what it did
+    assert len(lots.sessions.get("card-1").messages) == told
+    lots.boards.lot("lots", SetLot(name="1.9.1"))
+    lots.cards.set("1", Change.lotted("1.9.1"))
+    assert len(lots.sessions.get("card-1").messages) == told + 1
+    assert written(lots, 1) == [("1.9.0", ""), ("1.9.1", "1.9.0")]
+    assert d.interventions(lots.cards.get("1").journal) == 0
+
+
+@pytest.mark.proves("568:C10")
+def test_a_session_cannot_change_the_director_s_lot(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))  # a session proposes
+    lots.boards.lot("lots", SetLot(name="1.9.1"))
+    lots.cards.set("1", Change.lotted("1.9.1"))  # the Director replaces
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))) == (Kind.REFUSED, "DIRECTOR_LOT")
+    assert lots.cards.get("1").card.lot == "1.9.1"
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 2))) == (Kind.REFUSED, "NOT_YOURS")
+
+
+@pytest.mark.proves("568:C11")
+def test_an_empty_to_detaches_the_card(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    lots.cards.set("1", Change.lotted(" "))
+    assert lots.cards.get("1").card.lot == ""
+    assert lots.cards.get("1").lot is None
+    assert written(lots, 1)[-1] == ("", "1.9.0")
+
+
+def test_a_card_off_any_board_or_archived_takes_no_lot(lots):
+    lots.cards.create(NewCard(title="Libre"))
+    assert refusal(lambda: lots.cards.set("4", Change.lotted("1.9.0"))) == (Kind.INVALID, "NO_BOARD")
+    lots.cards.set("2", Change.archived())
+    assert refusal(lambda: lots.cards.set("2", Change.lotted("1.9.0")))[1] == "ARCHIVED"
+
+
+def test_a_lot_with_a_card_is_not_removed_even_by_an_archived_one(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    lots.cards.set("1", Change.archived())
+    assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
+    lots.cards.set("1", Change.archived(on=False))
+    lots.cards.set("1", Change.lotted(""))
+    assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"

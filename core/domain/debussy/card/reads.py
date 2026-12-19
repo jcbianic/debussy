@@ -461,6 +461,13 @@ class BoardReads:
             gaps=self._gaps_of(board, cycles, live, aside) if gaps and cycles is not None else [],
         )
 
+    def lotted(self, board: str) -> dict[str, int]:
+        """How many cards of the board each lot carries, by the lot's name, archived cards included (card 568); the ledger alone. Board,
+        which keeps the lots, asks it to count them and to refuse removing one that carries a card."""
+        board = checked_id(board)
+        with self._lock:
+            return self._store.lotted(board)
+
     def routined(self, board: str) -> RoutineCards:
         """What a board's routines read of its cards (ADR 0041), the ledger alone: the places its cards hold or wait for (`taken`: those
         at work and those in line), how many cards live on it (`live`), and the newest card each routine opened, archived ones too, with whether it still works (`live`:

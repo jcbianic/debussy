@@ -63,6 +63,7 @@ another brick, an extension):
     cards.reader()                                 # what the module Journal reads its lines with (`debussy.journal`, `journal.page("board:self")`)
     cards.relaunch("12", caller)                   # its handler asked where the card is (started if it has none)
     cards.sweep()                                  # the engine's pass: the cards in line started, the oldest first, while a place is left
+    cards.reads.lotted("self")                           # how many cards each lot of a board carries, archived ones too (card 568; Board counts them and refuses to remove one that carries a card)
     cards.reads.routined("self")                         # what a board's routines read of its cards: the places taken, each routine's newest card (Board runs them, ADR 0065 D5)
     cards.create(RoutineRun("self", "hygiene"), caller)    # a routine's card opened now
     cards.write("12", Progress(text="Plan validé, deux sous-sessions construisent"), caller)    # where it is, a line of the core's kind `progress`
@@ -75,7 +76,7 @@ another brick, an extension):
                                         agent it owns, born with it) and below the Board brick, which it names no more (ADR 0065, D1):
                                         `boards` is the port `board.py` declares, the brick itself as `build.py` hands it; its artifacts
                                         in `<runtime>/media/cards`
-    SCHEMA_V1…SCHEMA_V31               its tables, entries of the one ledger's migrations (`debussy.schema`)
+    SCHEMA_V1…SCHEMA_V32               its tables, entries of the one ledger's migrations (`debussy.schema`)
     DENIED                              the tools no agent has, its verbs that are the Director's alone (`debussy card decide`,
                                         ADR 0065, D6): handed to Agent by `build.py`, added to each assignment's at its birth
 
@@ -159,6 +160,7 @@ from debussy.card.store import (
     SCHEMA_V29,
     SCHEMA_V30,
     SCHEMA_V31,
+    SCHEMA_V32,
 )
 from debussy.card.views import (
     AgentWork,
@@ -183,6 +185,7 @@ from debussy.card.views import (
     CardCounts,
     CardDelegations,
     CardDetail,
+    CardLot,
     CardDiff,
     CardInstruments,
     CardLinks,
@@ -319,6 +322,7 @@ __all__ = [
     "SCHEMA_V29",
     "SCHEMA_V30",
     "SCHEMA_V31",
+    "SCHEMA_V32",
     "TARGET_PROOF",
     "TRACKABLE",
     "WORD",
@@ -344,6 +348,7 @@ __all__ = [
     "CardCounts",
     "CardDelegations",
     "CardDetail",
+    "CardLot",
     "CardDiff",
     "CardInstruments",
     "CardLinks",
