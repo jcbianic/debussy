@@ -19,7 +19,7 @@ from contextlib import AbstractContextManager
 from contextvars import ContextVar
 from typing import Any
 
-from debussy.board.model import IssueGroup
+from debussy.board.model import IssueGroup, Lot
 from debussy.board.records import BoardEntry
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
@@ -194,6 +194,14 @@ SCHEMA_V20 = """
 SCHEMA_V21 = """
     ALTER TABLE board_issue_groups ADD COLUMN kind TEXT NOT NULL DEFAULT 'issues';
     ALTER TABLE board_issue_groups ADD COLUMN labels TEXT NOT NULL DEFAULT '';
+"""
+
+# A board's lots (card 568): the release targets it declares, by their name folded (what makes two spellings one lot), the first spelling kept; the
+# machine's, not the versioned file's, in the order they were first set.
+SCHEMA_V22 = """
+    CREATE TABLE board_lots (
+      board TEXT NOT NULL, folded TEXT NOT NULL, name TEXT NOT NULL, goal TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'landed')), PRIMARY KEY (board, folded));
 """
 
 # What a search looks into: the id and the name.
@@ -518,6 +526,28 @@ class BoardStore:
         """The board's group `id` removed; False when there was none."""
         return self._db.execute("DELETE FROM board_issue_groups WHERE board=? AND id=?", (board, id)).rowcount > 0
 
+    def lots(self, board: str) -> list[Lot]:
+        """The board's lots, the open ones first, each group in the order they were first set."""
+        sql = "SELECT name, goal, state FROM board_lots WHERE board=? ORDER BY state='landed', rowid"
+        return [Lot(r[0], r[1], r[2]) for r in self._db.execute(sql, (board,))]
+
+    def lot(self, board: str, folded: str) -> Lot | None:
+        """The board's lot of this folded name, or None."""
+        r = self._db.execute("SELECT name, goal, state FROM board_lots WHERE board=? AND folded=?", (board, folded)).fetchone()
+        return Lot(r[0], r[1], r[2]) if r else None
+
+    def set_lot(self, board: str, folded: str, lot: Lot) -> None:
+        """The board's lot of this folded name set to `lot`: a new one comes last, one set again keeps its place and its first spelling."""
+        self._db.execute(
+            "INSERT INTO board_lots (board, folded, name, goal, state) VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(board, folded) DO UPDATE SET goal=excluded.goal, state=excluded.state",
+            (board, folded, lot.name, lot.goal, lot.state),
+        )
+
+    def drop_lot(self, board: str, folded: str) -> bool:
+        """The board's lot of this folded name removed; False when there was none."""
+        return self._db.execute("DELETE FROM board_lots WHERE board=? AND folded=?", (board, folded)).rowcount > 0
+
     def purge(self, id: str) -> None:
         """The board's own rows removed, its settings with them: what is left of a board that is deleted. Its journal is the module
         Journal's, purged by the caller in the same transaction."""
@@ -530,6 +560,7 @@ class BoardStore:
             "board_pause",
             "board_preset",
             "board_issue_groups",
+            "board_lots",
             "board_routine_off",
             "board_post_off",
             "board_told",
