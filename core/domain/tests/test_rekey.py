@@ -286,6 +286,7 @@ WITHOUT_ID = {
     "artifacts": "owner_kind at actor_kind type commit_sha commit_at",
     "assignments": "born_at owner_kind requester_kind model effort outcome runner",  # runner: the uuid a runner is given (ADR 0106)
     "board_issue_groups": "id label state assignee milestone status repository kind labels",  # kind, labels: born after the rekey (card 442): what a group reads and the labels a pull group reads by, citing no board nor agent
+    "board_lots": "board folded name goal state",  # born after the rekey (card 568): its board is written under the id the rekey drew, citing no agent
     "board_repository_clones": "repository path",
     "board_clones": "path",
     "board_state_capacity": "state",
