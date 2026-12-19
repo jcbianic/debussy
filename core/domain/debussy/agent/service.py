@@ -715,7 +715,7 @@ class Assignments:
         draft holds and the instance does not yet counts: it is the file the Director is writing. Read by `Folder`, a `stat` each."""
         if self._agents is None:
             return {}
-        drafted = self._w.at(self._agents)
+        drafted = self._w.seen(self._agents)  # a read: no git, no draft made
         stems = (
             {*self._files(), *(f.stem for f in drafted.glob("*.toml"))} if drafted != self._agents and drafted.is_dir() else self._files()
         )
