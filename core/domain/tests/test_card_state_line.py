@@ -5,7 +5,7 @@ place frees (the engine's pass, `Cards.sweep`, tells it once). Through the inter
 import pytest
 
 from debussy.board import SetCapacity
-from debussy.card import Change, NewCard
+from debussy.card import Change, NewCard, Split, SubCard
 from debussy.kernel.errors import DomainError, Kind
 
 LANDING = """
@@ -154,3 +154,50 @@ def test_a_capacity_on_a_state_the_board_no_longer_declares_draws_no_line(land):
     assert "build" in land.cards.reads.on_board("land").state_lines
     land.boards.edit("land", LANDING.replace('[[states]]\nid = "build"\n\n', ""))
     assert "build" not in land.cards.reads.on_board("land").state_lines
+
+
+# ------------------------------------------------------------------------- a mother holds no place and waits for none (card 573)
+
+MOTHERS = """
+[board]
+name = "Mères"
+
+[[types]]
+id = "work"
+handler = "card-handler"
+
+[[types]]
+id = "large"
+handler = "card-handler"
+states = ["build", "landing", "done"]
+from = { done = ["build", "landing"] }
+
+[[states]]
+id = "build"
+
+[[states]]
+id = "landing"
+
+[[states]]
+id = "done"
+end = "success"
+when = { children = "ended" }
+
+[split]
+parent = "large"
+"""
+
+
+def test_a_mother_brought_back_to_a_full_state_takes_no_place_and_waits_in_no_line(world):
+    world.define("land", MOTHERS)
+    world.cards.create(NewCard(title="Mère", board="land"))
+    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))  # the mother is 1, her sub-cards 2 and 3
+    line(world, 1)
+    world.cards.set("2", Change.to_state("landing"))
+    world.cards.set("3", Change.to_state("landing"))  # the mother is brought back to `landing` with them
+    assert world.cards.get("1").card.state == "landing"
+    world.cards.sweep()
+    assert (word(world, 2)[1], word(world, 3)[1]) == (0, 1)  # the first sub-card has the place, the second is in line behind it alone
+    assert word(world, 1)[1] == 0 and not any("en file" in m for m in said(world, 1))
+    held = world.cards.reads.on_board("land")
+    assert held.state_lines["landing"].placed == [2] and held.state_lines["landing"].queue == [3]

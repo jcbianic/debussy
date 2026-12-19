@@ -126,11 +126,14 @@ class Pass:
         cards: Sequence[CardEntry],
         aside: Iterable[int] = (),
         resumed: Mapping[int, str] | None = None,
+        parents: Iterable[int] = (),
     ) -> dict[str, d.StateLine]:
         """The board's capacities and pauses for its states held against `cards` (those not archived): who has a place at each state
         that has a limit or is paused, who is in line. A card put aside (`aside`) is in no line; one resumed enters its line at the
-        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5)."""
-        away, back = set(aside), resumed or {}
+        time of its resumption (`resumed`, by card), never ahead of those that took its place (ADR 0059, D5). A mother (`parents`: the cards
+        that have sub-cards, archived ones too) holds no place and waits for none: her sub-cards do the work, and one that held the
+        place of a state would shut her own sub-cards out of it (card 573)."""
+        away, back = {*aside, *parents}, resumed or {}
         return {
             s: d.lined(
                 capacities.get(s, 0),
@@ -271,11 +274,12 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("line", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)  # told nothing: a later pass tells it once it resumes
+            mothers = self._store.children(c.id for c in live)
         if not capacities and not pauses and not told:
             return
         left = {s: 0 for s, _ in told.values()}  # a state whose limit or pause was lifted still owes its cards in line their turn
         both = {**left, **capacities}
-        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses))
+        lines = self.lines(both, pauses, live, aside, self.resumptions(c for c in live if c.state in both or c.state in pauses), mothers)
         self.deliver(announced({c.id: c for c in live}, lines, told, aside), caller)
 
     def deliver(self, summons: Sequence[Summons], caller: Caller) -> None:

@@ -321,7 +321,9 @@ class Reading:
             return turns, None, turn, paused
         capacities, pauses = self._boards.state_capacity(board), self._boards.state_pause(board)
         resumed = self._pass.resumptions([c for c in population if c.state in capacities or c.state in pauses])
-        lines = self._pass.lines(capacities, pauses, population, aside, resumed)
+        with self._lock:
+            mothers = self._store.children(c.id for c in population)
+        lines = self._pass.lines(capacities, pauses, population, aside, resumed, mothers)
         for c in cards:
             if c.id in live and not turn[c.id] and c.id not in aside and c.state in lines:
                 turn[c.id] = lines[c.state].rank(c.id)

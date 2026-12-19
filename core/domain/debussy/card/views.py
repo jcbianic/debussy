@@ -2013,6 +2013,7 @@ class SignalCard(View):
     state_at: str = ""
     type: str = ""
     archived: bool = False  # only among the cards asked with `archived`
+    clamped: bool = False  # it stands at this entry because her sub-cards brought it back there (card 573): no stage steward is told of it
 
 
 class Stop(View):
