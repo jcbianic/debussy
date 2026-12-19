@@ -32,6 +32,8 @@
                             its file, its rows; a post's board is refused
   group(key, req, caller)   one of its issue groups set (a new one, or its filters changed): kept by the ledger, not by its file
   ungroup(key, group, caller)    one of its issue groups removed
+  lot(key, req, caller)     one of its lots set (a new one, its goal changed, or landed, the Director's alone): kept by the ledger (card 568)
+  unlot(key, name, caller)  one of its lots removed
                             a folder Debussy made for another repository is refused
   sync()                    the engine's pass: a new valid file is registered, a valid edited file adopted, a mistaken one left aside;
                             a relief of its posts at its threshold, with messages waiting, relieved (ADR 0042, D5)
@@ -120,6 +122,8 @@ from debussy.board.views import (
     Describe,
     FileView,
     GroupIssues,
+    LotView,
+    Lots,
     Holding,
     IssueGroups,
     IssueSource,
@@ -142,6 +146,7 @@ from debussy.board.views import (
     RoutineState,
     RoutineView,
     SetCapacity,
+    SetLot,
     SetPause,
     SetQueueShare,
     Stewards,
@@ -155,7 +160,7 @@ from debussy.board.views import (
     WorkingBoard,
     issue_group_view,
 )
-from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state
+from debussy.card import BOARD_ID, Cards, RoutineRun, checked_state, fold
 from debussy.cycle import Cycles
 from debussy.ids import Ids
 from debussy.journal import ALL, Entry, Every, Journal, Line, Reader, Role
@@ -1337,6 +1342,39 @@ class Boards:
                 raise not_found("GROUP", f"le board {id} n'a pas de groupe d'issues {group!r}")
             return self._group_views(self._need(key))
 
+    def lot(self, key: str, req: SetLot, caller: Caller = DIRECTOR) -> Lots:
+        """One of the board's lots set: a new one is born open (the Director's alone when `req.landed` is said), one set again, found by its
+        name folded, keeps its first spelling and its place and takes the goal said. Landing it or reopening it is the Director's: refused
+        to a session (DIRECTOR). Each change leaves a line `lot` in the board's journal. Returns the board's lots."""
+        name, goal = d.checked_lot(req.name, req.goal or "")
+        if req.landed is not None and not is_director(caller):
+            raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, ou le rouvre")
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            id = self._without_model(b)
+            folded = fold(name)
+            before = self._store.lot(id, folded)
+            state = {None: before.state if before else "open", True: "landed", False: "open"}[req.landed]
+            now = d.Lot(before.name if before else name, goal if req.goal is not None else before.goal if before else "", state)
+            self._store.set_lot(id, folded, now)
+            acts = (["created"] if not before else ["goal"] if now.goal != before.goal else []) + (
+                ["landed" if state == "landed" else "opened"] if state != (before.state if before else "open") else []
+            )
+            for act in acts:
+                self._write(id, caller, "lot", now.name, {"act": act})
+            return self._lot_views(b)
+
+    def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
+        """One of the board's lots removed, found by its name folded. Returns the board's lots."""
+        with self._lock, self._store.transaction():
+            b = self._need(key)
+            id = self._without_model(b)
+            there = self._store.lot(id, fold(name.strip()))
+            if not there or not self._store.drop_lot(id, fold(name.strip())):
+                raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
+            self._write(id, caller, "lot", there.name, {"act": "removed"})
+            return self._lot_views(b)
+
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
         differs from its board's active definition is adopted; an invalid one is left aside, its board staying as it was. Idempotent."""
@@ -1435,10 +1473,11 @@ class Boards:
             groups, capacity, by_state = self._store.groups(b.id), self._store.capacity(b.id), self._state_capacity(b)
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
+            lots = self._store.lots(b.id)
         owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
-            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first()),
+            board=self._view(b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
@@ -1504,6 +1543,7 @@ class Boards:
             paused = {b.id: self._store.state_pause(b.id) for b in found}
             halted = {b.id: bool(self._store.board_paused(b.id)) for b in found}
             applied = {b.id: self._store.preset(b.id) for b in found}
+            lots = {b.id: self._store.lots(b.id) for b in found}
             hidden = self._store.hidden(caller.ref) if is_director(caller) and caller.ref else set()
         names = self._names(*found)
         places = self._places()
@@ -1523,6 +1563,7 @@ class Boards:
                             applied[b.id],
                             places(b.id),
                             first,
+                            lots[b.id],
                         )
                     ),
                     hidden=b.id in hidden,
@@ -1740,13 +1781,14 @@ class Boards:
         applied: str = "",
         place: tuple[str, int] = ("", 0),
         first: Sequence[str] = (),
+        lots: Sequence[d.Lot] = (),
     ) -> BoardView:
         """The board as its active definition reads, or with why it no longer reads (`names`: those of its requester, `_names`;
         `groups`, `capacity`, `by_state`, `paused` (its states') and `halted` (the board itself), `place` (its group, `_place`): what the ledger keeps of it, read with the board by the caller, under the ledger's lock: the view
         reads no ledger)."""
         problem = _problem(b.definition)
         if problem:
-            return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place, groups)
+            return BoardView.unreadable(b, problem, names, capacity, by_state, paused, halted, place, groups).with_lots(lots)
         view = BoardView.of(
             b,
             _parsed(b.definition),
@@ -1762,6 +1804,7 @@ class Boards:
             f"{FOLDER}/{b.id}{SUFFIX}",
         )
         declared = {a.id for t in view.types for a in t.artifacts}
+        view.with_lots(lots)
         view.artifacts_first = [ArtifactRank(type=t, origin=o) for t, o in ranked(_parsed(b.definition).artifacts_first, first, declared)]
         posts = view.posts()
         known = self._agents.agent_names({p.agent for p in posts})
@@ -1917,6 +1960,10 @@ class Boards:
             known = ", ".join(r.id for r in found) or "il n'en a aucun"
             raise invalid("REPOSITORY", f"le board « {x.name} » n'a pas de dépôt {wanted!r} : {known}")
         return ("" if r is None or r.default else r.id), r.id if r else "", r.repository if r else ""
+
+    def _lot_views(self, b: BoardEntry) -> Lots:
+        """The board's lots, open ones first."""
+        return Lots(board=b.id, lots=[LotView(name=x.name, goal=x.goal, state=x.state) for x in self._store.lots(b.id)])
 
     def _group_views(self, b: BoardEntry) -> IssueGroups:
         """The board's issue groups, each on the id of the repository it reads (those of the file's, none when it no longer reads)."""
@@ -2116,7 +2163,7 @@ class _Reader:
                 owner_name=named.get(e.owner, e.owner.partition(":")[2]),
                 kind=e.kind,
                 text=e.text,
-                note=e.data.get("cause", "") if e.kind == "incident" else "",
+                note=e.data.get("cause", "") if e.kind == "incident" else e.data.get("act", "") if e.kind == "lot" else "",
                 about=f"card:{e.data['card']}" if e.kind == "incident" and e.data.get("card") else "",
                 role=_ROLES.get(e.kind, "says"),
             )
