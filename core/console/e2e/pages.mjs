@@ -34,7 +34,8 @@ export function pagesTable(rows) {
 /** Each read measured alone and in the burst: `{ read, alone, burst, ratio }` (medians in ms, ratio to one decimal); the series are `{ read: [ms…] }`. */
 export const contention = (alone, burst) => Object.keys(alone).filter((k) => k in burst).map((read) => {
   const a = median(alone[read]), b = median(burst[read]);
-  return { read, alone: a, burst: b, ratio: Math.round((b / a) * 10) / 10 };
+  const one = (x) => Math.round(x * 10) / 10;
+  return { read, alone: one(a), burst: one(b), ratio: one(b / a) };
 });
 
 /** H3, the contention: confirmed when one read of the shell takes CONTENTION_RATIO times longer in the burst than alone. */
