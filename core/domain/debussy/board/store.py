@@ -282,7 +282,7 @@ class BoardStore:
 
     def capacity(self, id: str) -> int:
         """How many cards the board lets work at once, or 0 for no limit."""
-        return int(  # type: ignore[no-any-return]
+        return int(
             self._per_board(
                 "capacity",
                 lambda i: ((r := self._db.execute("SELECT capacity FROM board_capacity WHERE board=?", (i,)).fetchone()) and r[0]) or 0,
@@ -329,7 +329,7 @@ class BoardStore:
 
     def posts_off(self, id: str) -> dict[str, str]:
         """The stewards' posts of the board switched off on this machine (`watch`, `stage:<state>`), since when."""
-        return dict(  # type: ignore[no-any-return]
+        return dict(
             self._per_board(
                 "post_off",
                 lambda i: {str(r[0]): str(r[1]) for r in self._db.execute("SELECT post, since FROM board_post_off WHERE board=?", (i,))},
@@ -385,7 +385,7 @@ class BoardStore:
 
     def watchers(self, id: str) -> dict[int, str]:
         """The cards of the board kept by a task steward, each with its name (archived cards too: freeing them is the pass's)."""
-        return dict(  # type: ignore[no-any-return]
+        return dict(
             self._per_board(
                 "watch",
                 lambda i: {int(r[0]): str(r[1]) for r in self._db.execute("SELECT card_id, watcher FROM board_watch WHERE board=?", (i,))},
@@ -413,7 +413,7 @@ class BoardStore:
 
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
-        return str(  # type: ignore[no-any-return]
+        return str(
             self._per_board(
                 "pause",
                 lambda i: ((r := self._db.execute("SELECT since FROM board_pause WHERE board=?", (i,)).fetchone()) and r[0]) or "",
@@ -454,7 +454,7 @@ class BoardStore:
 
     def state_capacity(self, id: str) -> dict[str, int]:
         """How many cards the board lets be at each of its states at once, for the states that have a limit."""
-        return {  # type: ignore[no-any-return]
+        return {
             k: int(v)
             for k, v in self._per_board(
                 "state_capacity",
@@ -478,7 +478,7 @@ class BoardStore:
 
     def state_pause(self, id: str) -> dict[str, str]:
         """The board's states that are paused, with since when (a time of the clock)."""
-        return {  # type: ignore[no-any-return]
+        return {
             k: str(v)
             for k, v in self._per_board(
                 "state_pause",
