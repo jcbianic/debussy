@@ -145,12 +145,13 @@ class Line:
 
 @dataclass(frozen=True)
 class Child:
-    """A sub-card of a card as its parent's board reads it: its number, its outcome ("": at work) and the decisions of its type that are
-    not green and fresh (`pending`)."""
+    """A sub-card of a card as its parent's board reads it: its number, its outcome ("": at work), the decisions of its type that are
+    not green and fresh (`pending`) and the state it is at (card 573: the bounds of its mother)."""
 
     number: int
     outcome: str
     pending: tuple[str, ...] = ()
+    state: str = ""
 
 
 @dataclass(frozen=True)

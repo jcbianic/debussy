@@ -425,8 +425,8 @@ def test_the_mother_alone_read_opens_a_group_of_her_own_and_is_counted(drawn):
 
 
 def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
-    drawn.cards.set("1", Change.to_state("build"))
     drawn.cards.set("3", Change.to_state("build"))
+    drawn.cards.set("1", Change.to_state("build"))
     on = drawn.cards.reads.on_board("cut")
     assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[0].groups] == [(2, [2, 4])]
     assert [(g.here, [p.card.id for p in g.cards]) for g in on.columns[1].groups] == [(1, [1, 3])]
@@ -434,7 +434,7 @@ def test_the_mother_is_where_she_stands_and_not_with_her_sub_cards(drawn):
 
 
 def test_a_mother_off_her_path_stays_an_ordinary_card(drawn):
-    drawn.cards.set("1", Change.to_state("build"))
+    drawn.ledger.db.execute("UPDATE cards SET state='build' WHERE id=1")  # a mother left there by a board of before card 573
     drawn.define("cut", COLUMNS.replace('"build", "review"', '"review"').replace('[[states]]\nid = "build"\n\n', ""))
     on = drawn.cards.reads.on_board("cut")
     assert [p for p in placed(on) if p[0] == 1] == [(1, "", "build", "stray")]
@@ -454,23 +454,25 @@ def sealed(world):
 
 
 def test_a_parent_card_enters_a_state_that_asks_its_sub_cards_ended_only_when_each_is_at_an_end_state(sealed):
-    sealed.cards.split("1", pieces("A", "B", "C"))
+    sealed.cards.split("1", pieces("A", "B", "C", "D"))
     sealed.cards.set("2", Change.to_state("done"))
     sealed.cards.set("3", Change.to_state("closed"))  # an end state of failure counts as ended
+    sealed.cards.set("4", Change.to_state("validation"))  # 5 stays behind: the mother is between them, not yet brought to this gate
     err = refusal(lambda: sealed.cards.set("1", Change.to_state("validation")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
-    assert err.why == "pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : 4 est en cours"
+    assert err.why.startswith("pour entrer dans validation, il faut que toutes ses sous-cartes soient terminées : ")
     sealed.cards.set("4", Change.to_state("done"))
+    sealed.cards.set("5", Change.to_state("done"))
     assert sealed.cards.set("1", Change.to_state("validation")).state == "validation"
 
 
 def test_the_parent_card_is_shown_why_it_may_not_enter_that_state_yet(sealed):
     sealed.cards.split("1", pieces("A", "B"))
+    sealed.cards.set("3", Change.to_state("validation"))  # 2 stays behind: the mother is not brought to the gate
     moves = {m.state: m.refused for m in sealed.cards.get("1").moves}
     assert "toutes ses sous-cartes" in moves["validation"]
-    sealed.cards.set("2", Change.to_state("done"))
-    sealed.cards.set("3", Change.to_state("done"))
-    assert {m.state: m.refused for m in sealed.cards.get("1").moves}["validation"] == ""
+    sealed.cards.set("2", Change.to_state("done"))  # the last one at work is at the gate: the mother is brought to it
+    assert stands(sealed) == "validation"
 
 
 def test_a_card_with_no_sub_card_enters_that_state_and_an_archived_sub_card_is_not_waited_for(sealed):
@@ -662,7 +664,6 @@ def test_a_board_without_split_cuts_as_before(cut):
 
 def test_the_last_sub_card_to_end_wakes_the_mother_for_delivered_once(mothers):
     mothers.cards.split("1", pieces("A", "B"))
-    mothers.cards.set("1", Change.to_state("go"))  # `delivered` is ahead of her only from `go`
     mothers.cards.set("2", Change.to_state("closed"))
     assert woke(mothers) == []
     mothers.cards.set("3", Change.to_state("closed"))
@@ -748,40 +749,41 @@ def frame(w, card):
 def mother_in_go(w, *titles):
     w.cards.split("1", pieces(*titles))
     frame(w, 1)
+    frame(w, 2)
+    w.cards.set("2", Change.to_state("go"))  # a mother does not go ahead of her sub-cards (card 573)
     w.cards.set("1", Change.to_state("go"))
 
 
 def test_a_mother_enters_ongoing_only_once_her_go_is_green_and_each_sub_card_is_framed(framed):
     mother_in_go(framed, "A", "B")
-    frame(framed, 2)
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
-    assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
-    assert (
-        err.why
-        == "pour entrer dans ongoing, il faut que toutes ses sous-cartes aient une décision verte « Verdict de cadrage » : 3 ne l'a pas"
-    )
+    assert (err.kind, err.code) == (Kind.REFUSED, "BOUNDS")  # 3 is not even framed, so not past `framing`
     frame(framed, 3)
+    framed.cards.set("3", Change.to_state("go"))
+    for n in ("2", "3"):
+        framed.cards.set(n, Change.to_state("ongoing"))
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
 def test_a_sub_card_that_redeposits_its_framing_after_its_go_no_longer_counts(framed):
     mother_in_go(framed, "A", "B")
-    frame(framed, 2)
     frame(framed, 3)
+    framed.cards.set("3", Change.to_state("go"))
+    framed.cards.set("2", Change.to_state("ongoing"))  # 3 stays at its go: the mother is between them, not yet brought to ongoing
     f = framed.tmp / "again.md"
     f.write_text("cadrage revu")
     framed.cards.deposits.deposit("3", "framing", [f], DIRECTOR)
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
     assert "3 ne l'a pas" in err.why
-    frame(framed, 3)
+    frame(framed, 3)  # a new verdict: it counts again
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
 def test_an_archived_sub_card_leaves_the_count(framed):
     mother_in_go(framed, "A", "B")
-    frame(framed, 2)
     framed.cards.set("3", Change.archived())
+    framed.cards.set("2", Change.to_state("ongoing"))
     assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
@@ -851,3 +853,226 @@ def test_a_card_is_not_cut_when_its_mother_would_have_no_gate_reading_her_sub_ca
     assert world.cards.list(board="cut").total == 1
     assert world.cards.get("1").type.id == "work"
     assert not {"type", "split"} & set(kinds(world, 1))
+
+
+# ---------------------------------------------------------------------------------------- the bounds of a mother (card 573)
+
+
+@pytest.fixture
+def bounded(sealed):
+    """Card 1 cut into 2 and 3, both at `build`, and the mother with them."""
+    sealed.cards.split("1", pieces("A", "B"))
+    for n in ("2", "3"):
+        sealed.cards.set(n, Change.to_state("build"))
+    sealed.cards.set("1", Change.to_state("build"))
+    return sealed
+
+
+@pytest.mark.proves("573:C5")
+@pytest.mark.parametrize("to", ["framing", "validation"])
+def test_a_mother_is_refused_a_state_outside_her_sub_cards_and_nothing_is_written(bounded, to):
+    before = kinds(bounded, 1)
+    err = refusal(lambda: bounded.cards.set("1", Change.to_state(to)))
+    assert (err.kind, err.code) == (Kind.REFUSED, "BOUNDS")
+    assert "build (2, 3)" in err.why
+    assert bounded.cards.get("1").card.state == "build" and kinds(bounded, 1) == before
+
+
+@pytest.mark.proves("573:C6")
+def test_a_mother_may_still_be_closed_and_is_still_refused_validation_by_her_condition(bounded):
+    bounded.cards.set("3", Change.to_state("validation"))  # inside her bounds now: only her own condition refuses
+    assert refusal(lambda: bounded.cards.set("1", Change.to_state("validation"))).code == "CONDITION"
+    bounded.cards.set("1", Change.to_state("closed"))
+    assert bounded.cards.get("1").card.state == "closed"
+
+
+def test_a_mother_none_of_whose_sub_cards_is_at_work_is_not_bounded(bounded):
+    for n in ("2", "3"):
+        bounded.cards.set(n, Change.to_state("closed"))
+    bounded.cards.set("1", Change.to_state("framing"))
+    assert bounded.cards.get("1").card.state == "framing"
+
+
+# ------------------------------------------------------------------------- the mother brought back into her bounds (card 573, T2)
+
+CLAMPED = """
+[board]
+name = "Bornées"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+states = ["framing", "go", "plan", "implement", "review", "validation", "delivered", "closed"]
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.decisions]]
+id = "verdict"
+label = "Verdict"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[types]]
+id = "large"
+label = "Large"
+handler = "card-handler"
+states = ["framing", "go", "plan", "implement", "review", "validation", "delivered", "closed"]
+from = { delivered = ["framing", "go", "plan", "implement", "review", "validation"] }
+[[types.artifacts]]
+id = "framing"
+label = "Le cadrage"
+[[types.decisions]]
+id = "verdict"
+label = "Verdict"
+on = ["framing"]
+options = [{ id = "go", label = "Go", green = true }]
+
+[[states]]
+id = "framing"
+
+[[states]]
+id = "go"
+
+[[states]]
+id = "plan"
+
+[[states]]
+id = "implement"
+
+[[states]]
+id = "review"
+
+[[states]]
+id = "validation"
+
+[[states]]
+id = "delivered"
+when = { children = "ended" }
+
+[[states]]
+id = "closed"
+end = "success"
+
+[split]
+parent = "large"
+"""
+
+
+@pytest.fixture
+def clamped(world):
+    world.define("cut", CLAMPED)
+    world.cards.create(NewCard(title="Regrouper", board="cut"))
+    world.cards.split("1", pieces("A", "B"))  # the mother is 1, her sub-cards 2 and 3
+    return world
+
+
+def put_at(w, **states):
+    """Each card at its state by a direct write of the ledger: how a board stood before the bounds (card 573)."""
+    for n, s in states.items():
+        w.ledger.db.execute("UPDATE cards SET state=? WHERE id=?", (s, int(n[1:])))
+
+
+def stands(w, card=1):
+    return w.ledger.db.execute("SELECT state FROM cards WHERE id=?", (card,)).fetchone()[0]
+
+
+def moves(w, card):
+    return [(e.actor, e.text, dict(e.data)) for e in w.journal.of(f"card:{card}") if e.kind == "state"]
+
+
+@pytest.mark.proves("573:C1")
+def test_the_pass_brings_back_a_mother_that_went_ahead_of_her_sub_cards_and_says_who_is_at_the_bound(clamped):
+    put_at(clamped, c1="go", c2="plan", c3="validation")
+    clamped.cards.sweep()
+    assert stands(clamped) == "plan"
+    assert moves(clamped, 1)[-1] == (engine("clamp"), "plan", {"children": "2"})
+    clamped.cards.sweep()
+    assert len(moves(clamped, 1)) == 2  # idempotent: the birth and the one bringing back
+
+
+@pytest.mark.proves("573:C2")
+def test_a_sub_card_that_moves_brings_the_mother_with_it_with_no_pass(clamped):
+    put_at(clamped, c1="plan", c2="plan", c3="validation")
+    clamped.cards.set("2", Change.to_state("implement"))
+    assert stands(clamped) == "implement"
+
+
+@pytest.mark.proves("573:C3")
+def test_a_sub_card_that_falls_back_leaves_the_mother_until_all_are_below(clamped):
+    put_at(clamped, c1="review", c2="review", c3="validation")
+    clamped.cards.set("2", Change.to_state("implement"))
+    assert stands(clamped) == "review"  # the other is still beyond
+    clamped.cards.set("3", Change.to_state("implement"))
+    assert stands(clamped) == "implement"
+
+
+def test_a_sub_card_at_an_end_is_no_bound(clamped):
+    put_at(clamped, c1="go", c2="closed", c3="plan")
+    clamped.cards.sweep()
+    assert stands(clamped) == "plan"
+
+
+def test_archiving_the_sub_card_furthest_behind_brings_the_mother_up_and_the_one_furthest_ahead_down(clamped):
+    put_at(clamped, c1="plan", c2="plan", c3="validation")
+    clamped.cards.set("2", Change.archived())
+    assert stands(clamped) == "validation"
+    clamped.cards.set("2", Change.archived(on=False))
+    assert stands(clamped) == "validation"  # back among her bounds: she stays where she is
+    clamped.cards.set("3", Change.archived())
+    assert stands(clamped) == "plan"
+
+
+def test_a_mother_whose_bound_is_off_her_path_stays_where_she_is(world):
+    world.define(
+        "cut",
+        CLAMPED.replace(
+            'states = ["framing", "go", "plan", "implement", "review", "validation", "delivered", "closed"]\nfrom = { delivered = ["framing", "go", "plan", "implement", "review", "validation"] }',
+            'states = ["framing", "go", "delivered", "closed"]\nfrom = { delivered = ["framing", "go"] }',
+        ),
+    )
+    world.cards.create(NewCard(title="Regrouper", board="cut"))
+    world.cards.split("1", pieces("A", "B"))
+    put_at(world, c1="go", c2="plan", c3="validation")
+    world.cards.sweep()
+    assert stands(world) == "go" and len(moves(world, 1)) == 1
+
+
+@pytest.mark.proves("573:C7")
+def test_the_reunion_is_told_once_and_the_mother_enters_delivered_from_where_she_was_brought_back(clamped):
+    put_at(clamped, c1="go", c2="plan", c3="validation")
+    clamped.cards.sweep()
+    clamped.cards.set("2", Change.to_state("closed"))  # the last one at work is at validation: so is the mother now
+    assert stands(clamped) == "validation"
+    clamped.cards.set("3", Change.to_state("closed"))
+    clamped.cards.sweep()
+    assert len([b for b in bodies(clamped, "card-1") if "« delivered »" in b]) == 1
+    assert stands(clamped) == "validation"
+    assert clamped.cards.set("1", Change.to_state("delivered")).state == "delivered"
+
+
+def test_a_mother_brought_back_to_a_state_that_wakes_is_not_woken_there(clamped):
+    woken_at: list[str] = []
+
+    def tell(text, caller):
+        woken_at.append(text)
+        return True
+
+    clamped.cards._pass._wake = lambda board, state: tell if state == "plan" else None
+    put_at(clamped, c1="go", c2="plan", c3="validation")
+    clamped.cards.sweep()
+    clamped.cards.sweep()  # the first brings her back, the next would wake her
+    assert stands(clamped) == "plan"
+    assert [t for t in woken_at if "La requête 1 " in t] == []  # she did not enter it: the sub-card that did is woken
+    assert any("La requête 2 " in t for t in woken_at)
+
+
+def test_the_bringing_back_does_not_ask_what_the_state_asks_to_enter(world):
+    world.define(
+        "cut", CLAMPED.replace('id = "plan"', 'id = "plan"\nwhen = { decision = "verdict" }')
+    )  # `plan` asks a decision the mother never took
+    world.cards.create(NewCard(title="Regrouper", board="cut"))
+    world.cards.split("1", pieces("A", "B"))
+    put_at(world, c1="go", c2="plan", c3="validation")
+    world.cards.sweep()
+    assert stands(world) == "plan"

@@ -55,7 +55,7 @@ et la marque `stalled` de la tuile. Les sous-cartes restent surveillées, et `si
 sous-carte reste bloquée n'est plus signalée ; la sous-carte, elle, l'est.
 
 **Options écartées.**
-- La mère qui suit la colonne de ses sous-cartes : elle sauterait la validation (ADR 0065) ; la règle de fin reste « toutes à un état de fin ».
+- La mère qui suit la colonne de ses sous-cartes : elle sauterait la validation (ADR 0065) ; la règle de fin reste « toutes à un état de fin ». *Renversé par la carte 573 : voir son amendement.*
 - La consigne seule : la 146 montre qu'elle n'est pas tenue.
 - Un genre `retyped` au journal : un second mot pour l'événement que la ligne `type` dit déjà.
 - La mère qui passe par `build` : elle prendrait une place de la capacité de `build`.
@@ -102,6 +102,26 @@ que son `from` lui laisse atteindre **en un pas**. Une accessibilité dans le gr
 - **Un seul endroit** : `Cycle.reunites(type, état)`, la lecture structurelle de `reunion`, sans carte et sans tenir compte de l'ouverture de la porte.
 - **La grammaire** (`board check`, `board edit`, le tirage d'un modèle) refuse un `[split] parent` dont le type n'a pas, depuis sa naissance, un état qui lit ses sous-cartes (INVALID, `split.parent`).
 - **`card split`** refuse sinon (`NO_REUNION`, REFUSED), avant toute écriture : aucune sous-carte, aucune ligne `type`.
+
+## Amendement du 2026-12-18 (carte 573) : la mère est bornée par ses sous-cartes
+
+**Le constat.** Une mère reste en Cadrage ou en « En attente du Go » pendant que ses sous-cartes construisent, puis ne bouge qu'à la fin de la dernière.
+Le board lit un sujet « pas encore lancé » alors que ses pièces sont en validation. Cet amendement **renverse l'option écartée** « la mère qui suit
+la colonne de ses sous-cartes » (carte 163) : la mère ne saute pas la validation, puisque la règle de fin ne change pas (D7 : toutes à un état de fin) et que
+les fins n'entrent pas dans le calcul.
+
+**La règle** (la règle du Directeur, appliquée par le core).
+- **Les sous-cartes comptées** sont celles qui ne sont pas archivées et pas à une fin (D9). Le rang d'un état est sa position dans `[[states]]` ; une fin n'est jamais une borne, donc une sous-carte `closed` ne tire pas la mère.
+- **Les bornes** : de la sous-carte comptée la moins avancée à la plus avancée (`Cycle._bounds`). Sans sous-carte au travail, il n'y a pas de bornes.
+- **Le refus** (T1) : `card state` vers un état qui n'est pas une fin et qui sort des bornes est refusé, REFUSED / `BOUNDS`, après `PATH` et `FROM` et avant `CONDITION`. Le `why`, en français, nomme les deux bornes et les sous-cartes qui s'y trouvent ; rien n'est écrit. Les fins échappent aux bornes : `closed` reste possible, `delivered` reste régi par `{ children = "ended" }`. Passant par `admit`, le refus est aussi ce que `moves` montre à la console.
+- **Le ramenage** (T2) : quand la mère est avant la borne basse ou après la borne haute, le core la met sur la borne franchie, **sans `admit`** (ses sous-cartes ont passé leurs conditions, la mère n'a pas à produire son verdict de cadrage). Une ligne `state` signée par le moteur nomme les sous-cartes. Il se fait au mouvement, à l'archivage ou au désarchivage d'une sous-carte, à une décision sur elle, et au passage du moteur (idempotent). Il ne touche pas une mère à une fin ni archivée, et laisse la mère où elle est quand la borne n'est pas sur le chemin de son type.
+- **Pas de place dans une file** (T3) : une mère ne tient aucune place dans la file d'un état à capacité limitée et n'y attend pas (sinon interblocage avec ses propres sous-cartes, comme `Reads.stays`). La capacité du board ne change pas.
+- **Le silence des stage stewards** (T3) : un ramenage ne prévient pas le stage steward de l'état d'arrivée : la mère n'a ni PR ni session de construction.
+- **La grammaire** (T4) : `[split] parent` doit contenir tous les états, hors fins, que parcourent les autres types, et avoir depuis chacun un état qui lit les sous-cartes en un pas (`reunites`, carte 418). Sans cela, une mère ramenée à `landing` ne pourrait plus atteindre `delivered` (la panne de la 387). Le steward de l'instance élargit le `large` des boards avant l'installation de cette grammaire.
+
+**Ce qui ne change pas.** La réunion (D7 bis b) réveille la mère une fois quand plus aucune sous-carte n'est au travail ; son orchestrateur la mène à sa fin. La règle ne s'applique alors plus.
+
+**Une conséquence.** La mère ne peut pas devancer ses sous-cartes : à la naissance, tant que toutes sont à `framing`, elle ne peut pas entrer dans `go`. Elle y est ramenée dès que l'une d'elles y arrive.
 
 ## Les décisions
 

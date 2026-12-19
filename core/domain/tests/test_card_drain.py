@@ -203,12 +203,12 @@ def test_a_parent_card_counts_neither_in_the_stock_nor_in_the_exits_and_its_sub_
     mother = born(w, at(2))
     w.at = at(2, 1)
     subs = w.cards.split(str(mother), Split(cards=[SubCard(title="A"), SubCard(title="B")]))
-    move(w, mother, "build", at(3))
+    for s in subs:  # a mother does not go ahead of her sub-cards (card 573)
+        move(w, s.id, "build", at(3))
+    move(w, subs[0].id, "validation", at(3, 5))
+    move(w, mother, "build", at(3, 6))
     move(w, mother, "validation", at(4))  # the mother leaves build: not an exit
     move(w, mother, "build", at(5))  # and is back: not in the stock
-    for s in subs:
-        move(w, s.id, "build", at(3))
-    move(w, subs[0].id, "validation", at(6))
     got = drains(w)["build"]
     assert (got.cards, got.exits) == (1, 1)
 
