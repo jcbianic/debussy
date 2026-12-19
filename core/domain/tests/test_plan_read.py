@@ -55,3 +55,27 @@ def test_placing_an_intake_changes_its_horizon_and_its_place_and_nothing_else_of
     assert world.ledger.db.execute("SELECT * FROM cards").fetchall() == cards_before
     world.plans.set(a, undo, DIRECTOR)
     assert world.plans.read(Cut()).columns[4].tiles[0].intake == before
+
+
+def _statements(world, boards: int) -> int:
+    from conftest import BOARDS
+    from debussy.card import NewCard
+
+    for i in range(boards):
+        world.define(f"p{i}", BOARDS["build"])
+        world.cards.create(NewCard(title=f"Carte {i}", board=f"p{i}"))
+    sent: list[str] = []
+    world.ledger.db.set_trace_callback(sent.append)
+    try:
+        world.plans.read(Cut())
+    finally:
+        world.ledger.db.set_trace_callback(None)
+    return len([s for s in sent if s.lstrip().upper().startswith(("SELECT", "WITH"))])
+
+
+def test_the_plan_reads_alike_whatever_the_number_of_boards(tmp_path):
+    from conftest import World
+
+    one = _statements(World(cap=40, folder=tmp_path / "one"), 1)
+    five = _statements(World(cap=40, folder=tmp_path / "five"), 5)
+    assert one == five
