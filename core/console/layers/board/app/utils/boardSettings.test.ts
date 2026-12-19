@@ -48,7 +48,7 @@ test("a file not read yet is not an alarm", () => {
 
 // The families of the page: one per table of the file, and the two read across (the posts held, the groups of issues).
 const detail = (more = {}, board = {}) => ({
-  board: { post: false, problem: "", states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
+  board: { post: false, problem: "", states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], lots: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
   clones: [],
   ...more,
 }) as unknown as Parameters<typeof boardSettings>[0];
@@ -79,7 +79,7 @@ test("the line of a setting is the one of its place, 0 when the file does not de
 });
 
 test("the families come in the order of the file, then the two read across", () => {
-  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "split", "targets", "routines", "presets", "test", "posts", "groups"]);
+  assert.deepEqual(boardSettings(detail(), {}, [], []).map((f) => f.id), ["board", "repositories", "recipes", "states", "columns", "types", "artifacts", "activity", "watch", "split", "targets", "routines", "presets", "test", "posts", "groups", "lots"]);
 });
 
 test("a table with a place is set, with its entries counted from the places; the others are by default", () => {
@@ -111,10 +111,17 @@ test("the posts are set when someone holds one, the groups when there is one", (
   assert.deepEqual([fam(none, "posts").status, fam(none, "groups").status], ["default", "default"]);
 });
 
+test("568:C6 the lots are set when the board declares one, by default without: the ledger's, so an unreadable definition keeps them", () => {
+  const some = boardSettings(detail({}, { lots: [{ name: "1.9.0", state: "open" }, { name: "1.8.0", state: "landed" }] }), {}, [], []);
+  assert.deepEqual([fam(some, "lots").status, fam(some, "lots").count], ["set", 2]);
+  assert.equal(fam(boardSettings(detail(), {}, [], []), "lots").status, "default");
+  assert.deepEqual([fam(boardSettings(detail({}, { problem: "x", lots: [{}] }), null, [], []), "lots").status], ["set"]);
+});
+
 test("a definition that does not read marks bad the one family its problem names, leaves the others unchecked, and the two read across alone", () => {
   const list = boardSettings(detail({}, { problem: "decisions : se déclare dans un type de carte" }), null, [], []);
   assert.equal(fam(list, "types").status, "bad");
-  assert.ok(list.filter((f) => f.id !== "posts" && f.id !== "groups" && f.id !== "types" && f.id !== "board").every((f) => f.status === "unchecked"));
+  assert.ok(list.filter((f) => f.id !== "posts" && f.id !== "groups" && f.id !== "lots" && f.id !== "types" && f.id !== "board").every((f) => f.status === "unchecked"));
   assert.equal(fam(list, "groups").status, "default");
 });
 
@@ -122,7 +129,7 @@ test("a problem that names a place is its family's (`types[1].states[2]`, `watch
   assert.equal(fam(boardSettings(detail({}, { problem: "types[1].states[2] : « qa » inconnu" }), null, [], []), "types").status, "bad");
   assert.equal(fam(boardSettings(detail({}, { problem: "watch.pool : 0" }), null, [], []), "watch").status, "bad");
   const none = boardSettings(detail({}, { problem: "le fichier est vide" }), null, [], []);
-  assert.ok(none.filter((f) => f.id !== "posts" && f.id !== "groups" && f.id !== "board").every((f) => f.status === "unchecked"));
+  assert.ok(none.filter((f) => f.id !== "posts" && f.id !== "groups" && f.id !== "lots" && f.id !== "board").every((f) => f.status === "unchecked"));
 });
 
 test("a post's board shows its identity alone: no other family, whatever its file says", () => {
