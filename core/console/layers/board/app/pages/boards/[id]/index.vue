@@ -231,6 +231,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #mark="{ card }">
+          <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" />
           <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
         </template>
         <template #drain="{ column }">

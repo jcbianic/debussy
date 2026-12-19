@@ -613,6 +613,8 @@
         "renamed": "renamed the card: « {text} »",
         "theme": "filed the card under the theme « {text} »",
         "themeBare": "took the theme off the card",
+        "lot": "put the card in the lot « {text} »",
+        "lotBare": "took the card out of its lot",
         "split": "cut the card into sub-cards: {text}",
         "archived": "archived the card: {text}",
         "archivedBare": "archived the card",
