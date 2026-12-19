@@ -158,6 +158,7 @@ from debussy.card.views import (
     CardInstruments,
     CardLinks,
     CardListing,
+    CardLot,
     CardProgress,
     CardRelations,
     CardView,
@@ -595,7 +596,7 @@ class Cards:
     def set(self, key: str, change: Change, caller: Caller = DIRECTOR) -> CardView:
         """One field of the card's record changed (`change.py`: its state, its type, its title, archived, put aside), every change
         the same way: who may ask it (`change.permitted`), the caller's own card (`_own`), its value (`change.checked`); in ONE
-        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_archived`, `_aside`, `_following`: it refuses, or
+        transaction the card read, the change's own rule (`_to_state`, `_to_type`, `_titled`, `_themed`, `_lotted`, `_archived`, `_aside`, `_following`: it refuses, or
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
@@ -606,6 +607,7 @@ class Cards:
             "type": self._to_type,
             "title": self._titled,
             "theme": self._themed,
+            "lot": self._lotted,
             "archived": self._archived,
             "aside": self._aside,
             "following": self._following,
@@ -680,7 +682,7 @@ class Cards:
         is how it is found. A theme that folds like one the board's cards carry takes that spelling. Its handler is not told: the
         card is done, and a message would wake a session for nothing."""
         owner = d.owner(c.id)
-        if not is_director(caller) and j.directors_theme(self._journals.last([owner], ("theme",)).get(owner)):
+        if not is_director(caller) and j.directors(self._journals.last([owner], ("theme",)).get(owner)):
             raise refused("DIRECTOR_THEME", "le Directeur a donné ce thème : lui seul le change")
         to = next((t for t in self._store.themes(c.board) if ch.fold(t) == ch.fold(change.to)), change.to) if change.to else ""
         if c.theme == to:
@@ -688,6 +690,35 @@ class Cards:
         at = self._clock()
         self._store.set_theme(c.id, to, at)
         return _Made(at, "theme", to, {"from": c.theme})
+
+    def _lotted(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
+        """The card's lot becomes one of its board's open lots (card 568), found by its name folded and kept as the board spells it; empty
+        detaches it. INVALID `LOT` for a lot its board does not have, naming the open ones; REFUSED `LANDED` for a landed one. A lot the
+        Director gave is his alone to change. Its handler is told, unless it changed it itself: its card is aimed elsewhere."""
+        self._unarchived(c)
+        if not c.board:
+            raise invalid("NO_BOARD", f"carte {c.id} : sur aucun board, elle n'a pas de lot")
+        owner = d.owner(c.id)
+        if not is_director(caller) and j.directors(self._journals.last([owner], ("lot",)).get(owner)):
+            raise refused("DIRECTOR_LOT", "le Directeur a donné ce lot : lui seul le change")
+        to, goal = "", ""
+        if change.to:
+            found = self._boards.lots(c.board)
+            lot = next((x for x in found if ch.fold(x.name) == ch.fold(change.to)), None)
+            if lot is None:
+                open_ = ", ".join(x.name for x in found if x.state == "open") or "aucun"
+                raise invalid("LOT", f"le board {c.board} n'a pas de lot {change.to!r} ; ses lots ouverts : {open_}")
+            if lot.state == "landed" and lot.name != c.lot:
+                raise refused("LANDED", f"le lot {lot.name!r} a atterri : une carte n'y entre plus")
+            to, goal = lot.name, lot.goal
+        if c.lot == to:
+            return None
+        at = self._clock()
+        self._store.set_lot(c.id, to, at)
+        told = f"Ta carte {c.id} « {c.title} » change de lot : {c.lot or 'aucun'} devient {to or 'aucun'}."
+        if goal:
+            told += f" Objectif du lot : {goal}"
+        return _Made(at, "lot", to, {"from": c.lot}, then=lambda now: self._tells(now, told, caller))
 
     def _archived(self, c: CardEntry, change: Change, caller: Caller) -> _Made | None:
         """Archived: out of the default lists and off its board; the card and its journal are kept. Idempotent: the first archiving
@@ -1747,6 +1778,8 @@ class Cards:
         shown = sorted([*reach.direct, *reach.own.sessions, *below], key=lambda s: s.started_at, reverse=True)  # `below` counts once
         groups = j.groups(journal, held, w, names, awaited, working)
         thread, said = self._thread(handler, groups)  # the handler's runs, read from the ledger with the card's lock released
+        on_board = list(self._boards.lots(c.board)) if cycles else []
+        carried = next((CardLot(name=x.name, goal=x.goal, state=x.state) for x in on_board if x.name == c.lot), None)
         return CardDetail(
             follows=follows,
             followed_by=followed_by,
@@ -1759,6 +1792,8 @@ class Cards:
                 cycles is not None and cycles.cards.validating(facts),
             ),
             card=self._reading.card(c, names),
+            lot=carried,
+            lots=[x.name for x in on_board if x.state == "open"] if c.archived_at is None else [],
             title_provisional=j.provisional(j.titled(journal)),
             board_name=board.name if (board := self._boards.rules(c.board) if cycles else None) else "",
             board_icon=board.icon if board else "",

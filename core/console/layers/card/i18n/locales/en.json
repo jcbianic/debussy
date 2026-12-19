@@ -219,6 +219,12 @@
       "field": "The card's theme",
       "save": "Save the theme"
     },
+    "lot": {
+      "title": "Lot",
+      "none": "No lot",
+      "field": "The card's lot",
+      "landed": "{name} · landed"
+    },
     "rename": {
       "field": "Card title",
       "save": "Save the title",

@@ -179,6 +179,7 @@ class CardView(View):
     asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
     director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
     theme: str = ""  # the subject of the product it moved forward (ADR 0111); empty: none
+    lot: str = ""  # the lot of its board that carries it (card 568), a name; empty: none
     tuning: Tuning | None = None  # what it asked of its handler's agent at its creation (ADR 0115), the values chosen alone; None: nothing
 
     @classmethod
@@ -218,6 +219,7 @@ class CardView(View):
             asked_from_name=(asked or {}).get(c.asked_from) or c.asked_from,
             director=c.director,
             theme=c.theme,
+            lot=c.lot,
             tuning=Tuning.model_validate_json(c.tuning) if c.tuning else None,
         )
 
@@ -1277,6 +1279,14 @@ class CardMark(View):
     files: list[CardMarkFile] = []
 
 
+class CardLot(View):
+    """The lot of its board a card is carried by (card 568): its name, its goal and its state, `open` or `landed`."""
+
+    name: str
+    goal: str
+    state: str
+
+
 class CardDetail(View):
     """A card, its journal (oldest first), its assignments' sessions (newest first, archived ones too, with those it owns directly) and its
     handler's current session among them, its artifacts and the decisions taken on it (oldest first), and on a board each other
@@ -1286,6 +1296,8 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
+    lot: CardLot | None = None  # the lot that carries it, as its board keeps it; None: none
+    lots: list[str] = []  # the open lots of its board, what the rail offers (empty: none, or on no board, or archived)
     title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
     board_name: str = ""  # its board's name, what a person reads (empty on no board)
     board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)

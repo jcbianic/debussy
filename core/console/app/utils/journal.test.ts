@@ -20,6 +20,8 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("renamed", "Un titre précis"), "a renommé la carte : « Un titre précis »");
   assert.equal(says("theme", "La conversation"), "a classé la carte dans le thème « La conversation »");
   assert.equal(says("theme", ""), "a retiré le thème de la carte");
+  assert.equal(says("lot", "1.9.0"), "a mis la carte dans le lot « 1.9.0 »");   // 568:C9
+  assert.equal(says("lot", ""), "a sorti la carte de son lot");
   assert.equal(says("archived", ""), "a archivé la carte");
   assert.equal(says("archived", "en double"), "a archivé la carte : en double");
   assert.equal(says("unarchived", ""), "a désarchivé la carte");
@@ -107,6 +109,7 @@ test("a line's icon is its role's, the generic dot never; a row without a role t
   assert.equal(journalLineIcon({ role: "judges", kind: "decision" }), "i-lucide-gavel");
   assert.equal(journalLineIcon({ kind: "renamed" }), "i-lucide-pencil-line");
   assert.equal(journalLineIcon({ kind: "theme" }), "i-lucide-tag");   // a timeline row
+  assert.equal(journalLineIcon({ kind: "lot" }), "i-lucide-package");
   assert.equal(journalLineIcon({ kind: "recap" }), "i-lucide-scroll-text");
   assert.equal(journalLineIcon({ kind: "whatever" }), "i-lucide-dot");
 });

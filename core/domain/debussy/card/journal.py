@@ -165,6 +165,7 @@ ROLES: Mapping[str, Role] = {  # what each of the core's kinds of line does, whi
     "type": "edits",
     "renamed": "edits",
     "theme": "edits",
+    "lot": "edits",
     "archived": "holds",
     "unarchived": "holds",
     "paused": "holds",
@@ -244,8 +245,8 @@ def titled(lines: Iterable[Entry]) -> Entry | None:
     return next((e for e in reversed(list(lines)) if e.kind in TITLED), None)
 
 
-def directors_theme(line: Entry | None) -> bool:
-    """Whether the card's theme is one the Director gave: the last `theme` line is his. Only he changes it."""
+def directors(line: Entry | None) -> bool:
+    """Whether the field a line last set (a theme, a lot) is one the Director gave: that line is his. Only he changes it."""
     return line is not None and is_director(line.actor)
 
 

@@ -615,6 +615,8 @@
       "state": "{where} — {made}"
     },
     "lots": {
+      "pip": "Lot {name}",
+      "pipLanded": "Lot {name} · atterri",
       "title": "Lots",
       "hint": "Ce que le board livre en une fois, dans l'ordre de la livraison · déclarés sur cette machine, pas dans le fichier.",
       "col": { "name": "Lot", "goal": "Objectif", "cards": "Cartes", "state": "État" },

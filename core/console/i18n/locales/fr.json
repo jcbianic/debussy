@@ -613,6 +613,8 @@
         "renamed": "a renommé la carte : « {text} »",
         "theme": "a classé la carte dans le thème « {text} »",
         "themeBare": "a retiré le thème de la carte",
+        "lot": "a mis la carte dans le lot « {text} »",
+        "lotBare": "a sorti la carte de son lot",
         "split": "a découpé la carte en sous-cartes : {text}",
         "archived": "a archivé la carte : {text}",
         "archivedBare": "a archivé la carte",

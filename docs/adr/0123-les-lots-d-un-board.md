@@ -1,6 +1,6 @@
 # ADR 0123 — Les lots d'un board
 
-**Statut** : proposé (2026-12-19) ; T1 construit. Carte 568 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0029 (les groupes d'issues), ADR 0063, ADR 0065, ADR 0078, ADR 0110, ADR 0111.
+**Statut** : proposé (2026-12-19) ; T2 construit. Carte 568 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0029 (les groupes d'issues), ADR 0063, ADR 0065, ADR 0078, ADR 0110, ADR 0111.
 
 ## Le problème
 
@@ -8,7 +8,7 @@ Un board qui publie par versions (`1.9.0`) n'a aucun objet pour dire « cette ca
 
 ## Les décisions
 
-**D1. Un lot est un objet du board.** Il porte un nom (40 caractères au plus, unique sur son board une fois replié par `fold`, la première graphie gardée), un objectif (600 au plus) et un état : `open`, puis `landed`. Il est tenu au ledger par Board (table `board_lots`, migration 136), jamais dans le fichier du board : c'est la définition du Directeur, comme les groupes d'issues. Il ne se renomme pas et ne se retire que vide (`unlot`), pour que `cards.lot` ne soit jamais orphelin. Il n'y a pas d'état « fermé ». Un lot atterri n'accepte plus de carte. Faire atterrir un lot, ou le rouvrir, est réservé au Directeur (`refused("DIRECTOR")`, exit 3) ; déclarer un lot ou changer son objectif reste ouvert à une session. Chaque geste (création, objectif, atterrissage, réouverture, retrait) écrit une ligne `lot` au journal du board, `data.act` valant `created`, `goal`, `landed`, `opened` ou `removed`. Le lot est facultatif dans le core : un board qui veut l'exiger le dit dans ses consignes.
+**D1. Un lot est un objet du board.** Il porte un nom (40 caractères au plus, une ligne, sans `/` (un mot de son adresse), les blancs repliés comme Card les replie : une règle, écrite une fois par Card ; unique sur son board une fois replié par `fold`, la première graphie gardée), un objectif (600 au plus) et un état : `open`, puis `landed`. Il est tenu au ledger par Board (table `board_lots`, migration 136), jamais dans le fichier du board : c'est la définition du Directeur, comme les groupes d'issues. Il ne se renomme pas et ne se retire que vide (`unlot`), pour que `cards.lot` ne soit jamais orphelin. Il n'y a pas d'état « fermé ». Un lot atterri n'accepte plus de carte. Faire atterrir un lot, ou le rouvrir, est réservé au Directeur (`refused("DIRECTOR")`, exit 3) ; déclarer un lot ou changer son objectif reste ouvert à une session. Chaque geste (création, objectif, atterrissage, réouverture, retrait) écrit une ligne `lot` au journal du board, `data.act` valant `created`, `goal`, `landed`, `opened` ou `removed`. Le lot est facultatif dans le core : un board qui veut l'exiger le dit dans ses consignes.
 
 **D2. La carte porte son lot, comme son thème (ADR 0111)** (T2). `cards.lot`, `Change.lotted`, vérifié parmi les lots ouverts de son board ; le Directeur a le dernier mot (`DIRECTOR_LOT`) ; le handler est prévenu : un changement de lot coûte un reciblage, que l'agent fait. Debussy ne recible rien.
 
@@ -24,4 +24,4 @@ La release du Plan comme support ; `[[lots]]` dans le fichier du board ; un arte
 
 ## Tranches
 
-T1 (cette PR) : le board déclare ses lots (`board lot`, `board unlot`, `board show`). T2 : la carte porte son lot, avec le rail et la tuile de la console. T3 (carte séparée, board Medicis) : Inklyne s'en sert.
+T1 (construite) : le board déclare ses lots (`board lot`, `board unlot`, `board show`). T2 (construite, PR suivante) : la carte porte son lot, avec le rail et la tuile de la console. T3 (carte séparée, board Medicis) : Inklyne s'en sert.
