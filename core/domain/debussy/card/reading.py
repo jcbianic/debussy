@@ -943,33 +943,50 @@ class Reading:
         return [(c, self.figures(c, cycles, costs[c.id], now)) for c in cards]
 
     def reach(self, card: int) -> _Reach:
-        """Everything that works for a card, from the ledger alone: the sessions given to it by hand, its assignments (depth 0) and the
-        delegations below them (depth 1, 2…, each owned by an assignment of the level above), each with its sessions and their cost."""
-        owner = f"card:{card}"
+        """Everything that works for a card (`reaches` of one)."""
+        return self.reaches([card])[card]
+
+    def reaches(self, cards: Sequence[int]) -> dict[int, _Reach]:
+        """Everything that works for each of these cards, from the ledger alone, in the reads of one: the sessions given to it by hand,
+        its assignments (depth 0) and the delegations below them (depth 1, 2…, each owned by an assignment of the level above), each
+        with its sessions and their cost."""
+        owners = [f"card:{c}" for c in dict.fromkeys(cards)]
+        if not owners:  # `find` with no owner is every session
+            return {}
         with self._lock:
-            direct = self._sessions.find(owner=owner, archived=None)
-        reached = self._agents.reach([owner], MAX_DELEGATION_DEPTH)[owner].assignments  # the structure: depth, order
-        parents = [owner, *dict.fromkeys(r.key for r in reached)]  # whose assignments and sessions are read, in full, at once
-        owned = self._agents.owned_by(parents)
-        spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
-        sessions, owners, assigned = [*direct], [owner], []
-        sessions += owned[owner].sessions
-        for r in reached:
-            above = owned[r.parent or owner]
-            view = next(a for a in above.assignments if a.key == r.key)
-            mine = [s for s in above.sessions if s.owner == r.key]
-            spends.append(d.Spend(r.depth, r.role, sum(s.tree_cost_usd for s in mine)))
-            if r.depth:
-                sessions += mine
-            owners.append(r.key)
-            assigned.append((r.depth, view, mine))
-        return _Reach(spends, sessions, owners, direct, assigned, owned[owner])
+            found = self._sessions.find(owners=owners, archived=None)
+        reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the structure: depth, order
+        parents = {p: None for o in owners for p in (o, *dict.fromkeys(r.key for r in reached[o].assignments))}
+        owned = self._agents.owned_by(builtins.list(parents))  # whose assignments and sessions are read, in full, at once
+        out = {}
+        for owner in owners:
+            direct = [s for s in found if s.owner == owner]
+            spends = [d.Spend(None, "", s.tree_cost_usd) for s in direct]
+            sessions, keys, assigned = [*direct], [owner], []
+            sessions += owned[owner].sessions
+            for r in reached[owner].assignments:
+                above = owned[r.parent or owner]
+                view = next(a for a in above.assignments if a.key == r.key)
+                mine = [s for s in above.sessions if s.owner == r.key]
+                spends.append(d.Spend(r.depth, r.role, sum(s.tree_cost_usd for s in mine)))
+                if r.depth:
+                    sessions += mine
+                keys.append(r.key)
+                assigned.append((r.depth, view, mine))
+            out[int(owner.removeprefix("card:"))] = _Reach(spends, sessions, keys, direct, assigned, owned[owner])
+        return out
 
     def work(self, owned: Sequence[SessionView]) -> tuple[builtins.list[TreeNode], Sequence[Job]]:
         """What the sessions `owned` did: their trees' sessions (with their runs) and the jobs those asked of the queue, live and ended.
         The one way the timeline and the drain read the work, the lock released."""
-        nodes = [x for s in owned for x in self._sessions.tree(s.id).sessions]
-        return nodes, self._history([x.id for x in nodes])
+        return self.works([owned])[0]
+
+    def works(self, groups: Sequence[Sequence[SessionView]]) -> builtins.list[tuple[builtins.list[TreeNode], Sequence[Job]]]:
+        """`work` of each group of sessions, in the reads of one: every tree at once, every job at once."""
+        trees = self._sessions.trees({s.id for g in groups for s in g})
+        nodes = [[x for s in g for x in trees[s.id].sessions] for g in groups]
+        jobs = self._history(sorted({x.id for ns in nodes for x in ns}))
+        return [(ns, [j for j in jobs if j.owner in {x.id for x in ns}]) for ns in nodes]
 
     @staticmethod
     def runs(nodes: Sequence[TreeNode], labels: Mapping[str, str]) -> builtins.list[tl.Run]:

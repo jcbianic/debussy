@@ -553,6 +553,29 @@ class SessionStore:
         said = [_load(Message, r) for r in self._db.execute(f"SELECT * FROM messages WHERE {in_tree} ORDER BY id", (ids,))]
         return found, runs, said
 
+    def families(self, roots: Iterable[str], limit: int) -> dict[str, tuple[list[SessionEntry], list[Run]]]:
+        """For each of these root sessions, the sessions below it, itself included (those whose owner is a session, recursively), at
+        most `limit` of them, the nearest first, and their runs: `family` for many roots, one recursive query and one for the runs,
+        no message, no write."""
+        rows = self._db.execute(
+            "WITH RECURSIVE t(root, id, depth) AS (SELECT id, id, 0 FROM sessions WHERE id IN (SELECT value FROM json_each(?))"
+            " UNION SELECT t.root, s.id, t.depth+1 FROM sessions s JOIN t ON s.owner_kind='session' AND s.owner_ref=t.id"
+            " WHERE t.depth < 64)"
+            " SELECT t.root AS root_id, s.* FROM t JOIN sessions s ON s.id=t.id ORDER BY t.root, t.depth, s.started_at, s.id",
+            (json.dumps(sorted(set(roots))),),
+        ).fetchall()
+        found: dict[str, list[SessionEntry]] = {}
+        for r in rows:
+            if len(mine := found.setdefault(r["root_id"], [])) < limit:
+                mine.append(_load(SessionEntry, r))
+        every = [s.id for mine in found.values() for s in mine]
+        runs: dict[str, list[Run]] = {}
+        for r in self._db.execute(
+            "SELECT * FROM runs WHERE session_id IN (SELECT value FROM json_each(?)) ORDER BY session_id, n", (json.dumps(every),)
+        ):
+            runs.setdefault(r["session_id"], []).append(_load(Run, r))
+        return {root: (mine, [r for s in mine for r in runs.get(s.id, ())]) for root, mine in found.items()}
+
     def name_taken(self, name: str) -> bool:
         """A session not archived carries this name."""
         return self._db.execute("SELECT 1 FROM sessions WHERE name=? AND archived_at IS NULL", (name,)).fetchone() is not None

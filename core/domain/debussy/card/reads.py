@@ -198,9 +198,10 @@ class BoardReads:
         asked = [(col.id, col.states) for col in cycles.columns if col.drain]
         if asked:  # the drain counts what the sessions did: read for the cards that left a column of it in the window, no other
             wanted = [set(states) for _, states in asked]
-            for i, (c, journal, held) in enumerate(read):
-                if any(st.passages(phases[i], states, now) for states in wanted):
-                    phases[i] = self._worked(c, journal, held, cycles, now)
+            left = [i for i, p in enumerate(phases) if any(st.passages(p, states, now) for states in wanted)]
+            if left:  # none left the column: no card to read the work of (an empty ask would read every session)
+                for i, spans in zip(left, self._worked([read[i] for i in left], cycles, now), strict=True):
+                    phases[i] = spans
         states = [x for x in cycles.cards.states if not x.end]
         limits = dict(cycles.cards.targets.stay)
         rows = st.stays(phases, [x.id for x in states], limits, now)
@@ -505,20 +506,24 @@ class BoardReads:
         return j.quality(board, ended, times).model_copy(update={"usual": mine})
 
     def _worked(
-        self, c: CardEntry, journal: Sequence[Entry], held: Mapping[int, Artifact], cycles: Cycles | None, now: str
-    ) -> builtins.list[st.Span]:
-        """`c`'s phases as the stays read them, with the time its sessions were active in each (`Split.active`): its timeline told with
-        its runs and jobs, which the lock released lets `_work` read."""
-        nodes, jobs = self._reading.work(self._reading.reach(c.id).sessions)
-        t = tl.timeline(
-            journal,
-            self._reading.runs(nodes, {}),
-            self._reading.awaits(c, journal, held, cycles),
-            jobs=jobs,
-            end=c.archived_at or now,
-            live=c.archived_at is None,
-        )
-        return [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait, p.split.active) for p in t.phases]
+        self, cards: Sequence[tuple[CardEntry, Sequence[Entry], Mapping[int, Artifact]]], cycles: Cycles | None, now: str
+    ) -> builtins.list[builtins.list[st.Span]]:
+        """The phases of each card as the stays read them, with the time its sessions were active in each (`Split.active`): its
+        timeline told with its runs and jobs, which the lock released lets `_work` read, for all the cards in the reads of one."""
+        reaches = self._reading.reaches([c.id for c, _, _ in cards])
+        works = self._reading.works([reaches[c.id].sessions for c, _, _ in cards])
+        out = []
+        for (c, journal, held), (nodes, jobs) in zip(cards, works, strict=True):
+            t = tl.timeline(
+                journal,
+                self._reading.runs(nodes, {}),
+                self._reading.awaits(c, journal, held, cycles),
+                jobs=jobs,
+                end=c.archived_at or now,
+                live=c.archived_at is None,
+            )
+            out.append([st.Span(p.state, p.start, p.end, p.split.net, p.split.wait, p.split.active) for p in t.phases])
+        return out
 
     def _places(self, board: str, columns: Sequence[tuple[str, Sequence[str]]]) -> dict[str, int]:
         """Where cards work at once in each column, at most (0: no limit): the capacity of its state, or the sum of its states', none
