@@ -151,7 +151,7 @@ def test_the_pass_sums_the_runs_once(world):
     for name in "bcd":
         tell(world, name)  # three messages wait
     sums = []
-    world.ledger.db.set_trace_callback(lambda q: sums.append(q) if "SUM(cost_usd)" in q else None)
+    world.ledger.db.set_trace_callback(lambda q: sums.append(q) if "SUM(r.cost_usd)" in q else None)
     world.sessions.sweep()
     world.ledger.db.set_trace_callback(None)
     assert len(sums) == 1
