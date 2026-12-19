@@ -94,7 +94,7 @@ try {
   console.log(`seeded ${cards.length} cards, ${INTAKES} ideas in ${Math.round((Date.now() - seeding) / 1000)} s`);
   await seed.close();
 
-  const gate = cards.find((c) => c.type === "gate") ?? cards[0], work = cards.find((c) => c.type === "work") ?? cards[0];
+  const work = cards.find((c) => c.type === "work") ?? cards[0];
   const PAGES = {
     home: { path: "/", ready: "[data-test=home-total], main", link: `a[href="/"]` },
     board: { path: `/boards/${ids[0]}`, ready: "[data-test=board-new-card], [data-test=board-card]", link: `a[href="/boards/${ids[0]}"]` },
