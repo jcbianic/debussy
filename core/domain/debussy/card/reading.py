@@ -270,10 +270,9 @@ class Reading:
                 weighed[o] = [e for e in read[o] if e.kind in mine] if mine != kinds else read[o]
         with self._lock:
             families = self.families(everyone, {x.board: r for x, r in zip(slices, rules_of, strict=True)}, weighed)
-        reach = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the sessions given by hand, its assignments', its delegations'
-        if whole:  # the lines of the population are counted whole: their work is read with the cards' own
-            rest = [d.owner(c.id) for line in lines_of for c in line.values() if d.owner(c.id) not in reach]
-            reach |= self._agents.reach(rest, MAX_DELEGATION_DEPTH) if rest else {}
+        # the sessions given by hand, its assignments', its delegations'; the lines of a read whole count the work of their population too
+        wide = [*owners, *(d.owner(c.id) for line in lines_of for c in line.values())] if whole else owners
+        reach = self._agents.reach(list(dict.fromkeys(wide)), MAX_DELEGATION_DEPTH)
         delegated = {o: x.below() for o, x in reach.items()}  # in no session's tree
         owned = {o: sorted([*reach[o].direct, *reach[o].sessions], key=lambda s: s.started_at, reverse=True) for o in owners}
         known = {s.id: c.id for c in everyone for s in [*owned[d.owner(c.id)], *delegated[d.owner(c.id)]]}
