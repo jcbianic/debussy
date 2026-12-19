@@ -679,8 +679,8 @@ have ended (ADR 0069). It and its sub-cards may `tell` each other, never sisters
 _Avoid_: Epic, family, child, subtask
 
 **Bounds (of a parent card)**:
-The states from its least advanced sub-card at work to its most advanced, in the board's order: the parent card stays between them, brought back to the bound it crossed and refused any move outside (ADR 0069). French: *bornes*.
-_Avoid_: Range, clamp, placing the mother
+The states from its least advanced sub-card at work to its most advanced, in the board's order: the parent card stays between them, brought back to the bound it crossed and refused any move outside (ADR 0069). French: *bornes*. The code calls the act *clamp* (`Pass.clamp`, `CycleRules.clamp`, the journal actor `engine("clamp")`): that name stays, it is persisted.
+_Avoid_: Range, placing the mother
 
 **Theme**:
 The subject of the product a card moved forward: one short name, one per card, that an agent gives and the Director corrects; the

@@ -776,6 +776,8 @@ def test_a_sub_card_that_redeposits_its_framing_after_its_go_no_longer_counts(fr
     err = refusal(lambda: framed.cards.set("1", Change.to_state("ongoing")))
     assert (err.kind, err.code) == (Kind.REFUSED, "CONDITION")
     assert "3 ne l'a pas" in err.why
+    frame(framed, 3)  # a new verdict: it counts again
+    assert framed.cards.set("1", Change.to_state("ongoing")).state == "ongoing"
 
 
 def test_an_archived_sub_card_leaves_the_count(framed):
@@ -979,6 +981,7 @@ def moves(w, card):
     return [(e.actor, e.text, dict(e.data)) for e in w.journal.of(f"card:{card}") if e.kind == "state"]
 
 
+@pytest.mark.proves("573:C1")
 def test_the_pass_brings_back_a_mother_that_went_ahead_of_her_sub_cards_and_says_who_is_at_the_bound(clamped):
     put_at(clamped, c1="go", c2="plan", c3="validation")
     clamped.cards.sweep()
@@ -988,12 +991,14 @@ def test_the_pass_brings_back_a_mother_that_went_ahead_of_her_sub_cards_and_says
     assert len(moves(clamped, 1)) == 2  # idempotent: the birth and the one bringing back
 
 
+@pytest.mark.proves("573:C2")
 def test_a_sub_card_that_moves_brings_the_mother_with_it_with_no_pass(clamped):
     put_at(clamped, c1="plan", c2="plan", c3="validation")
     clamped.cards.set("2", Change.to_state("implement"))
     assert stands(clamped) == "implement"
 
 
+@pytest.mark.proves("573:C3")
 def test_a_sub_card_that_falls_back_leaves_the_mother_until_all_are_below(clamped):
     put_at(clamped, c1="review", c2="review", c3="validation")
     clamped.cards.set("2", Change.to_state("implement"))
@@ -1033,6 +1038,7 @@ def test_a_mother_whose_bound_is_off_her_path_stays_where_she_is(world):
     assert stands(world) == "go" and len(moves(world, 1)) == 1
 
 
+@pytest.mark.proves("573:C7")
 def test_the_reunion_is_told_once_and_the_mother_enters_delivered_from_where_she_was_brought_back(clamped):
     put_at(clamped, c1="go", c2="plan", c3="validation")
     clamped.cards.sweep()
@@ -1043,6 +1049,17 @@ def test_the_reunion_is_told_once_and_the_mother_enters_delivered_from_where_she
     assert len([b for b in bodies(clamped, "card-1") if "« delivered »" in b]) == 1
     assert stands(clamped) == "validation"
     assert clamped.cards.set("1", Change.to_state("delivered")).state == "delivered"
+
+
+def test_a_mother_brought_back_to_a_state_that_wakes_is_not_woken_there(clamped):
+    woken_at = []
+    clamped.cards._pass._wake = lambda board, state: (lambda text, caller: woken_at.append(text) or True) if state == "plan" else None
+    put_at(clamped, c1="go", c2="plan", c3="validation")
+    clamped.cards.sweep()
+    clamped.cards.sweep()  # the first brings her back, the next would wake her
+    assert stands(clamped) == "plan"
+    assert [t for t in woken_at if "La requête 1 " in t] == []  # she did not enter it: the sub-card that did is woken
+    assert any("La requête 2 " in t for t in woken_at)
 
 
 def test_the_bringing_back_does_not_ask_what_the_state_asks_to_enter(world):

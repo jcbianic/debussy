@@ -302,7 +302,9 @@ class Pass:
             live = self._store.listed(board=board)
             told = self._store.told("wake", (c.id for c in live))
             aside = self._store.paused(c.id for c in live)
-        self.deliver(woken(board, live, told, lambda state: self._wake(board, state), aside), caller)
+            brought = self._store.told("clamped", (c.id for c in live))
+        entered = [c for c in live if brought.get(c.id) != (c.state, c.state_at)]  # a mother brought back there did not enter it (card 573)
+        self.deliver(woken(board, entered, told, lambda state: self._wake(board, state), aside), caller)
 
     def reunions(self, board: str, caller: Caller) -> None:
         """Each parent card alive is told to its handler once per gate that reads its sub-cards and opens (ADR 0069, D7 bis): the data
