@@ -21,7 +21,7 @@ const adding = ref(false);   // the form is folded until asked for
     <BaseTable v-if="lots.length" :rows="[...lots]" :columns="columns" :row-key="(l) => l.name" :row-attrs="(l) => ({ 'data-test': `board-lot-${l.name}` })">
       <template #cell-name="{ row }"><b>{{ row.name }}</b></template>
       <template #cell-goal="{ row }">{{ row.goal }}</template>
-      <template #cell-state="{ row }"><span :class="row.state === 'open' ? 'board-lots__open' : 'board-lots__landed'">{{ t(`board.lots.state.${row.state}`) }}</span></template>
+      <template #cell-state="{ row }"><span :class="row.state === 'open' ? 'board-lots__open' : 'board-lots__landed'">{{ row.state === 'open' ? t('board.lots.state.open') : t('board.lots.state.landed') }}</span></template>
       <template #cell-actions="{ row }">
         <span v-if="row.state === 'open'" class="board-lots__actions">
           <button type="button" data-test="board-lot-goal" @click="form = boardLotForm(row); adding = true">{{ t('board.lots.goal') }}</button>
