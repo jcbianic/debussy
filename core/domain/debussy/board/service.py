@@ -72,6 +72,7 @@ from __future__ import annotations
 import builtins
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -969,6 +970,12 @@ class Boards:
         with self._lock, self._store.transaction():
             self._store.set_post_off(b.id, post, None if on else self._clock())
         return self.stewards(b.id)
+
+    def surveying(self) -> AbstractContextManager[None]:
+        """One read that asks of many boards what each keeps on this machine (its row, its capacities, its pauses, what it told its
+        stewards): each of those tables is read once for all the boards, whatever their number, and not again until the scope ends. What
+        Card opens around a read of every board."""
+        return self._store.surveying()
 
     def holding(self, key: str) -> Holding:
         """What a board has set aside on this machine for its stewards: the posts switched off, since when, what its stage stewards were told, the

@@ -407,7 +407,7 @@ class Reading:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
-        with self._agents.naming():
+        with self._agents.naming(), self._boards.surveying():
             return self._read_board(board, query, only, agent, live, receipts, measured)
 
     def _read_board(
