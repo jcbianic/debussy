@@ -888,3 +888,44 @@ def test_the_resume_example_passes_board_check(cli):
     example = Path(__file__).resolve().parents[3] / "docs" / "examples" / "reprise.toml"
     r = cli("board", "check", "--file", str(example))
     assert r.exit_code == 0 and r.output.startswith("ok "), r.output
+
+
+@pytest.mark.proves("568:C1")
+def test_lot_sets_a_lot_show_lists_it_and_unlot_removes_it(world, cli):
+    world.add_board("p", "todo")
+    assert "(open)" not in cli("board", "show", "--id", "p").output  # a board without lots says nothing of them
+    r = cli("board", "lot", "--id", "p", "--name", "1.9.0", "--goal", "Met en avant les exercices quotidiens")
+    assert r.exit_code == 0 and r.output.strip() == "lot 1.9.0 (open): Met en avant les exercices quotidiens"
+    assert cli("board", "lot", "--id", "p", "--name", "2.0.0").output.splitlines()[-1] == "lot 2.0.0 (open)"
+    assert "lot 1.9.0 (open): Met en avant les exercices quotidiens" in cli("board", "show", "--id", "p").output
+    assert json.loads(cli("board", "lot", "--id", "p", "--name", "1.9.0", "--json").output)["lots"][0]["name"] == "1.9.0"
+    assert cli("board", "unlot", "--id", "p", "--name", "1.9.0").output.strip() == "lot 2.0.0 (open)"
+    assert cli("board", "unlot", "--id", "p", "--name", "2.0.0").output.strip() == "p: no lot"
+    assert "(open)" not in cli("board", "show", "--id", "p").output
+    assert cli("board", "unlot", "--id", "p", "--name", "2.0.0").exit_code == 1
+    assert cli("board", "unlot", "--id", "p").exit_code == 2
+
+
+@pytest.mark.proves("568:C2")
+def test_a_lot_name_too_long_or_missing_and_both_states_are_exit_2(world, cli):
+    world.add_board("p", "todo")
+    assert cli("board", "lot", "--id", "p", "--name", "x" * 41).exit_code == 2
+    assert cli("board", "lot", "--id", "p").exit_code == 2
+    assert cli("board", "lot", "--id", "p", "--name", "a", "--landed", "--open").exit_code == 2
+
+
+@pytest.mark.proves("568:C3")
+def test_the_director_lands_and_reopens_a_lot_a_session_is_refused(world, cli):
+    from debussy.agent import AssignmentTell, Birth
+
+    world.add_board("p", "todo")
+    folder = world.folder.parent / "agents"
+    folder.mkdir(exist_ok=True)
+    (folder / "ravel.toml").write_text("")
+    inside = {"DEBUSSY_SESSION_ID": world.assignments.tell(AssignmentTell(name="ravel-7", text="go", birth=Birth(role="ravel", owner="ticket:7"))).session}
+    assert cli("board", "lot", "--id", "p", "--name", "1.9.0", env=inside).exit_code == 0  # a session may declare one
+    refused = cli("board", "lot", "--id", "p", "--name", "1.9.0", "--landed", env=inside)
+    assert refused.exit_code == 3 and "DIRECTOR" in refused.output
+    assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--open", env=inside).exit_code == 3
+    assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--landed").output.strip() == "lot 1.9.0 (landed)"
+    assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--open").output.strip() == "lot 1.9.0 (open)"

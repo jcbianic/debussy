@@ -75,6 +75,12 @@
         filters (assignee: @me by default, "" for anyone); this machine's, kept by the ledger, never in the board's file
     debussy board ungroup --id ID --group G [--json]
         one of the board's issue groups removed
+    debussy board lot --id ID --name N [--goal TEXT] [--landed | --open] [--json]
+        one of the board's lots set (card 568): a release target the board declares, by its name (40 characters at most, unique once
+        folded: case and accents ignored) and its goal (600 at most; left out, kept). A new lot is born open. --landed lands it, --open
+        reopens it: the Director's alone (exit 3 for a session). Kept by the ledger, never in the board's file
+    debussy board unlot --id ID --name N [--json]
+        one of the board's lots removed (exit 1 when it has none)
     debussy board sync
         the engine's pass over the boards' folder: a new valid file is registered, a valid edited one adopted
 
@@ -100,6 +106,8 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
+    LotView,
+    Lots,
     IssueGroupView,
     NewBoard,
     NewIncident,
@@ -112,6 +120,7 @@ from debussy.board import (
     Routines,
     RoutineState,
     SetCapacity,
+    SetLot,
     SetPause,
     SetQueueShare,
     Stewards,
@@ -181,6 +190,7 @@ def board_text(b: BoardView) -> str:
         )
     lines += [f"issue group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.issues]
     lines += [f"pull group {g.id} « {g.label} »: {g.criteria}{group_repository(g)}" for g in b.pulls]
+    lines += lot_lines(b.lots)
     lines += [f"routine {r.id} « {r.label} »: a card every {every_text(r.every)}" for r in b.routines]
     if b.watch:
         agents = named(b.watch.steward.agent, b.watch.steward.agent_name)
@@ -195,6 +205,14 @@ def board_text(b: BoardView) -> str:
 def group_repository(g: IssueGroupView) -> str:
     """Whose issues a group reads, said when it is not the default repository's."""
     return f" (repository {g.repository})" if g.connected else ""
+
+
+def lot_lines(lots: list[LotView]) -> list[str]:
+    return [f"lot {x.name} ({x.state})" + (f": {x.goal}" if x.goal else "") for x in lots]
+
+
+def lots_text(x: Lots) -> str:
+    return "\n".join(lot_lines(x.lots) or [f"{x.board}: no lot"])
 
 
 def groups_text(x: IssueGroups) -> str:
@@ -848,6 +866,34 @@ def group(
     )
     debussy = wiring.debussy()
     output(debussy.boards.group(_needed(id), req, caller_of(debussy)), as_json, groups_text)
+
+
+@app.command()
+@guarded
+def lot(
+    id: Id = "",
+    name: Annotated[str, typer.Option(help="The lot's name, 40 characters at most (e.g. 1.9.0).")] = "",
+    goal: Annotated[str | None, typer.Option(help="What the lot is for, 600 characters at most (default: kept).")] = None,
+    landed: Annotated[bool, typer.Option("--landed", help="Land the lot: the Director's alone.")] = False,
+    reopen: Annotated[bool, typer.Option("--open", help="Reopen a landed lot: the Director's alone.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Set one of a board's lots: a new one, its goal, or its landing."""
+    if landed and reopen:
+        raise invalid("STATE", "--landed or --open, not both")
+    req = SetLot.model_validate({"name": name, "goal": goal, "landed": True if landed else False if reopen else None})
+    debussy = wiring.debussy()
+    output(debussy.boards.lot(_needed(id), req, caller_of(debussy)), as_json, lots_text)
+
+
+@app.command()
+@guarded
+def unlot(id: Id = "", name: Annotated[str, typer.Option(help="The lot's name.")] = "", as_json: Json = False) -> None:
+    """Remove one of a board's lots."""
+    if not name:
+        raise invalid("LOT", "give --name")
+    debussy = wiring.debussy()
+    output(debussy.boards.unlot(_needed(id), name, caller_of(debussy)), as_json, lots_text)
 
 
 @app.command()
