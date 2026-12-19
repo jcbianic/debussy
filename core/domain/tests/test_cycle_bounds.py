@@ -4,8 +4,7 @@ advanced one or after the most advanced one, unless it is an end."""
 import pytest
 
 from debussy.board import grammar
-from debussy.cycle import Child, Facts
-from debussy.cycle.rules import CycleRules
+from debussy.cycle import Child, Cycles, Facts
 from debussy.kernel.errors import DomainError
 
 BOARD = """
@@ -52,7 +51,7 @@ end = "failure"
 """
 
 cycle = grammar.parse(BOARD).cards
-rules = CycleRules(cycle)
+rules = Cycles.of(cycle).cards
 
 
 def mother(state, *kids):
@@ -124,4 +123,4 @@ def test_a_mother_whose_bound_is_off_her_path_is_not_brought_back():
         )
     ).cards
     f = Facts("framing", type="large", children=(Child(1, other.outcome("plan"), state="plan"),))
-    assert CycleRules(other).clamp(f) == ""  # `plan` is not on the path of `large`
+    assert Cycles.of(other).cards.clamp(f) == ""  # `plan` is not on the path of `large`
