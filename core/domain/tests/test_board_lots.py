@@ -58,7 +58,9 @@ def test_a_goal_left_out_is_kept(board):
 
 
 @pytest.mark.proves("568:C2")
-@pytest.mark.parametrize("req", [SetLot(name="x" * 41), SetLot(name="a\nb"), SetLot(name="1/2"), SetLot(name="  "), SetLot(name="ok", goal="x" * 601)])
+@pytest.mark.parametrize(
+    "req", [SetLot(name="x" * 41), SetLot(name="a\nb"), SetLot(name="1/2"), SetLot(name="  "), SetLot(name="ok", goal="x" * 601)]
+)
 def test_a_name_over_40_or_a_goal_over_600_is_invalid(board, req):
     with pytest.raises(DomainError) as e:
         board.boards.lot("p", req)
