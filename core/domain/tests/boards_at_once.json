@@ -1,0 +1,381 @@
+{
+ "awaiting": {
+  "answered": [],
+  "boards": {
+   "calm": {
+    "asks": 1,
+    "awaits": 1,
+    "board": "calm",
+    "failed": 0,
+    "total": 2,
+    "verdict": 2
+   },
+   "line": {
+    "asks": 1,
+    "awaits": 1,
+    "board": "line",
+    "failed": 0,
+    "total": 2,
+    "verdict": 11
+   },
+   "split": {
+    "asks": 1,
+    "awaits": 1,
+    "board": "split",
+    "failed": 0,
+    "total": 2,
+    "verdict": 8
+   }
+  },
+  "cards": [
+   {
+    "card": {
+     "archived_at": null,
+     "asked_from": "",
+     "asked_from_name": "",
+     "board": "calm",
+     "board_name": "Tableau",
+     "brief": "",
+     "brief_files": [],
+     "created_at": "2026-11-19T10:00:00Z",
+     "director": "",
+     "id": 1,
+     "issue": "",
+     "issue_url": "",
+     "learns": "",
+     "learns_name": "",
+     "parent": 0,
+     "pull": "",
+     "pull_url": "",
+     "requester": "director",
+     "requester_name": "director",
+     "routine": "",
+     "state": "framing",
+     "state_at": "2026-11-19T10:00:00Z",
+     "theme": "",
+     "title": "Question calm",
+     "tuning": null,
+     "type": "idea",
+     "updated_at": "2026-11-19T10:00:00Z"
+    },
+    "late": false,
+    "since": "2026-11-19T10:00:00Z",
+    "waiting": [
+     {
+      "actor": "id-0099",
+      "actor_name": "id-0099",
+      "agent": "",
+      "answerable": [
+       {
+        "answers": "question",
+        "by": "director",
+        "id": "answer",
+        "label": "Réponse du Directeur"
+       }
+      ],
+      "at": "2026-11-19T10:00:00Z",
+      "by": "director",
+      "has_face": false,
+      "id": 12,
+      "kind": "question",
+      "label": "Question au Directeur",
+      "text": "Une page ou deux ?"
+     }
+    ],
+    "why": "",
+    "word": "asks"
+   },
+   {
+    "card": {
+     "archived_at": null,
+     "asked_from": "",
+     "asked_from_name": "",
+     "board": "split",
+     "board_name": "Tableau",
+     "brief": "",
+     "brief_files": [],
+     "created_at": "2026-11-19T10:00:00Z",
+     "director": "",
+     "id": 7,
+     "issue": "",
+     "issue_url": "",
+     "learns": "",
+     "learns_name": "",
+     "parent": 0,
+     "pull": "",
+     "pull_url": "",
+     "requester": "director",
+     "requester_name": "director",
+     "routine": "",
+     "state": "framing",
+     "state_at": "2026-11-19T10:00:00Z",
+     "theme": "",
+     "title": "Question split",
+     "tuning": null,
+     "type": "idea",
+     "updated_at": "2026-11-19T10:00:00Z"
+    },
+    "late": false,
+    "since": "2026-11-19T10:00:00Z",
+    "waiting": [
+     {
+      "actor": "id-0099",
+      "actor_name": "id-0099",
+      "agent": "",
+      "answerable": [
+       {
+        "answers": "question",
+        "by": "director",
+        "id": "answer",
+        "label": "Réponse du Directeur"
+       }
+      ],
+      "at": "2026-11-19T10:00:00Z",
+      "by": "director",
+      "has_face": false,
+      "id": 28,
+      "kind": "question",
+      "label": "Question au Directeur",
+      "text": "Une page ou deux ?"
+     }
+    ],
+    "why": "",
+    "word": "asks"
+   },
+   {
+    "card": {
+     "archived_at": null,
+     "asked_from": "",
+     "asked_from_name": "",
+     "board": "line",
+     "board_name": "Tableau",
+     "brief": "",
+     "brief_files": [],
+     "created_at": "2026-11-19T10:00:00Z",
+     "director": "",
+     "id": 10,
+     "issue": "",
+     "issue_url": "",
+     "learns": "",
+     "learns_name": "",
+     "parent": 0,
+     "pull": "",
+     "pull_url": "",
+     "requester": "director",
+     "requester_name": "director",
+     "routine": "",
+     "state": "framing",
+     "state_at": "2026-11-19T10:00:00Z",
+     "theme": "",
+     "title": "Question line",
+     "tuning": null,
+     "type": "idea",
+     "updated_at": "2026-11-19T10:00:00Z"
+    },
+    "late": false,
+    "since": "2026-11-19T10:00:00Z",
+    "waiting": [
+     {
+      "actor": "id-0099",
+      "actor_name": "id-0099",
+      "agent": "",
+      "answerable": [
+       {
+        "answers": "question",
+        "by": "director",
+        "id": "answer",
+        "label": "Réponse du Directeur"
+       }
+      ],
+      "at": "2026-11-19T10:00:00Z",
+      "by": "director",
+      "has_face": false,
+      "id": 36,
+      "kind": "question",
+      "label": "Question au Directeur",
+      "text": "Une page ou deux ?"
+     }
+    ],
+    "why": "",
+    "word": "asks"
+   },
+   {
+    "card": {
+     "archived_at": null,
+     "asked_from": "",
+     "asked_from_name": "",
+     "board": "calm",
+     "board_name": "Tableau",
+     "brief": "",
+     "brief_files": [],
+     "created_at": "2026-11-19T10:00:00Z",
+     "director": "",
+     "id": 2,
+     "issue": "",
+     "issue_url": "",
+     "learns": "",
+     "learns_name": "",
+     "parent": 0,
+     "pull": "",
+     "pull_url": "",
+     "requester": "director",
+     "requester_name": "director",
+     "routine": "",
+     "state": "framing",
+     "state_at": "2026-11-19T10:00:00Z",
+     "theme": "",
+     "title": "Verdict calm",
+     "tuning": null,
+     "type": "idea",
+     "updated_at": "2026-11-19T10:00:00Z"
+    },
+    "late": false,
+    "since": "2026-11-19T10:00:00Z",
+    "waiting": [],
+    "why": "",
+    "word": "awaits"
+   },
+   {
+    "card": {
+     "archived_at": null,
+     "asked_from": "",
+     "asked_from_name": "",
+     "board": "split",
+     "board_name": "Tableau",
+     "brief": "",
+     "brief_files": [],
+     "created_at": "2026-11-19T10:00:00Z",
+     "director": "",
+     "id": 8,
+     "issue": "",
+     "issue_url": "",
+     "learns": "",
+     "learns_name": "",
+     "parent": 0,
+     "pull": "",
+     "pull_url": "",
+     "requester": "director",
+     "requester_name": "director",
+     "routine": "",
+     "state": "framing",
+     "state_at": "2026-11-19T10:00:00Z",
+     "theme": "",
+     "title": "Verdict split",
+     "tuning": null,
+     "type": "idea",
+     "updated_at": "2026-11-19T10:00:00Z"
+    },
+    "late": false,
+    "since": "2026-11-19T10:00:00Z",
+    "waiting": [],
+    "why": "",
+    "word": "awaits"
+   },
+   {
+    "card": {
+     "archived_at": null,
+     "asked_from": "",
+     "asked_from_name": "",
+     "board": "line",
+     "board_name": "Tableau",
+     "brief": "",
+     "brief_files": [],
+     "created_at": "2026-11-19T10:00:00Z",
+     "director": "",
+     "id": 11,
+     "issue": "",
+     "issue_url": "",
+     "learns": "",
+     "learns_name": "",
+     "parent": 0,
+     "pull": "",
+     "pull_url": "",
+     "requester": "director",
+     "requester_name": "director",
+     "routine": "",
+     "state": "framing",
+     "state_at": "2026-11-19T10:00:00Z",
+     "theme": "",
+     "title": "Verdict line",
+     "tuning": null,
+     "type": "idea",
+     "updated_at": "2026-11-19T10:00:00Z"
+    },
+    "late": false,
+    "since": "2026-11-19T10:00:00Z",
+    "waiting": [],
+    "why": "",
+    "word": "awaits"
+   }
+  ]
+ },
+ "counts": {
+  "awaiting": {
+   "calm": 2,
+   "line": 2,
+   "split": 2
+  },
+  "boards": {
+   "calm": {
+    "framing": 3
+   },
+   "line": {
+    "framing": 3
+   },
+   "paused": {
+    "framing": 3
+   },
+   "split": {
+    "framing": 6
+   }
+  }
+ },
+ "lines": {
+  "boards": [
+   {
+    "awaiting": 2,
+    "board": "calm",
+    "board_name": "Tableau",
+    "delivered_7d": 0,
+    "failed": 0,
+    "paused": false,
+    "problem": "",
+    "queued": 0,
+    "running": 1
+   },
+   {
+    "awaiting": 2,
+    "board": "line",
+    "board_name": "Tableau",
+    "delivered_7d": 0,
+    "failed": 0,
+    "paused": false,
+    "problem": "",
+    "queued": 0,
+    "running": 1
+   },
+   {
+    "awaiting": 0,
+    "board": "paused",
+    "board_name": "Tableau",
+    "delivered_7d": 0,
+    "failed": 0,
+    "paused": true,
+    "problem": "",
+    "queued": 0,
+    "running": 1
+   },
+   {
+    "awaiting": 2,
+    "board": "split",
+    "board_name": "Tableau",
+    "delivered_7d": 0,
+    "failed": 0,
+    "paused": false,
+    "problem": "",
+    "queued": 0,
+    "running": 4
+   }
+  ]
+ }
+}

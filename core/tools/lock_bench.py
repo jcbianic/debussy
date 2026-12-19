@@ -217,10 +217,20 @@ def slow_call(debussy: Any, spec: str) -> Callable[[], object]:
     calls: dict[str, Callable[[], object]] = {
         "agent": lambda: debussy.assignments.agent(ref),
         "stays": lambda: debussy.cards.reads.stays(ref),
+        "counts": lambda: _fresh(debussy).counts(),
+        "awaiting": lambda: _fresh(debussy).awaiting(),
+        "lines": lambda: debussy.cards.reads.lines(),
     }
     if kind not in calls:
         raise SystemExit(f"--slow {spec!r}: known: {', '.join(f'{k}=<id>' for k in calls)}")
     return calls[kind]
+
+
+def _fresh(debussy: Any) -> Any:
+    """The card reads with `awaiting`'s memory emptied, so that each call reads the boards."""
+    reads = debussy.cards.reads
+    reads._awaited.clear()
+    return reads
 
 
 def timed_counts(debussy: Any, reps: int, during: threading.Event) -> list[float]:
@@ -310,7 +320,7 @@ def profile(a: argparse.Namespace) -> dict[str, Any]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("http", "inproc", "profile"))
-    ap.add_argument("--slow", required=True, help="http: the slowest route; inproc, profile: `agent=<id>` or `stays=<board>`")
+    ap.add_argument("--slow", required=True, help="http: the slowest route; inproc, profile: `agent=<id>`, `stays=<board>`, `counts`, `awaiting` or `lines`")
     ap.add_argument("--reps", type=int, default=20)
     ap.add_argument("--head-start", type=float, default=0.3, help="seconds the slow read runs before the timing starts")
     ap.add_argument("--port", type=int, default=0, help="0: any free port")
