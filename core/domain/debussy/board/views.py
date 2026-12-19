@@ -457,9 +457,10 @@ class BoardView(View):
         found += [s.steward for s in self.states] + [t.handler for t in self.types]
         return [p for p in found if p is not None]
 
-    def with_lots(self, lots: Sequence[d.Lot]) -> BoardView:
-        """The board with its `lots` as the ledger keeps them."""
-        self.lots = [LotView(name=x.name, goal=x.goal, state=x.state) for x in lots]
+    def with_lots(self, lots: Sequence[d.Lot], carried: Mapping[str, int] | None = None) -> BoardView:
+        """The board with its `lots` as the ledger keeps them, each with the cards it `carried` (by name; Card's count, none given: none)."""
+        got = carried or {}
+        self.lots = [LotView(name=x.name, goal=x.goal, state=x.state, cards=got.get(x.name, 0)) for x in lots]
         return self
 
     @classmethod

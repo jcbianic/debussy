@@ -1369,18 +1369,32 @@ class Boards:
             )
             for act in acts:
                 self._write(id, caller, "lot", now.name, {"act": act})
-            return self._lot_views(b)
+        return self._lot_views(b, self._carried(b.id))
 
     def unlot(self, key: str, name: str, caller: Caller = DIRECTOR) -> Lots:
-        """One of the board's lots removed, found by its name folded. Returns the board's lots."""
-        with self._lock, self._store.transaction():
+        """One of the board's lots removed, found by its name folded, if it carries no card (archived ones count: their history holds):
+        REFUSED `CARRIED` otherwise. The cards are counted by Card, the lock released. Returns the board's lots."""
+        with self._lock:
             b = self._need(key)
             id = self._without_model(b)
             there = self._store.lot(id, fold(name.strip()))
-            if not there or not self._store.drop_lot(id, fold(name.strip())):
-                raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
-            self._write(id, caller, "lot", there.name, {"act": "removed"})
-            return self._lot_views(b)
+        if not there:
+            raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
+        if n := self._carried(id).get(there.name, 0):
+            raise refused("CARRIED", f"le lot {there.name!r} porte {n} carte{'s' if n > 1 else ''} : on ne retire qu'un lot vide")
+        with self._lock, self._store.transaction():
+            if self._store.drop_lot(id, fold(name.strip())):
+                self._write(id, caller, "lot", there.name, {"act": "removed"})
+        return self._lot_views(b, self._carried(id))
+
+    def lots(self, board: str) -> list[LotView]:
+        """The board's lots, open ones first, from the ledger alone and with no count of cards: the verb Card asks (ADR 0065, D5; ADR 0123 D5)."""
+        with self._lock:
+            return self._lot_views(self._need(board)).lots
+
+    def _carried(self, board: str) -> dict[str, int]:
+        """How many cards each lot of the board carries, archived ones too, read from Card with this brick's lock released."""
+        return self._read_cards(lambda c: c.reads.lotted(board), {})
 
     def sync(self) -> Synced:
         """The boards' folder read into the ledger: a valid file with no board is registered (by the engine), a valid file that
@@ -1481,12 +1495,13 @@ class Boards:
             paused, halted = self._store.state_pause(b.id), bool(self._store.board_paused(b.id))
             applied = self._store.preset(b.id)
             lots = self._store.lots(b.id)
+        carried = self._carried(b.id)
         owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
         talks = _conversations(owned.assignments, b.id)
         return BoardDetail(
             board=self._view(
                 b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots
-            ),
+            ).with_lots(lots, carried),
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
@@ -1970,9 +1985,12 @@ class Boards:
             raise invalid("REPOSITORY", f"le board « {x.name} » n'a pas de dépôt {wanted!r} : {known}")
         return ("" if r is None or r.default else r.id), r.id if r else "", r.repository if r else ""
 
-    def _lot_views(self, b: BoardEntry) -> Lots:
-        """The board's lots, open ones first."""
-        return Lots(board=b.id, lots=[LotView(name=x.name, goal=x.goal, state=x.state) for x in self._store.lots(b.id)])
+    def _lot_views(self, b: BoardEntry, carried: Mapping[str, int] | None = None) -> Lots:
+        """The board's lots, open ones first, each with the cards it carries (`carried`, by name, read from Card: none given, none counted)."""
+        got = carried or {}
+        with self._lock:
+            kept = self._store.lots(b.id)
+        return Lots(board=b.id, lots=[LotView(name=x.name, goal=x.goal, state=x.state, cards=got.get(x.name, 0)) for x in kept])
 
     def _group_views(self, b: BoardEntry) -> IssueGroups:
         """The board's issue groups, each on the id of the repository it reads (those of the file's, none when it no longer reads)."""
