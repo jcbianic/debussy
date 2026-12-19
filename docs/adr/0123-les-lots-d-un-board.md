@@ -1,6 +1,6 @@
 # ADR 0123 — Les lots d'un board
 
-**Statut** : proposé (2026-12-19) ; T1 construit. Carte 568 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0029 (les groupes d'issues), ADR 0063, ADR 0065, ADR 0078, ADR 0110, ADR 0111.
+**Statut** : proposé (2026-12-19) ; T2 construit. Carte 568 de l'instance medicis. Architecte : Farrenc. Précédents : ADR 0029 (les groupes d'issues), ADR 0063, ADR 0065, ADR 0078, ADR 0110, ADR 0111.
 
 ## Le problème
 

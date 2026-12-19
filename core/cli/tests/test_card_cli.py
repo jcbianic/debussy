@@ -2205,3 +2205,27 @@ def test_536_c2_card_show_writes_a_wish_as_demand_anytime(world, tmp_path, cli):
     cli("card", "create", "--title", "Un souhait", "--board", "auto")
     cli("card", "demand", "--id", "1", "--anytime", "--ask", "demo")
     assert "demand anytime: La démo optional, missing" in cli("card", "show", "--id", "1").output
+
+
+@pytest.mark.proves("568:C7")
+def test_lot_carries_a_card_and_show_list_and_the_board_say_it(world, cli):
+    world.board("build", "self")
+    world.cards.create(NewCard(title="Une", board="self"))
+    cli("board", "lot", "--id", "self", "--name", "1.9.0", "--goal", "Met en avant les exercices")
+    assert "lot " not in cli("card", "show", "--id", "1").output  # no lot, no line
+    assert cli("card", "lot", "--id", "1", "--to", "1.9.0").output.strip() == "lot 1 1.9.0"
+    assert "lot 1.9.0 (open): Met en avant les exercices\n" in cli("card", "show", "--id", "1").output
+    assert json.loads(cli("card", "show", "--id", "1", "--json").output)["lot"]["name"] == "1.9.0"
+    assert [c["lot"] for c in json.loads(cli("card", "list", "--board", "self", "--json").output)["cards"]] == ["1.9.0"]
+    assert "lot 1.9.0 (open): Met en avant les exercices, 1 card" in cli("board", "show", "--id", "self").output
+    assert cli("board", "unlot", "--id", "self", "--name", "1.9.0").exit_code == 3  # it carries a card
+    assert cli("card", "lot", "--id", "1", "--to", "").output.strip() == "lot 1 -"
+
+
+@pytest.mark.proves("568:C8")
+def test_lot_unknown_is_exit_2_and_landed_is_exit_3(world, cli):
+    world.board("build", "self")
+    world.cards.create(NewCard(title="Une", board="self"))
+    cli("board", "lot", "--id", "self", "--name", "1.8.0", "--landed")
+    assert cli("card", "lot", "--id", "1", "--to", "9.9.9").exit_code == 2
+    assert cli("card", "lot", "--id", "1", "--to", "1.8.0").exit_code == 3
