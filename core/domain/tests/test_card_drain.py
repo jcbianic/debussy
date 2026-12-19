@@ -380,3 +380,30 @@ def test_the_drain_reads_every_card_s_work_at_once(w):
         n = in_build(w, at(8 + d), at(8 + d, 6))
         at_work(w, n, at(8 + d, 1))
     assert sent(w, lambda: drains(w)) == one  # three cards in all, each with two sessions and a delegation: no more reads
+
+
+def test_a_drain_column_with_no_exit_in_the_window_reads_no_session(w, monkeypatch):
+    in_build(w, at(9))  # in the column, none out of it
+    worked(w, in_build(w, at(1, month=9), at(2, month=9)), at(1, 1, month=9))  # out of it long before the window
+
+    def boom(*a, **k):
+        raise AssertionError("a session was read")
+
+    for verb in ("tree", "trees", "find", "get", "names"):
+        monkeypatch.setattr(w.sessions, verb, boom)
+    assert drains(w)["build"].exits == 0
+
+
+def test_the_work_of_many_cards_read_at_once_is_what_each_reads_alone_a_job_still_running_included(w):
+    several(w, 3)
+    n = in_build(w, at(8), at(8, 6))
+    at_work(w, n, at(8, 1))
+    caller = Caller("session", w.sessions.find(owner=f"card:{n}", archived=None)[-1].id)
+    w.queue.submit(["debussy", "test"], "/w", caller)  # never finished: a live job, which only its card's work may carry
+    ids = list(range(1, n + 1))  # the cards, born in turn
+    reading = w.cards._reading
+    reaches = reading.reaches(ids)
+    assert reaches == {i: reading.reach(i) for i in ids}
+    groups = [reaches[i].sessions for i in ids]
+    assert reading.works(groups) == [reading.work(g) for g in groups]
+    assert reading.reaches([]) == {} and reading.works([]) == []

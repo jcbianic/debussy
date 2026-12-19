@@ -951,6 +951,8 @@ class Reading:
         its assignments (depth 0) and the delegations below them (depth 1, 2…, each owned by an assignment of the level above), each
         with its sessions and their cost."""
         owners = [f"card:{c}" for c in dict.fromkeys(cards)]
+        if not owners:  # `find` with no owner is every session
+            return {}
         with self._lock:
             found = self._sessions.find(owners=owners, archived=None)
         reached = self._agents.reach(owners, MAX_DELEGATION_DEPTH)  # the structure: depth, order

@@ -199,8 +199,9 @@ class BoardReads:
         if asked:  # the drain counts what the sessions did: read for the cards that left a column of it in the window, no other
             wanted = [set(states) for _, states in asked]
             left = [i for i, p in enumerate(phases) if any(st.passages(p, states, now) for states in wanted)]
-            for i, spans in zip(left, self._worked([read[i] for i in left], cycles, now), strict=True):
-                phases[i] = spans
+            if left:  # none left the column: no card to read the work of (an empty ask would read every session)
+                for i, spans in zip(left, self._worked([read[i] for i in left], cycles, now), strict=True):
+                    phases[i] = spans
         states = [x for x in cycles.cards.states if not x.end]
         limits = dict(cycles.cards.targets.stay)
         rows = st.stays(phases, [x.id for x in states], limits, now)
