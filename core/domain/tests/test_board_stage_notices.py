@@ -13,6 +13,7 @@ class Alive:
     state: str = "staging"
     state_at: str = "2026-11-10T10:00:00Z"
     type: str = ""
+    clamped: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,3 +78,9 @@ def test_the_archivist_is_told_the_data_of_a_finished_card_and_those_notices_cou
     waiting = due([done], {}, stage_of({"prod": ARCHIVIST}), NOW, [])
     (n,) = noticed(waiting, [done], {}, lambda s: "success")
     assert n.archiving and "livrée" in n.text
+
+
+def test_a_card_brought_back_to_its_entry_is_never_due():
+    assert due([Alive(1, clamped=True), Alive(2)], {}, lambda s: Posting("lander", "brief"), "2026-11-10T11:00:00Z", []) == [
+        (Alive(2), Posting("lander", "brief"))
+    ]
