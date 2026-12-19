@@ -199,6 +199,19 @@ def test_a_boards_issue_groups_are_set_and_removed(client, world):
     assert [g["id"] for g in client.delete("/boards/p/groups/backlog").json()["groups"]] == ["bugs"]
 
 
+def test_a_boards_lots_are_set_landed_and_removed(client, world):
+    world.add_board("p", "todo")
+    r = client.put("/boards/p/lots", json={"name": "1.9.0", "goal": "Mise en avant"})
+    assert r.status_code == 200 and [(x["name"], x["goal"], x["state"]) for x in r.json()["lots"]] == [("1.9.0", "Mise en avant", "open")]
+    landed = client.put("/boards/p/lots", json={"name": " 1.9.0 ", "landed": True}).json()["lots"]
+    assert [(x["name"], x["goal"], x["state"]) for x in landed] == [("1.9.0", "Mise en avant", "landed")]
+    assert [x["name"] for x in client.get("/boards/p").json()["board"]["lots"]] == ["1.9.0"]
+    assert client.put("/boards/p/lots", json={"name": "x" * 41}).status_code == 422
+    assert client.put("/boards/zz/lots", json={"name": "a"}).status_code == 404
+    assert client.delete("/boards/p/lots/inconnu").status_code == 404
+    assert client.delete("/boards/p/lots/1.9.0").json()["lots"] == []
+
+
 def test_a_boards_capacity_is_set_read_with_who_waits(client, world):
     world.define("b", FLOW + 'handler = "card-handler"\n')
     assert client.put("/boards/b/capacity", json={"value": 1}).json() == {"board": "b", "capacity": 1, "state": ""}
