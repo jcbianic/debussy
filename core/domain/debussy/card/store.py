@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from itertools import islice
@@ -299,12 +299,19 @@ def _near(folded: str, text: str) -> bool:
     return any(_distance(folded, w) <= allowed or _distance(folded, w[: len(folded)]) <= allowed for w in words)
 
 
+def _outside(states: Mapping[str, Sequence[str]], at: bool = False) -> tuple[str, str]:
+    """The test that a card is at none of the `states` of its board (by board; `at`: at one of them), and its argument: their pairs of board and state."""
+    pairs = json.dumps([[b, s] for b, each in states.items() for s in each])
+    exists = "SELECT 1 FROM json_each(?) WHERE json_extract(value, '$[0]') = cards.board AND json_extract(value, '$[1]') = cards.state"
+    return f"{'' if at else 'NOT '}EXISTS ({exists})", pairs
+
+
 def _where(
-    board: str,
+    board: str | Sequence[str],
     state: str,
     query: str,
     archived: bool | None,
-    outside: Sequence[str] = (),
+    outside: Sequence[str] | Mapping[str, Sequence[str]] = (),
     ids: Iterable[int] | None = None,
     asked_from: str = "",
     routine: str = "",
@@ -316,7 +323,10 @@ def _where(
         args.append(json.dumps(sorted(set(ids))))
     if archived is not None:
         terms.append("archived_at IS NOT NULL" if archived else "archived_at IS NULL")
-    for column, value in (("board", board), ("state", state)):
+    if board and not isinstance(board, str):  # several boards: those of a read of every board
+        terms.append("board IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps(list(board)))
+    for column, value in (("board", board if isinstance(board, str) else ""), ("state", state)):
         if value:
             terms.append(f"{column}=?")
             args.append(value)
@@ -326,7 +336,12 @@ def _where(
     if routine:  # `routine != ''` is the WHERE of the partial index `cards_routine(board, routine)`, word for word
         terms.append("routine != '' AND routine=?")
         args.append(routine)
-    if outside:
+    if isinstance(outside, Mapping):  # each board's own end states
+        if any(outside.values()):
+            test, pairs = _outside(outside)
+            terms.append(test)
+            args.append(pairs)
+    elif outside:
         terms.append(f"state NOT IN ({', '.join('?' * len(outside))})")
         args += outside
     if query:
@@ -422,10 +437,10 @@ class CardStore:
             found.setdefault(int(r[0]), []).append(int(r[1]))
         return found
 
-    def sub_cards_of(self, board: str) -> list[CardEntry]:
-        """The cards of the board not archived that are sub-cards, in order."""
-        sql = "SELECT * FROM cards WHERE board=? AND parent<>0 AND archived_at IS NULL ORDER BY id"
-        return [_card(r) for r in self._db.execute(sql, (board,))]
+    def sub_cards_of(self, boards: Sequence[str]) -> list[CardEntry]:
+        """The cards of these boards not archived that are sub-cards, in order."""
+        sql = "SELECT * FROM cards WHERE board IN (SELECT value FROM json_each(?)) AND parent<>0 AND archived_at IS NULL ORDER BY id"
+        return [_card(r) for r in self._db.execute(sql, (json.dumps(list(boards)),))]
 
     def set_state(self, id: int, state: str, at: str) -> None:
         self._db.execute("UPDATE cards SET state=?, state_at=?, updated_at=? WHERE id=?", (state, at, at, id))
@@ -451,11 +466,11 @@ class CardStore:
     def listed(
         self,
         *,
-        board: str = "",
+        board: str | Sequence[str] = "",
         state: str = "",
         query: str = "",
         archived: bool | None = False,
-        outside: Sequence[str] = (),
+        outside: Sequence[str] | Mapping[str, Sequence[str]] = (),
         ids: Iterable[int] | None = None,
         asked_from: str = "",
         routine: str = "",
@@ -518,19 +533,21 @@ class CardStore:
         where, args = _where(board, state, query, archived, ids=ids, asked_from=asked_from, routine=routine)
         return int(self._db.execute(f"SELECT COUNT(*) FROM cards{where}", args).fetchone()[0])
 
-    def delivered_since(self, board: str, states: Sequence[str], since: str) -> int:
-        """The cards of the board, archived or not, that reached one of these states at or after `since` (a UTC stamp)."""
-        if not states:
-            return 0
-        marks = ",".join("?" * len(states))
-        sql = f"SELECT COUNT(*) FROM cards WHERE board=? AND state IN ({marks}) AND state_at >= ?"
-        return int(self._db.execute(sql, (board, *states, since)).fetchone()[0])
+    def delivered_since(self, states: Mapping[str, Sequence[str]], since: str) -> dict[str, int]:
+        """Of each board of `states` (the states that count as delivered), the cards, archived or not, that reached one of them at or after
+        `since` (a UTC stamp), in one read. A board with none is left out."""
+        test, pairs = _outside(states, at=True)
+        sql = (
+            f"SELECT board, COUNT(*) FROM cards WHERE state_at >= ? AND board IN (SELECT value FROM json_each(?)) AND {test} GROUP BY board"
+        )
+        return {str(r[0]): int(r[1]) for r in self._db.execute(sql, (since, json.dumps(list(states)), pairs))}
 
-    def open_count(self, board: str, ended: Sequence[str]) -> int:
-        """The cards of the board not archived, but those at one of these states."""
-        marks = ",".join("?" * len(ended))
-        sql = f"SELECT COUNT(*) FROM cards WHERE board=? AND archived_at IS NULL AND state NOT IN ({marks})"
-        return int(self._db.execute(sql, (board, *ended)).fetchone()[0])
+    def tally(self, ended: Mapping[str, Sequence[str]]) -> dict[str, tuple[int, int]]:
+        """Of each board of `ended` (its end states), how many cards not archived it has, and how many of them are at none of its end
+        states, in one read. A board with no card is left out."""
+        test, pairs = _outside(ended)
+        sql = f"SELECT board, COUNT(*), SUM({test}) FROM cards WHERE archived_at IS NULL AND board IN (SELECT value FROM json_each(?)) GROUP BY board"
+        return {str(r[0]): (int(r[1]), int(r[2])) for r in self._db.execute(sql, (pairs, json.dumps(list(ended))))}
 
     def armed(self, refs: Iterable[str], by: Literal["issue", "pull"] = "issue") -> dict[str, int]:
         """The cards not archived armed from these issues (or pull requests, `by="pull"`): a reference -> its card (the first, if ever there were two)."""
