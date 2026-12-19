@@ -805,7 +805,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 775,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 931,  # card 568 (T1): the contract of `board lot` and `board unlot` (C1 to C3), the edge of the lots
+    "cli/tests/test_board_cli.py": 935,  # card 568 (T1): the contract of `board lot` and `board unlot` (C1 to C3), the edge of the lots
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 111,
