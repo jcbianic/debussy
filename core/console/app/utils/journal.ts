@@ -63,6 +63,10 @@ function boardText(l: Said, { t }: Tongue): string {
     if (cause) return card ? t("shell.journal.line.boardIncidentCauseCard", args) : t("shell.journal.line.boardIncidentCause", args);
     return card ? t("shell.journal.line.boardIncidentCard", args) : t("shell.journal.line.boardIncident", args);
   }
+  if (l.kind === "lot") {   // a gesture on a lot (card 568): the act is the line's note
+    const act = ["created", "goal", "landed", "opened", "removed"].includes(l.note ?? "") ? l.note : "";
+    return act ? t(`shell.journal.line.boardLot.${act}`, { text }) : t("shell.journal.line.boardLot.bare", { text });
+  }
   return t("shell.journal.line.boardNoted", { text });
 }
 
