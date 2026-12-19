@@ -219,6 +219,9 @@ def slow_call(debussy: Any, spec: str) -> Callable[[], object]:
         "awaiting": lambda: _fresh(debussy).awaiting(),
         "lines": lambda: debussy.cards.reads.lines(),
         "plan": lambda: _plan(debussy),
+        "upkeep": lambda: debussy.instance.state(),
+        "conversations": lambda: debussy.instance.conversations(),
+        "sessions": lambda: debussy.sessions.list(archived=False, limit=1),
     }
     if kind not in calls:
         raise SystemExit(f"--slow {spec!r}: known: {', '.join(f'{k}=<id>' for k in calls)}")
@@ -327,7 +330,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=("http", "inproc", "profile"))
     ap.add_argument(
-        "--slow", required=True, help="http: the slowest route; inproc, profile: `agent=<id>`, `counts`, `awaiting`, `lines` or `plan`"
+        "--slow",
+        required=True,
+        help="http: the slowest route; inproc, profile: `agent=<id>`, `counts`, `awaiting`, `lines`, `plan`, `upkeep`, `conversations` or `sessions`",
     )
     ap.add_argument("--reps", type=int, default=20)
     ap.add_argument("--head-start", type=float, default=0.3, help="seconds the slow read runs before the timing starts")

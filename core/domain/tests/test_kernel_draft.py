@@ -56,3 +56,20 @@ def test_a_gesture_that_touched_nothing_records_nothing_and_one_that_failed_reco
 def test_a_draft_in_place_commits_nothing_so_no_file_is_said_committed(tmp_path):
     (tmp_path / "a.toml").write_text("x")
     assert InPlace(tmp_path).committed("a.toml") is None
+
+
+def test_seen_is_the_path_itself_in_place_and_asks_git_nothing(tmp_path):
+    assert Gestures(None, tmp_path).seen(tmp_path / "agents") == tmp_path / "agents"
+
+
+def test_seen_is_the_drafts_folder_when_it_exists_and_the_instances_when_it_does_not(tmp_path):
+    class Folded(Spy):
+        def __init__(self, folder):
+            super().__init__()
+            self.folder = folder
+
+    instance, draft = tmp_path / "inst", tmp_path / "draft"
+    gestures = Gestures(Folded(draft), instance)
+    assert gestures.seen(instance / "agents") == instance / "agents"  # no draft yet
+    draft.mkdir()
+    assert gestures.seen(instance / "agents") == draft / "agents"

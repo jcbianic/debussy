@@ -5,6 +5,7 @@ that is no repository of its own: the tests, a new instance, the bac), and the i
 gesture on a branch of its own and has it published.
 
     draft.root                          the folder a verb writes the definition in (read the file there too, that is the Director's view)
+    draft.folder                        the folder the draft writes in, read without git and without making it: it may not exist yet (card 577)
     draft.record(paths, said, caller)   the gesture done: `paths` (relative to the root, a path that is gone included), `said` its words
                                         (`board edit rr0xwy`), `caller` who did it; REFUSED `DRAFT_BUSY` while the draft is being resolved
     draft.removed()                     the paths (relative to the root) the draft deletes from what it was made of, recorded or not: a deletion that
@@ -28,6 +29,9 @@ class Draft(Protocol):
     @property
     def root(self) -> Path: ...
 
+    @property
+    def folder(self) -> Path: ...
+
     def record(self, paths: Sequence[str], said: str, caller: Caller) -> None: ...
 
     def removed(self) -> set[str]: ...
@@ -40,6 +44,10 @@ class InPlace:
     """The draft of a folder that has no repository of its own: the definition is written where it is read, nothing is recorded."""
 
     root: Path
+
+    @property
+    def folder(self) -> Path:
+        return self.root
 
     def record(self, paths: Sequence[str], said: str, caller: Caller) -> None:
         return None
@@ -72,6 +80,13 @@ class Gestures:
     def at(self, path: Path) -> Path:
         """`path`, a path of the instance's folder, as the draft holds it: where a verb writes it and where the Director's editor reads it."""
         return path if self._folder is None else self.draft.root / path.relative_to(self._folder)
+
+    def seen(self, path: Path) -> Path:
+        """`path` as the Director sees the draft, for a read: the draft's folder when it exists (one `stat`), else the instance's. No git, no
+        draft made, none put back, none refused: `at` is the writer's door, this is the reader's (card 577)."""
+        if self._folder is None or not self.draft.folder.is_dir():
+            return path
+        return self.draft.folder / path.relative_to(self._folder)
 
     @contextmanager
     def gesture(self, said: str, caller: Caller) -> Iterator[Touched]:
