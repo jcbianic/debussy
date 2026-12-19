@@ -1143,7 +1143,7 @@ class _Reader:
             if not cycle.reunites(mother, s.id):
                 raise self.bad(
                     "split.parent",
-                    f'le type « {mother.id} » n\'a devant lui, depuis l\'état {s.id}, aucun état qui lit ses sous-cartes ({{ children = "ended" }}) : '
+                    f"le type « {mother.id} » n'a devant lui, depuis l'état {s.id}, aucun état qui lit ses sous-cartes ({{ children = \"ended\" }}) : "
                     f"la mère ramenée à {s.id} ne serait jamais réveillée ; ouvre un tel état depuis {s.id} (`from`)",
                 )
 

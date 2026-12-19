@@ -1886,7 +1886,9 @@ def test_ended_implies_decided():
 # ---- [split] parent (ADR 0069)
 
 SPLIT_STATES = '[[states]]\nid = "framing"\n[[states]]\nid = "build"\n[[states]]\nid = "delivered"\nend = "success"\nwhen = { children = "ended" }\n[[states]]\nid = "closed"\nend = "failure"\n'
-SPLIT_TYPES = '[[types]]\nid = "work"\nlabel = "Travail"\n[[types]]\nid = "large"\nlabel = "Large"\nstates = ["framing", "build", "delivered"]\n'
+SPLIT_TYPES = (
+    '[[types]]\nid = "work"\nlabel = "Travail"\n[[types]]\nid = "large"\nlabel = "Large"\nstates = ["framing", "build", "delivered"]\n'
+)
 
 
 def split_board(split='[split]\nparent = "large"\n'):
