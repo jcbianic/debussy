@@ -324,3 +324,22 @@ def test_a_session_keeps_the_runner_it_was_born_at_and_a_row_of_before_is_the_hu
     assert [store.session(n).runner for n in ("s1", "s2")] == ["r-1", ""]
     indexes = {r["name"] for r in store._db.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='sessions'")}
     assert "sessions_runner" in indexes
+
+
+@pytest.mark.proves("577:T1.3")
+def test_what_the_capacity_reads_of_the_runs_walks_the_runs_and_not_every_session_of_the_runner():
+    """`spent` and `last_rate_limits` start from the runs' own indexes (a period, a rate limit): a runner holds thousands of sessions, a
+    period or the last limit read only a few runs, so starting from the runner's sessions costs ~30 ms each on a real ledger."""
+    ledger = open_ledger(":memory:")
+    store = SessionStore(ledger)
+    store.save_session(sess(1))
+    store.save_run(Run(id="r1", session=sid(1), n=1, status="done", started_at="2026-11-08T09:00:00Z", cost_usd=1.0, rate_limits_at="x"))
+    sql: list[str] = []
+    ledger.db.set_trace_callback(sql.append)
+    store.spent("2026-11-08T00:00:00Z")
+    store.last_rate_limits()
+    queries = [q for q in sql if "FROM runs" in q and q.startswith("SELECT")]
+    assert len(queries) == 2
+    for query in queries:
+        plan = " ".join(r[3] for r in ledger.db.execute("EXPLAIN QUERY PLAN " + query))  # the trace says the statement with its values
+        assert "sessions_runner" not in plan, plan
