@@ -7,9 +7,10 @@ import time
 
 import pytest
 
+from debussy.agent import AssignmentTell, Birth
 from debussy.board import SetCapacity
 from debussy.card import Change, NewCard, Split, SubCard
-from debussy.kernel.caller import DIRECTOR
+from debussy.kernel.caller import DIRECTOR, Caller
 from debussy.kernel.clock import shifted
 from debussy.session import Start, Tell
 
@@ -329,3 +330,52 @@ def test_the_drain_of_a_hundred_cards_with_ten_sessions_and_twenty_runs_each_ans
     print(f"stays of 100 cards, 10 sessions, 20 runs each: {took:.2f} s, median {got.median}")
     assert (got.exits, got.median) == (100, 10 * 3600)  # twenty half-hours of work: the sessions overlap, the work does not add up
     assert took < 2
+
+
+def at_work(w, n, start, hours=1):
+    """What the stays read of a card's work, whole: two sessions of its own, a delegation under it, and a job its first session asked."""
+    worked(w, n, start, hours)
+    worked(w, n, shifted(start, 1800), hours)
+    w.at = shifted(start, 60)
+    helped = w.assignments.tell(AssignmentTell(name=f"help{n}", text="Aide.", birth=Birth(role="helper", owner=f"card:{n}")), DIRECTOR)
+    w.at = shifted(start, 3600)
+    w.agent.finish(helped.run)
+    w.sessions.sweep()
+    w.at = shifted(start, 120)
+    caller = Caller("session", w.sessions.find(owner=f"card:{n}", archived=None)[-1].id)
+    w.executor.stay = True  # a job runs until a test finishes it
+    asked = w.queue.submit(["debussy", "test"], "/w", caller)
+    w.executor.finish(asked.id, 0)
+    w.queue.sweep()
+
+
+def several(w, cards: int):
+    for d in range(cards):
+        n = in_build(w, at(2 + d), at(2 + d, 6))
+        at_work(w, n, at(2 + d, 1))
+
+
+def sent(w, act) -> int:
+    queries: list[str] = []
+    w.ledger.db.set_trace_callback(queries.append)
+    try:
+        act()
+    finally:
+        w.ledger.db.set_trace_callback(None)
+    return len(queries)
+
+
+def test_the_drain_counts_what_the_sessions_a_delegation_and_a_job_did(w):
+    """A characterisation, written before the drain read every card's work at once and green on both sides of that change."""
+    several(w, 5)
+    got = drains(w)["build"]
+    assert (got.cards, got.exits, got.places, got.median, got.seconds) == (0, 5, 0, 5400, 0)  # an hour and a half: the sessions overlap
+
+
+def test_the_drain_reads_every_card_s_work_at_once(w):
+    several(w, 1)
+    one = sent(w, lambda: drains(w))
+    for d in range(2):
+        n = in_build(w, at(8 + d), at(8 + d, 6))
+        at_work(w, n, at(8 + d, 1))
+    assert sent(w, lambda: drains(w)) == one  # three cards in all, each with two sessions and a delegation: no more reads
