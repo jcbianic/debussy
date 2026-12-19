@@ -102,9 +102,9 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__pos > button:disabled { opacity: .4; cursor: default; }
 .page[data-focus] .card-panel__head h2 { display: none; }   /* the open tab of the bar says it */
 /* A note and a questionnaire keep a reading measure and are centred; the prototype, the walkthrough, the captures and the diff take the width. */
-.page[data-focus] .card-doc--md, .page[data-focus] .source[data-view="formatted"], .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
+.page[data-focus] .card-doc--md, .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
 .page[data-focus] .card-doc--md.md--page { width: min(100%, 48rem); }
-.page[data-focus] .source[data-view="formatted"] { width: min(100%, 72rem); }   /* the column and the sheet's paddings, and the margin of the threads (card 462 T2): the column's own measure is its `ch` */
+.page[data-focus] .source[data-view="formatted"] { width: min(100%, 72rem); }   /* the column and the sheet's paddings, and the margin of the threads (card 462 T2): the column's own measure is its `ch`. Not centred (card 572): the sheet starts at the page's edge and the free space goes to the threads' side */
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-changes__cols { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
 /* The summary: its head (the total, the grouping, the filter) and the groups below it; from 1100 px it stays under the page's compact header and scrolls on its own. */

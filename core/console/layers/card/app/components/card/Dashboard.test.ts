@@ -844,11 +844,17 @@ test("523:C1 css: the card’s bar of the artifacts is shown in focus and out of
 });
 
 test("459 css: in focus a note and a questionnaire keep a reading measure of 76 characters, centred; the others take the width", () => {
-  const sel = ".page[data-focus] .card-doc--md, .page[data-focus] .source[data-view=\"formatted\"], .page[data-focus] .card-questionnaire";
+  const sel = ".page[data-focus] .card-doc--md, .page[data-focus] .card-questionnaire";
   const measure = cardCss.split("}").map((r) => r.trim()).find((r) => r.startsWith(sel));
-  assert.ok(measure, "one rule for the three");
+  assert.ok(measure, "one rule for the two");
   assert.match(measure!, /width: min\(100%, 76ch\)/, "a width: a questionnaire is a container, without one it collapses to a column of 150 px");
   assert.match(measure!, /margin-inline: auto/);
+});
+
+test("572:C1 css: the Formatted sheet is 72rem and starts at the page's left edge: no auto margin, the free space goes to the threads' side", () => {
+  const rules = cardCss.split("}").map((r) => r.trim()).filter((r) => r.split("{")[0]!.includes(".source[data-view=\"formatted\"]"));
+  assert.match(rules.join(""), /width: min\(100%, 72rem\)/);
+  assert.doesNotMatch(rules.join(""), /margin-inline/, "in no rule, shared or alone");
 });
 
 test("523:C1 css: the bar and the panel are one column, the bar as tall as it is and the panel taking the rest; the page scrolls once (the panel), the rail beside it", () => {
