@@ -116,6 +116,12 @@ def test_a_finished_sub_card_does_not_bring_the_mother_back():
 
 
 def test_a_mother_whose_bound_is_off_her_path_is_not_brought_back():
-    other = grammar.parse(BOARD.replace('states = ["framing", "go", "plan", "implement", "validation", "delivered", "closed"]', 'states = ["framing", "go", "validation", "delivered", "closed"]', 1)).cards
+    other = grammar.parse(
+        BOARD.replace(
+            'states = ["framing", "go", "plan", "implement", "validation", "delivered", "closed"]',
+            'states = ["framing", "go", "validation", "delivered", "closed"]',
+            1,
+        )
+    ).cards
     f = Facts("framing", type="large", children=(Child(1, other.outcome("plan"), state="plan"),))
     assert CycleRules(other).clamp(f) == ""  # `plan` is not on the path of `large`
