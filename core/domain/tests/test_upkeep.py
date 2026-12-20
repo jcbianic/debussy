@@ -1,9 +1,12 @@
 """The instance kept from the console (`debussy.instance`, upkeep.py): its session, started in its folder with its brief, and its restart, asked
 through a file of its state that `debussy start` watches."""
 
+import subprocess
+from pathlib import Path
+
 import pytest
 
-from conftest import statted, write_agent
+from conftest import BOARD, git, statted, write_agent
 from debussy import instance
 from debussy.agent import AssignmentTell, Birth, NewAgent
 from debussy.instance.upkeep import STEWARD, VERIFY_TOPIC, Upkeep, brief
@@ -596,3 +599,71 @@ def test_the_state_stats_the_agents_files_once_whatever_the_number_of_boards(wor
         return len(stats)
 
     assert statted_by(1) == statted_by(5)  # what the attention says of the agents is read on one look at their files
+
+
+# ---- the upkeep reads the definition and never the draft's git (card 577, T1.3)
+
+
+def no_git(monkeypatch):
+    """Every process started fails: what the upkeep answers, it answers without one."""
+
+    def refuse(*a, **kw):
+        raise AssertionError(f"the upkeep started a process: {a[0]}")
+
+    monkeypatch.setattr(subprocess, "run", refuse)
+
+
+@pytest.mark.proves("577:T1.3")
+def test_the_upkeep_runs_no_git(drafted_repo, monkeypatch):
+    r = drafted_repo
+    keeper = r.world.keeper(r.settings)
+    no_git(monkeypatch)
+    keeper.state()  # no draft yet
+    monkeypatch.undo()
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)  # a gesture waits in the draft
+    assert r.drafted() == ["board edit x"]
+    no_git(monkeypatch)
+    keeper.state()
+
+
+@pytest.mark.proves("577:T1.3")
+def test_the_upkeep_makes_no_draft(drafted_repo):
+    r = drafted_repo
+    r.world.keeper(r.settings).state()
+    assert not r.draft.exists()
+    assert git(r.root, "branch", "--list", "debussy/draft") == ""
+
+
+@pytest.mark.proves("577:T1.3")
+def test_the_upkeep_answers_while_the_draft_is_resolved(drafted_repo):
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    git_dir = git(r.draft, "rev-parse", "--absolute-git-dir").strip()
+    (Path(git_dir) / "MERGE_HEAD").write_text(git(r.draft, "rev-parse", "HEAD"))  # an agent is resolving the draft
+    r.world.keeper(r.settings).state()
+
+
+@pytest.mark.proves("577:T1.3")
+def test_the_upkeep_counts_the_agent_file_the_draft_holds(drafted_repo):
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)  # the draft exists
+    (r.draft / "agents").mkdir(exist_ok=True)
+    (r.draft / "agents" / "ravel.toml").write_text('title = "Ravel"\n')  # written by a gesture, not yet published
+    assert "ravel" in r.world.assignments.installs()
+    assert not (r.root / "agents" / "ravel.toml").exists()
+
+
+@pytest.mark.proves("577:T1.3")
+def test_the_upkeep_does_not_put_a_lagging_draft_back_on_origin_and_still_counts_what_the_instance_gained(drafted_repo):
+    """The price of `Gestures.seen` (ADR 0095, a read writes nothing): a draft where nothing waits lags behind `origin` until the next gesture."""
+    r = drafted_repo
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)  # the draft exists
+    git(r.draft, "reset", "-q", "--hard", "origin/main")  # nothing waits in it
+    r.land({"agents/ravel.toml": 'title = "Ravel"\n'}, "an agent upstream")
+    git(r.root, "pull", "-q", "--ff-only", "origin", "main")  # the instance has it, the draft does not
+    lagging = git(r.draft, "rev-parse", "HEAD")
+    r.world.keeper(r.settings).state()
+    assert git(r.draft, "rev-parse", "HEAD") == lagging and not (r.draft / "agents" / "ravel.toml").exists()
+    assert "ravel" in r.world.assignments.installs()  # counted: read from the instance's folder as well
+    r.world.boards.edit("x", BOARD.format(name="Trois"), DIRECTOR)  # the next gesture puts the draft back
+    assert (r.draft / "agents" / "ravel.toml").exists()
