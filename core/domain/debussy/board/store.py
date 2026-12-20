@@ -11,10 +11,12 @@ module Journal keeps it, as the owner `board:<id>` (ADR 0065, D7). The file's ma
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import AbstractContextManager
+from contextvars import ContextVar
 from typing import Any
 
 from debussy.board.model import IssueGroup
@@ -208,14 +210,50 @@ class BoardStore:
     def __init__(self, ledger: Ledger):
         self._ledger = ledger
         self._db = ledger.db
+        self._survey: ContextVar[dict[str, dict[Any, Any]] | None] = ContextVar("board_survey", default=None)
+
+    @contextlib.contextmanager
+    def surveying(self) -> Iterator[None]:
+        """One read that asks of many boards what each keeps in a small table of its own (the row, its capacities, its pauses, what it
+        told its stewards): each table is read whole at its first ask and not again until the scope ends, so that the statements do
+        not grow with the boards. A scope opened inside another is the outer one. Nothing it reads is written in it."""
+        if self._survey.get() is not None:
+            yield
+            return
+        token = self._survey.set({})
+        try:
+            yield
+        finally:
+            self._survey.reset(token)
+
+    def _grouped(self, sql: str) -> dict[str, dict[Any, Any]]:
+        """The rows of `sql` (board, key, value) as one mapping a board."""
+        by: dict[str, dict[Any, Any]] = {}
+        for r in self._db.execute(sql):
+            by.setdefault(str(r[0]), {})[r[1]] = r[2]
+        return by
+
+    def _per_board(self, table: str, one: Callable[[str], Any], whole: Callable[[], dict[Any, Any]], id: str, empty: Any) -> Any:
+        """What `one(id)` says, or, in a survey, what the `whole` table says of `id`: read once for every board."""
+        seen = self._survey.get()
+        if seen is None:
+            return one(id)
+        if table not in seen:
+            seen[table] = whole()
+        return seen[table].get(id, empty)
 
     def transaction(self) -> AbstractContextManager[None]:
         """One write transaction on the ledger (BEGIN IMMEDIATE), kept whole or not at all."""
         return self._ledger.transaction()
 
     def board(self, id: str) -> BoardEntry | None:
-        r = self._db.execute("SELECT * FROM boards WHERE id=?", (id,)).fetchone()
-        return _board(r) if r else None
+        return self._per_board(  # type: ignore[no-any-return]
+            "boards",
+            lambda i: ((r := self._db.execute("SELECT * FROM boards WHERE id=?", (i,)).fetchone()) and _board(r)) or None,
+            lambda: {r["id"]: _board(r) for r in self._db.execute("SELECT * FROM boards")},
+            id,
+            None,
+        )
 
     def add(self, b: BoardEntry) -> None:
         self._db.execute(
@@ -244,8 +282,15 @@ class BoardStore:
 
     def capacity(self, id: str) -> int:
         """How many cards the board lets work at once, or 0 for no limit."""
-        r = self._db.execute("SELECT capacity FROM board_capacity WHERE board=?", (id,)).fetchone()
-        return int(r[0]) if r else 0
+        return int(
+            self._per_board(
+                "capacity",
+                lambda i: ((r := self._db.execute("SELECT capacity FROM board_capacity WHERE board=?", (i,)).fetchone()) and r[0]) or 0,
+                lambda: {str(r[0]): int(r[1]) for r in self._db.execute("SELECT board, capacity FROM board_capacity")},
+                id,
+                0,
+            )
+        )
 
     def set_capacity(self, id: str, n: int) -> None:
         """The board's capacity at `n`; 0 lifts it."""
@@ -284,7 +329,15 @@ class BoardStore:
 
     def posts_off(self, id: str) -> dict[str, str]:
         """The stewards' posts of the board switched off on this machine (`watch`, `stage:<state>`), since when."""
-        return {str(r[0]): str(r[1]) for r in self._db.execute("SELECT post, since FROM board_post_off WHERE board=?", (id,))}
+        return dict(
+            self._per_board(
+                "post_off",
+                lambda i: {str(r[0]): str(r[1]) for r in self._db.execute("SELECT post, since FROM board_post_off WHERE board=?", (i,))},
+                lambda: self._grouped("SELECT board, post, since FROM board_post_off"),
+                id,
+                {},
+            )
+        )
 
     def set_post_off(self, id: str, post: str, since: str | None) -> None:
         """The post switched off since `since`, or, None, on again. One already off keeps its first time."""
@@ -303,10 +356,22 @@ class BoardStore:
 
     def proofs(self, id: str) -> dict[str, dict[int, tuple[str, ...]]]:
         """Every proof of the board, `kind` by `kind`, in one read: what each card was told or judged, and at which entry."""
-        out: dict[str, dict[int, tuple[str, ...]]] = {}
-        for r in self._db.execute("SELECT kind, card_id, key FROM board_told WHERE board=?", (id,)):
-            out.setdefault(r[0], {})[int(r[1])] = tuple(json.loads(r[2]))
-        return out
+
+        def of(rows: Iterable[Any]) -> dict[str, dict[int, tuple[str, ...]]]:
+            out: dict[str, dict[int, tuple[str, ...]]] = {}
+            for r in rows:
+                out.setdefault(r[0], {})[int(r[1])] = tuple(json.loads(r[2]))
+            return out
+
+        def whole() -> dict[Any, Any]:
+            by: dict[str, list[Any]] = {}
+            for r in self._db.execute("SELECT board, kind, card_id, key FROM board_told"):
+                by.setdefault(r[0], []).append(r[1:])
+            return {b: of(rows) for b, rows in by.items()}
+
+        return self._per_board(  # type: ignore[no-any-return]
+            "told", lambda i: of(self._db.execute("SELECT kind, card_id, key FROM board_told WHERE board=?", (i,))), whole, id, {}
+        )
 
     def set_told(self, id: str, card: int, kind: str, key: tuple[str, ...] | None) -> None:
         """The card marked told what `kind` says at `key`, or, None, no more."""
@@ -320,7 +385,18 @@ class BoardStore:
 
     def watchers(self, id: str) -> dict[int, str]:
         """The cards of the board kept by a task steward, each with its name (archived cards too: freeing them is the pass's)."""
-        return {int(r[0]): str(r[1]) for r in self._db.execute("SELECT card_id, watcher FROM board_watch WHERE board=?", (id,))}
+        return dict(
+            self._per_board(
+                "watch",
+                lambda i: {int(r[0]): str(r[1]) for r in self._db.execute("SELECT card_id, watcher FROM board_watch WHERE board=?", (i,))},
+                lambda: {
+                    b: {int(c): str(w) for c, w in rows.items()}
+                    for b, rows in self._grouped("SELECT board, card_id, watcher FROM board_watch").items()
+                },
+                id,
+                {},
+            )
+        )
 
     def set_watch(self, id: str, card: int, watcher: str) -> None:
         """The card kept by `watcher`."""
@@ -337,8 +413,15 @@ class BoardStore:
 
     def board_paused(self, id: str) -> str:
         """Since when the board is paused (a time of the clock), or "" when it is not."""
-        r = self._db.execute("SELECT since FROM board_pause WHERE board=?", (id,)).fetchone()
-        return str(r[0]) if r else ""
+        return str(
+            self._per_board(
+                "pause",
+                lambda i: ((r := self._db.execute("SELECT since FROM board_pause WHERE board=?", (i,)).fetchone()) and r[0]) or "",
+                lambda: {str(r[0]): str(r[1]) for r in self._db.execute("SELECT board, since FROM board_pause")},
+                id,
+                "",
+            )
+        )
 
     def set_board_pause(self, id: str, since: str) -> None:
         """The board paused since `since`; an empty `since` lifts the pause. A pause already there keeps its time."""
@@ -371,7 +454,16 @@ class BoardStore:
 
     def state_capacity(self, id: str) -> dict[str, int]:
         """How many cards the board lets be at each of its states at once, for the states that have a limit."""
-        return {r[0]: int(r[1]) for r in self._db.execute("SELECT state, capacity FROM board_state_capacity WHERE board=?", (id,))}
+        return {
+            k: int(v)
+            for k, v in self._per_board(
+                "state_capacity",
+                lambda i: dict(self._db.execute("SELECT state, capacity FROM board_state_capacity WHERE board=?", (i,)).fetchall()),
+                lambda: self._grouped("SELECT board, state, capacity FROM board_state_capacity"),
+                id,
+                {},
+            ).items()
+        }
 
     def set_state_capacity(self, id: str, state: str, n: int) -> None:
         """The capacity of the board's `state` at `n`; 0 lifts it."""
@@ -386,7 +478,16 @@ class BoardStore:
 
     def state_pause(self, id: str) -> dict[str, str]:
         """The board's states that are paused, with since when (a time of the clock)."""
-        return {r[0]: str(r[1]) for r in self._db.execute("SELECT state, since FROM board_state_pause WHERE board=?", (id,))}
+        return {
+            k: str(v)
+            for k, v in self._per_board(
+                "state_pause",
+                lambda i: dict(self._db.execute("SELECT state, since FROM board_state_pause WHERE board=?", (i,)).fetchall()),
+                lambda: self._grouped("SELECT board, state, since FROM board_state_pause"),
+                id,
+                {},
+            ).items()
+        }
 
     def set_state_pause(self, id: str, state: str, since: str) -> None:
         """The `state` paused since `since`; an empty `since` lifts the pause. A pause already there keeps its time."""
