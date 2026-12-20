@@ -56,6 +56,9 @@
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
         the card's type becomes T, one its board declares whose path holds the card's state (exit 3 otherwise); the journal says so
+    debussy card lot --id N --to "<lot>" [--json]
+        the lot of its board that carries the card (card 568): one of its open lots (exit 2 for another; exit 3 for a landed one, or when
+        the Director gave it and a session changes it); --to "" detaches it. Its handler is told, unless it changed it itself
     debussy card theme --id N --to "<theme>" [--json]
         the card's theme, the subject of the product it moved forward (one line, 40 characters at most; --to "" takes it away). The
         Director's theme is his alone to change (exit 3 from a session); an archived card takes one
@@ -550,6 +553,7 @@ def show(id: Id = "", as_json: Json = False) -> None:
             f"{c.id}  « {c.title} »",
             f"board {named(c.board, c.board_name) if c.board else '-'}{kind}  state {c.state or '-'}  by {c.requester_name}  created {c.created_at}  theme {c.theme or '-'}",
             f"director {c.director or '- (shared)'}",
+            *([f"lot {d.lot.name} ({d.lot.state})" + (f": {d.lot.goal}" if d.lot.goal else "")] if d.lot else []),
             *([f"tuning {tuned(c.tuning) if c.tuning else 'agent defaults'}"] if c.tuning or d.tuned else []),
             f"seen {d.seen}",
             *activity_lines(d.activity),
@@ -1037,6 +1041,18 @@ def type_(
     """Change a card's type: one of its board's whose path holds its state; the journal says who and when."""
     debussy = wiring.debussy()
     output(debussy.cards.set(_needed(id), Change.to_type(to), caller_of(debussy)), as_json, lambda c: f"type {c.id} {c.type}")
+
+
+@app.command()
+@guarded
+def lot(
+    id: Id = "",
+    to: Annotated[str, typer.Option("--to", help="The lot, one of its board's open lots; empty detaches the card.")] = "",
+    as_json: Json = False,
+) -> None:
+    """Carry a card by one of its board's open lots; the journal keeps the old one and says who, and its handler is told."""
+    debussy = wiring.debussy()
+    output(debussy.cards.set(_needed(id), Change.lotted(to), caller_of(debussy)), as_json, lambda c: f"lot {c.id} {c.lot or '-'}")
 
 
 @app.command()

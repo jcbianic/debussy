@@ -59,7 +59,15 @@ def test_a_goal_left_out_is_kept(board):
 
 @pytest.mark.proves("568:C2")
 @pytest.mark.parametrize(
-    "req", [SetLot(name="x" * 41), SetLot(name="a\nb"), SetLot(name="1/2"), SetLot(name="  "), SetLot(name="ok", goal="x" * 601)]
+    "req",
+    [
+        SetLot(name="x" * 41),
+        SetLot(name="a\nb"),
+        SetLot(name="1/2"),
+        SetLot(name="a\rb"),
+        SetLot(name="  "),
+        SetLot(name="ok", goal="x" * 601),
+    ],
 )
 def test_a_name_over_40_or_a_goal_over_600_is_invalid(board, req):
     with pytest.raises(DomainError) as e:
@@ -133,3 +141,10 @@ def test_the_lots_leave_with_their_board(board):
     board.boards.delete("p", DIRECTOR)
     board.define("p", BOARD)
     assert board.boards.get("p").board.lots == []
+
+
+@pytest.mark.proves("568:C2")
+def test_a_name_is_written_as_a_card_names_it_whitespace_folded(board):
+    """The rule of a lot's name is Card's, once: the blanks inside fold to one space, so the lot a card names is the one declared."""
+    (x,) = board.boards.lot("p", SetLot(name="  1.9    0 ")).lots
+    assert x.name == "1.9 0"

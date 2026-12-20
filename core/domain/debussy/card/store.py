@@ -272,6 +272,11 @@ SCHEMA_V31 = """
     CREATE INDEX card_follow_followed ON card_follow(followed);
 """
 
+# The card's lot (card 568): the name of the lot of its board that carries it; empty: none. The cards before it have none.
+SCHEMA_V32 = """
+    ALTER TABLE cards ADD COLUMN lot TEXT NOT NULL DEFAULT '';
+"""
+
 # What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
@@ -455,6 +460,14 @@ class CardStore:
         """The themes the cards of the board carry, archived ones included, each once, in a stable order."""
         sql = "SELECT DISTINCT theme FROM cards WHERE board=? AND theme<>'' ORDER BY theme"
         return [r[0] for r in self._db.execute(sql, (board,))]
+
+    def set_lot(self, id: int, lot: str, at: str) -> None:
+        self._db.execute("UPDATE cards SET lot=?, updated_at=? WHERE id=?", (lot, at, id))
+
+    def lotted(self, board: str) -> dict[str, int]:
+        """How many cards of the board each lot carries, by the lot's name, archived cards included."""
+        sql = "SELECT lot, COUNT(*) FROM cards WHERE board=? AND lot<>'' GROUP BY lot"
+        return {r[0]: r[1] for r in self._db.execute(sql, (board,))}
 
     def set_title(self, id: int, title: str, at: str) -> None:
         self._db.execute("UPDATE cards SET title=?, updated_at=? WHERE id=?", (title, at, id))
@@ -711,4 +724,5 @@ def _card(r: sqlite3.Row) -> CardEntry:
         director=r["director"],
         theme=r["theme"],
         tuning=r["tuning"],
+        lot=r["lot"],
     )

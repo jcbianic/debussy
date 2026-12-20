@@ -1,0 +1,178 @@
+"""A card's lot (card 568, T2): the release target of its board it is carried by, one name, one line of the journal (`lot`) that says who and from
+what. The Director's lot is his alone to change; its board's open lots only; its handler is told. Through the interface, on an in-memory ledger."""
+
+import json
+
+import pytest
+
+from debussy.board import SetLot
+from debussy.card import Change, NewCard
+from debussy.card import model as d
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value.kind, e.value.code
+
+
+def session_of(w, card):
+    return Caller("session", w.cards.get(str(card)).handler.id)
+
+
+def written(w, card):
+    """What the card's `lot` lines hold, raw: a view of the journal does not carry a line's data."""
+    sql = "SELECT text, data FROM journal WHERE owner_kind='card' AND owner_ref=? AND kind='lot' ORDER BY id"
+    return [(text, json.loads(data)["from"]) for text, data in w.ledger.db.execute(sql, (str(card),))]
+
+
+@pytest.fixture
+def lots(world):
+    """Two cards on the board `lots` (handlers: sessions `card-1`, `card-2`), one on another board; the lot `1.9.0` open, `1.8.0` landed."""
+    world.board("build", "lots")
+    world.board("build", "other")
+    for title in ("Une", "Deux"):
+        world.cards.create(NewCard(title=title, board="lots"))
+    world.cards.create(NewCard(title="Trois", board="other"))
+    world.boards.lot("lots", SetLot(name="1.9.0", goal="Met en avant les exercices"))
+    world.boards.lot("lots", SetLot(name="1.8.0"))
+    world.boards.lot("lots", SetLot(name="1.8.0", landed=True))
+    world.boards.lot("other", SetLot(name="2.0.0"))
+    return world
+
+
+@pytest.mark.proves("568:C7")
+def test_a_card_takes_an_open_lot_of_its_board(lots):
+    assert lots.cards.get("1").card.lot == ""
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    read = lots.cards.get("1")
+    assert read.card.lot == "1.9.0"
+    assert (read.lot.name, read.lot.goal, read.lot.state) == ("1.9.0", "Met en avant les exercices", "open")
+    assert read.lots == ["1.9.0"]  # the open lots of its board: what the rail offers
+    assert {c.id: c.lot for c in lots.cards.list(board="lots").cards} == {1: "1.9.0", 2: ""}
+    assert lots.boards.get("lots").board.lots[0].cards == 1
+
+
+@pytest.mark.proves("568:C8")
+def test_an_unknown_lot_another_board_s_or_a_landed_one_is_refused(lots):
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.7.0"))) == (Kind.INVALID, "LOT")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("2.0.0"))) == (Kind.INVALID, "LOT")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.8.0"))) == (Kind.REFUSED, "LANDED")
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("x" * 41)))[1] == "TEXT"
+    assert lots.cards.get("1").card.lot == ""
+
+
+@pytest.mark.proves("568:C9")
+def test_the_director_s_lot_wakes_the_handler_and_the_journal_keeps_both(lots):
+    told = len(lots.sessions.get("card-1").messages)
+    lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))  # its own handler: not told of what it did
+    assert len(lots.sessions.get("card-1").messages) == told
+    lots.boards.lot("lots", SetLot(name="1.9.1"))
+    lots.cards.set("1", Change.lotted("1.9.1"))
+    assert len(lots.sessions.get("card-1").messages) == told + 1
+    assert written(lots, 1) == [("1.9.0", ""), ("1.9.1", "1.9.0")]
+    assert d.interventions(lots.cards.get("1").journal) == 0
+
+
+@pytest.mark.proves("568:C10")
+def test_a_session_cannot_change_the_director_s_lot(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))  # a session proposes
+    lots.boards.lot("lots", SetLot(name="1.9.1"))
+    lots.cards.set("1", Change.lotted("1.9.1"))  # the Director replaces
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 1))) == (Kind.REFUSED, "DIRECTOR_LOT")
+    assert lots.cards.get("1").card.lot == "1.9.1"
+    assert refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"), session_of(lots, 2))) == (Kind.REFUSED, "NOT_YOURS")
+
+
+@pytest.mark.proves("568:C11")
+def test_an_empty_to_detaches_the_card(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    lots.cards.set("1", Change.lotted(" "))
+    assert lots.cards.get("1").card.lot == ""
+    assert lots.cards.get("1").lot is None
+    assert written(lots, 1)[-1] == ("", "1.9.0")
+
+
+def test_a_card_off_any_board_or_archived_takes_no_lot(lots):
+    lots.cards.create(NewCard(title="Libre"))
+    assert refusal(lambda: lots.cards.set("4", Change.lotted("1.9.0"))) == (Kind.INVALID, "NO_BOARD")
+    lots.cards.set("2", Change.archived())
+    assert refusal(lambda: lots.cards.set("2", Change.lotted("1.9.0")))[1] == "ARCHIVED"
+
+
+def test_a_lot_with_a_card_is_not_removed_even_by_an_archived_one(lots):
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    lots.cards.set("1", Change.archived())
+    assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
+    lots.cards.set("1", Change.archived(on=False))
+    lots.cards.set("1", Change.lotted(""))
+    assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
+
+
+def test_a_ledger_from_before_lots_is_migrated_with_no_lot_on_any_card(tmp_path):
+    from debussy import card as card_brick
+    from debussy.kernel.sqlite import Ledger
+    from debussy.schema import MIGRATIONS
+
+    path = tmp_path / "l.sqlite"
+    old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(card_brick.SCHEMA_V32)], migrate=True)
+    old.db.execute(
+        "INSERT INTO cards (title, created_at, updated_at, requester_kind, requester_ref) VALUES ('Une', 't', 't', 'director', '')"
+    )
+    del old
+    migrated = Ledger(path, MIGRATIONS, migrate=True)
+    assert [r["lot"] for r in migrated.db.execute("SELECT lot FROM cards")] == [""]
+
+
+def test_a_card_cannot_take_a_lot_while_it_is_being_counted_for_removal(lots, monkeypatch):
+    """`unlot` counts the cards outside Board's lock: the lot is closed to new cards for the count, then removed, or opened again."""
+    reads = lots.cards.reads
+    count = reads.lotted
+    seen: list[tuple[Kind, str]] = []
+
+    def counting(board):
+        if not seen:  # the first count only: the one that decides
+            seen.append(refusal(lambda: lots.cards.set("1", Change.lotted("1.9.0"))))  # a card reaches for the lot in the window
+        return count(board)
+
+    monkeypatch.setattr(reads, "lotted", counting)
+    assert lots.boards.unlot("lots", "1.9.0").lots[0].name == "1.8.0"
+    assert seen == [(Kind.REFUSED, "LANDED")]
+    assert lots.cards.get("1").card.lot == ""
+    lots.boards.lot("lots", SetLot(name="2.1.0"))
+    lots.cards.set("2", Change.lotted("2.1.0"))
+    assert refusal(lambda: lots.boards.unlot("lots", "2.1.0")) == (Kind.REFUSED, "CARRIED")
+    assert [(x.name, x.state) for x in lots.boards.lots("lots")] == [
+        ("2.1.0", "open"),
+        ("1.8.0", "landed"),
+    ]  # refused: open again, in its place
+
+
+def test_a_session_cannot_remove_a_landed_lot_to_declare_it_open_again(lots):
+    """Landed is the Director's (`DIRECTOR`): removing a landed lot, then declaring the name open, would be a way to reopen it."""
+    session = Caller("session", "card-1")
+    assert refusal(lambda: lots.boards.unlot("lots", "1.8.0", session)) == (Kind.REFUSED, "DIRECTOR")
+    assert [x.name for x in lots.boards.lots("lots")] == ["1.9.0", "1.8.0"]
+    assert [x.name for x in lots.boards.unlot("lots", "1.9.0", session).lots] == ["1.8.0"]  # an open, empty lot, a session removes
+
+
+def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, monkeypatch):
+    """The lot a card carries is opened again after the count with the goal it holds then, not the one `unlot` read first."""
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    reads = lots.cards.reads
+    count = reads.lotted
+
+    done: list[bool] = []
+
+    def counting(board):
+        if not done:
+            done.append(True)
+            lots.boards.lot("lots", SetLot(name="1.9.0", goal="Le nouvel objectif"))  # another gesture, in the window
+        return count(board)
+
+    monkeypatch.setattr(reads, "lotted", counting)
+    assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
+    (x,) = (x for x in lots.boards.lots("lots") if x.name == "1.9.0")
+    assert (x.state, x.goal) == ("open", "Le nouvel objectif")

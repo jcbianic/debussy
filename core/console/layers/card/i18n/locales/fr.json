@@ -219,6 +219,12 @@
       "field": "Thème de la carte",
       "save": "Enregistrer le thème"
     },
+    "lot": {
+      "title": "Lot",
+      "none": "Sans lot",
+      "field": "Lot de la carte",
+      "landed": "{name} · atterri"
+    },
     "rename": {
       "field": "Titre de la carte",
       "save": "Enregistrer le titre",

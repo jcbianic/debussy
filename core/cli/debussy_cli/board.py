@@ -80,7 +80,7 @@
         folded: case and accents ignored) and its goal (600 at most; left out, kept). A new lot is born open. --landed lands it, --open
         reopens it: the Director's alone (exit 3 for a session). Kept by the ledger, never in the board's file
     debussy board unlot --id ID --name N [--json]
-        one of the board's lots removed (exit 1 when it has none)
+        one of the board's lots removed (exit 1 when it has none, exit 3 when it carries a card, an archived one too)
     debussy board sync
         the engine's pass over the boards' folder: a new valid file is registered, a valid edited one adopted
 
@@ -208,7 +208,12 @@ def group_repository(g: IssueGroupView) -> str:
 
 
 def lot_lines(lots: list[LotView]) -> list[str]:
-    return [f"lot {x.name} ({x.state})" + (f": {x.goal}" if x.goal else "") for x in lots]
+    return [
+        f"lot {x.name} ({x.state})"
+        + (f": {x.goal}" if x.goal else "")
+        + (f"{', ' if x.goal else ': '}{x.cards} card{'s' * (x.cards > 1)}" if x.cards else "")
+        for x in lots
+    ]
 
 
 def lots_text(x: Lots) -> str:

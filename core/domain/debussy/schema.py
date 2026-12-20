@@ -224,6 +224,7 @@ MIGRATIONS: tuple[str, ...] = (
     account.SCHEMA_V6,  # 134. account_providers, account_seed: the providers an instance has added, and the mark of a ledger that had served before them (card 463, T3a)
     card.SCHEMA_V31,  # 135. card_follow: who follows whom, and the position of the followed card at the last message told (card 531)
     board.SCHEMA_V22,  # 136. board_lots: the lots a board declares, release targets kept by the ledger like its issue groups (card 568, T1)
+    card.SCHEMA_V32,  # 137. cards.lot: the name of the lot of its board that carries a card, empty for the cards before it (card 568, T2)
 )
 
 

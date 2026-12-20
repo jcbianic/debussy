@@ -4,6 +4,7 @@
     Change.to_type("fix")               its type, one its board declares whose path holds its state (ADR 0030)
     Change.titled("Le tableau")         its title, one line
     Change.themed("La conversation")    its theme, one short line (ADR 0111); empty: none
+    Change.lotted("1.9.0")              the lot of its board that carries it (card 568); empty: none
     Change.archived(reason="en double") out of the lists and off its board; `on=False`: back
     Change.aside(reason="plus tard")    put aside, the Director's alone (ADR 0059); `on=False`: back at work
     Change.following("7")               follows card 7, told each of its passages (card 531); `on=False`: no more
@@ -26,8 +27,9 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 
-Field = Literal["state", "type", "title", "theme", "archived", "aside", "following"]
+Field = Literal["state", "type", "title", "theme", "lot", "archived", "aside", "following"]
 THEME_MAX = 40  # a theme is a name, not a sentence
+LOT_MAX = 40  # a lot's name, on its board and on a card: written here once (Board's `checked_lot` reads it)
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,10 @@ class Change:
     @classmethod
     def themed(cls, theme: str) -> Change:
         return cls("theme", theme)
+
+    @classmethod
+    def lotted(cls, lot: str) -> Change:
+        return cls("lot", lot)
 
     @classmethod
     def archived(cls, *, on: bool = True, reason: str = "") -> Change:
@@ -86,6 +92,19 @@ def checked_theme(text: str) -> str:
     return text
 
 
+def checked_lot(text: str) -> str:
+    """A lot's name, the one rule of Board and of Card: its whitespace folded to single spaces, `LOT_MAX` characters at most, on one line,
+    no `/` (the word of its address); empty detaches the card (a board refuses it). INVALID otherwise (which lots exist is its board's)."""
+    if "\n" in text.strip() or "\r" in text.strip():
+        raise invalid("TEXT", "un lot tient sur une ligne")
+    if "/" in text:
+        raise invalid("TEXT", "un lot ne porte pas de « / » : c'est un mot de son adresse")
+    text = " ".join(text.split())
+    if len(text) > LOT_MAX:
+        raise invalid("TEXT", f"un lot : {LOT_MAX} caractères au plus")
+    return text
+
+
 def fold(theme: str) -> str:
     """A theme as a comparison reads it: lower case, no accent, single spaces. Two spellings that fold alike are one theme."""
     plain = unicodedata.normalize("NFKD", theme)
@@ -100,6 +119,8 @@ def checked(change: Change) -> Change:
         return replace(change, to=checked_title(change.to, required=True))
     if change.field == "theme":
         return replace(change, to=checked_theme(change.to))
+    if change.field == "lot":
+        return replace(change, to=checked_lot(change.to))
     if change.field == "following":
         return replace(change, to=str(key(change.to)))
     if change.field == "archived":
