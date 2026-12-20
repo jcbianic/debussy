@@ -32,7 +32,7 @@ const ariaSort = (c: TableColumn) => (!c.sort ? undefined : !sorted(c) ? "none" 
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="rowKey(row)" v-bind="attrsOf(row)" @click="selectable && emit('select', row)">
-          <td v-for="c in columns" :key="c.id" :class="c.class" :data-align="c.align"><slot :name="`cell-${c.id}`" :row="row">{{ raw(row, c.id) }}</slot></td>
+          <td v-for="c in columns" :key="c.id" :class="c.class" :data-align="c.align" :data-l="c.label || undefined"><slot :name="`cell-${c.id}`" :row="row">{{ raw(row, c.id) }}</slot></td>
         </tr>
       </tbody>
     </table>

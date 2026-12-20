@@ -52,6 +52,9 @@ PUT    /boards/{id}/clone            {path, repository?}  the path of the clone 
 PUT    /boards/{id}/groups           {id, label?, state?, assignee?, milestone?, status?, repository?, kind?, labels?}  one of its issue groups (or, `kind: pulls`, pull groups by `labels`, none: every open pull request) set (kept by the
                                      ledger), on one of the board's repositories (its id; none: the default one; 422 for one it does not have)
 DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
+PUT    /boards/{id}/lots             {name, goal?, landed?}  one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or landed
+                                     or reopened (`landed`); answers its lots
+DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
 
 GET    /library/boards               the boards the plugged libraries offer (`BoardOffer`: `update` set when the file moved in its source, a pill);
                                      a read of the copies, the console reads it when it shows it, never polled
@@ -91,6 +94,7 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
+    Lots,
     NewBoard,
     NewRecruit,
     NewType,
@@ -102,6 +106,7 @@ from debussy.board import (
     Routines,
     RoutineState,
     SetCapacity,
+    SetLot,
     SetPause,
     SetQueueShare,
     Stewards,
@@ -296,6 +301,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.delete("/{id}/groups/{group}", response_model=IssueGroups)
     def remove_issue_group(id: str, group: str, who: Who) -> IssueGroups:
         return bricks().boards.ungroup(id, group, who)
+
+    @r.put("/{id}/lots", response_model=Lots)
+    def set_lot(id: str, body: SetLot, who: Who) -> Lots:
+        return bricks().boards.lot(id, body, who)
+
+    @r.delete("/{id}/lots/{lot}", response_model=Lots)
+    def remove_lot(id: str, lot: str, who: Who) -> Lots:
+        return bricks().boards.unlot(id, lot, who)
 
     return r
 

@@ -322,6 +322,31 @@ class IssueGroups(View):
     groups: list[IssueGroupView]
 
 
+class SetLot(BaseModel):
+    """A lot of a board, set (card 568): its `name`, and what changes: its `goal` (none said: kept), its state (`landed` true lands it, false
+    reopens it; none said: kept). A new lot is born open. Landing or reopening is the Director's alone."""
+
+    name: str = Field(min_length=1)
+    goal: str | None = None
+    landed: bool | None = None
+
+
+class LotView(View):
+    """A lot of a board: its name, its goal, its state (`open` or `landed`) and how many cards it carries."""
+
+    name: str
+    goal: str
+    state: str
+    cards: int = 0
+
+
+class Lots(View):
+    """A board's lots, the open ones first, then in the order they were first set, once one was set or removed."""
+
+    board: str
+    lots: list[LotView]
+
+
 class IssueSource(View):
     """Where one of the board's issue groups reads: the group and its filters, and the repository on GitHub (owner/name). What the Card
     brick reads GitHub by, through the module Git: the board reads no issue (ADR 0065, D8)."""
@@ -392,6 +417,7 @@ class BoardView(View):
     pulls: list[
         IssueGroupView
     ] = []  # its pull request groups (card 442), kept by the ledger like `issues`, which holds only the issue groups
+    lots: list[LotView] = []  # its lots, the open ones first, then by creation; kept by the ledger (card 568)
     steward: PostView | None = PostView.of(d.STEWARD_POST)  # its Board Steward's post; None: it has none (`steward = false`)
     activity: ActivityView = ActivityView()
     routines: list[RoutineView] = []  # the cards it opens by itself, in its file's order (ADR 0041)
@@ -430,6 +456,11 @@ class BoardView(View):
         found = [self.steward, self.watch.steward if self.watch else None]
         found += [s.steward for s in self.states] + [t.handler for t in self.types]
         return [p for p in found if p is not None]
+
+    def with_lots(self, lots: Sequence[d.Lot]) -> BoardView:
+        """The board with its `lots` as the ledger keeps them."""
+        self.lots = [LotView(name=x.name, goal=x.goal, state=x.state) for x in lots]
+        return self
 
     @classmethod
     def unreadable(

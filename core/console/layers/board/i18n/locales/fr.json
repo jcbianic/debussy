@@ -614,6 +614,23 @@
       "notMade": "pas encore cloné",
       "state": "{where} — {made}"
     },
+    "lots": {
+      "title": "Lots",
+      "hint": "Ce que le board livre en une fois, dans l'ordre de la livraison · déclarés sur cette machine, pas dans le fichier.",
+      "col": { "name": "Lot", "goal": "Objectif", "cards": "Cartes", "state": "État" },
+      "state": { "open": "ouvert", "landed": "atterri" },
+      "none": "Aucun lot : le board ne regroupe pas encore ses cartes en livraisons.",
+      "add": "Nouveau lot",
+      "nameLabel": "Nom du lot",
+      "namePlaceholder": "nom (1.9.0)",
+      "goalLabel": "Objectif du lot",
+      "goalPlaceholder": "Ce que ce lot met en avant",
+      "set": "Déclarer le lot",
+      "goal": "Changer l'objectif",
+      "land": "Atterrir",
+      "remove": "Retirer",
+      "note": "Un lot atterri ne prend plus de carte. Un lot ne se retire que vide. Debussy ne crée ni branche ni tag : atterrir est un geste du Directeur."
+    },
     "groups": {
       "title": "Groupes d'issues et de PR",
       "hintSeveral": "Les issues du dépôt choisi pour chaque groupe d'où le board arme ses cartes · réglés sur cette machine, pas dans le fichier.",
@@ -1128,7 +1145,8 @@
         "presets": "Presets",
         "test": "Tests",
         "posts": "Postes",
-        "groups": "Groupes d'issues"
+        "groups": "Groupes d'issues",
+        "lots": "Lots"
       },
       "none": {
         "board": "Le nom du board est la seule clé requise.",
@@ -1146,7 +1164,8 @@
         "presets": "Aucun preset : l'allure se règle à la main, sur la page du board.",
         "test": "Aucune étape déclarée : dans un dépôt de Debussy, `debussy test` lance les étapes de Debussy ; ailleurs, rien.",
         "posts": "Aucun poste n'est tenu.",
-        "groups": "Aucun groupe d'issues : aucune carte n'est armée d'une issue."
+        "groups": "Aucun groupe d'issues : aucune carte n'est armée d'une issue.",
+        "lots": "Aucun lot : les cartes ne sont pas regroupées en livraisons."
       },
       "status": {
         "set": "réglé",
@@ -1289,7 +1308,8 @@
         "presets": "preset | presets",
         "test": "étape | étapes",
         "agents": "agent | agents",
-        "groups": "groupe | groupes"
+        "groups": "groupe | groupes",
+        "lots": "lot | lots"
       },
       "facts": {
         "identity": "nom, description, allure",

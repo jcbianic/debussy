@@ -79,6 +79,16 @@ test("a board's line says what happened to the board, an empty definition includ
   assert.equal(says("handover", "steward-flux : Deux cartes attendent."), "a passé la main à sa relève : steward-flux : Deux cartes attendent.");
 });
 
+test("568:C5 a board's lot line says the gesture on the lot, by its act, never « a noté »", () => {
+  const says = (note: string) => journalLineText({ owner: "board:flux", kind: "lot", text: "1.9.0", note }, FR_TONGUE);
+  assert.equal(says("created"), "a déclaré le lot 1.9.0");
+  assert.equal(says("goal"), "a changé l'objectif du lot 1.9.0");
+  assert.equal(says("landed"), "a fait atterrir le lot 1.9.0");
+  assert.equal(says("opened"), "a rouvert le lot 1.9.0");
+  assert.equal(says("removed"), "a retiré le lot 1.9.0");
+  assert.equal(says(""), "a agi sur le lot 1.9.0");
+});
+
 test("a board's incident says who flagged what, on which card and for which cause, never « a noté »", () => {
   const says = (note: string, about: string) => journalLineText({ owner: "board:flux", kind: "incident", text: "La CI tombe.", note, about }, FR_TONGUE);
   assert.equal(says("env", "card:12"), "a signalé un incident (env) sur la carte 12 : La CI tombe.");

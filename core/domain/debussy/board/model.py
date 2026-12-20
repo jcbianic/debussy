@@ -204,6 +204,33 @@ def checked_group(
     return IssueGroup(id, label, state, assignee, milestone, status, repository, kind, labels)
 
 
+LOT_NAME_MAX = 40
+LOT_GOAL_MAX = 600
+LOT_STATES = ("open", "landed")
+
+
+@dataclass(frozen=True)
+class Lot:
+    """A lot of a board (card 568): a release target the board declares, by its `name` (one line, `LOT_NAME_MAX` at most, unique on its board
+    once folded), its `goal` and its `state`, `open` then `landed`. Kept by the ledger, never by the board's file."""
+
+    name: str
+    goal: str = ""
+    state: str = "open"
+
+
+def checked_lot(name: str, goal: str = "") -> tuple[str, str]:
+    """A lot's name and goal as a caller set them, trimmed, or refused: the name one line of 1 to `LOT_NAME_MAX` characters, the goal at most `LOT_GOAL_MAX`."""
+    name, goal = name.strip(), goal.strip()
+    if not name or len(name) > LOT_NAME_MAX or "\n" in name or "/" in name:
+        raise invalid(
+            "LOT", f"le nom d'un lot : une ligne, de 1 à {LOT_NAME_MAX} caractères, sans « / » (il est un mot de l'adresse du lot)"
+        )
+    if len(goal) > LOT_GOAL_MAX:
+        raise invalid("GOAL", f"l'objectif d'un lot : {LOT_GOAL_MAX} caractères au plus")
+    return name, goal
+
+
 def criteria(g: IssueGroup) -> str:
     """An issue group's criteria in words, for a person: `ouvertes · assignées à octocat · milestone « v5 »`."""
     who = {"": "", "@me": "assignées à vous (@me)"}.get(g.assignee, f"assignées à {g.assignee}")

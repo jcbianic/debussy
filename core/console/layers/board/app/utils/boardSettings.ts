@@ -36,7 +36,7 @@ export function boardHealth({ file, board, dirty, refused = "", stale = false }:
 /** The families of settings the page shows: the file's, in the order of its grammar, then two read across (the posts held, this machine's groups of issues). */
 export type BoardFamilyId =
   | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "artifacts" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
-  | "posts" | "groups";
+  | "posts" | "groups" | "lots";
 export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
 export type BoardAlert = { kind: "clone" | "routine"; place: string };
 /** A short phrase of the tile, as a key and its figures: the view writes it in the tongue (`n` picks the plural). */
@@ -77,6 +77,7 @@ const U = {
   test: tk("board.settings.figure.test"),
   agents: tk("board.settings.figure.agents"),
   groups: tk("board.settings.figure.groups"),
+  lots: tk("board.settings.figure.lots"),
 } as const;
 const F = {
   identity: tk("board.settings.facts.identity"),
@@ -125,6 +126,7 @@ export const BOARD_FAMILIES = [
   { id: "test", tables: ["[[test]]"], list: true, icon: "i-lucide-flask-conical", label: tk("board.settings.family.test"), none: tk("board.settings.none.test") },
   { id: "posts", tables: [], list: false, icon: "i-lucide-users", label: tk("board.settings.family.posts"), none: tk("board.settings.none.posts") },
   { id: "groups", tables: [], list: false, icon: "i-lucide-inbox", label: tk("board.settings.family.groups"), none: tk("board.settings.none.groups") },
+  { id: "lots", tables: [], list: false, icon: "i-lucide-package", label: tk("board.settings.family.lots"), none: tk("board.settings.none.lots") },
 ] as const;
 
 /** What a pastille says, in words (the colour alone says nothing). */
@@ -194,6 +196,7 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
       return { figure: counted(holders.length, U.agents), facts: boardPostTally(board), faces: holders.map((r) => ({ id: r.agent, name: r.agent_name, has_face: r.has_face })) };
     }
     case "groups": return { figure: counted(board.issues.length, U.groups), facts: [] };
+    case "lots": return { figure: counted(board.lots.length, U.lots), facts: [] };
   }
 }
 
@@ -268,6 +271,7 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
     let count: number;
     if (id === "posts") count = recruits.filter((r) => r.posts.length).length;
     else if (id === "groups") count = board.issues.length;
+    else if (id === "lots") count = board.lots.length;
     else if (id === "board") count = 1;   // the one table every file has
     else if (places === null) count = VIEWED[id]?.(board) ?? 0;
     else count = def.list ? entries.length : keys.length ? 1 : 0;
