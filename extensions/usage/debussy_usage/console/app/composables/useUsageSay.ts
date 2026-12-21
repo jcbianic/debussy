@@ -1,7 +1,6 @@
 import type { Say } from "../utils/usageFigures.ts";
 
-/** The sentences the rows say, in the reader's language. Each key is read here, so that the catalogues see it used. A surface's two counts
- * each agree with their own number (a plural takes one), so the sentence is made of two. */
+/** Each key is read here so that the catalogues see it used; a surface's two counts each agree with their own number (a plural takes one), so its sentence is made of two. */
 export function useUsageSay(): Say {
   const { t } = useI18n();
   return {

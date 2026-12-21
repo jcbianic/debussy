@@ -1,6 +1,4 @@
-// Seeds the demo instance: the git repository of the board, the board « Debussy », then the cards. Ids: #1 is the card that waits at « To
-// validate » (`checked`: its screenshots are deposited by lib/capter.mjs, which takes them first), #2…#6 the others, walked by the CLI to the
-// states of OTHERS_PATH; the card the Director creates on camera will be #7 (`fresh`).
+// Ids: #1 is the card that waits at « To validate » (`checked`; lib/capter.mjs deposits its screenshots, so it takes them first), #2…#6 the others, walked by the CLI to the states of OTHERS_PATH, and #7 the card the Director creates on camera (`fresh`).
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -8,8 +6,7 @@ import { BOARD, OTHERS_PATH, boardToml, text } from "./donnees.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The board's repository: a bare one standing for GitHub's (`origin`) and its clone where Debussy looks for it (the instance's runtime,
- *  clones/<board>), its trunk `main` and the branch `card-<n>` of the checked card, a stylesheet changed (fixtures/depot). */
+/** A bare repository stands for GitHub's (`origin`), with its clone where Debussy looks for it (the instance's runtime, clones/<board>), its trunk `main` and the branch `card-<n>` of the checked card, a stylesheet changed (fixtures/depot). */
 function repository(root, fixtures, card) {
   const origin = join(root, "depot.git"), clone = join(root, "runtime", "clones", BOARD);
   const git = (cwd, ...args) => {
@@ -39,7 +36,7 @@ export async function seed(inst, lang, fixtures) {
   inst.adopt("board", BOARD);
   for (let i = 0; ; i++) { try { x("board", "show", "--id", BOARD); break; } catch (e) { if (i > 100) throw e; await wait(300); } }
 
-  // An instance session, as the Director opens one from the Instance page: a new instance otherwise says it has none on the home page.
+  // A new instance says on the home page that it has no session.
   await inst.instanceSession(lang === "fr" ? "Veille sur l'instance pendant la démo." : "Watch over the instance during the demo.");
   await wait(4000);
 
@@ -59,7 +56,7 @@ export async function seed(inst, lang, fixtures) {
   };
   const walk = (id, at, n) => { for (const s of [...order, "landing"].slice(1, [...order, "landing"].indexOf(at) + 1)) step[s](id, n); };
 
-  // The checked card, up to « Proof »: its screenshots and « To validate » come from its handler, once lib/capter.mjs has taken them.
+  // The checked card goes up to « Proof »: its screenshots and « To validate » come from its handler, once lib/capter.mjs has taken them.
   const checked = create(t.checked);
   if (checked !== "1") throw new Error(`the checked card is #${checked}, not #1: the instance was not empty`);
   walk(checked, "proof", 99);

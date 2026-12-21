@@ -16,7 +16,6 @@ const Lang = (() => {
   const t = (key) => (lang === "fr" && key in FR ? fr(FR[key]) : EN[key]); // no French text: the English one, as written
   const say = (s) => (lang === "fr" ? fr(s.fr) : s.en);
 
-  /* A link to another page of the site, in this one's sources: not an anchor of this page, not an address with a scheme. */
   const toAnotherPage = (href) => href && !href.startsWith("#") && !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href);
   const withLang = (href) => {
     const i = href.indexOf("#"), rest = i < 0 ? href : href.slice(0, i), hash = i < 0 ? "" : href.slice(i);

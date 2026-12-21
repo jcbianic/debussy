@@ -62,7 +62,6 @@ read = lambda name: (here / name).read_text(encoding="utf-8")
 console = here.parent.parent / "core" / "console" / "app"
 curtain = lambda path: (console / path).read_text(encoding="utf-8")
 
-# ============ The scene: the console's curtain, from its only copy ============
 ROLES = ("night", "haze", "ink", "shine", "moon", "accent", "star", "sea")
 
 
@@ -272,8 +271,7 @@ class Doc:
     description: str  # EN; the French is the key doc_<slug>_meta
 
 
-# The doc pages, in reading order: the doc bar, the pager and the footer's navigation follow it. A new doc page is a new line here,
-# a fragment docs/<slug>.html, its French keys, and a line of POLICY.
+# Doc pages in reading order (the doc bar, the pager and the footer follow it). A new one is a line here, a fragment docs/<slug>.html, its French keys and a line of POLICY.
 DOCS = [
     Doc("concepts", "Concepts", "The four words that carry Debussy: the agent, the card, the artifact and the board, and what you do with each."),
     Doc("try-the-demo", "Try the demo", "Lumignon, an example Debussy instance to clone and run with your own agents, on your account and your quota."),
@@ -296,7 +294,7 @@ def page_script(page: Page, fr: dict, own: str) -> str:
     """The script of a page, in one closure: the dictionary (only the keys the page uses), lang.js, copy.js, then its own."""
     keys = page_keys(page.html)
     used = json.dumps({k: v for k, v in fr.items() if k in keys}, ensure_ascii=False, indent=1).replace("</", "<\\/")
-    own = own.replace("{{GLYPHS}}", json.dumps(glyphs(), ensure_ascii=False, separators=(",", ":")))  # the pixel titles' letters
+    own = own.replace("{{GLYPHS}}", json.dumps(glyphs(), ensure_ascii=False, separators=(",", ":")))
     return "(() => {\nconst FR = " + used + ";\n" + read("lang.js") + read("copy.js") + own + "})();"
 
 
@@ -369,25 +367,9 @@ def doc_html(slug: str, fr: dict) -> Page:
     return framed(path, doc.title, doc_key(slug), doc.description, main, fr, slug, POLICY[path])
 
 
-# ============ Guards ============
-#
-# A page loads nothing from anywhere: no remote script, style sheet, font, image, frame, fetch or import. Only these http(s) URLs
-# may appear, each where it is listed, and the list is kept narrow on purpose:
-#   1. LINK: the href of an <a> to the product's repository, REPO, alone or with an #anchor. A link only leaves the page when
-#      clicked; it loads nothing.
-#   2. INSTALL: the install command, shown as text for the reader to copy, verbatim, as many times as the page's policy says; on the
-#      home page only in its two places: its own block (#cmd-install) and the prompt (#cmd-prompt, built from PROMPT, which carries it).
-#   3. SHARE: on the home page, the canonical link and the og:url, og:image and twitter:image tags, on BASE_URL only. Read by the
-#      sites a link is shared on, never by the page.
-#   4. MEDIA: on a page whose policy says media (the home page), the film of the console, a closed list of files of this site that sit
-#      beside the page (media/): a src= or poster= naming exactly one of them, and the one line of script.js that swaps -en for -fr.
-#      They are not remote: the page still asks nothing of anyone else, and MAX_BYTES counts the page alone (MEDIA_MAX_BYTES, each file).
-#   5. DEMO and GAME: on a page whose policy says demo ("Try the demo"), the demo instance's repository and its Product's, each whole
-#      (nothing may follow it but a space, a quote or a tag): the clone command the reader copies, and the links to read them. Public
-#      repositories, never fetched by the page.
-#   (And the SVG namespace inside the favicon's data: URI, a name that is never fetched.)
-# Every other http(s) or protocol-relative URL fails the build, as do the loading constructs below, even with a relative address.
-# HTML comments are dropped before checking: they load nothing.
+# A page loads nothing from anywhere: no remote script, style sheet, font, image, frame, fetch or import. Only these http(s) URLs may appear, each where listed, kept narrow on purpose:
+# LINK (an <a> href to REPO: loads nothing until clicked), INSTALL (the command, as text to copy), SHARE (canonical and og:/twitter: tags, on BASE_URL only, read by the sites a link is shared on),
+# MEDIA (the film's files beside the page, and the one line of script.js that swaps -en for -fr; MEDIA_MAX_BYTES counts each file), DEMO and GAME (the two public repositories). Any other URL or loading construct fails the build.
 LINK = re.compile(r"""(<a\s[^>]*?\bhref=\\?["'])""" + re.escape(REPO) + r"""(?:#[\w-]+)?(\\?["'])""")
 SHARE = [f'<link rel="canonical" href="{BASE_URL}">', f'<meta property="og:url" content="{BASE_URL}">',
          f'<meta property="og:image" content="{BASE_URL}og.png">', f'<meta name="twitter:image" content="{BASE_URL}og.png">']
@@ -404,8 +386,7 @@ LOADS = [
     r"\b(?:fetch|sendBeacon)\s*\(", r"\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Worker|SharedWorker)\b",  # JS requests
 ]
 # Words the page never says, stored reversed so that a grep of the repository for them finds only the page's own lines.
-# The first is the agent's name: it is said, as "Claude Code", in the home page's requirements (the <section id="needs">) and in the
-# <main> of "Try the demo" (its own mode needs it, logged in for the instance), and nowhere else.
+# The first is the agent's name: said, as "Claude Code", in the home page's requirements (<section id="needs">) and in the <main> of "Try the demo", and nowhere else.
 BANNED = [w[::-1] for w in ("edualc", "ebiv", "lues tuot", "uqitamotua", "citamotua",
                             "tsiltiaw", "etnetta'd etsil", "etnetta’d etsil", "ssecca daer", "pu ngis", "noitpircsni")]
 AGENT = "Claude Code"
@@ -478,9 +459,7 @@ class Reader(HTMLParser):
             self.untranslated.append(data.strip())
 
 
-# The prompt is drawn line by line (a numbered line wraps under its text, `--language` and `| sh` are never cut), so its <code> holds
-# <span>s. Only these spans may appear, and the text under them, entities decoded, must be PROMPT exactly: "Copy" copies the
-# <code>'s textContent, so what is copied is what is shown.
+# The prompt is drawn line by line (a numbered line wraps under its text, `--language` and `| sh` are never cut), so its <code> holds <span>s. Only these spans may appear, and the text under them, entities decoded, must be PROMPT exactly: "Copy" copies the <code>'s textContent, so what is copied is what is shown.
 PROMPT_BLOCK = re.compile(r'(<pre id="cmd-prompt"[^>]*><code>)(.*?)(</code></pre>)', re.S)
 SPAN = re.compile(r'</span>|<span class="(?:pl(?: pl--gap| pl--item)?|pl__n|pl__b|nw)">')
 

@@ -1,4 +1,3 @@
-// The fixture image of the demo walks is a real PNG, of the size asked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { solid } from "./png.mjs";

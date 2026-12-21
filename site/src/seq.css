@@ -1,5 +1,4 @@
-/* ============ The player ============
-   The film of the console (1920 x 1200, one per language): its own 16:10 box, never cropped, the poster until it plays. */
+/* The film (1920 x 1200, one per language) in its own 16:10 box, never cropped, the poster until it plays. */
 .stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--night); cursor: pointer; }
 .stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 
@@ -11,7 +10,6 @@
 .player[data-shot="5"] .player__cap span:nth-child(5), .player[data-shot="6"] .player__cap span:nth-child(6),
 .player[data-shot="7"] .player__cap span:nth-child(7) { display: inline; }
 
-/* The bar under the stage, inside the cartouche: play or pause, the chapters, the time; then the note that says what this is. */
 .pbar { display: flex; align-items: center; gap: 14px; padding: 10px 12px 0; }
 .pbar__play { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 0; background: var(--moon); color: var(--night); cursor: pointer; }
 .pbar__play:active { transform: translateY(var(--px)); }

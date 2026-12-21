@@ -1,11 +1,9 @@
-// How the usage layer follows a draft, pure (ADR 0086, D2 and D5): one per field written under a `[data-surface]`, opened at its first
-// keystroke, closed with an issue. The only thing it reads of a field is whether it is empty: never the text, never its length.
+// Pure (ADR 0086, D2 and D5). The only thing read of a field is whether it is empty: never the text, never its length.
 
 export type UsageDraft = {
   type: "draft"; page: string; surface: string; outcome: "sent" | "abandoned"; reword: "none" | "asked" | "accepted";
   first_ms: number; active_ms: number; files: number;
 };
-/** A field being written in: its element (the key), the surface it is under, its form (none when the Composer speaks for it), the page it is on. */
 export type DraftField = { el: object; surface: string; form: object | null; page: string; empty: () => boolean };
 type Open = { field: DraftField; first: number; last: number; active: number; reword: 0 | 1 | 2; order: number };
 
@@ -15,8 +13,7 @@ const REWORD = { "reword-asked": 1, "reword-accepted": 2 } as const;
 const WORDS = ["none", "asked", "accepted"] as const;
 const whole = (ms: number) => Math.min(Math.max(Math.round(ms), 0), DAY_MS);
 
-/** The field `target` is, if it is a text field under a `[data-surface]` whose name is a word: the surface, and its form unless that
- * form is the Composer's own (it tells its sending itself, with the files). */
+/** A text field under a `[data-surface]` whose name is a word; the Composer's own form tells its sending itself, with the files. */
 export function usageDraftField(target: EventTarget | null, page: string): DraftField | null {
   const el = target as (Element & { value?: unknown; type?: string }) | null;
   if (!el || typeof el.closest !== "function" || typeof el.value !== "string") return null;
@@ -40,13 +37,11 @@ export function usageDrafts(emit: (draft: UsageDraft) => void) {
       first_ms: whole(o.first), active_ms: whole(o.active), files: Math.min(Math.max(files, 0), 20),
     });
   };
-  const emptied = () => { for (const o of [...open.values()]) if (o.field.empty()) close(o, "sent", 0); };   // the page cleared it: a send
+  const emptied = () => { for (const o of [...open.values()]) if (o.field.empty()) close(o, "sent", 0); };
   const latest = (surface: string) => [...open.values()].filter((o) => o.field.surface === surface).sort((a, b) => b.order - a.order)[0];
 
   return {
-    /** A field takes the focus; the drafts the page emptied meanwhile are sent. */
     focus(el: object, at: number) { emptied(); since.set(el, at); },
-    /** A keystroke in `field`: it opens the draft, or goes on with it; one that leaves the field empty abandons it. */
     input(field: DraftField, at: number) {
       let o = open.get(field.el);
       if (!o) {
@@ -59,16 +54,13 @@ export function usageDrafts(emit: (draft: UsageDraft) => void) {
       }
       if (field.empty()) { since.set(field.el, at); close(o, "abandoned", 0); }
     },
-    /** What the Composer says: the draft of that surface was sent (with `files`), or rewording was asked or accepted. */
     compose(surface: string, outcome: "sent" | "reword-asked" | "reword-accepted", files: number, at: number) {
       const o = latest(surface);
       if (!o) return;
       if (outcome === "sent") { since.set(o.field.el, at); close(o, "sent", files); }
       else o.reword = Math.max(o.reword, REWORD[outcome]) as 1 | 2;
     },
-    /** A form is submitted: the drafts of its fields are sent. */
     submit(form: object) { for (const o of [...open.values()]) if (o.field.form === form) close(o, "sent", 0); },
-    /** Look for the fields the page emptied. */
     check() { emptied(); },
     /** The page ends: what the page emptied was sent, the rest was abandoned. */
     end() { emptied(); for (const o of [...open.values()]) close(o, "abandoned", 0); },

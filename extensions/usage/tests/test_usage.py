@@ -31,7 +31,7 @@ def test_wire_takes_days_and_board_and_refuses_anything_else(tmp_path):
         debussy_usage.wire(declaring(tmp_path, "[extensions.usage]\nsurprise = 1"))
     with pytest.raises(ValueError, match="board"):
         debussy_usage.wire(declaring(tmp_path, "[extensions.usage]\nboard = 3"))
-    assert not (tmp_path / "r").exists()  # no file
+    assert not (tmp_path / "r").exists()
 
 
 @pytest.mark.parametrize("days", ["0", "366", "true", '"7"', "1.5"])
@@ -174,7 +174,7 @@ def test_past_the_day_s_cap_events_are_dropped_and_one_capped_is_written(tmp_pat
     store.add([{"n": 9}])
     lines = (tmp_path / "2026-11-22.jsonl").read_text().splitlines()
     assert lines == ['{"n":0}', '{"n":1}', '{"n":2}', CAPPED]
-    again = Store(tmp_path, 30, cap=3, today=lambda: DAY)  # a restart counts the lines and knows the cap was written
+    again = Store(tmp_path, 30, cap=3, today=lambda: DAY)
     again.add([{"n": 10}])
     assert (tmp_path / "2026-11-22.jsonl").read_text().splitlines() == lines
 
@@ -232,9 +232,6 @@ def test_a_visit_of_before_without_depth_still_reads(tmp_path):
     assert lines_of(tmp_path) == [VISIT]
 
 
-# --- T4: retention, « Effacer », the digest and « Analyser » ---
-
-
 def days_folder(tmp_path):
     return tmp_path / "inst" / "r" / "extensions" / "usage"
 
@@ -280,7 +277,7 @@ def test_clear_empties_the_folder_and_resets_the_day_s_count(tmp_path):
     usage = Usage.of(declaring(tmp_path / "inst", "[extensions.usage]"))
     usage._catalogue = catalogue.catalogue([])
     usage.store.cap = 2
-    usage.record(batch(VISIT, VISIT, VISIT))  # capped
+    usage.record(batch(VISIT, VISIT, VISIT))
     assert CAPPED in next(days_folder(tmp_path).glob("*.jsonl")).read_text()
     usage.clear()
     assert list(days_folder(tmp_path).glob("*.jsonl")) == []
@@ -295,7 +292,7 @@ class Boards:
     def get(self, key):
         if key not in self.known:
             raise not_found("BOARD", "pas de board")
-        return SimpleNamespace(board=SimpleNamespace(id=key, name="Produit"))  # a BoardDetail
+        return SimpleNamespace(board=SimpleNamespace(id=key, name="Produit"))
 
 
 class Cards:

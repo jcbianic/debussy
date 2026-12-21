@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The activity by day: one column a day on the scale of the greatest (`--sk-bar`, 0 to 1, drawn by usage.css), the greatest one written over it.
-// A day with no activity keeps a base line; a day before the trace began is hatched and says « pas encore de trace » in its text. The drawing is
-// decorative: a list below it, for a screen reader, says each day. Presenter.
+// The drawing is decorative: a list below it says each day to a screen reader.
 import type { DayFigure } from "../../utils/usageFigures.ts";
 import { usageHours, usageScale } from "../../utils/usageFigures.ts";
 const props = defineProps<{ days: readonly DayFigure[]; since: string | null; from: string; to: string; label: string }>();

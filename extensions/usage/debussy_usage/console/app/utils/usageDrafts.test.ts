@@ -20,7 +20,7 @@ test("a draft sent by the Composer says its files, and the most recent open draf
   type(1000);
   drafts.compose("card-handler", "sent", 2, 2000);
   assert.deepEqual(out, [{ type: "draft", page: "cards-id", surface: "card-handler", outcome: "sent", reword: "none", first_ms: 1000, active_ms: 0, files: 2 }]);
-  drafts.compose("card-handler", "sent", 0, 3000);   // nothing is open: nothing more
+  drafts.compose("card-handler", "sent", 0, 3000);
   assert.equal(out.length, 1);
 });
 
@@ -92,9 +92,9 @@ test("the first keystroke comes after the focus; active time sums the gaps under
   const { out, drafts, field, type } = setup();
   drafts.focus(field.el, 1000);
   type(1800);
-  type(2300);    // 500
+  type(2300);
   type(8300);    // 6000: ignored
-  type(9300);    // 1000
+  type(9300);
   drafts.end();
   assert.deepEqual([out[0].first_ms, out[0].active_ms], [800, 1500]);
 });

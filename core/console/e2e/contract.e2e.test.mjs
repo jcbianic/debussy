@@ -1,7 +1,4 @@
-// End to end, a card's contract grid (card 309): a capture that cites a criterion in its `expect` makes the Capture box « à voir » and a click opens
-// the captures at that step; a finding `[Rn: Cn]` of the review contests its row, whatever its test says, and a click opens the review at the
-// finding's line; a finding naming no criterion lands in « Hors contrat ». Everything is started by `debussy start` (ledger, gateway, console), with
-// a real browser, and stopped by `debussy stop`. Run alone: `node --test e2e/contract.e2e.test.mjs` (through `debussy run`).
+// A card's contract grid: a capture citing a criterion in its `expect` makes the Capture box « à voir » and a click opens the captures at that step; a review finding `[Rn: Cn]` contests its row, whatever its test says, and a click opens the review at its line; a finding naming no criterion lands in « Hors contrat ».
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";

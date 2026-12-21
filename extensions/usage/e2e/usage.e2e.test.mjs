@@ -1,6 +1,4 @@
-// End to end, the `usage` extension (ADR 0086, card 104 T2): `debussy start` with the extension « installed » by the PYTHONPATH (its package and
-// `e2e/installed`, the dist-info that says its entry points), a real browser, and the Director's gestures. Proves what the trace holds, and above
-// all what it does not: no witness text, no card number, no id. Run: `pnpm e2e` in core/console (`E2E_KEEP=1` keeps the folders).
+// End to end, the `usage` extension (ADR 0086), « installed » by the PYTHONPATH (its package and `e2e/installed`, the dist-info with its entry points). Proves what the trace holds, and above all what it does not: no witness text, no card number, no id.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -86,7 +84,6 @@ const teardown = () => (tidying ??= (async () => {
 onKilled(teardown);
 after(teardown);
 
-/** Every string of a value, keys and values, recursively. */
 const strings = (v) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(strings) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...strings(x)]) : []);
 
 test("the layer asks /limits, and the route and its limits are served while the extension is loaded", EACH, async () => {
@@ -99,7 +96,7 @@ test("the layer asks /limits, and the route and its limits are served while the 
 test("the Director's gestures leave a trace of words of the code: no text they wrote, no number, no id", EACH, async () => {
   await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();
-  await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();   // the card's tile
+  await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();
   await page.waitForURL(`${BASE}/cards/${card}`);
   await hydrated();
   await page.waitForTimeout(1500);   // the rail's folds are seen for a second at least
@@ -109,15 +106,15 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   await field.fill("");
   await field.fill(WITNESS);
   await field.press("Enter");
-  await page.locator("h1.page-title").click();   // the focus is on no field: the plain keys act
-  await page.keyboard.press("g");
-  await page.keyboard.press("h");   // « g h »: the key
-  await page.waitForURL(`${BASE}/`);
-  await page.keyboard.press(`${metaKey()}+k`);
-  await page.getByRole("option").first().click();   // a command of the palette
   await page.locator("h1.page-title").click();
   await page.keyboard.press("g");
-  await page.keyboard.press("b");   // « g b »: the first board's page, whose address holds its id
+  await page.keyboard.press("h");
+  await page.waitForURL(`${BASE}/`);
+  await page.keyboard.press(`${metaKey()}+k`);
+  await page.getByRole("option").first().click();
+  await page.locator("h1.page-title").click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("b");
   await page.waitForURL(`${BASE}/boards/${BOARD}`);
   await page.goto("about:blank");   // the page ends: pagehide sends what waits
   let lines = [];
@@ -127,7 +124,6 @@ test("the Director's gestures leave a trace of words of the code: no text they w
     if (!lines.some((l) => l.type === "visit")) await new Promise((r) => setTimeout(r, 200));
   }
   assert.ok(lines.length > 0, "the day's file has lines");
-  // Absence: the witness, the card's number, and every id the registry emitted.
   const ids = [
     ...JSON.parse(debussy("board", "list", "--json").stdout).boards.map((b) => b.id),
     ...JSON.parse(debussy("agent", "list", "--json").stdout).agents.map((a) => a.id),
@@ -136,11 +132,9 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   const all = strings(lines);
   assert.ok(all.every((s) => !s.includes(WITNESS)), "the witness is in the trace");
   assert.ok(all.every((s) => !s.split(/[^A-Za-z0-9]+/).includes(String(card))), `the card's number (${card}) is in the trace: ${JSON.stringify(all.filter((s) => s.split(/[^A-Za-z0-9]+/).includes(String(card))))}`);
-  // a word-id (an agent of a template, `board-steward`) may be the beginning of a word of the code (`board-stewards`, a fold): a whole word is compared
-  // and a surface is a word of reword.ts: `card-handler` is also the word-id of the board's handler, until the migration of ADR 0076
+  // A word-id (`board-steward`) may begin a word of the code (`board-stewards`, a fold), so whole words are compared; and `card-handler` is also a surface word, until the migration of ADR 0076.
   const unsurfaced = strings(lines.map(({ surface, ...rest }) => rest));
   for (const id of ids) assert.ok(unsurfaced.every((s) => !s.split(/[^A-Za-z0-9-]+/).includes(id)), `the id ${id} is in the trace`);
-  // Presence.
   const click = (el) => lines.find((l) => l.type === "click" && l.el === el);
   assert.ok(click("board-card"), "the tile's click");
   assert.deepEqual([click("card-tell").role, click("card-tell").page], ["field", "cards-id"]);
@@ -149,7 +143,6 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   assert.ok(lines.some((l) => l.type === "command" && l.via === "palette"));
   assert.ok(lines.some((l) => l.type === "command" && l.id === "go.boards-id"), "a go command to a route with a parameter keeps the route's name");
   assert.ok(lines.every((l) => ["click", "visit", "command", "draft", "capped"].includes(l.type)));
-  // The drafts: two of the handler's surface, abandoned then sent, with their eight keys and no trace of the text nor of its length.
   const drafts = lines.filter((l) => l.type === "draft");
   assert.deepEqual(drafts.map((d) => [d.surface, d.outcome]), [["card-handler", "abandoned"], ["card-handler", "sent"]]);
   for (const d of drafts) {
@@ -160,16 +153,13 @@ test("the Director's gestures leave a trace of words of the code: no text they w
   }
   // a duration (`active_ms`, `first_ms`) is a number of its own, which may happen to equal the text's length (13 ms): only the others are compared
   assert.ok(drafts.every((d) => Object.entries(d).every(([k, v]) => typeof v === "string" || (Number.isInteger(v) && (k.endsWith("_ms") || v !== WITNESS.length)))), "a number that is the text's length");
-  // The visit of the card's page: how deep it was read and the folds seen (one of the rail's for a second or more).
   const visit = lines.find((l) => l.type === "visit" && l.page === "cards-id");
   assert.ok(Number.isInteger(visit.depth) && visit.depth >= 0 && visit.depth <= 10, `depth: ${visit.depth}`);
   assert.ok(Object.keys(visit.blocks).length > 0 && Object.values(visit.blocks).some((ms) => ms > 0), `blocks: ${JSON.stringify(visit.blocks)}`);
   assert.ok(Object.keys(visit.blocks).every((b) => /^[a-z][a-z0-9-]*$/.test(b)));
-  // Everything the page asked for went to its own origin.
   assert.ok(requests.filter((u) => /^https?:/.test(u)).every((u) => u.startsWith(BASE)), "a request left the console's origin");
 });
 
-// T4: the page, « Effacer », « Analyser ».
 const posted = () => requests.filter((u) => u.includes("/api/usage/analyses"));
 const files = () => (existsSync(usageDir()) ? readdirSync(usageDir()).filter((f) => f.endsWith(".jsonl")) : []);
 
@@ -205,7 +195,7 @@ test("« Effacer » asks first, then empties the folder", EACH, async () => {
 });
 
 test("« Analyser » previews the digest, creates nothing before the confirmation, then the card's file is that digest byte for byte", EACH, async () => {
-  await page.goto(`${BASE}/boards/${BOARD}`);   // some use, which the page ends by posting
+  await page.goto(`${BASE}/boards/${BOARD}`);
   await hydrated();
   await page.locator("[data-test=board-card]", { hasText: WITNESS }).locator("a").first().click();
   await page.waitForURL(`${BASE}/cards/${card}`);
@@ -267,14 +257,12 @@ test("the page draws the figures: a drawing and its total a section, bars with t
   assert.match(await row.innerText(), /boards-id[\s\S]*visite/, "the row says its figure in text");
   assert.equal(await row.locator(".usage-bars__track").getAttribute("aria-hidden"), "true");
   assert.ok(await row.locator("[data-test=usage-depth]").getAttribute("aria-label"), "the gauge says its value");
-  // The page draws nothing that the text does not say: every page of the figures is in the text.
   const raw = page.locator("[data-test=usage-raw]");
   assert.equal(await raw.isVisible(), false, "the text is folded");
   await page.locator("[data-test=usage-page-raw] .fold__head").click();
   assert.equal(await raw.innerText(), served.markdown, "the raw text is the digest's markdown, byte for byte");
   assert.match(await raw.innerText(), /## Par jour/);
   for (const p of served.figures.pages) assert.ok(served.markdown.includes(`### ${p.page}`));
-  // Narrow: nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 800 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no horizontal scroll at 390 px");
 });
@@ -288,7 +276,7 @@ test("each section is read on its drawing with its exact figure written beside i
   const errors = [];
   const [name, value] = cookie.split("=");
   const shared = page;
-  let reader;   // a fresh browser context a language: a page that was drawn in another one carries its state over
+  let reader;   // a fresh browser context per language: a page drawn in another one carries its state over
   const read = async (tongue) => {
     await reader?.close();
     reader = await browser.newContext({ viewport: { width: 1200, height: 800 } });

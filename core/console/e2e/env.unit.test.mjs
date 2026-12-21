@@ -32,7 +32,7 @@ test("every e2e test gives its own limit, its options spread with it: the run's 
   assert.ok(files.length > 0);
   const unbounded = files.flatMap((file) => readFileSync(join(here, file), "utf8").split("\n")
     .map((line, i) => [line, `${file}:${i + 1}`])
-    .filter(([line]) => /^\s*test\(/.test(line) && (!/\bEACH\b|\btimeout:/.test(line) || /\bEACH, \{/.test(line)))   // `EACH, { … }`: its options taken for the test
+    .filter(([line]) => /^\s*test\(/.test(line) && (!/\bEACH\b|\btimeout:/.test(line) || /\bEACH, \{/.test(line)))
     .map(([, at]) => at));
   assert.deepEqual(unbounded, []);
 });
@@ -60,7 +60,6 @@ test("a port the environment names is kept when it is free, and refused when ano
   }
 });
 
-// A child registers `onKilled` over a teardown that removes its folder and counts its runs in a file beside it; it is sent `signal`.
 async function killed(signal) {
   const root = mkdtempSync(join(tmpdir(), "onkilled-"));
   const folder = join(root, "work"), runs = join(root, "runs");
@@ -87,7 +86,6 @@ for (const [signal, status] of [["SIGTERM", 143], ["SIGINT", 130], ["SIGHUP", 12
   });
 }
 
-// A page whose `screenshot` writes a one-byte file at the path it is given.
 const shooter = () => ({ evaluate: async () => {}, waitForTimeout: async () => {}, screenshot: async ({ path }) => writeFileSync(path, "x") });
 
 async function withShots(value, run, options = {}) {
@@ -170,7 +168,6 @@ test("a description with a quote and a backslash is escaped, and no entry carrie
   });
 });
 
-// A page that films: `close` ends the video, `video().saveAs` copies it, `video().delete` drops the raw file; each says so in `steps`.
 const filmer = (steps = []) => ({
   close: async () => { steps.push("close"); },
   video: () => ({ saveAs: async (path) => { steps.push("saveAs"); writeFileSync(path, "webm"); }, delete: async () => { steps.push("delete"); } }),

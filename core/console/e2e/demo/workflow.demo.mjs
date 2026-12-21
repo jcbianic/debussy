@@ -1,8 +1,4 @@
-// The demo walk of a board's workflow (card 277): who steps in at each state, and what it takes to enter it. It plays on a throwaway instance of the code it is
-// given (`E2E_CORE`: the base's, for the before pass; the tree's own otherwise) and says only WHAT to show; `demoShot` says on which side.
-// The board is the Debussy board's cycle, its states and its posts, with the recruits of its states (`[[states]] recruits`, which the base does not read: before, the page
-// shows the board without them). `DEMO_AVATARS`: a folder of images named `<face>.png` for the agents' faces, otherwise a plain colour each.
-// Not a check of the page (its components' tests are): a shot that reads wrong is a failure of the demo, and nothing is deposited.
+// Demo walk of a board's workflow: who steps in at each state, and what it takes to enter it. The board is the Debussy board's cycle, its states and its posts, with the recruits of its states (`[[states]] recruits`, which the base does not read: before, the page shows the board without them). `DEMO_AVATARS`: a folder of `<face>.png` for the agents' faces, a plain colour each otherwise.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -149,7 +145,7 @@ test("the workflow of a board, who steps in at each state and what it takes to e
   await page.locator("[data-test=board-who] [data-agent=dir]").click();
   await shot("4-director", "workflow-director", "Vous allumé", "Les gates de vos verdicts restent allumées.");
   await page.locator("[data-test=board-flow-state-review]").click();
-  if (Number(process.env.DEMO_WIDTH) < 1100) {   // narrow: the rail is a panel, opened from the header
+  if (Number(process.env.DEMO_WIDTH) < 1100) {
     await page.locator("[data-test=aside-open]").click();
     await page.waitForTimeout(500);
     await shot("6-rail", "workflow-rail", "Le tiroir « Board » étroit", "Les faits de l'état choisi sont dans le tiroir.");

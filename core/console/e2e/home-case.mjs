@@ -1,7 +1,4 @@
-// The Home « all at once » (card 298): what the Home must hold at every width. Shared by the e2e (`home.e2e.test.mjs`) and the demo walk, so that the check and
-// the shots look at the same page. `homeCase(instance, context)` prepares real data where it is cheap (a work board with a long name, a post's board with three
-// requests, one with a long title) and forces what costs too much to reach (a paused board with everything at once; the machine at « warn », which makes the long
-// sentence of the band) by merging into the gateway's real answer, so that its shape stays the gateway's. It returns the ids the checks need.
+// What the Home must hold at every width, shared by the e2e (`home.e2e.test.mjs`) and the demo walk so that the check and the shots look at the same page. `homeCase(instance, context)` prepares real data where it is cheap and forces what costs too much to reach (a paused board with every mark at once; the machine at « warn ») by merging into the gateway's real answer, so that its shape stays the gateway's.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,7 +13,6 @@ id = "framing"
 `;
 const POST_TOML = `[board]\nmodel = "poste"\nname = "Requêtes"\n`;
 const TITLES = ["Relire le contrat d'hébergement", "Une demande au titre vraiment long, qui doit passer à la ligne sur un téléphone sans rien chevaucher", "Mettre à jour la page d'accueil"];
-// What the paused board shows: every mark at once.
 const ALL = { paused: true, awaiting: 2, running: 3, queued: 4, failed: 2, delivered_7d: 12 };
 
 async function until(what, ask) {
@@ -24,7 +20,6 @@ async function until(what, ask) {
   throw new Error(`${what} never answered: ${ask().stderr}`);
 }
 
-/** Prepares the case on a throwaway `instance` and forces the rest on `context` (routes stay until the context closes). Returns `{ work, post, cards }`. */
 export async function homeCase(instance, context) {
   mkdirSync(join(instance.instance, "boards"), { recursive: true });
   writeFileSync(join(instance.instance, "boards", `${WORK}.toml`), WORK_TOML);
@@ -36,7 +31,6 @@ export async function homeCase(instance, context) {
     const made = await until("the card", () => instance.debussy("card", "create", "--board", POST, "--title", title, "--json"));
     cards.push(JSON.parse(made.stdout).id);
   }
-  // Merged into the real answer: only the fields aimed at change.
   await context.route("**/api/cards/stats", async (route) => {
     const real = await route.fetch();
     const body = await real.json();
@@ -53,9 +47,7 @@ export async function homeCase(instance, context) {
 
 function assert(ok, why) { if (!ok) throw new Error(why); }
 
-// The threads of the panel (card 423): three conversations at the Director's hand and a learning, forced into the gateway's answer (no run, no agent: nothing here is reached cheaply),
-// with their sessions and the reply that sends one back to work. The state is the case's: once « a » is replied to, the next read says it is the agent's, which is how the suite is shown
-// not to follow the list's order. Returns `{ titles, replied }`: the titles in the order of the list, and what was sent.
+// Three conversations at the Director's hand and a learning, forced into the gateway's answer (no run, no agent: nothing here is reached cheaply). The state is the case's: once « a » is replied to, the next read says it is the agent's, which shows the suite does not follow the list's order.
 export async function threadsCase(context) {
   const now = Date.now();
   const hand = (who, min) => ({ who, said: `Dit par ${who}`, since: new Date(now - min * 60_000).toISOString() });

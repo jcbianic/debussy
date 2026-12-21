@@ -1,7 +1,5 @@
-// The demo walk of the captures viewer (card 238, T3): what a card's captures page shows on each side's band. It plays on a throwaway instance of the
-// code it is given (`E2E_CORE`: the base's, for the before pass; the tree's own otherwise) and says only WHAT to show; `demoShot` says on which side.
-// It must hold on both sides: it shows the page where the change appears, and clicks nothing that exists only after it.
-// Not a check of the viewer (its component test is): a shot that reads wrong is a failure of the demo, and nothing is deposited.
+// Demo walk of the captures viewer: what a card's captures page shows on each side's band. Plays on a throwaway instance of `E2E_CORE` (the base's for the before pass) and says only WHAT to show; `demoShot` says on which side.
+// Must hold on both sides: it clicks nothing that exists only after the change. Not a check of the viewer: a shot that reads wrong is a failure of the demo.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

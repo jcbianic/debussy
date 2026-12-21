@@ -1,8 +1,5 @@
-// End to end, the guard of card 532: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an
-// artifact; the Home is read, never guarded) at 1200 and at 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input
-// (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
-// Card 561: the way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind.
-// Every measure is reported (`t.diagnostic`): its score, its main movers, and the time a click takes to reach the board. Run alone: `node --test e2e/layout-shift.e2e.test.mjs` (through `debussy run`).
+// The guard against layout shifts: what is drawn does not move without a gesture of the Director. For each screen (the board's Cartes, a card on its Échange, a card on an artifact; the Home is read, never guarded) at 1200 and 1440 px, loaded directly and reached by a click inside the console, the layout shifts with no recent input (`shift.mjs`) are added up over 3 s. A screen above THRESHOLD fails.
+// The way back from a card to the board is guarded by a probe of state, not by the score: the sidebar unfolds in a microtask after the card unmounts, maybe before the first paint, so the score could stay blind. Every measure is reported (`t.diagnostic`).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -72,11 +69,10 @@ before(async () => {
   writeFileSync(plan, PLAN);
   assert.equal(instance.debussy("card", "artifact", "--id", String(withPlan), "--type", "plan", "--file", plan).status, 0, "the plan is not deposited");
   browser = await chromium.launch();
-  for (const id of [withPlan, third]) for (let i = 0; i < 150 && await handlerRuns(id) < 1; i++) await settle(200);   // the handler of each has said something: a message not read, which a card opens on (card 459, cardOpening)
+  for (const id of [withPlan, third]) for (let i = 0; i < 150 && await handlerRuns(id) < 1; i++) await settle(200);   // the handler of each has said something: a message not read, which a card opens on
 }, { timeout: 900_000 });
 after(stopAll);
 
-/** How many times a card's handler has run (the page's own read of the card). */
 async function handlerRuns(id) {
   const context = await browser.newContext();
   try {
@@ -88,7 +84,6 @@ async function handlerRuns(id) {
 const hydrated = (page) => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
 const settle = (ms) => new Promise((done) => setTimeout(done, ms));
 
-/** The screens: where they are, what says they are drawn, and (for the console's own clicks) where they come from and what is clicked there. */
 const SCREENS = {
   home: { path: () => "/", ready: "[data-test=page-rail], main", from: { screen: "board", click: () => `a[href="/"]` } },
   board: { path: () => `/boards/${BOARD}`, ready: "[data-test=board-new-card], [data-test=board-card]", from: { screen: "home", click: () => `a[href="/boards/${BOARD}"]` } },
@@ -96,7 +91,6 @@ const SCREENS = {
   "card-artifact": { path: () => `/cards/${withPlan}?vue=plan`, ready: "[data-test=card-panel]", from: { screen: "board", click: () => `.cardtile:has-text("Une carte avec un plan") a.cardtile__deposit` } },
 };
 
-/** One measure: `{ score, sources, entries, reached }` for `screen` at `width`, `direct` (a first page of the console, then the address) or `nav` (a click in the page the screen comes from). */
 async function measure(screen, width, mode) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   try {
@@ -106,14 +100,14 @@ async function measure(screen, width, mode) {
     const s = SCREENS[screen];
     let from = 0, reached = null;
     if (mode === "direct") {
-      await page.goto(`${instance.url}/`);   // the Director comes through the door first
+      await page.goto(`${instance.url}/`);
       await hydrated(page);
       await page.goto(`${instance.url}${s.path()}`);
     } else {
       await page.goto(`${instance.url}${SCREENS[s.from.screen].path()}`);
       await hydrated(page);
       await page.locator(SCREENS[s.from.screen].ready).first().waitFor();
-      await settle(1500);   // what the page before shifts is its own measure
+      await settle(1500);
       // An untrusted click (`el.click()`): a real one opens the 500 ms of `hadRecentInput` and hides what the page does by itself.
       await markLeaving(page);
       from = await page.locator(s.from.click()).first().evaluate((el) => { const t = performance.now(); el.click(); return t; });
@@ -121,7 +115,7 @@ async function measure(screen, width, mode) {
     await page.locator(s.ready).first().waitFor();
     if (mode === "nav") reached = Math.round(await page.evaluate((t) => performance.now() - t, from));
     await settle(Math.max(0, from + WINDOW - await page.evaluate(() => performance.now())) + 100);
-    const entries = mode === "nav" ? withoutArrivalFold(await read(page), from) : await read(page);   // the sidebar folding for a wide page follows the click
+    const entries = mode === "nav" ? withoutArrivalFold(await read(page), from) : await read(page);
     return { score: shiftScore(entries, from, from + WINDOW), sources: shiftSources(entries, from, from + WINDOW, 3), reached, timeline: entries.filter((e) => e.time >= from && e.time < from + WINDOW).map((e) => `+${Math.round(e.time - from)}ms ${e.value.toFixed(3)} ${e.sources.map((x) => `${x.node}(${Math.round(x.dx)},${Math.round(x.dy)})`).join(" ")}`) };
   } finally {
     await context.close();
@@ -132,20 +126,20 @@ const GUARDED = ["board", "card-echange", "card-artifact"];
 for (const width of [1200, 1440]) {
   for (const mode of ["direct", "nav"]) {
     for (const screen of ["home", ...GUARDED]) {
-      if (screen === "home" && mode === "nav") continue;   // the Home is measured when it is the first page, never reached
+      if (screen === "home" && mode === "nav") continue;
       const key = `${screen}@${width}/${mode}`;
       test(`532:C1 ${key} no shift without a gesture in the first ${WINDOW / 1000} s`, { timeout: 120_000 }, async (t) => {
         const m = await measure(screen, width, mode);
         if (m.score > THRESHOLD) t.diagnostic(`${key} timeline\n${m.timeline.join("\n")}`);
         t.diagnostic(`${key} score ${m.score.toFixed(3)}${m.reached === null ? "" : `, reached in ${m.reached} ms`}; ${m.sources.map((x) => `${x.node} ${x.moved}px`).join(", ") || "-"}`);
-        if (screen === "home") return;   // measured, not guarded (the Home: « mesure seulement »)
+        if (screen === "home") return;
         assert.ok(m.score <= THRESHOLD, `${key}: ${m.score.toFixed(3)} > ${THRESHOLD}\n${shiftTable([{ screen: key, score: m.score, sources: m.sources }])}`);
       });
     }
   }
 }
 
-// Criterion 2: the board's rail has the width it keeps from the first draw: the same just after the page is there and 2 s later, loaded directly and reached by a click.
+// The board's rail has the width it keeps from the first draw: the same just after the page is there and 2 s later, loaded directly and reached by a click.
 for (const mode of ["direct", "nav"]) {
   test(`532:C2 the board's rail does not change its width after the first draw (1200, ${mode})`, { timeout: 120_000 }, async () => {
     const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
@@ -172,7 +166,7 @@ for (const mode of ["direct", "nav"]) {
   });
 }
 
-// Criterion 5: on a board left open, a card that becomes « à vous » moves no tile already drawn (2 px): the pills announce it, the columns keep their order, the tile keeps its height; a reload pins it.
+// On a board left open, a card that becomes « à vous » moves no tile already drawn (2 px): the pills announce it, the columns keep their order, the tile keeps its height; a reload pins it.
 test("532:C5 a card that becomes due while the board is open moves no tile; a reload pins it", { timeout: 120_000 }, async (t) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
@@ -193,7 +187,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
     writeFileSync(demo, "# La démo\n");
     const deposited = await page.evaluate(() => performance.now());
     assert.equal(instance.debussy("card", "artifact", "--id", String(withoutPlan), "--type", "demo", "--file", demo).status, 0, "the demo is not deposited");
-    await page.locator("[data-test=board-to-decide]").waitFor({ timeout: 60_000 });   // the pill announces the card, read again by the page itself
+    await page.locator("[data-test=board-to-decide]").waitFor({ timeout: 60_000 });
     await settle(1500);
     const after = await boxes();
     assert.equal(await page.locator("[data-test=board-pinned]").count(), 0, "the card was pinned while the page was open");
@@ -215,7 +209,7 @@ test("532:C5 a card that becomes due while the board is open moves no tile; a re
   }
 });
 
-// Criterion 3 (Q1): the tab clicked stays under the pointer. The tabs are in the bar, which is always drawn (523): the one clicked is within 2 px of where it was, going and coming back (the Échange button and a piece).
+// The tab clicked stays under the pointer. The tabs are in the bar, which is always drawn: the one clicked is within 2 px of where it was, going and coming back (the Échange button and a piece).
 // The clicks are the Director's own (trusted).
 for (const width of [1440, 1200]) {
   test(`532:C3 the tab clicked stays under the pointer (${width})`, { timeout: 120_000 }, async (t) => {
@@ -234,7 +228,7 @@ for (const width of [1440, 1200]) {
         const before = await el.boundingBox();
         await el.click();
         await page.waitForFunction((x) => new URL(location.href).searchParams.get("vue") === x, tab);
-        await settle(600);   // the settle of the page
+        await settle(600);
         const after = await el.boundingBox();
         t.diagnostic(`${width} ${tab}: moved ${(after.x - before.x).toFixed(1)},${(after.y - before.y).toFixed(1)}`);
         assert.ok(Math.abs(after.x - before.x) <= 2 && Math.abs(after.y - before.y) <= 2, `${tab}: the tab clicked moved from ${before.x},${before.y} to ${after.x},${after.y}`);
@@ -280,7 +274,7 @@ for (const mode of ["direct", "nav"]) {
   });
 }
 
-// Criterion 4 (Q2, Q4): along a column walked by ›, the arrows keep their x (±1 px) once each page has arrived, whatever the tab each card opens on (an artifact in focus, or the Échange): the page that arrives by `move` keeps the rail's fold.
+// Along a column walked by ›, the arrows keep their x (±1 px) once each page has arrived, whatever the tab each card opens on: the page that arrives by `move` keeps the rail's fold.
 for (const width of [1200, 1440]) {
   test(`532:C4 the arrows of a card stay where they are along a walk (${width})`, { timeout: 120_000 }, async (t) => {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
@@ -300,7 +294,7 @@ for (const width of [1200, 1440]) {
         await settle(300);
         return (await next.boundingBox()).x; };
       const previous = page.locator("[data-test=card-column-previous]");
-      for (let i = 0; i < 5 && await previous.getAttribute("aria-disabled") !== "true"; i++) { const url = page.url(); await previous.click(); await page.waitForFunction((u) => location.href !== u, url); await arrow(); }   // back to the head of the column
+      for (let i = 0; i < 5 && await previous.getAttribute("aria-disabled") !== "true"; i++) { const url = page.url(); await previous.click(); await page.waitForFunction((u) => location.href !== u, url); await arrow(); }
       const first = await arrow();
       const walk = [`${width}: ${first.toFixed(1)}`];
       let steps = 0;
@@ -321,7 +315,7 @@ for (const width of [1200, 1440]) {
   });
 }
 
-// Card 561: back from a card, the board keeps the sidebar the card folded; only the Director's gesture unfolds it. A probe notes the board's state at each mutation, from the first draw: shell fold, rail fold, x and width of the first tile.
+// Back from a card, the board keeps the sidebar the card folded; only the Director's gesture unfolds it. A probe notes the board's state at each mutation, from the first draw.
 async function backFromCard(width) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   await instance.signIn(context);

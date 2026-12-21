@@ -1,8 +1,5 @@
-// The demo walk of the contract's grid (card 308, T3): what the page of a `work` card with three criteria shows on each side's band. It plays on a throwaway
-// instance of the code it is given (`E2E_CORE`: the base's, for the before pass; the tree's own otherwise) and says only WHAT to show; `demoShot` says on which side.
-// The base does not know the key `contract` and refuses it: the board is written without it before, with it after (`E2E_SIDE`). On both sides the framing
-// holds the same three criteria, and the page is the card's own: after, the Contrat line and its matrix; before, the same page, with no such line.
-// Not a check of the grid (its tests are): a shot that reads wrong is a failure of the demo, and nothing is deposited but the framing.
+// Demo walk of the contract's grid: what the page of a `work` card with three criteria shows on each side's band. Plays on a throwaway instance of `E2E_CORE` and says only WHAT to show; `demoShot` says on which side.
+// The base does not know the key `contract` and refuses it: the board is written without it before, with it after (`E2E_SIDE`); the framing holds the same criteria on both sides. Not a check of the grid: a shot that reads wrong is a failure of the demo, and nothing is deposited but the framing.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

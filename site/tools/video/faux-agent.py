@@ -43,7 +43,7 @@ for line in p.stdout:
         if not wanted or Path.cwd().parts[-2:] != ("cards", str(wanted["card"])):
             continue
         try:
-            queue.rename(running)  # taken by this run alone; the shoot waits until it is gone, the acts done
+            queue.rename(running)
             acts = json.loads(running.read_text())["acts"]
         except (OSError, ValueError, KeyError):
             acts = []

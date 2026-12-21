@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from debussy.build import Debussy
 
 NAME = "usage"
-OPTIONS = {"days", "board"}  # the keys its table `[extensions.usage]` may hold
+OPTIONS = {"days", "board"}
 DAYS = 30
 
 

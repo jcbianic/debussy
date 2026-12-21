@@ -1,11 +1,5 @@
-// The time the console takes to show five pages, before any fix (card 577, T0). A tool of proof, not a feature: no test, no threshold in CI (the file does not end in `.e2e.test.mjs`).
-// It raises a throwaway instance (`throwaway()`), fills it at the scale of medicis through the gateway (BOARDS boards of CARDS cards, a `drain` column, a plan, a few sessions, started through the gateway),
-// then measures Home, a board, a card, Observabilité › Sessions and Plan: a full reload (goto to the first element of the page's content; the document's `responseStart`, which is the server's share, rendered server side included),
-// a navigation (a click in the sidebar from the same starting page, to the same element), and a cold pass (a new context, empty cache). One warm-up pass thrown away, then PASSES, of which the median and the max are kept.
-// For every `/api/*` answer: its duration and the `total` of its `Server-Timing`. The messages of the browser's console that say « Hydration », page by page. At the end `debussy timing top --by route` on the throwaway
-// runtime, which gives the reads of the server render that the browser does not see. Then the verdicts of the hypotheses 3 to 5 of the framing (`pages.mjs`).
-// Run, from core/console (it builds the console, so it is long): `debussy run --detach -- node e2e/pages.timing.mjs`
-// It prints the table and writes the same in JSON to `$TMPDIR/pages-timing.json`; then it stops the instance.
+// A tool of proof, not a feature: no test, no threshold in CI (the file does not end in `.e2e.test.mjs`). It raises a throwaway instance at the scale of medicis and measures five pages (full reload, navigation, cold pass), then the verdicts of the hypotheses 3 to 5 of the framing (`pages.mjs`).
+// Run from core/console (it builds the console, so it is long): `debussy run --detach -- node e2e/pages.timing.mjs`. It prints the table and writes the same in JSON to `$TMPDIR/pages-timing.json`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -57,12 +51,9 @@ on = ["demo"]
 options = [{ id = "ok", label = "Validé", green = true }]
 `;
 
-/** The `total` of a `Server-Timing` header (ms), `null` when absent. */
 const serverTotal = (h) => { const m = /total;dur=([\d.]+)/.exec(h ?? ""); return m ? Number(m[1]) : null; };
-/** The word of a verdict: `null` is a hypothesis nothing was measured for. */
 const verdict = (c) => (c === null ? "non mesurée" : c ? "confirmée" : "écartée");
 
-/** The H4 of a page over its passes: confirmed (or not) when most of the passes that could be measured say so; `null` when none could. */
 const passesH4 = (passes) => {
   const seen = passes.filter((p) => p.confirmed !== null);
   return { gap: median(seen.map((p) => p.gap)), confirmed: seen.length ? seen.filter((p) => p.confirmed).length > seen.length / 2 : null };
@@ -118,7 +109,6 @@ try {
   };
   const START = "home";   // the page navigations leave from, unless the page names its own (`via`: the Home itself leaves from a board; the card, from a board)
 
-  /** A fresh context, signed in, that records the `/api` answers and the « Hydration » messages. */
   async function open() {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await instance.signIn(context);
@@ -137,7 +127,6 @@ try {
     return { context, page, api, hydration };
   }
 
-  /** Full reload: `goto` to the first element of the content, and the document's `responseStart`. */
   async function full(name, { cold = false } = {}) {
     const { context, page, api, hydration } = await open();
     try {
@@ -154,7 +143,6 @@ try {
     } finally { await context.close(); }
   }
 
-  /** Navigation: from the starting page, a click on the page's entry (the card by a board's tile) to the same element. */
   async function nav(name) {
     const { context, page, api, hydration } = await open();
     try {
@@ -198,7 +186,6 @@ try {
     console.log(`measured ${name}`);
   }
 
-  // H3: each read of the shell, alone (five calls spaced out), against the burst of a reload (kept above).
   const lone = await open();
   try {
     await lone.page.goto(`${instance.url}/`); await hydrated(lone.page);

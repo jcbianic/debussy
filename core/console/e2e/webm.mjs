@@ -2,11 +2,7 @@ import { mkdtempSync, renameSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-/**
- * A real WebM of `seconds`, written to `path`: Playwright films a page of one colour `[r, g, b]` where a clock counts in large digits, so two clips
- * tell themselves apart and their playback can be followed. No ffmpeg, no binary in the repository (it is VP8, which the browsers read).
- * `browser` is a launched Playwright browser; the context it opens is its own and is closed here, which is what finishes the file.
- */
+/** A real WebM of `seconds` where a clock counts in large digits, so that two clips tell themselves apart. No ffmpeg, no binary in the repository (it is VP8, which the browsers read). */
 export async function filmed(browser, path, { seconds = 2, rgb = [60, 120, 200] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "debussy-webm-"));
   const size = { width: 320, height: 200 };

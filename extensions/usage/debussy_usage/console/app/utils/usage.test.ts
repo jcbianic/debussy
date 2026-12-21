@@ -144,8 +144,8 @@ test("a 404 stops the collection for the page's life, any other refusal only dro
 test("the depth is the decile of the content the viewport has reached; a page that does not scroll is 10", () => {
   assert.equal(usageDecile(0, 800, 800), 10);
   assert.equal(usageDecile(0, 500, 800), 10);
-  assert.equal(usageDecile(0, 4000, 800), 2);      // 800/4000
-  assert.equal(usageDecile(1600, 4000, 800), 6);   // 2400/4000
+  assert.equal(usageDecile(0, 4000, 800), 2);
+  assert.equal(usageDecile(1600, 4000, 800), 6);
   assert.equal(usageDecile(3200, 4000, 800), 10);
   assert.equal(usageDecile(0, 0, 0), 10);
   const depth = usageDepth();
@@ -162,11 +162,11 @@ test("a fold counts as seen for a range of 1 s or more only, and a fold present 
   blocks.present("card-rail-targets");
   blocks.present("card-rail-brief");
   blocks.seen("card-rail-cost", true, 1000);
-  blocks.seen("card-rail-cost", false, 3500);   // 2500
+  blocks.seen("card-rail-cost", false, 3500);
   blocks.seen("card-rail-targets", true, 4000);
   blocks.seen("card-rail-targets", false, 4999);   // 999: not enough
   blocks.seen("card-rail-brief", true, 5000);
-  blocks.seen("card-rail-brief", true, 5200);   // still the same range
+  blocks.seen("card-rail-brief", true, 5200);
   assert.deepEqual(blocks.take(7000), { "card-rail-cost": 2500, "card-rail-targets": 0, "card-rail-brief": 2000 });
   assert.deepEqual(blocks.take(8000), {}, "a visit ends with its count");
 });

@@ -1,4 +1,3 @@
-// What `pages.mjs` decides without a browser: the median and max of a series, the page × mode table, the alone / burst ratio, and the verdicts of H3, H4 and H5 (card 577, T0).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { median, summary, pagesTable, contention, verdictH3, verdictH4, verdictH5, CONTENTION_RATIO, WAITS_SLOW_MS, BUNDLE_COLD_GAP_MS, BUNDLE_CLIENT_MS } from "./pages.mjs";
@@ -16,7 +15,7 @@ test("the table has a line a page and a column a mode, `-` where a mode was not 
     { page: "home", mode: "nav", median: 240, max: 300 },
     { page: "plan", mode: "full", median: 2100, max: 2600 },
   ]).split("\n");
-  assert.equal(lines.length, 3);   // header and two pages
+  assert.equal(lines.length, 3);
   assert.match(lines[0], /^page\s+full\s+nav\s+cold$/);
   assert.match(lines[1], /^home\s+812 \/ 950\s+240 \/ 300\s+-$/);
   assert.match(lines[2], /^plan\s+2100 \/ 2600\s+-\s+-$/);
@@ -40,7 +39,7 @@ test("H3 is confirmed when a read of the shell takes CONTENTION_RATIO times long
 test("H4 is confirmed when the content never shows before the end of the slowest read it waited on, that read being long", () => {
   const waits = verdictH4({ content: 1900, reads: [{ start: 10, end: 300 }, { start: 20, end: 1850 }] });
   assert.deepEqual(waits, { gap: 50, slowest: 1850, confirmed: true });
-  assert.equal(verdictH4({ content: 1900, reads: [{ start: 20, end: 1900 }] }).confirmed, true);   // the content right at the end of the read
+  assert.equal(verdictH4({ content: 1900, reads: [{ start: 20, end: 1900 }] }).confirmed, true);
 });
 
 test("H4 is rejected when a read started before the content ends after it, or when the slowest read is short", () => {

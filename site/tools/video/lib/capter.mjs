@@ -1,34 +1,25 @@
-// The capture: Playwright drives the real console of the demo instance, plan by plan, and keeps for each step a screenshot (2880×1800: a viewport
-// of 1440×900 at device scale 2) and where the cursor goes, and whether it presses there. Playwright films no cursor: Remotion draws it from these positions.
-// Out: <out>/shots/*.png and <out>/timeline.json, { plans: [{ id, steps: [{ img, hold, to?, click?, focus? }] }] } in CSS pixels of the viewport; `focus`, the area
-// the camera frames (Remotion zooms on it), kept by the plan's next steps until another is given.
-//
-// What is altered, and only that: the reading of the filming machine (its load, not the product's) is given as calm, so the home page does not say
-// « machine saturée » of this Mac; and the console's language is the shoot's. Everything else is the console as the nightly draws it. The agents'
-// acts (a framing deposited, a state changed, screenshots deposited) are replayed by the fake agent (faux-agent.py), as the card's handler.
+// Playwright drives the real console of the demo instance plan by plan, keeping for each step a screenshot (2880×1800: a 1440×900 viewport at scale 2) and where the cursor goes and whether it presses there; Remotion draws the cursor from these positions.
+// Out: <out>/shots/*.png and <out>/timeline.json, { plans: [{ id, steps: [{ img, hold, to?, click?, focus? }] }] } in CSS pixels; `focus` is the area the camera frames, kept by the plan's next steps until another is given.
+// Only the filming machine's load reading is altered (given as calm, so the home page does not say « machine saturée » of this Mac) and the console's language is the shoot's. The agents' acts are replayed by the fake agent (faux-agent.py).
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { BOARD, text } from "./donnees.mjs";
 const W = 1440, H = 900;   // 16:10, a laptop's; at 1280 the band at the foot of a card's page overlaps itself (a defect of the console)
-// What no still may say anywhere on its page (shown or scrolled away): src/build.py's forbidden words (kept reversed there, spelled out here
-// would put them in the repository's grep: same trick), an e-mail address, a model's name, the filming machine said saturated.
+// What no still may say on its page (shown or scrolled away): build.py's forbidden words (reversed there and here, to stay out of the repository's grep), an e-mail address, a model's name, the filming machine said saturated.
 const BANNED = new RegExp([..."edualc|ebiv|lues tuot|uqitamotua|citamotua|supo|tennos|ukiah"].reverse().join("") + "|satur|[\\w.+-]+@[\\w-]+\\.[\\w.]+", "i");
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** What both the preparation and the capture use: a browser, the Director's contexts, the wait for the agents' replayed acts, a card's state. */
 async function studio({ inst, product, lang, fixtures }) {
   const { chromium } = await import(join(product, "core/console/node_modules/playwright/index.mjs"));
   const t = text(lang);
   const browser = await chromium.launch();
-  /** A context of the Director, signed in, in the shoot's language, the console in `scheme` (dark: the film's). */
   const director = async (scheme, scale) => {
     const context = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: scale, colorScheme: scheme, locale: lang === "fr" ? "fr-FR" : "en-US", timezoneId: "Europe/Paris" });
     context.setDefaultTimeout(30_000);   // a step that cannot be done fails the shoot, it does not hang it
     await inst.signIn(context);
     await context.addCookies([{ name: `debussy-lang-${inst.id}`, value: lang, url: inst.url }]);
     await context.addInitScript((m) => localStorage.setItem("nuxt-color-mode", m), scheme);
-    // The filming machine's reading, given calm (see above): every level the host routes answer becomes « ok ».
     await context.route(/\/host(\/|\?|$)/, async (route) => {
       const r = await route.fetch();
       let body = await r.text();
@@ -44,8 +35,6 @@ async function studio({ inst, product, lang, fixtures }) {
   return { browser, director, drained, F, state, t };
 }
 
-/** Off camera, before the capture: the checked card's screenshots, the board as the console draws it in light (before) and in dark
- *  (after), deposited by its handler with the commit of its branch and its demo; then it moves the card to « To validate ». */
 export async function prepare({ inst, product, lang, out, fixtures, ids }) {
   const { browser, director, drained, F, state, t } = await studio({ inst, product, lang, fixtures });
   const caps = join(out, "captures");
@@ -92,7 +81,6 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     await wait(900);
   };
   // The first page is loaded whole, the others reached by the console's router, as a click would: the server's first render reads the
-  // machine itself (not through the browser), so the first page waits for the browser's next reading of it.
   let loaded = false;
   const go = async (path) => {
     if (!loaded) {
@@ -109,7 +97,6 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     if (!b) throw new Error(`no box for ${loc}`);
     return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
   };
-  /** The area around what `locs` show, padded: what the camera frames. */
   const area = async (...locs) => {
     const bs = [];
     for (const l of locs) for (const e of await l.all()) { const b = await e.boundingBox(); if (b && b.width && b.height) bs.push(b); }
@@ -119,7 +106,7 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     return { x: Math.max(0, Math.round(x0)), y: Math.max(0, Math.round(y0)), w: Math.round(Math.min(W, x1) - Math.max(0, x0)), h: Math.round(Math.min(H, y1) - Math.max(0, y0)) };
   };
   const full = { x: 0, y: 0, w: W, h: H };
-  /** A still: what the page shows now, held `hold` seconds. `away`: the mouse leaves what it pointed at first (no hover left). */
+  /** `away`: the mouse leaves what it pointed at first (no hover left). */
   const still = async (name, hold, extra = {}, away = true) => {
     if (away) { await page.mouse.move(W * 0.55, 3); await wait(350); }
     const img = `${String(++n).padStart(2, "0")}-${name}.png`;
@@ -130,28 +117,22 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     plan.steps.push({ img, hold, ...extra });
     console.log(`  ${lang} ${plan.id} ${img}`);
   };
-  /** A still, then the cursor goes to `loc` and clicks it; what follows is the next still. */
   const click = async (name, hold, loc, after, extra = {}) => {
     const to = await box(loc);
     await still(name, hold, { to, click: true, ...extra });
     await loc.click();
     if (after) await after(); else await wait(900);
   };
-  /** A still, then the cursor goes to `loc` and a text is written there (the next still shows it written). */
   const write = async (name, hold, loc, words, extra = {}) => {
     await click(name, hold, loc, async () => { await loc.fill(words); await wait(500); }, extra);
   };
   const CARD = (id, view) => `/cards/${id}?vue=${view}`;
   const visible = (sel) => page.locator(`${sel}:visible`).first();
 
-  // The film's rhythm: a still before a click, a still to read, a still once a text is written. Every change of page follows a click the
-  // cursor makes on screen (a link, a tab, a button of the console); the one exception is the console's own: once a verdict is taken, it
-  // opens the next card that waits for you.
+  // The film's rhythm: a still before a click, a still to read, a still once a text is written. Every change of page follows a click the cursor makes on screen; the one exception is the console's own, which opens the next card that waits once a verdict is taken.
   const T = { click: 1.1, quick: 0.8, read: 2.2, typed: 1.7 };
   const inBar = (href) => page.locator(`a[href='${href}']`).filter({ visible: true }).first();
   try {
-    // 1 · (a) Home, « Yours »: one card waits. « + »: a new card, put on the board. Its handler frames it: « Yours » counts two; it unfolds,
-    //     and the card to validate is opened first.
     begin("p1");
     await go("/");
     const band = page.locator("[data-test=home-board-" + BOARD + "-hand]");
@@ -177,7 +158,6 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     await click("waiting", T.read, see, settle, { focus: await area(page.locator("[data-test=home-card-see]"), band) });
     await page.locator("[data-test=card-decision-bar]").waitFor();
 
-    // 2 · (b) The card to validate: its demo, then its screenshots, full screen: a zone traced on the after, its note, the review sent.
     begin("p2");
     await click("demo", T.read, page.locator("[data-test=card-tab-screens]").first(), () => wait(1200), { focus: full });
     await page.locator("[data-test=card-captures]").waitFor();
@@ -200,7 +180,6 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     await click("finish", T.click, page.locator("[data-test=review-finish-pop] [data-test=card-buffer-send]"), async () => { const r = await sentZone; if (!r.ok()) throw new Error(`the zone was refused: ${r.status()}`); await wait(1800); });
     await click("zone-sent", T.read, page.locator("[data-test=viewer-full]"), () => wait(1000), { focus: await area(page.locator("[data-test=zone-list]")) });
 
-    // 3 · (b) Its diff, from the card's rail: a line commented, queued, the batch sent to its handler.
     begin("p3");
     await click("back", T.click, page.locator("[data-test=card-tab-diff]").first(), () => wait(1500), { focus: full });
     await page.locator("[data-test=card-diff]").waitFor();
@@ -215,14 +194,13 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     await click("queued", T.click, page.locator("[data-test=card-queue-send]"), async () => { const r = await reviewed; if (!r.ok()) throw new Error(`the line was refused: ${r.status()}`); await wait(1800); },
       { focus: await area(page.locator("[data-test=card-queue]"), page.locator("[data-test=card-diff]")) });
 
-    // 4 · (b) The verdict « Validation »: « Fix », with its note. The console opens the next card that waits for you: the new one, on its framing.
     begin("p4");
     await wait(4000);   // the run the batch started is under way: the act is for the next one, the verdict's
     inst.queue(ids.checked, [["card", "state", "--id", ids.checked, "--to", "implement"]]);
     const bar = page.locator("[data-test=card-decision-bar]");
     const onBar = await area(bar);
     const barFocus = { x: onBar.x, y: Math.max(0, onBar.y + onBar.h - Math.round(onBar.w * 10 / 16)), w: onBar.w, h: Math.round(onBar.w * 10 / 16) };
-    await write("line-sent", T.click, bar.locator("textarea").first(), t.fix, { focus: barFocus });   // the camera goes with the cursor
+    await write("line-sent", T.click, bar.locator("textarea").first(), t.fix, { focus: barFocus });
     const fixed = page.waitForResponse((r) => /\/decisions$/.test(r.url()) && r.request().method() === "POST", { timeout: 30_000 });
     await click("fix", T.typed, page.locator("[data-test=card-option-validation-fix]"), async () => {
       const r = await fixed;
@@ -235,7 +213,6 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     await drained("the return of the checked card");
     if (state(ids.checked) !== "implement") throw new Error(`card ${ids.checked} is not back at « implement »`);
 
-    // 5 · (c) The new card's framing: three proposals validated, the fourth invalidated with its reason, the review sent.
     begin("p5");
     const source = page.locator("[data-test=source]");
     const prop = (p) => page.locator("[data-test=source-row]").filter({ hasText: `[${p}]` });
@@ -248,14 +225,13 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
     const sentReview = page.waitForResponse((r) => /\/comments$/.test(r.url()) && r.request().method() === "POST", { timeout: 30_000 });
     await click("finish-framing", T.click, page.locator("[data-test=review-finish-pop] [data-test=card-buffer-send]"), async () => { const r = await sentReview; if (!r.ok()) throw new Error(`the review was refused: ${r.status()}`); await wait(1800); });
 
-    // 6 · (c) The verdict « Revise the framing », with its note: its handler takes the card back to « Framing » (the queued act).
     begin("p6");
     await wait(4000);   // the run the review started is under way: the act is for the next one, the verdict's
     inst.queue(ids.fresh, [["card", "state", "--id", ids.fresh, "--to", "framing"]]);
     const bar7 = page.locator("[data-test=card-decision-bar]");
     const on7 = await area(bar7);
     const focus7 = { x: on7.x, y: Math.max(0, on7.y + on7.h - Math.round(on7.w * 10 / 16)), w: on7.w, h: Math.round(on7.w * 10 / 16) };
-    await write("review-sent", T.click, bar7.locator("textarea").first(), t.revise, { focus: focus7 });   // the camera goes with the cursor
+    await write("review-sent", T.click, bar7.locator("textarea").first(), t.revise, { focus: focus7 });
     const decided = page.waitForResponse((r) => /\/decisions$/.test(r.url()) && r.request().method() === "POST", { timeout: 30_000 });
     await click("revise", T.typed, page.locator("[data-test=card-option-framing-revise]"), async () => {
       const r = await decided;
@@ -268,7 +244,6 @@ export async function capture({ inst, product, lang, out, fixtures, ids }) {
 
     await click("revised", T.read, inBar(`/boards/${BOARD}`), settle, { focus: full });
 
-    // 7 · (d) The board, reached by its crumb: the new card in « Framing », the other back at work; its rail: nothing waits for you.
     begin("p7");
     await page.locator("[data-test=board-awaiting-none]").waitFor();
     await still("board", 1.6, { focus: full });

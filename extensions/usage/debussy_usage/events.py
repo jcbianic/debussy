@@ -34,8 +34,8 @@ class Visit(_Event):
     width: Literal["narrow", "medium", "wide"]
     rail: Literal["none", "open", "folded"]
     lang: Annotated[str, Field(pattern=r"^[a-z]{2}$")]
-    depth: Annotated[int, Field(ge=0, le=10)] | None = None  # the deepest decile; absent from the visits of T2
-    blocks: Annotated[dict[Word, Ms], Field(max_length=MAX_BLOCKS)] | None = None  # the folds present, by the ms each was seen
+    depth: Annotated[int, Field(ge=0, le=10)] | None = None
+    blocks: Annotated[dict[Word, Ms], Field(max_length=MAX_BLOCKS)] | None = None
 
 
 class Draft(_Event):

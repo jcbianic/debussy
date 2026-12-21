@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The scroll gauge: a page drawn and filled down to the median depth the server computed (tenths of the page), with « 9/10 » beside it, or an
-// empty dashed page and « — » when no visit said one. The drawing is decorative; the gauge says its value to a screen reader. Presenter.
+// The drawing is decorative; the gauge says its value to a screen reader.
 import { usageDepthLabel } from "../../utils/usageFigures.ts";
 const props = defineProps<{ depth: number | null }>();
 const filled = computed(() => (props.depth === null ? 0 : Math.max(0, Math.min(10, Math.round(props.depth)))));
