@@ -4,7 +4,7 @@
 import type { Schemas } from "~/utils/gateway.gen";
 import type { BoardQuality } from "../utils/boardQuality";
 import type { BoardStewards } from "../utils/boardStewards";
-import type { BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardAgentWork } from "../utils/boardTeam";
+import type { BoardConversation, BoardRecruit, BoardRecruitable, BoardTalks, BoardRecruitTalk, BoardTalk, BoardAgentWork } from "../utils/boardTeam";
 import type { BoardArmable, BoardArming, BoardGroupForm } from "../utils/boardArming";
 import type { BoardPull, BoardPulls } from "../utils/boardArmPull";
 import type { BoardCards, BoardClone, BoardDetail, BoardFile, BoardListing, BoardRemoval, BoardTold, BoardView, BoardChecked, NewBoardCard } from "../utils/boards";
@@ -37,6 +37,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   edit: (id: string, text: string) => gateway<BoardView>(`${at(id)}/definition`, { method: "PUT", body: { text } }),
   /** Its name, description, icon or colour changed alone, in its file (what is not given stays). */
   describe: (id: string, body: Schemas["Describe"]) => gateway<BoardView>(at(id), { method: "PATCH", body }),
+  /** Its steward's conversations, archived ones too, newest first: read when its thread opens (the detail only tallies them). */
+  stewardTalks: (id: string) => gateway<BoardConversation[]>(`${at(id)}/steward`),
   /** A message to the board's steward, in the conversation `talk` names, a new one, or by default the newest not archived. */
   tell: (id: string, text: string, talk: BoardTalk = {}, files: { name: string; data: string }[] = []) => gateway<BoardTold>(`${at(id)}/steward`, { method: "POST", body: { text, files, ...talk } }),
   /** A conversation with the steward closed by its outcome, `done` or `dropped` (ADR 0092), by its assignment's key: its sessions are archived, its name is free. */

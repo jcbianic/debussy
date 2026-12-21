@@ -121,7 +121,7 @@ const { boards: instanceBoards } = useBoardList();   // the instance's own board
 const send = async (text: string, attached: File[]) => {
   if (evolving.mode.value === "card") return evolving.say(text, attached);
   await b.tell(text, attached, talk.target.value);
-  talk.told();
+  await talk.told();
 };
 const message = ref("");
 const files = ref<File[]>([]);
