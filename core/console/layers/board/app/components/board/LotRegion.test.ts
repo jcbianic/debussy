@@ -101,3 +101,19 @@ test("598:C4 a lot with a dot, an accent and a blank is found by its name as the
     assert.equal(text(find("[data-test=lot-name]")), name);
   }
 });
+
+test("598:R6 a goal refused keeps the field open with the typed text", async () => {
+  serve([lot("1.9.0", "open", "Avant")]);
+  gateway.on("PUT /api/boards/flux/lots", () => { throw gateway.failure(422, "objectif trop long", "GOAL_TOO_LONG"); });
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-goal-edit");
+  const field = find("[data-test=lot-goal-field]") as HTMLTextAreaElement;
+  field.value = "Trop long";
+  field.dispatchEvent(new Event("input"));
+  await nextTick();
+  await click(find, "lot-goal-save");
+  await settle();
+  assert.match(text(find("[data-test=lot-error]")), /trop long/);
+  assert.equal((find("[data-test=lot-goal-field]") as HTMLTextAreaElement).value, "Trop long");
+});

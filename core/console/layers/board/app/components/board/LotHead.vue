@@ -10,7 +10,10 @@ const landing = ref(false);
 const editing = ref(false);
 const draft = ref("");
 const edit = () => { draft.value = props.lot?.goal ?? ""; editing.value = true; };
-const save = () => { if (props.lot) emit("goal", props.lot.name, draft.value); editing.value = false; };
+const saving = ref(false);
+const save = () => { if (props.lot) { saving.value = true; emit("goal", props.lot.name, draft.value); } };
+// The field closes once the save has succeeded; a refusal keeps it, and the text typed, open.
+watch(() => props.busy, (busy) => { if (!busy && saving.value) { saving.value = false; if (!props.failure) editing.value = false; } });
 const land = () => { if (props.lot) emit("land", props.lot.name); landing.value = false; };
 const open = computed(() => props.lot?.state === "open");
 </script>

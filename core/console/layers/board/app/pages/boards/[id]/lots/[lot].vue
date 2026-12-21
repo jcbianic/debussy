@@ -6,13 +6,17 @@ const route = useRoute();
 definePageMeta({ crumbs: [{ param: "id", to: "/boards/[id]" }, { param: "lot", verbatim: true }] });
 const id = computed(() => String(route.params.id));
 const lot = computed(() => [route.params.lot ?? ""].flat().join("/"));
-useHead({ title: () => t("board.lotPage.title", { name: lot.value }) });
+// The cards are filtered by the lot's name as the board spells it, not as the route was typed (`/lots/lot%20ete%202` is "Lot été 2"): an unknown lot keeps what the route says.
+const lots = useBoardLots(id).lots;
+const found = computed(() => boardLotNamed(lots.value, lot.value));
+const name = computed(() => found.value?.name ?? lot.value);
+useHead({ title: () => t("board.lotPage.title", { name: name.value }) });
 </script>
 
 <template>
   <AppPage>
     <template #title>{{ lot }}</template>
     <BoardLotRegion :board="id" :lot="lot" />
-    <BoardLotCardsRegion :board="id" :lot="lot" />
+    <BoardLotCardsRegion :board="id" :lot="name" />
   </AppPage>
 </template>
