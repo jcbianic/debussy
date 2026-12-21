@@ -568,7 +568,11 @@ def test_a_new_conversation_is_another_agent_and_a_message_goes_to_the_newest_no
     second = world.boards.tell("b", "deux", new=True)
     assert (second.outcome, second.name) == ("started", "steward-b.2")
     d = world.boards.get("b")
-    assert [c.name for c in d.conversations] == ["steward-b.2", "steward-b"] and d.steward is not None and d.steward.name == "steward-b.2"
+    assert (
+        [c.name for c in world.boards.steward_conversations("b")] == ["steward-b.2", "steward-b"]
+        and d.steward is not None
+        and d.steward.name == "steward-b.2"
+    )
     assert world.boards.tell("b", "trois").name == "steward-b.2"
     assert world.boards.tell("b", "quatre", conversation="steward-b").name == "steward-b"
     assert world.assignments.get("steward-b.2").assignment.role == world.assignments.get("steward-b").assignment.role
@@ -581,7 +585,7 @@ def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_messag
     world.sessions.archive("steward-b.2")
     d = world.boards.get("b")
     assert (
-        [(c.name, c.archived) for c in d.conversations] == [("steward-b.2", True), ("steward-b", False)]
+        [(c.name, c.archived) for c in world.boards.steward_conversations("b")] == [("steward-b.2", True), ("steward-b", False)]
         and d.steward is not None
         and d.steward.name == "steward-b"
     )
@@ -590,7 +594,7 @@ def test_an_archived_conversation_leaves_the_default_and_with_none_left_a_messag
     assert world.boards.get("b").steward is None
     born = world.boards.tell("b", "quatre")
     assert (born.outcome, born.name) == ("started", "steward-b")  # its name freed by archiving
-    assert [c.archived for c in world.boards.get("b").conversations] == [False, True, True]
+    assert [c.archived for c in world.boards.steward_conversations("b")] == [False, True, True]
 
 
 def test_a_conversation_the_board_does_not_have_is_not_found(world):
@@ -1968,7 +1972,7 @@ def test_a_steward_past_its_threshold_is_relieved_its_handover_in_the_board_s_jo
     _full(world, first.session, "Deux cartes attendent le Directeur.")
     second = world.boards.tell("b", "Et ensuite ?")
 
-    talks = world.boards.get("b").conversations
+    talks = world.boards.steward_conversations("b")
     assert [(a.name, a.role, a.archived) for a in talks] == [("steward-b", "ravel", False), ("steward-b", "ravel", True)]
     assert world.boards.get("b").steward.id == second.session != first.session
     handover = [x for x in world.journal.page("board:b").lines if x.kind == "handover"]
@@ -1999,7 +2003,7 @@ def test_what_waited_on_a_full_steward_is_handed_to_its_relief_by_the_pass(world
     world.debussy.sweep()
 
     d = world.boards.get("b")
-    assert d.steward.id != first.session and [a.archived for a in d.conversations] == [False, True]
+    assert d.steward.id != first.session and [a.archived for a in world.boards.steward_conversations("b")] == [False, True]
     assert world.agent.launches[-1][0].prompt.endswith("Et la carte 3 ?")
     assert [x.text for x in world.journal.page("board:b").lines if x.kind == "handover"] == ["steward-b : Fait."]
 
@@ -2018,7 +2022,7 @@ def test_a_relief_keeps_the_title_the_steward_gave_its_conversation(world):
     second = world.boards.tell("b", "Et ensuite ?")
     assert second.session != first.session
     assert world.sessions.get(second.session).session.title == "Les cartes bloquées"
-    assert world.boards.get("b").conversations[0].current.title == "Les cartes bloquées"
+    assert world.boards.steward_conversations("b")[0].current.title == "Les cartes bloquées"
 
 
 def test_a_relief_of_an_untitled_conversation_keeps_the_birth_title(world):
@@ -2281,3 +2285,26 @@ def test_an_incident_is_refused_for_the_director_a_blank_text_a_bad_cause_or_car
         assert kind_of(lambda card=card: world.boards.incident("b", NewIncident(text="x", card=card), s)) == (Kind.INVALID, "CARD")
     assert kind_of(lambda: world.boards.incident("z", NewIncident(text="x"), s)) == (Kind.NOT_FOUND, "UNKNOWN")
     assert len(world.journal.page("board:b").lines) == n
+
+
+@pytest.mark.proves("586:C2")
+def test_the_board_detail_does_not_grow_with_the_steward_s_conversations(world):
+    world.define("b", starter("b"))
+    world.boards.tell("b", "un")
+    one = len(world.boards.get("b").model_dump_json())
+    for i in range(49):
+        world.boards.tell("b", f"encore {i}", new=True)
+    many = len(world.boards.get("b").model_dump_json())
+    [newest, *_] = world.boards.steward_conversations("b")
+    assert len(world.boards.steward_conversations("b")) == 50
+    assert many - one < len(newest.model_dump_json())
+
+
+def test_the_board_detail_tallies_the_open_conversations_and_those_awaiting_the_director(world):
+    world.define("b", starter("b"))
+    assert world.boards.get("b").tally.open == 0
+    world.boards.tell("b", "un")
+    world.boards.tell("b", "deux", new=True)
+    world.sessions.archive("steward-b.2")
+    d = world.boards.get("b")
+    assert (d.tally.open, d.tally.yours) == (1, 0)

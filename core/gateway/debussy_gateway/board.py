@@ -18,6 +18,7 @@ GET    /boards/{id}/workflow         its states, whence each is entered, what it
 GET    /boards/{id}/card-type?type=  one card type in words (the first when `type` is empty; 404 TYPE), likewise
 PATCH  /boards/{id}            {name?, description?, icon?, color?}  its name, description, icon or colour changed alone in its file
 PUT    /boards/{id}/definition       {text}  the definition replaced, checked whole; 422 with the mistake's place, nothing changed
+GET    /boards/{id}/steward          its steward's conversations, archived ones too, newest first (the detail only tallies them)
 POST   /boards/{id}/steward          {text, conversation?, new?}  a message to its Board Steward, in the conversation named (archived or
                                      not; 404 CONVERSATION), a new one, or by default the newest not archived; the journal keeps it
 POST   /boards/{id}/recruits/{agent}/conversations   {text, conversation?, new?}  the Director's message to a recruit of the board, in one of
@@ -77,6 +78,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
 
+from debussy.agent import AssignmentView
 from debussy.board import (
     ApplyPreset,
     BoardCreated,
@@ -221,6 +223,10 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.patch("/{id}", response_model=BoardView)
     def describe_board(id: str, body: Describe, who: Who) -> BoardView:
         return bricks().boards.describe(id, body, who)
+
+    @r.get("/{id}/steward", response_model=list[AssignmentView])
+    def steward_conversations(id: str) -> list[AssignmentView]:
+        return bricks().boards.steward_conversations(id)
 
     @r.post("/{id}/steward", response_model=Told)
     def tell_steward(id: str, body: Say, who: Who) -> Told:

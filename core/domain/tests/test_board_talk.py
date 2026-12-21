@@ -93,8 +93,7 @@ def test_a_conversation_is_no_relief_it_changes_neither_the_counts_nor_the_pass(
     board.boards.talk("b", "dev", "Bonjour", DIRECTOR)
     assert [(r.agent, r.reliefs, r.working) for r in board.boards.recruits("b")] == before
     assert board.boards.sync().relieved == []
-    detail = board.boards.get("b")
-    assert [c.name for c in detail.conversations] == ["steward-b"]  # the steward's: nothing of the talk
+    assert [c.name for c in board.boards.steward_conversations("b")] == ["steward-b"]  # the steward's: nothing of the talk
 
 
 def test_a_conversation_does_not_collide_with_the_directors_own_with_the_agent(board):

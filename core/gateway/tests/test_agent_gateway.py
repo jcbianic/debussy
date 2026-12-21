@@ -122,6 +122,7 @@ def test_the_persona_of_a_session_is_read_from_its_owner_which_names_its_assignm
         "has_face": True,
         "title": "",
         "description": "",
+        "department": "",
     }
     assert client.get("/assignments/director/persona").json() is None  # no agent owns it: 200, nobody to show
     assert client.get("/assignments/ticket:7/persona").json() is None

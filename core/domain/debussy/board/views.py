@@ -693,15 +693,23 @@ class NewRecruit(BaseModel):
     agent: str = Field(min_length=1)
 
 
+class StewardTally(View):
+    """The two counters of the conversations with a board's steward: those open (not archived) and those for the Director (open, and
+    the steward spoke last: its session awaits)."""
+
+    open: int = 0
+    yours: int = 0
+
+
 class BoardDetail(View):
-    """A board, the text of its active definition, its clones and its steward's conversations. Its file is no part of it
-    (`Boards.file`), nor its journal (the module Journal's): the console polls it."""
+    """A board, the text of its active definition, its clones and the tally of its steward's conversations (`Boards.steward_conversations`
+    gives them). Its file is no part of it (`Boards.file`), nor its journal (the module Journal's): the console polls it."""
 
     board: BoardView
     definition: str
     clones: list[CloneView]  # one per repository, the default one first
     steward: SessionView | None = None  # the current session of its newest conversation not archived
-    conversations: list[AssignmentView] = []  # its steward's conversations, archived ones too, newest first
+    tally: StewardTally = StewardTally()
 
 
 class Unloaded(View):

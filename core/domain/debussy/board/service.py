@@ -8,6 +8,7 @@
   describe(key, req, caller)  its name, description, icon or colour changed alone, in the `[board]` table of its file; then as `edit`
   get(key)                  a board: its active definition, its clone, its assignments' sessions and its steward's among them, its journal;
                             what the console polls, so it reads no file
+  steward_conversations(key)   the conversations with its steward, archived ones too, newest first; `get` only tallies them
   file(key)                 its file beside its active definition (`same`, `changed`, `invalid`, `missing`): a read of the folder,
                             a verb of its own, read when it is shown rather than on every tick
   list(query=)              the boards, by id, those being created, and the files of the folder that are no board yet (and why)
@@ -151,6 +152,7 @@ from debussy.board.views import (
     SetPause,
     SetQueueShare,
     Stewards,
+    StewardTally,
     Synced,
     Talks,
     TestStepView,
@@ -1513,7 +1515,7 @@ class Boards:
     # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str) -> BoardDetail:
-        """A board as the ledger keeps it, with its clone and its steward's conversations: cheap enough to poll; its file is `file`'s, its journal the module Journal's."""
+        """A board as the ledger keeps it, with its clone and the tally of its steward's conversations: cheap enough to poll; its file is `file`'s, its journal the module Journal's."""
         with self._lock:
             b = self._need(key)
             kept = [(id, self._clone_path(b.id, which), bool(self._store.clone(b.id, which))) for which, id in self._clone_ids(b)]
@@ -1522,8 +1524,8 @@ class Boards:
             applied = self._store.preset(b.id)
             lots = self._store.lots(b.id)
         carried = self._carried(b.id)
-        owned = self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"]
-        talks = _conversations(owned.assignments, b.id)
+        talks = self.steward_conversations(b.id)
+        live = [t for t in talks if not t.archived]
         return BoardDetail(
             board=self._view(
                 b, self._names(b), groups, capacity, by_state, paused, halted, applied, self._place(b.id), self._seen_first(), lots
@@ -1531,8 +1533,15 @@ class Boards:
             definition=b.definition,
             clones=[_clone_view(where, designated, id) for id, where, designated in kept],
             steward=(a.current if (a := next((t for t in talks if not t.archived), None)) else None),
-            conversations=talks,
+            tally=StewardTally(open=len(live), yours=sum(1 for t in live if t.current is not None and t.current.awaits)),
         )
+
+    def steward_conversations(self, key: str) -> builtins.list[AssignmentView]:
+        """The conversations with the board's steward, archived ones too, newest first: the ledger alone, one read, for the console to ask
+        when its thread opens (`get` only tallies them)."""
+        with self._lock:
+            b = self._need(key)
+        return _conversations(self._agents.owned_by([f"board:{b.id}"])[f"board:{b.id}"].assignments, b.id)
 
     def reader(self) -> Reader:
         """What the module Journal reads this brick's lines with (ADR 0070): the owners `board:<id>` a scope reaches, and their lines.

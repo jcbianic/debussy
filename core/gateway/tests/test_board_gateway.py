@@ -100,7 +100,9 @@ def test_the_steward_has_conversations_told_by_name_or_a_new_one(client, world):
     new = client.post("/boards/b/steward", json={"text": "deux", "new": True}).json()
     assert new["name"] == "steward-b.2"
     d = client.get("/boards/b").json()
-    assert [c["name"] for c in d["conversations"]] == ["steward-b.2", "steward-b"] and d["steward"]["name"] == "steward-b.2"
+    assert [c["name"] for c in client.get("/boards/b/steward").json()] == ["steward-b.2", "steward-b"] and d["steward"][
+        "name"
+    ] == "steward-b.2"
     assert client.post("/boards/b/steward", json={"text": "x", "conversation": "steward-b"}).json()["name"] == "steward-b"
     assert client.post("/boards/b/steward", json={"text": "x", "conversation": "zz"}).status_code == 404
 
