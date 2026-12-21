@@ -2131,10 +2131,12 @@ class Cards:
         limit: int = 0,
         offset: int = 0,
         activity: bool = False,
+        lot: str = "",
     ) -> CardListing:
         """The cards, newest first, narrowed by what is given (`query`: a text searched in the title and the brief; `archived`: by
         default the cards not archived, True the archived ones, None all; `ids`: only these numbers, none named is none; `agent`: only the cards that agent serves on the `board`, what `served`
         counts, which asks for a board; `asked_from`: only the requests asked from that place, a key (ADR 0101), refused (ORIGIN) when its form is wrong;
+        `lot`: only the cards that carry that lot of the `board` (BOARD without one);
         `routine`: only the cards that routine of the `board` opened, which asks for a board (BOARD), a routine the file no longer declares still lists its cards;
         `open`: only the cards neither archived nor at an end state of their board, what `_is_open` says; it reads every matching card before it paginates). A page:
         `limit` cards (0: all) after `offset` skipped; `total` says how many match, whatever the page. With `activity`, what each card
@@ -2146,9 +2148,11 @@ class Cards:
             raise invalid("BOARD", "--agent demande un board : ce qu'un agent sert se compte board par board")
         if routine and not board:
             raise invalid("BOARD", "routine demande un board : une routine est celle d'un board")
+        if lot and not board:
+            raise invalid("BOARD", "lot demande un board : un lot est celui d'un board")
         if asked_from:
             d.asked_from(asked_from)
-        ids = self._reading.only(board, ids, agent)
+        ids = self._reading.only(board, ids, agent, lot)
         by: Literal["newest", "entered"] = "newest"
         label = ""
         if board and state:  # a state's list follows its order, as its column does (newest if its board does not read)

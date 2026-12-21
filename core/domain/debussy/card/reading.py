@@ -492,12 +492,13 @@ class Reading:
         live: bool = False,
         receipts: bool = False,
         measured: Mapping[str, Entry] | None = None,
+        lot: str = "",
     ) -> CardsOnBoard:
         """`on_board`; `live`, its cards at an end left out, unplaced: what waits and what awaits the Director, which they never do (their
         activity is `done`), read among the cards in progress without placing the ended ones, which only grow. One read of the agents'
         names (`Assignments.naming`), whatever the number of cards: a caller that reads many boards opens it around them all."""
         with self._agents.naming():  # one board: its tables are asked of by its id, not read whole
-            return self._read_boards([board], query, only, agent, live, receipts, measured)[0][board]
+            return self._read_boards([board], query, only, agent, live, receipts, measured, lot=lot)[0][board]
 
     def surveying(self, boards: int) -> AbstractContextManager[None]:
         """Board's survey (`Boards.surveying`) when `boards` are read, none for one: its tables are asked of by its id, and a loop of reads
@@ -522,6 +523,7 @@ class Reading:
         measured: Mapping[str, Entry] | None,
         *,
         lenient: bool = False,
+        lot: str = "",
     ) -> tuple[dict[str, CardsOnBoard], dict[str, DomainError]]:
         """`board` of every one of `boards`; a search, the cards named and an agent narrow the one board a caller then names. A board that
         does not read raises, or with `lenient` is left out and returned with why."""
@@ -539,7 +541,7 @@ class Reading:
         if not boards:
             return {}, failed
         alone = boards[0] if len(boards) == 1 else ""  # the filters name one board
-        only = self.only(alone, only, agent) if alone else None
+        only = self.only(alone, only, agent, lot) if alone else None
         ended = {b: [s.id for s in cycles[b].cards.states if cycles[b].cards.outcome(s.id)] for b in boards}
         found: dict[str, builtins.list[CardEntry]] = {b: [] for b in boards}
         totals: dict[str, int] = {}
@@ -632,12 +634,17 @@ class Reading:
             board=board, columns=columns, strays=strays, splits=splits, total=total, open=open_cards, turns=shown, state_lines=in_line
         )
 
-    def only(self, board: str, ids: Sequence[int] | None, agent: str) -> Sequence[int] | None:
-        """`ids` narrowed to the cards `agent` serves on the board (the same `served` as its count); `ids` itself when no agent is named."""
-        if not agent:
-            return ids
-        mine = self.served(board).get(agent, ([], False))[0]
-        return mine if ids is None else [i for i in mine if i in set(ids)]
+    def only(self, board: str, ids: Sequence[int] | None, agent: str, lot: str = "") -> Sequence[int] | None:
+        """`ids` narrowed to the cards `agent` serves on the board (the same `served` as its count) and to those that carry `lot` (as the
+        ledger spells it), both when both are named; `ids` itself when neither is."""
+        if agent:
+            mine = self.served(board).get(agent, ([], False))[0]
+            ids = mine if ids is None else [i for i in mine if i in set(ids)]
+        if lot:
+            with self._lock:
+                carried = self._store.in_lot(board, lot)
+            ids = carried if ids is None else [i for i in carried if i in set(ids)]
+        return ids
 
     def _splits_to_draw(
         self,

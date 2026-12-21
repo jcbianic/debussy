@@ -176,3 +176,36 @@ def test_a_goal_changed_while_a_lot_is_counted_for_removal_is_not_lost(lots, mon
     assert refusal(lambda: lots.boards.unlot("lots", "1.9.0")) == (Kind.REFUSED, "CARRIED")
     (x,) = (x for x in lots.boards.lots("lots") if x.name == "1.9.0")
     assert (x.state, x.goal) == ("open", "Le nouvel objectif")
+
+
+@pytest.fixture
+def carried(lots):
+    """Cards 1 and 2 on `lots`; the card 1 carries `1.9.0`."""
+    lots.cards.set("1", Change.lotted("1.9.0"))
+    return lots
+
+
+def placed(on_board):
+    return sorted(c.card.id for col in on_board.columns for s in col.states for c in s.cards)
+
+
+@pytest.mark.proves("584:C4")
+def test_a_board_read_by_lot_places_only_its_cards_and_counts_them(carried):
+    whole = carried.cards.reads.on_board("lots")
+    got = carried.cards.reads.on_board("lots", lot="1.9.0")
+    assert placed(whole) == [1, 2]
+    assert placed(got) == [1]
+    assert got.total == 1
+
+
+@pytest.mark.proves("584:C4")
+def test_a_lot_read_meets_the_query_and_a_lot_without_a_card_places_none(carried):
+    assert placed(carried.cards.reads.on_board("lots", query="Une", lot="1.9.0")) == [1]
+    assert placed(carried.cards.reads.on_board("lots", query="Deux", lot="1.9.0")) == []
+    assert placed(carried.cards.reads.on_board("lots", lot="1.8.0")) == []
+
+
+@pytest.mark.proves("584:C4")
+def test_a_list_by_lot_gives_the_same_reduction_and_asks_for_a_board(carried):
+    assert [c.id for c in carried.cards.list(board="lots", lot="1.9.0").cards] == [1]
+    assert refusal(lambda: carried.cards.list(lot="1.9.0")) == (Kind.INVALID, "BOARD")
