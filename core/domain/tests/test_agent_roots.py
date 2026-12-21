@@ -29,8 +29,8 @@ def below(world, name, above):
 
 def test_a_session_is_climbed_to_the_owner_of_the_agents_above_it(world):
     born(world, "handler", "ticket:7")
-    born(world, "review", key(world, "handler"))  # a delegation
-    helper = below(world, "helper", "review")  # a sub-session of the delegation's
+    born(world, "review", key(world, "handler"))
+    helper = below(world, "helper", "review")
     deeper = below(world, "deeper", "helper")
     world.sessions.tell(Tell(name="by-hand", text="x", owner="ticket:8", role="lead", start=Start(cwd="/w")), DIRECTOR)
     world.sessions.tell(Tell(name="mine", text="x", start=Start(cwd="/w")), DIRECTOR)

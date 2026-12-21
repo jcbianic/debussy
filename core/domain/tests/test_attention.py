@@ -49,13 +49,13 @@ def test_a_fresh_instance_waits_for_its_session_and_nothing_else(world, demo, tm
     [a] = k.state().attention
     assert (a.kind, a.tone, a.act) == ("no_session", "info", "start")
     k.start("")
-    assert kinds(k) == []  # its session started: nothing waits
+    assert kinds(k) == []
 
 
 def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.start("")
-    assert "budget" not in kinds(k)  # no budget: nothing to reach
+    assert "budget" not in kinds(k)
     world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
     t = world.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w", model="sonnet")))
     world.agent.finish(t.run, cost=1.5)
@@ -63,13 +63,13 @@ def test_a_reached_budget_waits_for_the_director(world, demo, tmp_path):
     [a] = [a for a in k.state().attention if a.kind == "budget"]
     assert (a.tone, a.act) == ("warn", "")
     world.sessions.set_ceilings(SetCeilings(no_budget=True), DIRECTOR)
-    assert "budget" not in kinds(k)  # the barrier opened: the line goes
+    assert "budget" not in kinds(k)
 
 
 def test_a_pace_that_holds_waits_for_the_director_after_the_budget_with_its_reason(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.start("")
-    assert "pace" not in kinds(k)  # burn: nothing holds
+    assert "pace" not in kinds(k)
     world.at = "2026-11-05T15:00:00Z"
     run = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w", model="sonnet"))).run
     world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.62, resets_at="2026-11-09T15:00:00Z", status="allowed"))
@@ -80,7 +80,7 @@ def test_a_pace_that_holds_waits_for_the_director_after_the_budget_with_its_reas
     assert a.why == "rythme dépassé : 7 j à 62 % pour une cible de 43 % : en attente"
     assert k.state().pace_held == a.why
     world.accounts.set_pace("burn", "seven_day")
-    assert "pace" not in kinds(k)  # the barrier opened: the line goes
+    assert "pace" not in kinds(k)
 
 
 def test_the_pace_line_comes_right_after_the_budget_line():
@@ -109,13 +109,13 @@ def test_recomputed_costs_wait_with_a_budget_for_one_period_and_leave_when_it_is
         "INSERT INTO session_ceilings (runner, recomputed) VALUES ('', 1) ON CONFLICT(runner) DO UPDATE SET recomputed = 1"
     )
     world.at = "2026-11-08T10:00:00Z"
-    assert "budget_recomputed" not in kinds(k)  # no budget: nothing it counts
+    assert "budget_recomputed" not in kinds(k)
     world.sessions.set_ceilings(SetCeilings(budget_usd=50.0, period="day"), DIRECTOR)
-    [a] = [a for a in k.state().attention if a.kind == "budget_recomputed"]  # the first read stamps it
+    [a] = [a for a in k.state().attention if a.kind == "budget_recomputed"]
     assert (a.tone, a.act) == ("warn", "")
-    assert "budget" not in kinds(k)  # it does not hang on the budget being reached
+    assert "budget" not in kinds(k)
     world.at = "2026-11-09T09:00:00Z"
-    assert "budget_recomputed" in kinds(k)  # within the day
+    assert "budget_recomputed" in kinds(k)
     world.at = "2026-11-09T10:01:00Z"
     assert "budget_recomputed" not in kinds(k)  # a day later: what the budget counts has none of the old rule
     world.sessions.set_ceilings(SetCeilings(budget_usd=50.0, period="month"), DIRECTOR)
@@ -139,12 +139,12 @@ def test_a_line_held_by_the_machine_waits_for_the_director_with_nothing_to_press
     k = keeper(world, demo, tmp_path)
     k.start("")
     world.pressure = Pressure("bad", "cpu 91 %")
-    world.queue.submit(["pnpm", "e2e"], "/w", DIRECTOR)  # the pass saw the machine bad: the job waits
+    world.queue.submit(["pnpm", "e2e"], "/w", DIRECTOR)
     [a] = [a for a in k.state().attention if a.kind == "queue_held"]
     assert (a.tone, a.act, a.why) == ("warn", "", "machine saturée : cpu 91 % : en attente")
     world.pressure = Pressure()
     world.queue.sweep()
-    assert "queue_held" not in kinds(k)  # the machine let the job start: the line goes
+    assert "queue_held" not in kinds(k)
 
 
 def test_a_paused_line_is_told_to_the_director_even_with_nothing_waiting(world, demo, tmp_path):
@@ -159,7 +159,7 @@ def test_a_paused_line_is_told_to_the_director_even_with_nothing_waiting(world, 
 
 def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo, tmp_path):
     (demo / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
-    k, here = kept_and_runtime(world, demo, tmp_path)  # installed and pinned: the console may update it
+    k, here = kept_and_runtime(world, demo, tmp_path)
     world.published = ["0.2.0"]
     here.updates(fresh=True)
     world.sessions.set_ceilings(SetCeilings(budget_usd=1.0), DIRECTOR)
@@ -177,7 +177,7 @@ def test_what_waits_comes_the_most_pressing_first_each_with_its_act(world, demo,
     b = by["behind"]
     assert (b.by, b.latest, b.count, b.running) == ("tag", "0.2.0", 1, "0.0.0")
     assert [(c.field, c.running, c.defined) for c in by["changed"].changes] == [("name", "Démo", "Démo II")]
-    (demo / FILE).write_text("[instance]\n")  # the file does not read: the session can fix it
+    (demo / FILE).write_text("[instance]\n")
     k.start("")
     with world.ledger.lock:
         world.ledger.db.execute("PRAGMA user_version=1000")  # a ledger the code reads wrongly comes before all
@@ -217,7 +217,7 @@ def test_an_extension_turned_on_or_off_in_the_file_is_a_change_a_restart_applies
 
 
 def test_an_installed_debussy_behind_is_said_without_an_act_unless_its_instance_pins_a_tag(world, demo, tmp_path):
-    k, here = kept_and_runtime(world, demo, tmp_path)  # no checkout: installed
+    k, here = kept_and_runtime(world, demo, tmp_path)
     world.published = ["0.1.0", "0.2.0"]
     here.updates(fresh=True)
     [behind] = [a for a in k.state().attention if a.kind == "behind"]
@@ -297,12 +297,12 @@ def test_the_icon_is_a_file_inside_the_instance_s_folder(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     with pytest.raises(DomainError) as e:
         k.icon()
-    assert e.value.code == "NO_ICON"  # none declared
+    assert e.value.code == "NO_ICON"
     (demo / FILE).write_text(TOML + 'icon = "imagery/logo.svg"\n')
     k = keeper(world, demo, tmp_path)
     with pytest.raises(DomainError) as e:
         k.icon()
-    assert e.value.code == "NO_ICON"  # declared, not there
+    assert e.value.code == "NO_ICON"
     (demo / "imagery").mkdir()
     (demo / "imagery" / "logo.svg").write_text("<svg/>")
     assert k.icon() == (demo / "imagery" / "logo.svg").resolve()
@@ -323,10 +323,10 @@ def test_bare_there_is_no_icon(world):
 def test_about_says_whether_the_console_may_update_debussy(world, demo, tmp_path):
     assert keeper(world, demo, tmp_path, home=tmp_path / "src").about().updatable is False  # from a checkout: never updated (ADR 0064 D2)
     a = keeper(world, demo, tmp_path).about()
-    assert a.updatable is False and a.runtime == tmp_path / "state"  # installed, its instance pins no tag
+    assert a.updatable is False and a.runtime == tmp_path / "state"
     (demo / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
-    assert keeper(world, demo, tmp_path).about().updatable is True  # installed and pinned: it moves its pin
-    assert world.instance.about().updatable is False  # bare
+    assert keeper(world, demo, tmp_path).about().updatable is True
+    assert world.instance.about().updatable is False
 
 
 def test_agents_that_hold_posts_with_no_file_wait_with_the_template_to_pull():
@@ -398,7 +398,7 @@ def test_a_ledger_ahead_of_the_code_or_behind_it_is_said_first_with_both_version
     [ahead, *others] = ledger_alert(89, 88)
     assert (ahead.kind, ahead.tone, ahead.act) == ("ledger_mismatch", "bad", "")
     assert (ahead.ledger, ahead.reads) == (89, 88)
-    assert [a.kind for a in others][:1] == ["paused"]  # it comes before what else waits
+    assert [a.kind for a in others][:1] == ["paused"]
     [behind, *_] = ledger_alert(87, 88)
     assert (behind.ledger, behind.reads) == (87, 88)
 
@@ -485,7 +485,7 @@ def test_a_closed_quota_waits_for_the_director_as_a_bad_line_and_the_pace_line_g
     assert "pace" not in kinds(k) and "quota" in kinds(k)
     [a] = [a for a in k.state().attention if a.kind == "quota"]
     assert (a.tone, a.act, a.window, a.until) == ("bad", "", "seven_day", "2026-11-09T15:00:00Z")
-    world.at = "2026-11-09T15:00:01Z"  # the window started again
+    world.at = "2026-11-09T15:00:01Z"
     assert "quota" not in kinds(k)
 
 
@@ -510,7 +510,7 @@ def test_the_quota_line_comes_after_the_session_failures_and_before_the_budget()
     assert "pace" not in [a.kind for a in out]
 
 
-# the connectors (card 185, T3b): a line a kind of problem, naming the agents, gone once the problem is
+# connectors: one line per kind of problem, naming the agents, gone once the problem is
 
 
 def waits_with(connectors):
@@ -550,8 +550,8 @@ def test_each_kind_of_connector_problem_is_one_line_with_its_tone_and_its_agents
     ]
     failed, undeclared, undefined, _, unrestricted = got
     assert [(c.server, c.status, [x.id for x in c.agents]) for c in failed.connectors] == [("github", "needs-auth", ["lead", "scout"])]
-    assert failed.act == "connectors"  # 352:C3: the line leads to the connectors, where the server's row is
-    assert [c.command for c in failed.connectors] == [""]  # a server that starts a command has no login
+    assert failed.act == "connectors"  # the line leads to the connectors, where the server's row is
+    assert [c.command for c in failed.connectors] == [""]
     assert undeclared.connectors[0].server == "claude_ai_Gmail"
     assert (undefined.why, undefined.connectors[0].server) == ("mcp.toml : cassé", "ghost")
     assert (unrestricted.act, unrestricted.count, [x.id for x in unrestricted.agents]) == ("agents", 2, ["lead", "scout"])

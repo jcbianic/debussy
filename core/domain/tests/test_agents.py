@@ -46,9 +46,6 @@ def tell(w, name="", text="", birth=None, caller=DIRECTOR):
     return w.assignments.tell(AssignmentTell(name=name, text=text, birth=birth), caller)
 
 
-# ---- born and told
-
-
 def test_an_agent_is_born_then_its_first_session_started_owned_by_it_bearing_its_name_told_its_brief_then_the_text(world):
     declare(world, "lead", 'model = "opus"\neffort = "high"\n')
     told = tell(world, "lead-7", "Commence.", LEAD)
@@ -75,9 +72,6 @@ def test_an_agent_is_born_then_its_first_session_started_owned_by_it_bearing_its
     assert current is not None and (current.id, current.name, current.status) == (told.session, "lead-7", "starting")
 
 
-# ---- its declared role (ADR 0032)
-
-
 def declare(world, id, text, persona=None):
     write_agent(world.folder.parent / "agents", id, text, persona)
 
@@ -91,7 +85,7 @@ def test_the_agent_the_instance_declares_is_the_whole_of_what_a_session_is_launc
     )
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
     s = world.sessions.get("lead-7").session
-    assert (s.model, s.effort) == ("sonnet", "low")  # the instance's file says both: nothing completes it
+    assert (s.model, s.effort) == ("sonnet", "low")
     assert world.agent.launches[-1][0].kit == Kit(
         agent="lead",
         persona="Tu t'appelles Ravel.",
@@ -115,7 +109,7 @@ def test_every_declared_role_is_listed_with_its_agents_and_what_they_cost(world)
     declare(world, "porter", "")  # not "keeper": six letters of the alphabet of the ids read as one emitted (ADR 0076)
     declare(world, "scribe", 'effort = "low"\n')
     tell(world, "lead-7", "go", Birth(role="lead", owner="ticket:7"))
-    lead, keeper, scribe = world.assignments.agents().agents  # by id
+    lead, keeper, scribe = world.assignments.agents().agents
     assert (lead.id, lead.declared_by, lead.model, lead.instructions, lead.skills) == (
         "lead",
         ["instance"],
@@ -147,10 +141,10 @@ def test_a_post_may_name_the_agents_declared_and_each_agent_has_the_kind_of_post
     )
     declare(world, "a", "")
     declare(world, "b", 'effort = "low"\n')
-    assert {"a", "b", "task-steward"} <= set(world.assignments.declared())  # the files, and the templates of the package
-    assert world.assignments.kinds() == {"a": "chief"}  # the first post it holds; none for the agent holding none
+    assert {"a", "b", "task-steward"} <= set(world.assignments.declared())
+    assert world.assignments.kinds() == {"a": "chief"}
     [place, *_] = world.assignments.agents().places
-    assert place.agents[0].posts[0].function_name == "Chef"  # the post's kind, labelled
+    assert place.agents[0].posts[0].function_name == "Chef"
 
 
 def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it(world):
@@ -176,7 +170,7 @@ def test_the_role_an_agent_was_born_with_starts_its_session_when_the_pause_held_
     declare(world, "lead", 'instructions = "Changé depuis."\n')
     world.paused = False
     tell(world, "lead-7", "go")
-    assert world.agent.launches[-1][0].kit.instructions == "Tu mènes."  # the role as it was declared at its birth
+    assert world.agent.launches[-1][0].kit.instructions == "Tu mènes."
 
 
 def test_a_role_file_that_does_not_read_refuses_the_birth_saying_why(world):
@@ -196,7 +190,7 @@ def test_the_next_messages_go_to_its_current_session_by_its_name_or_its_key(worl
     first = tell(world, "lead-7", "un", LEAD)
     assert tell(world, "lead-7", "deux").session == first.session
     assert tell(world, "assignment:1", "trois").session == first.session
-    assert tell(world, "lead-7", "quatre", LEAD).session == first.session  # the same birth again: the agent there is told
+    assert tell(world, "lead-7", "quatre", LEAD).session == first.session
     assert [m.body for m in world.sessions.get(first.session).messages][1:] == ["deux", "trois", "quatre"]
 
 
@@ -209,7 +203,7 @@ def test_the_brief_alone_may_start_it_and_a_message_says_something_after(world):
 
 def test_an_agent_is_named_by_the_brick_when_the_request_names_none(world):
     a, b = tell(world, "", "x", LEAD), tell(world, "", "y", LEAD)
-    assert (a.name, b.name) == ("lead-1", "lead-2")  # each a new agent: without a name, a birth is always one
+    assert (a.name, b.name) == ("lead-1", "lead-2")
     assert [x.name for x in world.assignments.list(owner="ticket:7").assignments] == ["lead-2", "lead-1"]
 
 
@@ -219,8 +213,8 @@ def test_a_request_is_refused_when_it_names_no_agent_or_another_owners(world):
     assert kind_of(lambda: tell(world, "Deux Mots", "x", LEAD)) == (Kind.INVALID, "NAME")
     tell(world, "lead-7", "x", LEAD)
     other = Birth(role="lead", owner="ticket:8")
-    assert kind_of(lambda: tell(world, "lead-7", "x", other)) == (Kind.REFUSED, "EXISTS")  # the name is another owner's agent
-    assert tell(world, "lead-7", "y", Birth(role="scout", owner="ticket:7")).name == "lead-7"  # its own: told, in the role it was born with
+    assert kind_of(lambda: tell(world, "lead-7", "x", other)) == (Kind.REFUSED, "EXISTS")
+    assert tell(world, "lead-7", "y", Birth(role="scout", owner="ticket:7")).name == "lead-7"
     assert world.assignments.get("lead-7").assignment.role == "lead"
     assert kind_of(lambda: world.assignments.get("assignment:9")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.assignments.get("assignment:x")) == (Kind.NOT_FOUND, "UNKNOWN")
@@ -240,13 +234,10 @@ def test_who_asked_for_an_agent_is_kept_and_shown_by_name(world):
     assert (a.requester, a.requester_name) == (s.session, "chef")
 
 
-# ---- an agent that owns before it speaks, and its sub-assignments
-
-
 def test_an_agent_born_without_a_session_starts_one_at_its_first_message(world):
     keeper = world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7", brief="Veille."))
     assert (keeper.name, keeper.current, keeper.sessions, keeper.archived) == ("keeper", None, 0, False)
-    assert world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7")).id == keeper.id  # there already: the same one
+    assert world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7")).id == keeper.id
     assert world.sessions.list().total == 0
     told = tell(world, "keeper", "Debout.")
     assert world.sessions.get(told.session).messages[0].body == f"Veille.\n\n{HELP}\n\n---\n\nDebout."
@@ -289,9 +280,6 @@ def test_an_owner_a_brick_above_names_is_shown_by_that_name_asked_once_for_the_p
     )  # `owned` is for the bricks above: it asks nothing
 
 
-# ---- archived when its sessions are, woken by a message
-
-
 def test_an_agent_is_archived_when_all_its_sessions_are_and_a_message_wakes_it(world):
     told = tell(world, "lead-7", "x", LEAD)
     world.sessions.archive(told.session)
@@ -301,7 +289,7 @@ def test_an_agent_is_archived_when_all_its_sessions_are_and_a_message_wakes_it(w
         and world.assignments.list().total == 0
         and [x.name for x in world.assignments.list(archived=True).assignments] == ["lead-7"]
     )
-    again = tell(world, "lead-7", "réveille-toi")  # by its name: the newest, archived or not
+    again = tell(world, "lead-7", "réveille-toi")
     assert again.session == told.session and again.outcome in ("queued", "resumed")
 
 
@@ -315,7 +303,7 @@ def test_an_archived_agent_frees_its_name_for_a_new_birth(world):
 
 def test_its_current_session_is_the_newest_not_archived_and_its_cost_all_of_theirs(world):
     told = tell(world, "lead-7", "x", LEAD)
-    later = world.sessions.tell(Tell(name="lead-7b", text="y", start=Start(owner="assignment:1", role="lead")))  # a second, in its role
+    later = world.sessions.tell(Tell(name="lead-7b", text="y", start=Start(owner="assignment:1", role="lead")))
     world.agent.finish(told.run, cost=0.25)
     world.agent.finish(later.run, cost=0.5)
     world.sessions.sweep()
@@ -344,9 +332,6 @@ def test_its_current_session_is_one_pick_read_alone_or_with_its_owners_whatever_
     assert alone is not None and owned is not None and (alone.name, owned.name) == ("lead-7b", "lead-7b")
 
 
-# ---- a race between two first messages
-
-
 def test_two_first_messages_at_once_end_as_one_session_told_both(world, monkeypatch):
     keeper = world.assignments.birth("keeper", Birth(role="keeper", owner="ticket:7"))
     real, raced = world.sessions.tell, list[Told]()
@@ -359,9 +344,6 @@ def test_two_first_messages_at_once_end_as_one_session_told_both(world, monkeypa
     monkeypatch.setattr(world.sessions, "tell", racing)
     told = tell(world, "keeper", "deux")
     assert told.session == raced[0].session and told.outcome == "queued"
-
-
-# ---- what an owner has
 
 
 def test_what_an_owner_has_through_its_agents_and_the_current_session_of_the_one_in_a_role(world):
@@ -436,15 +418,12 @@ def test_the_list_is_narrowed_and_paged(world):
     assert kind_of(lambda: world.assignments.list(limit=-1)) == (Kind.INVALID, "PAGE")
 
 
-# ---- the migration that adopts what was there
-
-
 def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_leaves_the_others(tmp_path):
     path = tmp_path / "l.sqlite"
     old = Ledger(path, MIGRATIONS[: MIGRATIONS.index(agent_brick.SCHEMA_V1)], migrate=True)
     rows = [
         ("s1", "lead-12", "2026-01-01", "ticket", "12", "lead", None),
-        ("s2", "lead-12", "2026-01-02", "ticket", "12", "lead", "2026-01-03"),  # archived since
+        ("s2", "lead-12", "2026-01-02", "ticket", "12", "lead", "2026-01-03"),
         ("s3", "mine", "2026-01-04", "director", "", "", None),
         ("s4", "helper", "2026-01-05", "session", "s1", "", None),
         ("s5", "keeper-b", "2026-01-06", "project", "b", "keeper", None),
@@ -468,7 +447,7 @@ def test_the_migration_gives_an_agent_to_each_session_a_brick_above_owned_and_le
     new = ledger.db.execute(
         "INSERT INTO assignments (name, born_at, role, owner_kind, requester_kind) VALUES ('x', 't', 'r', 'director', 'director')"
     ).lastrowid
-    assert new == 4  # the ids go on after the adopted ones
+    assert new == 4
 
 
 def test_the_migration_renames_agents_to_assignments_and_the_kind_of_their_owner(tmp_path):
@@ -502,16 +481,13 @@ def test_the_former_roles_folder_is_refused_saying_where_an_agent_is_written(wor
     assert e.value.why == "roles/lead.toml ne se lit plus : l'agent s'écrit agents/lead.toml"
 
 
-# ---- one agent read: its identity, its assignments, its versions (ADR 0042, D2, D10)
-
-
 def test_an_agent_is_read_with_its_identity_its_assignments_and_its_versions_newest_first(world):
     declare(world, "lead", 'model = "sonnet"\nskills = ["tdd"]\n', persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     first = tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     world.agent.finish(first.run, cost=0.25)
     world.sessions.sweep()
-    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))  # born of the same file: the same version
-    declare(world, "lead", 'model = "opus"\nskills = ["tdd", "pr"]\n', persona='name = "Ravel"\nface = "imagery/ravel.png"\n')  # a new one
+    tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
+    declare(world, "lead", 'model = "opus"\nskills = ["tdd", "pr"]\n', persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     tell(world, "lead-9", "x", Birth(role="lead", owner="ticket:9"))
     d = world.assignments.agent("lead")
     assert (d.agent.id, d.agent.declared_by, d.agent.model, d.agent.skills, d.agent.name, d.agent.face) == (
@@ -592,7 +568,7 @@ def test_a_version_says_its_instructions_and_its_permissions_as_its_missions_kep
     tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     declare(world, "lead", 'instructions = "Tu mènes, puis tu relis."\nallowed_tools = ["Read", "Edit"]\n')
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
-    declare(world, "lead", 'instructions = "Tu ne mènes plus."\n')  # declared now, no mission yet: no version of it
+    declare(world, "lead", 'instructions = "Tu ne mènes plus."\n')
     one, two = reversed(world.assignments.agent("lead").versions)
     assert (one.instructions, one.skills, one.allowed_tools, one.disallowed_tools) == ("Tu mènes.", ["tdd"], None, ["WebFetch"])
     assert (two.instructions, two.skills, two.allowed_tools, two.disallowed_tools) == (
@@ -671,7 +647,7 @@ def test_an_agent_of_more_assignments_than_a_query_may_name_is_read_whole(world)
 
 
 def test_an_agent_adopted_before_any_declaration_and_one_born_bare_are_one_version(world):
-    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))  # declared nowhere: Claude Code's own
+    tell(world, "lead-7", "x", Birth(role="lead", owner="ticket:7"))
     world.ledger.db.execute("UPDATE assignments SET args = '', agent = '' WHERE name = 'lead-7'")  # as adopted, before ADR 0032
     tell(world, "lead-8", "x", Birth(role="lead", owner="ticket:8"))
     assert [(v.number, v.assignments) for v in world.assignments.agent("lead").versions] == [(1, 2)]
@@ -708,7 +684,7 @@ def test_an_agent_whose_file_is_gone_is_still_read_by_its_assignments_and_listed
     assert (d.agent.declared_by, d.agent.model, d.agent.assignments) == ([], "", 1) and [
         a.name for a in world.assignments.agent_assignments("scout").assignments
     ] == ["scout-7"]
-    assert [(v.number, v.declared) for v in d.versions] == [(1, False)]  # nobody declares it now
+    assert [(v.number, v.declared) for v in d.versions] == [(1, False)]
     assert [(r.id, r.declared_by, r.assignments) for r in world.assignments.agents().agents] == [("scout", [], 1)]
 
 
@@ -716,7 +692,7 @@ def test_an_agent_nobody_declares_and_no_assignment_plays_is_not_found_and_a_mal
     assert kind_of(lambda: world.assignments.agent("personne")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.assignments.agent("Pas un id")) == (Kind.INVALID, "AGENT")
     declare(world, "lead", 'modele = "opus"\n')
-    d = world.assignments.agent("lead")  # declared by a file that does not read: read, with why
+    d = world.assignments.agent("lead")
     assert (d.agent.declared_by, world.assignments.agent_assignments("lead").assignments, d.versions) == (
         [],
         [],
@@ -732,18 +708,15 @@ def test_the_instances_declaration_is_the_one_read(world):
     assert [(v.number, v.declared) for v in d.versions] == [(1, True)]
 
 
-# ---- its face: an image of the instance's repository (ADR 0032, D8)
-
-
 def test_the_face_is_the_image_its_persona_names_in_the_instances_repository(world):
     repository = world.folder.parent
     declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
-    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.NOT_FOUND, "NO_FACE")  # named, but no such file
+    assert kind_of(lambda: world.assignments.face("lead")) == (Kind.NOT_FOUND, "NO_FACE")
     (repository / "imagery").mkdir()
     (repository / "imagery" / "ravel.png").write_bytes(b"\x89PNG")
     assert world.assignments.face("lead").read_bytes() == b"\x89PNG"
     declare(world, "scribe", 'effort = "low"\n')
-    assert kind_of(lambda: world.assignments.face("scribe")) == (Kind.NOT_FOUND, "NO_FACE")  # it has no face
+    assert kind_of(lambda: world.assignments.face("scribe")) == (Kind.NOT_FOUND, "NO_FACE")
     assert kind_of(lambda: world.assignments.face("personne")) == (Kind.NOT_FOUND, "NO_FACE")
     assert kind_of(lambda: world.assignments.face("Pas un id")) == (Kind.INVALID, "AGENT")
 
@@ -761,9 +734,6 @@ def test_a_face_that_leaves_the_repository_or_is_no_image_is_refused(world, tmp_
     assert kind_of(lambda: world.assignments.face("lead")) == (Kind.INVALID, "FACE")
 
 
-# ---- its persona in a conversation: read from the owner of a session
-
-
 def played(world, name="lead-7", role="lead"):
     tell(world, name, "go", Birth(role=role, owner="ticket:7"))
     return world.assignments.get(name).assignment
@@ -775,13 +745,13 @@ def test_the_persona_of_an_assignment_is_its_agents_name_and_face_read_from_its_
     p = world.assignments.persona(world.sessions.get("lead-7").session.owner)
     assert (p.id, p.name, p.has_face) == ("lead", "Ravel", True)
     assert world.assignments.persona(a.key) == p
-    declare(world, "lead", "", persona='name = "Satie"\n')  # the file of today: no migration, the reading changes
+    declare(world, "lead", "", persona='name = "Satie"\n')
     p = world.assignments.persona(a.key)
     assert (p.name, p.has_face) == ("Satie", False)
 
 
 def test_a_persona_read_again_opens_nothing_even_just_after_its_file_was_written(world):
-    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')  # written now: a file the folder would read again
+    declare(world, "lead", "", persona='name = "Ravel"\nface = "imagery/ravel.png"\n')
     a = played(world)
     world.assignments.persona(a.key)
     with touching() as touched:
@@ -827,11 +797,8 @@ def test_an_archived_assignment_still_has_its_persona(world):
 def test_an_owner_that_is_no_assignment_has_no_persona_and_an_assignment_there_is_none_of_is_not_found(world):
     played(world)
     for owner in ("director", "session:x", "ticket:7", "lead-7", ""):
-        assert world.assignments.persona(owner) is None  # no agent owns it: nobody to show, nothing wrong
+        assert world.assignments.persona(owner) is None
     assert kind_of(lambda: world.assignments.persona("assignment:99")) == (Kind.NOT_FOUND, "UNKNOWN")
-
-
-# ---- its place in the organisation: its department and its line (ADR 0042, D1, D7)
 
 
 def test_an_agent_is_read_with_its_department(world):
@@ -862,7 +829,7 @@ def test_the_agents_of_a_department_are_ordered_by_their_shown_name_then_by_id(w
     declare(world, "a", 'department = "Tech"\n', persona='name = "Zoé"\n')
     declare(world, "b", 'department = "Tech"\n', persona='name = "Anna"\n')
     declare(world, "d", 'department = "Tech"\n', persona='name = "Anna"\n')
-    declare(world, "c", 'department = "Tech"\n')  # no name: shown by its id
+    declare(world, "c", 'department = "Tech"\n')
     [tech] = world.assignments.agents().departments
     assert tech.agents == ["b", "d", "c", "a"]
 
@@ -882,13 +849,13 @@ def test_an_agents_brief_opens_its_first_message_before_the_data_a_birth_brings(
     assert body.index("Tu es le chef du ticket.") < body.index("Le ticket 12.") < body.index("go")
 
 
-def test_a_keeper_keeps_its_block_and_the_others_are_told_one_line_that_points_to_the_command(world):  # 420:C1
+def test_a_keeper_keeps_its_block_and_the_others_are_told_one_line_that_points_to_the_command(world):
     declare(world, "architect", 'owns = ["docs/architecture/", { path = "instance:roadmap", mode = "strict" }]\n')
     declare(world, "lead", "")
     keeper = world.sessions.get(tell(world, "arch-1", "go", Birth(role="architect", owner="ticket:1")).session).messages[0].body
     other = world.sessions.get(tell(world, "lead-1", "go", Birth(role="lead", owner="ticket:2")).session).messages[0].body
     assert "Documents que tu gardes" in keeper and "- repo:docs/architecture (partagé" in keeper and "- instance:roadmap (strict" in keeper
-    assert "debussy agent documents" not in keeper  # alone to keep any: nothing of the others to point to
+    assert "debussy agent documents" not in keeper
     pointer = [line for line in other.splitlines() if "debussy agent documents" in line]
     assert len(pointer) == 1 and "ton équipe" in pointer[0]
     assert "Documents que tu gardes" not in other
@@ -896,7 +863,7 @@ def test_a_keeper_keeps_its_block_and_the_others_are_told_one_line_that_points_t
         assert told not in other.split("go")[0]
 
 
-def test_every_first_message_ends_its_pointers_on_the_line_to_debussy_help(world):  # 541:T5
+def test_every_first_message_ends_its_pointers_on_the_line_to_debussy_help(world):
     declare(world, "lead", 'brief = "Tu mènes."\n')
     declare(world, "architect", 'owns = ["docs/architecture/"]\n')
     for role in ("lead", "architect"):
@@ -913,19 +880,19 @@ def test_nothing_is_told_of_documents_when_no_agent_keeps_any(world):
 
 def test_a_conflict_of_kept_paths_refuses_both_agents_naming_both_and_the_listing_says_so(world):
     declare(world, "architect", 'owns = ["repo:docs/"]\n')
-    declare(world, "designer", 'owns = ["repo:docs/design"]\n')  # nested in the architect's
-    declare(world, "po", 'owns = ["instance:docs"]\n')  # another scope: no conflict
+    declare(world, "designer", 'owns = ["repo:docs/design"]\n')
+    declare(world, "po", 'owns = ["instance:docs"]\n')
     with pytest.raises(DomainError) as e:
         tell(world, "d-1", "go", Birth(role="designer", owner="ticket:1"))
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
     assert "architect" in e.value.why and "designer" in e.value.why
     errors = {a.id: a.error for a in world.assignments.agents().agents}
     assert "architect" in errors["architect"] and "designer" in errors["architect"] and errors["po"] == ""
-    tell(world, "po-1", "go", Birth(role="po", owner="ticket:2"))  # the one with no conflict is born
+    tell(world, "po-1", "go", Birth(role="po", owner="ticket:2"))
 
 
 def test_kept_paths_conflict_by_folder_not_by_letters_and_the_same_path_conflicts(world):
-    declare(world, "a", 'owns = ["docs", "docs/x"]\n')  # an agent's own paths may nest
+    declare(world, "a", 'owns = ["docs", "docs/x"]\n')
     declare(world, "b", 'owns = ["docs2", "instance:docs"]\n')
     assert {x.id: x.error for x in world.assignments.agents().agents} == {"a": "", "b": ""}
     declare(world, "c", 'owns = ["docs/x/"]\n')

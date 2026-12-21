@@ -10,7 +10,7 @@ from debussy.kernel.errors import DomainError, Kind
 from debussy.kernel.instance import Relief as ReliefRules
 from debussy.session import Kit, LaunchTerms
 
-OPUS = Kit(agent="lead", model="opus")  # the agent's file, as a kit
+OPUS = Kit(agent="lead", model="opus")
 HELP = "\n\nSi tu hésites sur la commande à lancer : `debussy help`."  # the last line of every brief
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes le ticket 7.")
 
@@ -40,10 +40,10 @@ def test_past_the_instance_s_threshold_the_same_assignment_starts_a_new_session_
     assert second.outcome == "started" and second.session != first.session and second.name == "lead-7"
     a = world.assignments.get("lead-7")
     assert (a.assignment.key, a.assignment.sessions, a.assignment.current.id) == ("assignment:1", 2, second.session)
-    assert [s.archived for s in a.sessions] == [False, True]  # the former one archived, the assignment not
+    assert [s.archived for s in a.sessions] == [False, True]
     prompt = world.agent.launches[-1][0].prompt
     assert prompt.startswith("Tu mènes le ticket 7." + HELP) and "Étape 1 faite." in prompt and prompt.endswith("Continue.")
-    assert world.assignments.owned_by(["ticket:7"])["ticket:7"].assignments[0].sessions == 2  # still one assignment for its owner
+    assert world.assignments.owned_by(["ticket:7"])["ticket:7"].assignments[0].sessions == 2
 
 
 def test_a_relief_s_first_message_has_the_brief_as_its_preamble_and_the_succession_note_as_its_text(world):
@@ -76,7 +76,7 @@ def test_a_model_s_threshold_comes_over_the_instance_s_and_a_post_s_over_both(wo
         agents=world.folder.parent / "agents",
         relief=ReliefRules(threshold=90, models={"opus": 60}),
     )
-    world.terms_of = strict.terms  # the owner Session reads is this one
+    world.terms_of = strict.terms
     first = tell(strict, "Commence.")
     ends(world, first, 130_000)  # 65 %: past opus's 60, under the instance's 90
     assert tell(strict, "Continue.").session != first.session
@@ -89,7 +89,7 @@ def test_a_model_s_threshold_comes_over_the_instance_s_and_a_post_s_over_both(wo
 
 def test_the_pass_gives_a_message_that_waited_on_a_full_session_to_a_new_one_of_the_same_assignment(world):
     first = tell(world.assignments, "Commence.")
-    tell(world.assignments, "Et ensuite ?")  # queued while it runs
+    tell(world.assignments, "Et ensuite ?")
     world.agent.usage(first.run, used=170_000, window=200_000)
     world.agent.finish(first.run)
     world.debussy.sweep()
@@ -104,8 +104,6 @@ def test_the_terms_of_an_assignment_s_sessions_are_its_threshold_and_its_brief_a
     assert world.assignments.terms("ticket:7", "lead") is None and world.assignments.terms("assignment:99", "lead") is None
     assert world.assignments.terms("assignment:1", "other") is None  # a sub-session's role is not the assignment's
 
-
-# ---- a relief: its post relieves it at its threshold, a brick above's act (ADR 0042, D5)
 
 KEEPER = Birth(role="keeper", owner="ticket:9", cwd="/w", brief="Tu veilles le ticket 9.", relief=True)
 
@@ -130,7 +128,7 @@ def test_a_relief_past_its_threshold_starts_no_session_it_is_due_and_what_it_is_
 def test_a_run_lost_on_a_one_million_window_model_is_not_due_at_143k(world):
     first = kept(world, "Commence.")
     world.agent.init(first.run, model="claude-sonnet-5-5")
-    world.agent.usage(first.run, used=143_000)  # no window said
+    world.agent.usage(first.run, used=143_000)
     world.agent.vanish(first.run)
     world.sessions.sweep()
     held = kept(world, "Et ensuite ?")
@@ -140,7 +138,7 @@ def test_a_run_lost_on_a_one_million_window_model_is_not_due_at_143k(world):
 def test_a_model_whose_window_is_unknown_never_makes_its_session_due(world):
     first = kept(world, "Commence.")
     world.agent.init(first.run, model="claude-foo-9")
-    world.agent.usage(first.run, used=150_000)  # no window said, none known
+    world.agent.usage(first.run, used=150_000)
     world.agent.finish(first.run, result="Fini.")
     world.sessions.sweep()
     held = kept(world, "Et ensuite ?")
@@ -173,10 +171,10 @@ def test_a_relief_while_paused_is_refused_and_no_assignment_is_born(world):
 
 def test_what_an_assignment_last_said_is_the_end_of_its_current_session_s_last_run(world):
     first = tell(world.assignments, "Commence.")
-    assert world.assignments.last_said("lead-7") == ""  # no run ended yet
+    assert world.assignments.last_said("lead-7") == ""
     ends(world, first, 10_000, result="Étape 1 faite.")
     assert world.assignments.last_said("assignment:1") == "Étape 1 faite."
-    world.assignments.birth("quiet", LEAD)  # born, never told: no current session
+    world.assignments.birth("quiet", LEAD)
     assert world.assignments.last_said("quiet") == ""
 
 
@@ -191,10 +189,10 @@ def test_an_archived_relief_past_its_threshold_told_by_the_director_renews_archi
     first = kept(world, "Commence.")
     ends(world, first, 150_000)
     world.assignments.archive("keeper-9", reason="rotation finie")
-    told = world.assignments.tell(AssignmentTell(name="assignment:1", text="Encore ?"))  # the Director speaks to it by its key
+    told = world.assignments.tell(AssignmentTell(name="assignment:1", text="Encore ?"))
     world.debussy.sweep()
 
     assert told.outcome == "started"
     a = world.assignments.get("assignment:1")
     assert a.assignment.archived and a.assignment.sessions == 2 and all(s.archived for s in a.sessions)
-    assert world.assignments.list(owner="ticket:9").total == 0  # no live assignment was born
+    assert world.assignments.list(owner="ticket:9").total == 0

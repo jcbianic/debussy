@@ -41,12 +41,12 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     assert [x.id for x in world.cards.get(c).awaited] == ["framing"]
     decide("framing", "revise", "Plus petit.")
     with pytest.raises(DomainError):
-        move("build")  # not green: the handler reframes
+        move("build")
     deposit("framing")
     decide("framing", "go")
     assert move("build") == "build"
     with pytest.raises(DomainError):
-        move("validation")  # no demo yet
+        move("validation")
     deposit("demo")
     assert move("validation") == "validation"
     decide("validation", "fix", "Le bouton est mal placé.")
@@ -59,7 +59,7 @@ def test_the_example_board_reads_and_a_card_goes_through_it_whole(world, tmp_pat
     world.cards.deposits.deposit(c, "pr", caller=HANDLER, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert move("landing") == "landing" and move("delivered") == "delivered"
     with pytest.raises(DomainError):
-        move("closed")  # a card delivered is not closed afterwards
+        move("closed")
 
 
 def test_the_boards_the_core_ships_read():
@@ -169,15 +169,15 @@ class Sized:
 def test_a_small_card_goes_to_delivered_with_no_framing_verdict_and_never_returns_to_build(world, tmp_path):
     s = Sized(world, tmp_path, "s")
     assert world.cards.get(s.c).card.type == "s" and s.awaited() == []
-    s.refused("go")  # no Go on a small card's path
+    s.refused("go")
     s.deposit("plan")
-    assert s.move("build") == "build"  # nothing was decided on its framing
-    s.refused("validation")  # no demo yet
+    assert s.move("build") == "build"
+    s.refused("validation")
     s.deposit("demo")
     assert s.move("validation") == "validation" and s.awaited() == ["validation"]
     s.refused("build")  # one passage only: a fix is a new card, or a larger size
     s.decide("validation", "ok")
-    s.refused("landing")  # no pull request declared yet
+    s.refused("landing")
     world.cards.deposits.deposit(s.c, "pr", caller=DIRECTOR, url="https://github.com/acme/produit/pull/12", title="Une idée")
     assert s.move("landing") == "landing" and s.move("delivered") == "delivered"
 
@@ -193,7 +193,7 @@ def test_a_small_card_that_becomes_medium_in_validation_is_framed_and_given_its_
     assert s.move("framing") == "framing"
     s.deposit("framing")
     assert s.move("go") == "go"
-    s.refused("build")  # the verdict is not taken yet
+    s.refused("build")
     s.decide("framing", "go")
     assert s.move("build") == "build"
 
@@ -206,10 +206,10 @@ def test_a_medium_card_does_not_await_the_size_and_a_card_to_size_does(world, tm
     medium.deposit("framing")
     assert medium.awaited() == ["framing"]
     tri = Sized(world, tmp_path, "tri")
-    tri.refused("go")  # no triage yet
+    tri.refused("go")
     tri.deposit("triage")
     assert tri.awaited() == ["taille"]
-    tri.refused("go")  # the size is not settled
+    tri.refused("go")
     tri.decide("taille", "l")
     assert tri.awaited() == [] and tri.move("go") == "go"
 
@@ -221,16 +221,16 @@ def test_a_large_card_enters_validation_once_its_sub_cards_have_ended_and_never_
     s.refused("build")  # she builds nothing herself: the sub-cards do
     first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="s"), SubCard(title="Deux", type="m")])))
     s.frame_all(first, second)
-    s.refused("ongoing")  # card 573: a mother does not go ahead of her sub-cards, still at framing
+    s.refused("ongoing")  # a mother does not go ahead of her sub-cards, still at framing
     s.move("go", str(second))
     s.move("build", str(first))  # the mother is brought back between them: at `go`, the least advanced
     assert world.cards.get(s.c).card.state == "go"
     assert s.move("ongoing") == "ongoing"
-    s.refused("validation")  # both sub-cards work
+    s.refused("validation")
     s.move("build", str(second))  # the mother follows them up: at `build`, from where `validation` is one step
     assert world.cards.get(s.c).card.state == "build"
     s.move("closed", str(first))
-    s.refused("validation")  # one still works
+    s.refused("validation")
     s.move("closed", str(second))
     assert s.move("validation") == "validation"
     s.refused("build")
@@ -242,7 +242,7 @@ def test_a_large_card_goes_on_once_its_sub_cards_are_framed(world, tmp_path):
 
     s = Sized(world, tmp_path, "l")
     first, second = (x.id for x in world.cards.split(s.c, Split(cards=[SubCard(title="Un", type="m"), SubCard(title="Deux", type="s")])))
-    s.refused("ongoing")  # both sub-cards are still at `framing`: she may not go ahead of them (card 573)
+    s.refused("ongoing")
     s.deposit("framing", str(first))
     s.decide_on(str(first), "framing", "go")
     s.move("go", str(first))
@@ -307,13 +307,13 @@ def test_a_design_card_does_not_end_without_a_handoff_deposited_and_decided_gree
 
     world.cards.set(c, Change.to_state("design"), HANDLER)
     with pytest.raises(DomainError):
-        end()  # no handoff
+        end()
     deposit()
     with pytest.raises(DomainError):
-        end()  # deposited, not decided
+        end()
     decide("redo", "Il manque l'état d'erreur.")
     with pytest.raises(DomainError):
-        end()  # a red verdict
+        end()
     deposit()
     decide("ok")
     assert end() == "delivered"
@@ -327,7 +327,7 @@ def test_a_backend_card_waits_for_the_reception_questionnaire_then_the_directors
         return world.cards.set(c, Change.to_state("build"), HANDLER).state
 
     with pytest.raises(DomainError):
-        build()  # nothing received yet
+        build()
     f = tmp_path / "reception.toml"
     f.write_text(
         '[[questions]]\nid = "ecrans"\ntext = "Les écrans sont-ils tous couverts ?"\ncontext = "La remise liste ses écrans."\n'
@@ -335,7 +335,7 @@ def test_a_backend_card_waits_for_the_reception_questionnaire_then_the_directors
     )
     [q] = world.cards.deposits.deposit(c, "reception", [f], HANDLER)
     with pytest.raises(DomainError):
-        build()  # no Go
+        build()
     with pytest.raises(DomainError):  # the Director's go is not receivable while the questionnaire waits
         world.cards.write(c, Decide(seen=seen_of(world.cards, c), decision="go", option="go"), DIRECTOR)
     world.cards.write(c, Answer(artifact=q.id, question="ecrans", option="yes"), DIRECTOR)

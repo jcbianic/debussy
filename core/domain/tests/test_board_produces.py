@@ -68,7 +68,7 @@ def test_a_state_declares_what_it_produces_and_the_check_accepts_it(world):
     world.boards.check(BOARD)
     x = grammar.parse(BOARD)
     assert [a.id for a in x.produced["plan"]] == ["build-plan", "pr"]
-    assert x.produced["plan"][0].label == "Le plan de construction"  # the first type that declares it, in the file's order
+    assert x.produced["plan"][0].label == "Le plan de construction"
 
 
 @pytest.mark.proves("530:C1")
@@ -113,6 +113,6 @@ def test_a_board_without_the_key_reads_and_draws_as_before(world):
 @pytest.mark.proves("530:C4")
 def test_a_deposit_ignores_what_a_state_produces(world):
     world.define("livraison", BOARD)
-    world.cards.create(NewCard(title="Une carte", board="livraison"))  # in framing, which produces nothing
+    world.cards.create(NewCard(title="Une carte", board="livraison"))
     handler = Caller("session", "id-0001")
     assert world.cards.deposits.deposit("1", "pr", caller=handler, url="https://github.com/acme/x/pull/1")[0].type == "pr"

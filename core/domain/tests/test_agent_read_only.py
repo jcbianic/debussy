@@ -25,7 +25,7 @@ def born(world, name, **birth):
 def test_a_read_only_birth_loses_the_tools_that_write_and_delegate_and_reads_bash_as_the_patterns(world):
     declare(world, 'allowed_tools = ["Read", "Write", "Edit", "Bash", "Agent", "Grep"]\n')
     kit = born(world, "talk", read_only=True)
-    assert kit.tools == ("Read", *READS, "Grep")  # Bash replaced where it stood
+    assert kit.tools == ("Read", *READS, "Grep")
     assert kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
 
 
@@ -41,8 +41,6 @@ def test_the_same_agent_born_without_the_mark_keeps_all_its_tools_and_the_versio
     born(world, "talk", read_only=True)
     assert len({v.fingerprint for v in world.assignments.agent("dev").versions}) == 1
 
-
-# ---- the mark is the assignment's, kept: what each launch says is worked out from it, not only the birth's (ADR 0079, after #741 and #740)
 
 WHOLE = 'allowed_tools = ["Read", "Write", "Edit", "NotebookEdit", "Bash", "Agent"]\n'
 

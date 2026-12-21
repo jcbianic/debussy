@@ -37,7 +37,7 @@ def test_a_role_declares_its_instructions_skills_tools_model_and_effort():
         model="opus",
         effort="high",
     )
-    assert parse_agent("lead", {}, "x") == Agent("lead")  # nothing written: the role below says it all
+    assert parse_agent("lead", {}, "x") == Agent("lead")
 
 
 def test_what_a_role_cannot_be_is_refused_saying_where():
@@ -61,7 +61,7 @@ def test_the_former_persona_block_is_refused_sending_to_the_update_notes():
 def test_an_agent_says_its_department_and_it_does_not_change_its_version():
     r = parse_agent("satie", {"department": " Tech "}, "agents/satie.toml")
     assert r.department == "Tech"
-    assert r.kit() == Agent("satie").kit()  # where an agent sits says nothing to Claude Code
+    assert r.kit() == Agent("satie").kit()
 
 
 def test_requires_is_read_and_a_bad_one_is_refused():
@@ -114,7 +114,7 @@ def test_an_agent_is_given_to_a_session_as_a_kit_in_no_harness_s_words():
         model="opus",
         effort="high",
     )
-    assert Agent("lead").kit() == Kit(agent="lead")  # an agent that restricts nothing says nothing
+    assert Agent("lead").kit() == Kit(agent="lead")
     # What no agent runs, which the bricks above give, is denied with what the agent never has: whole tools and patterns together.
     assert Agent("lead").kit(("Bash(debussy ticket close *)",)).denied == ("Bash(debussy ticket close *)",)
     mixed = Agent("lead", disallowed_tools=("WebFetch", "Bash(rm *)")).kit(("Bash(debussy ticket close *)", "WebFetch"))
@@ -126,16 +126,13 @@ def test_a_kit_keeps_the_difference_between_no_tools_named_and_none_allowed():
     assert Agent("lead").kit().tools is None and Agent("lead", allowed_tools=()).kit().tools == ()
     assert Agent("lead").kit().skills is None and Agent("lead", skills=()).kit().skills == ()
     kit = parse_agent("lead", FULL, "x").kit()
-    assert Kit.model_validate_json(kit.model_dump_json()) == kit  # what an assignment keeps
+    assert Kit.model_validate_json(kit.model_dump_json()) == kit
 
 
 def test_a_read_only_kit_loses_the_tools_that_write_and_reads_bash_as_the_patterns():
     kit = Agent("lead", allowed_tools=("Read", "Write", "Bash", "Agent")).kit(("WebFetch",), ("Bash(read *)",))
     assert kit.tools == ("Read", "Bash(read *)")
     assert kit.denied == ("WebFetch", "Write", "Edit", "NotebookEdit", "Agent")
-
-
-# ---- what it no longer says (ADR 0067): a post's kind is the key that declares it, a template is only a model
 
 
 def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it():
@@ -145,7 +142,7 @@ def test_a_file_that_still_says_function_is_refused_saying_what_replaced_it():
 def test_a_file_may_name_the_template_it_was_copied_from_and_it_makes_no_part_of_the_agent():
     plain = parse_agent("lead", {"instructions": "Tu mènes."}, "agents/lead.toml")
     named = parse_agent("lead", {"template": "archivist", "instructions": "Tu mènes."}, "agents/lead.toml")
-    assert named == plain and named.kept() == plain.kept()  # not received, not in its version
+    assert named == plain and named.kept() == plain.kept()
     for bad in ("hr@2", "Deux mots", 3, ""):
         assert why({"template": bad}).startswith("agents/lead.toml.template : le mot d'un template")
 
@@ -215,7 +212,7 @@ def test_what_a_kept_path_cannot_be_is_refused():
 def test_a_role_declares_the_harness_it_runs_on_by_its_name():
     assert parse_agent("lead", {"harness": "vibe"}, "x").harness == "vibe"
     assert parse_agent("lead", {"harness": "zed"}, "x").harness == "zed"  # which ones exist is Session's to say, not the grammar's
-    assert parse_agent("lead", {}, "x").harness is None  # unwritten: the default one
+    assert parse_agent("lead", {}, "x").harness is None
     assert why({"harness": ""}).startswith("agents/lead.toml.harness : le nom d'un harnais")
     assert why({"harness": 3}).startswith("agents/lead.toml.harness : le nom d'un harnais")
 
@@ -236,7 +233,7 @@ def test_an_agent_kept_before_the_harness_reads_back_with_none():
 
 def test_a_title_is_written_at_the_first_level_and_is_not_for_claude_code():
     r = parse_agent("lead", {"title": "  Designer UX/UI "}, "agents/lead.toml")
-    assert r.title == "Designer UX/UI" and r.kit() == Agent("lead").kit()  # a title says nothing to the session
+    assert r.title == "Designer UX/UI" and r.kit() == Agent("lead").kit()
     assert parse_agent("lead", {}, "x").title is None
     for bad in ("", "  ", "deux\nlignes", "T" * 61, 3):
         assert why({"title": bad}).startswith("agents/lead.toml.title : un titre d'une ligne")

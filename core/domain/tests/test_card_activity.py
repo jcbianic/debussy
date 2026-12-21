@@ -96,9 +96,6 @@ def tick(w, minutes):
         w.clock()
 
 
-# ---- the activity
-
-
 def test_a_card_says_the_agent_that_handles_it_on_its_page_and_on_its_board(act):
     c = new(act)
     d = act.cards.get(c)
@@ -142,17 +139,17 @@ def test_a_card_whose_handler_failed_or_was_lost_is_failed(act):
 
 def test_a_card_awaits_the_director_for_a_decision_once_what_it_is_taken_on_is_deposited(act, tmp_path):
     c = new(act)
-    assert not act.cards.get(c).awaited and act.cards.get(c).activity.word == "running"  # nothing deposited to decide on yet
+    assert not act.cards.get(c).awaited and act.cards.get(c).activity.word == "running"
     first = deposit(act, c, tmp_path)
     a = act.cards.get(c).activity
     assert (a.word, a.since, [(x.id, x.label, x.count) for x in a.deposited]) == (
         "awaits",
         first.at,
         [("framing", "Le cadrage", 1)],
-    )  # its handler runs: the Director comes first
+    )
     again = deposit(act, c, tmp_path)
     a = placed(act, c).activity
-    assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])  # awaited since the last deposit
+    assert (a.word, a.since, [x.count for x in a.deposited]) == ("awaits", again.at, [2])
     act.cards.write(c, _go(act, c))
     assert act.cards.get(c).activity.word == "running"
 
@@ -172,7 +169,7 @@ def test_after_a_feedback_the_board_and_the_card_say_the_same_and_say_it_again_o
     word, awaited, held, on_board = say()
     assert (awaited, held) == ([], ["framing"]) and word == on_board != "awaits"  # the Gate is shut, the same on both pages
     deposit(act, c, tmp_path)
-    assert say() == ("awaits", ["framing"], [], "awaits")  # deposited again: it opens, nobody did anything else
+    assert say() == ("awaits", ["framing"], [], "awaits")
 
 
 @pytest.mark.proves("544:C3")
@@ -180,7 +177,7 @@ def test_a_comment_on_the_diff_asks_nothing_of_the_gate(reviewed, tmp_path):
     w, c = reviewed
     deposit(w, c, tmp_path)
     assert [x.id for x in w.cards.get(c).awaited] == ["framing"]
-    w.cards.write(c, rc(), DIRECTOR)  # a line of the diff: a path, no artifact
+    w.cards.write(c, rc(), DIRECTOR)
     assert [x.id for x in w.cards.get(c).awaited] == ["framing"] and w.cards.get(c).held == []
 
 
@@ -205,20 +202,20 @@ def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(act, 
     assert not act.cards.get(c).activity.late
     tick(act, 1)
     assert act.cards.get(c).activity.late and placed(act, c, "late").activity.late
-    assert not act.cards.get(never).activity.late  # its board sets no threshold
+    assert not act.cards.get(never).activity.late
     act.cards.write(c, _go(act, c))
-    assert not act.cards.get(c).activity.late  # it no longer awaits
+    assert not act.cards.get(c).activity.late
 
 
 def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(act):
     c = new(act)
     moved = act.cards.set(c, Change.to_state("done"), HANDLER)
     a = act.cards.get(c).activity
-    assert (a.word, a.since, a.active) == ("done", moved.state_at, 1)  # its handler still runs
+    assert (a.word, a.since, a.active) == ("done", moved.state_at, 1)
 
 
 def test_a_card_whose_handler_a_soft_gate_holds_is_queued(act):
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     c = new(act)
     d = act.cards.get(c)
@@ -230,7 +227,7 @@ def test_a_card_whose_handler_the_budget_holds_is_queued(act):
     spent = act.sessions.tell(Tell(name="spender", text="x", start=Start(cwd="/w")))
     act.agent.finish(spent.run, cost=5.0)
     act.sessions.sweep()
-    act.sessions.set_ceilings(SetCeilings(budget_usd=5), DIRECTOR)  # the budget is reached: no run starts
+    act.sessions.set_ceilings(SetCeilings(budget_usd=5), DIRECTOR)
     c = new(act)
     d = act.cards.get(c)
     assert d.handler is not None and d.handler.status == "held"
@@ -241,11 +238,11 @@ def test_a_failed_handler_relaunched_while_the_capacity_is_full_is_queued(act):
     c = new(act)
     end_run(act, rc=1, error=True)
     assert act.cards.get(c).activity.word == "failed"
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     assert act.cards.relaunch(c).outcome == "held"
     d = act.cards.get(c)
-    assert d.handler is not None and d.handler.status == "failed"  # its runs say so; the message waits
+    assert d.handler is not None and d.handler.status == "failed"
     # dated from the arrival of the message that waits, not from the failure
     assert (d.activity.word, d.activity.since) == ("queued", act.sessions.get(d.handler.name).messages[-1].at)
 
@@ -272,7 +269,7 @@ def test_the_cards_waiting_in_line_for_the_quota_are_counted_and_not_those_put_a
     one, two = new(act), new(act)
     assert act.cards.quota_queued() == 0
     act.cards.set(two, Change.aside(), DIRECTOR)
-    act.paused = True  # a barrier holds what would start, as a closed quota does
+    act.paused = True
     cut_by_quota(act)
     assert act.cards.get(one).activity.word == "queued"
     assert act.cards.quota_queued() == 1  # `two` reads `paused`: it stays aside, and is not counted
@@ -293,7 +290,7 @@ def test_a_card_put_aside_after_a_quota_cut_stays_so_when_the_gate_opens_and_res
     assert act.cards.get(c).activity.word == "paused"
     act.cards.set(c, Change.aside(on=False), DIRECTOR)
     act.sessions.sweep()
-    assert len(act.sessions.get("card-1").runs) == 2  # re-armed with the note once resumed
+    assert len(act.sessions.get("card-1").runs) == 2
 
 
 def test_a_card_whose_handler_the_pause_refused_is_unstarted_and_relaunching_starts_it(act):
@@ -304,7 +301,7 @@ def test_a_card_whose_handler_the_pause_refused_is_unstarted_and_relaunching_sta
     told = act.cards.relaunch(c)
     assert (told.outcome, told.name) == ("started", "card-1")
     [first] = act.sessions.get("card-1").messages
-    assert "## Ta carte : 1" in first.body and "est relancée" not in first.body  # what it is told first, alone
+    assert "## Ta carte : 1" in first.body and "est relancée" not in first.body
     assert act.cards.get(c).activity.word == "running"
 
 
@@ -319,7 +316,7 @@ def test_a_card_on_a_board_that_gives_no_handler_is_manual_unless_one_of_its_ses
 
 def test_what_an_handler_delegates_counts_for_its_card(act):
     c = new(act)
-    end_run(act, cost=0.25)  # the handler rests while its sub-session works
+    end_run(act, cost=0.25)
     helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     act.agent.spend(helper.run, 0.5)
     act.sessions.sweep()
@@ -341,7 +338,7 @@ def test_a_sub_sub_session_at_work_keeps_its_card_running(act):
 def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_running(act):
     """A delegation is owned by an assignment, not by a session: it is in no session's tree, and works for the card all the same."""
     c = new(act)
-    end_run(act, cost=0.25)  # the handler rests
+    end_run(act, cost=0.25)
     key = act.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     for a in (act.cards.get(c).activity, placed(act, c).activity):
@@ -349,7 +346,7 @@ def test_a_session_given_to_the_card_s_assignment_s_delegation_keeps_its_card_ru
     act.agent.finish(act.sessions.get("relecture").runs[-1].id)
     act.sessions.sweep()
     for a in (act.cards.get(c).activity, placed(act, c).activity):
-        assert (a.word, a.active) == ("idle", 0)  # it rests again once the delegation does
+        assert (a.word, a.active) == ("idle", 0)
 
 
 def test_an_agent_that_finished_its_delegation_stays_a_participant_at_rest(act):
@@ -380,8 +377,8 @@ def test_a_relieved_handler_s_sub_sessions_still_at_work_keep_the_card_running(a
 
 def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
     c = new(act)
-    end_run(act, cost=0.25)  # the handler rests
-    for name in "abcd":  # the capacity is full
+    end_run(act, cost=0.25)
+    for name in "abcd":
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     helper = act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     assert helper.outcome == "held"
@@ -391,9 +388,9 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
             "queued",
             0,
             ended,
-        )  # dated from its handler's rest: the sub-session's wait has no stamp here
+        )
     act.agent.finish(act.sessions.get("a").runs[-1].id)
-    act.sessions.sweep()  # a place frees up: the sub-session runs
+    act.sessions.sweep()
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert (a.word, a.active) == ("running", 1)
 
@@ -401,18 +398,15 @@ def test_a_card_whose_sub_session_waits_for_a_place_is_queued_not_idle(act):
 def test_a_failed_handler_keeps_its_card_failed_while_a_sub_session_waits(act):
     c = new(act)
     end_run(act, rc=1, error=True)
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         act.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     act.sessions.tell(Tell(name="aide", text="x", start=Start(owner="session:card-1", cwd="/w")), DIRECTOR)
     for a in (act.cards.get(c).activity, placed(act, c).activity):
         assert a.word == "failed"  # ADR 0023, D3: the order of the failure holds, the waiting sub-session does not change it
 
 
-# ---- what moves for a card outside its handler's run (card 50)
-
-
 def _full(w):
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         w.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
 
 
@@ -425,7 +419,7 @@ def _both(w, c):
 
 def test_a_message_for_a_resting_handler_waits_a_place_in_line_since_it_came(act):
     c = new(act)
-    end_run(act, cost=0.25)  # the handler is done
+    end_run(act, cost=0.25)
     _full(act)
     act.cards.tell(c, "reprends")
     word, who, what, since = _both(act, c)
@@ -442,13 +436,10 @@ def test_a_delegation_born_while_the_capacity_is_full_is_queued_then_at_work_for
     word, who, what, _ = _both(act, c)
     assert (word, who, what) == ("queued", "queue", "4 sessions en cours sur 4 : en attente d'une place")
     act.agent.finish(act.sessions.get("a").runs[-1].id)
-    act.sessions.sweep()  # a place frees up: the delegation goes
+    act.sessions.sweep()
     word, who, what, since = _both(act, c)
     assert (word, who, what) == ("running", "delegation", "rapport de reviewer (session relecture)")
     assert since == act.sessions.get("relecture").session.started_at
-
-
-# ---- progress and relaunching
 
 
 def test_progress_is_a_line_of_the_journal_and_the_last_one_is_shown(act):
@@ -493,7 +484,7 @@ def test_relaunching_tells_the_handler_since_the_last_line_of_the_journal_and_wh
     body = act.sessions.get("card-1").messages[-1].body
     last = datetime.fromisoformat(line.at)
     assert body.startswith(f"Ta carte 1 « Un tableau » est relancée ; son journal est silencieux depuis le {last:%d/%m/%Y à %H:%M} UTC. ")
-    assert line.at not in body and act.cards.get(c).card.updated_at not in body  # a readable date, from the journal
+    assert line.at not in body and act.cards.get(c).card.updated_at not in body
     assert "`debussy card show --id 1`" in body and "card progress" not in body and "reprends" not in body
 
 
@@ -510,9 +501,6 @@ def _file(tmp_path):
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     return f
-
-
-# ---- what awaits the Director, across boards
 
 
 def test_the_cards_awaiting_the_director_are_listed_oldest_wait_first_across_boards(act, tmp_path):
@@ -541,7 +529,7 @@ def test_what_awaits_is_read_from_the_ledger_and_a_board_that_no_longer_reads_ke
     c, aside = new(act), new(act, board="act2")
     deposit(act, c, tmp_path)
     deposit(act, aside, tmp_path)
-    act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')  # adopted under a grammar Debussy no longer reads
+    act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')
     with touching() as touched:
         got = act.cards.reads.awaiting().cards
     assert [a.card.id for a in got] == [int(c)] and touched == []
@@ -554,17 +542,11 @@ def test_an_archived_card_awaits_no_one(act, tmp_path):
     assert act.cards.reads.awaiting().cards == []
 
 
-# ---- the diff: what its branch changed, and nothing else
-
-
 def test_a_card_without_a_branch_has_no_diff_whatever_its_sessions_edited(act):
     c = new(act)
     act.agent.edit(act.sessions.get("card-1").runs[-1].id, "/w/a.py", "x\n", "y\nz\n")
     d = act.cards.diff(c)
     assert (d.card, d.branch, d.files) == (int(c), "", [])
-
-
-# ---- the home: where a session belongs
 
 
 def test_a_session_belongs_to_the_card_of_its_handler_whatever_its_depth(act):
@@ -618,7 +600,7 @@ def test_a_cards_diff_is_what_its_branch_changed_in_numbered_rows(act):
         _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD"),
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"),
     )
-    assert act.cards.diff(c).branch == ""  # no branch named after the card: nothing to review
+    assert act.cards.diff(c).branch == ""
     _git(repo, "checkout", "-q", "-b", f"card-{c}-sujet")
     (repo / "keep.txt").write_text("a\nb\n")
     (repo / "new.py").write_text("print(1)\n")
@@ -699,7 +681,7 @@ def test_the_diff_reads_the_branch_in_every_clone_the_connected_ones_paths_prefi
     branched(api, c, {"src/x.py": "1\n2\n"})
     d = world.cards.diff(c)
     assert d.branch == f"card-{c}-work"
-    assert [(f.path, f.added) for f in d.files] == [("a.py", 1), ("api/src/x.py", 2)]  # the default one first, unprefixed
+    assert [(f.path, f.added) for f in d.files] == [("a.py", 1), ("api/src/x.py", 2)]
     assert [r.text for r in d.files[1].rows if r.kind == "add"] == ["1", "2"]
 
 
@@ -792,7 +774,7 @@ def test_a_clone_with_no_default_branch_says_the_base_is_missing_and_shows_no_fi
 
 
 def test_a_folder_git_does_not_answer_in_is_an_unreachable_clone_not_a_card_without_branch(act):
-    c = new(act)  # the instance's folder holds no repository
+    c = new(act)
     [s] = act.cards.diff(c).sources
     assert (s.missing, s.missing_from, s.looked) == ("clone", "", [s.clone]) and s.clone
 
@@ -818,9 +800,6 @@ def test_a_review_on_a_repository_whose_base_is_missing_is_refused_saying_which_
         act.cards.write(c, rc("a.py", 1), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DIFF_FILE") and "base" in e.value.why
     assert "refs/remotes/origin/HEAD" in e.value.why and str(repo) in e.value.why and "default" in e.value.why
-
-
-# ---- the review: comments on lines of the diff (ADR 0053)
 
 
 def kinded(fn):
@@ -946,13 +925,13 @@ def test_a_review_is_refused_whole_for_a_file_or_a_line_outside_the_diff(reviewe
     assert kinded(lambda: w.cards.write(c, Review(comments=[rc(), rc(line=1, side="old")]), DIRECTOR)) == (
         Kind.INVALID,
         "DIFF_LINE",
-    )  # kept, not removed
-    assert comments(w, c) == []  # the valid one of each refused batch was not written either
+    )
+    assert comments(w, c) == []
     assert w.cards.write(c, rc(line=2, side="old"), DIRECTOR).count == 1  # `two`, removed: a line of the old side
 
 
 def fc(path="a.py", text="Tout le fichier", **kw):
-    return ReviewComment(path=path, text=text, **kw)  # no line: the whole file
+    return ReviewComment(path=path, text=text, **kw)
 
 
 @pytest.mark.proves("332:C3")
@@ -995,7 +974,7 @@ def test_a_file_comment_is_never_outdated_while_the_file_is_in_the_diff_and_leav
     _git(w.repo, "commit", "-qam", "again")
     [x] = next(f for f in w.cards.diff(c).files if f.path == "b.py").comments
     assert (x.line, x.outdated) == (0, False)
-    _git(w.repo, "rm", "-q", "-f", "b.py"), _git(w.repo, "commit", "-qm", "gone")  # b.py was added by the branch: it leaves the diff
+    _git(w.repo, "rm", "-q", "-f", "b.py"), _git(w.repo, "commit", "-qm", "gone")
     assert [f.path for f in w.cards.diff(c).files] == ["a.py"]
     assert len(comments(w, c)) == 1
 
@@ -1049,21 +1028,21 @@ def test_a_comment_on_one_line_is_written_as_before_and_read_with_its_end_equal_
 def test_a_range_is_refused_whole_for_a_gap_the_other_side_a_far_end_or_a_backward_range(ranged):
     w, c = ranged
     bad = [
-        rc("c.py", 7, end=9),  # line 8 is not in the diff
-        rc("c.py", 2, end=5, side="old"),  # 5 is kept, not removed
-        rc("c.py", 11, end=13),  # past the diff's end
-        rc("c.py", 4, end=2),  # backward
+        rc("c.py", 7, end=9),
+        rc("c.py", 2, end=5, side="old"),
+        rc("c.py", 11, end=13),
+        rc("c.py", 4, end=2),
     ]
     for x in bad:
         assert kinded(lambda x=x: w.cards.write(c, Review(comments=[rc("c.py", 2), x]), DIRECTOR)) == (Kind.INVALID, "DIFF_LINE")
-    assert comments(w, c) == []  # a faulty batch writes nothing
+    assert comments(w, c) == []
     with pytest.raises(DomainError) as e:
         w.cards.write(c, rc("c.py", 7, end=9), DIRECTOR)
     assert "n'a pas les lignes 7 à 9 (new)" in e.value.why
     with pytest.raises(DomainError) as e:
         w.cards.write(c, rc("c.py", 99), DIRECTOR)
     assert "n'a pas de ligne 99 (new)" in e.value.why
-    assert w.cards.write(c, rc("c.py", 2, end=4, side="old"), DIRECTOR).count == 1  # removed lines 2 to 4 are whole
+    assert w.cards.write(c, rc("c.py", 2, end=4, side="old"), DIRECTOR).count == 1
 
 
 def test_a_range_is_outdated_when_one_of_its_lines_changes_or_it_is_no_longer_whole(ranged):
@@ -1074,10 +1053,10 @@ def test_a_range_is_outdated_when_one_of_its_lines_changes_or_it_is_no_longer_wh
     _git(repo, "commit", "-qam", "move")
     first, second = next(f for f in w.cards.diff(c).files if f.path == "c.py").comments
     assert (first.outdated, second.outdated) == (True, False)
-    (repo / "c.py").write_text((repo / "c.py").read_text().replace("l6\n", "l6\nl6b\n"))  # still whole, but the text moved
+    (repo / "c.py").write_text((repo / "c.py").read_text().replace("l6\n", "l6\nl6b\n"))
     _git(repo, "commit", "-qam", "more")
     assert next(f for f in w.cards.diff(c).files if f.path == "c.py").comments[1].outdated is True
-    (repo / "c.py").write_text("n2\n")  # the range's lines are gone
+    (repo / "c.py").write_text("n2\n")
     _git(repo, "commit", "-qam", "gone")
     assert all(x.outdated for x in next(f for f in w.cards.diff(c).files if f.path == "c.py").comments)
 
@@ -1124,15 +1103,12 @@ def test_the_handler_reviewing_is_not_told_its_own_review(reviewed):
     assert w.cards.write(c, rc(), HANDLER).told == ""
 
 
-# ---- how many cards await the Director, by board (the sidebar's badge)
-
-
 def test_counts_tell_how_many_cards_await_the_director_on_each_board(act, tmp_path):
     act.define("act2", ACT)
     a, b, quiet, failed, archived, other = (new(act), new(act), new(act), new(act), new(act), new(act, board="act2"))
     for c in (a, b, archived, other):
         deposit(act, c, tmp_path)
-    end_run(act, "card-4", rc=1, error=True)  # `failed` is not waiting for the Director
+    end_run(act, "card-4", rc=1, error=True)
     act.cards.set(archived, Change.archived(reason="en double"), DIRECTOR)
     counts = act.cards.reads.counts()
     assert counts.awaiting == {"act": 2, "act2": 1}
@@ -1200,7 +1176,7 @@ def test_one_board_s_cards_that_await_are_its_own_and_its_tally_is_what_the_side
     assert [a.card.id for a in one.cards] == [int(first), int(second), int(failed)]
     assert list(one.boards) == ["act"]
     t = one.boards["act"]
-    assert (t.board, t.total, t.asks, t.awaits, t.failed, t.verdict) == ("act", 3, 0, 2, 1, int(first))  # the longest verdict leads
+    assert (t.board, t.total, t.asks, t.awaits, t.failed, t.verdict) == ("act", 3, 0, 2, 1, int(first))
     every = act.cards.reads.awaiting()
     assert every.boards["act"] == t and every.boards["act2"].total == 1
     assert act.cards.reads.counts().awaiting == {"act": 3, "act2": 1}
@@ -1217,12 +1193,9 @@ def test_a_sub_card_drawn_in_its_split_s_group_awaits_the_director_as_any_other(
     mother = new(act)
     act.cards.split(mother, Split(cards=[SubCard(title="Lien"), SubCard(title="Rendu")]))
     deposit(act, "2", tmp_path)
-    assert [p.card.id for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards] == []  # all in the group
+    assert [p.card.id for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards] == []
     assert [(a.card.id, a.word) for a in act.cards.reads.awaiting().cards] == [(2, "awaits")]
     assert act.cards.reads.counts().awaiting == {"act": 1}
-
-
-# ---- the list says what each card of its page is doing, when asked
 
 
 def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_archived_one(act, tmp_path):
@@ -1235,7 +1208,7 @@ def test_the_list_gives_each_card_its_activity_only_when_asked_and_not_to_an_arc
     assert sorted(listing.activity) == sorted(int(c) for c in (waits, quiet, other))
     assert listing.activity[int(waits)].word == "awaits"
     on_board = {p.card.id: p.activity for col in act.cards.reads.on_board("act").columns for s in col.states for p in s.cards}
-    assert listing.activity[int(quiet)] == on_board[int(quiet)]  # the board's own reading, not another one
+    assert listing.activity[int(quiet)] == on_board[int(quiet)]
 
 
 def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads(act, tmp_path):
@@ -1243,9 +1216,6 @@ def test_the_activity_of_a_listing_leaves_out_a_card_whose_board_no_longer_reads
     c, aside = new(act), new(act, board="act2")
     act.outdate("act2", ACT + '[[decisions]]\nid = "go"\n')
     assert list(act.cards.list(activity=True).activity) == [int(c)] and int(aside) in [x.id for x in act.cards.list().cards]
-
-
-# ---- a handler stopped for a tool it lacks (card 41)
 
 
 def without_bash(w, title="Sans Bash"):
@@ -1298,7 +1268,7 @@ def test_a_card_shows_the_sessions_of_its_delegations(act):
     act.agent.finish(act.sessions.get("relecture").runs[-1].id)
     act.sessions.sweep()
     act.sessions.archive("relecture")
-    assert {s.name for s in act.cards.get(c).sessions} == {"card-1", "relecture"}  # archived, it is still the card's
+    assert {s.name for s in act.cards.get(c).sessions} == {"card-1", "relecture"}
 
 
 def test_a_delegation_s_waiting_message_counts_once_in_the_activity(act):
@@ -1308,7 +1278,7 @@ def test_a_delegation_s_waiting_message_counts_once_in_the_activity(act):
     act.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     detail = act.cards.get(c)
     assert len([s for s in detail.sessions if s.name == "relecture"]) == 1
-    assert detail.activity.active == 1  # the delegation at work, once whether it is listed or not
+    assert detail.activity.active == 1
 
 
 def test_a_card_s_tree_draws_its_delegations_under_the_session_that_owns_them(act):
@@ -1335,9 +1305,6 @@ def test_a_card_s_tree_without_a_handler_is_not_found(act):
     assert kind_of(lambda: act.cards.tree(new(act, board="plain"))) == (Kind.NOT_FOUND, "NO_HANDLER")
 
 
-# ---- the agents at work (card 103)
-
-
 def delegate(w, c, name, role):
     """The handler of card `c` delegates to `role`, in the session `name`; its id."""
     key = w.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
@@ -1355,7 +1322,7 @@ def at_work(w, c):
 def test_a_card_says_the_agents_its_delegations_put_to_work_beside_its_handler_on_its_page_and_on_its_board(act):
     c = new(act)
     first, second = delegate(act, c, "relecture", "reviewer"), delegate(act, c, "essai", "tester")
-    assert at_work(act, c) == [("reviewer", first), ("tester", second)]  # in the order they came
+    assert at_work(act, c) == [("reviewer", first), ("tester", second)]
     names = act.assignments.agent_names({"reviewer", "tester"})
     assert [a.agent_name for a in act.cards.get(c).activity.at_work] == [names["reviewer"], names["tester"]]
     assert [a.agent_name for a in placed(act, c).activity.at_work] == [names["reviewer"], names["tester"]]
@@ -1394,7 +1361,7 @@ def test_a_session_given_to_the_card_by_hand_is_no_agent_at_work(act):
     c = new(act)
     act.sessions.tell(Tell(name="main", text="x", start=Start(owner=f"card:{c}", cwd="/w", role="writer")))
     for a in (act.cards.get(c).activity, placed(act, c).activity):
-        assert a.active == 2  # the handler and the session given by hand
+        assert a.active == 2
         assert a.at_work == []  # the faces do not always follow `active`
 
 
@@ -1411,7 +1378,7 @@ def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards
     def reads():
         asked.clear()
         act.cards.reads.on_board("act")
-        return sum(Path(f).parent.name == "card" for f in asked)  # the reads the Card brick makes
+        return sum(Path(f).parent.name == "card" for f in asked)
 
     c = new(act)
     delegate(act, c, "relecture", "reviewer")
@@ -1419,10 +1386,7 @@ def test_the_board_reads_the_names_of_its_agents_at_work_once_whatever_its_cards
     for n in ("deux", "trois"):
         other = new(act, title=n)
         delegate(act, other, f"relecture-{n}", "reviewer")
-    assert reads() == 1  # once for the page, not once a card
-
-
-# ---- why a card is queued (card 227, T7a-1): the barrier that holds its handler, in its words, never « session X »
+    assert reads() == 1
 
 
 def _capacity(w):
@@ -1453,10 +1417,7 @@ def test_a_card_queued_behind_a_gate_says_that_gate_s_reason_and_not_its_session
     c = new(act)
     word, who, what, since = _both(act, c)
     assert (word, who, what) == ("queued", "queue", why)
-    assert since == act.cards.get(c).handler.started_at  # dated from the message that waits
-
-
-# ---- what the console polls
+    assert since == act.cards.get(c).handler.started_at
 
 
 def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_number_of_boards(world):
@@ -1486,10 +1447,7 @@ def test_the_reads_the_console_polls_stat_the_agents_files_once_whatever_the_num
         return seen
 
     one, five = statted_by(1), statted_by(5)
-    assert one["counts"] > 0 and one == five  # one look at the agents' files a read, not one for each board, nor each card
-
-
-# ---- a message of the Director to the handler shuts the Gate while it is taken in (card 544, T4)
+    assert one["counts"] > 0 and one == five
 
 
 def _decide_refused(w, c):
@@ -1512,7 +1470,7 @@ def test_a_tell_of_the_director_writes_told_dated_before_the_sending_and_no_othe
     sent = act.sessions.get("card-1").messages[-1]
     assert (sent.body, line.at < sent.at) == ("Un mot.", True)  # the line is dated before the sending, not after it
     act.cards.tell(c, "De moi.", Caller("session", act.cards.get(c).handler.id))
-    assert len(_toldlines(act, c)) == 1  # a session's message opens no discussion
+    assert len(_toldlines(act, c)) == 1
 
 
 @pytest.mark.proves("544:C9")
@@ -1524,22 +1482,20 @@ def test_after_a_tell_the_verdict_is_refused_until_the_runs_end_then_awaited_sin
     shown = act.cards.get(c)
     assert [x.id for x in shown.awaited] == [] and [r.kind for r in shown.held[0].reasons] == ["talk"]
     assert _decide_refused(act, c).code == "NOT_RECEIVABLE" and "discussion en cours" in _decide_refused(act, c).why
-    assert placed(act, c).activity.word == "running"  # the card is at work on the board too
-    seen = []  # after each run that ends: whether the Gate is open
-    for _ in range(4):  # the runs that read the message end, one after the other
+    assert placed(act, c).activity.word == "running"
+    seen = []
+    for _ in range(4):
         end_run(act)
         h = act.sessions.get("card-1")
         seen.append(not act.cards.get(c).held)
-        working = h.runs[-1].status in ("starting", "running") or any(
-            m.state == "pending" for m in h.messages
-        )  # another run reads the message, or one is held
+        working = h.runs[-1].status in ("starting", "running") or any(m.state == "pending" for m in h.messages)
         assert seen[-1] == (not working)  # open exactly when nothing works nor waits: never between two runs
         if seen[-1]:
             break
     assert seen[-1]
     after = act.cards.get(c)
-    assert [x.id for x in after.awaited] == ["framing"] and after.held == []  # reopened, nobody did anything
-    assert after.activity.word == "awaits" and after.activity.since == after.handler.ended_at  # awaited since the rest
+    assert [x.id for x in after.awaited] == ["framing"] and after.held == []
+    assert after.activity.word == "awaits" and after.activity.since == after.handler.ended_at
     assert placed(act, c).activity.since == after.handler.ended_at
     act.cards.write(c, _go(act, c), DIRECTOR)
 
@@ -1548,7 +1504,7 @@ def test_after_a_tell_the_verdict_is_refused_until_the_runs_end_then_awaited_sin
 def test_a_tell_refused_and_a_retell_write_no_told(act):
     loose = str(act.cards.create(NewCard(title="Libre")).id)
     with pytest.raises(DomainError):
-        act.cards.tell(loose, "Quelqu'un ?", DIRECTOR)  # no handler: refused, nothing written
+        act.cards.tell(loose, "Quelqu'un ?", DIRECTOR)
     assert _toldlines(act, loose) == []
     c = new(act)
     act.cards.tell(c, "Une seule.", DIRECTOR)
@@ -1556,9 +1512,6 @@ def test_a_tell_refused_and_a_retell_write_no_told(act):
     with pytest.raises(DomainError):  # a retell (`line`) is told to whom asked and writes nothing: here the line is no answer, refused
         act.cards.tell(c, "Encore.", DIRECTOR, line=first.id)
     assert len(_toldlines(act, c)) == 1
-
-
-# ---- a decision that carries the review's comments (card 560)
 
 
 def verdict(w, c, tmp_path, review, option="revise", note="", seen=None):

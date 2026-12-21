@@ -75,7 +75,7 @@ def test_a_card_stays_untold_until_it_has_stayed_the_delay_then_is_told_once(arc
     c = finish(archiving)
     archiving.at = DAY.format(7)
     archiving.sweep()
-    assert not told(archiving)  # six days
+    assert not told(archiving)
     archiving.at = DAY.format(8)
     archiving.sweep()
     n = len(said(archiving))
@@ -137,7 +137,7 @@ def test_a_card_that_leaves_and_comes_back_starts_its_delay_again(archiving):
     archiving.cards.set(str(c), Change.to_state("done"))
     archiving.at = DAY.format(9)
     archiving.sweep()
-    assert not told(archiving)  # four days since it came back
+    assert not told(archiving)
     archiving.at = DAY.format(13)
     archiving.sweep()
     assert told(archiving)
@@ -149,7 +149,7 @@ def test_a_state_that_names_its_own_steward_keeps_it_and_the_archivist_is_not_to
     archiving.sweep()
     assert not told(archiving)
     (promoter,) = [a for a in archiving.assignments.list(owner="board:alpha").assignments if a.role == "promoter"]
-    assert promoter.current  # told on entry, by its own state's rule
+    assert promoter.current
 
 
 def test_the_pause_holds_the_word_and_a_later_pass_gives_it(archiving):

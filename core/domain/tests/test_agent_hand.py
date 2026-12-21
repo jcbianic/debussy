@@ -17,8 +17,6 @@ def session(**kw) -> SessionView:
     return SessionView(**{**base, **kw})
 
 
-# ------------------------------------------------------------------------------------------------------------ the pure rule
-
 RULE = [
     (
         "closed first",
@@ -88,9 +86,6 @@ RULE = [
 def test_the_rule_gives_one_word_in_its_order(case, given, who, since, said):
     got = hand(archived=given.get("archived", False), current=given["current"], working=given.get("working", False), born_at=BORN)
     assert (got.who, got.since, got.said) == (who, since, said)
-
-
-# ------------------------------------------------------------------------------------------------- through Assignments
 
 
 @pytest.fixture(autouse=True)
@@ -163,6 +158,6 @@ def test_a_delegation_at_work_has_the_hand_with_its_agent(world):
 
 def test_a_session_held_by_a_gate_is_queued(world):
     world.sessions.set_ceilings(SetCeilings(cap=1))
-    kept(world, "keeper-8")  # takes the only place
+    kept(world, "keeper-8")
     kept(world, "keeper-9")
     assert both(world).who == "queued"

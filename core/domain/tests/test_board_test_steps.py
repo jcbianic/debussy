@@ -70,13 +70,13 @@ def test_a_step_names_the_report_it_writes_a_file_of_the_repository_never_above_
 @pytest.mark.parametrize(
     ("step", "place"),
     [
-        ('run = "make"', "test[0].id"),  # no id
+        ('run = "make"', "test[0].id"),
         ('id = "Bad Id"\nrun = "make"', "test[0].id"),
-        ('id = "a"', "test[0].run"),  # no command
+        ('id = "a"', "test[0].run"),
         ('id = "a"\nrun = ""', "test[0].run"),
         ('id = "a"\nrun = "   "', "test[0].run"),
         ('id = "a"\nrun = 3', "test[0].run"),
-        ('id = "a"\nrun = "echo \'oops"', "test[0].run"),  # an unclosed quote
+        ('id = "a"\nrun = "echo \'oops"', "test[0].run"),
         ('id = "a"\nrun = "make"\ncwd = "/etc"', "test[0].cwd"),
         ('id = "a"\nrun = "make"\ncwd = "../outside"', "test[0].cwd"),
         ('id = "a"\nrun = "make"\ncwd = "core/../.."', "test[0].cwd"),
@@ -125,9 +125,6 @@ def test_a_board_that_takes_the_post_model_declares_no_test_step():
 
 def test_the_grammar_a_board_author_is_given_says_the_table():
     assert "[[test]]" in grammar.__doc__ and "debussy test" in grammar.__doc__ and "heavy" in grammar.__doc__
-
-
-# --- through the interface
 
 
 def test_the_steps_of_a_board_are_read_back_in_order_with_their_command_split(world):

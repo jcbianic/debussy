@@ -20,9 +20,6 @@ def kind(e: pytest.ExceptionInfo[DomainError]) -> tuple[Kind, str]:
     return e.value.kind, e.value.code
 
 
-# ---------------------------------------------------------------------------------------------------------------------- the account
-
-
 def test_the_account_keeps_who_how_and_on_which_plan_and_nothing_else(world):
     a = world.accounts.show()
     assert a.model_copy(update={"expected": Expected()}) == Account(
@@ -65,9 +62,6 @@ def test_parse_keeps_texts_only_and_bounds_them():
     for out in ("", "[]", '{"email": "a@b.c"}'):
         with pytest.raises(DomainError):
             parse(1, out)
-
-
-# ---------------------------------------------------------------------------------------------------------------------- the login
 
 
 def test_a_login_gives_the_address_then_the_code_logs_in(world):
@@ -141,9 +135,6 @@ def test_a_code_with_no_login_under_way_is_not_found(world):
     assert kind(e) == (Kind.NOT_FOUND, "NO_LOGIN")
 
 
-# ---------------------------------------------------------------------------------------------------------------------- the logout
-
-
 def test_logout_logs_claude_out_and_drops_a_login_under_way(world):
     world.accounts.login()
     a = world.accounts.logout()
@@ -176,9 +167,6 @@ def test_a_session_neither_logs_in_nor_out(world):
         assert kind(e) == (Kind.REFUSED, "DIRECTOR_ONLY")
 
 
-# ---------------------------------------------------------------------------------------------------------------------- claude itself
-
-
 def test_a_claude_too_slow_is_not_found(tmp_path):
     slow = tmp_path / "claude"
     slow.write_text("#!/bin/sh\nsleep 5\n")
@@ -191,7 +179,7 @@ def test_a_claude_too_slow_is_not_found(tmp_path):
     assert kind(e) == (Kind.NOT_FOUND, "CLAUDE")
 
 
-@pytest.mark.slow  # waits the whole `timeout` on a login that never ends
+@pytest.mark.slow
 def test_a_login_that_never_ends_after_its_code_is_stopped(tmp_path):
     stuck = tmp_path / "claude"
     # The address comes at once, then it never ends: `timeout` is both the time it has to give its address (a loaded machine takes its time
@@ -221,4 +209,4 @@ def test_every_command_and_the_probe_run_under_the_instance_s_claude_folder(tmp_
     prompt = claude.login()
     assert prompt.url == "https://claude.example/x" and folder.is_dir()
     prompt.cancel()
-    assert list(folder.iterdir()) == []  # Debussy puts nothing of its own in it: no CLAUDE.md, commands or skills
+    assert list(folder.iterdir()) == []

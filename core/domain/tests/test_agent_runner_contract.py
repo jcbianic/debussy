@@ -320,7 +320,7 @@ def test_a_killed_run_is_gone_with_no_exit_code(adapter):
         time.sleep(0.05)
     ev = adapter.runner.observe(ref)
     assert not ev.alive and ev.exit_code is None
-    adapter.runner.kill(ref)  # killing a gone run is not an error
+    adapter.runner.kill(ref)
 
 
 def test_a_run_never_started_reads_as_gone(adapter):
@@ -335,7 +335,7 @@ def test_a_run_leaves_the_same_trace_and_steps(adapter):
     ev = adapter.until_ended(ref)
     assert ev.trace == adapter.trace
     steps = adapter.runner.observe(ref, steps=9).steps
-    assert [s.kind for s in steps] == ["tool" if c == "t" else "say" for c in adapter.trace.order]  # the steps follow the trace's order
+    assert [s.kind for s in steps] == ["tool" if c == "t" else "say" for c in adapter.trace.order]
     assert [s.text.split(" ")[0] for s in steps if s.kind == "tool"] == [c.name for c in adapter.trace.calls]
     assert [s.text for s in steps if s.kind == "say"] == [s.text for s in adapter.trace.says]
 

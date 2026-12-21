@@ -145,9 +145,6 @@ TYPE = '[[types]]\nid = "t"\n'
 DECISION = TYPE + '[[types.decisions]]\nid = "d"\noptions = [{options}]\n'
 
 
-# ---- parse
-
-
 def test_a_full_board_is_read_whole():
     d = grammar.parse(FULL)
     assert (d.name, d.description, d.cards.start) == ("Livraison", "Du brouillon à la livraison.", "doing")
@@ -278,7 +275,7 @@ def test_an_empty_repository_is_a_slot_in_a_template_and_refused_anywhere_else()
             grammar.parse(text)
         assert e.value.code == "DEFINITION" and "repositories[0].repository" in e.value.why
         assert "un emplacement vide ne vit que dans un template de la Bibliothèque" in e.value.why
-    with pytest.raises(DomainError) as e:  # no key at all is no slot, in a template either
+    with pytest.raises(DomainError) as e:
         grammar.parse(minimal(SLOT.replace('repository = ""\n', "")), template=True)
     assert "repositories[0].repository : un texte est attendu" in e.value.why
 
@@ -331,7 +328,7 @@ def test_a_board_may_have_a_look_its_icon_and_its_colour_each_among_those_the_co
     d = grammar.parse('[board]\nname = "B"\nicon = "rocket"\ncolor = "teal"\n[[states]]\nid = "a"\n')
     assert (d.icon, d.color) == ("rocket", "teal")
     least = grammar.parse(minimal())
-    assert (least.icon, least.color) == ("kanban", "")  # none declared: the default icon, no colour
+    assert (least.icon, least.color) == ("kanban", "")
     assert m.ICONS[0] == m.DEFAULT_ICON == "kanban" and len(set(m.ICONS)) == len(m.ICONS) > 30
     assert len(set(m.COLORS)) == len(m.COLORS) == 8 and all(BOARD_ID.fullmatch(x) for x in (*m.ICONS, *m.COLORS))
 
@@ -341,8 +338,8 @@ GROUPS = (m.IssueGroup("backlog", "À cadrer", "open", "@me", "v5"), m.IssueGrou
 
 def test_an_issue_group_is_checked_and_trimmed_with_its_defaults():
     assert m.checked_group(" backlog ", " À cadrer ", "open", " @me ", " v5 ") == GROUPS[0]
-    assert m.checked_group("all-bugs", "", "all", "octo-cat") == GROUPS[1]  # its label: the id
-    assert m.checked_group("b") == m.IssueGroup("b", "b")  # open issues, anyone's, any milestone
+    assert m.checked_group("all-bugs", "", "all", "octo-cat") == GROUPS[1]
+    assert m.checked_group("b") == m.IssueGroup("b", "b")
     assert [m.criteria(g) for g in GROUPS] == [
         "ouvertes · assignées à vous (@me) · milestone « v5 »",
         "ouvertes ou fermées · assignées à octo-cat",
@@ -383,9 +380,7 @@ def test_a_board_puts_agents_at_its_posts_declared_by_the_instance_or_the_core()
     with pytest.raises(DomainError) as e:
         grammar.parse(text, agents=["chef"])
     assert e.value.why.startswith("types[0].handler : l'agent 'dev-lead' n'est déclaré ni par l'instance (agents/dev-lead.toml)")
-    assert (
-        steward := grammar.parse(text).steward
-    ) is not None and steward.agent == "chef"  # an adopted definition: its agents are not checked again
+    assert (steward := grammar.parse(text).steward) is not None and steward.agent == "chef"
     core = minimal(TYPE + 'handler = "card-handler"\n')
     with pytest.raises(DomainError) as e:  # the core declares no agent: the default roles are the instance's, from its templates
         grammar.parse(core, agents=["board-steward"])
@@ -426,7 +421,7 @@ def test_a_post_may_say_its_threshold_in_its_long_form():
     long = grammar.parse(text.format(post='{ agents = "satie", threshold = 60 }')).cards.types[0].handler
     assert long == c.Post("handler", "satie", threshold=60)
     bare = grammar.parse(text.format(post='{ agents = "satie" }')).cards.types[0].handler
-    assert bare is not None and bare.threshold == 0  # none: the model's or the instance's
+    assert bare is not None and bare.threshold == 0
     for post, why in (
         ('{ agents = "satie", threshold = 0 }', "types[0].handler.threshold : une part de la fenêtre de contexte"),
         ('{ agents = "satie", threshold = 101 }', "types[0].handler.threshold : une part"),
@@ -533,9 +528,6 @@ def test_a_mistake_is_refused_with_its_place(text, where):
     assert where in refused(text)
 
 
-# ---- a state's sort (card 84)
-
-
 def sorting(sort):
     """The state of a minimal board that declares `sort` (TOML), as parsed."""
     return grammar.parse(minimal(states=f'[[states]]\nid = "todo"\n{sort}\n')).cards.states[0].sort
@@ -577,9 +569,6 @@ def test_the_states_of_a_post_s_board_declare_no_sort():
     assert states and all(s.sort == c.Sort() for s in states)
 
 
-# ---- conditions, admit, moves
-
-
 @pytest.mark.parametrize(
     ("when", "where"),
     [
@@ -601,7 +590,7 @@ def test_a_condition_is_an_artifact_or_a_decision_the_board_declares(when, where
 def test_a_card_enters_a_declared_state_from_where_the_board_allows():
     d = grammar.parse(FULL)
     d.cards.admit(Facts("todo"), "doing")
-    d.cards.admit(Facts("doing"), "todo")  # no `from`: from anywhere
+    d.cards.admit(Facts("doing"), "todo")
     d.cards.admit(Facts("doing"), "review")
     d.cards.admit(Facts("review"), "done")
 
@@ -624,10 +613,10 @@ def test_a_stray_card_may_move_to_any_state_of_its_board_whatever_its_from():
     d.cards.admit(Facts("gone"), "review")
     d.cards.admit(Facts(""), "done")
     with pytest.raises(DomainError) as e:
-        d.cards.admit(Facts("todo"), "done")  # a state of the board: its `from` holds
+        d.cards.admit(Facts("todo"), "done")
     assert e.value.why == "on n'entre dans done que depuis review, pas depuis todo"
     with pytest.raises(DomainError) as e:
-        d.cards.admit(Facts("gone"), "shipped")  # but only to a state of its board
+        d.cards.admit(Facts("gone"), "shipped")
     assert e.value.code == "STATE"
 
 
@@ -650,7 +639,7 @@ def test_the_moves_are_every_other_state_with_admits_refusal():
         ("doing", ""),
         ("review", ""),
         ("done", ""),
-    ]  # a stray
+    ]
 
 
 def framed(**decisions):
@@ -668,7 +657,7 @@ def test_a_state_behind_a_decision_is_entered_once_the_decision_is_green_and_fre
     x = d.cards.types[0].decision("framing")
     assert x is not None and c.green(x, framed(framing=("go", 3)))
     for stale in (framed(framing=("revise", 3)), framed(framing=("go", 1)), framed(framing=("gone", 3)), framed()):
-        assert not c.green(x, stale)  # not green, taken before the last deposit, an option the board no longer has, none taken
+        assert not c.green(x, stale)
     d.cards.admit(Facts("framing", type="fix"), "build")  # a correction declares no framing decision: the condition does not concern it
 
 
@@ -683,11 +672,11 @@ def test_a_state_behind_an_artifact_is_entered_once_one_was_deposited():
 
 def test_a_card_awaits_the_decisions_a_state_it_may_come_to_asks_for_once_their_artifacts_are_there():
     d = grammar.parse(GATED)
-    assert d.cards.awaited(Facts("framing")) == ()  # no framing deposited yet
+    assert d.cards.awaited(Facts("framing")) == ()
     assert [x.id for x in d.cards.awaited(framed())] == ["framing"]
-    assert d.cards.awaited(framed(framing=("revise", 3))) == ()  # answered: the handler's turn
-    assert [x.id for x in d.cards.awaited(framed(framing=("revise", 1)))] == ["framing"]  # a new framing since
-    assert d.cards.awaited(Facts("build", {"framing": 2, "demo": 4})) == ()  # validation is asked from review only
+    assert d.cards.awaited(framed(framing=("revise", 3))) == ()
+    assert [x.id for x in d.cards.awaited(framed(framing=("revise", 1)))] == ["framing"]
+    assert d.cards.awaited(Facts("build", {"framing": 2, "demo": 4})) == ()
     assert [x.id for x in d.cards.awaited(Facts("review", {"demo": 4}))] == ["validation"]
 
 
@@ -764,13 +753,13 @@ def test_a_feedback_on_a_piece_makes_it_owed_again_and_a_new_deposit_of_it_alone
     cards = grammar.parse(FEEDBACK).cards
     sent = Facts("todo", {"a": 2, "b": 3}, feedback={"a": (4, 5)})
     assert [x.id for x in cards.awaited(sent)] == []
-    assert _held(sent) == [("stale", "a", 2, "redéposer « A » (antérieur aux retours du Directeur)")]  # B is not owed
+    assert _held(sent) == [("stale", "a", 2, "redéposer « A » (antérieur aux retours du Directeur)")]
     assert [(o.label, o.after) for o in cards._owed(sent)] == [("A", 5)]
     with pytest.raises(DomainError) as e:
         cards.allow(sent, "d", "go", "")
     assert e.value.code == "NOT_RECEIVABLE" and "retours du Directeur" in e.value.why
-    again = Facts("todo", {"a": 6, "b": 3})  # A deposited again: no feedback on the new one
-    assert [x.id for x in cards.awaited(again)] == ["d"] and cards.held(again) == ()  # the gate opens, B untouched
+    again = Facts("todo", {"a": 6, "b": 3})
+    assert [x.id for x in cards.awaited(again)] == ["d"] and cards.held(again) == ()
 
 
 def test_a_decision_the_board_declares_is_allowed():
@@ -828,9 +817,9 @@ def test_the_steward_is_told_its_board_and_where_to_read_it_and_nothing_to_do():
 def test_the_handler_is_sent_to_the_two_commands_that_say_the_board_and_its_card_type():
     d = grammar.parse(GATED)
     told = prompts.handler("auto", d, d.cards.types[0])
-    assert told.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in told  # its role says what it is
+    assert told.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in told
     assert "debussy board show --id auto --workflow" in told and "debussy board show --id auto --card-type idea" in told
-    assert "Ses états" not in told and "Ses décisions" not in told  # described by the commands, not here
+    assert "Ses états" not in told and "Ses décisions" not in told
 
 
 def test_a_board_that_declares_test_steps_points_its_handler_to_them():
@@ -840,7 +829,7 @@ def test_a_board_that_declares_test_steps_points_its_handler_to_them():
         "`debussy test --list`" in told and "make test" not in told
     )  # the steps are not copied here: `--list` says them as the file does now
     assert "debussy run" not in told and "--detach" not in told  # how to run them is its agent's (ADR 0017, A12)
-    assert told.index("debussy test --list") > told.index("--card-type idea")  # after the bearings, not before
+    assert told.index("debussy test --list") > told.index("--card-type idea")
 
 
 def test_a_board_that_declares_no_test_step_tells_nothing_of_testing():
@@ -855,7 +844,7 @@ def test_the_team_is_the_holders_then_the_recruits_each_once_and_only_the_holder
     d = grammar.parse(TEAM)
     assert d.team() == ("ravel", "lucie") and d.recruits is None
     listed = grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = ["satie", "lucie"]\n'))
-    assert listed.team() == ("ravel", "lucie", "satie")  # the holders in the posts' order, then the listed that hold none
+    assert listed.team() == ("ravel", "lucie", "satie")
     assert grammar.parse(TEAM.replace('steward = "ravel"\n', 'steward = "ravel"\nrecruits = []\n')).team() == ("ravel", "lucie")
 
 
@@ -866,14 +855,14 @@ def test_the_handler_and_the_steward_are_told_the_team_as_data_beside_the_pointe
     bare = grammar.parse(
         minimal('[[types]]\nid = "t"\n', '[[states]]\nid = "todo"\n').replace('name = "B"\n', 'name = "B"\nsteward = false\n')
     )
-    assert bare.team() == ()  # no holder, no recruit: nothing to say
+    assert bare.team() == ()
     assert "L'équipe" not in prompts.brief("b", bare) and "L'équipe" not in prompts.handler("b", bare, bare.cards.types[0])
 
 
 def test_the_workflow_and_the_card_type_say_the_board_its_conditions_artifacts_and_decisions():
     d = grammar.parse(GATED)
     text = prompts.workflow("auto", d, {}) + "\n" + prompts.card_type(d.cards.types[0])
-    assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text  # its role says what it is
+    assert text.startswith("## Le board « Auto » (`auto`)") and "Fais avancer la carte." not in text
     assert "- `build` build ; depuis framing, review ; il faut une décision verte « Verdict de cadrage »" in text
     assert "- `demo` La démo" in text
     assert (
@@ -957,7 +946,7 @@ def test_a_line_of_a_kind_that_is_answered_waits_until_a_line_that_answers_it_na
     d = grammar.parse(minimal(ASKING))
     ask = d.cards.waiting
     assert ask(asking()) == ()
-    [first] = ask(asking((3, "question", 0), (4, "phase", 0)))  # a line of a kind nobody answers waits for nothing
+    [first] = ask(asking((3, "question", 0), (4, "phase", 0)))
     assert (first.line, first.kind.id, [k.id for k in first.answering]) == (c.Line(3, "question"), "question", ["answer", "advice"])
     both = ask(asking((3, "question", 0), (5, "question", 0), (6, "answer", 3)))
     assert [w.line.id for w in both] == [5]  # the line 3 is answered: no longer awaited, and the answer waits for nothing
@@ -973,7 +962,7 @@ def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reas
     waiting = asking((1, "created", 0), (3, "question", 0), (4, "phase", 0), (5, "question", 0), (6, "answer", 3))
     assert allow(waiting, "answer", "director", 5).id == "answer"
     assert allow(waiting, "advice", "session", 5).id == "advice"
-    assert allow(waiting, "question", "session").id == "question"  # a kind that answers nothing takes no `to`
+    assert allow(waiting, "question", "session").id == "question"
     assert refusal(lambda: allow(waiting, "answer", "director")) == (
         Kind.INVALID,
         "TO",
@@ -985,7 +974,7 @@ def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reas
         kind, code, why = refusal(lambda place=place: allow(waiting, "answer", "director", place))
         assert (kind, code) == (Kind.INVALID, "TO")
         assert why == f"la ligne {place} n'est pas une ligne « Question au Directeur » (celles qui attendent : 5)"
-    kind, code, why = refusal(lambda: allow(waiting, "answer", "director", 99))  # no such line: it does not exist
+    kind, code, why = refusal(lambda: allow(waiting, "answer", "director", 99))
     assert (kind, code, why) == (Kind.NOT_FOUND, "TO", "le journal n'a pas de ligne 99 (celles qui attendent : 5)")
     assert refusal(lambda: allow(waiting, "answer", "director", 3)) == (
         Kind.REFUSED,
@@ -994,7 +983,7 @@ def test_an_answer_names_the_waiting_line_it_answers_or_is_refused_with_its_reas
     )
     assert refusal(lambda: allow(asking((3, "question", 0), (4, "answer", 3)), "advice", "session", 3))[:2] == (Kind.REFUSED, "ANSWERED")
     assert "(aucune n'attend)" in refusal(lambda: allow(asking(), "answer", "director", 3))[2]
-    assert refusal(lambda: allow(waiting, "answer", "session", 5))[:2] == (Kind.REFUSED, "NOT_YOURS")  # `by` first, as before
+    assert refusal(lambda: allow(waiting, "answer", "session", 5))[:2] == (Kind.REFUSED, "NOT_YOURS")
 
 
 def test_an_artifact_type_may_be_filed_under_a_group_and_be_a_questionnaire():
@@ -1031,7 +1020,7 @@ def test_an_artifact_type_may_be_optional_and_a_board_cannot_ask_for_one():
     why = refused(minimal(asked.format("screens")))
     assert "un artefact optionnel ne peut pas être exigé" in why and "screens" in why
     on = typed + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
-    assert grammar.parse(minimal(on)).cards.types[0].decisions[0].on == ("screens",)  # a decision may cover an optional type (card 67)
+    assert grammar.parse(minimal(on)).cards.types[0].decisions[0].on == ("screens",)  # a decision may cover an optional type
     assert "(s'il est déposé)" in prompts.card_type(grammar.parse(minimal(on)).cards.types[0])
 
 
@@ -1041,7 +1030,7 @@ def test_an_id_optional_in_one_type_cannot_be_asked_by_an_entry_though_the_other
         minimal(two + '[[states]]\nid = "done"\nwhen = { artifact = "screens" }\n')
     )
     plain = two + '[[types.decisions]]\nid = "d"\non = ["screens"]\noptions = [{ id = "ok", green = true }]\n'
-    assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)  # a decision's `on` is free of it (card 67)
+    assert grammar.parse(minimal(plain)).cards.types[1].decisions[0].on == ("screens",)
 
 
 @pytest.mark.proves("518:C6")
@@ -1077,9 +1066,6 @@ def test_an_artifact_type_may_be_a_link_and_the_session_is_told_to_give_an_addre
     assert ".group" in refused(minimal('[[types]]\nid = "i"\n[[types.artifacts]]\nid = "x"\ngroup = ""\n'))
 
 
-# ---- end states and the activity (ADR 0023)
-
-
 def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
     d = grammar.parse(
         minimal(
@@ -1089,9 +1075,7 @@ def test_a_board_marks_its_end_states_and_weighs_its_cards_activity():
     )
     assert [s.end for s in d.cards.states] == ["", "success", "success"]
     assert d.activity == c.Activity(first=c.FAILED, late=60)
-    assert (
-        grammar.parse(minimal()).activity == c.Activity(c.AWAITS, 0) and not grammar.parse(minimal()).cards.states[0].end
-    )  # no threshold: never late
+    assert grammar.parse(minimal()).activity == c.Activity(c.AWAITS, 0) and not grammar.parse(minimal()).cards.states[0].end
     assert [s.id for s in grammar.parse(grammar.starter("B")).cards.states if s.end] == ["done"]
 
 
@@ -1168,8 +1152,6 @@ def test_branch_is_a_kind_of_the_core_a_type_may_not_declare():
     assert "branch" in refused(minimal(TYPE + '[[types.journal]]\nid = "branch"\n'))
 
 
-# ---- a card type's path (ADR 0030)
-
 PATHS = """
 [board]
 name = "Livraison"
@@ -1218,7 +1200,7 @@ def test_a_type_goes_through_its_path_every_state_unless_it_names_some():
 def test_a_card_enters_a_state_of_its_path_from_where_its_type_or_else_the_board_allows():
     cards = grammar.parse(PATHS).cards
     cards.admit(Facts("doing", type="analyse"), "done")  # its own `from` replaces the board's
-    cards.admit(Facts("review", type="suite"), "doing")  # the board's `from` (todo, review), kept to its path
+    cards.admit(Facts("review", type="suite"), "doing")
     with pytest.raises(DomainError) as e:
         cards.admit(Facts("doing", type="analyse"), "review")
     assert (e.value.code, e.value.why) == (
@@ -1234,7 +1216,7 @@ def test_a_stray_goes_anywhere_on_its_path_and_a_card_off_its_type_by_the_board_
     cards = grammar.parse(PATHS).cards
     cards.admit(Facts("todo", type="suite"), "done")  # todo is off the path of a suite: it goes anywhere on it
     cards.admit(Facts("gone", type="analyse"), "done")
-    cards.admit(Facts("todo", type="gone"), "dropped")  # off its type: the board alone, every state
+    cards.admit(Facts("todo", type="gone"), "dropped")
     assert [(s.id, why) for s, why in cards.moves(Facts("todo", type="suite"))][:2] == [
         ("doing", ""),
         ("review", ""),
@@ -1244,7 +1226,7 @@ def test_a_stray_goes_anywhere_on_its_path_and_a_card_off_its_type_by_the_board_
 def test_a_card_takes_a_type_whose_path_holds_its_state():
     cards = grammar.parse(PATHS).cards
     assert cards.retype(Facts("todo", type="evolution"), "analyse").id == "analyse"
-    assert cards.retype(Facts("review", type="gone"), "analyse").id == "analyse"  # off its type: any
+    assert cards.retype(Facts("review", type="gone"), "analyse").id == "analyse"
     with pytest.raises(DomainError) as e:
         cards.retype(Facts("review", type="evolution"), "analyse")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "PATH")
@@ -1318,9 +1300,6 @@ def test_a_prototype_is_a_form_the_session_is_told_and_another_word_is_refused_w
         grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "maquette"\nform = "proto"\n'))
 
 
-# ---- the fold of a journal into what a board reads
-
-
 @dataclass(frozen=True)
 class Said:
     """A line of a journal as another brick than the Card's might keep it: only what the board reads of one."""
@@ -1342,7 +1321,7 @@ def test_a_board_reads_a_journal_as_the_last_deposit_of_each_type_and_the_last_d
         Said(8, "decision", {"decision": "landing", "option": "fix"}),
     ]
     assert fold(lines) == ({"diff": 4, "proof": 3}, {"framing": ("go", 7), "landing": ("fix", 8)}, {}, 0, 0, {})
-    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0, 0, {})  # any iterable, once
+    assert fold(iter(lines[:3])) == ({"diff": 2, "proof": 3}, {}, {}, 0, 0, {})
 
 
 def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_to_nothing():
@@ -1356,8 +1335,6 @@ def test_a_line_that_has_no_place_yet_is_not_folded_and_an_empty_journal_folds_t
     )
     assert fold([]) == ({}, {}, {}, 0, 0, {})
 
-
-# ---- the demand: what the Director asks for the entry into a state (card 54)
 
 ASKED = minimal(
     TYPE
@@ -1398,13 +1375,13 @@ def test_536_fold_a_demand_with_no_step_adds_to_the_wishes_type_by_type_and_neve
 def test_a_state_asks_for_what_was_demanded_for_it_and_that_alone():
     d = grammar.parse(ASKED)
     framed = {"framing": 2}
-    d.cards.admit(Facts("review", framed, type="t"), "validation")  # nothing demanded: it holds
+    d.cards.admit(Facts("review", framed, type="t"), "validation")
     with pytest.raises(DomainError) as e:
         d.cards.admit(Facts("review", framed, demands=asked(), type="t"), "validation")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
     assert e.value.why == "pour entrer dans validation, il faut les artefacts demandés : « Captures »"
     d.cards.admit(Facts("review", {**framed, "shots": 6}, demands=asked(), type="t"), "validation")
-    d.cards.admit(Facts("review", framed, demands={"done": c.Demand(5, ("shots",), ())}, type="t"), "validation")  # asked of another state
+    d.cards.admit(Facts("review", framed, demands={"done": c.Demand(5, ("shots",), ())}, type="t"), "validation")
 
 
 def test_an_artifact_deposited_before_the_demand_does_not_answer_it():
@@ -1431,8 +1408,8 @@ def test_a_demand_adds_to_the_boards_rules_and_never_lifts_them():
 def test_a_state_that_declares_demandable_applies_the_demands_once_and_one_that_does_not_asks_nothing():
     by_id = {x.id: x for x in grammar.parse(ASKED).cards.states}
     assert by_id["review"].demandable == ("shots", "proto")
-    assert by_id["review"].when == (c.Demanded(),)  # added: what may be demanded is applied
-    assert by_id["validation"].when == (c.Deposited("framing"), c.Demanded())  # written already: not doubled
+    assert by_id["review"].when == (c.Demanded(),)
+    assert by_id["validation"].when == (c.Deposited("framing"), c.Demanded())
     assert by_id["framing"].demandable == () and by_id["done"].demandable == ()
     with pytest.raises(DomainError) as e:  # a state that only applies demands, with nothing declared, offers no type
         grammar.parse(ASKED.replace('demandable = ["shots", "proto"]', "when = { demanded = true }")).cards.demand(
@@ -1463,7 +1440,7 @@ def test_536_c7_cycle_demand_anytime_refuses_a_step_or_a_required_type():
         cards.demand(f, "", [], [], anytime=True)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "DEMAND")
     with pytest.raises(DomainError) as e:
-        cards.demand(f, "", [], ["gone"], anytime=True)  # a type the card does not declare
+        cards.demand(f, "", [], ["gone"], anytime=True)
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "ARTIFACT")
 
 
@@ -1489,7 +1466,7 @@ def test_536_cycle_demands_a_wish_is_wanted_with_no_state_optional_deposited_onc
     assert cards.demands(Facts("review", {"shots": 4}, wishes={"shots": 6}, type="t")) == [c.Wanted("", "shots", False, False, False)]
     assert cards.demands(Facts("review", {"shots": 7}, wishes={"shots": 6, "gone": 6}, type="t")) == [
         c.Wanted("", "shots", False, True, False)
-    ]  # a type the card does not declare is left out
+    ]
 
 
 @pytest.mark.parametrize(
@@ -1526,7 +1503,7 @@ def test_a_demand_aims_at_the_next_state_of_the_path_unless_one_ahead_is_named()
     c = grammar.parse(ASKED).cards
     here = Facts("framing", type="t")
     assert c.demand(here, "", ["shots"], ["proto"]) == ("review", ("shots",), ("proto",))
-    assert c.demand(here, "validation", ["shots", "shots"], []) == ("validation", ("shots",), ())  # each type once
+    assert c.demand(here, "validation", ["shots", "shots"], []) == ("validation", ("shots",), ())
     assert c.demand(Facts("review", type="t"), "", [], ["proto"])[0] == "validation"
 
 
@@ -1558,7 +1535,7 @@ def test_the_demands_of_a_card_say_for_each_type_whether_it_is_required_deposite
     assert got == [
         ("validation", "shots", True, False, True, False),
         ("validation", "framing", True, False, True, True),  # the board asks it anyway; deposited before the demand: not an answer
-        ("validation", "proto", False, True, False, False),  # deposited after it
+        ("validation", "proto", False, True, False, False),
     ]
     assert d.cards.demands(Facts("review", type="t")) == []
 
@@ -1568,9 +1545,9 @@ def test_a_demand_is_pending_while_it_is_not_served_and_its_step_is_still_ahead_
     ask = {"validation": c.Demand(5, ("shots",), ("proto",))}
     assert cards.pending(Facts("framing", demands=ask, type="t")) == {"shots": "required", "proto": "optional"}
     served = Facts("framing", {"shots": 7}, demands=ask, type="t")
-    assert cards.pending(served) == {"proto": "optional"}  # deposited after the demand: served
+    assert cards.pending(served) == {"proto": "optional"}
     early = Facts("framing", {"shots": 3}, demands=ask, type="t")
-    assert cards.pending(early) == {"shots": "required", "proto": "optional"}  # deposited before it: not an answer
+    assert cards.pending(early) == {"shots": "required", "proto": "optional"}
     gone = Facts("validation", demands={"review": c.Demand(5, ("shots",), ("proto",))}, type="t")
     assert cards.pending(gone) == {}  # its step is behind the card: an optional one never served would show for ever
     both = {"review": c.Demand(5, (), ("shots",)), "validation": c.Demand(6, ("shots",), ())}
@@ -1583,10 +1560,10 @@ def test_the_steps_a_demand_may_aim_at_are_the_states_ahead_on_the_path_that_app
     assert [(s.id, s.demandable) for s in c.ask_steps(Facts("framing", type="t"))] == [
         ("review", ("shots", "proto")),
         ("validation", ("shots", "framing", "proto")),
-    ]  # `done` declares none
-    assert [s.id for s in c.ask_steps(Facts("review", type="t"))] == ["validation"]  # `review` itself is where the card is
-    assert c.ask_steps(Facts("validation", type="t")) == ()  # nothing ahead applies demands
-    assert c.ask_steps(Facts("gone", type="t")) == ()  # a stray has no step to come
+    ]
+    assert [s.id for s in c.ask_steps(Facts("review", type="t"))] == ["validation"]
+    assert c.ask_steps(Facts("validation", type="t")) == ()
+    assert c.ask_steps(Facts("gone", type="t")) == ()
 
 
 def test_a_board_lists_its_posts_its_steward_its_stage_stewards_and_its_handlers():
@@ -1618,13 +1595,13 @@ def test_axes_are_refused_outside_captures_and_when_they_are_not_a_few_words():
     risky = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "doc"\n'
     assert "captures" in refused(minimal(risky + 'axes = { device = ["a"] }\n'))
     bad = lambda axes: refused(minimal(CAPTURES + f"axes = {axes}\n"))  # noqa: E731
-    assert "axes" in bad('["device"]')  # a table is expected
-    assert "axes.Device" in bad('{ Device = ["a"] }')  # an axis is a word
-    assert "axes.device" in bad("{ device = [] }")  # at least one value
-    assert "axes.device" in bad('{ device = "mobile" }')  # a list
-    assert "axes.device" in bad('{ device = ["a", "a"] }')  # unique values
-    assert "axes.device" in bad('{ device = ["A b"] }')  # values are words
-    assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")  # a few axes
+    assert "axes" in bad('["device"]')
+    assert "axes.Device" in bad('{ Device = ["a"] }')
+    assert "axes.device" in bad("{ device = [] }")
+    assert "axes.device" in bad('{ device = "mobile" }')
+    assert "axes.device" in bad('{ device = ["a", "a"] }')
+    assert "axes.device" in bad('{ device = ["A b"] }')
+    assert "axes" in bad("{ a = ['x'], b = ['x'], c = ['x'], d = ['x'], e = ['x'] }")
 
 
 FRAMING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "framing"\n'
@@ -1650,7 +1627,7 @@ def test_a_contract_is_refused_outside_a_file_and_when_it_is_not_a_title_on_one_
 PLAN = 'id = "build-plan"\nplan = true\n'
 
 
-def test_a_file_artifact_declares_it_carries_the_plan_block_of_a_card_type_with_a_contract():  # 311:C11
+def test_a_file_artifact_declares_it_carries_the_plan_block_of_a_card_type_with_a_contract():
     both = minimal(FRAMING + 'contract = "Critères"\n[[types.artifacts]]\n' + PLAN)
     d = grammar.parse(both)
     assert [a.plan for a in d.cards.types[0].artifacts] == [False, True]
@@ -1659,7 +1636,7 @@ def test_a_file_artifact_declares_it_carries_the_plan_block_of_a_card_type_with_
     assert ArtifactTypeView.of(d.cards.types[0].artifacts[1]).plan is True
 
 
-def test_a_plan_is_refused_outside_a_file_twice_in_a_type_or_without_a_contract_beside_it():  # 311:C11
+def test_a_plan_is_refused_outside_a_file_twice_in_a_type_or_without_a_contract_beside_it():
     contract = FRAMING + 'contract = "Critères"\n[[types.artifacts]]\n'
     assert "file" in refused(minimal(contract + PLAN + 'form = "link"\n'))
     assert "plan" in refused(minimal(contract + PLAN + '[[types.artifacts]]\nid = "other"\nplan = true\n'))
@@ -1667,20 +1644,15 @@ def test_a_plan_is_refused_outside_a_file_twice_in_a_type_or_without_a_contract_
     assert "plan" in refused(minimal(contract + PLAN.replace("true", "3")))
 
 
-def test_the_plan_is_another_artifact_than_the_one_that_carries_the_contract():  # 311:C11
+def test_the_plan_is_another_artifact_than_the_one_that_carries_the_contract():
     both = minimal(FRAMING + 'contract = "Critères"\nplan = true\n')
     assert "contrat" in refused(both)
-
-
-# ---- the handler: the key of a card type's post (ADR 0073)
 
 
 def test_a_card_type_says_its_handler():
     d = grammar.parse(minimal(TYPE + 'handler = { agents = "x", brief = "Fais ceci." }\n'))
     assert d.cards.types[0].handler == c.Post("handler", "x", brief="Fais ceci.")
 
-
-# ---- the steward: the key of the four posts that watch over a scope (ADR 0074)
 
 STEWARDED = (
     '[board]\nname = "B"\nsteward = "chef"\n[[states]]\nid = "todo"\nsteward = "veilleur"\nsteward_after = "7d"\n'
@@ -1726,7 +1698,7 @@ def test_the_grammar_of_a_dag_cites_its_bounds_its_refusals_and_says_no_method()
     text = prompts.card_type(grammar.parse(minimal(typed)).cards.types[0])
     assert "`plan` Le DAG (un DAG)" in text and "[[nodes]]" in text and "[[nodes.questions]]" in text
     assert f"{NODES_MAX} au plus" in text and f"de 1 à {NODE_QUESTIONS_MAX}" in text  # the constants, not figures copied by hand
-    assert "reopen = true" in prompts.DAG and "dropped" in prompts.DAG  # the refusals
+    assert "reopen = true" in prompts.DAG and "dropped" in prompts.DAG
     assert not any(w in prompts.DAG for w in ("une fois par run", "sans raison", "rouvre toi-même", "ta relecture", "se suffisent"))
     assert "debussy " not in prompts.DAG
     plain = grammar.parse(minimal('[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "diff"\n'))
@@ -1762,8 +1734,6 @@ def test_the_prototype_captures_and_server_grammars_keep_their_behaviour_and_say
     assert not any(w in prompts.CAPTURES for w in ("N'écris pas de `config`", "redéposer tout le flux"))
     assert "Le Directeur lance" in prompts.SERVER and "Pousse ce commit" not in prompts.SERVER
 
-
-# ---- { children = "ended" } (ADR 0069, D7)
 
 SPLIT = minimal(
     TYPE + '[[types.artifacts]]\nid = "framing"\n',
@@ -1812,8 +1782,6 @@ def test_the_children_condition_is_described_in_words():
 def test_the_children_condition_has_one_form(when, where):
     assert where in refused(minimal(TYPE, states=f'[[states]]\nid = "a"\n[[states]]\nid = "b"\nwhen = {when}\n'))
 
-
-# ---- { children = { decision = "<id>" } } (card 274)
 
 FRAMED = minimal(
     TYPE
@@ -1882,8 +1850,6 @@ def test_ended_implies_decided():
             if c.holds(t, c.ChildrenEnded(), f):
                 assert c.holds(t, c.ChildrenDecided("framing"), f)
 
-
-# ---- [split] parent (ADR 0069)
 
 SPLIT_STATES = '[[states]]\nid = "framing"\n[[states]]\nid = "build"\n[[states]]\nid = "delivered"\nend = "success"\nwhen = { children = "ended" }\n[[states]]\nid = "closed"\nend = "failure"\n'
 SPLIT_TYPES = (
@@ -2028,16 +1994,12 @@ def test_parent_type_refuses_a_mother_with_no_reunion_through_the_cycles_too():
         assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NO_REUNION")
 
 
-# ---- the form `server` (ADR 0097): it cites a recipe, and takes no command of its own
-
 SERVER = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nlabel = "L\'application"\nform = "server"\n'
 
 
 def test_a_server_without_a_recipe_is_refused_on_recipe():
     assert refused(minimal(SERVER)).startswith("types[0].artifacts[0].recipe : un serveur cite une recette")
 
-
-# ---- the recipe (ADR 0099): `[[recipes]]`, cited by a `server` with `recipe =`
 
 RECIPE = '[[recipes]]\nid = "apercu"\nlabel = "Aperçu"\nrun = "node preview.mjs --port {port}"\ncwd = "core/console"\nready = "3m"\n'
 CITING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "apercu"\n'
@@ -2075,11 +2037,11 @@ def test_one_recipe_cited_by_two_types_gives_both_the_same_command():
     ("text", "place"),
     [
         (RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n'), "types[0].artifacts[0].recipe"),
-        (RECIPE + RECIPE + CITING, "recipes"),  # two at one id
-        (RECIPE.replace("cwd", "dir") + CITING, "recipes[0].dir"),  # an unknown key
-        (RECIPE + RECIPE.replace("apercu", "autre") + CITING, "recipes[1]"),  # nobody cites it
-        (RECIPE + CITING.replace("server", "questionnaire"), "types[0].artifacts[0].recipe"),  # not on a form that cites none
-        (RECIPE + CITING + 'run = "make"\n', "types[0].artifacts[0].run"),  # a recipe and flat keys
+        (RECIPE + RECIPE + CITING, "recipes"),
+        (RECIPE.replace("cwd", "dir") + CITING, "recipes[0].dir"),
+        (RECIPE + RECIPE.replace("apercu", "autre") + CITING, "recipes[1]"),
+        (RECIPE + CITING.replace("server", "questionnaire"), "types[0].artifacts[0].recipe"),
+        (RECIPE + CITING + 'run = "make"\n', "types[0].artifacts[0].run"),
         (RECIPE + CITING + 'cwd = "web"\n', "types[0].artifacts[0].cwd"),
         (RECIPE + CITING + 'repository = ""\n', "types[0].artifacts[0].repository"),
         (RECIPE.replace("{port}", "{out}") + CITING, "recipes[0].run"),  # `{out}` is for what produces files
@@ -2097,8 +2059,6 @@ def test_a_recipe_out_of_the_grammar_is_refused_with_its_place(text, place):
 def test_an_unknown_recipe_is_refused_listing_the_recipes():
     assert "apercu" in refused(minimal(RECIPE + CITING.replace('"apercu"\n', '"inconnue"\n')))
 
-
-# ---- the recipe of captures and files (ADR 0099): `{out}` is where they leave what they produce
 
 SHOTS = (
     '[[recipes]]\nid = "parcours"\nlabel = "Parcours réel (e2e)"\nrun = "env E2E_SHOTS={out} pnpm e2e"\ncwd = "core/console"\n'
@@ -2122,14 +2082,14 @@ def test_a_file_type_cites_a_recipe_with_out():
 @pytest.mark.parametrize(
     ("text", "place"),
     [
-        (SHOTS.replace("E2E_SHOTS={out}", "E2E_SHOTS=x") + CAPTURING, "recipes[0].run"),  # no {out}
-        (SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n', "recipes[0].run"),  # both
-        (SHOTS + 'ready = "3m"\n' + CAPTURING, "recipes[0].ready"),  # ready, no server
+        (SHOTS.replace("E2E_SHOTS={out}", "E2E_SHOTS=x") + CAPTURING, "recipes[0].run"),
+        (SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n', "recipes[0].run"),
+        (SHOTS + 'ready = "3m"\n' + CAPTURING, "recipes[0].ready"),
         (SHOTS + CAPTURING.replace("captures", "questionnaire"), "types[0].artifacts[0].recipe"),
         (SHOTS + CAPTURING.replace("captures", "link"), "recipes[0].run"),  # a link's recipe takes no {out}
         (SHOTS + CAPTURING.replace("captures", "prototype"), "types[0].artifacts[0].recipe"),
         (SHOTS + CAPTURING.replace("captures", "dag"), "types[0].artifacts[0].recipe"),
-        (SHOTS + CAPTURING + 'skill = "other"\n', "types[0].artifacts[0].skill"),  # one source
+        (SHOTS + CAPTURING + 'skill = "other"\n', "types[0].artifacts[0].skill"),
         (SHOTS.replace('skill = "demo"', 'skill = "a b"') + CAPTURING, "recipes[0].skill"),
     ],
 )
@@ -2141,8 +2101,6 @@ def test_a_recipe_cited_by_a_server_and_by_captures_is_refused_saying_why():
     both = SHOTS + CAPTURING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "parcours"\n'
     assert "{out}" in refused(minimal(both))
 
-
-# ---- the recipe of a link (card 471): the command that merges a pull request, launched by the Director
 
 MERGE = '[[recipes]]\nid = "fusion"\nlabel = "Fusion"\nrun = "gh pr merge {url} --squash"\n'
 LINKING = '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "pull"\nform = "link"\nrecipe = "fusion"\n'
@@ -2176,7 +2134,7 @@ def test_a_link_cites_a_recipe_with_the_four_variables():
         (
             MERGE + LINKING + '[[types.artifacts]]\nid = "app"\nform = "server"\nrecipe = "fusion"\n',
             "recipes[0].run",
-        ),  # a link and a server
+        ),
         (
             SHOTS + CAPTURING + LINKING.replace("fusion", "parcours").replace('[[types]]\nid = "idea"\n', "").replace("pull", "p2"),
             "recipes[0].run",
@@ -2186,8 +2144,6 @@ def test_a_link_cites_a_recipe_with_the_four_variables():
 def test_a_recipe_cited_by_a_link_is_refused_with_its_place(text, place):
     assert place in refused(minimal(text))
 
-
-# ---- the recipe of publication (card 545): the command that publishes a review on a pull request
 
 PUBLISH = '[[recipes]]\nid = "revue"\nlabel = "Revue"\nrun = "gh api --input {review} repos/{repository}/pulls/{number}/reviews"\n'
 PUBLISHING = LINKING.replace('recipe = "fusion"\n', 'recipe = "fusion"\npublish = "revue"\n')
@@ -2203,11 +2159,11 @@ def test_a_link_cites_a_publish_recipe_with_the_review_variable():
 @pytest.mark.parametrize(
     ("text", "place"),
     [
-        (MERGE.replace("{url}", "{review}") + PUBLISH + PUBLISHING, "recipes[0].run"),  # {review} in a merge recipe
-        (MERGE + PUBLISH.replace("{number}", "{branch}") + PUBLISHING, "recipes[1].run"),  # unknown variable
+        (MERGE.replace("{url}", "{review}") + PUBLISH + PUBLISHING, "recipes[0].run"),
+        (MERGE + PUBLISH.replace("{number}", "{branch}") + PUBLISHING, "recipes[1].run"),
         (MERGE + PUBLISH.replace("{number}", "{out}") + PUBLISHING, "recipes[1].run"),
-        (MERGE + PUBLISH + PUBLISHING.replace('publish = "revue"', 'publish = "fusion"'), "recipes[0].run"),  # one use
-        (MERGE + PUBLISH + '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "f"\npublish = "revue"\n', "publish"),  # not a link
+        (MERGE + PUBLISH + PUBLISHING.replace('publish = "revue"', 'publish = "fusion"'), "recipes[0].run"),
+        (MERGE + PUBLISH + '[[types]]\nid = "idea"\n[[types.artifacts]]\nid = "f"\npublish = "revue"\n', "publish"),
         (MERGE + PUBLISH + "cwd = 'core'\n" + PUBLISHING, "recipes[1].cwd"),
     ],
 )
@@ -2233,15 +2189,13 @@ def test_the_card_type_text_says_the_recipe_of_an_artifact():
     assert "Recette `parcours` « Parcours réel (e2e) » : `env E2E_SHOTS={out} pnpm e2e`, dans `core/console`" in text
     assert "charge le skill `demo`" in text
     assert "Produit par sa recette : Debussy la lance" in text and "il ne se dépose pas à la main" in text
-    assert "debussy card" not in text  # no command of the CLI told to the agent
+    assert "debussy card" not in text
 
 
 def test_captures_that_cite_a_recipe_are_still_captures_in_the_grammar():
     d = grammar.parse(minimal(SHOTS + CAPTURING))
-    assert d.cards.types[0].artifacts[0].form == "captures"  # the deposit by hand is refused by Card (T3)
+    assert d.cards.types[0].artifacts[0].form == "captures"  # the deposit by hand is refused by Card
 
-
-# ---- { tested = true } (card 187, T4)
 
 TESTED = minimal(
     TYPE,
@@ -2340,9 +2294,6 @@ def test_a_handoff_is_refused_twice_in_a_type_on_a_form_that_cannot_hold_it_or_w
     assert "handoff" in refused(minimal(body.replace("true", "3")))
 
 
-# ---- the former forms (ADR 0056, 0073, 0074, 0097, 0065) are read no more: each is an unknown key, at its place
-
-
 @pytest.mark.parametrize(
     ("text", "place"),
     [
@@ -2417,9 +2368,9 @@ def test_a_line_that_waits_for_its_answer_shuts_the_gate_in_the_hand_of_whoever_
     assert (r.kind, r.who, r.line) == ("question", "director", 4)
     with pytest.raises(DomainError) as e:
         cards.allow(waiting, "d", "go", "")
-    assert e.value.code == "NOT_RECEIVABLE" and "question en attente (main : le Directeur)" in e.value.why  # the refusal names who answers
+    assert e.value.code == "NOT_RECEIVABLE" and "question en attente (main : le Directeur)" in e.value.why
     answered = Facts("todo", pieces, lines=(c.Line(4, "question"), c.Line(5, "answer", 4)))
-    assert [x.id for x in cards.awaited(answered)] == ["d"]  # the answer reopens it
+    assert [x.id for x in cards.awaited(answered)] == ["d"]
     [(_, [r])] = cards.held(Facts("todo", pieces, lines=(c.Line(4, "ask"),)))
     assert (r.kind, r.who) == ("question", "handler")  # a kind that a session answers: the handler's hand
     with pytest.raises(DomainError) as e:
@@ -2440,14 +2391,14 @@ def test_a_verdict_is_awaited_from_the_handlers_rest_when_a_message_was_told_aft
 
     at = {2: "2026-12-01T10:00:00Z"}
     on, rest = [["a"]], "2026-12-01T12:00:00Z"
-    assert awaiting_since(on, {"a": 2}, at, "", (), "", rest) == "2026-12-01T10:00:00Z"  # nothing told
+    assert awaiting_since(on, {"a": 2}, at, "", (), "", rest) == "2026-12-01T10:00:00Z"
     assert awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T11:00:00Z", rest) == rest  # told after the deposit: from the rest
     assert (
         awaiting_since(on, {"a": 2}, at, "", (), "2026-12-01T09:00:00Z", rest) == "2026-12-01T10:00:00Z"
     )  # told before it: the deposit's date
 
 
-def test_a_type_may_ask_not_to_be_named_in_a_thread_and_says_so_only_with_a_flag():  # card 555, the citations
+def test_a_type_may_ask_not_to_be_named_in_a_thread_and_says_so_only_with_a_flag():
     d = grammar.parse(minimal(FRAMING + '\n[[types.artifacts]]\nid = "discret"\ncite = false\n'))
     assert [a.cite for a in d.cards.types[0].artifacts] == [True, False]
     from debussy.cycle import ArtifactTypeView

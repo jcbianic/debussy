@@ -69,9 +69,9 @@ def test_the_longest_lead_is_ninety_days_and_the_longest_stay_a_week():
 @pytest.mark.parametrize(
     ("targets", "says"),
     [
-        ("[targets]\ncost = { x = 1 }\n", "targets.cost.x : "),  # an unknown type
+        ("[targets]\ncost = { x = 1 }\n", "targets.cost.x : "),
         ('[targets]\nlead = { x = "1d" }\n', "targets.lead.x : "),
-        ('[targets]\nstay = { x = "1d" }\n', "targets.stay.x : "),  # an unknown state
+        ('[targets]\nstay = { x = "1d" }\n', "targets.stay.x : "),
         ('[targets]\nstay = { delivered = "1d" }\n', "targets.stay.delivered : "),  # an end state: a card there is done
         ("[targets]\ncost = { m = 0 }\n", "targets.cost.m : "),
         ("[targets]\ncost = { m = -1 }\n", "targets.cost.m : "),
@@ -84,12 +84,12 @@ def test_the_longest_lead_is_ninety_days_and_the_longest_stay_a_week():
         ("[targets]\nstay = { landing = 15 }\n", "targets.stay.landing : "),
         ("[targets]\nbudget = 3\n", "targets.budget : clé inconnue"),
         ("[targets]\ncost = 8\n", "targets.cost : une table est attendue"),
-        ('[targets.usual]\nfoo = { side = "low" }\n', "targets.usual.foo : "),  # a name outside the vocabulary
+        ('[targets.usual]\nfoo = { side = "low" }\n', "targets.usual.foo : "),
         ("[targets]\nusual = 3\n", "targets.usual : une table est attendue"),
-        ("[targets.usual]\ncoverage = 3\n", "targets.usual.coverage : "),  # not a table
+        ("[targets.usual]\ncoverage = 3\n", "targets.usual.coverage : "),
         ('[targets.usual]\ncoverage = { side = "low", colour = 1 }\n', "targets.usual.coverage.colour : clé inconnue"),
-        ('[targets.usual]\ncoverage.patch = { side = "low" }\n', "targets.usual.coverage.patch : clé inconnue"),  # written unquoted
-        ("[targets.usual]\ncoverage = { low = 80 }\n", "targets.usual.coverage.side : "),  # the side is required
+        ('[targets.usual]\ncoverage.patch = { side = "low" }\n', "targets.usual.coverage.patch : clé inconnue"),
+        ("[targets.usual]\ncoverage = { low = 80 }\n", "targets.usual.coverage.side : "),
         ('[targets.usual]\ncoverage = { side = "up" }\n', "targets.usual.coverage.side : "),
         ('[targets.usual]\ncost = { side = "high", high = 5 }\n', "targets.usual.cost.high : "),
         ('[targets.usual]\nlead = { side = "high", high = 5 }\n', "targets.usual.lead.high : "),
@@ -98,7 +98,7 @@ def test_the_longest_lead_is_ninety_days_and_the_longest_stay_a_week():
         ('[targets.usual]\ncoverage = { side = "low", low = inf }\n', "targets.usual.coverage.low : "),
         ('[targets.usual]\ncoverage = { side = "low", low = true }\n', "targets.usual.coverage.low : "),
         ('[targets.usual]\ncoverage = { side = "low", low = "80" }\n', "targets.usual.coverage.low : "),
-        ('[targets.usual]\ncoverage = { side = "low", high = 90 }\n', "targets.usual.coverage.high : "),  # the side not watched
+        ('[targets.usual]\ncoverage = { side = "low", high = 90 }\n', "targets.usual.coverage.high : "),
         ('[targets.usual]\ncoverage = { side = "high", low = 90 }\n', "targets.usual.coverage.low : "),
         ('[targets.usual]\ncoverage = { side = "both", low = 90, high = 80 }\n', "targets.usual.coverage : "),
         ('[targets.usual]\ncoverage = { side = "both", low = 80, high = 80 }\n', "targets.usual.coverage : "),

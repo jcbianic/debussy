@@ -64,9 +64,6 @@ def by_name(library, id=""):
     return {s.name: s for s in library.catalogue(id)}
 
 
-# ---- installed
-
-
 def test_skills_are_installed_in_the_agents_file_a_librarys_pulled_first_an_unknown_refused_before_anything(world, library):
     agent_file(world)
     library.add("acme/skills", DIRECTOR)
@@ -90,9 +87,6 @@ def test_an_existing_skills_line_is_replaced_where_it_is(world, library):
     library.pull(["tdd"], DIRECTOR)
     world.assignments._skills.install("lead", ["pr"], DIRECTOR)
     assert (world.folder.parent / "agents" / "lead.toml").read_text() == 'skills = ["tdd", "pr"]\ninstructions = "x"\n'
-
-
-# ---- a session
 
 
 def isolated(world, library, repo, name="lead-1"):
@@ -121,8 +115,8 @@ def test_a_session_of_an_agent_runs_on_its_installed_skills_and_the_repositorys_
     library.write("review", "Ours", DIRECTOR)
     _, kit = isolated(world, library, repo)
     assert kit.isolated and kit.instructions == "Tu mènes."
-    assert kit.skills is None  # its skills are the folders of those installed, not a list of names
-    assert sorted(kit.folders) == ["review", "tdd"]  # the repository's skill is not there, nor one gone
+    assert kit.skills is None
+    assert sorted(kit.folders) == ["review", "tdd"]
     assert (Path(kit.folders["tdd"]) / "notes.md").is_file()
     prompt = kit.context
     assert "Rule: tests first." in prompt and "imported.md" in prompt
@@ -138,7 +132,7 @@ def test_a_session_on_a_machine_without_the_pulled_skill_downloads_it_or_starts_
     _, kit = isolated(world, library, repo)
     assert list(kit.folders) == ["tdd"] and (Path(kit.folders["tdd"]) / "SKILL.md").is_file()
     shutil.rmtree(tmp_path / "rt")
-    shutil.rmtree(remote.root)  # the library is gone: the session starts without the skill
+    shutil.rmtree(remote.root)
     _, kit = isolated(world, library, repo, "lead-2")
     assert kit.folders == {} and kit.isolated
 
@@ -166,9 +160,6 @@ def test_without_a_library_a_session_is_launched_as_before(world):
     assert not kit.isolated and kit.skills == ("tdd",) and kit.folders == {}
 
 
-# ---- what an agent did with its skills
-
-
 def test_the_usage_of_an_agents_skills_adds_up_over_its_sessions_and_says_never_used_for_the_rest(world, library):
     agent_file(world, 'skills = ["tdd", "pr"]\n')
     library.add("acme/skills", DIRECTOR)
@@ -180,7 +171,7 @@ def test_the_usage_of_an_agents_skills_adds_up_over_its_sessions_and_says_never_
     world.agent.finish(one.run, result="ok")
     world.sessions.sweep()
     two = world.assignments.tell(AssignmentTell(name="lead-2", text="go", birth=Birth(role="lead", owner="ticket:2")))
-    world.agent.call(two.run, "Skill", "tdd", skill="tdd")  # called as the catalogue says it: the same skill
+    world.agent.call(two.run, "Skill", "tdd", skill="tdd")
     usage = {u.name: u for u in world.assignments.skill_usage("lead")}
     assert list(usage) == ["tdd", "pr", "verify"]  # installed first, in the file's order, then what was called without
     assert (usage["tdd"].calls, usage["tdd"].installed, usage["tdd"].in_catalogue, usage["tdd"].never_used) == (3, True, True, False)
@@ -217,9 +208,6 @@ def test_a_launch_of_an_isolated_agent_writes_nothing_when_what_it_gives_has_not
     assert again is not None and again.kit == first.kit
 
 
-# ---- whether an installed skill can be called (ADR 0066 §5, amended)
-
-
 def uncallable(world, library, text: str) -> dict[str, str]:
     agent_file(world, text)
     if not library.sources():
@@ -247,7 +235,7 @@ def test_the_reason_reads_the_agent_s_file_of_today_not_what_an_assignment_kept(
     library.pull(["tdd"], DIRECTOR)
     world.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")))
     assert world.assignments.skill_usage("lead")[0].uncallable == "no_tool"
-    agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n')  # the assignment keeps the agent of its birth
+    agent_file(world, 'skills = ["tdd"]\nallowed_tools = ["Read", "Skill"]\n')
     assert world.assignments.skill_usage("lead")[0].uncallable == ""
 
 
@@ -258,9 +246,6 @@ def test_an_agent_file_that_does_not_read_gives_no_reason(world, library):
     assert world.assignments._uncallable("lead") == {"tdd": "no_tool"}
     agent_file(world, "skills = [\n")
     assert world.assignments._uncallable("lead") == {}
-
-
-# ---- a skill reserved to the human
 
 
 def lock(remote, name="tdd", head="disable-model-invocation: true"):
@@ -293,7 +278,7 @@ def test_the_lock_is_read_in_the_instance_s_copy_before_the_pulled_one(world, li
     assert pulled(world, library, remote) == {"tdd": "human_only"}
     library.own("tdd", DIRECTOR)
     skill = world.folder.parent / "skills" / "tdd" / "SKILL.md"
-    skill.write_text(skill.read_text().replace("disable-model-invocation: true\n", ""))  # the Director unlocks it in the instance
+    skill.write_text(skill.read_text().replace("disable-model-invocation: true\n", ""))
     assert world.assignments._uncallable("lead") == {}
 
 
@@ -320,9 +305,6 @@ def test_no_tool_comes_before_the_lock(world, library, remote):
     assert pulled(world, library, remote, skills='skills = ["tdd"]\nallowed_tools = ["Read"]\n') == {"tdd": "no_tool"}
 
 
-# ---- the warning at install
-
-
 def installing(world, library, remote, names, skills="", tools='allowed_tools = ["Read"]\n'):
     if not library.sources():
         lock(remote, "tdd")
@@ -345,7 +327,7 @@ def test_only_the_skills_just_installed_are_announced(world, library, remote):
     )
     assert done.skills == ["tdd", "pr"] and done.uncallable == {"pr": "no_tool"}  # tdd, installed before, is not announced
     assert installing(world, library, remote, ["tdd"], tools="").uncallable == {"tdd": "human_only"}
-    assert installing(world, library, remote, ["pr"], tools="").uncallable == {}  # callable: nothing said
+    assert installing(world, library, remote, ["pr"], tools="").uncallable == {}
 
 
 def test_installing_reads_no_session(world, library, remote, monkeypatch):
@@ -358,17 +340,14 @@ def test_installing_reads_no_session(world, library, remote, monkeypatch):
     }
 
 
-# ---- the Skill tool given at install
-
-
 def tools_of(world):
     return tomllib.loads((world.folder.parent / "agents" / "lead.toml").read_text()).get("allowed_tools")
 
 
 def test_installing_a_skill_adds_the_skill_tool_to_the_tools_the_file_writes(world, library, remote):
-    done = installing(world, library, remote, ["pr"])  # allowed_tools = ["Read"]
+    done = installing(world, library, remote, ["pr"])
     assert tools_of(world) == ["Read", "Skill"] and done.uncallable == {}
-    installing(world, library, remote, ["pr"])  # again: not added twice
+    installing(world, library, remote, ["pr"])
     assert tools_of(world) == ["Read", "Skill"]
 
 
@@ -387,9 +366,6 @@ def test_installing_adds_no_skill_tool_the_agent_or_the_instance_forbids_and_sti
     world.assignments._denied = ("Skill",)
     done = installing(world, library, remote, ["pr"])
     assert tools_of(world) == ["Read"] and done.uncallable == {"pr": "no_tool"}
-
-
-# ---- making a pulled skill callable
 
 
 def unlockable(world, library, remote, head="disable-model-invocation: true\nuser-invocable: false"):

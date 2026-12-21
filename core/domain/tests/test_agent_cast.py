@@ -84,7 +84,7 @@ def test_casting_a_persona_held_elsewhere_is_refused_naming_the_agent(world):
     world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR)
     kind, c, why = code(lambda: world.assignments.edit(b, AgentEdit(persona="farrenc"), DIRECTOR).agent)
     assert (kind, c) == ("REFUSED", "HELD") and "Farrenc" in why
-    assert world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR).agent.persona == "farrenc"  # its own: no refusal
+    assert world.assignments.edit(a, AgentEdit(persona="farrenc"), DIRECTOR).agent.persona == "farrenc"
 
 
 def test_casting_refuses_an_unknown_persona_and_an_agent_without_file(world):

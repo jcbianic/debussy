@@ -16,7 +16,7 @@ def board(project: str = "", status: str = "") -> str:
 def test_a_board_names_its_project_and_a_status_per_state():
     x = grammar.parse(board('"acme/3"', '"In progress"'))
     assert x.project == "acme/3"
-    assert dict(x.statuses) == {"doing": "In progress"}  # a state without the key is not there
+    assert dict(x.statuses) == {"doing": "In progress"}
 
 
 @pytest.mark.proves("444:C2")

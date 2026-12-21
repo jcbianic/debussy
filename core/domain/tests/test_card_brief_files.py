@@ -49,7 +49,7 @@ def test_a_queued_card_tells_its_handler_the_files_when_the_pass_starts_it(board
     board.boards.set_capacity("f", SetCapacity(value=1))
     board.cards.create(NewCard(title="Première", board="f"))
     queued = board.cards.create(NewCard(title="En file", board="f", files=files("a.png")))
-    assert board.cards.get(str(queued.id)).handler is None  # it waits for a place
+    assert board.cards.get(str(queued.id)).handler is None
     board.boards.set_capacity("f", SetCapacity(value=2))
     assert board.cards.sweep().started == [queued.id]
     first = board.sessions.get(board.cards.get(str(queued.id)).handler.name).messages[0].body

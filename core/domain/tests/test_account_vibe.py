@@ -36,9 +36,6 @@ def logged_in(world, key: str = KEY, other: str = "OTHER=1\n"):
     return world.accounts.code(key, harness="vibe")
 
 
-# ---------------------------------------------------------------------------------------------------------------------- the port
-
-
 def test_the_claude_adapter_satisfies_the_port(world):
     assert all(isinstance(p, Provider) for p in world.accounts._providers.values())
 
@@ -65,7 +62,7 @@ def keyed(world, key: str = KEY) -> None:
 def test_the_plan_is_read_from_vibe_s_cache_under_the_current_key_whatever_its_age(world):
     _ = world.accounts
     keyed(world)
-    assert world.accounts.show("vibe").plan == ""  # Vibe has not run: unknown
+    assert world.accounts.show("vibe").plan == ""
     for plan_type in ("chat", "api", "mistral_code"):
         cached(world, KEY, plan_type)  # stored_at 1: years old, and it counts all the same
         assert world.accounts.show("vibe").plan == plan_type
@@ -104,9 +101,6 @@ def test_reading_the_plan_calls_no_network(world, monkeypatch):
     assert world.accounts.show("vibe").plan == "api"
 
 
-# ---------------------------------------------------------------------------------------------------------------------- the state
-
-
 def test_without_a_key_it_is_logged_out_and_says_nothing_of_who(world):
     a = world.accounts.show("vibe")
     assert (a.harness, a.logged_in, a.hint, a.email, a.plan, a.expires_at) == ("vibe", False, "", "", "", "")
@@ -118,7 +112,7 @@ def test_the_key_present_is_the_state_with_its_last_four_characters(world):
     (world.vibe_dir / ".env").write_text(f"OTHER=1\nMISTRAL_API_KEY={KEY}\n")
     a = world.accounts.show("vibe")
     assert (a.logged_in, a.method, a.hint, a.source, a.email, a.plan) == (True, "api_key", "abcd", ".env", "", "")
-    assert not hasattr(world.accounts.show(), "hint")  # Claude Code's account keeps its shape
+    assert not hasattr(world.accounts.show(), "hint")
 
 
 def test_a_quoted_key_or_an_export_is_read_as_vibe_reads_it(world):
@@ -135,9 +129,6 @@ def test_an_empty_key_is_no_key(world):
     assert not world.accounts.show("vibe").logged_in
 
 
-# ---------------------------------------------------------------------------------------------------------------------- the login
-
-
 def test_the_login_shows_the_console_s_address_and_waits_for_a_key(world):
     login = world.accounts.login(harness="vibe")
     assert login.url == CONSOLE_URL == "https://console.mistral.ai/api-keys" and login.wants == "key"
@@ -152,7 +143,7 @@ def test_the_full_way_in_and_out_keeps_the_other_lines(world):
     env = world.vibe_dir / ".env"
     assert stat.S_IMODE(env.stat().st_mode) == 0o600
     assert "OTHER=1" in env_of(world) and f"MISTRAL_API_KEY={KEY}" in env_of(world)
-    assert not list(world.vibe_dir.glob(".env.*"))  # the atomic write left nothing behind
+    assert not list(world.vibe_dir.glob(".env.*"))
     checked = world.accounts.check("vibe")
     assert checked.ok and checked.why == "" and checked.at and checked.account.hint == "abcd"
     out = world.accounts.logout(harness="vibe")
@@ -177,7 +168,7 @@ def test_a_refused_key_is_taken_out_and_the_other_lines_stay(world):
         logged_in(world, BAD)
     assert kind(e) == (Kind.INVALID, "KEY_REFUSED")
     assert env_of(world) == "OTHER=1\n" and not world.accounts.show("vibe").logged_in
-    assert world.accounts.show("vibe").login is None  # the login is over: start another
+    assert world.accounts.show("vibe").login is None
 
 
 def test_a_refused_key_that_replaced_another_leaves_none(world):
@@ -228,9 +219,6 @@ def test_a_vibe_too_slow_is_not_found(world, tmp_path):
     assert kind(e) == (Kind.NOT_FOUND, "VIBE")
 
 
-# ---------------------------------------------------------------------------------------------------------------------- the check
-
-
 def test_the_check_runs_the_smallest_vibe_in_an_empty_folder_without_the_shell_s_key(world, monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "sk-shell-0000")
     logged_in(world)
@@ -258,10 +246,7 @@ def test_a_key_that_stopped_working_fails_the_check_and_stays_until_a_person_log
 def test_the_check_of_claude_is_its_probe_and_keeps_nothing(world):
     c = world.accounts.check("claude")
     assert c.ok and c.account.logged_in
-    assert world.accounts.quota().reading is None  # the quota is not fed by a check
-
-
-# ---------------------------------------------------------------------------------------------------------------------- the key stays hidden
+    assert world.accounts.quota().reading is None
 
 
 def test_the_key_is_in_no_view_no_trace_and_no_error(world, caplog):
@@ -277,7 +262,7 @@ def test_the_key_is_in_no_view_no_trace_and_no_error(world, caplog):
     world.vibe(good=[KEY, BAD])
     seen += [world.accounts.show("vibe").model_dump_json(), world.accounts.check("vibe").model_dump_json()]
     world.vibe(good=[])
-    checked = world.accounts.check("vibe")  # the key refused, repeated by Vibe
+    checked = world.accounts.check("vibe")
     seen += [checked.model_dump_json(), checked.why]
     seen += [caplog.text, json.dumps(world.sessions.list().model_dump(mode="json"))]
     for text in seen:
@@ -290,9 +275,6 @@ def test_the_key_never_reaches_the_ledger(world):
     db = world.ledger
     dump = "\n".join(db.iterdump()) if hasattr(db, "iterdump") else ""
     assert KEY not in dump
-
-
-# ---------------------------------------------------------------------------------------------------------------------- who may, and when
 
 
 def test_a_session_neither_logs_in_nor_out_of_mistral(world):
@@ -331,9 +313,6 @@ def test_no_claude_logout_while_a_claude_session_runs_but_a_vibe_one_does_not_bl
     with pytest.raises(DomainError) as e:
         world.accounts.logout()
     assert kind(e) == (Kind.REFUSED, "RUNNING")
-
-
-# ---------------------------------------------------------------------------------------------------------------------- `vibe --setup`
 
 
 def test_setup_gives_the_terminal_to_vibe_under_the_instance_s_folder_and_no_key_of_the_shell(world, monkeypatch):

@@ -124,7 +124,7 @@ def test_the_name_picks_the_task_steward_among_several(world):
 
 def test_a_steward_at_work_is_not_relieved_and_nothing_is_born(world):
     stall(world)
-    world.sweep()  # the steward's run is under way
+    world.sweep()
     assert refused_with(lambda: world.boards.relieve_steward("veille", "watch", "x", "", DIRECTOR)) == (Kind.REFUSED, "WORKING")
     assert len(named(world, "task-veille-1")) == 1
 

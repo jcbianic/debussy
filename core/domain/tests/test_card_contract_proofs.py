@@ -59,16 +59,16 @@ def cell(world, row, proof="test"):
 
 @pytest.mark.proves("309:C1")
 def test_a_declared_test_that_passed_verifies_its_test_box_with_its_name_and_the_commit(framed):
-    assert cell(framed, 0).state == "promised"  # nothing measured yet
+    assert cell(framed, 0).state == "promised"
     measured(framed, {"proof:1:C1:pytest:t.test_a": 1, "proof:1:C1:e2e:x.mjs": 1, "coverage.total": 90})
     c = cell(framed, 0)
-    assert (c.state, c.tests) == ("verified", ["e2e:x.mjs", "pytest:t.test_a"])  # the report is kept sorted
+    assert (c.state, c.tests) == ("verified", ["e2e:x.mjs", "pytest:t.test_a"])
     assert framed.cards.get("1").contract.commit == "abcdef0"
 
 
 @pytest.mark.proves("309:C1")
 def test_a_test_declared_for_another_card_does_not_count(framed):
-    measured(framed, {"proof:2:C1:pytest:t.test_b": 1})  # a name of card 2 in card 1's measure
+    measured(framed, {"proof:2:C1:pytest:t.test_b": 1})  # the measure of another card is not this one's
     assert cell(framed, 0).state == "promised"
 
 
@@ -107,8 +107,6 @@ def test_the_promised_count_is_the_framing_s_not_the_boxes_drawn(framed):
     assert framed.cards.get("1").contract.promised == before
 
 
-# ----------------------------------------------------------------------------------------------------------------- the Capture box (C2)
-
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
 
 
@@ -134,7 +132,7 @@ def test_a_capture_whose_expect_cites_cn_makes_its_box_to_see_and_says_where(fra
     assert c.state == "to_see"
     [s] = c.shots
     assert (s.type, s.version, s.key, s.config, s.label) == ("screens", 1, "home", "x=y", "Écran home")
-    assert cell(framed, 2, "capture").state == "promised"  # C3 is cited by none
+    assert cell(framed, 2, "capture").state == "promised"
 
 
 @pytest.mark.proves("309:C2")
@@ -171,15 +169,12 @@ def test_an_expect_cites_a_criterion_of_this_card_as_a_whole_word_only(framed, t
 @pytest.mark.proves("309:C2")
 def test_only_the_last_version_and_a_key_with_an_after_capture_count(framed, tmp_path):
     capture(framed, tmp_path, ("home", "C2", "after"), commit="aaaaaaa")
-    capture(framed, tmp_path, ("home", "rien", "after"), commit="bbbbbbb")  # the last version cites nothing
+    capture(framed, tmp_path, ("home", "rien", "after"), commit="bbbbbbb")
     assert cell(framed, 1, "capture").state == "promised"
     capture(framed, tmp_path, ("home", "C2", "before"), commit="ccccccc")  # a before alone proves nothing
     assert cell(framed, 1, "capture").state == "promised"
     capture(framed, tmp_path, ("home", "C2", "after", "x=z"), commit="ccccccc")
     assert [(s.version, s.config) for s in cell(framed, 1, "capture").shots] == [(3, "x=z")]
-
-
-# ------------------------------------------------------------------------------------------------------- the review contests (C3), claims colour nothing (C4)
 
 
 def review(world, tmp_path, text, name="revue.md", type="review"):
@@ -197,7 +192,7 @@ def test_a_finding_naming_cn_contests_its_row_even_when_its_test_is_verified(fra
     measured(framed, {"proof:1:C1:pytest:t.test_a": 1})
     review(framed, tmp_path, "# Revue\n\n- [R1: C1] le tri oublie les égalités\n")
     row = contract(framed).rows[0]
-    assert cell(framed, 0).state == "verified"  # the test box keeps its state
+    assert cell(framed, 0).state == "verified"
     [f] = row.findings
     assert (f.id, f.line, f.text, f.type, f.version) == ("R1", 3, "le tri oublie les égalités", "review", 1)
     assert f.artifact > 0 and contract(framed).off == []
@@ -209,7 +204,7 @@ def test_a_finding_naming_no_criterion_goes_off_contract(framed, tmp_path):
     review(framed, tmp_path, "- [R1] hors sujet\n- [R2: C9] critère inconnu\n- [R3: C9, C2] un seul est connu\n")
     ct = contract(framed)
     assert [f.id for f in ct.off] == ["R1", "R2"]
-    assert [f.id for f in ct.rows[1].findings] == ["R3"]  # a known criterion among unknown ones contests that row
+    assert [f.id for f in ct.rows[1].findings] == ["R3"]
     assert ct.off[1].criteria == ["C9"]
 
 
@@ -225,7 +220,7 @@ def test_only_the_last_deposit_of_the_review_counts(framed, tmp_path):
 def test_a_review_deposited_in_several_files_is_read_in_every_file_of_the_deposit(framed, tmp_path):
     md, other = tmp_path / "review.md", tmp_path / "notes.txt"
     md.write_text("- [R1: C1] le tri oublie les égalités\n")
-    other.write_text("une annexe")  # the last artifact of the deposit carries no finding
+    other.write_text("une annexe")
     framed.cards.deposits.deposit("1", "review", [md, other], HANDLER)
     assert [f.id for f in contract(framed).rows[0].findings] == ["R1"]
     second = tmp_path / "suite.md"
@@ -240,14 +235,11 @@ def test_an_agents_claim_changes_no_box(framed, tmp_path):
     before = contract(framed).model_dump()
     review(framed, tmp_path, "# Revue\n\n## Ce qui tient\n\n- C1 tenu\n- C2 vérifié par test_x\n", name="r.md")
     review(framed, tmp_path, "- C1 vérifié par test_x\n- C2 tenu\n", name="n.md", type="notes")
-    measured(framed, {"pytest:t.test_c1_holds": 1, "e2e:C1.mjs": 1})  # a test that cites C1 in its name, and declares nothing
+    measured(framed, {"pytest:t.test_c1_holds": 1, "e2e:C1.mjs": 1})
     after = contract(framed)
     assert [r.model_dump() for r in after.rows] == before["rows"]
     assert all(c.state == "promised" for r in after.rows for c in r.cells) and after.off == []
     assert all(r.findings == [] for r in after.rows)
-
-
-# ------------------------------------------------------------------------------------------------- the relevé and the tally (C5)
 
 
 def judge(world):
@@ -290,7 +282,6 @@ def test_the_row_takes_its_worst_box(framed, tmp_path):
     measured(framed, {"proof:1:C1:pytest:t.test_a": 1, "proof:1:C2:e2e:x.mjs": 0, "proof:1:C3:pytest:t.test_c": 1}, suite="fast")
     capture(framed, tmp_path, ("home", "C3", "after"))
     review(framed, tmp_path, "- [R1: C1] trou\n")
-    # C1: verified test + contested; C2: unmeasured test + promised capture; C3: verified test, capture to see, structure promised
     assert [r.state for r in contract(framed).rows] == ["contested", "unmeasured", "promised"]
     judge(framed)
     assert [r.state for r in contract(framed).rows] == [
@@ -370,7 +361,7 @@ def test_a_contract_with_holes_refuses_no_transition(world, tmp_path):
     demo = tmp_path / "demo.md"
     demo.write_text("# Démo\n")
     world.cards.deposits.deposit("1", "demo", [demo], HANDLER)
-    assert {r.state for r in contract(world).rows} == {"unproven"}  # the validation awaits: every box is a hole
+    assert {r.state for r in contract(world).rows} == {"unproven"}
     world.cards.write("1", Decide(seen=seen_of(world.cards, "1"), decision="validation", option="ok"), DIRECTOR)
-    world.cards.set("1", Change.to_state("result"), DIRECTOR)  # the green decision is taken, and the card passes to the result
+    world.cards.set("1", Change.to_state("result"), DIRECTOR)
     assert world.cards.get("1").card.state == "result"

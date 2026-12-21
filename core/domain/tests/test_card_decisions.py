@@ -108,9 +108,6 @@ def decide(w, c, decision, option, note="", caller=DIRECTOR, seen=None):
     return w.cards.write(c, Decide(decision=decision, option=option, note=note, seen=seen_of(w.cards, c) if seen is None else seen), caller)
 
 
-# ---- the handler
-
-
 def test_a_cards_handler_is_of_the_role_its_type_names_and_keeps_it_when_the_board_names_another(world):
     (world.folder.parent / "agents").mkdir()
     (world.folder.parent / "agents" / "dev-lead.toml").write_text('model = "opus"\ninstructions = "Tu mènes le dev."\n')
@@ -176,11 +173,11 @@ def test_the_handler_is_told_each_repository_and_where_it_is(world):
 
 def test_a_generic_agent_with_no_instruction_and_no_brief_is_born_on_a_card_and_told_its_data(world):
     (world.folder.parent / "agents").mkdir()
-    (world.folder.parent / "agents" / "satie.toml").write_text("")  # no instructions, no brief
+    (world.folder.parent / "agents" / "satie.toml").write_text("")
     world.define("dev", AUTO.replace('handler = "card-handler"', 'handler = "satie"'))
     c = new(world, board="dev")
     o = world.cards.get(c).handler
-    assert o is not None and o.role == "satie"  # born, its first session started
+    assert o is not None and o.role == "satie"
     [first] = world.sessions.get(o.id).messages
     assert (
         "## Ta carte : 1 « Un tableau »" in first.body and "`debussy card show --id 1`" in first.body
@@ -192,8 +189,8 @@ def test_the_handler_is_born_knowing_the_boards_team_its_holders_then_its_recrui
     world.define("dev", AUTO.replace('name = "Auto"\n', 'name = "Auto"\nrecruits = ["satie", "card-handler"]\n'))
     [first] = world.sessions.get(world.cards.get(new(world, board="dev")).handler.name).messages
     assert "L'équipe du board : `board-steward`, `card-handler`, `satie`." in first.body
-    assert first.body.index("L'équipe du board") < first.body.index("## Ta carte")  # data of the board, before the card
-    assert "card recruit" not in first.body and "board recruit" not in first.body  # no command to recruit: data only
+    assert first.body.index("L'équipe du board") < first.body.index("## Ta carte")
+    assert "card recruit" not in first.body and "board recruit" not in first.body
 
 
 def test_a_card_is_given_its_boards_handler_an_agent_it_owns_born_with_it(auto):
@@ -207,10 +204,10 @@ def test_a_card_is_given_its_boards_handler_an_agent_it_owns_born_with_it(auto):
     [first] = auto.sessions.get("card-1").messages
     assert first.body.startswith("## Le board") and "## Ta carte : 1 « Un tableau »" in first.body and "Une page." in first.body
     args = auto.agent.launches[0][0].args
-    assert "--append-system-prompt" not in args  # the instance declares no file of it: nothing of its own to be told
+    assert "--append-system-prompt" not in args
     assert (
         "card artifact" not in first.body  # what to do is its agent's (ADR 0017, A12)
-        and "debussy board show --id auto --workflow" in first.body  # sent to read the board, not told it
+        and "debussy board show --id auto --workflow" in first.body
         and "Verdict de cadrage" not in first.body
         and "Verdict de cadrage" in auto.boards.card_type("auto").text
     )
@@ -227,13 +224,13 @@ def test_a_board_without_an_handler_gives_none_and_a_card_on_no_board_has_none(a
 def test_a_card_created_during_the_pause_stays_and_the_first_message_starts_its_handler(auto):
     auto.paused = True
     c = new(auto)
-    assert auto.cards.get(c).handler is None  # the pause refused it: the card stays
+    assert auto.cards.get(c).handler is None
     auto.paused = False
     told = auto.cards.tell(c, "Commence.")
     assert (told.outcome, told.name) == ("started", "card-1")
     [first] = auto.sessions.get("card-1").messages
     assert "## Ta carte : 1" in first.body and first.body.endswith("---\n\nCommence.")
-    assert auto.cards.tell(c, "Et ensuite ?").name == "card-1"  # the same session, from then on
+    assert auto.cards.tell(c, "Et ensuite ?").name == "card-1"
 
 
 def test_a_session_of_another_owner_under_the_handlers_name_does_not_block_it(auto):
@@ -266,9 +263,6 @@ def test_a_blank_message_to_the_handler_is_refused(auto):
     assert len(auto.sessions.get("card-1").messages) == before
 
 
-# ---- artifacts
-
-
 def test_an_artifact_is_kept_in_the_media_and_written_in_the_journal(auto, tmp_path):
     c = new(auto)
     a = deposit(auto, c, "demo", tmp_path, "capture écran.png", body="png")
@@ -296,7 +290,7 @@ def test_an_artifact_is_refused_with_the_reason(auto, tmp_path):
     assert kind_of(lambda: auto.cards.deposits.deposit(c, "demo", [tmp_path / "absent.gif"])[0]) == (Kind.NOT_FOUND, "FILE")
     auto.cards.set(c, Change.archived())
     assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
-    assert not auto.media.exists() or not any(auto.media.rglob("*.txt"))  # nothing kept for a refused deposit
+    assert not auto.media.exists() or not any(auto.media.rglob("*.txt"))
 
 
 def test_a_deposit_refused_after_its_copy_keeps_nothing(auto, tmp_path, monkeypatch):
@@ -310,7 +304,7 @@ def test_a_deposit_refused_after_its_copy_keeps_nothing(auto, tmp_path, monkeypa
 
     monkeypatch.setattr(auto.cards._artifacts._media, "keep", archived_meanwhile)
     assert kind_of(lambda: deposit(auto, c, "demo", tmp_path)) == (Kind.REFUSED, "ARCHIVED")
-    assert [f for f in (auto.media / "1").rglob("*") if f.is_file()] == []  # nothing kept, whatever folder it was to go in
+    assert [f for f in (auto.media / "1").rglob("*") if f.is_file()] == []
 
 
 def test_a_file_that_cannot_be_kept_is_refused(auto, tmp_path):
@@ -323,7 +317,7 @@ def test_a_file_that_cannot_be_kept_is_refused(auto, tmp_path):
 def test_an_artifacts_file_is_found_by_its_line(auto, tmp_path):
     c = new(auto)
     a = deposit(auto, c, "demo", tmp_path)
-    assert kind_of(lambda: auto.cards.deposits.artifact(c, "1")) == (Kind.NOT_FOUND, "ARTIFACT")  # the line that created it
+    assert kind_of(lambda: auto.cards.deposits.artifact(c, "1")) == (Kind.NOT_FOUND, "ARTIFACT")
     assert kind_of(lambda: auto.cards.deposits.artifact(c, "x")) == (Kind.NOT_FOUND, "ARTIFACT")
     assert kind_of(lambda: auto.cards.deposits.artifact(c, "99")) == (Kind.NOT_FOUND, "ARTIFACT")
     for f in (auto.media / "1").rglob("*"):
@@ -337,9 +331,6 @@ def test_an_artifacts_label_is_its_type_once_the_board_no_longer_declares_it(aut
     deposit(auto, c, "demo", tmp_path)
     auto.define("auto", '[board]\nname = "Auto"\n[[states]]\nid = "framing"\n')
     assert [x.label for x in auto.cards.get(c).artifacts] == ["demo"]
-
-
-# ---- decisions
 
 
 def test_a_decision_awaited_once_its_artifacts_are_there_opens_the_state_it_guards(auto, tmp_path):
@@ -364,7 +355,7 @@ def test_a_decision_awaited_once_its_artifacts_are_there_opens_the_state_it_guar
     assert auto.sessions.get("card-1").messages[-1].body == "Décision, Verdict de cadrage : Go (verte).\nElle ouvre la gate de build."
     d = auto.cards.get(c)
     assert d.awaited == [] and d.moves[0].refused == "" and [x.text for x in d.decisions] == ["Verdict de cadrage : Go"]
-    assert auto.cards.set(c, Change.to_state("build"), HANDLER).state == "build"  # the handler moves the card, not the core
+    assert auto.cards.set(c, Change.to_state("build"), HANDLER).state == "build"
 
 
 def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_handler(auto, tmp_path):
@@ -373,12 +364,12 @@ def test_a_decision_that_is_not_green_moves_nothing_and_its_note_goes_to_the_han
     assert kind_of(lambda: decide(auto, c, "framing", "revise")) == (Kind.INVALID, "NOTE")
     decided = decide(auto, c, "framing", "revise", "  Trop large : une page seulement.  ")
     assert (decided.taken.green, decided.taken.note, decided.told) == (False, "Trop large : une page seulement.", "queued")
-    assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []  # the handler's turn
+    assert auto.cards.get(c).card.state == "framing" and auto.cards.get(c).awaited == []
     told = auto.sessions.get("card-1").messages[-1].body
     assert told == (
         "Décision, Verdict de cadrage : Réviser le cadrage.\nNote : Trop large : une page seulement.\nElle n'ouvre aucune gate."
     )
-    deposit(auto, c, "framing", tmp_path)  # a new framing: the decision is awaited again
+    deposit(auto, c, "framing", tmp_path)
     assert [x.id for x in auto.cards.get(c).awaited] == ["framing"]
 
 
@@ -406,7 +397,7 @@ def test_a_validation_taken_before_a_new_demo_no_longer_opens_the_state(auto, tm
     deposit(auto, c, "demo", tmp_path)
     auto.cards.set(c, Change.to_state("review"))
     decide(auto, c, "validation", "ok")
-    deposit(auto, c, "demo", tmp_path)  # a new demo since: the validation is no longer fresh
+    deposit(auto, c, "demo", tmp_path)
     assert kind_of(lambda: auto.cards.set(c, Change.to_state("delivered"))) == (Kind.REFUSED, "CONDITION")
     assert [x.id for x in auto.cards.get(c).awaited] == ["validation"]
 
@@ -446,11 +437,8 @@ def test_a_boards_cards_are_offered_the_moves_their_own_journal_opens(auto, tmp_
     deposit(auto, a, "framing", tmp_path)
     placed = {p.card.title: p for p in auto.cards.reads.on_board("auto").columns[0].states[0].cards}
     assert auto.cards.get(str(a)).moves[0].refused and auto.cards.get(str(b)).moves[0].refused == ""
-    assert [x.label for x in placed["A"].awaited] == ["Verdict de cadrage"] and placed["B"].awaited == []  # seen on the board
+    assert [x.label for x in placed["A"].awaited] == ["Verdict de cadrage"] and placed["B"].awaited == []
     assert a != b
-
-
-# ---- the ledger
 
 
 def test_the_migration_that_brings_the_journals_data_keeps_every_line(tmp_path):
@@ -463,20 +451,15 @@ def test_the_migration_that_brings_the_journals_data_keeps_every_line(tmp_path):
     assert (e.kind, e.text, e.data) == ("created", "Ancienne", {})
 
 
-# ---- the card's type and its journal (ADR 0022)
-
-
 def test_a_card_has_its_boards_first_type_or_the_one_it_is_given_and_is_carried_as_it_says(auto, tmp_path):
     c, fix = new(auto), str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
     assert auto.cards.get(c).card.type == "work" and auto.cards.get(fix).card.type == "fix"
     d = auto.cards.get(fix)
-    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.handler is None  # its type gives none
+    assert d.type is not None and (d.type.id, d.type.label) == ("fix", "Correction") and d.handler is None
     assert kind_of(lambda: deposit(auto, fix, "demo", tmp_path)) == (Kind.INVALID, "ARTIFACT")
-    assert (
-        auto.cards.set(fix, Change.to_state("build")).state == "build"
-    )  # the framing decision is not a correction's: it does not concern it
+    assert auto.cards.set(fix, Change.to_state("build")).state == "build"
     assert kind_of(lambda: auto.cards.create(NewCard(title="T", board="auto", type="bug"))) == (Kind.INVALID, "TYPE")
-    assert kind_of(lambda: auto.cards.create(NewCard(title="T", type="fix"))) == (Kind.INVALID, "TYPE")  # on no board, no type
+    assert kind_of(lambda: auto.cards.create(NewCard(title="T", type="fix"))) == (Kind.INVALID, "TYPE")
     assert auto.cards.get(new(auto, board="")).type is None
 
 
@@ -490,10 +473,10 @@ def test_a_line_of_a_kind_its_type_declares_is_written_by_whom_it_allows_and_tol
         "",
     )
     answered = auto.cards.write(c, Write(kind="answer", text="Une seule."))
-    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body == "Réponse : Une seule."  # no anchor
+    assert answered.told == "queued" and auto.sessions.get("card-1").messages[-1].body == "Réponse : Une seule."
     d = auto.cards.get(c)
     assert [(e.kind, e.label) for e in d.journal][-2:] == [("question", "Question au Directeur"), ("answer", "Réponse")]
-    assert [k.id for k in d.writable] == ["answer"]  # what the Director may write, for the console
+    assert [k.id for k in d.writable] == ["answer"]
     assert kind_of(lambda: auto.cards.write(c, Write(kind="question", text="x"))) == (Kind.REFUSED, "NOT_YOURS")
     assert kind_of(lambda: auto.cards.write(c, Write(kind="state", text="build"))) == (Kind.INVALID, "KIND")
     assert kind_of(lambda: auto.cards.write(c, Write(kind="answer", text=" "))) == (Kind.INVALID, "TEXT")
@@ -507,7 +490,7 @@ def test_a_card_whose_type_its_board_no_longer_declares_is_off_its_type(auto):
     fix = str(auto.cards.create(NewCard(title="Un bug", board="auto", type="fix")).id)
     auto.define("auto", AUTO.split('[[types]]\nid = "fix"')[0])
     d = auto.cards.get(fix)
-    assert d.card.type == "fix" and d.type is not None and (d.type.id, d.type.decisions) == ("", [])  # it carries nothing
+    assert d.card.type == "fix" and d.type is not None and (d.type.id, d.type.decisions) == ("", [])
 
 
 def test_the_migration_that_brings_the_cards_type_keeps_every_card_with_none(tmp_path):
@@ -530,19 +513,17 @@ def test_files_alone_go_to_the_handler_and_the_text_is_not_asked(auto):
 
 
 def test_the_handler_is_told_of_a_rename_unless_it_made_it_and_keeps_its_name_and_sessions(auto):
-    c = str(auto.cards.create(NewCard(title="", brief="Une page.", board="auto")).id)  # titled by no one yet: its own to rename
+    c = str(auto.cards.create(NewCard(title="", brief="Une page.", board="auto")).id)
     before = auto.cards.get(c).handler
     assert before is not None
     auto.cards.set(c, Change.titled("Un tableau précis"), Caller("session", before.id))  # by itself: not told
     assert not any("renommée" in m.body for m in auto.sessions.get("card-1").messages)
-    auto.cards.set(c, Change.titled("Un autre titre"))  # by the Director: told
+    auto.cards.set(c, Change.titled("Un autre titre"))
     assert "Ta carte 1 a été renommée : « Un tableau précis » devient « Un autre titre »." in auto.sessions.get("card-1").messages[-1].body
     after = auto.cards.get(c).handler
     assert after is not None and (after.name, after.id) == (before.name, before.id)
     assert [s.id for s in auto.cards.get(c).sessions] == [before.id]
 
-
-# ---- what the handler is told, as the Director said it (card 119)
 
 ASKING = AUTO.replace('id = "review"\nfrom = ["build"]', 'id = "review"\nfrom = ["build"]\ndemandable = ["demo"]').replace(
     'when = { decision = "framing" }', 'when = { decision = "framing" }\ndemandable = ["demo", "framing"]'
@@ -629,8 +610,6 @@ def test_a_message_told_to_the_handler_reaches_it_as_it_is(auto):
     assert last(auto) == "Bonjour"
 
 
-# ---- a decision on an optional artifact (ADR 0021, card 67)
-
 PLANNED = """
 [board]
 name = "Planned"
@@ -676,8 +655,8 @@ def awaited_on(w, c):
 def test_a_decision_on_an_optional_artifact_is_awaited_and_taken_without_it(planned, tmp_path):
     c = new(planned, board="planned")
     deposit(planned, c, "framing", tmp_path)
-    assert awaited_on(planned, c) == [("framing", ["framing"])]  # the plan, not deposited, is ignored
-    decide(planned, c, "framing", "go")  # and does not refuse the verdict
+    assert awaited_on(planned, c) == [("framing", ["framing"])]
+    decide(planned, c, "framing", "go")
     assert planned.cards.set(c, Change.to_state("build"), HANDLER).state == "build"
 
 
@@ -688,7 +667,7 @@ def test_an_optional_artifact_deposited_is_covered_by_the_decision_and_closed_by
     assert awaited_on(planned, c) == [("framing", ["framing", "plan"])]
     decide(planned, c, "framing", "go")
     shelf = {s.type: s for g in planned.cards.get(c).groups for s in g.types}["plan"]
-    assert [v.decision.option for v in shelf.versions] == ["go"]  # the version of the plan is closed by the verdict
+    assert [v.decision.option for v in shelf.versions] == ["go"]
     assert planned.cards.get(c).awaited == []
 
 
@@ -696,11 +675,11 @@ def test_an_optional_artifact_deposited_again_or_for_the_first_time_after_the_ve
     c = new(planned, board="planned")
     deposit(planned, c, "framing", tmp_path)
     decide(planned, c, "framing", "go")
-    deposit(planned, c, "plan", tmp_path)  # a first deposit, which the Director did not see
+    deposit(planned, c, "plan", tmp_path)
     assert awaited_on(planned, c) == [("framing", ["framing", "plan"])]
     assert kind_of(lambda: planned.cards.set(c, Change.to_state("build"))) == (Kind.REFUSED, "CONDITION")
     decide(planned, c, "framing", "go")
-    deposit(planned, c, "plan", tmp_path)  # deposited again
+    deposit(planned, c, "plan", tmp_path)
     assert [x.id for x in planned.cards.get(c).awaited] == ["framing"]
 
 
@@ -712,8 +691,6 @@ def test_a_card_gone_past_the_verdict_is_not_made_stray_by_a_later_plan(planned,
     deposit(planned, c, "plan", tmp_path)  # in build: freshness is judged at the entry only
     assert planned.cards.get(c).card.state == "build" and planned.cards.reads.on_board("planned").strays == []
 
-
-# ---- a verdict sent back is asked again when the card comes back to its gate (card 461)
 
 RETURNS = """
 [board]
@@ -805,7 +782,7 @@ def test_a_validation_sent_back_on_its_demo_is_awaited_again_on_the_same_demo(re
     returns.cards.set(c, Change.to_state("validation"))
     d = returns.cards.get(c)
     assert [(x.id, x.on) for x in d.awaited] == [("validation", ["demo"])]
-    assert len([a for a in d.artifacts if a.type == "demo"]) == 1  # no new deposit
+    assert len([a for a in d.artifacts if a.type == "demo"]) == 1
 
 
 def rest(w, name="card-1"):
@@ -846,9 +823,6 @@ def test_the_boards_read_sees_a_verdict_asked_again_on_a_board_without_tested(re
     returns.cards.set(c, Change.to_state("build"))
     returns.cards.set(c, Change.to_state("validation"))
     assert [(a.card.id, a.word) for a in returns.cards.reads.awaiting().cards] == [(int(c), "awaits")]
-
-
-# ---- a decision that carries comments (card 349)
 
 
 @pytest.fixture
@@ -892,7 +866,7 @@ def test_a_comment_on_the_framing_with_revise_writes_that_decision(auto, tmp_pat
     c = new(auto)
     framing = deposit(auto, c, "framing", tmp_path)
     decided = with_comments(auto, c, "framing", "revise", [Comment(artifact=framing.id, text="Trop large.")])
-    assert (decided.taken.option, decided.taken.note) == ("revise", "- f.txt : « Trop large. »")  # the option's note is the comments
+    assert (decided.taken.option, decided.taken.note) == ("revise", "- f.txt : « Trop large. »")
     assert auto.cards.get(c).awaited == []
 
 
@@ -919,7 +893,7 @@ def test_a_decision_carrying_comments_has_the_shape_of_a_send(reviewed, auto):
     assert kind_of(lambda: with_comments(auto, c, "validation", "fix", many, note="n")) == (Kind.INVALID, "COMMENT")
     empty = [Comment(artifact=demo.id)]
     assert kind_of(lambda: with_comments(auto, c, "validation", "fix", empty, note="n")) == (Kind.INVALID, "COMMENT")
-    assert decide(auto, c, "validation", "ok").taken.green  # no comments: as before
+    assert decide(auto, c, "validation", "ok").taken.green
 
 
 def test_a_decision_with_a_comment_refused_writes_neither_the_comment_nor_the_decision(reviewed, auto):
@@ -935,7 +909,7 @@ def test_a_decision_with_a_comment_refused_writes_neither_the_comment_nor_the_de
 def test_a_decision_refused_stale_writes_no_comment(reviewed, auto, tmp_path):
     c, demo = reviewed
     read = seen_of(auto.cards, c)
-    deposit(auto, c, "demo", tmp_path)  # the gate changed since the reading
+    deposit(auto, c, "demo", tmp_path)
     after = auto.cards.get(c).seen
     line = Decide(decision="validation", option="fix", seen=read, comments=[Comment(artifact=demo.id, text="Zorglub")])
     assert kind_of(lambda: auto.cards.write(c, line, DIRECTOR))[1] == "STALE"

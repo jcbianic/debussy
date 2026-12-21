@@ -17,7 +17,7 @@ def line(world):
     (folder / "ravel.toml").write_text("")
     (folder / "satie.toml").write_text("")
     (folder / "faure.toml").write_text("")
-    world.assignments.report()  # the first pass reads from now on
+    world.assignments.report()
     return world
 
 
@@ -38,8 +38,8 @@ def test_the_end_of_a_run_of_a_delegation_is_told_to_its_owners_current_session_
     last = s.messages[-1]
     assert (last.sender, last.sender_name) == (told.session, "satie · pour ravel")
     assert "La délégation relecture (satie) a fini son run 1 : done." in last.body and "Tout est bon." in last.body
-    assert s.runs[-1].n == 2  # woken to go on
-    assert line.assignments.report() == 0  # told once
+    assert s.runs[-1].n == 2
+    assert line.assignments.report() == 0
 
 
 def test_a_run_stopped_on_purpose_tells_no_one_and_a_run_of_an_assignment_that_is_no_delegation_neither(line):
@@ -80,7 +80,7 @@ def test_while_debussy_is_paused_nothing_is_read_and_what_ended_is_told_at_its_r
     line.paused = False
     assert line.assignments.report() == 1
     body = line.sessions.get(ravel.session).messages[-1].body
-    assert body.startswith("La délégation relecture (satie) a fini son run 1 : done.\n\nTout ce qu'elle a fait")  # no result: none said
+    assert body.startswith("La délégation relecture (satie) a fini son run 1 : done.\n\nTout ce qu'elle a fait")
 
 
 def test_a_word_refused_on_its_way_leaves_the_others_told(line, monkeypatch):
@@ -106,16 +106,16 @@ def test_a_delegation_that_waits_on_its_own_does_not_wake_its_owner(line):
     faure = line.assignments.tell(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
     line.agent.finish(satie.run, result="J'attends fauré.")
     line.sessions.sweep()
-    assert line.assignments.report() == 0  # satie ended its run, but its own delegation still works
-    assert line.sessions.get(ravel.session).session.runs == 1  # ravel is not woken
+    assert line.assignments.report() == 0
+    assert line.sessions.get(ravel.session).session.runs == 1
     line.agent.finish(faure.run, result="Harmonie ok.")
     line.sessions.sweep()
-    assert line.assignments.report() == 1  # faure is told to satie, which goes on
+    assert line.assignments.report() == 1
     woken = line.sessions.get(satie.session)
     assert woken.runs[-1].n == 2
     line.agent.finish(woken.runs[-1].id, result="Tout est bon.")
     line.sessions.sweep()
-    assert line.assignments.report() == 1  # satie has nothing left under it: ravel is told at last
+    assert line.assignments.report() == 1
     assert line.sessions.get(ravel.session).runs[-1].n == 2
 
 
@@ -124,16 +124,16 @@ def test_a_delegation_with_a_message_waiting_does_not_wake_its_owner(line):
     line.sessions.tell(Tell(name=line.sessions.get(satie.session).session.name, text="Encore une chose."), Caller("session", ravel.session))
     line.agent.finish(satie.run, result="Fini.")
     line.sessions.sweep()
-    assert line.sessions.get(satie.session).runs[-1].n == 2  # the word queued sends satie on: it works again
+    assert line.sessions.get(satie.session).runs[-1].n == 2
     assert line.assignments.report() == 0
     assert line.sessions.get(ravel.session).session.runs == 1
 
 
 def test_a_delegation_held_by_a_gate_still_has_the_end_of_its_run_told(line):
     ravel, satie = delegated(line)
-    line.sessions.set_ceilings(SetCeilings(cap=1))  # satie's run fills the machine
+    line.sessions.set_ceilings(SetCeilings(cap=1))
     held = line.assignments.tell(Delegation(to="faure", name="harmonie", text="Vérifie."), Caller("session", satie.session))
-    assert line.sessions.get(held.session).session.status == "held"  # the capacity is full: faure waits for a place
+    assert line.sessions.get(held.session).session.status == "held"
     line.agent.finish(satie.run, result="Fini sans fauré.")
     line.paused = True  # the sweep settles satie's run but starts nothing: faure is still held when the pass reads
     line.sessions.sweep()

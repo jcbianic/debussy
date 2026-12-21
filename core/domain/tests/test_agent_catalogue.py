@@ -95,8 +95,6 @@ def test_variables_say_present_or_absent_by_name():
     assert d.variables(["A", "B"], {"A"}) == [d.Variable("A", True), d.Variable("B", False)]
 
 
-# through Assignments, on an instance with mcp.toml and .env.local
-
 LEAD = Birth(role="lead", owner="ticket:7", cwd="/w", brief="Tu mènes.")
 MCP = (
     '[github]\ncommand = "npx"\nenv = ["GITHUB_TOKEN"]\n'
@@ -128,7 +126,7 @@ def test_a_variable_present_one_empty_and_one_missing_say_present_absent_absent(
     assert [(v.name, v.present) for v in by["github"].variables] == [("GITHUB_TOKEN", True)]
     assert [(v.name, v.present) for v in by["notes"].variables] == [("NOTES_KEY", False), ("NOTES_EMPTY", False)]
     assert by["plain"].variables == []
-    assert c.to_fix == 2  # notes (variables absent) and ghost (undefined), once each
+    assert c.to_fix == 2
     assert by["ghost"].state == "undefined" and not by["ghost"].defined
 
 
@@ -175,7 +173,7 @@ def a_run_calling(world, instance, name, *tools):
 
 
 def test_a_server_page_says_its_tools_with_the_agents_that_called_them_and_where_the_detail_starts(instance, world):
-    assert instance.connector("github").usage.tools == []  # the fixture's run called nothing
+    assert instance.connector("github").usage.tools == []
     a_run_calling(world, instance, "lead-8", ("list_pull_requests", True), ("list_pull_requests", True), ("create_pull_request", False))
     u = instance.connector("github").usage
     got = {t.tool: (t.ok, t.ko, [(a.id, a.name) for a in t.agents]) for t in u.tools}
@@ -183,16 +181,14 @@ def test_a_server_page_says_its_tools_with_the_agents_that_called_them_and_where
     assert got["list_pull_requests"][2][0][0] == "lead" and got["list_pull_requests"][2][0][1]
     assert u.since and len(u.days) == 30 and u.days[-1].ok == 2
     page = instance.connector("github")
-    assert (
-        (page.entry.ok, page.entry.ko) == (sum(x.ok for x in u.days), sum(x.ko for x in u.days)) == (2, 1)
-    )  # the head is what the bars add up to
+    assert (page.entry.ok, page.entry.ko) == (sum(x.ok for x in u.days), sum(x.ko for x in u.days)) == (2, 1)
     assert SECRET not in instance.connector("github").model_dump_json()
 
 
 @pytest.mark.proves("352:C5")
 def test_a_remote_server_says_its_kind_and_its_url_and_never_a_value(instance):
     by = {e.server: e for e in instance.connectors().entries}
-    assert (by["github"].kind, by["ghost"].kind) == ("local", "")  # an undefined server has no kind
+    assert (by["github"].kind, by["ghost"].kind) == ("local", "")
     page = instance.connector("notion")
     assert (page.entry.kind, page.url, page.transport) == ("remote", "https://mcp.example.com/mcp", "http")
     assert page.headers == {"Authorization": "Bearer ${NOTION_TOKEN}"}  # the template, never the value

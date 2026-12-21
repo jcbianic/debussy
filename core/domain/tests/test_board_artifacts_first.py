@@ -90,7 +90,7 @@ def test_556_C5_the_list_opens_no_gate(world):
     assert (with_list.gates, with_list.held, with_list.awaited) == (without.gates, without.held, without.awaited)
 
 
-# T2: the instance's list, combined with the board's.
+# the instance's list, combined with the board's
 TWO = board('[artifacts]\nfirst = ["review"]')
 
 
@@ -152,14 +152,14 @@ def test_wire_reads_the_instances_list_at_each_ask_and_none_while_it_does_not_re
     boards.sync()
     head = '[instance]\nid = "i"\nname = "Inst"\nversion = "0.1.0"\n'
     (tmp_path / "debussy.toml").write_text(head + '[artifacts]\nfirst = ["review"]\n')
-    assert boards.artifacts_first("a") == ["review"]  # no restart
+    assert boards.artifacts_first("a") == ["review"]
     (tmp_path / "debussy.toml").write_text(head + '[artifacts]\nfirst = ["framing"]\n')
     assert boards.artifacts_first("a") == ["framing"]
     (tmp_path / "debussy.toml").write_text(head + "[artifacts]\nfirst = 3\n")
-    assert boards.artifacts_first("a") == []  # 556:C4: an unreadable list leaves the board its own
+    assert boards.artifacts_first("a") == []  # an unreadable list leaves the board its own
 
 
-# T3: the view carries each ranked type with where its place comes from.
+# the view carries each ranked type with where its place comes from
 @pytest.mark.proves("556:C6")
 def test_556_C6_the_board_view_says_each_rank_and_its_origin(world):
     world.first = ["framing", "walkthrough"]

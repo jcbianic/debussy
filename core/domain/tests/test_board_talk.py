@@ -41,7 +41,7 @@ def test_only_the_director_talks_and_only_to_a_recruit(board):
     assert refusal(lambda: board.boards.talk("b", "dev", "x", Caller("session", "s1"))) == ("refused", "DIRECTOR")
     assert refusal(lambda: board.boards.talk("b", "other", "x", DIRECTOR)) == ("refused", "NOT_RECRUIT")
     assert refusal(lambda: board.boards.talk("nope", "dev", "x", DIRECTOR)) == ("not_found", "UNKNOWN")
-    assert board.boards.talk("b", "lead", "x", DIRECTOR).outcome == "started"  # a holder is a recruit as well
+    assert board.boards.talk("b", "lead", "x", DIRECTOR).outcome == "started"
 
 
 def test_a_conversation_belongs_to_the_board_works_in_the_board_s_folder_and_is_titled_by_both(board):
@@ -62,11 +62,11 @@ def test_a_conversation_belongs_to_the_board_works_in_the_board_s_folder_and_is_
 
 def test_the_agent_is_read_only_for_the_conversation_alone(board):
     board.assignments.tell(AssignmentTell(name="dev-card", text="go", birth=Birth(role="dev", owner="card:1")), DIRECTOR)
-    assert launched(board).tools == ("Read", "Write", "Bash")  # its work on a card: whole
+    assert launched(board).tools == ("Read", "Write", "Bash")
     board.boards.talk("b", "dev", "Écris un fichier", DIRECTOR)
     kit = launched(board)
     assert kit.tools == ("Read", "Bash(read *)") and kit.denied == ("Write", "Edit", "NotebookEdit", "Agent")
-    assert len({v.fingerprint for v in board.assignments.agent("dev").versions}) == 1  # the same agent, the same version
+    assert len({v.fingerprint for v in board.assignments.agent("dev").versions}) == 1
 
 
 def test_the_conversations_listed_are_this_agents_at_this_board_and_the_read_only_is_declared(board):
@@ -93,7 +93,7 @@ def test_a_conversation_is_no_relief_it_changes_neither_the_counts_nor_the_pass(
     board.boards.talk("b", "dev", "Bonjour", DIRECTOR)
     assert [(r.agent, r.reliefs, r.working) for r in board.boards.recruits("b")] == before
     assert board.boards.sync().relieved == []
-    assert [c.name for c in board.boards.steward_conversations("b")] == ["steward-b"]  # the steward's: nothing of the talk
+    assert [c.name for c in board.boards.steward_conversations("b")] == ["steward-b"]
 
 
 def test_a_conversation_does_not_collide_with_the_directors_own_with_the_agent(board):
@@ -108,13 +108,13 @@ def test_a_recruit_awaits_the_director_while_a_conversation_of_the_board_has_the
         return {r.agent: r.awaits for r in board.boards.recruits("b") if r.agent in ("dev", "lead")}
 
     said = board.boards.talk("b", "dev", "Où en est-on ?", DIRECTOR)
-    assert awaiting() == {"lead": False, "dev": False}  # it runs
+    assert awaiting() == {"lead": False, "dev": False}
     board.agent.finish(said.run, result="Presque fini.")
     board.sessions.sweep()
     assert awaiting() == {"lead": False, "dev": True}
-    assert [r.working for r in board.boards.recruits("b") if r.agent == "dev"] == [False]  # a dot of its own, never the work's
+    assert [r.working for r in board.boards.recruits("b") if r.agent == "dev"] == [False]
     board.boards.talk("b", "dev", "Merci", DIRECTOR)
-    assert awaiting()["dev"] is False  # the Director answered
+    assert awaiting()["dev"] is False
 
 
 def test_the_directors_other_conversation_with_the_agent_makes_no_recruit_await(board):
@@ -145,19 +145,19 @@ def test_a_conversation_is_found_by_its_thread_not_by_its_name(board):
     board.ledger.db.execute("UPDATE assignments SET name = 'renamed' WHERE name = 'talk-b-dev'")  # the name is an address, read by no one
     assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]
     board.boards.talk("b", "dev", "deux", DIRECTOR)
-    assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]  # the same one, still the live one
+    assert [c.name for c in board.boards.talks("b", "dev").conversations] == ["renamed"]
 
 
 def test_a_stage_steward_tells_the_board_in_a_conversation_of_its_own_post_born_once_then_reused(board):
-    board.boards.tell("b", "Bonjour", DIRECTOR)  # the Director's conversation with the steward
+    board.boards.tell("b", "Bonjour", DIRECTOR)
     lander = board.assignments.tell(
         AssignmentTell(name="landing-b", text="go", birth=Birth(role="lead", owner="board:b", thread="stage:landing")), DIRECTOR
     )
     me = Caller("session", lander.session)
     first = board.boards.tell("b", "Je cale.", me)
     assert first.name == "stage-b-landing" and first.session != lander.session
-    assert board.boards.tell("b", "Encore.", me).name == "stage-b-landing"  # reused, not born again
-    assert board.boards.tell("b", "Et le reste ?", DIRECTOR).name == "steward-b"  # the Director's stays where it was
+    assert board.boards.tell("b", "Encore.", me).name == "stage-b-landing"
+    assert board.boards.tell("b", "Et le reste ?", DIRECTOR).name == "steward-b"
     threads = {a.name: a.thread for a in board.assignments.owned_by(["board:b"])["board:b"].assignments}
     assert threads["stage-b-landing"] == "stage-talk:landing" and threads["steward-b"] == "steward"
 

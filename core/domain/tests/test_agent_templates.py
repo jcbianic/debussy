@@ -44,7 +44,7 @@ def test_the_steward_template_triggers_the_update_notes_at_each_version_change(w
 def test_a_pull_copies_the_template_under_an_emitted_id_and_is_refused_over_a_file_to_a_session_and_for_an_unknown_template(world):
     t = world.assignments._templates
     assert refusal(lambda: t.pull("archivist", Caller("session", "s1"))) == (Kind.REFUSED, "DIRECTOR")
-    assert not agents_of(world).exists()  # nothing written without the Director's act
+    assert not agents_of(world).exists()
     pulled = t.pull("archivist", DIRECTOR)
     assert pulled.state == "pulled"
     written = (agents_of(world) / f"{pulled.agent}.toml").read_text()
@@ -93,7 +93,7 @@ def test_an_agent_that_holds_a_post_with_no_file_is_unfilled_with_the_template_t
 
     posts = [post("archivist", "Poste"), post("archivist", "Poste", "b:2"), post("ravel", "Poste")]
     a = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: posts)
-    [u] = a.unfilled()  # ravel has no template: nothing to pull for it
+    [u] = a.unfilled()
     assert (u.agent, u.posts) == ("archivist", ["Poste (B)", "Poste (B)"])
     a.create(FromTemplate(word="archivist"), DIRECTOR)
     assert a.unfilled() == []
@@ -110,7 +110,7 @@ def test_what_no_agent_runs_is_added_at_its_birth_and_makes_no_version(world):
     # its own, and what none runs once, each once: a whole tool and a pattern (how each is said is the harness's: `test_claude_argv.py`)
     assert world.agent.launches[-1][0].kit.denied == ("WebFetch", "Bash(debussy ticket close *)")
     after = world.assignments.agent("lead")
-    assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]  # the same agent, the same version
+    assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]
 
 
 def test_an_agents_version_does_not_move_when_only_the_package_changes(world, monkeypatch, tmp_path):
@@ -125,10 +125,7 @@ def test_an_agents_version_does_not_move_when_only_the_package_changes(world, mo
     world.assignments = agent_brick.Assignments(world.ledger, world.sessions, ids=world.registry, agents=agents_of(world))
     after = world.assignments.agent("lead")
     assert [v.fingerprint for v in after.versions] == [v.fingerprint for v in before.versions]
-    assert [(v.number, v.declared) for v in after.versions] == [(1, True)]  # the file did not change: the version is still today's
-
-
-# ---- a file says the template it comes from (ADR 0076, PR 3): the agent is found by it
+    assert [(v.number, v.declared) for v in after.versions] == [(1, True)]
 
 
 def declare(world, id, text='instructions = "Tu es là."\n'):
@@ -166,11 +163,11 @@ def test_two_files_from_the_same_template_make_a_reference_to_it_ambiguous(world
         role_born(world, "archivist")
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_AGENT")
     assert "ravel2" in e.value.why and "faure" in e.value.why and "par son id" in e.value.why
-    assert role_born(world, "faure") == "faure"  # an id is never ambiguous
+    assert role_born(world, "faure") == "faure"
 
 
 def test_a_reference_is_the_agent_with_that_id_then_the_agent_from_that_template_then_the_generic_one(world):
-    assert role_born(world, "archivist") == "archivist"  # no file: the generic agent served under the word
+    assert role_born(world, "archivist") == "archivist"
     world.assignments.retire(["ticket:7"], DIRECTOR, "x")
     declare(world, "ravel2", 'template = "archivist"\n')
     assert role_born(world, "archivist") == "ravel2"
@@ -194,8 +191,6 @@ def test_an_agent_from_a_template_is_not_unfilled_for_the_posts_that_name_the_te
     declare(world, "ravel2", 'template = "archivist"\n')
     assert a.unfilled() == []
 
-
-# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0088)
 
 import subprocess  # noqa: E402
 
@@ -273,14 +268,14 @@ def test_a_source_offers_agents_and_the_preview_shows_what_a_pull_would_write(in
     assert [(c.command, c.options) for c in p.commands] == [("debussy agent show", ["--id"])]
     assert (p.face, p.face_missing) == ("avatars/ravel.png", True)
     assert p.face_offer == "ravel.png"
-    assert not (agents_of(instance) / "ravel.toml").exists() and not list(agents_of(instance).glob("*.toml"))  # a preview writes nothing
+    assert not (agents_of(instance) / "ravel.toml").exists() and not list(agents_of(instance).glob("*.toml"))
 
 
 def test_create_without_applying_writes_nothing_and_says_what_pull_says(instance):
     before = instance.assignments._templates.preview("ravel", "acme/templates")  # the screen as it was, before `create` took it over
     made = instance.assignments.create(FromTemplate(word="ravel", source="acme/templates"), DIRECTOR, apply=False)
     assert made.preview == before and made.preview.text == RAVEL
-    assert not list(agents_of(instance).glob("*.toml"))  # nothing written, no id emitted
+    assert not list(agents_of(instance).glob("*.toml"))
 
 
 def test_preview_says_a_skill_a_plugged_source_offers_is_to_pin_at_its_version(instance):
@@ -301,7 +296,7 @@ def test_pull_pins_the_skills_shown_and_plugs_no_source(instance):
     sources = lock(instance)["source"]
     t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version, pins={"tdd": shown.skills_needed[0].version})
     after = lock(instance)
-    assert after["source"] == sources  # no source plugged, none added
+    assert after["source"] == sources
     [line] = after["skill"]
     assert (line["name"], line["source"], line["version"][: len(shown.version)]) == ("tdd", "acme/templates", shown.version)
     assert [(n.name, n.state) for n in instance.library.skills.needs(["tdd", "pr"])] == [("tdd", "here"), ("pr", "unknown")]
@@ -318,8 +313,8 @@ def test_pull_is_refused_when_a_skill_source_moved_since_the_screen(instance, re
         Kind.REFUSED,
         "MOVED",
     )
-    assert not list(agents_of(instance).glob("*.toml"))  # no agent
-    assert (instance.folder.parent / "library.toml").read_text() == before  # no [[agent]] line, no [[skill]] line
+    assert not list(agents_of(instance).glob("*.toml"))
+    assert (instance.folder.parent / "library.toml").read_text() == before
 
 
 def test_a_skill_nobody_offers_is_unknown_and_does_not_block_the_pull(instance):
@@ -432,7 +427,7 @@ def test_a_pull_at_the_version_shown_is_refused_when_the_source_moved_since(inst
     commit_all(remote)
     instance.library.skills.update("", DIRECTOR)
     assert refusal(lambda: t.pull("ravel", DIRECTOR, source="acme/templates", version=shown.version)) == (Kind.REFUSED, "MOVED")
-    assert not list(agents_of(instance).glob("*.toml"))  # nothing written: what was shown is not what the source holds
+    assert not list(agents_of(instance).glob("*.toml"))
     again = t.preview("ravel", "acme/templates")
     id = t.pull("ravel", DIRECTOR, source="acme/templates", version=again.version).agent
     assert (agents_of(instance) / f"{id}.toml").read_text() == again.text
@@ -488,8 +483,8 @@ def test_an_agent_pulled_from_a_source_says_when_its_file_moved_there_and_is_not
     commit_all(remote)
     instance.library.skills.update("", DIRECTOR)
     [view] = [v for v in t.list() if v.source]
-    assert view.update  # the short id of the version the source holds
-    assert (agents_of(instance) / f"{id}.toml").read_text() == RAVEL  # information only: nothing is written
+    assert view.update
+    assert (agents_of(instance) / f"{id}.toml").read_text() == RAVEL
 
 
 def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page_and_in_the_organisation(world):
@@ -500,13 +495,13 @@ def test_an_agent_from_a_template_holds_the_posts_that_name_its_word_on_its_page
         world.ledger, world.sessions, ids=world.registry, agents=agents_of(world), posts=lambda: [post("Poste"), post("Autre")]
     )
     [h] = a.agents().places[0].agents
-    assert h.agent == "archivist"  # no file: the generic agent served under the word holds it
+    assert h.agent == "archivist"
     id = a.create(FromTemplate(word="archivist"), DIRECTOR).id
-    assert [(p.agent, p.post) for p in a.agent(id).posts] == [(id, "Poste"), (id, "Autre")]  # the post names it by its template's word
+    assert [(p.agent, p.post) for p in a.agent(id).posts] == [(id, "Poste"), (id, "Autre")]
     listing = a.agents()
-    assert [x.id for x in listing.agents] == [id]  # one agent, none other under the word
+    assert [x.id for x in listing.agents] == [id]
     [h] = listing.places[0].agents
-    assert (h.agent, [p.post for p in h.posts]) == (id, ["Poste", "Autre"])  # held by the agent the word names, not by the word
+    assert (h.agent, [p.post for p in h.posts]) == (id, ["Poste", "Autre"])
     assert a.kinds() == {id: "keeper"}
 
 
@@ -561,8 +556,8 @@ def test_two_agents_pulled_from_two_sources_for_one_word_are_refused_naming_both
     [
         ((("a/x", "b/y"),), "to_plug", ["a/x", "b/y"]),  # OR inside a block, none plugged
         ((("acme/templates", "b/y"), ("c/z",)), "to_plug", ["c/z"]),  # AND between blocks: only the unsatisfied one
-        ((("acme/templates",),), "unknown", []),  # every block satisfied, the skill still absent
-        ((), "unknown", []),  # nothing said
+        ((("acme/templates",),), "unknown", []),
+        ((), "unknown", []),
     ],
 )
 def test_a_missing_skill_is_to_plug_where_a_block_is_unsatisfied(instance, requires, state, sources):

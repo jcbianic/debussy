@@ -79,7 +79,7 @@ def test_a_notice_held_for_the_relief_is_under_the_relief_that_took_it(tempo):
     tempo.agent.usage(run, used=150_000, window=200_000)
     tempo.agent.finish(run, result="Fait.")
     tempo.sessions.sweep()
-    tempo.cards.set(b, Change.to_state("staging"))  # held for the relief
+    tempo.cards.set(b, Change.to_state("staging"))
     assert [(r.n, [h.card for h in r.cards]) for r in stage(tempo).reliefs] == [(1, [int(a), int(b)])]
     relieve(tempo)
     got = {r.n: [h.card for h in r.cards] for r in stage(tempo).reliefs}
@@ -121,7 +121,7 @@ def test_a_card_that_left_for_the_archivist_or_was_archived_stays_under_its_reli
 
 def test_cards_told_before_the_lines_are_under_the_unknown_relief(tempo):
     a, b = new(tempo), new(tempo)
-    tempo.cards.set(a, Change.to_state("staging"))  # a line
+    tempo.cards.set(a, Change.to_state("staging"))
     tempo.paused = True  # no notice, so no line: the entry is written below as the history left it
     tempo.cards.set(b, Change.to_state("staging"))
     entered = tempo.cards.get(b).card.state_at
@@ -144,9 +144,6 @@ def test_the_guard_has_no_reliefs(world):
     world.define("veille", TEMPO + '\n[watch]\nsteward = "gardien"\nstalled = "15m"\n')
     new_ = world.cards.create(NewCard(title="x", board="veille"))
     assert new_ and all(m.reliefs == [] for m in world.boards.stewards("veille").stewards if m.kind == "task")
-
-
-# The pure rule.
 
 
 class A:

@@ -53,9 +53,9 @@ def test_the_pool_is_five_cards_by_default_and_the_post_may_say_its_threshold():
 @pytest.mark.parametrize(
     ("watch", "place"),
     [
-        ('[watch]\nstalled = "30m"\n', "watch.steward"),  # the role is required
+        ('[watch]\nstalled = "30m"\n', "watch.steward"),
         ('[watch]\nsteward = "inconnu"\nstalled = "30m"\n', "watch.steward : l'agent 'inconnu' n'est déclaré"),
-        ('[watch]\nsteward = "gardien"\n', "watch.stalled"),  # no default: the board says its threshold
+        ('[watch]\nsteward = "gardien"\n', "watch.stalled"),
         ('[watch]\nsteward = "gardien"\nstalled = "0m"\n', "watch.stalled"),
         ('[watch]\nsteward = "gardien"\nstalled = "8d"\n', "watch.stalled"),
         ('[watch]\nsteward = "gardien"\nstalled = 30\n', "watch.stalled"),
@@ -111,8 +111,8 @@ def test_a_watch_says_the_instant_a_card_will_be_stalled_and_stalls_on_it():
     since = "2026-11-19T10:00:00Z"
     assert w.stalls_at("idle", since, "") == "2026-11-19T10:15:00Z"
     assert w.stalls_at("failed", since, "2026-11-19T09:00:00Z") == "2026-11-19T10:15:00Z"  # a line from before the stop explains nothing
-    assert w.stalls_at("working", since, "") == "" and w.stalls_at("done", since, "") == ""  # not a stop
-    assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""  # a line since the stop explains it
+    assert w.stalls_at("working", since, "") == "" and w.stalls_at("done", since, "") == ""
+    assert w.stalls_at("idle", since, "2026-11-19T10:05:00Z") == ""
     assert w.stalls_at("handed", since, "") == ""  # a stage steward has it: not a stop
     for now, at in (("2026-11-19T10:14:59Z", False), ("2026-11-19T10:15:00Z", True), ("2026-11-19T10:16:00Z", True)):
         assert w._stalls("idle", since, "", now) is at
@@ -133,7 +133,7 @@ def test_a_silent_out_of_the_grammar_is_refused_with_an_example(value):
 
 def test_a_card_is_silent_silent_minutes_after_its_last_line_when_it_runs():
     w = c.Watch(c.Post(m.TASK_STEWARD, "gardien"), stalled=30, silent=45)
-    assert w.silences_at("running", "2026-11-19T10:00:00Z") == "2026-11-19T10:45:00Z"  # a later line moves it
+    assert w.silences_at("running", "2026-11-19T10:00:00Z") == "2026-11-19T10:45:00Z"
     assert w.silences_at("running", "2026-11-19T10:30:00Z") == "2026-11-19T11:15:00Z"
     assert w.silences_at("running", "") == ""
     for word in ("idle", "failed", "unstarted", "awaits", "asks", "queued", "paused", "done", "manual", "handed"):
@@ -175,4 +175,4 @@ def test_a_card_with_a_sub_card_at_work_is_not_stalled_and_one_whose_sub_cards_e
     assert f._children_at_work == (3,) and at == "" and not doing.stalled
     f, doing, at = seen(c.Child(2, "success"), c.Child(3, "failure"))
     assert f._children_at_work == () and at == "2026-11-19T10:30:00Z" and doing.stalled
-    assert seen()[2] == "2026-11-19T10:30:00Z"  # a card with no sub-card is a candidate as before
+    assert seen()[2] == "2026-11-19T10:30:00Z"

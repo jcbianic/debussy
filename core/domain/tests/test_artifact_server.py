@@ -84,5 +84,4 @@ def test_two_deposits_at_two_commits_are_two_versions_and_at_one_commit_one(w):
     w.deposit(APP, commit="fedcba9876543210")
     (v1, v2) = m.versions(w.artifacts.of(OWNER).values(), {})["app"]
     assert (len(v1.artifacts), len(v2.artifacts)) == (2, 1)
-    # the row keeps what was deposited
     assert [a.deposit.commit for a in w.artifacts.of(OWNER).values()] == [COMMIT, COMMIT, "fedcba9876543210"]

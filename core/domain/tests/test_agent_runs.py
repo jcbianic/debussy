@@ -49,7 +49,7 @@ def read(world, **window: str | int) -> AgentCosts:
 def test_the_runs_of_each_whole_assignment_are_read_over_those_that_ended(world):
     for n, runs in enumerate([1, 1, 2, 5, 3, 8], 1):
         tried(world, n, "2026-11-10", runs)
-    outcomes = {1: "success", 2: "success", 3: "success", 4: "success", 5: "failure"}  # the sixth is under way
+    outcomes = {1: "success", 2: "success", 3: "success", 4: "success", 5: "failure"}
     work(world, outcomes)
     x = read(world).runs
     assert (x.resolved, x.mean, x.median, x.unresolved, x.under_way) == (4, 2.25, 1.5, 1, 1)

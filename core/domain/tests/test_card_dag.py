@@ -104,7 +104,7 @@ def test_a_dag_that_is_wrong_is_refused_with_its_place_and_deposits_nothing(auto
     kind, code = kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", V1.replace("['a', 'b']", "['zz']")))
     assert (kind, code) == (Kind.INVALID, "DAG")
     assert [t.count for g in auto.cards.get("1").groups for t in g.types if t.type == "plan"] == [0]
-    assert kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", V1 + V1)) == (Kind.INVALID, "DAG")  # a box id twice
+    assert kind_of(lambda: put(auto, "plan", tmp_path, "dag.toml", V1 + V1)) == (Kind.INVALID, "DAG")
 
 
 def test_a_dag_is_one_file(auto, tmp_path):
@@ -119,9 +119,6 @@ def test_only_the_last_dag_of_a_type_has_its_boxes_in_the_view(auto, tmp_path):
     put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre"))
     old, last = [a for a in auto.cards.get("1").artifacts if a.type == "plan"]
     assert (old.nodes, old.tally) == ([], {}) and [n.label for n in last.nodes] == ["Cadre", "Données", "API"]
-
-
-# ---- the answers carried from a version to the next, by the pure read of the journal
 
 
 def held(*versions):
@@ -155,9 +152,6 @@ def test_a_box_whose_label_alone_changed_stays_done_and_a_question_not_asked_is_
     a, b, _ = last.nodes
     assert (a.label, a.state, [q.asked for q in a.questions]) == ("Cadre", "done", [True, False])
     assert b.state == "ready"
-
-
-# ---- sending a box (D2 quater: the whole box, one at a time, by the Director)
 
 
 def rest(w):
@@ -231,7 +225,7 @@ def test_three_answers_out_of_five_are_refused_with_the_count(auto, tmp_path):
     with pytest.raises(DomainError) as e:
         auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2"), ans(place, "q3")]), DIRECTOR)
     assert "la boîte `a` attend 5 réponses, l'envoi en porte 3" in e.value.why
-    assert [x.kind for x in auto.cards.get("1").journal].count("reply") == 0  # all or none
+    assert [x.kind for x in auto.cards.get("1").journal].count("reply") == 0
 
 
 def test_a_note_alone_is_an_answer(auto, tmp_path):
@@ -260,7 +254,7 @@ def test_a_blocked_box_and_a_dashed_box_are_not_sent(auto, tmp_path):
     with pytest.raises(DomainError) as e:
         auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "BLOCKED") and "envoyez d'abord `a`" in e.value.why
-    assert box(auto, "c").state == "dashed"  # it asks nothing, so nothing of it can be answered
+    assert box(auto, "c").state == "dashed"
     assert kind_of(lambda: auto.cards.write("1", ans(place, "zz"), DIRECTOR)) == (Kind.INVALID, "QUESTION")
 
 
@@ -275,7 +269,7 @@ def test_a_box_rewritten_since_is_refused(auto, tmp_path):
 
 def test_a_box_removed_since_is_refused_as_rewritten(auto, tmp_path):
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    put(auto, "plan", tmp_path, "dag.toml", V1.split("[[nodes]]\nid = 'b'")[0])  # b and c are gone, neither was done
+    put(auto, "plan", tmp_path, "dag.toml", V1.split("[[nodes]]\nid = 'b'")[0])
     with pytest.raises(DomainError) as e:
         auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "STALE")
@@ -285,7 +279,7 @@ def test_a_box_unchanged_after_a_redeposit_is_sent_on_the_current_version(auto, 
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes.").replace("Données", "Les données")).id
-    auto.cards.write("1", ans(place, "q3"), DIRECTOR)  # `b` is the box the Director saw on the first version
+    auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     replies = [x for x in auto.cards.get("1").journal if x.kind == "reply"]
     assert len(replies) == 3
     assert box(auto, "b").state == "done" and box(auto, "c").state == "dashed"
@@ -296,11 +290,8 @@ def test_the_last_answer_to_a_box_written_on_the_current_version_counts_for_its_
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
     auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     v2 = put(auto, "plan", tmp_path, "dag.toml", V1.replace("Périmètre", "Cadre")).id
-    auto.cards.write("1", Answers(answers=[ans(v2, "q1", "y"), ans(v2, "q2")]), DIRECTOR)  # a resend, on the current version
+    auto.cards.write("1", Answers(answers=[ans(v2, "q1", "y"), ans(v2, "q2")]), DIRECTOR)
     assert box(auto, "a").questions[0].answer.option == "y"
-
-
-# ---- the redeposit: `reopen` and `dropped`, checked under the lock against the current version
 
 
 def redeposit(w, tmp_path, text):
@@ -328,7 +319,7 @@ def test_a_done_box_whose_questions_change_is_refused_without_reopen_and_accepte
     redeposit(auto, tmp_path, changed.replace("needs = []\n", "needs = []\nreopen = true\n", 1))
     a = box(auto, "a")
     assert a.state == "reopened"
-    assert [(q.id, q.answer.option if q.answer else None) for q in a.questions] == [("q1", "x"), ("q2", None)]  # q1 did not change: kept
+    assert [(q.id, q.answer.option if q.answer else None) for q in a.questions] == [("q1", "x"), ("q2", None)]
 
 
 def test_a_question_added_or_removed_on_a_done_box_reopens_it_too(auto, tmp_path):
@@ -350,7 +341,7 @@ def test_every_box_at_fault_is_named(auto, tmp_path):
 
 
 def test_reopen_on_a_box_not_done_or_unchanged_is_refused_as_pointless(auto, tmp_path):
-    put(auto, "plan", tmp_path, "dag.toml", V1)  # nothing done yet
+    put(auto, "plan", tmp_path, "dag.toml", V1)
     assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("needs = []\n", "needs = []\nreopen = true\n", 1))) == (
         Kind.REFUSED,
         "REOPEN",
@@ -381,7 +372,6 @@ def test_a_done_box_that_disappears_needs_dropped_and_dropped_needs_a_done_box_g
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DROPPED") and "`a`" in e.value.why
     redeposit(auto, tmp_path, 'dropped = ["a"]\n' + without_a)
     assert [n.id for n in [a for a in auto.cards.get("1").artifacts if a.type == "plan"][-1].nodes] == ["b"]
-    # `dropped` that names a box still there, or one that was never done, is pointless
     assert kind_of(lambda: redeposit(auto, tmp_path, 'dropped = ["b"]\n' + without_a)) == (Kind.REFUSED, "DROPPED")
     assert kind_of(lambda: redeposit(auto, tmp_path, 'dropped = ["zz"]\n' + without_a)) == (Kind.REFUSED, "DROPPED")
 
@@ -400,22 +390,19 @@ def test_a_send_landing_just_before_the_deposit_is_seen_by_the_check(auto, tmp_p
     assert kind_of(lambda: redeposit(auto, tmp_path, V1.replace("Quel délai ?", "Quel délai, enfin ?"))) == (Kind.REFUSED, "REOPEN")
 
 
-# ---- the verdict and the wait, box by box
-
-
 def test_the_verdict_waits_until_every_box_is_done_dashed_ones_included_then_for_the_pieces_after_the_last_send(auto, tmp_path):
     put(auto, "notes", tmp_path, "cadrage.md", "x")
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    assert auto.cards.get("1").groups  # dag deposited
+    assert auto.cards.get("1").groups
     assert open_types(auto) == ["plan"]
     auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     auto.cards.write("1", ans(place, "q3"), DIRECTOR)
-    assert open_types(auto) == ["plan"]  # c is dashed: not done
+    assert open_types(auto) == ["plan"]
     v2 = V1.replace("needs = ['a', 'b']\ncontext = 'À préciser.'\n", "needs = ['a', 'b']\n") + Q.format("q4", "Quelle API ?")
     place2 = put(auto, "plan", tmp_path, "dag.toml", v2).id
     assert open_types(auto) == ["plan"]
     auto.cards.write("1", ans(place2, "q4"), DIRECTOR)
-    assert open_types(auto) == []  # every box done...
+    assert open_types(auto) == []
     assert interactive_at(auto) > place2  # ...and the verdict only on the pieces deposited after the last send
 
 
@@ -442,14 +429,14 @@ def test_the_card_waits_for_the_director_only_with_a_box_ready_or_reopened_else_
     rest(auto)
     dashed_only = "[[nodes]]\nid = 'a'\nlabel = 'A'\nneeds = []\n"
     put(auto, "plan", tmp_path, "dag.toml", dashed_only)
-    assert waits(auto) != "director"  # a box dashed: the agent fills it
+    assert waits(auto) != "director"
     rest(auto)
     place = put(auto, "plan", tmp_path, "dag.toml", V1).id
-    assert waits(auto) == "director"  # `a` is ready
+    assert waits(auto) == "director"
     auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
     auto.cards.write("1", ans(place, "q3"), DIRECTOR)
     rest(auto)
-    assert waits(auto) != "director"  # only `c`, dashed, is left: the agent's
+    assert waits(auto) != "director"
 
 
 def test_the_shelf_counts_the_boxes_ready_or_reopened_as_open(auto, tmp_path):
@@ -457,10 +444,7 @@ def test_the_shelf_counts_the_boxes_ready_or_reopened_as_open(auto, tmp_path):
     shelf = lambda: next(t for g in auto.cards.get("1").groups for t in g.types if t.type == "plan")  # noqa: E731
     assert shelf().open == 1
     auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
-    assert shelf().open == 1  # `b` is ready now
-
-
-# ---- the follow-up of a box sent: sent, working, taken (vN)
+    assert shelf().open == 1
 
 
 def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_that_took_it(auto, tmp_path):
@@ -468,15 +452,12 @@ def test_a_box_sent_is_followed_from_sent_to_working_to_taken_with_the_version_t
     rest(auto)
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("", 0)
     auto.cards.write("1", Answers(answers=[ans(place, "q1"), ans(place, "q2")]), DIRECTOR)
-    assert (box(auto, "a").progress, box(auto, "b").progress) == ("working", "")  # the handler was woken: a run is going
+    assert (box(auto, "a").progress, box(auto, "b").progress) == ("working", "")
     rest(auto)
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("sent", 0)
     put(auto, "plan", tmp_path, "dag.toml", V1.replace("À préciser.", "Les routes."))
     assert (box(auto, "a").progress, box(auto, "a").taken) == ("taken", 2)
     assert box(auto, "b").progress == ""
-
-
-# ---- commenting a box: said to the handler, nothing else moves
 
 
 def test_a_comment_on_a_blocked_box_is_told_to_the_handler_and_changes_no_state(auto, tmp_path):

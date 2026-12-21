@@ -52,7 +52,7 @@ def test_an_unknown_outcome_is_invalid_and_nothing_is_archived(world):
 
 
 def test_a_conversation_that_works_is_refused_and_nothing_is_archived_or_written(world):
-    kept(world)  # its run goes on
+    kept(world)
     with pytest.raises(DomainError) as e:
         world.assignments.archive("keeper-9", outcome="done")
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "WORKING")

@@ -76,9 +76,7 @@ def test_the_current_session_of_an_assignment_is_the_live_one_before_an_archived
     world.sessions.archive(ids[1], DIRECTOR)
     seen = world.assignments.reach(["ticket:7"], 8)["ticket:7"]
     oracle = world.assignments.owned_by(["ticket:7"])["ticket:7"]
-    assert (
-        len(ids) == len({s.id for s in seen.assignments[0].sessions}) == 2 and seen.current().id == oracle.current().id
-    )  # all archived, same second: the last saved
+    assert len(ids) == len({s.id for s in seen.assignments[0].sessions}) == 2 and seen.current().id == oracle.current().id
     assert (seen.assignment().key, seen.assignment().archived) == (oracle.assignment().key, oracle.assignment().archived)
 
 

@@ -52,7 +52,7 @@ def test_an_assignment_that_works_is_refused_with_working_and_nothing_is_archive
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "WORKING")
     assert not world.assignments.get("keeper-9").assignment.archived
 
-    sub = delegated(world, first)  # its delegation works, itself at rest
+    sub = delegated(world, first)
     rests(world, first)
     with pytest.raises(DomainError) as e:
         world.assignments.archive("keeper-9", reason="rotation finie")
@@ -63,7 +63,7 @@ def test_an_assignment_that_works_is_refused_with_working_and_nothing_is_archive
 def test_archiving_twice_gives_the_same_result(world):
     rests(world, kept(world, "Commence."))
     assert world.assignments.archive("keeper-9", reason="r").archived
-    again = world.assignments.archive("keeper-9", reason="r")  # nothing left to archive: nothing done
+    again = world.assignments.archive("keeper-9", reason="r")
     assert again.archived and [s.archived for s in world.assignments.get("assignment:1").sessions] == [True]
 
 

@@ -41,7 +41,7 @@ def test_a_stalled_card_goes_to_its_keeper_else_the_first_task_steward_with_a_pl
     kept = {4: "task-b-1", 5: "task-b-2"}
     out = watched("b", cards, {3: ("2026-11-10T09:03:00Z",)}, kept, o, "2026-11-10T10:00:00Z")
     assert [(s.card.id, s.steward.name) for s in out if s.steward] == [(1, "task-b-1"), (2, "task-b-2"), (4, "task-b-1"), (5, "task-b-2")]
-    assert [s.card.id for s in out] == [1, 2, 4, 5]  # 3 was told this stop
+    assert [s.card.id for s in out] == [1, 2, 4, 5]
     assert (out[0].kind, out[0].key, out[0].keeper) == ("watch", (card(1).state_at, "1", "2026-11-10T09:01:00Z"), "task-b-1")
     assert "il y a 59 min" in out[0].text and "Essai 1/2" in out[0].text
     assert out[0].steward is not None and out[0].steward.title == "Task Steward 1 du board b"

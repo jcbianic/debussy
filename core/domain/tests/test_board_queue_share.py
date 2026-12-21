@@ -17,8 +17,8 @@ def test_a_board_has_no_share_until_the_director_sets_one(world):
     view = world.boards.set_queue_share("alpha", SetQueueShare(value=2), DIRECTOR)
     assert (view.board, view.share) == ("alpha", 2)
     assert world.boards.queue_share("alpha") == 2
-    assert world.boards.queue_share("alpha") == 2  # kept by the ledger, read by every pass
-    assert world.boards.set_queue_share("alpha", SetQueueShare(value=0), DIRECTOR).share == 0  # 0 lifts it
+    assert world.boards.queue_share("alpha") == 2
+    assert world.boards.set_queue_share("alpha", SetQueueShare(value=0), DIRECTOR).share == 0
     assert world.boards.queue_share("alpha") == 0
 
 

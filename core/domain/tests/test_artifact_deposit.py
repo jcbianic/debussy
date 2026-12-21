@@ -117,7 +117,7 @@ def test_a_capture_with_no_config_is_taken_in_the_reference_and_the_manifest_ord
     both = ArtifactType(
         "s", "S", form="captures", axes=(("device", ("mobile", "desktop")), ("theme", ("dark", "light"))), default=(("theme", "light"),)
     )
-    assert both.reference == "device=mobile,theme=light"  # an axis the default leaves out takes its first value
+    assert both.reference == "device=mobile,theme=light"
     m = w.file(
         "m.toml", manifest(("c.png", "after", ""), ("a.png", "after", 'config = "device=desktop,theme=dark"'), ("b.png", "after", ""))
     )
@@ -176,7 +176,7 @@ def test_pruned_files_are_marked_in_the_owners_transaction_then_dropped(w):
     [pr] = w.deposit(LINK, url="https://example.org/pull/1")
     with w.ledger.lock, w.ledger.transaction():
         w.artifacts.prune(OWNER, [a.place, pr.place], 9)
-    w.artifacts.drop(OWNER, [a.place, pr.place])  # a link has no file to drop
+    w.artifacts.drop(OWNER, [a.place, pr.place])
     assert w.kept() == ["b.md"] and {n: x.pruned for n, x in w.artifacts.of(OWNER).items()} == {1: 9, 2: 0, 3: 9}
     with pytest.raises(RuntimeError, match="transaction"):
         w.artifacts.prune(OWNER, [b.place], 10)
@@ -212,9 +212,6 @@ def test_a_deposit_from_before_the_folders_stays_flat_and_is_read_and_pruned_as_
         w.artifacts.prune(OWNER, [a.place, old.place], 9)
     w.artifacts.drop(OWNER, [a.place, old.place])
     assert w.kept() == [] and not flat.exists()
-
-
-# ---- a folder a recipe wrote (ADR 0099): what the form takes of it, and the commit its depositor read
 
 
 def out(w: World, name: str, files: dict[str, bytes | str]) -> Path:
@@ -263,8 +260,6 @@ def test_a_folder_is_refused_on_any_other_form(w):
         assert kind_of(lambda t=t: w.deposit(t, folder=folder)) == (Kind.INVALID, "ARTIFACT")
     assert kind_of(lambda: w.deposit(NOTES, [w.file("x.md")], folder=folder)) == (Kind.INVALID, "ARTIFACT")
 
-
-# ---- a clip is a capture
 
 WEBM = b"\x1a\x45\xdf\xa3" + b"\0" * 8
 MP4 = b"\0\0\0\x18ftypisom"
@@ -318,7 +313,7 @@ def test_a_capture_whose_bytes_do_not_say_its_name_is_refused_and_the_message_ci
 def test_a_clip_at_fifty_megabytes_passes_in_captures_and_in_a_file(w):
     m = w.file("m.toml", manifest(("a.webm", "after", "")))
     assert [x.name for x in w.deposit(CLIPS, [m, _sparse(w, "a.webm", 50_000_000)])] == ["a.webm"]
-    assert [x.name for x in w.deposit(NOTES, [_sparse(w, "film.mov", 50_000_000)])] == ["film.mov"]  # a file piece: only the ceiling
+    assert [x.name for x in w.deposit(NOTES, [_sparse(w, "film.mov", 50_000_000)])] == ["film.mov"]
 
 
 @pytest.mark.proves("507:C5")

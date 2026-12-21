@@ -130,8 +130,8 @@ def test_the_tricky_file_places_what_it_places():
     found = places(TRAP)
     assert found["board"] == 2
     assert found["board.name"] == 3
-    assert found["board.steward"] == 4  # a quoted key
-    assert found["board.recruits"] == 5  # a list over several lines
+    assert found["board.steward"] == 4
+    assert found["board.recruits"] == 5
     assert [found[f"states[{i}]"] for i in range(2)] == [10, 17]  # the `[[states]]` in a brief and in a comment count for nothing
     assert "states[2]" not in found
     assert found["states[1].sort"] == found["states[1].sort.by"] == 19

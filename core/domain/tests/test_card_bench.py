@@ -30,7 +30,7 @@ def test_a_card_with_no_repository_has_its_bench_and_works_in_its_board_s_workdi
     world.with_benches(None, benches)
     card = world.cards.create(NewCard(title="Le tri", board="auto"))
     assert (benches / str(card.id)).is_dir()
-    assert world.cards.get(str(card.id)).handler.cwd == str(world.folder.parent)  # as before: the board's workdir
+    assert world.cards.get(str(card.id)).handler.cwd == str(world.folder.parent)
     assert f"`{benches / str(card.id)}`" in first_message(world, card.id)
 
 

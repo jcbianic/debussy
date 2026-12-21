@@ -145,7 +145,7 @@ def test_an_issue_is_offered_as_github_told_it_with_the_statuses_of_its_projects
     ]
     found = armed.cards.armable("p")
     first, second = (x.issue for x in found.issues)
-    assert found.statuses == ["In progress", "Todo"]  # each once, in the order met
+    assert found.statuses == ["In progress", "Todo"]
     assert [(p.project, p.status) for p in first.projects] == [("Roadmap", "In progress")]
     assert (first.ref, first.body, first.assignees, first.milestone, first.labels, first.updated_at) == (
         "acme/produit#12",
@@ -239,10 +239,10 @@ def test_a_long_title_is_cut_to_one_line_and_an_empty_one_is_the_issues_referenc
 
 def test_an_issue_arms_one_card_not_archived_at_most(armed):
     armed.cards.create(Arm(board="p", issue=12))
-    e = refusal(lambda: armed.cards.create(Arm(board="p", group="v5", issue=12)))  # from another group, the same issue
+    e = refusal(lambda: armed.cards.create(Arm(board="p", group="v5", issue=12)))
     assert (e.kind, e.code, e.why) == (Kind.REFUSED, "ARMED", "l'issue acme/produit#12 a déjà sa carte : 1")
     armed.cards.set("1", Change.archived(reason="en double"), DIRECTOR)
-    assert armed.cards.armable("p").issues[0].card is None  # its card archived: it may be armed again
+    assert armed.cards.armable("p").issues[0].card is None
     assert armed.cards.create(Arm(board="p", issue=12)).id == 2
 
 

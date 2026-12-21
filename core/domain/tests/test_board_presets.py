@@ -32,7 +32,7 @@ def test_the_grammar_reads_presets_and_a_view_lists_them(world):
     [
         ('[[presets]]\nid = "a"\n[[presets]]\nid = "a"\n', "deux fois"),
         ('[[presets]]\nid = "a"\n[presets.states]\nnope = 1\n', "n'est pas"),
-        ('[[presets]]\nid = "a"\n[presets.paused]\nstates = ["done"]\n', "pas de pause"),  # an end state has no pause
+        ('[[presets]]\nid = "a"\n[presets.paused]\nstates = ["done"]\n', "pas de pause"),
         ('[[presets]]\nid = "a"\ncapacity = 100\n', "de 0 à 99"),
         ('[[presets]]\nid = "a"\n[presets.states]\nbuild = -1\n', "de 0 à 99"),
         ('[[presets]]\nid = "a"\nspeed = 1\n', "clé inconnue"),
@@ -50,13 +50,13 @@ def test_applying_a_preset_is_complete_on_what_it_names_and_leaves_the_rest(worl
     world.boards.set_capacity("b", SetCapacity(value=3, state="frame"))
     world.boards.set_pause("b", SetPause(paused=True))
     world.boards.apply_preset("b", ApplyPreset(preset="framing"))
-    assert world.boards.capacity("b") == 0  # named: 0 lifts it
+    assert world.boards.capacity("b") == 0
     assert world.boards.state_capacity("b") == {"frame": 3, "build": 1}  # frame: not named, left
     assert world.boards.state_pause("b").keys() == {"build"}
-    assert world.boards.paused("b") is True  # the board's pause is not the preset's
+    assert world.boards.paused("b") is True
     board = world.boards.apply_preset("b", ApplyPreset(preset="building"))
     assert world.boards.state_capacity("b") == {"frame": 2}
-    assert world.boards.state_pause("b").keys() == {"frame"}  # what the other paused is resumed
+    assert world.boards.state_pause("b").keys() == {"frame"}
     assert (board.preset, board.modified) == ("building", False)
     assert world.boards.get("b").board.preset == "building"
 
@@ -73,7 +73,7 @@ def test_two_inverse_presets_undo_each_other(world):
 def test_the_view_says_modified_once_a_setting_the_preset_names_moved(world):
     world.define("b", PRESETS)
     world.boards.apply_preset("b", ApplyPreset(preset="framing"))
-    world.boards.set_capacity("b", SetCapacity(value=2, state="frame"))  # not named by it: still itself
+    world.boards.set_capacity("b", SetCapacity(value=2, state="frame"))
     assert world.boards.get("b").board.modified is False
     world.boards.set_capacity("b", SetCapacity(value=4, state="build"))
     board = world.boards.get("b").board

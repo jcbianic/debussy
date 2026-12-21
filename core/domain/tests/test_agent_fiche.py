@@ -32,7 +32,7 @@ def test_the_fiche_shows_the_file_whole_the_settings_the_versions_and_the_last_a
     assert f"```toml\n{FILE.rstrip()}\n```" in page and "agents/lead.toml" in page
     assert "opus" in page and "high" in page and "Read, Bash" in page
     assert "1 version" in page
-    assert page.index("lead-2") < page.index("lead-1")  # newest first
+    assert page.index("lead-2") < page.index("lead-1")
     assert "debussy agent show --id lead" in page
 
 

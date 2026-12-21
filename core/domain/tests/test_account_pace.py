@@ -55,8 +55,6 @@ def test_a_ledger_migrated_from_v89_stays_on_burn(tmp_path):
     assert accounts.quota().pacing == Pacing(mode="burn", kind="seven_day", set_at=None, held="")
 
 
-# -------------------------------------------------------------------------------------------------------------------- the barrier's rule
-
 NOW = "2026-11-05T15:00:00Z"  # 3 days into the window that resets at 2026-11-09T15:00:00Z (seven_day): its target is 43 %
 SEEN = "2026-11-05T14:50:00Z"
 WEEK = "2026-11-09T15:00:00Z"
@@ -98,9 +96,6 @@ def test_the_pace_holds_only_a_fresh_reading_of_the_window_asked_which_is_above_
     assert pacing_holds(pacing, q) == held
 
 
-# ------------------------------------------------------------------------------------------------------------- the ledger, the probe
-
-
 def probes(world):
     return world.claude_said().get("probes", 0)
 
@@ -119,7 +114,7 @@ def test_holds_reads_the_ledger_and_never_starts_the_probe(world, accounts):
     accounts.set_pace("target", "seven_day")
     world.claude(quota=WEEK_REPORT)
     waiting(world)
-    world.at = "2026-11-05T15:00:00Z"  # nothing was ever read: stale
+    world.at = "2026-11-05T15:00:00Z"
     assert accounts.holds() == ""
     assert probes(world) == 0
 
@@ -142,8 +137,8 @@ def test_the_pass_probes_once_in_target_mode_with_a_stale_reading_and_a_message_
     world.at = NOW
     accounts.sample()
     assert probes(world) == 1
-    assert accounts.holds() != ""  # the probe read it above
-    world.at = "2026-11-05T15:20:00Z"  # stale again (not 30 min since the probe, though)
+    assert accounts.holds() != ""
+    world.at = "2026-11-05T15:20:00Z"
     accounts.sample()
     assert probes(world) == 1
     world.at = "2026-11-05T15:31:00Z"
@@ -166,8 +161,6 @@ def test_the_pass_does_not_probe_when_nothing_waits(world, accounts):
     accounts.sample()
     assert probes(world) == 0
 
-
-# ------------------------------------------------------------------------------------------- the quota's barrier (card 129, ADR 0094)
 
 CLOSED_SEEN = "2026-11-05T14:50:00Z"
 REOPENS = "2026-11-05T16:00:00Z"
@@ -229,7 +222,7 @@ def test_a_tell_is_held_while_the_quota_is_closed_and_nothing_runs_then_the_pass
     assert (told.outcome, told.run) == ("held", "")
     world.sessions.sweep()
     assert world.sessions.capacity().running == 0
-    world.at = "2026-11-09T17:00:01Z"  # the window started again
+    world.at = "2026-11-09T17:00:01Z"
     assert accounts.holds() == ""
     world.sessions.sweep()
     assert world.sessions.capacity().running == 1
@@ -242,7 +235,7 @@ def test_a_refused_reading_whose_reset_is_past_runs_nothing_in_a_loop_and_probes
     assert probes(world) == 1
     start = Start(cwd="/w", model="sonnet")
     assert world.sessions.tell(Tell(name="b", text="x", start=start)).outcome == "held"
-    for minute in range(0, 29):  # fresh: the barrier holds, the pass does not probe
+    for minute in range(0, 29):
         world.at = f"2026-11-05T15:{minute:02d}:30Z"
         accounts.sample()
         world.sessions.sweep()

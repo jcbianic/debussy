@@ -107,9 +107,6 @@ def test_the_recorded_stream_of_two_plugins_and_their_hook_events_reads_without_
     assert summary is not None and steps and trace is not None
 
 
-# ------------------------------------------------------------------------------------------------------------ a harness that holds none
-
-
 @pytest.mark.proves("427:C6")
 def test_installing_a_plugin_on_an_agent_whose_harness_does_not_hold_plugins_is_refused_naming_the_trait(world, library):
     from debussy.agent import AgentEdit

@@ -38,9 +38,6 @@ def pair(follower, followed, told):
     return (follower, followed, told)
 
 
-# ---------------------------------------------------------------------------------------------------------- the producer, pure
-
-
 def test_a_follower_is_told_a_passage_once_from_what_it_was_told_to_where_the_card_is():
     follower, followed = entry(12), entry(7, "build", "2026-11-10T11:00:00Z")
     told = ("framing", "2026-11-10T09:00:00Z", "")
@@ -74,9 +71,6 @@ def test_a_round_trip_says_the_card_came_back_and_an_archiving_and_a_return_say_
     assert out.text == "La carte 7 « Sept » est sortie des archives, à l'état build : `debussy card show --id 7`."
     (bare,) = d.followed([(follower, entry(7, "", "2026-11-10T11:00:00Z"), ("build", "2026-11-10T09:00:00Z", ""))], aside=[])
     assert "de build à - :" in bare.text
-
-
-# ---------------------------------------------------------------------------------------------------------- through the interface
 
 
 @pytest.fixture
@@ -141,7 +135,7 @@ def test_off_stops_the_messages_and_the_journal_keeps_both_lines_with_their_auth
     a, b = new(pair_of), new(pair_of)
     me = handler_of(pair_of, b)
     pair_of.cards.set(str(b), Change.following(str(a)), me)
-    pair_of.cards.set(str(b), Change.following(str(a)), me)  # twice: one line
+    pair_of.cards.set(str(b), Change.following(str(a)), me)
     pair_of.cards.set(str(b), Change.following(str(a), on=False), DIRECTOR)
     pair_of.cards.set(str(b), Change.following(str(a), on=False), DIRECTOR)
     lines = [e for e in pair_of.cards.get(str(b)).journal if e.kind == "follow"]
@@ -190,9 +184,6 @@ def test_purging_a_board_drops_the_subscriptions_of_its_cards_both_ways(pair_of)
     pair_of.cards.set(str(a), Change.following(str(c)))
     pair_of.cards._store.purge(PLAIN)
     assert pair_of.cards._store.follows(b) == ([], []) and pair_of.cards._store.follows(c) == ([], [])
-
-
-# ---------------------------------------------------------------------------------------------------- what is not a passage (T2)
 
 
 def told(w, card):

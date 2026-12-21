@@ -34,7 +34,7 @@ def test_settled_files_are_read_again_neither_from_disk_nor_from_the_registry(wo
     made = [world.assignments.create(NewAgent(name=f"Agent {n}"), DIRECTOR).id for n in range(4)]
     folder = agents_of(world)
     keeper = folder / f"{made[0]}.toml"
-    keeper.write_text('owns = ["repo:docs/a/"]\n' + keeper.read_text())  # a keeper: the others are read against it
+    keeper.write_text('owns = ["repo:docs/a/"]\n' + keeper.read_text())
     settle(*folder.glob("*.toml"), folder)
     asked = []
     known = Ids.known
@@ -64,11 +64,11 @@ def test_a_settled_file_edited_is_read_again(world):
     path = agents_of(world) / f"{made}.toml"
     settle(path, agents_of(world))
     assert titles(world)[made] == "Farrenc"
-    path.write_text('title = "Bonis"\n')  # its size moved
+    path.write_text('title = "Bonis"\n')
     settle(path, at=LONG_AGO + 1)
     assert titles(world)[made] == "Bonis"
     path.write_text('title = "Boulanger"\n')
-    settle(path, at=LONG_AGO + 2)  # its mtime moved
+    settle(path, at=LONG_AGO + 2)
     assert titles(world)[made] == "Boulanger"
 
 

@@ -81,7 +81,7 @@ ready = "3m"
 )
 NEEDY = FLOW.replace('name = "Flux"', 'name = "Besoin"').replace('handler = "archivist"', 'handler = "reviewer"')
 GHOST = FLOW.replace('name = "Flux"', 'name = "Fantôme"').replace('handler = "archivist"', 'handler = "ghost"')
-BROKEN = '[board]\nname = "Cassé"\n'  # no state: the grammar refuses it
+BROKEN = '[board]\nname = "Cassé"\n'
 CRITIC = 'instructions = "Tu critiques."\n'
 TEAM = FLOW.replace('name = "Flux"', 'name = "Équipe"\nrecruits = ["developer"]').replace(
     'handler = "archivist"', 'handler = "card-handler"\n\n[[types.artifacts]]\nid = "plan"\nskill = "planning"'
@@ -139,7 +139,7 @@ def remote(tmp_path):
     (root / "skills" / "manage-card" / "SKILL.md").write_text("---\nname: manage-card\ndescription: Tenir sa carte.\n---\n")
     (root / "personas").mkdir()
     (root / "personas" / "vivaldi.toml").write_text('name = "Vivaldi"\nface = "avatars/vivaldi.png"\n')
-    (root / "cast.toml").write_text('developer = "vivaldi"\n')  # the source says who plays its template
+    (root / "cast.toml").write_text('developer = "vivaldi"\n')
     (root / "avatars").mkdir()
     (root / "avatars" / "vivaldi.png").write_bytes(b"png")
     commit_all(root)
@@ -156,7 +156,7 @@ def lab(world, tmp_path, remote):
     up = Upstream(
         instance / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{world.remotes.get(url, remote)}", here)
     )
-    world.registry.lenient = False  # a word nothing emitted is no agent
+    world.registry.lenient = False
     world.registry.adopt(["ravel"], "agent")
     world.up = up
     world.assignments._upstream = up  # the fonds the faces are read from: this one, over the played sources
@@ -245,7 +245,7 @@ def test_update_is_filled_only_when_the_boards_file_changed_in_its_source(lab, r
     (remote / "boards" / "other.toml").write_text(FLOW)
     commit_all(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
-    assert [o.update for o in lab.boards.offered() if o.word == "flux"] == [""]  # another file moved, not this one
+    assert [o.update for o in lab.boards.offered() if o.word == "flux"] == [""]
     (remote / "boards" / "flux.toml").write_text(FLOW + "\n# changé\n")
     commit_all(remote)
     lab.lib.refresh("acme/boards", DIRECTOR)
@@ -361,9 +361,6 @@ def test_the_tree_writes_nothing(lab):
     assert written(lab) == before
 
 
-# ---------------------------------------------------------------------------------------------------------------- pulling the tree
-
-
 def versions(p) -> dict[str, str]:
     """What the console sends: the version the screen showed for each source of the tree."""
     return {p.source: p.version, **{n.source: n.version for n in p.dependencies if n.answer == "à tirer"}}
@@ -393,7 +390,7 @@ def test_a_pull_writes_the_tree_from_the_bottom_up_through_the_verbs_of_agent(la
     assert calls == ["skills", "avatars", "agent", "board"]
     root = lab.folder.parent
     lines = tomllib.loads((root / "library.toml").read_text())
-    assert [s["name"] for s in lines["skill"]] == ["manage-card"]  # tdd: unknown, reported, not pulled
+    assert [s["name"] for s in lines["skill"]] == ["manage-card"]
     assert (root / "avatars" / "vivaldi.png").read_bytes() == b"png"
     (agent,) = lines["agent"]
     assert (agent["source"], agent["path"]) == ("acme/boards", "agents/developer.toml")
@@ -483,9 +480,6 @@ def test_a_pull_broken_at_the_board_writes_only_the_board_the_second_time(lab, m
     assert refusal(lambda: lab.boards.pull("equipe", DIRECTOR, "acme/boards")) == (Kind.REFUSED, "EXISTS")
 
 
-# ------------------------------------------------------------------------------------------------------------- the repository slots
-
-
 def test_the_screen_reads_the_file_as_a_template_and_shows_its_slots(lab):
     p = lab.boards.preview("produit", "acme/boards")
     assert [(s.id, s.role, s.default) for s in p.slots] == [("produit", "le dépôt du produit", True)]
@@ -558,7 +552,7 @@ def test_a_board_without_recipe_shows_none_on_its_screen(lab):
     assert lab.boards.preview("flux", "acme/boards").recipes == []
 
 
-# What a board's view says of the tables the configuration page shows in full (card 242): its `[[test]]` steps, its `[targets]` and its `[split]`.
+# What a board's view says of the tables the configuration page shows in full: its `[[test]]` steps, its `[targets]` and its `[split]`.
 TUNED = (
     FLOW.replace("Flux", "Réglé").replace('end = "success"\n', 'end = "success"\nwhen = { children = "ended" }\n', 1)
     + '\n[split]\nparent = "carte"\n\n[targets]\ncost = { carte = 8 }\nlead = { carte = "2d" }\nstay = { todo = "15m" }\n'

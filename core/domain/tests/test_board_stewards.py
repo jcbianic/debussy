@@ -73,7 +73,7 @@ def test_a_board_without_watch_nor_stage_steward_has_no_steward(world):
     world.define("plain", PLAIN)
     assert world.boards.stewards("plain").stewards == []
     with pytest.raises(DomainError):
-        world.boards.stewards("nowhere")  # not found, as any read of an unknown board
+        world.boards.stewards("nowhere")
 
 
 def test_the_watch_says_its_post_threshold_pool_and_status(world):
@@ -91,7 +91,7 @@ def test_the_watch_says_its_post_threshold_pool_and_status(world):
     assert post(world, "veille", "watch").status == "idle"
     stop(world)
     world.at = moved(world.at, 16 * 60)
-    world.sweep()  # told to the same task steward: its session runs again
+    world.sweep()
     w = post(world, "veille", "watch")
     assert w.status == "running"
     world.agent.finish(world.sessions.get(w.agents[0].current.id).runs[-1].id, rc=1, error=True)
@@ -103,10 +103,10 @@ def test_a_stalled_card_told_is_in_charge_and_one_on_its_way_is_next(world):
     world.define("veille", HEAD + WATCH + STATES)
     (a,) = stop(world)
     world.at = moved(T0, 16 * 60)
-    world.sweep()  # a is told
+    world.sweep()
     (b,) = stop(world)
     w = post(world, "veille", "watch")
-    assert [(c.card, c.told) for c in w.cards] == [(int(a), True), (int(b), False)]  # the told first, then those to tell
+    assert [(c.card, c.told) for c in w.cards] == [(int(a), True), (int(b), False)]
     assert w.cards[0].kept_by == "task-veille-1" and w.cards[1].kept_by == ""
     assert (w.in_charge, w.next_card, w.next_at) == (1, int(b), w.cards[1].at)
     assert w.cards[1].at == moved(w.cards[1].since, 15 * 60)
@@ -133,7 +133,7 @@ def test_a_stage_steward_with_steward_after_announces_state_at_plus_after(world)
     (x,) = m.cards
     assert (m.kind, m.state, m.after, m.archiving, m.status) == ("stage", "landing", 240, False, "unborn")
     assert (x.card, x.told, x.since, x.at) == (int(c), False, T0, moved(T0, 4 * 3600)) and (m.next_card, m.next_at) == (int(c), x.at)
-    assert [m.id for m in world.boards.stewards("veille").stewards] == ["stage:landing"]  # no watch, no archive: this one alone
+    assert [m.id for m in world.boards.stewards("veille").stewards] == ["stage:landing"]
     world.at = moved(x.at, -1)
     world.sweep()
     assert not post(world, "veille", "stage:landing").cards[0].told
@@ -152,7 +152,7 @@ def test_the_archivist_holds_a_final_state_that_names_none(world):
     assert ids == ["stage:landing", "stage:done"]
     m = post(world, "veille", "stage:done")
     assert m.archiving and m.after == 60 and m.post.agent == "nadia"
-    assert m.post.function == post(world, "veille", "stage:landing").post.function  # the grammar's word for a state's steward
+    assert m.post.function == post(world, "veille", "stage:landing").post.function
     assert not post(world, "veille", "stage:landing").archiving
 
 
@@ -208,7 +208,7 @@ def stage(w):
 
 def test_a_stage_steward_awaits_the_director_only_once_it_spoke_last_to_him(world):
     _, lander = landed(world)
-    assert stage(world).awaits is False  # running: it works on what the engine told it
+    assert stage(world).awaits is False
     end_run(world, lander)
     assert stage(world).awaits is False  # its run ended on a sentence, but to the engine: nobody awaited
     world.sessions.tell(Tell(name="stage-veille-landing", text="Une page."), DIRECTOR)
@@ -229,8 +229,6 @@ def test_what_a_steward_awaits_in_conversation_counts_for_no_card(world):
     assert world.cards.reads.counts() == before and world.cards.reads.awaiting().cards == []
     assert world.cards.get(c).activity.word != "asks"
 
-
-# ------------------------------------------------------------------- a mother brought back wakes no stage steward (card 573, C9)
 
 BOUNDED = """
 [board]
@@ -271,10 +269,10 @@ def staged(w, card):
 def test_a_mother_brought_back_to_a_state_with_a_stage_steward_is_not_announced_to_it(world):
     world.define("veille", BOUNDED)
     world.cards.create(NewCard(title="Mère", board="veille"))
-    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))  # the mother is 1, her sub-cards 2 and 3
+    world.cards.split("1", Split(cards=[SubCard(title="A"), SubCard(title="B")]))
     world.cards.set("2", Change.to_state("implement"))
     world.cards.set("3", Change.to_state("implement"))
-    assert world.cards.get("1").card.state == "implement"  # brought back by her sub-cards
+    assert world.cards.get("1").card.state == "implement"
     world.sweep()
     assert staged(world, 1) == [] and [c.card for c in post(world, "veille", "stage:implement").cards if c.told] == [2, 3]
     assert {c.card for c in post(world, "veille", "stage:implement").cards} == {2, 3}

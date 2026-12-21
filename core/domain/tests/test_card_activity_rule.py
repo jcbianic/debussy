@@ -199,13 +199,13 @@ def shown(journal: Any) -> list[tuple[str, int, str]]:
 
 
 def test_only_the_types_deposited_are_shown_the_others_stay_out():
-    assert shown([deposit(1, "link")]) == [("link", 1, "")]  # criterion 1
-    assert shown([]) == []  # criterion 3
+    assert shown([deposit(1, "link")]) == [("link", 1, "")]
+    assert shown([]) == []
 
 
 def test_deposits_and_pending_demands_come_in_the_order_the_type_declares_them():
     got = shown([deposit(1, "link"), deposit(2, "diff"), demand(3, required="shots")])
-    assert got == [("diff", 1, ""), ("link", 1, ""), ("shots", 0, "required")]  # criterion 6
+    assert got == [("diff", 1, ""), ("link", 1, ""), ("shots", 0, "required")]
 
 
 def test_a_demand_alone_shows_its_type_and_a_deposit_after_it_makes_it_an_ordinary_one():
