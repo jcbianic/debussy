@@ -20,7 +20,7 @@ from contextlib import AbstractContextManager
 
 from debussy.kernel.sqlite import Ledger
 
-# One entry of `schema.MIGRATIONS` each. `state` is `model.STATES`, written twice: the table is the hard bound (`test_every_state_the_model_names_is_one_the_table_accepts`).
+# One entry of `schema.MIGRATIONS` each: a change is a new constant and a new entry, never an edit of an old one. `state` is `model.STATES`, written twice: the table is the hard bound (`test_every_state_the_model_names_is_one_the_table_accepts`).
 SCHEMA_V1 = """
     CREATE TABLE jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, command TEXT NOT NULL, cwd TEXT NOT NULL,
