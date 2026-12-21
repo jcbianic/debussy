@@ -111,6 +111,7 @@ from debussy.board.model import (
     ICONS,
     STEWARD_ROLE,
     THREADS,
+    confined,
     post_of,
 )
 from debussy.board.poste import ENTRY as REQUEST_ENTRY
@@ -331,6 +332,7 @@ __all__ = [
     "Talks",
     "TestStepView",
     "WorkflowText",
+    "confined",
     "post_of",
     "read_post",
     "wire",

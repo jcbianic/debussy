@@ -303,6 +303,7 @@ class Cards:
         cycle_for: Callable[[str], Cycles],
         post_of: Callable[[str], str | None],
         media: Path,
+        confined: Callable[[str], bool] = lambda thread: False,
         clock: Callable[[], str] = now,
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
@@ -326,6 +327,7 @@ class Cards:
         (default: GitHub's); `benches`: where each card has its bench (`<runtime>/benches`, card 333; None: none)."""
         self._wake, self._cycle_for, self._history = wake, cycle_for, history
         self._post_of = post_of
+        self._confined = confined  # Board's rule: a thread whose conversation writes a card's lot and message alone (card 598)
         self._runners = runners
         self._gh = gh
         self._said_where = where
@@ -600,7 +602,7 @@ class Cards:
         finds nothing to change, or writes the field) and ONE line of the journal that says who and why; then, the lock released, what
         follows that change, and the card as it is. A change that changes nothing writes no line and is followed by nothing."""
         ch.permitted(change, caller)
-        self._own(key, caller)
+        self._own(key, caller, own=change.field == "lot")
         change = ch.checked(change)
         rule = {
             "state": self._to_state,
@@ -2421,10 +2423,10 @@ class Cards:
         it is no one's but the Director's, or of a brick Card does not read (`<kind>:<ref>`, kept and never looked into)."""
         return self._home(session)[0]
 
-    def _home(self, session: str, named: bool = True) -> tuple[SessionHome, bool]:
-        """`home`, and whether the session is a conversation of a board's (`_root`); `named` False: the board's name is not read (and a
+    def _home(self, session: str, named: bool = True) -> tuple[SessionHome, bool, str]:
+        """`home`, whether the session is a conversation of a board's, and the thread it was born with (`_root`); `named` False: the board's name is not read (and a
         board that is not registered is not told), for a caller that wants the card alone."""
-        owner, talk = self._root(session)
+        owner, talk, thread = self._root(session)
         kind, _, ref = owner.partition(":")
         with self._lock:
             c = self._store.card(int(ref)) if kind == "card" and ref.isdigit() else None
@@ -2434,11 +2436,11 @@ class Cards:
                 name = self._boards.rules(board).name
             except DomainError:  # a board not registered (yet): its steward's session belongs to nothing shown
                 board = ""
-        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name), talk
+        return SessionHome(card=c.id if c else 0, card_title=c.title if c else "", board=board, board_name=name), talk, thread
 
-    def _root(self, session: str) -> tuple[str, bool]:
+    def _root(self, session: str) -> tuple[str, bool, str]:
         """The owner a session belongs to, climbing up through its owners (sub-sessions to the root, then the agent that played it and the
-        agents that delegated to it), and whether the climb went through a read-only conversation (`AssignmentView.read_only`: a board's talk with a recruit, ADR 0079)."""
+        agents that delegated to it), whether the climb went through a read-only conversation (`AssignmentView.read_only`: a board's talk with a recruit, ADR 0079), and the thread of the last assignment on it."""
         root = self._agents.roots([session]).get(session)
         if root is None:  # a name or a prefix, read as Session reads it (NOT_FOUND when it is none), then climbed by its id
             id = self._sessions.get(session).session.id
@@ -2588,7 +2590,7 @@ class Cards:
         kin = set()
         for s in sessions:
             try:
-                other, _ = self._home(s, named=False)
+                other, _, _ = self._home(s, named=False)
             except DomainError:
                 continue
             with self._lock:
@@ -3021,9 +3023,9 @@ class Cards:
         if c.id in turns.starts:
             self._pass.start(c, rules, caller)
 
-    def _own(self, key: str, caller: Caller, told: bool = False) -> None:
+    def _own(self, key: str, caller: Caller, told: bool = False, *, own: bool = False) -> None:
         """A session whose home is a card writes on that card alone (`model.own_card`): read before the lock, the home reads the sessions.
-        A message (`told`) also passes between a parent card and its sub-cards, whose parents are read for it."""
+        A conversation of a confined thread (`_confined`) writes a card's lot (`own`) or a message (`told`) and nothing else. A message (`told`) also passes between a parent card and its sub-cards, whose parents are read for it."""
         if caller.kind != "session":
             return
         try:
@@ -3032,10 +3034,14 @@ class Cards:
             if e.kind != Kind.NOT_FOUND:
                 raise
             return  # the caller's own session is unknown to the ledger: it belongs to no card, so it is held to none
-        home, talk = self._home(caller.ref)  # a chain broken above it fails (not found), never opens the guard
+        home, talk, thread = self._home(caller.ref)  # a chain broken above it fails (not found), never opens the guard
         if talk:
             raise refused(
                 "READ_ONLY", "cette session est une conversation du board avec le Directeur : elle lit les cartes, n'en écrit aucune"
+            )
+        if self._confined(thread) and not (own or told):
+            raise refused(
+                "NOT_YOURS", "cette session est une conversation du board : elle n'écrit sur une carte que son lot et un message"
             )
         card = d.key(key)
         kin = None
@@ -3051,7 +3057,7 @@ class Cards:
         if caller.kind != "session":
             return ""
         try:
-            home, _ = self._home(caller.ref, named=False)
+            home, _, _ = self._home(caller.ref, named=False)
         except DomainError as e:
             if e.kind != Kind.NOT_FOUND:
                 raise

@@ -544,3 +544,29 @@ def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(c
     cut.cards.tell("1", "Fait.", session_of(cut, 3))
     for n in (1, 3):
         assert sum(e.lateral for e in cut.cards.relations(str(n)).exchanges) == 0
+
+
+def boxed(w, thread="boxed"):
+    """A session of a conversation born with `thread` for the board `auto`, and the rule that says that thread is confined."""
+    w.confining = lambda t: t == "boxed"
+    told = w.assignments.tell(AssignmentTell(name=f"talk-{thread}", text="x", birth=Birth(role="lead", owner="board:auto", thread=thread, cwd="/w")))
+    return Caller("session", told.session)
+
+
+@pytest.mark.proves("598:C8")
+@pytest.mark.parametrize("verb", ["set state", "set title", "set archived", "progress", "write", "relaunch", "deposit"])
+def test_a_confined_conversation_moves_nothing_and_writes_nothing_on_a_card_and_leaves_the_journal_as_it_was(two, verb):
+    caller = boxed(two)
+    before = two.journal.page("card:2").model_dump()
+    e = refusal(lambda: WRITES[verb if verb in WRITES else f"set {verb}"](two, "2", caller))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NOT_YOURS")
+    assert two.journal.page("card:2").model_dump() == before
+
+
+@pytest.mark.proves("598:C7")
+def test_a_confined_conversation_still_sets_a_lot_and_tells_a_message_and_a_thread_that_is_not_confined_is_not_held(two):
+    caller = boxed(two)
+    two.cards.set("2", Change.lotted(""), caller)
+    assert two.cards.tell("2", "Où en es-tu ?", caller).outcome
+    other = two.assignments.tell(AssignmentTell(name="talk-free", text="x", birth=Birth(role="lead", owner="board:auto", thread="talk", cwd="/w")))
+    assert not held_to_its_card(two, "2", Caller("session", other.session), "set state")

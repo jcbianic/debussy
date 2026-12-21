@@ -25,7 +25,7 @@ from debussy import account, build, instance, runtime
 from debussy import library as fonds
 from debussy.agent import Assignments
 from debussy.agent.templates import PACKAGE as TEMPLATES
-from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, post_of
+from debussy.board import FUNCTIONS, THREADS, BoardFiles, Boards, confined, post_of
 from debussy.build import Debussy, card_history, card_jobs, marking, waking
 from debussy.card import Cards, NewCard
 from debussy.documents import Documents
@@ -756,6 +756,7 @@ class World:
             ids=self.registry,
             draft=self.draft,
         )
+        self.confining = confined  # the rule Card is handed for the threads that write on a card's lot and message alone
         self.media = self.folder.parent / "runtime" / "media" / "cards"
         self.cards = Cards(
             ledger,
@@ -764,6 +765,7 @@ class World:
             self.boards,
             cycle_for=self.boards.cycles,
             post_of=post_of,
+            confined=lambda thread: self.confining(thread),
             media=self.media,
             clock=clock,
             wake=lambda board, state: waking(self.boards, lambda text, caller: self.instance_subjects.append(text), board, state),

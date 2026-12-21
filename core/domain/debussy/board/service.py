@@ -1361,6 +1361,7 @@ class Boards:
         name folded, keeps its first spelling and its place and takes the goal said. Landing it or reopening it is the Director's: refused
         to a session (DIRECTOR). Each change leaves a line `lot` in the board's journal. Returns the board's lots."""
         name, goal = d.checked_lot(req.name, req.goal or "")
+        self._propose_only(caller)
         if req.landed is not None and not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, ou le rouvre")
         with self._lock, self._store.transaction():
@@ -1386,6 +1387,7 @@ class Boards:
         removed, or opened again in its place with the goal it holds by then, a gesture of another caller in the window being kept.
         Returns the board's lots."""
         folded = fold(name.strip())
+        self._propose_only(caller)
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
@@ -1416,6 +1418,11 @@ class Boards:
             if self._store.drop_lot(id, folded):
                 self._write(id, caller, "lot", there.name, {"act": "removed"})
         return self._lot_views(b, self._carried(id))
+
+    def _propose_only(self, caller: Caller) -> None:
+        """A lot's steward (a session of a confined thread, `confined`) proposes and the Director sets: refused DIRECTOR (card 598, C12)."""
+        if caller.kind == "session" and confined(self._agents.roots([caller.ref]).get(caller.ref, ("", False, ""))[2]):
+            raise refused("DIRECTOR", "un steward de lot propose, le Directeur change : les lots ne sont pas à lui")
 
     def lots(self, board: str) -> list[LotView]:
         """The board's lots, open ones first, from the ledger alone and with no count of cards: the verb Card asks (ADR 0065, D5; ADR 0123 D5)."""

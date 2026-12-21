@@ -254,6 +254,12 @@ def steward_name(board: str, state: str = "", n: int = 1) -> str:
     return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
 
 
+def confined(thread: str) -> bool:
+    """Whether a conversation born with this thread writes on a card as little as it can: a lot's steward (`lot:<name>`, card 598) sets
+    a card's lot and tells it a message, nothing else (ADR 0123, D7). Board knows the word, Card is handed the rule."""
+    return thread.startswith("lot:")
+
+
 def post_of(thread: str) -> str | None:
     """The post a steward holds by the thread it was born with (ADR 0076, H6): `watch` for `task:<n>`, `stage:<state>` itself; None for
     the Board Steward's or a recruit's. A name is never cut."""
