@@ -97,3 +97,17 @@ test("497:C3 at the last card card.column.next has no act, and card.column.previ
   assert.equal(typeof acts()["card.column.next"], "function");
   first.unmount();
 });
+
+test("596:C1 the region does not hold its page: before its read answers it draws its place, empty", async () => {
+  serve(7);
+  let answer!: (b: unknown) => void;
+  gateway.on("GET /api/cards/board/debussy", () => new Promise((r) => { answer = r; }));   // the gateway holds the column back
+  const { find, unmount } = await mount(ColumnRegion, { card: "7" });   // it mounts at once: nothing awaits the column
+  await settle();
+  assert.ok(find("[data-test=card-column]"), "the group is drawn, to its width");
+  assert.equal(find("[data-test=card-column-place]"), null, "with no place yet");
+  answer(board);
+  await settle();
+  assert.equal(text(find("[data-test=card-column-place]")), "2 / 3 · En revue", "it fills in place");
+  unmount();
+});

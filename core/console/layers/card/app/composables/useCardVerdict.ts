@@ -43,8 +43,8 @@ export function useCardVerdict(card: () => string) {
   const review = useCardReview(card, async () => {});
   const consequences = useCookie<boolean>("card-consequences", { default: () => false, path: "/", sameSite: "lax" });
   const id = computed(() => card());
-  const column = useCardColumn(id);
-  const waiting = useCardAwaiting(id, () => data.value?.card.board);
+  const column = useCardColumn(id);   // read in the browser, and not awaited: it serves only the moment of deciding (card 596)
+  const waiting = browserReads(() => useCardAwaiting(id, () => data.value?.card.board));   // what leads on, read in the browser (card 596)
   watch(band.open, (o) => { if (o) decider.catchUp(); });
   const decide = async (choice: CardChoice) => {
     const from = column.rows();   // before the verdict: the card decided leaves its column
@@ -59,6 +59,5 @@ export function useCardVerdict(card: () => string) {
   };
   const opens = computed(() => cardOpensStages(data.value?.course ?? []));
   const lands = computed(() => cardLandings(data.value?.course ?? []));
-  const ready = Promise.all([read, column.ready]).then(() => undefined);
-  return { detail: data, open: band.open, waits: band.waits, consequences, carried: band.carried, drawn: band.drawn, deciding: decider.deciding, stale: decider.stale, decide, dismiss: decider.dismiss, opens, lands, ready };
+  return { detail: data, open: band.open, waits: band.waits, consequences, carried: band.carried, drawn: band.drawn, deciding: decider.deciding, stale: decider.stale, decide, dismiss: decider.dismiss, opens, lands, ready: read };
 }

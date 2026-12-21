@@ -1,4 +1,5 @@
 // The board's cards are read once, whole, under `card-column-<board>` (not `board-cards-<board>`, which the board reads with its search and its agent). The order is the board's (`columnOrder`).
+// The column and what awaits are read in the browser and awaited by nobody (card 596, ADR 0104 D3): the region draws its place empty until they answer.
 import { cardColumnActs } from "../utils/cardCommands";
 import { cardColumnPlace, cardColumnShown, cardColumnSuite, type CardColumnSuite } from "../utils/cardColumn";
 
@@ -7,10 +8,12 @@ export const useCardColumnSuite = () => useState<CardColumnSuite | null>("card-c
 
 export function useCardColumn(id: Ref<string>) {
   const api = useCardsApi();
-  const { data: detail, ready: detailed } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id], fresh: true });
+  const { data: detail } = usePolledRead(() => `card-${id.value}`, () => api.detail(id.value), { watch: [id], fresh: true });
   const board = computed(() => detail.value?.card.board ?? "");
-  const column = usePolledRead(() => `card-column-${board.value}`, async () => (board.value ? api.board(board.value) : null));
-  const awaiting = useCardsAwaiting();
+  const { column, awaiting } = browserReads(() => ({
+    column: usePolledRead(() => `card-column-${board.value}`, async () => (board.value ? api.board(board.value) : null)),
+    awaiting: useCardsAwaiting(),
+  }));
   const owed = computed(() => awaiting.cards.value.map((a) => a.card.id));
   const number = computed(() => Number(id.value));
   const live = computed(() => (column.data.value ? cardColumnSuite(column.data.value, owed.value, number.value) : null));
@@ -24,7 +27,8 @@ export function useCardColumn(id: Ref<string>) {
     void navigateTo(cardPath({ id: to.id }));
   };
   useCommands(() => cardColumnActs({ previous: place.value?.prev ? () => open(-1) : undefined, next: place.value?.next ? () => open(1) : undefined }));
-  const ready = Promise.all([detailed, column.ready, awaiting.ready]).then(() => undefined);
+  /** The column is still being read: the region keeps its room, empty. */
+  const reading = computed(() => !!board.value && !column.data.value && !column.error.value);
   const rows = () => (suite.value?.rows ?? []).map((r) => r.id);
-  return { place, open, rows, ready };
+  return { place, reading, open, rows };
 }

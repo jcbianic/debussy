@@ -88,6 +88,15 @@ test("596:T1b the server's render reads none of the sidebar's counts nor of anot
   assert.deepEqual(among(reads, COUNTS), [], `the sidebar or another page's reads are made by the server: ${reads.join(" ")}`);
 });
 
+// What a card's page may read before its first byte (card 596, criterion 1): the frame, the card and its journal. Its column and what awaits on its board are read in the browser.
+test("596:T3 the server's render of a card reads its frame, the card and its journal, at most 8", { timeout: 120_000 }, async () => {
+  const reads = await readsOf(`/cards/${first}`);
+  const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`), /^\/journal(\/digest)?\b/];
+  assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame, the card and its journal: ${reads.join(" ")}`);
+  assert.deepEqual(reads.filter((r) => /^\/cards\/(board\/|awaiting)/.test(r)), [], "the column and what awaits are read by the server");
+  assert.ok(reads.length <= 8, `${reads.length} reads: ${reads.join(" ")}`);
+});
+
 /** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch. */
 async function hydrationOf(url, path) {
   const context = await browser.newContext();
@@ -128,7 +137,7 @@ async function slowGateway(late, ms) {
 
 test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   // A second console, the build `debussy start` made, reads the gateway through a proxy that holds the upkeep for 3 s. Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens.
-  slow = await slowGateway(["/instance/upkeep", "/cards/stats"], 3000);
+  slow = await slowGateway(["/instance/upkeep", "/cards/stats", "/cards/board/", "/cards/awaiting"], 3000);
   const port = await freePort();
   const core = process.env.E2E_CORE || OWN_CORE;
   slowConsole = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(port), HOST: "127.0.0.1", NUXT_CORE_URL: slow.url, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
@@ -140,7 +149,7 @@ test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   await html.text();
   const took = Date.now() - started;
   assert.ok(took < 1500, `the card waited ${took} ms: the server holds the page for the upkeep`);
-  assert.deepEqual(await hydrationOf(url, `/cards/${first}`), [], "the slow upkeep makes the header hydrate onto other text");
+  for (const path of [`/cards/${first}`, "/", "/instance", `/boards/${BOARD}`]) assert.deepEqual(await hydrationOf(url, path), [], `${path}: a slow gateway makes the page hydrate onto other text`);
 });
 
 test("596:N2 the sidebar's counts come within 2 s, as the gateway says", { timeout: 120_000 }, async () => {
@@ -156,5 +165,27 @@ test("596:N2 the sidebar's counts come within 2 s, as the gateway says", { timeo
   const hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`);
   await hint.waitFor({ timeout: 2000 }).catch(async (e) => { throw new Error(`${e.message}\n${await page.locator("nav, aside").first().innerHTML()}`); });
   assert.match(await hint.textContent(), new RegExp(`\\b${total}\\b`), "the sidebar says the gateway's total");
+  await context.close();
+});
+
+test("596:B1 from the board, the card shows before its column", { timeout: 120_000 }, async () => {
+  const context = await browser.newContext();
+  const [name, ...value] = cookie.split("=");
+  await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
+  const page = await context.newPage();
+  await page.goto(`${instance.url}/boards/${BOARD}`);
+  const link = page.locator('a.cardtile__title:has-text("Une seconde carte")').first();
+  await link.waitFor();
+  await context.route("**/api/cards/board/*", async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.continue(); });   // the column is read slowly
+  const started = Date.now();
+  await link.click();
+  const title = page.locator("[data-test=card-title]");
+  await title.waitFor({ timeout: 1000 });
+  const took = Date.now() - started;
+  const box = await title.boundingBox();
+  const place = page.locator("[data-test=card-column-place]");
+  assert.equal(await place.count(), 0, "the column is not read yet");
+  await place.waitFor({ timeout: 8000 });
+  assert.deepEqual(await title.boundingBox(), box, `the title moved when the column came (the card showed after ${took} ms)`);
   await context.close();
 });
