@@ -26,7 +26,7 @@ const rank = (c: Placed) => t("board.line.rank", { rank: c.card.id });
             <li v-for="p in s.cards" :key="p.card.id">
               <NuxtLink :to="cardPath(p.card)" class="board-lotcards__card" data-test="lot-card">
                 <span class="num">{{ rank(p) }}</span><span class="board-lotcards__title">{{ p.card.title }}</span>
-                <BasePill v-if="p.awaited.length" tone="human">{{ t('board.lotPage.awaits') }}</BasePill>
+                <BasePill v-if="p.awaited.length" tone="active">{{ t('board.lotPage.awaits') }}</BasePill>
                 <BasePill v-else-if="p.outcome" tone="ok" outline>{{ t('board.lotPage.delivered') }}</BasePill>
               </NuxtLink>
             </li>
@@ -39,7 +39,7 @@ const rank = (c: Placed) => t("board.line.rank", { rank: c.card.id });
             <li v-for="p in g.cards" :key="p.card.id">
               <NuxtLink :to="cardPath(p.card)" class="board-lotcards__card" data-test="lot-card">
                 <span class="num">{{ rank(p) }}</span><span class="board-lotcards__title">{{ p.card.title }}</span>
-                <BasePill v-if="p.awaited.length" tone="human">{{ t('board.lotPage.awaits') }}</BasePill>
+                <BasePill v-if="p.awaited.length" tone="active">{{ t('board.lotPage.awaits') }}</BasePill>
                 <BasePill v-else-if="p.outcome" tone="ok" outline>{{ t('board.lotPage.delivered') }}</BasePill>
               </NuxtLink>
             </li>

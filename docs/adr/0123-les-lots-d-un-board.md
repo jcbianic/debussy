@@ -18,6 +18,8 @@ Un board qui publie par versions (`1.9.0`) n'a aucun objet pour dire « cette ca
 
 **D5. Le port de Card vers Board gagne `lots`** (T2), contre la pente de l'ADR 0065 : comme `issue_group`, c'est la lecture d'une définition du board, au ledger seul. Ce verbe remonte avec la passe quand elle passera à Board.
 
+**D6. La page d'un lot** (carte 598, T1). Chaque lot a sa page, `/boards/<id>/lots/<lot>` (le nom encodé une fois, `boardLotPath`) : son nom, son état, son objectif, ses gestes (atterrir après confirmation, rouvrir, changer l'objectif) et ses cartes groupées par colonne puis par état. Elle compose ce qui existe : la lecture du board pour la tête (la clé `board-<id>`, donc la bande des lots voit un geste aussitôt) et la lecture des cartes de `?lot=` pour le corps. Elle n'est pas un second kanban, elle ne planifie pas (D3) et elle ne déplace aucune carte. Trois entrées : la flèche de la puce pressée de la bande (le clic sur la puce garde le filtre de la carte 584), le nom d'une ligne de `Lots`, le lot du rail d'une carte. Un lot inconnu du board est une notice, pas une erreur. Le steward de lot et sa conversation viennent d'autres tickets de la carte 598.
+
 ## Écarté
 
 La release du Plan comme support ; `[[lots]]` dans le fichier du board ; un artefact sur la carte ; le thème ; un état « fermé » ; le milestone GitHub.

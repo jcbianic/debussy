@@ -19,7 +19,7 @@ const open = computed(() => props.lot?.state === "open");
   <header v-if="lot" class="board-lothead" data-test="board-lothead">
     <div class="board-lothead__row">
       <h2 class="board-lothead__title" data-test="lot-name">{{ lot.name }}</h2>
-      <BasePill :tone="open ? 'ok' : 'mute'" outline data-test="lot-state">{{ open ? t('board.lots.state.open') : t('board.lots.state.landed') }}</BasePill>
+      <BasePill :tone="open ? 'ok' : 'neutral'" outline data-test="lot-state">{{ open ? t('board.lots.state.open') : t('board.lots.state.landed') }}</BasePill>
       <span class="num board-lothead__cards" data-test="lot-count">{{ t('board.lotStrip.cards', { n: lot.cards }, lot.cards) }}</span>
       <span class="board-lothead__acts">
         <UButton v-if="open" size="sm" color="neutral" variant="outline" :label="t('board.lotPage.goal')" icon="i-lucide-target" :disabled="busy || editing" data-test="lot-goal-edit" @click="edit" />
@@ -28,7 +28,7 @@ const open = computed(() => props.lot?.state === "open");
       </span>
     </div>
     <form v-if="editing" class="board-lothead__edit" data-test="lot-goal-form" @submit.prevent="save">
-      <textarea v-model="draft" class="board-lothead__field" rows="3" :aria-label="t('board.lots.goalLabel')" :placeholder="t('board.lots.goalPlaceholder')" data-test="lot-goal-field" />
+      <BaseComposer v-model="draft" surface="capture" mode="form" optional :placeholder="t('board.lots.goalPlaceholder')" :aria-label="t('board.lots.goalLabel')" data-test="lot-goal-field" @submit="save" />
       <span><UButton type="submit" size="sm" :label="t('board.lotPage.save')" :loading="busy" data-test="lot-goal-save" /> <UButton size="sm" color="neutral" variant="ghost" :label="t('board.lotPage.cancel')" data-test="lot-goal-cancel" @click="editing = false" /></span>
     </form>
     <p v-else-if="lot.goal" class="board-lothead__goal" data-test="lot-goal">{{ lot.goal }}</p>
