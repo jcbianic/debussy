@@ -9,6 +9,9 @@ ne change rien à ce que fait un agent (ADR 0063).
 recette du board (`recipe =`), qui les porte et gagne `ready`. Les clés à plat sont relues une version encore et signalées ; avec
 `recipe`, elles sont refusées.
 
+**Amendé le 2026-12-21 (carte 585)** : A1. Une page servie peut charger l'overlay d'un helper que l'agent lance sur la boucle locale.
+D7 tient.
+
 ## Le contexte
 
 Pour juger un travail web, le Directeur n'a que des artefacts figés : des captures, un prototype, un lien https. Pour voir l'application
@@ -87,3 +90,36 @@ sert le dossier tel qu'il est (le core ne fait aucune écriture git), et un badg
   `TOUCHING` pour la route lue à chaque tick.
 - `test_a_server_carries_no_debussy_variable_and_finds_no_launcher` (D6) ; les tests de `Worksites` sur de vrais processus (D2 à D4) ; le
   refus `DIRECTOR_ONLY` (D7).
+
+## Amendement A1 (carte 585) : une page servie peut charger l'overlay d'un helper de l'agent
+
+**Le cas.** Un outil de conception (impeccable, son mode live) sert une page de variantes que le Directeur vise, compare et accepte. Il
+tourne en deux morceaux : un helper local que l'agent lance, et un script d'overlay que la page charge depuis ce helper. Le serveur que
+le Directeur lance (D1, D7) sert la maquette ; l'overlay vient du helper, sur la boucle locale. Le mécanisme est celui-là, pas l'outil :
+tout skill dont la map le permet peut s'en servir.
+
+**A1.1. Une page servie peut charger un script du helper de l'agent.** Le helper écoute sur `127.0.0.1` et la page l'appelle depuis l'autre
+hôte de D5 : c'est une requête entre origines, que le helper doit permettre. Le cadre de D9 (sandbox, `no-referrer`) ne change pas.
+
+**A1.2. Le helper est borné par le skill, pas par le Chantier.** Ce n'est pas un serveur de D2 : il n'a ni état, ni durée de vie de 1 h, ni
+place parmi les deux de `SERVERS`, ni contrôle d'adresse. Sa borne est écrite dans la map du skill : il n'est lancé que si la délégation
+le demande, et le skill l'arrête à la sortie (`live-server stop`). Debussy n'en sait rien et n'en saura rien (ADR 0063) ; on n'ajoute au
+core ni code ni commande.
+
+**A1.3. D7 tient.** Le Directeur seul lance et arrête le serveur de la maquette. L'agent ne le lance jamais et ne lance jamais un serveur
+de dev à sa place : il lance le helper et dépose « prêt à regarder » (`--commit`, `--path`), comme D1.
+
+**A1.4. Un « accept » est un avis, pas un verdict.** Comme un retour de prototype (ADR 0045, D7), il ne déplace pas la carte et n'ouvre
+aucune condition. L'agent l'écrit au journal en `progress`, jamais en `answer` ni `prototype-answer` : rien ne s'écrit au nom du
+Directeur. Ce qui est accepté est figé ensuite, en prototype au cadrage, en commit à la construction ; aucun commit ne se fait tant que le
+script est injecté dans la page.
+
+**A1.5. Les limites, assumées.**
+- **Au hub seulement.** Depuis le réseau (ADR 0107), l'URL du helper pointe sur le poste du Directeur, pas sur celui du lecteur.
+- **Deux places.** La maquette occupe l'une des deux places de serveur (D8) ; le helper n'en prend aucune.
+- **Un helper orphelin.** Si la session de l'agent meurt avant `live-server stop`, rien dans Debussy ne l'arrête : il écoute jusqu'à ce
+  qu'on le tue.
+- **Le cadre démonté.** Si le Directeur quitte la page, le cadre disparaît et le helper sort quelque temps après ; l'onglet séparé
+  (« Ouvrir dans un onglet ») le contourne.
+- **Non vérifié à l'écriture.** Le rechargement de la page sans HMR, l'entête CORS du helper et la survie du helper à la fin d'un run
+  `-p` seront constatés par la carte 585 ; un constat contraire amende ce texte.
