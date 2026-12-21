@@ -63,7 +63,7 @@ before(async () => {
 }, { timeout: 900_000 });
 after(stopAll);
 
-test("596:T2 the server's render of a card reads no route twice", async () => {
+test("596:T2 the server's render of a card reads no route twice", { timeout: 120_000 }, async () => {
   await readsOf(`/cards/${second}`);   // the first render warms what a build does once
   const reads = await readsOf(`/cards/${first}`);
   assert.ok(reads.some((r) => r.startsWith(`/cards/${first}`)), `the card itself is read: ${reads}`);
@@ -76,7 +76,7 @@ const HEADER = [/^\/host/, /^\/sessions(\?|\/ceilings)/, /^\/account\//, /^\/ins
 const among = (reads, patterns) => reads.filter((r) => patterns.some((p) => p.test(r)));
 
 // The Home is `ssr: false` (routeRules of nuxt.config.ts): the server draws none of it, so what it reads for the Home cannot be counted in a fetch of its HTML. `browserReads(…, onHome())` says it all the same.
-test("596:T1a the server's render reads none of the header's routes", async () => {
+test("596:T1a the server's render reads none of the header's routes", { timeout: 120_000 }, async () => {
   const reads = await readsOf(`/cards/${first}`);
   assert.deepEqual(among(reads, HEADER), [], `the header is read by the server: ${reads.join(" ")}`);
 });
@@ -97,7 +97,7 @@ async function hydrationOf(url, path) {
   return said;
 }
 
-test("596:H1 a reload of each layer's page hydrates without a mismatch", async () => {
+test("596:H1 a reload of each layer's page hydrates without a mismatch", { timeout: 120_000 }, async () => {
   const agents = JSON.parse((await until("the agents", () => instance.debussy("agent", "list", "--json"))).stdout).agents;
   const paths = [`/cards/${first}`, `/boards/${BOARD}`, "/instance", "/extensions", agents[0] ? `/agents/${agents[0].id}` : "/agents", "/plan", "/"];
   for (const path of paths) assert.deepEqual(await hydrationOf(instance.url, path), [], `${path} hydrates onto other text than the server's`);
@@ -119,7 +119,7 @@ async function slowGateway(late, ms) {
   return { url: `http://127.0.0.1:${port}`, close: () => proxy.close() };
 }
 
-test("596:D1 a slow upkeep holds no page", async () => {
+test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   // A second console, the build `debussy start` made, reads the gateway through a proxy that holds the upkeep for 3 s. Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens.
   slow = await slowGateway(["/instance/upkeep"], 3000);
   const port = await freePort();
