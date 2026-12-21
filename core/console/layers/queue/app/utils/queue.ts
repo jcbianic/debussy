@@ -82,7 +82,6 @@ export const queuePauseLabel = (pausedAt: string | null, { t }: Tongue): string 
 
 export const queuePausedSince = (pausedAt: string | null, zone: string, { t }: Tongue): string => (pausedAt ? t("queue.pausing.since", { time: hour(pausedAt, zone) }) : "");
 
-/** the page's commands (ADR 0031) */
 export const QUEUE_COMMANDS: PageCommands = { page: tk("queue.title"), list: [
   { id: "queue.pause", label: tk("queue.pausing.command"), icon: "i-lucide-circle-pause", keys: ["shift+p"] },
 ] };
