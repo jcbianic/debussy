@@ -69,13 +69,24 @@ export function readRule(server: boolean = import.meta.server, kept: number = KE
 
 const RULE = readRule();
 
+let inBrowser = false;   // set while `browserReads` runs its `make`
+
+/** What `make` starts to read is not read by the server (`server: false` of Nuxt), unless `server` says the page shown draws it (card 596, ADR 0104 D1):
+ *  the word goes where the decision is taken. Only a read *begun* during this synchronous call is concerned (`make` is called in a `setup`, where they all begin);
+ *  the flag is given back at the end, after a throw and when nested. */
+export function browserReads<R>(make: () => R, server = false): R {
+  const outer = inBrowser;
+  inBrowser = !server;
+  try { return make(); } finally { inBrowser = outer; }
+}
+
 /** `useAsyncData` under `key`, by the rules of `readRule`; in the browser, what it read is let go once no reader holds its key (`forget`).
  *  `fresh`: the reader draws only what it read, never the key's kept answer of a page seen again, for its page fixes something on the
  *  first answer (what the Director read, ADR 0102; the tab or the version a card opens on; the page of a list the address says), which a
  *  kept answer would fix on the past. Every reader of a key says the same (Nuxt asks the first). */
 export function useRead<T, D = undefined>(key: MaybeRefOrGetter<string>, fetch: () => Promise<T>, o: Omit<AsyncDataOptions<T, T, [], D>, "getCachedData" | "transform" | "pick" | "dedupe"> & { fresh?: boolean } = {}) {
   const { fresh, ...given } = o;
-  const read = useAsyncData(key, fetch, { ...given, dedupe: RULE.dedupe, getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined });
+  const read = useAsyncData(key, fetch, { ...given, ...(inBrowser ? { server: false } : {}), dedupe: RULE.dedupe, getCachedData: RULE.cached(o) as (k: string, app: NuxtApp, ctx: { cause: Cause }) => T | undefined });
   if (import.meta.client && getCurrentScope()) forget(key);
   return read;
 }

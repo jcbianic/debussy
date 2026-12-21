@@ -59,6 +59,8 @@ export const nuxt = {
   toasts: [] as { id?: string; color?: string; title: string; description?: string; duration?: number; actions?: { label: string; to?: string; onClick?: () => void }[] }[],
   states: new Map<string, Ref<unknown>>(),
   data: new Map<string, { data: Ref<unknown>; error: Ref<unknown>; reading?: Promise<void>; peers?: Set<() => void> }>(),
+  /** The options each key was last read with (`server`, `dedupe`…): what a test asks to see of a read's declaration. */
+  options: new Map<string, { server?: boolean; dedupe?: string }>(),
   refreshed: [] as string[][],
   reloads: 0,
   /** What `useRuntimeConfig().app` says: the build this page was loaded from. */
@@ -68,7 +70,7 @@ export const nuxt = {
 
 export function reset() {
   gateway.routes.clear(); gateway.calls.length = 0;
-  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.refreshed.length = 0; nuxt.reloads = 0; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
+  Object.assign(nuxt.route, { path: "/", fullPath: "/", query: {}, hash: "" }); nuxt.navigations.length = 0; nuxt.toasts.length = 0; nuxt.states.clear(); nuxt.data.clear(); nuxt.options.clear(); nuxt.refreshed.length = 0; nuxt.reloads = 0; nuxt.buildId = "build-1"; nuxt.url = "http://127.0.0.1:3000/";
 }
 
 export const navigateTo = async (to: unknown) => { nuxt.navigations.push(to); };
@@ -92,8 +94,9 @@ export const useRuntimeConfig = () => ({ app: { buildId: nuxt.buildId, baseURL: 
  * key changes (a new key, as Nuxt: see below). It reads at once, as on the server, unless `immediate` is false (`status` is then `idle` until the first read); the result is thenable for the first read, and `refresh` never throws. */
 export function useAsyncData<T, D = undefined>(
   key: MaybeRefOrGetter<string>, handler: () => Promise<T>,
-  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean; server?: boolean } = {},
+  o: { watch?: WatchSource[]; default?: () => D; immediate?: boolean; server?: boolean; dedupe?: string } = {},
 ) {
+  nuxt.options.set(toValue(key), { server: o.server, dedupe: o.dedupe });
   const entry = () => {
     const k = toValue(key);
     if (!nuxt.data.has(k)) nuxt.data.set(k, { data: shallowRef(o.default?.()), error: shallowRef(undefined) });
