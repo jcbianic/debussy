@@ -144,6 +144,9 @@ first = ["page"]
 steward = "gardien"
 stalled = "30m"
 
+
+[lots]
+steward = "gestionnaire"
 [split]
 parent = "idea"
 

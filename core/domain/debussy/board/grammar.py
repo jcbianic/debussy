@@ -210,6 +210,10 @@ whose grammar is this module's:
     tries = 3                           # optional: the times a stopped card is told to a task steward for one entry in a state, before the
                                         # Director is asked (1 to 5; default 2)
 
+    [lots]                              # optional: the steward of the lots, one conversation per lot (card 598, ADR 0123 D7): no table, no
+                                        # steward of lots: a message to a lot is refused
+    steward = "gestionnaire"            # required: their post (like a state's `steward`); it reads cards, sets their lot, tells the handlers
+
     [split]                             # optional: the type of the board's parent cards (ADR 0069): a card that is split becomes one, in the
                                         # same operation, if its state is on that type's path; no `[split]`: a split leaves the card's type
     parent = "large"                    # required: a type the board declares, with a state that reads its sub-cards (`children`) ahead of its
@@ -347,6 +351,7 @@ from debussy.board.model import (
     STEWARD,
     STEWARD_AFTER,
     STEWARD_ROLE,
+    LOT_STEWARD,
     TASK_STEWARD,
     TEST_STEPS_MAX,
     TRIES_MAX,
@@ -407,6 +412,7 @@ def named(x: Definition) -> list[tuple[str, str]]:
     posts = [("board.steward", x.steward)] + [(f"types[{i}].{HANDLER_KEY}", t.handler) for i, t in enumerate(x.cards.types)]
     posts += [(f"states[{i}].steward", s.steward) for i, s in enumerate(x.cards.states)]
     posts += [("watch.steward", x.watch.steward)] if x.watch else []
+    posts += [("lots.steward", x.lots)] if x.lots else []
     found = [(at, p.agent) for at, p in posts if p is not None]
     found += [(f"states[{i}].recruits", id) for i, s in enumerate(x.cards.states) for id in x.placed.get(s.id, ())]
     return found + [("board.recruits", id) for id in x.recruits or ()]
@@ -715,6 +721,7 @@ KEYS: dict[
             "routines",
             "presets",
             "watch",
+            "lots",
             "split",
             "targets",
             "test",
@@ -775,6 +782,7 @@ KEYS: dict[
     "activity": frozenset({"first", "late"}),
     "artifacts": frozenset({"first"}),
     "watch": frozenset({STEWARD, "pool", "stalled", "silent", "tries"}),
+    "lots": frozenset({STEWARD}),
     "split": frozenset({"parent"}),
     "targets": frozenset({"cost", "lead", "stay", "usual"}),
     "targets.usual.figure": frozenset({"side", "low", "high"}),  # a tracked figure, written in a line: `coverage = { side = "low" }`
@@ -872,6 +880,7 @@ class _Reader:
         routines = self.routines(data.get("routines", []), cards)
         presets = self.presets(data.get("presets", []), cards)
         watch = self.watch(data["watch"]) if "watch" in data else None
+        lots = self.lots(data["lots"]) if "lots" in data else None
         targets = self.targets(data["targets"], cards) if "targets" in data else Targets()
         tests = self.tests(data.get("test", []))
         recruits = self.recruits(head["recruits"]) if "recruits" in head else None
@@ -908,6 +917,7 @@ class _Reader:
             guide=guide,
             artifacts_first=artifacts_first,
             members=members,
+            lots=lots,
         )
         self.in_team(x)
         for id in x.members:
@@ -1466,6 +1476,14 @@ class _Reader:
         if "late" in a and (not isinstance(late, int) or isinstance(late, bool) or not 1 <= late <= LATE_MAX):
             raise self.bad("activity.late", f"des minutes, de 1 à {LATE_MAX} (une semaine), pas {late!r}")
         return Activity(first, late)
+
+    def lots(self, value: Any) -> Post:
+        """The board's `[lots]` (card 598): the post of its lot steward, required."""
+        w = self.table(value, "lots")
+        self.keys(w, "lots", "lots")
+        if STEWARD not in w:
+            raise self.bad(f"lots.{STEWARD}", NAME_AN_AGENT.format(key=STEWARD) + ", dans [lots]")
+        return self.post(w[STEWARD], f"lots.{STEWARD}", LOT_STEWARD)
 
     def watch(self, value: Any) -> Watch:
         """The board's watch (ADR 0046): its task stewards' post and its threshold, both required, its pool, and `silent`, a second threshold

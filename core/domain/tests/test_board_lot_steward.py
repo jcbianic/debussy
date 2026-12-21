@@ -60,3 +60,21 @@ def test_a_lots_steward_neither_changes_the_goal_nor_removes_a_lot_nor_lands_it(
 def test_a_session_of_another_thread_still_sets_a_goal(board):
     other = Caller("session", board.assignments.tell(AssignmentTell(name="talk", text="x", birth=Birth(role="lead", owner="board:p", thread="talk", cwd="/w"))).session)
     assert board.boards.lot("p", SetLot(name="1.9.0", goal="Autre but"), other).lots[0].goal == "Autre but"
+
+
+LOTS = BOARD + '\n[lots]\nsteward = "gestionnaire"\n'
+
+
+def test_a_board_file_declares_the_post_of_its_lot_steward_and_none_by_default():
+    from debussy.board import grammar
+
+    assert grammar.parse(BOARD).lots is None
+    x = grammar.parse(LOTS)
+    assert x.lots is not None and x.lots.agent == "gestionnaire"
+    assert ("Lot Steward", x.lots) in x.posts() and "gestionnaire" in x.team()
+    assert ("lots.steward", "gestionnaire") in grammar.named(x)
+    with pytest.raises(DomainError) as e:
+        grammar.parse(BOARD + "\n[lots]\n")
+    assert "lots.steward" in e.value.why
+    with pytest.raises(DomainError):
+        grammar.parse(BOARD + '\n[lots]\nsteward = "a"\nautre = 1\n')
