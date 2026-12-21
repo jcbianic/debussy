@@ -263,7 +263,7 @@ test("the rail and the Metrics tab read a figure in the same words and the same 
   assert.deepEqual(railed, tabbed);
 });
 
-// The guard until WIDE (ADR 0104, T2): the names of what Rail and Dashboard take and say are not changed by the figures moving into the rail.
+// The guard until WIDE (ADR 0104): the names of what Rail and Dashboard take and say are not changed by the figures moving into the rail.
 test("Rail and Dashboard keep the names of their props and their events", () => {
   const names = (c: { props?: object; emits?: readonly string[] | object }) => [Object.keys(c.props ?? {}).filter((k) => !k.endsWith("Modifiers")).sort(), (Array.isArray(c.emits) ? [...c.emits] : Object.keys(c.emits ?? {})).sort()];
   assert.deepEqual(names(Rail as never), RAIL_NAMES);

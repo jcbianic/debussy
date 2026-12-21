@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // The steps of a questionnaire: the questions one by one, then a recap; nothing leaves before the recap: one `send` carries every answer. The text of « Autre », each option's note and the option are three drafts that never share: choosing moves none.
-// The drafts (`v-model:drafts`) and the wider contexts unfolded (`v-model:contexts`) are the parent's to keep; starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it.
+// The drafts (`v-model:drafts`) and the wider contexts unfolded (`v-model:contexts`) are the parent's to keep; starting again from zero is the parent's choice, by `:key`. It sends no artifact: the parent adds it. `column` lists the questions beside the card; `compact` words the way on to fit one line.
 // `inline` is the look of the conversation's bubble: no note field and no closing word (the thread's field writes the free text, « Autre… » emits `other` to ask for it).
-// `column` lists the questions beside the card; `compact` words the way on to fit one line.
 import type { CardAnswerDraft as Draft } from "../../utils/cardDrafts";
 import type { CardQuestion } from "../../utils/cards";
 

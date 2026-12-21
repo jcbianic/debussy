@@ -24,7 +24,7 @@ const side = ref<"before" | "after">("after");
 const sweep = ref(50);
 const dragging = ref(false);
 const full = defineModel<boolean>("full", { default: false });
-const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);
+const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);   // held here, not in the viewer, so that a thumbnail can set it
 const zoning = defineModel<boolean>("zoning", { default: false });
 const queue = ref<Record<string, Draft>>({});
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
