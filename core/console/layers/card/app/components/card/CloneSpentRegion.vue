@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The region of a clone's spent group (ADR 0104 D3): it reads the clone by the page's own key (useCardClone: one timer), draws the worktrees of
-// finished cards before the tree, and cleans them in one gesture: confirmation, report, the clone read again. No state goes up to the page:
-// it gives the region its board, repository and filter, nothing else.
+// Region (ADR 0104 D3): reads the clone by the page's own key (useCardClone: one timer). No state goes up to the page.
 const props = defineProps<{ board: string; repository: string; query: string }>();
 const el = ref<HTMLElement>();
 const { spent, shown, removable, phase, asked, report, failed, live, can, ask, cancel, tidy, dismiss, copy } = useCardCloneSpent(toRef(props, "board"), toRef(props, "repository"), toRef(props, "query"), () => el.value);

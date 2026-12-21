@@ -1,10 +1,6 @@
 <script setup lang="ts">
-// One version of a type, in full: its deposits (an image drawn, a text shown as it is once the page has read it, a markdown formatted unless its source or its changes are asked for (`view`), a diff tinted, a
-// prototype played in its own frame, any file opened) and, above them, the note of the decision that closed it, folded to a line. What is said of the version (who, the decision, its
-// page, Formaté / Source) is the row of versions' to say. A click on an image opens the version's images in a BaseViewer (zoom, a step to the next). Its viewer belongs to the version: the
-// assembly keys it by the version, so that another version starts afresh; the choice of view is the page's (`view`), one for all the version's texts; a text that has no such view is drawn in its first one.
-// A text whose form is commented by lines, once the page has read its source (`sources`), is drawn commentable (`ArtifactSource`: by lines in the Source view, by selection in the Formatted one), as on the artifact's page: what the
-// Director comments there goes to the card's buffer (`buffer`), with the type and the version.
+// The viewer belongs to the version: the assembly keys it by the version, so that another version starts afresh. The choice of view is the page's (`view`), one for all the version's texts; a text that has no such view is drawn in its first one.
+// What the Director comments goes to the card's buffer (`buffer`), with the type and the version.
 import type { CardArtifact, CardShelf, CardSource, CardVersion } from "../../utils/cards";
 import type { CardTextView } from "../../utils/cardText";
 import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
@@ -14,13 +10,11 @@ const { t } = useI18n();
 const props = defineProps<{ shelf: CardShelf; version: CardVersion; card: number; board?: string; texts: Readonly<Record<number, string>>; view: CardTextView; sources?: Readonly<Record<number, CardSource>>; review?: CardReview; who?: Voice }>();
 const emit = defineEmits<{ "update:view": [view: CardTextView]; frame: [el: HTMLIFrameElement, mounted: boolean]; buffer: [item: CardFeedbackItem]; discardFeedback: [index: number] }>();
 const commentable = (d: CardArtifact) => cardLineCommentable(props.shelf.form) && !!props.sources?.[d.id];
-/** The view a text is drawn in: the version's, or the first one that text offers (a text with no version before it has no Changements). */
 const viewOf = (d: CardArtifact) => cardViewShown(props.view, cardViews(cardArtifactIsMarkdown(d), !!props.sources?.[d.id]?.revision));
 
-const viewing = ref<number | undefined>(undefined);   // the image shown in the viewer (none: the viewer is closed)
+const viewing = ref<number | undefined>(undefined);
 const images = computed<CardArtifact[]>(() => props.version.deposits.filter(cardArtifactIsImage));
 const decision = computed(() => props.version.decision);
-/** What the server's region quotes (a failure's log) goes to the card's buffer as a comment on the whole of the version's deposit. */
 const quote = (text: string) => emit("buffer", { artifact: props.version.deposits[0]!.id, text, type: props.shelf.type, version: props.version.n });
 </script>
 

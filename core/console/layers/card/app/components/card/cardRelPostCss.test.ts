@@ -1,5 +1,4 @@
-// Card 209 T3: the stylesheet is held to the post tag's rules (a browser draws it in the e2e): the role's tone only, never the alert colour, and
-// a text a person can read on a narrow stage.
+// The post tag takes the role's tone only, never the alert colour, and a text a person can read on a narrow stage. A browser draws it in the e2e; here the stylesheet is held to the rules.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

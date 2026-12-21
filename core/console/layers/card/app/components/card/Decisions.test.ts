@@ -21,7 +21,7 @@ test("at rest it is one line: the decision's name, the piece it is taken on, the
   assert.equal(toggle(find).getAttribute("aria-expanded"), "false");
   assert.equal(toggle(find).textContent!.trim(), "Validation");
   assert.equal(find("[data-test=card-decision-on]")!.textContent!.trim(), "sur La démo v1");
-  assert.equal(bar.querySelectorAll("[data-test^=card-option-validation-]").length, 2);   // the options are on the line
+  assert.equal(bar.querySelectorAll("[data-test^=card-option-validation-]").length, 2);
   assert.equal(find("[data-test=card-decisions]")!.getAttribute("data-open"), "false");
   assert.ok(find("[data-test=card-decision-body]")!.hasAttribute("inert"), "folded: nothing in it is reachable");
   assert.ok(bar.contains(find("[data-test=card-note-validation]")), "the note's field is on the line, folded or not");
@@ -36,7 +36,7 @@ test("unfolded, it says the piece: version, when and by whom it was deposited, s
   assert.ok(before && find("[data-test=card-decision-bar]")!.contains(find("[data-test=card-option-validation-ok]")));
   assert.match(find("[data-test=card-decision-deposit]")!.textContent!, /Déposée le .* par card-1/);
   assert.match(find("[data-test=card-decision-since]")!.textContent!, /attendue depuis 1 h 12/);
-  assert.doesNotMatch(find("[data-test=card-decisions]")!.textContent!, /du Directeur/);   // every decision is his (ADR 0065)
+  assert.doesNotMatch(find("[data-test=card-decisions]")!.textContent!, /du Directeur/);
 });
 
 test("it is unfolded by default; a click on the title, or on the band's ground, folds it and unfolds it, but not a click on an option", async () => {
@@ -47,13 +47,13 @@ test("it is unfolded by default; a click on the title, or on the band's ground, 
   await nextTick();
   assert.equal(open(), "false");
   assert.deepEqual(emitted["update:open"]?.at(-1), [false]);
-  (find("[data-test=card-decision-bar]") as HTMLElement).click();   // its ground
+  (find("[data-test=card-decision-bar]") as HTMLElement).click();
   await nextTick();
   assert.equal(open(), "true");
   (find("[data-test=card-option-validation-ok]") as HTMLButtonElement).click();
   await nextTick();
   assert.equal(open(), "true", "an option decides, it does not fold");
-  (find("[data-test=card-decisions]") as HTMLElement).click();   // the band's own margin, around its line
+  (find("[data-test=card-decisions]") as HTMLElement).click();
   await nextTick();
   assert.equal(open(), "false", "a click in the margin is a click on the band");
   (find(".card-decision") as HTMLElement).click();
@@ -71,7 +71,7 @@ test("Échap folds it and puts the focus back on the title", async () => {
 
 test("the piece's « Ouvrir » is offered when the reading shows another piece, and opens its tab", async () => {
   const { find, emitted, set } = await mount(Decisions, { ...BASE });
-  assert.equal(find("[data-test=card-decision-open]"), null);   // already reading it
+  assert.equal(find("[data-test=card-decision-open]"), null);
   await set({ viewing: "framing" });
   (find("[data-test=card-decision-open]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.open?.at(-1), ["demo"]);
@@ -263,7 +263,7 @@ test("the consequences are a button, folded by default; opened, they say what ea
   assert.match(text, /Validé.*Ouvre la suite\. Note facultative\./);
   assert.match(text, /Corriger.*Renvoie au handler avec la note.*redemandé après un nouveau dépôt\. Note requise\./);
   unmount();
-  const again = await mount(Decisions, { ...BASE, consequences: true });   // the page holds it, in a session cookie: it comes back open
+  const again = await mount(Decisions, { ...BASE, consequences: true });
   assert.ok(again.find("[data-test=card-consequences]"));
 });
 
@@ -396,7 +396,7 @@ test("a decision refused STALE comes back to the field, even once the band was d
   const { find, emitted } = await mount(Decisions, { ...BASE, types, steps, stale });
   assert.equal(note(find).value, "Trop lent.");
   assert.notEqual(find("[data-test=ask-summary]")!.textContent, "rien");
-  option(find, "fix").click();   // and he decides again, on his note
+  option(find, "fix").click();
   await nextTick();
   const sent = emitted.decide!.at(-1)![0] as typeof choice;
   assert.deepEqual([sent.decision, sent.option, sent.note, sent.files.map((f) => f.name), sent.ask.required, sent.ask.optional], ["validation", "fix", "Trop lent.", ["p.png"], ["shots"], []]);

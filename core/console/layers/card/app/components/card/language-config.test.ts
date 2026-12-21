@@ -1,4 +1,4 @@
-// A card's page presenters in English: the words are the catalogue's, the data (titles, names, what the agents wrote) stays as it is.
+// The words are the catalogue's; the data (titles, names, what the agents wrote) stays as it is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
@@ -90,7 +90,7 @@ test("what waits for the Director is said in English: the line at the foot, the 
     assert.match(text(decisions.find, "[data-test=card-consequences-toggle]"), /^Consequences/);
     assert.match(text(decisions.find, "[data-test=card-consequences]"), /Opens the way on\. Note optional\./);
     assert.match(text(decisions.find, "[data-test=card-consequences]"), /Goes back to the handler with the note; the verdict is asked again after a new deposit\. Note required\./);
-    assert.equal(decisions.find("[data-test=card-note-validation]")!.getAttribute("placeholder"), "A note, for the handler");   // seen with no click
+    assert.equal(decisions.find("[data-test=card-note-validation]")!.getAttribute("placeholder"), "A note, for the handler");
     (decisions.find("[data-test=card-option-validation-fix]") as HTMLButtonElement).click();
     await nextTick();
     await nextTick();

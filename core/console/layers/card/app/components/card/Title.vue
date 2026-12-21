@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A card's title in its page's header, and the way to change it in place: a pencil, then a field. Enter (or the check) sends the
-// title; Escape, the cross or leaving the field leaves it as it was. It closes once the send went through (`busy` over with no
-// `failure`) and stays open, with its why, when it did not. A presenter: the page does the renaming.
+// It closes once the send went through (`busy` over with no `failure`) and stays open, with its why, when it did not. Presenter: the page does the renaming.
 const { t } = useI18n();
 const props = defineProps<{ title: string; editable: boolean; busy: boolean; failure: string; provisional?: boolean }>();
 const emit = defineEmits<{ rename: [title: string] }>();
@@ -11,7 +9,7 @@ const pencil = ref<HTMLButtonElement | null>(null);
 const field = ref<HTMLInputElement | null>(null);
 const editing = ref(false);
 const draft = ref("");
-const refused = ref(false);   // the why on show is that of the send this editor made: the page keeps it until the next send
+const refused = ref(false);
 
 async function open() {
   draft.value = props.title;
@@ -32,8 +30,7 @@ function send() {
   if (!title || title === props.title) void close();
   else emit("rename", title);
 }
-/** Leaving the editor cancels; moving from the field to its own buttons does not, nor does it while a send goes. The pencil, removed
- *  as the editor opens, loses its focus too: that is no leaving. */
+/** Leaving the editor cancels; moving from the field to its own buttons does not, nor does it while a send goes. The pencil, removed as the editor opens, loses its focus too: that is no leaving. */
 function left(e: FocusEvent) {
   if (props.busy || !editor.value?.contains(e.target as Node) || (e.relatedTarget instanceof Node && root.value?.contains(e.relatedTarget))) return;
   editing.value = false;
@@ -44,7 +41,7 @@ watch(() => props.busy, async (now, before) => {
   if (!before || now || !editing.value) return;
   if (!props.failure) return void close();
   refused.value = true;
-  await nextTick();   // the field was off while it went, and lost the focus: it takes it back, to correct the title
+  await nextTick();
   field.value?.focus();
 });
 watch(() => props.editable, (now) => { if (!now) editing.value = false; });

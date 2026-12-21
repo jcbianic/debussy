@@ -1,15 +1,8 @@
 <script setup lang="ts">
-// Region (ADR 0104 D3): a board's clone, read only, under the header of the board's page (its Clone tab, `?view=clone`): where the clone is on this host, when
-// it was last fetched, how many branches it has and what each one holds, as the brick reads them from the refs (it fetches nothing). It reads the repository
-// (`?repository=`) and the search (`?q=`, the board's own, which filters the branches) from the address, reads again every minute while it is mounted
-// (useCardClone), keeps the last good reading when git goes mute, and gives the clone's commands only while it is there. The server draws what it read.
+// Region (ADR 0104 D3): a board's clone, read only (`?view=clone`). It reads the repository (`?repository=`) and the search (`?q=`) from the address, and keeps the last good reading when git goes mute.
 
-// Orchestrator: the page of a board's clone, `/boards/<board>/clone[?repository=<id>]`, read only: where the clone is on this host, when it was
-// last fetched, how many branches it has and what each one holds, as the brick reads them from the refs (it fetches nothing). The brick says which
-// branches and at which side; this page reads them again every minute while it is shown (useCardClone), keeps the last good reading when git
-// goes mute, and hands the presenters what they draw.
 
-const NARROW_BELOW = 640;   // the width under which the tree takes its narrow geometry
+const NARROW_BELOW = 640;
 const { t } = useI18n();
 const toast = useToast();
 const tongue = useTongue();
@@ -38,7 +31,6 @@ const walked = computed(() => cloneOrder(matching.value).map((b) => b.name));
 const chosen = computed(() => branches.value.find((b) => b.name === selected.value));
 const sheet = computed(() => (panelOpen.value ? chosen.value : undefined));
 const treeEl = () => box.value?.querySelector<HTMLElement>("[role=tree]");
-/** Moves the selection, keeps it in view and the focus on the tree, so that aria-activedescendant speaks for it. */
 const move = (to: 1 | -1 | "first" | "last") => {
   selected.value = cloneMove(walked.value, selected.value, to);
   void nextTick(() => {
@@ -47,7 +39,7 @@ const move = (to: 1 | -1 | "first" | "last") => {
   });
 };
 const open = (name: string) => { selected.value = name; panelOpen.value = true; };
-const focusFilter = () => focusSearch();   // the board's own search, as « / » does
+const focusFilter = () => focusSearch();
 const copyChosen = () => { if (chosen.value?.worktree && !chosen.value.state?.missing) void copy(chosen.value.worktree); };
 useCommands(() => cloneActs({
   move: walked.value.length ? move : undefined,

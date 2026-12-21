@@ -5,8 +5,7 @@ import { mount } from "../../../../../test/mount.ts";
 import { nuxt, reset } from "../../../../../test/nuxt.ts";
 import Outline from "./Outline.vue";
 
-// The browser's observer, reduced to what the outline asks of it: what it watches and the entries it is told of. The first is the headings'
-// (a band on the line under the header), the second the end of the document's.
+// The browser's observer, reduced to what the outline asks of it: what it watches and the entries it is told of.
 type Entry = { target: { id: string }; isIntersecting: boolean; boundingClientRect: { top: number } };
 const observers: FakeObserver[] = [];
 class FakeObserver {
@@ -38,7 +37,7 @@ test("the section being read is the last whose heading reached the line, and the
   (globalThis as Record<string, unknown>).IntersectionObserver = FakeObserver;
   document_();
   const { find, findAll } = await mount(Outline, { entries: ENTRIES });
-  assert.deepEqual(marked(find, findAll), ["Problème"]);   // the first, while none has
+  assert.deepEqual(marked(find, findAll), ["Problème"]);
   const [headings, end] = observers;
   assert.deepEqual(headings!.observed.map((el) => el.id), ["md-a", "md-a1", "md-b", "md-c"]);
   assert.deepEqual(end!.observed.map((el) => el.id), ["last"]);

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The head of one repository's diff: where it was read from (the source's icon), `base ← head` as compared, and its counts. What stops the diff
-// is said under it: a missing base or clone as a warning, a missing head (a card with no branch yet) as a plain notice, each with where it was
-// looked for and what to fix; and « Relire », which only asks the page to read the diff again. Nothing is deduced here: the brick says it all.
+// Head of one repository's diff. Nothing is deduced here: the brick says it all, and « Relire » only asks the page to read the diff again.
 import { cardPullWord, type CardDiffSource } from "../../utils/cards.ts";
 
 const { t } = useI18n();
@@ -10,20 +8,17 @@ const MENU_FROM = 4;
 const props = defineProps<{ source: CardDiffSource; now: number; busy?: boolean; merging?: boolean }>();
 const route = useRoute();
 const stateWord = (state: string) => cardPullWord(state, t);
-/** An option's tooltip: its number, its title and its state in words. */
 const tip = (p: CardDiffSource["pulls"][number]) => [`#${p.number}`, p.title, stateWord(p.state)].filter(Boolean).join(" · ");
 const read = computed(() => props.source.pulls.find((p) => p.read));
 const name = computed(() => props.source.repository_name || t("card.changes.instance"));
 /** Beyond four options a row of links no longer fits: the selector is a menu, with the same links. */
 const menu = computed(() => props.source.pulls.length > MENU_FROM);
 const items = computed(() => props.source.pulls.map((p) => ({ label: tip(p), to: { query: { ...route.query, pull: p.artifact } }, pull: p, onSelect: () => { chose.value = true; } })));
-// Choosing in the menu closes it and navigates; the diff is read next, the button staying in place (aria-disabled, never disabled: a disabled button drops the focus).
-// Once that read ends the focus is put back on the button, where the keyboard left it.
+// aria-disabled, never disabled: a disabled button drops the focus. Once the read ends the focus is put back on the button.
 const trigger = ref<HTMLButtonElement | null>(null);
 const chose = ref(false);
 watch(() => props.busy, (now) => { if (!now && chose.value) { chose.value = false; nextTick(() => trigger.value?.focus()); } });
 const emit = defineEmits<{ reread: []; merge: [artifact: number] }>();
-// « Réessayer » of a failed merge opens the confirmation of the button, which is still there.
 const merger = ref<{ ask: () => void } | null>(null);
 const mark = computed(() => CARD_SOURCE_ICON[props.source.source]);
 const noBranch = computed(() => props.source.copied && props.source.missing === "head" && props.source.missing_from === "default");

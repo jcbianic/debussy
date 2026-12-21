@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A card's lot in its page's rail (ADR 0104 D3; card 568): the lot that carries it with its goal, and the field that changes it: the open lots of the board, and « Sans lot ».
-// A landed lot the card holds stays shown, not offered. The region reads the card by the key its page reads (useCardLot) and says why a change was refused.
+// Region (ADR 0104 D3): reads the card by the key its page reads (useCardLot) and says why a change was refused. A landed lot the card holds stays shown, not offered.
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
 const { lot, open, busy, failure, set } = useCardLot(() => props.id);
@@ -9,7 +8,7 @@ const field = ref<HTMLSelectElement>();
 const choose = async (e: Event) => {
   const to = (e.target as HTMLSelectElement).value;
   if (to === held.value) return;
-  if (!(await set(to)) && field.value) field.value.value = held.value;   // refused: the field keeps what the card holds
+  if (!(await set(to)) && field.value) field.value.value = held.value;
 };
 </script>
 

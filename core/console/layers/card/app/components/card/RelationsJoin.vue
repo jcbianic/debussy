@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A party's conversation joined from the star, in the right column: its name, the link to its session's page, × and, below, what was said and
-// done in the session of its latest run with the message the Director writes to it in the foot: the Session layer's region reads and writes it (the message is
-// the session's own, and the draft outlives the panel).
+// The Session layer's region reads and writes the session (the message is the session's own, and the draft outlives the panel).
 defineProps<{ name: string; session: string; replay?: boolean }>();
 const { t } = useI18n();
 const emit = defineEmits<{ close: [] }>();

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// « Conclure au verdict (n) »: where a decision awaits, the way out of the review's buffer is the verdict band, not a send of its own (card 560). This only leads there (`go`); the region that draws it knows
-// the band (useCardVerdictBand). `block` stretches it to its column (the rail). Presenter.
+// Where a decision awaits, the way out of the review's buffer is the verdict band, not a send of its own. This only leads there (`go`); the region that draws it knows the band (useCardVerdictBand). Presenter.
 defineProps<{ count: number; block?: boolean }>();
 const emit = defineEmits<{ go: [] }>();
 const { t } = useI18n();

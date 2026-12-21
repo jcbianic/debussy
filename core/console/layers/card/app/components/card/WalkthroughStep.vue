@@ -1,21 +1,17 @@
 <script setup lang="ts">
-// A step, in two columns (the story on the left, the diff on the right; the story above under the container's width): its rank, its title and, when an anchor moved, « périmée »;
-// its why (markdown); its point of attention in a box of its own; its figures (files, + and −) and its files as a numbered list (rank, path, + and −, a link to the first anchor of the path; `reading` is the rank, from 0, of the file read; a click asks `file`; the hover of one lights its twin on the other side, `linked`); its « Valider l'étape » button (a button, not an input: a click on an input would take the keys `v`, ← and →), and « Valider et passer à la suivante » (`mark`, then `next`) while the step is open and not the last. On the right, the hunk of each anchor (`opened` lists the bands unfolded, `<step>:<anchor>:<band>`; `unfold` asks for one), then the contexts the step quotes, folded (`open` lists those
-// unfolded, a click asks to turn one over: `toggle`, by its place). The comments of the review on the anchors (`queue`, the card's whole, passed down; `comment`, `amend` and `discard` come back up) are the anchor's. A step outdated keeps all of it but the rows of the anchors
-// that moved, which are a notice. Presents only.
+// The story is above the diff under the container's width. « Valider l'étape » is a button, not an input: a click on an input would take the keys `v`, ← and →. An outdated step keeps all of it but the rows of the anchors that moved, which are a notice. Presents only.
 import type { CardWalkStep } from "../../utils/cardWalkthrough";
 import type { CardReviewComment } from "../../utils/cards";
 
 const { t } = useI18n();
 const route = useRoute();
 defineProps<{ step: CardWalkStep; at: number; of: number; open: readonly number[]; opened?: ReadonlySet<string>; commit?: string; reading?: number; flash?: number; marking?: boolean; queue?: readonly CardReviewComment[] }>();
-const hover = ref(0);   // the rank of the file hovered, on either side (0: none)
+const hover = ref(0);
 const rankOf = (j: number, step: CardWalkStep) => step.files.find((f) => f.anchors.includes(j))!.rank;
 const emit = defineEmits<{ toggle: [context: number]; unfold: [anchor: number, band: number]; mark: [on: boolean]; next: []; file: [to: number]; comment: [c: CardReviewComment]; amend: [index: number, text: string, files: File[]]; discard: [index: number] }>();
 const bands = (opened: ReadonlySet<string> | undefined, at: number, j: number) => [...(opened ?? [])].flatMap((k) => { const [s, a, b] = k.split(":").map(Number); return s === at && a === j ? [b!] : []; });
 const pad = (n: number) => String(n).padStart(2, "0");
 const lines = (c: { line: number; end: number }) => (c.end > c.line ? `${c.line}–${c.end}` : `${c.line}`);
-/** A context's lines as rows of the diff's own drawing (no side to number but the new one), so that the language colours them. */
 const rowsOf = (c: CardWalkStep["contexts"][number]) => c.body.split("\n").map((text, i) => ({ kind: "ctx" as const, old: null, new: c.line + i, text }));
 const tokens = (c: CardWalkStep["contexts"][number]) => cardDiffTokens(rowsOf(c), c.path);
 </script>

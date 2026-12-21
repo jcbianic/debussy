@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The views of a file, Formaté / Source (and Changements, with its counts, when a version before it is there to compare with), as one segmented control. The page of an artifact draws it twice, in its bar (one line with the tabs, in focus, which is where the bar is drawn)
-// and in ArtifactPage's row of tools (out of focus): the stylesheet shows one of them. The page owns the view (`v-model`, in the address): a view the file does not offer is
-// not shown, the first one is.
+// Drawn twice (in the bar in focus, in the page's row of tools out of focus): the stylesheet shows one of them.
 import type { CardArtifact, CardShelf, CardSource } from "../../utils/cards";
 import type { CardTextView } from "../../utils/cardText";
 

@@ -1,4 +1,3 @@
-// The Diff tab's region on the fake gateway (ADR 0104 D3): it reads `card-diff-<n>` when it is mounted, never more than the card's moves ask, keeps the review's queue, sends it, and gives the tab's commands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

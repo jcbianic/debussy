@@ -1,4 +1,3 @@
-// The off-circuit group, drawn: a flat list before the tree, a row a branch, the gesture to get it a card (472).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

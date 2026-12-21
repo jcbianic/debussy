@@ -26,7 +26,6 @@ test("an older version says so, with the decision that closed it", async () => {
 });
 
 test("one line of tools carries the files, the « ancienne » notice, the decision and Formaté / Source; the note is folded to a line", async () => {
-  // Several files, a markdown, an older version, a decision with its note: all of it in the one row.
   const two = { ...FRAMING.versions[0]!, deposits: [FRAMING.versions[0]!.deposits[0]!, { ...FRAMING.versions[0]!.deposits[0]!, id: 7, name: "annexe.md" }] };
   const shelf = { ...FRAMING, versions: [two, FRAMING.versions[1]!] };
   const { find, findAll, emitted } = await mount(ArtifactPage, of(shelf, 1, { texts: { 3: "- un" } }));
@@ -135,7 +134,7 @@ test("the images of a version and the captures are drawn in a viewer whose full 
   for (const props of [of(DEMO, 1), of(CAPTURES, 1)]) {
     const { find, emitted } = await mount(ArtifactPage, { ...props, full: true });
     const viewer = find("[data-test=viewer], [data-test=card-captures]") as HTMLElement;
-    assert.equal(viewer.hasAttribute("data-full"), true);   // the page says it
+    assert.equal(viewer.hasAttribute("data-full"), true);
     (find("[data-test=viewer-full]") as HTMLButtonElement).click();
     await Promise.resolve();
     assert.deepEqual(emitted["update:full"], [[false]]);
@@ -182,7 +181,7 @@ test("a markdown of a file's form is drawn Formatted with no gutter: no number, 
   assert.equal(findAll("[data-test=source-add]").length, 0);
 });
 
-/** What a page puts in the slot: a stand-in for the region, which hands its `quote` to a button. */
+/** Stand-in for the server region: hands its `quote` to a button. */
 const region = { server: ({ quote }: { quote: (t: string) => void }) => h("button", { "data-test": "region", onClick: () => quote("Le serveur ne démarre pas (exit 2) :\n    Error: no module\n    exit\n") }, "region") };
 
 test("500:C5 a shelf of the form server draws its slot and, under it, the comment on the whole (ADR 0097)", async () => {

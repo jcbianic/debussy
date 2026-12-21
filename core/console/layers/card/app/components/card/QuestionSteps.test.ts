@@ -36,7 +36,7 @@ test("a question that follows an option appears and disappears with the draft", 
   await click(find("[data-test=card-answer-mobile-keep]"));
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-prev]"));
-  assert.equal(progress(find), "Question 1 / 2");   // « pourquoi » left the steps
+  assert.equal(progress(find), "Question 1 / 2");
 });
 
 test("the recap lists the answers, « Modifier » leads to the question and back, the label names the send", async () => {
@@ -60,7 +60,7 @@ test("« Autre… » then a text is an answer on its own: no option, the text", 
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-other-tri]"));
   await type(find("[data-test=card-answer-free-tri]"), "Autre chose");
-  assert.equal(find("[data-test=card-next]")!.textContent, "Récapitulatif");   // the last question: named for where it leads
+  assert.equal(find("[data-test=card-next]")!.textContent, "Récapitulatif");
   await click(find("[data-test=card-next]"));
   assert.equal(progress(find), "Récapitulatif");
   await click(find("[data-test=card-send]"));
@@ -104,14 +104,14 @@ test("a note belongs to its option: folded until asked, kept when the choice mov
   assert.equal(find("[data-test=card-answer-note-mobile-drop]"), null, "the other option's note is folded and empty");
   assert.equal(find("[data-test=card-answer-note-mobile-keep]"), null);
   await click(find("[data-test=card-answer-mobile-keep]"));
-  assert.equal((find("[data-test=card-answer-note-mobile-keep]") as HTMLTextAreaElement).value, "Trop large.");   // written: shown open
+  assert.equal((find("[data-test=card-answer-note-mobile-keep]") as HTMLTextAreaElement).value, "Trop large.");
   await click(find("[data-test=card-answer-mobile-drop]"));
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-answer-tri-a]"));
   await click(find("[data-test=card-next]"));
   await click(find("[data-test=card-send]"));
   const [answers] = emitted.send![0]! as [{ question: string; option: string; note: string }[]];
-  assert.deepEqual(answers[0], { question: "mobile", option: "drop", note: "" });   // keep's note stays at keep
+  assert.deepEqual(answers[0], { question: "mobile", option: "drop", note: "" });
   assert.deepEqual(drafts(emitted).mobile!.notes, { keep: "Trop large." });
 });
 
@@ -164,7 +164,7 @@ test("send carries every answer and the trimmed closing word, with no artifact",
   await type(find("[data-test=card-closing]"), "  Merci. ");
   await click(find("[data-test=card-send]"));
   assert.deepEqual(emitted.send, [[[
-    { question: "mobile", option: "keep", note: "" },   // the answer given had its note at « La retirer »
+    { question: "mobile", option: "keep", note: "" },
     { question: "tri", option: "a", note: "" },
   ], "Merci.", []]]);
 });
@@ -193,7 +193,7 @@ test("a remount with the same drafts keeps them: they are the parent's", async (
   const again = await mount(QuestionSteps, { ...base, drafts });
   assert.equal((again.find("[data-test=card-answer-note-mobile-keep]") as HTMLTextAreaElement).value, "Plus étroite.");
   await click(again.find("[data-test=card-next]"));
-  assert.equal(again.find("[data-test=card-question-tri]")!.getAttribute("data-open"), "true");   // no draft, no answer
+  assert.equal(again.find("[data-test=card-question-tri]")!.getAttribute("data-open"), "true");
   await click(again.find("[data-test=card-next]"));
   assert.match(again.find("[data-test=card-recap-mobile]")!.textContent!, /La garder \(Plus étroite\.\)/);
 });
@@ -233,7 +233,7 @@ test("locked: the questions can be read one by one, the options and the note are
   const { find, findAll } = await mount(QuestionSteps, { ...base, locked: true });
   const options = findAll("[data-test^=card-answer-]").filter((e) => e.tagName === "INPUT");
   assert.equal(options.length > 0 && options.every((o) => (o as HTMLButtonElement).disabled), true);
-  assert.equal((find("textarea") as HTMLTextAreaElement).disabled, true);   // the note already written, read
+  assert.equal((find("textarea") as HTMLTextAreaElement).disabled, true);
   await click(find("[data-test=card-answer-other-mobile]"));
   assert.equal(find("[data-test=card-answer-free-mobile]"), null, "nothing opens");
   await click(find("[data-test=card-next]"));
@@ -245,12 +245,12 @@ test("locked: the questions can be read one by one, the options and the note are
 
 test("the options are a list of radios, the advised one carries « Conseillée » and the label never says « (conseillée) »", async () => {
   const { find, findAll } = await mount(QuestionSteps, { ...base, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
-  assert.equal(findAll("[data-test=card-question-mobile] input[type=radio]").length, 3);   // two options, « Autre… »
+  assert.equal(findAll("[data-test=card-question-mobile] input[type=radio]").length, 3);
   assert.match(find("label:has([data-test=card-answer-mobile-keep])")!.textContent!, /La garder\s*Conseillée/);
   assert.doesNotMatch(find("[data-test=card-question-mobile]")!.textContent!, /\(conseillée\)/);
   assert.equal(find("label:has([data-test=card-answer-mobile-drop])")!.textContent!.includes("Conseillée"), false);
   await click(find("[data-test=card-answer-mobile-drop]"));
-  assert.equal(progress(find), "Question 1 / 2");   // a choice stays on the question
+  assert.equal(progress(find), "Question 1 / 2");
 });
 
 test("the options are radios, never the buttons they were, and no column unless asked", async () => {
@@ -264,7 +264,7 @@ test("the options are radios, never the buttons they were, and no column unless 
 test("`column`: the questions are listed beside the card, numbered, ticked once answered, the current one marked; a click goes to it", async () => {
   const { find, findAll } = await mount(QuestionSteps, { ...base, column: true, questions: questionsOf(QUESTIONS).map((q) => ({ ...q, answer: null })) });
   const buttons = () => findAll("[data-test=card-steps-col] button");
-  assert.equal(buttons().length, 3);   // two questions, then « Revoir et envoyer »
+  assert.equal(buttons().length, 3);
   assert.equal(buttons()[0]!.getAttribute("aria-current"), "step");
   assert.match(buttons()[0]!.textContent!, /1\s*Garder la colonne \?/);
   await click(find("[data-test=card-answer-mobile-keep]"));

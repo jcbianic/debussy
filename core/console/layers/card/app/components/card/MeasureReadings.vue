@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A card's measure in the Metrics tab (ADR 0072): where it comes from, then eight modules in the fixed order, each with its icon, its name and
-// its headline figure, the brick's own (`measure.heads`): a value, « 0 », « inchangée » or « absente · cause ». The detail and the files are
-// folded under the figure. A figure the brick says is out of its range (`out`, Cycle's word, never a comparison here) takes the warning tone, an alert icon, the words and the gap; nothing else has a tone. A card never measured says so. Presenter: the measure comes with the card.
+// The headline figure is the brick's own (`measure.heads`). A figure it says is out of its range (`out`, Cycle's word, never a comparison here) takes the warning tone, an alert icon, the words and the gap. Presenter.
 import type { CardMeasure } from "../../utils/cardMeasure";
 
 const { t } = useI18n();

@@ -1,15 +1,6 @@
 <script setup lang="ts">
-// The captures of a card: a version (a commit of its branch, the newest first, said by its short hash and its date), its keys one click
-// or an arrow apart, the configs of the key chosen, and its two sides: side by side, swept (a curtain grabbed on the image and slid over
-// both, its place kept from one key to the next) or, between commits, the same key and config of two versions. Each side carries a band of
-// its own colour with its ref (the commit or the branch it was taken from). The key and the config stay when the version changes. The
-// Director's feedback on a key and config (👍 conform, 👎 adjust, or a text alone) is written here and put in the card's feedback buffer (`buffer`) in one click, what waits there for
-// the config shown being given back (`pending`); the bar keeps the walk's tally, the buffer's count and the send button (`count`, `to`, `send`); what was sent is shown,
-// not editable; what is missing is said. It is drawn in a BaseViewer (zoom, full
-// screen, `v-model:full`, the page's `f`). The configs are walked one after the other (`steps`: the keys in their order, a key's reference config first), then
-// « Tout vu », the summary before the review goes (`CaptureSeen`): a feedback goes on to the next config, ← → and the bar's segments, ‹ ›, the keys and the pills go
-// anywhere (`go`), ⇧← ⇧→ jump to the previous or next key's reference config (`cardCaptureKeyJump`), « n / N » counts the configs and the review; the bar (`CaptureProgress`) is docked at the foot. The brick pairs the sides and gives the
-// commits: this only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
+// A version's captures: keys, configs of the key chosen, and two sides (side by side, swept, or the same key and config of two versions). Feedback goes to the card's buffer (`buffer`) in one click.
+// This only draws, and adds what waits in the buffer to the mark a proof carries without redoing « the last one counts ».
 import type { CardFeedbackItem, CardSeenZone, CardZoneEntry } from "../../utils/cardFeedback";
 import type { CardMark, CardProof, CardShelf, CardVersion, CardZone } from "../../utils/cards";
 import type { CardStepRow } from "../../utils/cardCaptures";
@@ -18,7 +9,7 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { shortTime } = useFormat();
 
-const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[]; zoneKbds?: readonly string[] }>(), { pending: () => [], zoneKbds: () => [] });   // `zoneKbds`: the keys the console gives the Zone mode where it acts (none: none is drawn)
+const props = withDefaults(defineProps<{ shelf: CardShelf; card: number; pending?: readonly CardFeedbackItem[]; zoneKbds?: readonly string[] }>(), { pending: () => [], zoneKbds: () => [] });
 const emit = defineEmits<{ buffer: [item: CardFeedbackItem]; amend: [index: number, text: string]; discard: [index: number]; zoneable: [on: boolean] }>();
 
 type Mode = "side" | "sweep" | "commits";
@@ -32,10 +23,10 @@ const mode = ref<Mode>("side");
 const side = ref<"before" | "after">("after");
 const sweep = ref(50);
 const dragging = ref(false);
-const full = defineModel<boolean>("full", { default: false });   // the viewer's full screen, the page's to hold
-const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);   // the viewer's zoom: held here so that a thumbnail can set it
-const zoning = defineModel<boolean>("zoning", { default: false });   // the Zone mode, the page's to hold (`z`)
-const queue = ref<Record<string, Draft>>({});   // what the Director is writing for each key and config, until it goes to the buffer
+const full = defineModel<boolean>("full", { default: false });
+const zoom = ref<number>(VIEWER_ZOOM_DEFAULT);   // held here, not in the viewer, so that a thumbnail can set it
+const zoning = defineModel<boolean>("zoning", { default: false });
+const queue = ref<Record<string, Draft>>({});
 const versions = computed(() => [...props.shelf.versions].reverse().filter((v) => v.proofs.length));
 const current = computed(() => versions.value.find((v) => v.n === version.value) ?? versions.value[0]);
 const other = computed(() => versions.value.find((v) => v.n === against.value && v !== current.value) ?? versions.value.find((v) => v !== current.value));
@@ -43,7 +34,7 @@ const keys = computed(() => cardCaptureKeys(current.value?.proofs ?? []));
 const open = computed(() => keys.value.find((k) => k.key === key.value) ?? keys.value[0]);
 const proof = computed<CardProof | undefined>(() => open.value?.proofs.find((p) => p.config === config.value) ?? open.value?.proofs.find((p) => p.reference) ?? open.value?.proofs[0]);
 const before = computed(() => other.value?.proofs.find((p) => p.key === proof.value?.key && p.config === proof.value?.config));
-const offer = computed(() => cardCaptureOffer(proof.value, [before.value?.before, before.value?.after].map((shot) => ({ shot }))));   // what the panes offer: a clip has no curtain and no zone (card 507)
+const offer = computed(() => cardCaptureOffer(proof.value, [before.value?.before, before.value?.after].map((shot) => ({ shot }))));   // a clip has no curtain and no zone
 const swept = computed(() => !offer.value.sweepWhy);
 const shown = computed<Mode>(() => (mode.value === "sweep" && !swept.value) || (mode.value === "commits" && !other.value) ? "side" : mode.value);
 const modes = computed(() => [
@@ -51,21 +42,20 @@ const modes = computed(() => [
   { id: "sweep", label: t("card.captures.sweep"), disabled: !swept.value, hint: swept.value ? undefined : offer.value.sweepWhy === "clip" ? t("card.captures.sweepClip") : t("card.captures.sweepWhy") },
   ...(versions.value.length > 1 ? [{ id: "commits", label: t("card.captures.betweenCommits") }] : []),
 ]);
-/** The two panes drawn: the sides of the proof, or, between commits, the chosen side of the other version and of this one. */
-const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (shot && !shot.pruned ? shot : null);   // a file pruned away is no image to draw
+const kept = <T extends { pruned?: boolean }>(shot: T | null | undefined) => (shot && !shot.pruned ? shot : null);
 const panes = computed(() => shown.value === "commits"
   ? [{ ...sides.value[0]!, label: versionLabel(other.value), version: other.value?.n ?? 0, shot: kept(before.value?.[side.value]) }, { ...sides.value[1]!, label: versionLabel(current.value), version: current.value?.n ?? 0, shot: kept(proof.value?.[side.value]) }]
   : sides.value.map((s) => ({ ...s, version: current.value?.n ?? 0, shot: kept(proof.value?.[s.id]) })));
 
-const players = ref<Record<string, HTMLVideoElement | null>>({});   // the video of each pane, given by its presenter
+const players = ref<Record<string, HTMLVideoElement | null>>({});
 const clips = cardClips(() => (offer.value.clip ? panes.value.flatMap((p) => (players.value[p.id] && p.shot ? [players.value[p.id]!] : [])) : []), () => panes.value.map((p) => p.shot?.id).join());
 
 function versionLabel(v?: CardVersion) {
   if (!v) return "";
-  return [t("card.versions.version", { n: v.n }), v.commit.slice(0, 7), v.commit_at && shortTime(v.commit_at)].filter(Boolean).join(" · ");   // a commit declared has no date
+  return [t("card.versions.version", { n: v.n }), v.commit.slice(0, 7), v.commit_at && shortTime(v.commit_at)].filter(Boolean).join(" · ");
 }
 const alt = (label: string) => t("card.captures.alt", { key: open.value?.label, config: cardConfigText(proof.value?.config ?? "", tongue.value), side: label.toLowerCase() });
-/** A press puts the curtain where it lands and a drag follows it. The mouse and the pen press anywhere; a finger drags from the grip only (a tap places, as a click). */
+/** A press puts the curtain where it lands and a drag follows it; a finger drags from the grip only (a tap places, as a click). */
 function place(e: MouseEvent) { sweep.value = cardSweepAt(e.clientX, (e.currentTarget as HTMLElement).getBoundingClientRect()); }
 function grab(e: PointerEvent) {
   if (e.pointerType === "touch" && !(e.target as HTMLElement).closest(".card-sweep__grip")) return;
@@ -75,11 +65,10 @@ function grab(e: PointerEvent) {
 }
 function slide(e: PointerEvent) { if (dragging.value) place(e); }
 const steps = computed(() => cardCaptureSteps(keys.value));
-const seen = ref(false);   // « Tout vu », the step after the last config
+const seen = ref(false);
 const posOf = (p?: CardProof) => Math.max(0, steps.value.findIndex((s) => s.proof === p));
 const pos = computed(() => (seen.value ? steps.value.length : posOf(proof.value)));
-const just = ref<{ what: string; where: string; moved: boolean } | null>(null);   // what the last feedback was and where it was put, until the next move
-/** Goes to a step of the walk: a config, or, past the last, « Tout vu ». */
+const just = ref<{ what: string; where: string; moved: boolean } | null>(null);
 function go(at: number) {
   settleZone();
   just.value = null;
@@ -91,13 +80,12 @@ function go(at: number) {
   if (next) { key.value = next.key.key; config.value = next.proof.config; }
 }
 const step = (by: 1 | -1) => go(pos.value + by);
-/** Space plays or pauses the clips, anywhere but in a field or on a button (where it keeps its own meaning). */
+/** Space plays or pauses the clips anywhere but in a field or on a button, which keep their own meaning. */
 function space(e: KeyboardEvent) {
   if (e.key !== " " || !offer.value.clip || seen.value || (e.target as HTMLElement).closest("input, textarea, button, select, [contenteditable]")) return;
   e.preventDefault();
   clips.toggle();
 }
-/** The address names a step (`#shot=…`, from the contract's grid): the version, key and config it says are opened, when they exist. */
 onMounted(() => {
   const at = cardShotAt(globalThis.location?.hash ?? "");
   if (!at || !versions.value.some((v) => v.n === at.version)) return;
@@ -108,19 +96,17 @@ onMounted(() => {
 const draftId = (p: CardProof) => `${p.key}|${p.config}`;
 const target = (p?: CardProof) => (p?.after ?? p?.before)?.id;
 const draft = computed(() => (proof.value && queue.value[draftId(proof.value)]) || { artifact: 0, text: "" });
-const seeds = ref<Record<string, string>>({});   // the instant each clip's note started from, until the Director writes over it
+const seeds = ref<Record<string, string>>({});
 const seed = computed(() => (proof.value && seeds.value[draftId(proof.value)]) || "");
-const said = computed(() => (seed.value && draft.value.text === seed.value ? "" : draft.value.text.trim()));   // the seed alone is no text
-const writable = computed(() => !!draft.value.artifact && !!said.value);   // the text alone; a mark needs only the config
-/** Changes the draft of the proof shown: the queue holds a draft for each key and config touched. */
+const said = computed(() => (seed.value && draft.value.text === seed.value ? "" : draft.value.text.trim()));
+const writable = computed(() => !!draft.value.artifact && !!said.value);
 function patch(more: Partial<Draft>) {
-  if (more.text !== undefined && more.text !== seed.value && clips.playing.value) clips.toggle();   // writing pauses a clip
+  if (more.text !== undefined && more.text !== seed.value && clips.playing.value) clips.toggle();
   const p = proof.value;
   const artifact = target(p);
   if (!p || !artifact) return;
   queue.value = { ...queue.value, [draftId(p)]: { ...draft.value, artifact, ...more } };
 }
-/** The draft of the proof shown put in the buffer with its mark, if any, quoting the key and config it is on; the draft is emptied. */
 function buffer(mark?: CardMark) {
   const p = proof.value;
   const artifact = target(p);
@@ -134,7 +120,6 @@ function buffer(mark?: CardMark) {
   just.value = { what: mark === "conform" ? t("card.captures.conform") : mark === "adjust" ? t("card.captures.adjust") : t("card.captures.comment"), where, moved: !!mark };
 }
 const clipIndex = (id: string) => panes.value.filter((p) => p.shot && players.value[p.id]).findIndex((p) => p.id === id);
-/** On a clip the draft follows the instant shown (`cardClipNote`), as the note of a delivered video does. */
 watch(() => clips.at.value, (now) => {
   const p = proof.value;
   if (!offer.value.clip || !p || !target(p)) return;
@@ -144,7 +129,7 @@ watch(() => clips.at.value, (now) => {
   seeds.value = { ...seeds.value, [draftId(p)]: next };
   queue.value = { ...queue.value, [draftId(p)]: { ...draft.value, artifact: target(p)!, text } };
 });
-const ordered = computed(() => (open.value ? cardCaptureSteps([open.value]).map((x) => x.proof) : []));   // the key's configs, the reference first
+const ordered = computed(() => (open.value ? cardCaptureSteps([open.value]).map((x) => x.proof) : []));
 const configsShown = computed(() => cardConfigsShown(ordered.value, proof.value, 6));
 const keyN = computed(() => Math.max(0, keys.value.findIndex((k) => k.key === open.value?.key)) + 1);
 const moreOpen = ref(false);
@@ -154,9 +139,8 @@ const configLabel = (p: CardProof) => t("card.captures.configLabel", { config: c
 const MARKS = { conform: { icon: "i-lucide-thumbs-up" }, adjust: { icon: "i-lucide-thumbs-down" } } as const;
 const markWord = (m: CardMark) => (m === "conform" ? t("card.captures.markConform") : t("card.captures.markAdjust"));
 const markHere = (m: CardMark) => (m === "conform" ? t("card.captures.conformHere") : t("card.captures.adjustHere"));
-/** What waits in the buffer for a proof of the version shown: its items, on the artifact its draft targets. */
 const waiting = (p?: CardProof) => (p ? props.pending.filter((i) => i.type === props.shelf.type && i.version === current.value?.n && i.artifact === target(p)) : []);
-const waitingHere = computed(() => waiting(proof.value).filter((i) => !i.zone));   // a zone is told by the list of zones
+const waitingHere = computed(() => waiting(proof.value).filter((i) => !i.zone));
 const wordOf = (mark: CardMark, text: string) => [markWord(mark), text].filter(Boolean).join(" · ");
 const stepWhere = (i: number) => { const x = steps.value[i]; return x ? `${x.key.label} · ${cardConfigText(x.proof.config, tongue.value)}` : t("card.captures.thenSeen"); };
 const stateOf = (p: CardProof) => cardStepState(p, waiting(p));
@@ -165,14 +149,13 @@ const tally = computed(() => cardStepsTally(rows.value.map((r) => r.state)));
 const sent = computed(() => sides.value.flatMap((s) => (proof.value?.[s.id]?.comments ?? []).filter((c) => !c.zone).map((c) => ({ ...c, side: s.label }))));
 const lastMark = computed(() => Math.max(0, ...sent.value.filter((c) => c.mark).map((c) => c.id)));   // the mark that counts is the last one in the journal's order: the others are replaced
 
-// — Zones (ADR 0033, card 184): traced on an image in zone mode, noted beside it, put in the buffer with Enter, listed under the capture —
 const hot = ref<number | null>(null);
 const zoneable = computed(() => shown.value !== "sweep" && !offer.value.clip && panes.value.some((p) => p.shot));
 const zoneOn = computed(() => zoning.value && zoneable.value);
-watch(zoneable, (on) => emit("zoneable", on), { immediate: true });   // the region gives `z` only while the button can be used
+watch(zoneable, (on) => emit("zoneable", on), { immediate: true });
 const zoneKey = computed(() => (zoneable.value ? props.zoneKbds.join("+") : ""));
 const entries = computed(() => cardZones(panes.value.flatMap((p) => (p.shot ? [p.shot] : [])), props.pending, props.shelf.type));
-const zd = cardZoneDraft({   // the rules of the draft, written once (a prototype's frame follows them too)
+const zd = cardZoneDraft({
   entries: () => entries.value, pending: () => props.pending,
   buffer: (item) => emit("buffer", item), amend: (index, text) => emit("amend", index, text), added: () => { just.value = null; },
 });
@@ -187,7 +170,6 @@ function reopen(index: number) {
   const item = props.pending[index];
   if (item?.zone && panes.value.some((p) => p.shot?.id === item.artifact)) zd.reopen(index);
 }
-// — Thumbnails (B3): a click opens the capture on the zone: its step, side by side, the zoom that gives it about 70 % of the stage, the stage scrolled to centre it, the zone blinking —
 const flash = ref<number | null>(null);
 const src = (artifact: number) => cardArtifactUrl(props.card, artifact);
 const seenZones = computed<CardSeenZone[]>(() => props.pending.flatMap((item, index) => {
@@ -197,7 +179,6 @@ const seenZones = computed<CardSeenZone[]>(() => props.pending.flatMap((item, in
   const side = x.proof.before?.id === item.artifact ? "before" : "after";
   return [{ index, pos: at, src: src(item.artifact), zone: item.zone, where: `${x.key.label} · ${cardConfigText(x.proof.config, tongue.value)}`, place: cardZoneText(item.zone, side, tongue.value), text: item.text }];
 }));
-/** Shows a zone of the capture on screen: `at` is the step it is on, when « Tout vu » asks. */
 async function show(zone: CardZone, find: (e: CardZoneEntry) => boolean, at?: number) {
   if (at !== undefined && (seen.value || at !== pos.value)) go(at);
   mode.value = "side";

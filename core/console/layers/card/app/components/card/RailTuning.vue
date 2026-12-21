@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The tuning a card runs with, in its rail, read only (ADR 0115, card 353): the harness, the model and the effort, locked at its creation. It shows
-// what the domain says (`detail.tuned`, worked out by Agent: each value and where it comes from, the harnesses and whether each holds a model),
-// always on a card of a type that offers it, even when nothing was chosen and before any session. It computes nothing and names no harness.
+// Read only; always shown on a card of a type that offers it, even when nothing was chosen and before any session. It computes nothing and names no harness (`detail.tuned`, worked out by Agent).
 import type { CardDetail } from "../../utils/cards";
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { EFFORTS, modelChoiceLabel } from "../../../../../app/utils/models.ts";

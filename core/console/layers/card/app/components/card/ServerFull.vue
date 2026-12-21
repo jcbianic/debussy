@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The ceiling of servers reached (ADR 0097): the servers that live in the instance, each with the link to its card, the time it has left and
-// a ■ that stops it. It reads nothing and stops nothing: the page does, from the event. Nothing starts by itself afterwards.
+// Ceiling of servers reached (ADR 0097). It reads nothing and stops nothing: the page does, from the event; nothing starts by itself afterwards.
 import type { CardLiveServer } from "../../utils/cards";
 import { cardServerLeft } from "../../utils/cardServer.ts";
 

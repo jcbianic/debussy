@@ -1,4 +1,4 @@
-// A card's relations views in English: the words are the catalogue's, the data (names, personas, what the agents wrote) stays as it is.
+// The words are the catalogue's; the data (names, personas, what the agents wrote) stays as it is.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The picture of a dag, neutral: it knows boxes (id, title, state, level, needs, a line under the title, a mark per question) and the
-// links between them, nothing of cards or answers. Two drawings. The big one: every box a button, set by CSS properties (`--sk-dag-hx`, `--sk-dag-hy` for
-// the levels left to right, `--sk-dag-vx`, `--sk-dag-vy` for top to bottom): both are drawn and the sheet shows one, by the width of the tab's zone,
-// with no listener. The small one (`mini`): the same boxes as plain marks, to sit in a trail. The state is a style by `data-state`, in one table (card-dag.css).
+// The picture of a dag, neutral: it knows boxes and links, nothing of cards or answers. Both drawings (set by CSS properties `--sk-dag-hx`, `--sk-dag-hy`, `--sk-dag-vx`, `--sk-dag-vy`) are in the page and the sheet shows one, with no listener.
 import type { CardDagBoxView } from "../../utils/dag";
 
 const { t } = useI18n();
@@ -18,7 +15,7 @@ const sheet = computed(() => ({
   "--sk-dag-hbw": `${layouts.value.h.W}px`, "--sk-dag-vbw": `${layouts.value.v.W}px`, "--sk-dag-bh": `${layouts.value.h.Ht}px`,
 }));
 const at = (b: CardDagBoxView, o: "h" | "v") => ({ [`--sk-dag-${o}x`]: `${layouts.value[o].pos[b.id]!.x}px`, [`--sk-dag-${o}y`]: `${layouts.value[o].pos[b.id]!.y}px` });
-// A drawing wider than the zone is scaled down to fit it (`zoom`, by `--sk-dag-kh` and `--sk-dag-kv`, never below 60%): the zone is measured, and the sheet scrolls only past that.
+// A drawing wider than the zone is scaled down to fit it (`zoom`, never below 60 %): the zone is measured, and the sheet scrolls only past that.
 const sheetEl = ref<HTMLElement>();
 const zone = ref(0);
 onMounted(() => {

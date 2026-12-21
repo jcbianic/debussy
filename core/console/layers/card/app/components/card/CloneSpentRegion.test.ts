@@ -1,4 +1,3 @@
-// The spent region on the fake gateway (card 554, T1): it reads the clone by the key the page reads, draws the branches of `spent` the page's filter keeps.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -37,7 +36,6 @@ test("554:C2 with nothing to clean the region draws nothing", async () => {
   unmount();
 });
 
-// ---- T2: the gesture ----
 const TIDY = "POST /api/cards/board/flux/clone/tidy";
 const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clean = (find: (s: string) => Element | null) => find("[data-test=clone-spent-clean]") as HTMLButtonElement;
@@ -52,7 +50,7 @@ test("554:C4 the button counts what may go, and opens a confirmation that lists 
   await settle();
   assert.deepEqual(findAll("[data-test=clone-spent-confirm-removed] li").map((li) => li.querySelector("code")!.textContent), ["card-545-t1", "card-545-t2"]);
   assert.deepEqual(findAll("[data-test=clone-spent-confirm-kept] li").map((li) => li.querySelector("code")!.textContent), ["card-546-t1"]);
-  assert.equal(gateway.to(TIDY).length, 0);   // nothing is sent before the Director confirms
+  assert.equal(gateway.to(TIDY).length, 0);
   unmount();
 });
 
@@ -69,8 +67,8 @@ test("554:C4 confirming sends the names the confirmation showed and the report s
   assert.equal(text(find("[data-test=clone-spent-report-sum]")), "1 retiré · 2 gardés · 3 non traités : relancez");
   assert.deepEqual(findAll("[data-test=clone-spent-report-row]").map((r) => text(r.querySelector("code"))), ["card-545-t2", "x"]);
   assert.match(text(find("[data-test=clone-spent-report]")), /contient des fichiers/);
-  assert.equal(find("[data-modal]"), null);   // the confirmation is closed
-  assert.equal(gateway.to(CLONE).length, 2);   // the clone is read again
+  assert.equal(find("[data-modal]"), null);
+  assert.equal(gateway.to(CLONE).length, 2);
   unmount();
 });
 
@@ -137,7 +135,7 @@ test("554:C4 closing the confirmation while the tidy runs changes nothing: the r
   await settle();
   (find("[data-test=clone-spent-confirm-ok]") as HTMLButtonElement).click();
   await settle();
-  (find("[data-test=clone-spent-confirm-cancel]") as HTMLButtonElement).click();   // what Escape does
+  (find("[data-test=clone-spent-confirm-cancel]") as HTMLButtonElement).click();
   await settle();
   assert.equal(clean(find).disabled, true);
   assert.notEqual(find("[data-modal]"), null);

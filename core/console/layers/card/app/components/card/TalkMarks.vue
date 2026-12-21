@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The deposits of the card in the thread of its handler, at the anchor the domain gave them (`card.marks`): for each, the line « HH:MM · {who} a déposé » then its encart,
-// compact: the icon of its form, the label of its type, its file or files (each a link on its own), `vN` and a note (first version, what it replaces, what replaced it, pruned).
-// A click opens that version on that file (`cardMarkLinks`); a mark that a later version replaced leads to the latest. Presenter: the marks come already placed, it filters and draws nothing else.
+// A mark that a later version replaced leads to the latest. Presenter: the marks come already placed (`card.marks`); it filters and draws nothing else.
 import type { CardView } from "../../utils/cards";
 import type { CardTalkMark } from "../../utils/cardTalk";
 

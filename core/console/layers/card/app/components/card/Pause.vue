@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// Putting a card aside, or taking it back (ADR 0059), in the page's actions. Not paused: a button, then its confirmation, which asks why
-// (optional) and can be cancelled. Frozen (the card is paused, ADR 0059): its pill « Gelée », since when and why on hover, and a button to unfreeze. Presenter: it emits what the Director asked for,
-// the caller sends it and says what it did.
+// Presenter: it emits what the Director asked for (ADR 0059); the caller sends it and says what it did.
 const { t } = useI18n();
 const props = defineProps<{ paused: boolean; reason: string; since: string; busy: boolean; failure: string }>();
 const emit = defineEmits<{ pause: [reason: string]; resume: [] }>();

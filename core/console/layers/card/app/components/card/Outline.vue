@@ -1,20 +1,16 @@
 <script setup lang="ts">
-// The outline of a markdown document (its sections, two levels), in the rail of its page: each entry leads to its section, in place and
-// keeping the query; the section being read is marked (`aria-current`). It is the last section whose heading reached the line under the
-// page's header (where a jump puts it: the page's `scroll-padding-top`), the first while none has, and the last one when the end of the
-// document is on screen. Watched with IntersectionObserver, as AppPage does, and no scroll listener: the headings by a one-pixel band
-// on that line, the end of the document by the window (`useReading`). Without an observer (a test's DOM) nothing is marked. `counts`: the items of the review waiting in each section (by the id of its entry), drawn at the end of its line.
+// The section being read is the last whose heading reached the line under the page's header (the page's `scroll-padding-top`), the first while none has, the last when the end of the document is on screen.
+// Watched with IntersectionObserver, as AppPage does, no scroll listener; without an observer (a test's DOM) nothing is marked.
 import type { MdOutlineEntry } from "../../../../../app/utils/markdown";
 
 const { t } = useI18n();
 const props = defineProps<{ entries: MdOutlineEntry[]; counts?: Readonly<Record<string, number>> }>();
-/** An entry names the items waiting in its section for a screen reader (the count is drawn beside it). */
 const said = (e: MdOutlineEntry) => (props.counts?.[e.id] ? `${e.text}, ${t("card.versions.pending", { n: props.counts[e.id] })}` : undefined);
 const route = useRoute();
 const ids = computed(() => props.entries.flatMap((e) => [e.id, ...e.under.map((u) => u.id)]));
 const targets = () => ids.value.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
 const reading = useReading(targets, { end: () => document.querySelector(".card-artifact > .md")?.lastElementChild });
-const live = ref(false);   // an observer is there: only then is a section marked
+const live = ref(false);
 onMounted(() => { live.value = typeof IntersectionObserver !== "undefined"; });
 const current = computed(() => (live.value ? ids.value[reading.value.at] ?? "" : ""));
 </script>

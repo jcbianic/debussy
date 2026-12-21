@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The strip of a dag on a narrow screen: a mark per box, level by level, in the state of the box; the box open (`current`) is ringed.
 import type { CardDagBoxView } from "../../utils/dag";
 
 const props = defineProps<{ boxes: readonly CardDagBoxView[]; current?: string }>();

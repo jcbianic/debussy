@@ -1,4 +1,3 @@
-// The server's region on the fake gateway (ADR 0104 D3): the state it reads, « Lancer » and « Arrêter » it sends, the ceiling it draws, the log it copies and the quotation it hands up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

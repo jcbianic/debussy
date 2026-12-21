@@ -1,4 +1,3 @@
-// The region of a card's lot in its rail (ADR 0104 D3; card 568) on the fake gateway: it reads the card by the key its page reads (one read), then acts and reads again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";

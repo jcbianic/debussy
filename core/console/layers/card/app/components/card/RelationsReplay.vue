@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The frieze under the star: the card from its creation to now, a trait per message, a small square per deposit, a numbered ring per entry (at the colour of its role,
-// stacked when they touch), a cursor the keyboard reaches, and ▶ Rejouer / ❚❚ Pause / ▶ Lire that runs the whole card in 22 s. It holds only
-// the time of the cursor in `at` (ms; null: the card as it is now) and says it with `update:at`: the page reads the card at that time. Its
-// clock is a frame loop kept here, in the drawing; it stops when the card is reached or the cursor is held.
+// It holds only the time of the cursor in `at` (ms; null: the card as it is now) and says it with `update:at`: the page reads the card at that time. Its clock is a frame loop kept here; it stops when the card is reached or the cursor is held.
 import type { CardRelationsRead } from "../../utils/cardRelations";
 
 const DURATION = 22000, STEPS = 1000;

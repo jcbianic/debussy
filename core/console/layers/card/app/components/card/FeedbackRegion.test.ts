@@ -1,5 +1,3 @@
-// The region of a card's review buffer on the fake gateway (ADR 0104 D3): it reads the card by the key the page reads (card-<n>), reads the buffer, draws
-// « Terminer la revue (n) » or the send of « Tout vu », and sends alone: one `POST /comments`, the summary first, then the items.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -92,7 +90,7 @@ test("`always` keeps the button where a bar has its place, off while nothing wai
   unmount();
 });
 
-// A card « À valider »: the decision « Validation » awaits the deposit 5; the verdict band is where the review ends (card 560).
+// A card « À valider »: the decision « Validation » awaits the deposit 5; the verdict band is where the review ends.
 const OPTIONS = [{ id: "ok", label: "Valider", green: true, note: false }, { id: "fix", label: "Corriger", green: false, note: true }];
 const AWAITING = { ...DETAIL, seen: 12, gate: 0, journal: [], awaited: [{ id: "validation", label: "Validation", options: OPTIONS, deposits: [{ id: 5 }] }] };
 

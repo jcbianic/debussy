@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// The bar of the walk through a version's captures, docked at the foot of the viewer (`--sk-docked`, opaque), the one navigator and always one row: ‹ n/N ›, the
-// list button (the keys, `CaptureKeys`, in a popover; a sheet at the foot of a phone), « where » (the key in bold, its config small), a clickable segment for each
-// config, grouped by key with a gap and no label, the count of what the walk says (marks, and those waiting to be sent), and « Terminer la revue (n) ». `pos` is the
-// step shown, `rows.length` being « Tout vu », where the button goes. A segment is full when its state is sent, hatched when a mark waits in the buffer. The track scrolls
-// when it overflows, fading on the edge that hides something, and keeps the current segment in view. Presenter: it asks to go to a step (`go`) and to send (`send`).
+// Docked at the foot of the viewer (`--sk-docked`, opaque). `pos` equal to `rows.length` is « Tout vu », where the send button goes. Presenter: asks to go to a step (`go`) and to send (`send`).
 import type { CardStepRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const tongue = useTongue();
@@ -24,7 +20,6 @@ const said = (r: CardStepRow) => `${r.pos + 1}. ${r.keyLabel} · ${r.where} — 
 const listing = ref(false);
 const track = ref<HTMLElement | null>(null);
 const listButton = ref<{ $el?: HTMLElement } | null>(null);
-/** Said to the CSS: how far the track is hidden on each side (`--sk-fade-l`, `--sk-fade-r`), which its mask fades. */
 function fade() {
   const el = track.value;
   if (!el) return;

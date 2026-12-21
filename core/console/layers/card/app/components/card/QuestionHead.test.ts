@@ -13,7 +13,7 @@ test("the title, the description in Markdown, then the folded « Contexte élarg
   assert.equal(find(".card-question__context strong")!.textContent, "30 %");
   assert.match(find("[data-test=card-context-mobile] button")!.textContent!, /Contexte élargi/);
   assert.equal(find("[data-test=card-context-mobile] button")!.getAttribute("aria-expanded"), "false");
-  assert.equal(findAll(".disclosure__body").length, 0);   // folded: its Markdown is not drawn
+  assert.equal(findAll(".disclosure__body").length, 0);
 });
 
 test("a question with no wider context has no fold, and one with no description draws none", async () => {

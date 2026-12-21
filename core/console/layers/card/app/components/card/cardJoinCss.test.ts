@@ -1,5 +1,4 @@
-// The joined conversation sits in the talk's panel, and carries a `.chat` and a `.runnav` of its own: the rules that fold the exchange's thread
-// into the panel (`display: contents`, the grid of the run bar) must not reach it, or the star's column collapses to 0 px (card 135).
+// The joined conversation carries a `.chat` and a `.runnav` of its own: the rules that fold the exchange's thread into the panel (`display: contents`, the grid of the run bar) must not reach it, or the star's column collapses to 0 px.
 // A browser measures it in the e2e capture; here the stylesheet is held to the exclusion.
 import { test } from "node:test";
 import assert from "node:assert/strict";

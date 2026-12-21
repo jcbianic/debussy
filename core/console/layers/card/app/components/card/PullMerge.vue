@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The « Fusionner » button of a repository's head (card 471), and its confirmation in a popover: `#N · title`, the base, the command of the board in mono; the focus is on
-// « Fusionner #N », Enter merges and Esc closes without launching anything. Dimmed (aria-disabled, never disabled: a disabled button drops the focus) while an agent works on the
-// card, its reason in the tip, and while a merge runs (« Fusion… », a fixed icon: the console rests). Nothing is deduced here: the brick says it all. Presenter.
+// Dimmed with aria-disabled, never disabled (a disabled button drops the focus), while an agent works on the card or a merge runs; the icon is fixed: the console rests. Nothing is deduced here: the brick says it all. Presenter.
 import type { CardMergeView } from "../../utils/cards.ts";
 
 const props = defineProps<{ merge: CardMergeView | null; merging?: boolean }>();

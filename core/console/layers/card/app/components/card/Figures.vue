@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A card's figures in the Metrics tab (card 263): Coût, Temps and Mesure, always in that order, each figure in the same reading. The brick says
-// where a figure stands against its range or its target; nothing is compared here. Presenter: the card, its cost and its timeline come
-// from the page (the timeline is read once this tab is open).
+// The brick says where a figure stands against its range or its target; nothing is compared here. The timeline is read once this tab is open. Presenter.
 import type { CardCost, CardDetail } from "../../utils/cards";
 import type { CardTimelineView } from "../../utils/cardTimeline";
 import type { CardMeasureModule } from "../../utils/cardMeasure";
@@ -9,7 +7,6 @@ import { cardTimeAbsent, cardTimeCounts } from "../../utils/cardTime.ts";
 
 const { t } = useI18n();
 const tongue = useTongue();
-// `rail`: the same figures for the rail, which keeps only what is out of range, or the value that sums a section up, and a way to the tab.
 const props = defineProps<{ detail: CardDetail; cost: CardCost | null; timeline: CardTimelineView | null; rail?: boolean }>();
 const emit = defineEmits<{ open: [] }>();
 const split = computed(() => (props.cost ? cardRailCost(props.cost, tongue.value) : null));

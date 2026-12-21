@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The off-circuit group of a clone (card 472): the branches with a worktree made by hand, no card, and work ahead of an upstream that still
-// exists, as a flat list before the tree. A row is a branch and what to do with it: arm its open pull request into a card, or the gesture that
-// gets it one. Presenter: the brick chose the branches and their order, GitHub's answer (`armable`, `pullsWhy`) is read; the region acts.
+// Branches off the circuit: a worktree made by hand, no card, work ahead of an upstream that still exists. Presenter: GitHub's answer (`armable`, `pullsWhy`) is read; the region acts.
 import { cloneOffAction, cloneWorktree, type CloneBranch, type CloneOffRow } from "../../utils/cardClone.ts";
 import { shortPath } from "../../../../../app/utils/format.ts";
 

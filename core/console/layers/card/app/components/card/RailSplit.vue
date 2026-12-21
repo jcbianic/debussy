@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A card's split (ADR 0069) in its rail: the parent card above, one link a sub-card with its issue and what it is doing, the count of those done and
-// of those that wait for the Director; the card shown is marked current. The brick computed the split (`CardDetail.split`): this only draws it. Presenter.
+// The brick computed the split (`CardDetail.split`) (ADR 0069): this only draws it.
 import type { CardDetail } from "../../utils/cards";
 
 const props = defineProps<{ split: NonNullable<CardDetail["split"]>; card: number }>();

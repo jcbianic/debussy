@@ -1,13 +1,6 @@
 <script setup lang="ts">
-// The decisions a card awaits, as its board names them, held at the foot of its page as a thin band: a line that stays the same folded or unfolded (a chevron, the decision's
-// name with « sur <piece vN> » under it, the note's field, and the options at the right: the main one solid, the others outlined, the quiet ones, `cardOptionQuiet`, ghost in a group of their own after a rule). The field is always there: a note written goes up with the option clicked, and an option
-// that asks for a note, clicked on an empty field, goes nowhere: « Note requise » is said and the caret is put in the field. The main button is the green option while the field
-// is empty, the first option that asks for a note once one is written (`cardMainOption`), and it is what Ctrl/Cmd+Enter sends. A press on an option does not take the focus from the field (the line would move under the pointer as the field's foot goes). A click on the title or on the ground of the line unfolds
-// the band upwards (not a click in the field), Échap or a second click folds it, and `d` (a command of the page) does either. Unfolded, it says the piece the decision is taken on (its version,
-// when and by whom it was deposited, since when it waits, « Ouvrir » when the reading shows another one) and, at its right, « Conséquences », a button that says for each option what its data
-// says (a green option names the stage it opens, `opens`, read in the course), folded unless the viewer opened it (the page holds it, in a session cookie).
-// The comments that wait in the review's buffer go with the verdict (`carried`): the band says it once, `n commentaire partira avec votre verdict`, a link that asks the page for them (the event `carried`), the note becomes the summary (optional)
-// and an option that asks for a note goes without one. What the Director asks for a coming step (BaseAsk) stays offered on its folded line. The card computes what it awaits; this draws it and says what was chosen.
+// The decisions a card awaits, as a thin band at the foot of its page. The field is always there: a note goes up with the option clicked, and an option that asks for a note, clicked on an empty field, goes nowhere (« Note requise »).
+// A press on an option does not take the focus from the field: the line would move under the pointer as the field's foot goes. Comments waiting in the review's buffer go with the verdict (`carried`). The card computes what it awaits; this draws it.
 import type { CardAwaited, CardChoice, CardGroup, CardRefusal } from "../../utils/cards";
 
 const uid = useId();
@@ -20,12 +13,12 @@ const { t } = useI18n();
 const tongue = useTongue();
 const { lasting, shortTime } = useFormat();
 const emit = defineEmits<{ decide: [choice: CardChoice]; open: [type: string]; carried: [which: "pieces" | "diff"] }>();
-const going = computed(() => props.carried.going);   // the comments that go with the verdict (`useCardVerdictBand` sums them)
+const going = computed(() => props.carried.going);
 const open = defineModel<boolean>("open", { default: true });
 const consequences = defineModel<boolean>("consequences", { default: false });
 const notes = ref<Record<string, string>>({});
-const files = ref<Record<string, File[]>>({});   // what goes with each note
-const required = ref<Record<string, boolean>>({});   // the decisions whose option was clicked on an empty note that it asks for
+const files = ref<Record<string, File[]>>({});
+const required = ref<Record<string, boolean>>({});
 const composers: Record<string, { focus: () => void } | null> = {};
 const ask = ref(emptyAsk());
 const titles = ref<HTMLElement[]>([]);
@@ -36,7 +29,7 @@ function send(decision: string, option: string) {
   forget(decision);
   ask.value = emptyAsk();
 }
-/** A decision refused STALE (the page says so with `stale`, which keeps what was written) comes back to the field as it was written, even when the band was drawn again since. */
+/** A decision refused STALE comes back to the field as it was written, even when the band was drawn again since (the page says so with `stale`, which keeps what was written). */
 watch(() => props.stale, (s) => {
   if (!s) return;
   const { decision, note, files: kept, ask: asked } = s.choice;
@@ -49,7 +42,6 @@ function forget(decision: string) {
   files.value = { ...files.value, [decision]: [] };
   required.value = { ...required.value, [decision]: false };
 }
-/** An option goes up with the note when it may; one that asks for a note and finds none is refused: it is said, the caret goes to the field, the band stays as it is. */
 function choose(x: CardAwaited, option: string) {
   if (props.busy) return;
   const o = x.options.find((o) => o.id === option);
@@ -58,20 +50,18 @@ function choose(x: CardAwaited, option: string) {
   required.value = { ...required.value, [x.id]: true };
   composers[x.id]?.focus();
 }
-/** Ctrl/Cmd+Enter in the note: the main option. */
 function submit(x: CardAwaited, main: string | undefined) {
   if (main) choose(x, main);
 }
-/** A click on the line unfolds or folds the band, but for the options and « Ouvrir », which act. */
 function onBar(e: MouseEvent) {
   if (!(e.target as Element).closest(".card-options, .card-decision__open, .card-decision__note")) open.value = !open.value;
 }
-/** The band's own margin, around its line (the section, an article), is the line's: a click there acts as one on the ground. */
+/** The band's own margin, around its line, is the line's: a click there acts as one on the ground. */
 function onMargin(e: MouseEvent) {
   const el = e.target as Element;
   if (el === e.currentTarget || el.classList.contains("card-decision")) open.value = !open.value;
 }
-/** Échap folds the band (not when the composer just used it to close its mentions); from the field the focus stays there, elsewhere it goes to the title. */
+/** Échap folds the band, but not when the composer just used it to close its mentions; from the field the focus stays there, elsewhere it goes to the title. */
 function fold(e: KeyboardEvent) {
   if (e.defaultPrevented || !open.value) return;
   open.value = false;

@@ -1,4 +1,3 @@
-// The walkthrough's region on the fake gateway (ADR 0104 D3): the steps come from the card's read, the anchors' rows from the diff's, in one read of each; the keys move the step.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -80,7 +79,7 @@ const asking = async () => {
   await settle();
   return m;
 };
-const panel = () => document.querySelector("[data-slideover]") as HTMLElement;   // the stub draws the panel always: it is open when its conversation is there
+const panel = () => document.querySelector("[data-slideover]") as HTMLElement;
 const shown = () => !!document.querySelector("textarea[data-test=walk-ask-tell]");
 const field = () => document.querySelector("textarea[data-test=walk-ask-tell]") as HTMLTextAreaElement;
 

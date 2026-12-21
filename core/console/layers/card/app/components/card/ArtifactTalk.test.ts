@@ -1,5 +1,3 @@
-// The panel to talk to the author of a version, on the fake gateway: the Session layer's region reads the author's session and sends to its messages; the field
-// begins with what the page gives (`prefill`), and what the Director wrote is theirs to keep.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";

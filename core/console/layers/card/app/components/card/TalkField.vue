@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The field of a card's conversation: the draft written to the handler, or, when there is a target (`CardTalkTarget`), the answer to its
-// ask: a chip « En réponse à : … ✕ » says so and ✕ gives back the free message (the draft stays); the first kind of answer the line
-// takes is the field's own send, the others are quiet buttons by the chip. `other` (a question of a questionnaire, « Autre… ») is another aim: the chip
-// says it, and the send is `note` (the page writes the draft of that question; nothing leaves). Presenter: the draft is the page's (`message`, `files`).
+// When there is a target (`CardTalkTarget`) the field answers the ask; `other` (a question of a questionnaire, « Autre… ») is another aim: the send is `note`, the page writes the draft of that question and nothing leaves. Presenter: the draft is the page's.
 import type { CardTalkTarget } from "../../utils/cardTalk";
 
 const { t } = useI18n();

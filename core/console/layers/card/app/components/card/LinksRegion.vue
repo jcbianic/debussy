@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of a link tab (ADR 0104 D3): the list of its links, and the merge of the pull requests among them, which it acts itself (useCardMerge) as DiffRegion does for the Diff tab.
-// The page reads the links' states (its rail and its header read them too) and the review; once a merge is done, this asks it to read the states again (`merged`). CardVersions presents.
+// Region (ADR 0104 D3): acts the merge itself (useCardMerge) as DiffRegion does for the Diff tab; the page reads the states and, once a merge is done, is asked to read them again (`merged`).
 import type { CardFeedbackItem, CardReview } from "../../utils/cardFeedback";
 import type { CardLinkState, CardShelf } from "../../utils/cards";
 import type { Voice } from "~/utils/persona";

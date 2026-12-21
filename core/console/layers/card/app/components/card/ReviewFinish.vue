@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// « Terminer la revue (n) », the one way out of the card's buffer: a green button that counts what waits (`count`, those that will be sent) and
-// opens a popover, as a code review does: how many comments go and to whom (`to`), a summary to write if one wants (sent with them, as a
-// comment on the first artifact commented, as a whole), and « Envoyer la revue » (`send`). What the gateway refused is said in it, the
-// buffer kept; sent, it closes. `reads` lists, under « Ce que <handler> lira », each item's place and the words that really go (one rule with the send). `block` stretches the button to its column (the rail). Presenter.
 const { t } = useI18n();
 const props = defineProps<{ count: number; to: string; sending?: boolean; failure?: string; block?: boolean; reads?: readonly { anchor: string; text: string }[] }>();
 const emit = defineEmits<{ send: [summary: string] }>();

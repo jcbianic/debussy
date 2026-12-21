@@ -1,16 +1,14 @@
 <script setup lang="ts">
-// The conversations of a card: the agents that intervened on it, its handler first (the brick orders them), a face each with its role, its status and how many of its sessions worked there. A click on the handler opens the Exchange in the reading (the page's tab); a click on another,
-// or on « Converser » beside it (BaseTalkButton, the same action as everywhere an agent is shown), opens a box to talk to it with the card in its context (the Director's conversation with that agent, ADR 0050); once begun, the
-// conversation is read on the agent's page. It draws and asks; the page acts.
+// The brick orders the agents (the handler first). A click on the handler opens the Exchange in the reading; a click on another, or on « Converser », opens a box to talk to it with the card in its context (ADR 0050). It draws and asks; the page acts.
 import type { CardAgent } from "../../utils/cardRail";
 
 const { t } = useI18n();
 const props = defineProps<{ agents: readonly CardAgent[]; handler?: string; busy: boolean; failure: string; told: string; card?: number }>();
 const emit = defineEmits<{ talk: [say: { agent: string; text: string; files?: File[] }]; open: [tab: string] }>();
-const SHOWN = 3;   // sessions shown before the older ones fold
+const SHOWN = 3;
 const chosen = ref("");
-const unfolded = ref(new Set<string>());   // the agents whose sessions are listed
-const everything = ref(new Set<string>());   // those whose older sessions are listed too
+const unfolded = ref(new Set<string>());
+const everything = ref(new Set<string>());
 const toggled = (set: Set<string>, id: string) => { const next = new Set(set); if (!next.delete(id)) next.add(id); return next; };
 const unfold = (id: string) => { unfolded.value = toggled(unfolded.value, id); };
 const older = (id: string) => { everything.value = toggled(everything.value, id); };
@@ -22,11 +20,11 @@ const persona = (a: CardAgent) => ({ id: a.id, name: a.name, has_face: a.has_fac
 const talkTo = (a: CardAgent) => (a.title ? t("card.agents.talkToRole", { name: a.name, role: a.title }) : t("card.agents.talkTo", { name: a.name }));
 function talk(id: string) { chosen.value = id; }
 function pick(id: string) {
-  if (id && id === props.handler) { emit("open", CARD_TALK_TAB); return; }   // the handler's talk is the card's own: the Exchange, in the reading
+  if (id && id === props.handler) { emit("open", CARD_TALK_TAB); return; }
   chosen.value = chosen.value === id ? "" : id;
 }
 function send() { if (agent.value && (text.value.trim() || files.value.length)) emit("talk", { agent: agent.value.id, text: text.value.trim(), ...(files.value.length ? { files: files.value } : {}) }); }
-watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; files.value = []; });   // sent: empty again; refused: kept
+watch(() => props.busy, (now, was) => { if (was && !now && !props.failure) text.value = ""; files.value = []; });
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The one bar of a proof's clips (card 507): play or pause, the position and « m:ss / length », for every clip at once. It only draws; `cardClips` holds the clock.
+// It only draws; `cardClips` holds the clock.
 const props = defineProps<{ playing: boolean; at: number; length: number; linked: boolean }>();
 const emit = defineEmits<{ toggle: []; seek: [seconds: number] }>();
 const { t } = useI18n();

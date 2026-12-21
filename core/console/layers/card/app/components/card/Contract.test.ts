@@ -54,7 +54,7 @@ test("it draws the view it is given and nothing else: another view, another grid
   assert.deepEqual(findAll("[data-test=card-contract-row]").map((r) => r.getAttribute("data-criterion")), ["C3"]);
 });
 
-test("with a plan the Ticket column names the tickets of each row, and the size of the promise stands beside the grid", async () => {  // 311:C12
+test("with a plan the Ticket column names the tickets of each row, and the size of the promise stands beside the grid", async () => {
   const planned: CardContract = {
     ...CONTRACT, tickets: 2, promise: { bricks: 3, edges: 1, interfaces: 0 },
     rows: CONTRACT.rows.map((r, i) => ({ ...r, tickets: i === 0 ? ["T1", "T2"] : i === 1 ? ["T1"] : [] })),
@@ -65,12 +65,12 @@ test("with a plan the Ticket column names the tickets of each row, and the size 
   assert.deepEqual(cells, ["T1, T2", "T1", "–"]);
   const size = find("[data-test=card-contract-promise]")!.textContent ?? "";
   assert.match(size, /3 briques/);
-  assert.match(size, /1 arête,/);  // singular, not "1 arêtes"
+  assert.match(size, /1 arête,/);
   assert.match(size, /0 interface$/);
   assert.match(size, /2 tickets ·/);
 });
 
-test("without a plan there is no Ticket column and no size", async () => {  // 311:C12
+test("without a plan there is no Ticket column and no size", async () => {
   const { find, findAll } = await mount(Contract, { card: "7", contract: { ...CONTRACT, tickets: 0, promise: null, rows: CONTRACT.rows.map((r) => ({ ...r, tickets: [] })) } });
   assert.equal(find("[data-test=card-contract-tickets]"), null);
   assert.equal(find("[data-test=card-contract-promise]"), null);
@@ -82,7 +82,7 @@ const judged = (state: "verified" | "unproven" | "unmeasured", more = {}): CardC
   rows: [{ id: "C3", text: "La structure tient", tickets: ["T1"], findings: [], state: "promised", cells: [{ proof: "structure", state, found: ["card"], missing: ["+card→board"], why: "", tests: [], shots: [], ...more }] }],
 });
 
-test("a Structure cell says its state, with what was found and what is missing", async () => {  // 311:C12
+test("a Structure cell says its state, with what was found and what is missing", async () => {
   const { find, unmount } = await mount(Contract, { card: "7", contract: judged("unproven") });
   const c = find("[data-test=card-contract-cell-structure]")!;
   assert.equal(c.getAttribute("data-state"), "unproven");
@@ -101,7 +101,7 @@ test("309:C5 an unproven cell says it in the alert tone, as a contested one does
   ok.unmount();
 });
 
-test("a verified cell says « vérifié », and an unmeasured one says why", async () => {  // 311:C12
+test("a verified cell says « vérifié », and an unmeasured one says why", async () => {
   const ok = await mount(Contract, { card: "7", contract: judged("verified", { missing: [] }) });
   assert.equal(ok.find("[data-test=card-contract-cell-structure]")!.getAttribute("data-state"), "verified");
   assert.match(ok.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /vérifié/);
@@ -111,11 +111,11 @@ test("a verified cell says « vérifié », and an unmeasured one says why", asy
   assert.match(un.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /non mesuré : la console/);
   un.unmount();
   const tool = await mount(Contract, { card: "7", contract: judged("unmeasured", { found: [], missing: [], why: "tool" }) });
-  assert.match(tool.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /non mesuré : l'outil/);  // the token is worded, never shown raw
+  assert.match(tool.find("[data-test=card-contract-cell-structure]")!.textContent ?? "", /non mesuré : l'outil/);
   tool.unmount();
 });
 
-test("the outside row names the bricks and the edges, never a file, in a neutral tone", async () => {  // 311:C12
+test("the outside row names the bricks and the edges, never a file, in a neutral tone", async () => {
   const contract: CardContract = { ...judged("verified"), outside: [
     { kind: "brick", name: "schema", files: 2, names: [] },
     { kind: "brick", name: "card", files: 0, names: ["+card:Cards.extra"] },
@@ -129,7 +129,7 @@ test("the outside row names the bricks and the edges, never a file, in a neutral
   unmount();
 });
 
-test("with nothing outside the plan there is no outside row", async () => {  // 311:C12
+test("with nothing outside the plan there is no outside row", async () => {
   const { find, unmount } = await mount(Contract, { card: "7", contract: judged("verified") });
   assert.equal(find("[data-test=card-contract-outside]"), null);
   unmount();

@@ -1,9 +1,6 @@
 <script setup lang="ts">
-// The layer laid over one side's image (ADR 0033, carte 184): the zones of that side as they stand (sent, from the journal; pending, in the buffer; the draft being
-// written) and, in zone mode (`active`), the trace: a drag draws a rectangle, a click or a move under 6 px lays a point, a second pointer cancels it (a pinch). Coordinates are
-// proportions of the image's box (`cardZoneOf`), so the zoom changes nothing. The draft's note opens beside it, inside the image: chip « Zone n · après » (✕ drops it), the field
-// (Enter adds, ⇧Enter breaks the line, Escape cancels) and, when it is empty, what to do first (`empty`). A click on a pending zone opens its note (`open`, its place in the buffer);
-// hovering a zone says which (`hot`), as the list does; the zone a thumbnail opened the capture on blinks (`flash`, a bounded animation). Presenter: the page of the captures holds the state.
+// The layer over one side's image (ADR 0033). Coordinates are proportions of the image's box (`cardZoneOf`), so the zoom changes nothing.
+// A click or a move under 6 px lays a point; a second pointer cancels the trace (a pinch). Presenter: the page of the captures holds the state.
 import type { CardZone } from "../../utils/cards";
 import type { CardZoneEntry } from "../../utils/cardFeedback";
 const { t } = useI18n();

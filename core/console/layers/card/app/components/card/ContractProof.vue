@@ -1,11 +1,9 @@
 <script setup lang="ts">
-// The content of a cell once a proof has had its say (cards 309, 311): the state in words, then what the view lists: the tests that ran and the commit they ran at, or what the plan promised that was
-// found and what is missing. A cell not judged yet says « promis ». It computes nothing.
 import type { CardContract } from "../../utils/cards";
 
 type Cell = CardContract["rows"][number]["cells"][number];
 const props = defineProps<{ cell: Cell; card: string; commit?: string }>();
-const ICONS = {  // the icon says the state, as the tally's does; the column's header says the proof
+const ICONS = {
   verified: "i-lucide-circle-check", to_see: "i-lucide-eye", unproven: "i-lucide-circle-help", unmeasured: "i-lucide-circle-dashed", promised: "i-lucide-circle-dot", contested: "i-lucide-message-square-warning",
 } as const;
 const WHY = { tool: tk("card.contract.whyTool"), console: tk("card.contract.whyConsole"), fast: tk("card.contract.whyFast") } as const;

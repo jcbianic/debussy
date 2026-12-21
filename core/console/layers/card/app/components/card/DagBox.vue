@@ -1,10 +1,5 @@
 <script setup lang="ts">
-// A box open, in the rail: its head (its state, its title, how many questions are answered, or « Brouillon a/N » once one is begun), what
-// it decides (`context`, in Markdown), the follow-up of its last send, then its questions by `CardQuestionSteps`, mounted with the box's id
-// as `:key` (one box's steps never carry over to another's). A box that cannot be answered yet says what it waits for: blocked, its questions
-// are read (`locked`); dashed, it has none yet. Beside, its thread (the send and the Director's comments) and the comment, which any box takes
-// and which sends nothing of the box. It keeps nothing but the text being written: the drafts (`v-model:drafts`, those of this box) and the wider
-// contexts unfolded are the page's, and the send and the comment go up.
+// A box that cannot be answered yet says what it waits for. It keeps nothing but the text being written: the drafts (`v-model:drafts`) and the wider contexts unfolded are the page's, and the send and the comment go up.
 import type { CardAnswerDraft } from "../../utils/cardDrafts";
 import type { CardDagNode } from "../../utils/dag";
 
@@ -25,10 +20,9 @@ const progress = computed(() => {
 const waits = computed(() => cardDagWaits(props.node, props.nodes ?? [], tongue.value));
 const track = computed(() => cardDagTrack(props.node, zone.value, tongue.value));
 const thread = computed(() => cardDagThread(props.node, zone.value, tongue.value));
-const said = ref("");   // the comment being written
-const saidFiles = ref<File[]>([]);   // and its files
+const said = ref("");
+const saidFiles = ref<File[]>([]);
 const asking = computed(() => (props.node.state === "dashed" ? t("card.dag.askDashed") : t("card.dag.askComment")));
-/** The comment goes to the card's feedback buffer, which sends nothing by itself: the field is cleared at once. */
 function comment() {
   if (!said.value.trim()) return;
   emit("comment", said.value.trim(), saidFiles.value);

@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// One comment of a review, drawn as a code review draws it: a bordered thread, the lines it aims at in its head when there are several (`span`),
-// then who wrote it (a face, a name) and, while it waits in the card's buffer, the label « En attente » and a menu ⋯ to edit it in place or delete
-// it (`amend`, `discard`; not when `readonly`, as in the margin); once sent, when it was. `n` and `kind` put a numbered, tinted badge in its head (the rail's number), `struck` the words a deletion strikes. What it says comes last, with the names of its files. `context` is a line above the head (the
-// rail says there which file and lines a comment is on). Presenter: the menu and the edit field are its own.
+// Drawn as a code review draws a comment. `readonly` hides the menu (the margin's notes). `context` is a line above the head: the rail says there which file and lines a comment is on. Presenter: the menu and the edit field are its own.
 import type { Voice } from "~/utils/persona";
 
 const { t } = useI18n();
@@ -15,11 +12,10 @@ const attached = ref<File[]>([]);
 function edit() { menu.value = false; draft.value = props.text; attached.value = []; editing.value = true; }
 function save() {
   const text = draft.value.trim();
-  if (!text && !props.mark) return;   // a comment that carries a mark may lose all its words
-  emit("amend", text, attached.value.length ? attached.value : undefined);   // no file chosen: the comment keeps those it had
+  if (!text && !props.mark) return;
+  emit("amend", text, attached.value.length ? attached.value : undefined);
   editing.value = false;
 }
-/** A mark on a line of a text reads « validée » / « invalidée »; one on a capture, « conforme » / « à ajuster ». */
 const markWord = computed(() => {
   const conform = props.mark === "conform";
   if (props.line) return conform ? t("card.review.validated") : t("card.review.invalidated");

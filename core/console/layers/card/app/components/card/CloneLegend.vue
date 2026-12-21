@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The legend of the clone's tree: what each mark of the graph and each indicator of a leaf says, folded under its summary. Presenter: the rows
-// are data (`CLONE_LEGEND`), each swatch a class the CSS draws.
 import { CLONE_LEGEND } from "../../utils/cardClone.ts";
 
 const { t } = useI18n();

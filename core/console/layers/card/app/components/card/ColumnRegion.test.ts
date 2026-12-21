@@ -1,4 +1,3 @@
-// The column region on the fake gateway (ADR 0104 D3): its rank and total from the board's one read, a click on an arrow to the neighbour.
 import { defineComponent, h, Suspense } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";

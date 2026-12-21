@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// A box open: the DAG shrunk to a trail that stays under the header. « ← DAG » and the miniature (which unfolds it again), what the box
-// comes after (« Après », two chips and « +n »), the box, what it unblocks (« Débloque », the same), and, when others wait, the ready
-// box before and the one after. On a narrow screen the miniature gives way to the strip of marks (`CardDagFrise`) and the path to one line (the level, what it comes after, what it unblocks). It keeps nothing: the box open is the page's (`v-model:box` of CardDag).
+// On a narrow screen the miniature gives way to the strip of marks (`CardDagFrise`). It keeps nothing: the box open is the page's (`v-model:box` of CardDag).
 import type { CardDagBoxView } from "../../utils/dag";
 
 const { t } = useI18n();

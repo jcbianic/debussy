@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What a box says beside its state, in the graph and in the list: the bubble with the count of the Director's comments on it, and « Nouvelle »
-// or « Précisée » while the page marks it (`useCardDagSeen`). Nothing when there is neither.
 import type { CardDagBoxView } from "../../utils/dag";
 
 const tongue = useTongue();

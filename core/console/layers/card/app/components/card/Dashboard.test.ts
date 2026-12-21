@@ -9,11 +9,9 @@ import { gateway, settle, startEach } from "../../../../../test/composable.ts";
 import { relationsFixture } from "../../../../../test/relations.ts";
 import Dashboard from "./Dashboard.vue";
 
-// What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a
-// process share their globals), RelationsReplay's clock among them.
+// What a test mounts is unmounted after it: the Relations view's animation would go on asking frames in the next test file (the files of a process share their globals).
 startEach(import.meta.url);
 const mounted: (() => void)[] = [];
-// The talk tab reads its handler's thread through the Session layer's region: the card's handler is `s1`, idle, with nothing said.
 const mount = async (...args: Parameters<typeof mounting>) => {
   gateway.on("GET /api/sessions/s1", { session: { id: "s1", name: "card-42", status: "idle", owner: "director" }, runs: [], messages: [] });
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
@@ -27,7 +25,7 @@ afterEach(() => { for (const unmount of mounted.splice(0)) unmount(); });
 const NOW = Date.parse("2026-11-09T10:17:00Z");
 // Every question answered, unless a test says otherwise: the default fixture still has one open, which hides the decisions.
 const answered = (more = {}) => detail({ groups: GROUPS.map((g) => ({ ...g, types: g.types.map((t) => ({ ...t, open: 0 })) })), ...more });
-// The verdict is a region's (CardVerdictRegion, card 560): the page puts it in the `verdict` slot while the band is shown; here, a stand-in.
+// The verdict is a region's (CardVerdictRegion): the page puts it in the `verdict` slot while the band is shown; here, a stand-in.
 const verdict = { verdict: () => h("div", { "data-test": "card-decisions" }, "la région") };
 const props = (more = {}) => ({ detail: answered(), tab: "demo", now: NOW, reading: { texts: {} }, lines: [], ...more });
 
@@ -57,7 +55,7 @@ test("544:C5 a decision asked and not receivable closes the foot: a lock, its pi
   assert.equal(find("[data-test=card-decisions]"), null);
   assert.equal(find("[data-test=card-ahead-open]"), null);
   assert.equal(find("[data-test=card-held] [data-test=card-option-validation-ok]"), null);
-  assert.equal(find("[data-test=card-held-answer]"), null);   // no second « Répondre »: CardWaiting, above it, leads to what waits
+  assert.equal(find("[data-test=card-held-answer]"), null);
   assert.equal(find("[data-test=card-held]")!.hasAttribute("data-you"), true);
 });
 
@@ -74,7 +72,7 @@ test("a file, a prototype and a captures tab have no head of their own; the pane
   assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-demo");
   await set({ tab: "journal" });
   assert.equal(panel.getAttribute("aria-labelledby"), "card-tab-journal");
-  await set({ tab: "echange" });   // the Échange has no line in the frieze: it names itself, and points at nothing that is not there
+  await set({ tab: "echange" });
   assert.equal(panel.hasAttribute("aria-labelledby"), false);
   assert.equal(panel.getAttribute("aria-label"), "Échange");
 });
@@ -224,11 +222,11 @@ test("a question that waits is a line at the foot, with the decisions: no ticket
   assert.deepEqual(emitted.tab?.at(-1), [CARD_TALK_TAB]);
   assert.deepEqual(emitted["update:lecture"]?.at(-1), ["chat"], "the conversation opens on the thread");
   await set({ detail: answered({ awaited: [], waiting: [WAITING] }) });
-  assert.ok(find("[data-test=card-waiting]") && !find("[data-test=card-decisions]")); // a card may await a line alone
+  assert.ok(find("[data-test=card-waiting]") && !find("[data-test=card-decisions]"));
   await set({ detail: answered({ awaited: [], waiting: [] }) });
   assert.equal(find(".card-foot"), null);
   await set({ detail: answered({ card: { ...answered().card, archived_at: "x" }, waiting: [WAITING] }) });
-  assert.equal(find("[data-test=card-waiting]"), null); // an archived card awaits nothing
+  assert.equal(find("[data-test=card-waiting]"), null);
 });
 
 test("on the conversation's thread the question is a bubble and the foot does not repeat it; on the conversation's other views, it does", async () => {
@@ -258,9 +256,9 @@ const CARD_HANDLER = { id: "s1", name: "card-42", status: "idle" } as unknown as
 
 test("the talk tab draws the handler's conversation, its page and what to tell it; a message goes up", async () => {
   const { find, emitted } = await mount(Dashboard, props({ tab: "echange", detail: detail({ handler: CARD_HANDLER }), message: "Où en es-tu ?" }));
-  assert.ok(find("[data-test=card-talk-view]"));   // the switch names the panel now: the « Échange » title left the DOM
+  assert.ok(find("[data-test=card-talk-view]"));
   assert.ok(find("[data-test=thread]"));
-  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");   // by its id, never its name
+  assert.equal(find("[data-test=card-talk-page]")!.getAttribute("href"), "/observability/sessions/s1");
   find("[data-test=card-tell]")!.closest("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   assert.deepEqual(emitted.tell, [[]]);
 });
@@ -308,8 +306,7 @@ test("an handler alone in its tree says so; with no relations read yet, the tree
 });
 
 test("the panel fills the window's height (data-fill) on every tab: the piece has its own frame and its own scroll", async () => {
-  // The dashboard carries it too: card.css reads it there rather than through `.card-dash:has(.card-split[data-fill]) > *`, which made
-  // Chrome restyle the whole page on every text the console changed.
+  // The dashboard carries it too: card.css reads it there rather than through `.card-dash:has(.card-split[data-fill]) > *`, which made Chrome restyle the whole page on every text the console changed.
   const fill = async (more: object) => {
     const { find } = await mount(Dashboard, props(more));
     const split = find(".card-split")!.getAttribute("data-fill");
@@ -342,7 +339,7 @@ test("a prototype's tab draws its frame, what it proposes before anything is wri
   (find("[data-test=card-prototype-ignore]") as HTMLButtonElement).click();
   assert.deepEqual([emitted.sendPrototype?.length, emitted.dropPrototype?.length], [1, 1]);
   assert.equal((await mount(Dashboard, props({ proposal: { type: "note", text: "x" } }))).find("[data-test=card-prototype-proposal]"), null, "another tab shows none");
-  assert.deepEqual(emitted.frame?.map(([, on]) => on), [true]);   // its frame is said to the page, through Versions
+  assert.deepEqual(emitted.frame?.map(([, on]) => on), [true]);
 });
 
 const described = (count: number, description: string) => detail({ groups: [{ label: "", types: [{ ...DEMO, count, versions: count ? DEMO.versions : [], description }] }] });
@@ -357,7 +354,6 @@ test("an empty type's tab says, in place of a mute void, what its board says it 
   assert.equal(find("[data-test=card-description]"), null);
 });
 
-// The Relations view of the talk tab: the star, and the panel that follows the choice.
 const star = () => {
   const r = relationsFixture.card(2);
   r.messages.push(relationsFixture.message("m7", "assignment:1", "assignment:2", { preamble: "You are d1", text: "do it", at: relationsFixture.T(3) }) as never);
@@ -423,7 +419,6 @@ test("while the relations are read, the view says so; a card with no handler say
   assert.equal(none.find("[data-test=card-tell]"), null);
 });
 
-// The centre: a delegation can be made the centre, from the graph or from the panel; the address names it.
 const deep = () => {
   const r = star();
   r.parties[3]!.owner = "assignment:2"; r.parties[3]!.depth = 2;
@@ -483,7 +478,6 @@ test("the summary lists the centre's exchanges, and a click on one opens it", as
   assert.equal(find("[data-test=link-title]")!.textContent, "card-42 ⇄ d2");
 });
 
-// Tools and skills: the rings of the centre, and of the delegate chosen; the panel follows the unfolding.
 const used = () => ({ "assignment:1": relationsFixture.instruments(), "assignment:2": relationsFixture.instruments({ party: "assignment:2", skills: [] }) });
 const ringOf = (find: (s: string) => Element | null, who: string, kind: string) => find(`[data-test=relations-ring][data-who="${who}"][data-kind=${kind}]`);
 
@@ -567,7 +561,6 @@ test("the cursor of the frieze reads the card at that time: only who had come in
   assert.equal(find("[data-test=relations-lecture]"), null);
 });
 
-// One exchange chosen for the two views: the page holds it (`?`-less, in its state), the star and the tree both show it.
 test("« Voir dans l'arbre » opens the Tree on the exchange chosen in the star, and the Tree's choice is still there when the star comes back", async () => {
   const { find, emitted, set } = await mount(Dashboard, relating());
   assert.equal(find("[data-test=relations-in-tree]"), null, "no exchange, nothing to see in the tree");
@@ -654,7 +647,6 @@ test("560 with a box open and a verdict that waits (its slot), the foot shows th
   assert.equal(!!find("[data-test=card-expected]"), false, "what the box answers stays held back");
 });
 
-// Artifacts: a pill of the ring opens the tab of its type, as the pill of the type in the rail does.
 test("a pill of the Artefacts ring opens the tab of its type; the ring opens no panel of instruments", async () => {
   const r = relationsFixture.card(2);
   r.messages.push(relationsFixture.deposit("j1", "assignment:1", "spec", 1, 3));
@@ -761,7 +753,7 @@ test("the metrics' tab opens on the same signal as the rail, and shows every rea
   assert.equal(findAll("[data-test=card-panel] [data-test=measure-module]").length, 2);
 });
 
-// 459: what the mode does to the card is the sheet's (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
+// The sheet owns what the mode does to the card (the shell hands over `data-focus` and nothing else): read as Page.test.ts reads page.css.
 const cardCss = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const rule = (selector: string) => cardCss.split("}").map((r) => r.trim()).filter((r) => r.startsWith(selector + " {"));
 test("459 css: every rule that reads the mode is written .page[data-focus], never [data-focus] alone (the review notes and the source lines carry it)", () => {
@@ -773,14 +765,12 @@ test("459 css: every rule that reads the mode is written .page[data-focus], neve
 test("462 the bar above the card's panel keeps its rule; only the one in a page's header line goes without", () => {
   assert.match(cardCss, /\.card-artifact-bar \{[^}]*padding-bottom: 8px; border-bottom: 1px solid var\(--sk-line\)/);
   assert.match(cardCss, /\.page-head__main > \.card-artifact-bar \{[^}]*padding-bottom: 0; border-bottom: 0/);
-  // the wrap of the header's line is the page of an artifact's (its header holds the bar), never the card's own header
   const media = cardCss.slice(cardCss.indexOf("@media (max-width: 1280px)"), cardCss.indexOf("}\n}", cardCss.indexOf("@media (max-width: 1280px)")));
   const wraps = media.slice(media.indexOf("{") + 1).split("}").map((r) => r.split("{")[0]!.trim()).filter((sel) => sel.includes("page-head"));
   assert.ok(wraps.length >= 3);
   for (const sel of wraps) assert.match(sel, /\.page-head:has\(> \.page-head__main > \.card-artifact-bar\)/, sel);
 });
 
-// 459 T2, 523: the bar of the artifacts at the head of the panel, in focus and out of it, the page's buttons in its `bar-end` slot.
 test("523:C1 one rail and one bar above the panel: no « Parcours ▾ », no popover, so Escape has nothing to close and the rail stays", async () => {
   const { find, findAll, emitted } = await mount(Dashboard, props({ tab: "framing" }), { "bar-end": () => h("button", { "data-test": "page-unfold" }, "Déplier") });
   assert.equal(find("[data-test=card-course-toggle]"), null, "no « Parcours ▾ »");
@@ -892,7 +882,6 @@ test("500:C1 the tab of a server draws the page's slot with its type and label, 
   assert.ok(find("[data-test=card-version-open-1]") !== null, "« Ouvrir en pleine page » stays");
 });
 
-// The course with all its stages, and the shelves it places: Cadrage (questions, framing), Construction (none), À valider (demo, pr).
 const full = (more = {}) => detail({ course: COURSE, groups: [{ label: "", types: SHELVES }], ...more });
 
 test("523:C4 at load the open piece's stage is chosen, else the current one; a tool keeps the choice; a piece of another stage moves it", async () => {
@@ -921,7 +910,7 @@ test("523:C4 a click on a stage shows its pieces and opens the first; a stage wi
   assert.equal(chosen(find), "framing");
   assert.deepEqual(pieces(findAll), ["questions", "framing"]);
   assert.deepEqual(emitted.tab!.at(-1), ["questions"], "the first piece deposited");
-  await set({ tab: "questions" });   // the page follows
+  await set({ tab: "questions" });
   const before = emitted.tab!.length;
   await click("build");
   assert.equal(chosen(find), "build");
@@ -944,20 +933,20 @@ test("523:C4 a click on the stage of the piece open does not change the piece; a
   assert.equal(chosen(find), "validation", "another card: the current stage again");
 });
 
-// 532 T3a: the tab clicked stays under the pointer. The dashboard notes where the clicked `[data-tab]` was, and once the tab has changed brings the window by the gap to the element of that tab that is drawn.
+// The dashboard notes where the clicked `[data-tab]` was, and once the tab has changed brings the window by the gap to the element of that tab that is drawn.
 test("532 a click on a tab notes its place; once the tab changed the window is scrolled by the gap, so the tab stays under the pointer", async () => {
   const scrolled: number[] = [];
   const old = window.scrollBy;
   window.scrollBy = ((_: number, y: number) => { scrolled.push(y); }) as typeof window.scrollBy;
   try {
     const { find, set } = await mount(Dashboard, props({ tab: "demo" }));
-    await set({ tab: "framing" });   // no click: the keyboard, an address
+    await set({ tab: "framing" });
     await settle();
     assert.deepEqual(scrolled, [], "a change with no click moves nothing");
     const tab = find("[data-test=card-artifact-bar] [data-tab=questions]")!;
     (tab as HTMLElement).getBoundingClientRect = () => ({ top: 300 }) as DOMRect;
-    tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));   // where the Director clicked: 300
-    (tab as HTMLElement).getBoundingClientRect = () => ({ top: 340 }) as DOMRect;   // the page moved the tab 40 px down with the change
+    tab.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    (tab as HTMLElement).getBoundingClientRect = () => ({ top: 340 }) as DOMRect;
     (tab as HTMLElement).getClientRects = () => [{}] as unknown as DOMRectList;
     await set({ tab: "questions" });
     await settle();
@@ -965,7 +954,7 @@ test("532 a click on a tab notes its place; once the tab changed the window is s
   } finally { window.scrollBy = old; }
 });
 
-// 532 review 1: « À toi » precedes the bar and its entries carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
+// « À toi » precedes the bar and its entries carry the same `data-tab`: the gap is that of the element clicked, not of the first one drawn.
 test("532 a click on a bar tab that « À toi » also lists measures the tab clicked, not the entry", async () => {
   const scrolled: number[] = [];
   const old = window.scrollBy;

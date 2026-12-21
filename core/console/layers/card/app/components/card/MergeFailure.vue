@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// What the last attempt to merge a pull request left, under the head of its repository (card 471): its outcome in words (failed, past its delay, command well but the pull request
-// still open, interrupted), its code, the end of its output and « Réessayer ». It stays until the next attempt ends or the pull request is merged; the brick says all of it. Presenter.
+// What the last attempt to merge a pull request left; it stays until the next attempt ends or the pull request is merged. The brick says all of it. Presenter.
 import type { CardMergeView } from "../../utils/cards.ts";
 
 const props = defineProps<{ merge: CardMergeView | null; now: number }>();

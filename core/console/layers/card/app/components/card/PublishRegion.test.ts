@@ -1,5 +1,3 @@
-// The region of the publication on the pull request (card 545), on the fake gateway: it reads the diff under `card-diff-<n>` (the key the Diff tab and the walkthrough read: one request serves all),
-// draws a button for each repository whose pull request is open, publishes after the confirmation, reads the diff again, and tells a refusal of the domain in a toast.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";
@@ -16,7 +14,6 @@ const serve = (publish: unknown = PUBLISH) => {
   gateway.on("GET /api/cards/7", () => detail({ card: { id: 7 } as never }));
   gateway.on("GET /api/cards/7/diff", () => ({ card: 7, branch: "card-7", files: CHANGES, sources: [{ ...SOURCE, pull: 128, pull_url: "https://github.com/acme/app/pull/128", artifact: 40, publish }], outdated: [] }));
 };
-/** The page's region read the diff under its key; the region under test only takes it. */
 const mounted = async () => {
   const reader = await mountComposable(() => useCardDiffRead(() => "7"));
   await settle();
@@ -59,7 +56,7 @@ test("545:C11 the confirmation publishes on the route of the deposit, then the d
 test("545:C11 on a pull request chosen in the Diff tab it follows that read, and asks it again after the act", async () => {
   serve();
   gateway.on("POST /api/cards/7/pulls/40/publish", () => ({ card: 7, artifact: 40, number: 128, url: "u", outcome: "published", code: 0, lines: 2, body: 0, tail: "", seconds: 1 }));
-  const reader = await mountComposable(() => useCardDiffRead(() => "7", () => 40));   // the default read is never made
+  const reader = await mountComposable(() => useCardDiffRead(() => "7", () => 40));
   await settle();
   const region = await mount(PublishRegion, { card: "7", pull: 40 });
   await settle();

@@ -1,18 +1,7 @@
 <script setup lang="ts">
-// A card's relations as a star: the handler at the centre, the Director on top, the delegations on the right in the order they came
-// in (the brick's `relations`; the layout is `cardRelationsLayout`). A click on a bubble or a line asks for that exchange (`select`), a
-// click on the centre is named too (the dashboard takes it as letting go). A double-click or Enter on a delegation asks to make it the centre
-// (`recentre`); Shift+click or Shift+Enter on a bubble asks to join its conversation (`join`, the session of its latest run: nothing for the Director or a party with no run, and no choice nor centre either); a click on the breadcrumb recentres too; Backspace, Alt+← and Escape (when nothing is chosen) ask to go one step up (`up`), Escape
-// first closes the joined conversation (`joined`, whose bubble is marked `data-joined`), then lets go of a choice. The keys are caught on the graph while the focus is in it, none on the page (ADR 0031). It draws what it is
-// given and reads nothing: the page reads, the dashboard holds the choice, the centre and the panel. Nothing moves for good: the active one has a fixed ring and a dashed line, and rings three times when it starts.
-// The centre has four rings on the circle, Artefacts (8 o'clock), MCP (9), Tools (10) and Skills (11); every delegation (and the owner on top) has small ones outside the star, at equal angles around it, placed once by the layout (`placeRings` in cardRings.ts: Artefacts always shown, the three instruments when it is chosen; the text of each ring is where the layout says, `ring.label`); the label of the chosen one moves inside the star, on a ground. A click
-// unfolds one (`unfold`, one at a time), its pills come in a column on the left (`pill` asks for one); Escape goes by notches: the pill, the ring, the
-// chosen agent, then up. What the rings hold (`instruments`, by party) is read by the page, after the agents are drawn.
-// Artefacts on the circle at 8 o'clock (a delegate's: with its own, outside the star; a ring that is no instrument: it reads the relations): each deposit sends a dot from the bubble to its
-// ring, then the number goes up; a click on its pills asks for the type's tab (`artifact`).
-// The replay: given the card as it stood at `at` (ms), the bubbles slide to their place when the arc closes and a newcomer grows from nothing;
-// each run begun between two times sends a spark from who set it off and a wave from its bubble. All of that is brief and stops by itself:
-// the frame loop runs only while something moves. Under `reduced` (the system's, unless asked) nothing slides: a fixed ring marks the run.
+// The page reads and the dashboard holds the choice, the centre and the panel; this draws what it is given and reads nothing. Keys are caught on the graph while the focus is in it, none on the page (ADR 0031).
+// Nothing moves for good: the frame loop runs only while something moves, and under `reduced` (the system's, unless asked) nothing slides: a fixed ring marks the run.
+// Escape goes by notches: the pill, the ring, the chosen agent, then up. The layout places the rings once (`placeRings` in cardRings.ts).
 import type { CardInstrumentsRead, CardRelationsRead, CardRingOpen, CardRingKind } from "../../utils/cardRelations";
 
 const props = withDefaults(defineProps<{ relations: CardRelationsRead; centre: string; selected: string | null; joined?: string | null; instruments?: Readonly<Record<string, CardInstrumentsRead>>; open?: CardRingOpen | null; pill?: string | null; at?: number | null; reduced?: boolean }>(), { reduced: undefined, joined: null, at: null, instruments: undefined, open: null, pill: null });
@@ -34,7 +23,6 @@ onBeforeUnmount(() => sizer?.disconnect());
 
 const layout = computed(() => cardRelationsLayout(props.relations, props.centre, width.value, props.selected, tongue.value));
 
-// ---- the glide and the signs: every bubble and line has a shown pose that follows its target; a frame runs only while one is not there.
 const calm = computed(() => props.reduced ?? (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches));
 type Pose = Record<string, number>;
 const targets = computed(() => {
@@ -48,7 +36,7 @@ const pose = shallowRef<Record<string, Pose>>({});
 const signs = ref<Sign[]>([]);
 const clock = ref(0);
 let ready = false, frame = 0, last = 0, centreBefore = props.centre, widthBefore = width.value;
-// A face that does not load gives way to the glyph: those that failed, by their URL. An error before the page is alive is lost, so each face drawn is probed once mounted.
+// A face that does not load gives way to the glyph. An error before the page is alive is lost, so each face drawn is probed once mounted.
 const failed = reactive(new Set<string>());
 onMounted(() => { ready = true; for (const b of bubbles.value) if (b.face) probeFace(b.face, () => failed.add(b.face)); });
 const SPARK = 650, SIGN_LIFE = 1500, FLASH = 1200;
@@ -64,7 +52,6 @@ function tick(now: number) {
   signs.value = signs.value.map((f) => (f.t0 === null ? { ...f, t0: now } : f)).filter((f) => now - f.t0! <= SIGN_LIFE);
   if (busy || signs.value.length) frame = requestAnimationFrame(tick); else last = 0;
 }
-// A newcomer starts from nothing (a line from its own foot); a change of centre or of width, or reduced motion, lands at once.
 watch(targets, (goal) => {
   const snap = calm.value || !ready || props.centre !== centreBefore || width.value !== widthBefore;
   centreBefore = props.centre; widthBefore = width.value;
@@ -73,7 +60,6 @@ watch(targets, (goal) => {
   pose.value = Object.fromEntries(Object.entries(goal).map(([key, g]) => [key, pose.value[key] ?? born(key, g)]));
   kick();
 }, { immediate: true });
-// Each run begun between two times (the cursor going forward) is announced: a spark from who set it off, then a wave from the bubble.
 watch(() => props.at, (now, before) => {
   if (now === null || before === null || now <= before) return;
   const made = cardActivations(props.relations, before, now).slice(-6).map((a): Sign => ({ key: a.key, from: a.by, t0: null }));
@@ -82,8 +68,7 @@ watch(() => props.at, (now, before) => {
   if (!calm.value) return kick();
   setTimeout(() => { signs.value = signs.value.filter((f) => !made.includes(f)); }, FLASH);
 });
-// Each deposit made is announced: a dot from the bubble to its Artefacts ring, then the ring's number goes up (it waits for the dot). Live: the deposits
-// that appear between two readings (the first reading plays none); replay: those the cursor crosses going forward. Under `reduced`, the ring flashes.
+// Each deposit made is announced: a dot from the bubble to its Artefacts ring, then the ring's number goes up (it waits for the dot). Live: the deposits that appear between two readings (the first reading plays none); replay: those the cursor crosses going forward.
 const announce = (found: { key: string }[]) => {
   if (!found.length) return;
   const made = found.slice(-6).map((d): Sign => ({ key: d.key, from: d.key, t0: null, deposit: true }));
@@ -91,7 +76,7 @@ const announce = (found: { key: string }[]) => {
   if (!calm.value) return kick();
   setTimeout(() => { signs.value = signs.value.filter((f) => !made.includes(f)); }, FLASH);
 };
-let seen: Set<string> | null = null;   // the deposits of the last live reading
+let seen: Set<string> | null = null;
 watch(() => [props.relations, props.at] as const, ([r, at]) => {
   if (at !== null) { seen = null; return; }
   const ids = r.messages.filter((m) => m.kind === "deposit").map((m) => m.id), before = seen;
@@ -114,14 +99,13 @@ const ICON: Record<string, string> = {
   artifacts: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h5",
 };
 const total = (r: CardInstrumentsRead | undefined, k: "tools" | "skills" | "mcp") => (r ? k === "mcp" ? r.connectors.reduce((n, x) => n + x.calls, 0) : (k === "tools" ? r.tools : r.skills).reduce((n, x) => n + x.uses, 0) : 0);
-/** Deposits whose dot has not landed yet, by party: the ring's number waits for them. */
 const flying = (who: string) => signs.value.filter((f) => f.deposit && f.key === who && !calm.value && (f.t0 === null || clock.value - f.t0 < SPARK)).length;
 const partyOf = (who: string) => props.relations.parties.find((p) => p.key === who);
 const deposited = (who: string) => (partyOf(who)?.artifacts ?? []).reduce((n, a) => n + a.deposits.length, 0);
 const rings = computed(() => layout.value.rings.map((g) => {
   if (g.kind === "artifacts") {
     const p = partyOf(g.who), shown = Math.max(0, deposited(g.who) - flying(g.who)), isOpen = props.open?.who === g.who && props.open.kind === "artifacts", title = instrumentsOf("artifacts", nameOf(g.who));
-    const summary = p && shown ? cardArtifactsSummary(p, tongue.value, shown) : t("card.relations.none");   // the number waits for the dot
+    const summary = p && shown ? cardArtifactsSummary(p, tongue.value, shown) : t("card.relations.none");
     return { ...g, read: undefined, summary, isOpen, count: shown ? String(shown) : t("card.relations.none"), title, aria: t("card.relations.ringAria", { title, summary, action: isOpen ? t("card.relations.fold") : t("card.relations.unfold") }), empty: !deposited(g.who), unread: false, bad: false };
   }
   const read = props.instruments?.[g.who], summary = cardInstrumentsSummary(read, g.kind, tongue.value, props.at !== null), isOpen = props.open?.who === g.who && props.open.kind === g.kind;
@@ -148,7 +132,7 @@ const onRingKey = (e: KeyboardEvent, g: { who: string; kind: CardRingKind; isOpe
 const askPill = (id: string) => (id.startsWith("art:") ? emit("artifact", id.slice(4)) : emit("pill", props.pill === id ? null : id));
 const onPillKey = (e: KeyboardEvent, id: string) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); askPill(id); } };
 const parties = computed(() => new Map(props.relations.parties.map((p) => [p.key, p])));
-const hues = computed(() => cardHues(props.relations));   // the card's colours, the same as the Tree's
+const hues = computed(() => cardHues(props.relations));
 const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   const p = parties.value.get(target.key);
   if (!p) return [];
@@ -164,7 +148,6 @@ const bubbles = computed(() => layout.value.nodes.flatMap((target, i) => {
   }];
 }));
 const edges = computed(() => layout.value.edges.map((target) => ({ ...target, ...pose.value[`e:${target.key}`] })).map((e) => ({ ...e, hue: cardPartyHue(parties.value.get(e.key), hues.value), dim: props.selected !== null && props.selected !== props.centre && e.key !== props.selected })));
-/** The signs now drawn: the spark on its way, then the waves (or, still, one fixed ring), at the pose of the bubbles. */
 const marks = computed(() => {
   const at = new Map(bubbles.value.map((b) => [b.key, b])), out: { id: string; cls: string; x: number; y: number; r: number; o?: number; test?: string; hue?: string }[] = [];
   signs.value.forEach((f, i) => {
@@ -196,9 +179,7 @@ const note = computed(() => cardRelationsNote(props.relations, props.centre, ton
 const legend = computed(() => cardRelationsLegend(props.relations, props.centre, tongue.value));
 
 const ask = (key: string | null) => emit("select", key);
-/** The Director and the centre itself are not taken to the centre. */
 const recentre = (key: string) => { if (key !== DIRECTOR && key !== props.centre) emit("recentre", key); };
-/** Shift+click or Shift+Enter: the conversation of the party, when it has a session. */
 const join = (key: string) => { if (cardPartySession(props.relations, key)) emit("join", key); };
 const onClick = (e: MouseEvent, key: string) => (e.shiftKey ? join(key) : ask(key));
 const onKey = (e: KeyboardEvent, key: string) => {
@@ -212,14 +193,12 @@ const onGraphKey = (e: KeyboardEvent) => {
 };
 /** Shift+mousedown on a bubble would extend a text selection over the figure: it is refused. */
 const onMouseDown = (e: MouseEvent) => { if (e.shiftKey) e.preventDefault(); };
-// The focus goes back to the bubble of the party whose conversation was closed, when it was here or nowhere.
 watch(() => props.joined, async (now, before) => {
   if (now !== null || !before) return;
   const mine = (stage.value?.closest(".card-rel") ?? stage.value)?.contains(document.activeElement) || document.activeElement === document.body;
   await nextTick();
   if (mine) stage.value?.querySelector<SVGElement>(`.card-rel__node[data-key="${CSS.escape(before)}"]`)?.focus({ preventScroll: true });
 }, { flush: "pre" });
-// The focus follows the centre when the move came from here (a gesture on the graph, the breadcrumb, the panel's button).
 watch(() => props.centre, async () => {
   const mine = (stage.value?.closest(".card-rel") ?? stage.value)?.contains(document.activeElement) || document.activeElement === document.body;
   await nextTick();

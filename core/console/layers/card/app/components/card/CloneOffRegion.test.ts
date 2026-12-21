@@ -1,5 +1,3 @@
-// The off-circuit region on the fake gateway (472): it reads the clone by the key the page reads, draws exactly the branches of `off`,
-// arms a card from a branch's pull request, and reads the clone again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

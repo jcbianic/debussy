@@ -1,4 +1,3 @@
-// The Diff's line in the frieze, as a region (ADR 0104 D3): the number of files and the warning, read under the key the tab reads, with nothing to press (it lives in a tab's button).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

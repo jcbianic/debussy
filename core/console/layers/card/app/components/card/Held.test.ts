@@ -32,7 +32,7 @@ test("544:C4 a question a session answers says « le handler répond », and the
   find("[data-test=card-held-toggle]")!.dispatchEvent(new Event("click"));
   const row = text(findAll("[data-test=card-held-row]")[0]!);
   assert.match(row, /le handler répond/);
-  assert.doesNotMatch(row, /tes réponses/);   // the line does not say the Director's answers are awaited when it is the handler's
+  assert.doesNotMatch(row, /tes réponses/);
   assert.match(text(find("[data-test=card-held-toggle]")), /Valider le cadrage · Validation/);
 });
 
@@ -41,5 +41,5 @@ test("544:C4 a question the Director owes tints the foot « toi », and the foot
   assert.equal(find("[data-test=card-held]")!.hasAttribute("data-you"), true);
   assert.equal(find("[data-test=card-held-answer]"), null);
   const handler = await mount(Held, { held: held(reason("question", "handler", { label: "Question" })) });
-  assert.equal(handler.find("[data-test=card-held]")!.hasAttribute("data-you"), false);   // a question the handler owes is not « à toi »
+  assert.equal(handler.find("[data-test=card-held]")!.hasAttribute("data-you"), false);
 });

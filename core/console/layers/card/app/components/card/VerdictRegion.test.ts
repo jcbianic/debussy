@@ -1,4 +1,3 @@
-// The verdict region on the fake gateway (ADR 0104 D3; card 560, T0): the band read under the page's own `card-<n>`, the decision sent with `seen`, the refusal STALE, the walk to the next card, and the fold the page asks for.
 import { defineComponent, h, Suspense } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +11,6 @@ import { useAside } from "../../../../../app/composables/useShell.ts";
 import { cardFeedbackStore } from "../../utils/cardFeedback.ts";
 import { cardReviewStore } from "../../utils/cardReview.ts";
 
-// What NuxtPage is in the console: the Suspense a region that awaits its read stands under.
 const VerdictRegion = defineComponent({ props: ["card", "tab"], emits: ["tab"], render() { return h(Suspense, null, { default: () => h(Region, { card: this.card, tab: this.tab, onTab: (t: string) => this.$emit("tab", t) }) }); } });
 
 startEach(import.meta.url);
@@ -39,7 +37,7 @@ test("560:C1 the region draws the band read under card-<n>, and a click sends th
   const band = await mountComposable(() => useCardVerdictBand(() => "1"));
   band.result.toggle();
   await settle();
-  band.result.unfold();   // the band opens on what he read: seen moves on to it
+  band.result.unfold();
   await settle();
   await band.unmount();
   click(find("[data-test=card-option-validation-ok]"));
@@ -125,7 +123,7 @@ test("« Ouvrir » asks the page for the piece", async () => {
 });
 
 const store = new Map<string, string>();
-/** A review buffer kept for card 1: one comment on the capture the decision awaits (the artifact 8 of the fixture's groups). */
+/** A review buffer kept for the fixture card: one comment on the capture the decision awaits (the artifact 8 of the fixture's groups). */
 const reviewed = (...texts: string[]) => {
   store.clear();
   store.set(cardFeedbackStore("1"), JSON.stringify(texts.map((text) => ({ artifact: 8, type: "demo", version: 1, text }))));
@@ -241,7 +239,7 @@ test("560: `go` unfolds and comes to the band the region draws, and leads to the
   unmount();
 });
 
-/** The diff's queue kept for card 1 (and the pieces' buffer too when `pieces` says): what `useCardReview` reads back once mounted. */
+/** The diff's queue kept for the fixture card (and the pieces' buffer too when `pieces` says): what `useCardReview` reads back once mounted. */
 const diffed = (n: number, ...pieces: string[]) => {
   reviewed(...pieces);
   store.set(cardReviewStore("1"), JSON.stringify(Array.from({ length: n }, (_, i) => ({ path: "core/tri.py", line: i + 1, side: "new", text: `ligne ${i + 1}` }))));

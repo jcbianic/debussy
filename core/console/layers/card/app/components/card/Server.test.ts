@@ -109,7 +109,7 @@ test("failed: an alert with the reason, the last 20 lines of the log, copy and q
   (find("[data-test=server-copy]") as HTMLElement).click();
   (find("[data-test=server-quote]") as HTMLElement).click();
   (find("[data-test=server-act]") as HTMLElement).click();
-  assert.deepEqual(emitted.copy, [[lines.join("\n")]]);   // the log, as it is
+  assert.deepEqual(emitted.copy, [[lines.join("\n")]]);
   assert.deepEqual(emitted.quote, [["Le serveur ne démarre pas (exit 1) :\n" + lines.slice(-5).map((l) => `    ${l}`).join("\n") + "\n"]]);
   assert.equal(emitted.start?.length, 1);
 });

@@ -12,7 +12,7 @@ test("the files are stacked on the left, the diff of the open one is on the righ
   assert.match(files[0]!.textContent!, /core.*tri\.py.*\+1.*−1/);
   assert.match(files[1]!.textContent!, /notes\.md.*\+2.*−0/);
   assert.doesNotMatch(find("[data-test=card-changes]")!.textContent!, /run \d|card-1|aide/);
-  assert.equal(files[0]!.getAttribute("aria-current"), "true");   // the first by default
+  assert.equal(files[0]!.getAttribute("aria-current"), "true");
   assert.equal(files[1]!.getAttribute("aria-current"), null);
   assert.match(find("[data-test=card-diff]")!.textContent!, /core\/tri\.py/);
   assert.deepEqual([...findAll(".diff--rows [data-kind]")].map((s) => s.getAttribute("data-kind")), ["hunk", "ctx", "del", "add"]);
@@ -51,7 +51,7 @@ test("the margin's plus opens a field under its row, and Ctrl+Enter emits the co
   const { findAll, find, emitted, set } = await mount(Changes, { files: CHANGES, sources: [SOURCE] });
   const adds = findAll("[data-test=card-comment-add]");
   assert.equal(adds.length, 3, "a hunk's header has no plus");
-  (adds[1] as HTMLButtonElement).click();   // the removed line: its old side
+  (adds[1] as HTMLButtonElement).click();
   await Promise.resolve();
   const ta = find("[data-test=card-composer] textarea") as HTMLTextAreaElement;
   assert.ok(ta);
@@ -108,7 +108,7 @@ test("sent comments sit under their line, queued ones too, and a file's badge co
   assert.match(find("[data-test=card-note-queued]")!.textContent!, /En attente.*À revoir/);
   assert.equal(findAll("[data-test=card-change-pending]").map((b) => b.textContent).join(), "1,1");
   const rows = findAll("[data-test=card-row]");
-  assert.equal(rows[3]!.nextElementSibling!.getAttribute("data-test"), "card-notes");   // under the added line 5
+  assert.equal(rows[3]!.nextElementSibling!.getAttribute("data-test"), "card-notes");
   assert.equal(rows[2]!.nextElementSibling!.getAttribute("data-test"), "card-row");
 });
 

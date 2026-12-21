@@ -1,10 +1,6 @@
 <script setup lang="ts">
-// A card's course as a rail, in the left column, in focus as out of it (523, 536): a row per stage and a diamond per decision. A stage says its name and its time on its first line, its status (or the end of the card, on the stage it is in), the state it waits in
-// when it holds several, and « ×n » for a state visited more than once on its second. Under it come its pieces, a line each (a mark, the name, a tag: déposée, attendue, facultative, demandée, exigée), then its tray. A decision is tinted when it awaits
-// the Director, a tick and its option once taken, dotted to come. What is to come is dotted. The head slot is « À toi » (`ForYou`); the rail is drawn from the shape its type gives (`cycle.course`), which `cardCourseRail` and `cardRailPieces` only order.
-// The Director asks for a piece from its line (536): the hand (a wish, at once) on a line not deposited and not asked, the open lock (require it before its step) on a line asked; the tray offers, in icons, the types the stage places and the card holds no shelf for.
-// The page acts: this emits `ask`, `require` and `dismiss`, and draws what is awaited (`asking`). A stage is a pressed button (the one chosen names the bar's pieces): ↑ and ↓ move the focus from stage to stage, over the lines, which Tab reaches with their gestures;
-// ← and → move along the tray. Enter, Space or a click on a stage choose it (`stage`), on a line open its piece (`tab`).
+// The rail is drawn from the shape its type gives (`cycle.course`), which `cardCourseRail` and `cardRailPieces` only order. The page acts: this emits `ask`, `require` and `dismiss`.
+// A stage is a pressed button: ↑ ↓ move the focus over stages and lines, ← → along the tray.
 import type { CardDetail } from "../../utils/cards";
 
 const props = defineProps<{ detail: Pick<CardDetail, "course" | "outcome" | "groups" | "demands" | "ask_steps" | "type" | "card">; stage?: string; tab?: string; asking?: { type: string; busy: boolean; failure: string } }>();
@@ -15,21 +11,18 @@ const { lasting } = useFormat();
 const root = useTemplateRef<HTMLElement>("root");
 const rows = computed(() => cardCourseRail(props.detail));
 const pieces = computed(() => new Map(rows.value.flatMap((r) => (r.kind === "stage" ? [[r.stage, cardRailPieces(props.detail, r.pieces)] as const] : []))));
-/** What a reader hears of a stage, its row being one button: « Plan, en cours, 7 h 05, implémentation visitée 2 fois ». */
 const name = (r: Extract<(typeof rows.value)[number], { kind: "stage" }>) => [r.label, r.ended ? cardOutcomeText(r.ended, tongue.value) : tongue.value.label(STATUS[r.status]), ...(r.seconds > 0 ? [lasting(r.seconds)] : []), ...r.again.map((a) => t("card.course.again", { label: a.label, n: a.visits }))].join(", ");
 const STATUS = { current: tk("card.course.current"), visited: tk("card.course.visited"), never: tk("card.course.never") };
 const TAG = { expected: tk("card.course.tag.expected"), optional: tk("card.course.tag.optional"), deposited: tk("card.course.tag.deposited"), asked: tk("card.course.tag.asked"), required: tk("card.course.tag.required"), missing: tk("card.course.tag.missing"), answers: tk("card.course.tag.answers"), feedback: tk("card.course.tag.feedback") };
 type Line = ReturnType<typeof cardRailPieces>["lines"][number];
-/** The tag of a line: what was asked of it, else what the course says of it (a piece that waits, or is decided, is deposited). */
 const tag = (l: Line) => tongue.value.label(TAG[l.held ? l.held : l.asked === "required" ? "required" : l.asked ? "asked" : l.state === "expected" || l.state === "optional" ? l.state : "deposited"]);
 const busy = (type: string) => !!props.asking?.busy && props.asking.type === type;
 const refused = (types: readonly string[]) => (!props.asking?.busy && props.asking?.failure && types.includes(props.asking.type) ? props.asking.failure : "");
 /** The stages' arrows: only from a stage (a line's arrows are its own, the tray's are its toolbar's). */
 const onKey = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches?.("[data-stage]")) cardRoveFocus(e, ["ArrowUp", "ArrowDown"], "[data-stage]"); };
-/** The name of the icon pointed or focused, said beside the tray. */
 const say = ref({ stage: "", label: "" });
 const onSay = (stage: string, e: Event) => { say.value = { stage, label: (e.target as HTMLElement).closest?.<HTMLElement>("[data-label]")?.dataset.label ?? "" }; };
-/** Once the answer to a gesture is in and nothing is refused, the focus goes to the line asked: the icon it came from is gone (the tray), or has changed (the hand). */
+/** Once the answer is in and nothing is refused, the focus goes to the line asked: the icon it came from is gone (the tray) or has changed (the hand). */
 watch(() => props.asking?.busy, (now, was) => {
   const type = props.asking?.type;
   if (was && !now && type && !props.asking?.failure) nextTick(() => root.value?.querySelector<HTMLElement>(`[data-test=card-line-${type}]`)?.focus());

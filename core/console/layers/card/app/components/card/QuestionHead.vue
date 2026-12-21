@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What a question says of itself, wherever it is drawn (the step, an answered question): its title, its description (`context`, always
-// there, in Markdown), then, only if it has one, the folded « Contexte élargi » (`background`, in Markdown, its headings under the h3).
 // It keeps no state: the page does (`v-model:open`). `shortcut`: the key that unfolds every wider context is bound, so the fold names it.
 import type { CardQuestion } from "../../utils/cards";
 

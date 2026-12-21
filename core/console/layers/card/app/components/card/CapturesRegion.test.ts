@@ -1,4 +1,3 @@
-// The captures region (ADR 0104 D3; card 542): it reads the buffer itself, holds the Zone mode and gives `card.viewer.zone` only while Zone is usable.
 import { computed, defineComponent, h, ref, Suspense } from "vue";
 import { test } from "node:test";
 import assert from "node:assert/strict";

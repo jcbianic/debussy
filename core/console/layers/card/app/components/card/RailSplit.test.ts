@@ -15,7 +15,7 @@ test("on a parent card, a link per sub-card to its page, with its issue, and the
   assert.match(rows[0]!.textContent!, /en cours/);
   assert.match(rows[1]!.textContent!, /réussie/);
   assert.match(find("[data-test=split-count]")!.textContent!, /1.*2/);
-  assert.equal(find("[data-test=split-parent]"), null);   // she is the parent: no link to herself
+  assert.equal(find("[data-test=split-parent]"), null);
 });
 
 test("on a sub-card, a link to its parent card, its sisters listed, and itself marked current", async () => {

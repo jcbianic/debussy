@@ -245,7 +245,6 @@ test("a click on a number marks its line, shift-click on another marks the range
   assert.equal(findAll("[data-range]").length, 0, "a second click on the one line marked unmarks it");
 });
 
-/** What a page gives of its buffer (`review`): the items, their numbers, the one lit, the one asked for, and what the text says back (hover, reveal). `give` puts a new state in. */
 const reviewing = (items: object[], numbers: number[], focus: number | null = null) => {
   const said: { hover: (number | null)[]; reveal: number[] } = { hover: [], reveal: [] };
   const review = (f: number | null, target: { index: number } | null = null) => ({ items, numbers, focus: f, target, hover: (i: number | null) => { said.hover.push(i); }, reveal: (i: number) => { said.reveal.push(i); } });
@@ -293,9 +292,8 @@ test("415:C10 the rail asking for an item brings its unit up, and a band that ho
   assert.equal(find("#L15")!.getAttribute("data-pulse"), "true");
 });
 
-// Selecting text: a button « Commenter » near the end of the selection, in both views.
 const ask = (find: (s: string) => Element | null) => find("[data-test=source-ask]") as HTMLButtonElement | null;
-/** The bar is a direct child of the root, outside the table: whatever the CSS of a row, it is placed in the root's box (card 537). */
+/** The bar is a direct child of the root, outside the table: no row's CSS moves it. */
 const assertBarOnRoot = (find: (s: string) => Element | null, button: Element) => {
   const bar = button.closest(".source__bar") as HTMLElement;
   assert.ok(bar, "the buttons sit in the bar");
@@ -505,7 +503,6 @@ test("a reworded proposal is to be judged again and recalls the earlier mark and
   assert.match(carry.textContent!, /v1.*invalidée.*pas de courriel/);
 });
 
-// 329: a ✓ ✗ 💬 on every bullet of the Formatted view. `page` plays the card's page: what the source emits goes through the real buffer rule.
 const BULLETS = ["- a", "- b", "  - c"];
 const group = (findAll: (s: string) => Element[], from: number) => rows(findAll).find((r) => r.getAttribute("data-from") === String(from))!;
 const gesture = (el: Element, which: "conform" | "adjust" | "talk") => el.querySelector(`[data-test=${which === "talk" ? "source-talk" : `proposal-${which}`}]`);
@@ -673,7 +670,6 @@ test("329:C10 the group of a proposal that recalls an earlier mark is beside the
   assert.equal(row.querySelector(".source__cell [data-test=proposal-carry]"), null);
 });
 
-// ---- Changements (card 415): v2 drawn against v1, commentable on its v2 lines
 const NEW = ["# Cadrage", "- un", "- DEUX", "- trois"];
 const REVISION = {
   against: 1, added: 1, removed: 1,
@@ -714,7 +710,6 @@ test("415:C4 no change says so and offers to read v2 formatted", async () => {
   assert.deepEqual(emitted.formatted, [[]]);
 });
 
-// ---- Changements: the unchanged lines fold (card 415, T3) and the changed words are marked (T4)
 const LONG = [...Array.from({ length: 12 }, (_, i) => `a${i + 1}`), "CHANGED", ...Array.from({ length: 12 }, (_, i) => `b${i + 1}`)];
 const LONG_REVISION = {
   against: 1, added: 1, removed: 0,
@@ -779,7 +774,7 @@ test("415:C2 the passage in focus unfolds the band that holds it, and the band f
 class FakeHighlight { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } }
 const withHighlights = async (run: (registry: Map<string, FakeHighlight>) => Promise<void>) => {
   const g = globalThis as Record<string, unknown>;
-  const [css, highlight] = [g.CSS, g.Highlight];   // what the DOM of the tests already has (`CSS.escape`) is put back
+  const [css, highlight] = [g.CSS, g.Highlight];
   const registry = new Map<string, FakeHighlight>();
   g.CSS = Object.assign(Object.create(css ?? null), { highlights: registry });
   g.Highlight = FakeHighlight;
@@ -823,7 +818,6 @@ test("415:T7 without the highlight API, or without an excerpt, the whole unit is
   });
 });
 
-// 415:C11, proposing a deletion.
 const strikeBtn = (find: (s: string) => Element | null) => find("[data-test=source-strike-sel]") as HTMLButtonElement | null;
 
 test("415:C11 Supprimer on a selection buffers a strike on the selected words, with no field opened", async () => {
@@ -897,7 +891,7 @@ test("415:B1 two texts of one version highlight their words side by side: one's 
   await withHighlights(async (registry) => {
     const first = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "un" })] }));
     const second = await mount(ArtifactSource, of({ queued: [waiting({ excerpt: "deux", line: 4, quote: "- deux" })] }));
-    const bare = await mount(ArtifactSource, of());   // a text with nothing waiting
+    const bare = await mount(ArtifactSource, of());
     await settled();
     assert.deepEqual(registry.get("card-excerpt-comment")!.ranges.map((r) => r.toString()).sort(), ["deux", "un"]);
     second.unmount();
@@ -908,7 +902,6 @@ test("415:B1 two texts of one version highlight their words side by side: one's 
   });
 });
 
-// 524:C1, the words being commented are highlighted while the field is open, and the block is no longer tinted.
 test("524:C1 « Commenter » on some words highlights those words alone: no line is tinted", async () => {
   await withHighlights(async (registry) => {
     const { find, findAll } = await mount(ArtifactSource, of({ lines: SEL, formatted: true }));
@@ -921,7 +914,6 @@ test("524:C1 « Commenter » on some words highlights those words alone: no line
   });
 });
 
-// 524:C8 to C12, the words of a thread come back after it is sent, at their occurrence.
 const TWICE = ["# Cadrage", "", "très bien, très largement"];
 const thread = (more = {}) => ({ ...sent, id: 2, text: "Trop.", line: 3, anchor: "très bien, très largement", ...more });
 const depositWith = (comments: unknown[]) => ({ ...FRAMING.versions[1]!.deposits[0]!, comments });
@@ -1027,7 +1019,6 @@ test("524:C9 a selection that starts on an element (a triple-click) is the first
   assert.deepEqual(emitted.comment, [[{ artifact: 5, line: 3, quote: "très bien, très largement", text: "", excerpt: "très bien, très largement", strike: true }]]);
 });
 
-// Card 537: in the Formatted view, the items waiting in the buffer are drawn in the margin, read only; in the Source view they stay at the rail (415:C10).
 const BULLETS537 = ["# Cadrage", "", "Un para", "", "- un", "- deux", "- trois"];
 const queuedNote = (find: (s: string) => Element | null) => find("[data-test=source-note-queued]");
 
@@ -1072,7 +1063,6 @@ test("537:C5 an item taken out of the buffer leaves the margin; the Source view 
   assert.equal(queuedNote(source.find), null, "the Source view keeps them at the rail");
 });
 
-// The margin's one gesture (`reach`): a passage of a thread pulses whole, whoever asks.
 const THREADS = ["# T", "", "un", "", "deux", "", "trois", ""];
 const threaded = () => {
   const deposit = { ...FRAMING.versions[1]!.deposits[0]!, comments: [
@@ -1104,7 +1094,6 @@ test("543:C3 in the Formatted view, the rail's target makes the passage of the t
   assert.deepEqual(pulsed(findAll), ["7"]);
 });
 
-// 543 ticket 03: the bar « Fil k sur N » exists when the Formatted view has a thread.
 test("543:C2 no bar without a thread, nor in the Source view; one pending thread is enough in the Formatted view", async () => {
   const none = await mount(ArtifactSource, of({ formatted: true }));
   assert.equal(none.find("[data-test=margin-bar]"), null);
@@ -1115,7 +1104,6 @@ test("543:C2 no bar without a thread, nor in the Source view; one pending thread
   assert.match(waiting.find("[data-test=margin-bar]")!.textContent!.replace(/\s+/g, " ").trim(), /1 fil|sur 1/);
 });
 
-// 543 ticket 04: j / k are the page's; the text gives the act that steps through its threads while it has some.
 test("543:C4 the text gives the page its stepping act in the Formatted view with a thread, and takes it back with none or when it goes", async () => {
   const given: ((null | ((by: 1 | -1) => void)))[] = [];
   const r = reviewing([], []);

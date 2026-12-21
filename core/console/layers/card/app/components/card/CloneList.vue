@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The branches of a clone as a text list, in the order the brick gives (the ones at work first): each with its name, its distance to the
-// trunk (↑ ahead, ↓ behind), its upstream, its worktree and what is read of it, and its last commit. It is the clone page's first drawing,
-// and stays the list of « the other branches » once the tree is drawn. Presenter: it decides nothing (the side, the order and the choice are the brick's).
+// The first drawing of the clone page, and still the list of « the other branches » once the tree is drawn. Presenter: it decides nothing.
 import { cloneWorktree, type CloneBranch } from "../../utils/cardClone.ts";
 import { shortPath } from "../../../../../app/utils/format.ts";
 

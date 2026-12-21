@@ -1,5 +1,4 @@
-// Card 458: the visit holds two columns (story left, diff right) at 1400px with the card's frieze open (the content area is then under 940px), and its sticky
-// bar is opaque (the diff's code never shows through). A browser measures it in the demo; here the stylesheet is held to the rule.
+// The visit holds two columns (story left, diff right) at 1400px with the card's frieze open (the content area is then under 940px), and its sticky bar is opaque (the diff's code never shows through). A browser measures it in the demo; here the stylesheet is held to the rule.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,8 +20,8 @@ test("458: the sticky bar has an opaque ground under the surface", () => {
 
 test("527:C1 the bar sticks at the walk's dock with no offset, which is the panel's own top where the panel scrolls, and a step or an anchor keeps clear of the bar's own height", () => {
   assert.match(css.match(/\.card-walk__bar\s*\{([^}]*)\}/)![1]!, /top:\s*var\(--sk-walk-top\)\s*;/);
-  assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, /--sk-walk-top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)/);   // the page scrolls: under its header
-  const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");   // the panel scrolls (sticky measures from it): at its top edge, as the Diff's heads
+  assert.match(css.match(/\.card-walk\s*\{([^}]*)\}/)![1]!, /--sk-walk-top:\s*var\(--sk-head-bottom,\s*var\(--sk-dock-compact,\s*0px\)\)/);
+  const card = readFileSync(new URL("../../../../../app/assets/css/components/card.css", import.meta.url), "utf8");
   assert.match(card, /\.card-split\[data-fill\]:not\(\[data-talk\]\)\s+\.card-panel\s+\.card-walk\s*\{\s*--sk-walk-top:\s*0px;?\s*\}/);
   assert.doesNotMatch(css, /\.card-walk__bar > button/, "the arrows have their own class: the basket is a button too and must not be squeezed to 28 px");
   assert.match(css, /\.card-walk__nav \{[^}]*width: 28px/);

@@ -14,7 +14,6 @@ const press = (el: Element, type: string, x: number, y: number) => {
   el.dispatchEvent(e);
 };
 const box = (width: number, height: number) => ({ left: 100, top: 50, width, height, right: 100 + width, bottom: 50 + height, x: 100, y: 50, toJSON: () => ({}) }) as DOMRect;
-/** The stage in Zone mode, its scene measuring 960.4 × 479.6 px (the layer, 400 × 200 at (100, 50), as the captures' tests have it). */
 async function zoning(more: Record<string, unknown> = {}) {
   const m = await mount(PrototypeStage, { ...props, zoning: true, ...more });
   m.find("[data-test=prototype-scene]")!.getBoundingClientRect = () => box(960.4, 479.6);

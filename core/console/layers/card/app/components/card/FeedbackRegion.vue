@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// The region of a card's review buffer (ADR 0104 D3): the one way out of it. It reads the card under the page's own key (`card-<n>`), reads the buffer and
-// sends alone (useCardFeedback). `shape` says what it draws: « Terminer la revue (n) », a button (`button`, in a header or a bar) or stretched to its column
-// (`block`, the rail), drawn once something waits (`always`: where a bar keeps its place, off while nothing waits), or the send of « Tout vu » (`seen`). The presenters around it leave it a slot and know nothing of the send.
-// Where a decision awaits (the band waits, useCardVerdictBand) the review has no send of its own: its comments go with the verdict (`band.leads`), and each of these places leads to the band (CardVerdictLink; card 560).
+// Region (ADR 0104 D3): the one way out of the review buffer; it reads the card under the page's own key and sends alone (useCardFeedback). The presenters around it leave it a slot and know nothing of the send.
+// Where a decision awaits (the band waits, useCardVerdictBand) the review has no send of its own: its comments go with the verdict (`band.leads`), and each of these places leads to the band (CardVerdictLink).
 const props = withDefaults(defineProps<{ card: string; shape?: "button" | "block" | "seen"; always?: boolean }>(), { shape: "button", always: false });
 const { t } = useI18n();
 const feedback = useCardFeedback(() => props.card);

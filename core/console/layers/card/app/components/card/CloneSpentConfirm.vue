@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The confirmation of a tidy (card 554, T2): the worktrees that go and those their card keeps, and what stays whatever happens. Cancel has the
-// focus; it sends nothing: it emits `confirm` or `cancel`. Presenter: the region holds the phase, the names shown are the ones it will send.
+// Cancel has the focus; it sends nothing, it emits `confirm` or `cancel`. Presenter: the names shown are the ones the region will send.
 import type { CloneBranch } from "../../utils/cardClone.ts";
 
 const props = defineProps<{ open: boolean; removable: readonly CloneBranch[]; kept: readonly CloneBranch[]; busy?: boolean }>();

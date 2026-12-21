@@ -1,12 +1,11 @@
 <script setup lang="ts">
-// A card's theme in its page's rail (ADR 0111): the theme, or « Sans thème », and a field to change it (Enter or the check sends; an
-// emptied field takes the theme away); the board's themes are suggested in the field's list. A presenter: it emits `set`, the page sends it and says why when it was refused.
+// Presenter (ADR 0111): it emits `set`; the page sends it and says why when it was refused.
 const { t } = useI18n();
 const props = defineProps<{ theme: string; busy: boolean; failure: string; suggestions: string[] }>();
-const listId = useId();   // the field's list of the board's themes
+const listId = useId();
 const emit = defineEmits<{ set: [theme: string] }>();
 const draft = ref(props.theme);
-watch(() => props.theme, (now) => { draft.value = now; });   // the card read again: what it holds now
+watch(() => props.theme, (now) => { draft.value = now; });
 function send() {
   const theme = draft.value.trim();
   if (!props.busy && theme !== props.theme) emit("set", theme);

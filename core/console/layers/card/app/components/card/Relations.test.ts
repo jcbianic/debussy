@@ -172,7 +172,6 @@ test("a card that has asked no one says so, and draws only the Director and itse
   assert.equal(findAll("[data-test=relations-node]").length, 2);
 });
 
-// ---------------------------------------------------------------- tools and skills
 
 const ring = (find: (s: string) => Element | null, who: string, kind: string) => find(`[data-test=relations-ring][data-who="${who}"][data-kind=${kind}]`);
 const all = { "assignment:1": servers(), "assignment:3": instruments({ party: "assignment:3", skills: [] }) };
@@ -345,7 +344,6 @@ test("a run begun between two times sends a spark from who set it off, then a wa
 });
 
 
-// ---------------------------------------------------------------- artifacts
 
 /** card(2) where the handler has deposited a Spec (v3, twice) and a Code (v1); d2 (assignment:3) nothing. */
 function deposited() {
@@ -424,7 +422,6 @@ test("in a replay the dot plays when the cursor crosses a deposit going forward,
 });
 
 
-// ---- a party of several missions: one stacked bubble
 
 /** d1 is one party of two missions over 5 sessions (the newer one runs); d2 is the same agent's party under another parent, d3 a plain one. */
 function stacked() {
@@ -483,7 +480,7 @@ test("Shift+click or Shift+Enter on a bubble asks to join its conversation, with
   const { find, emitted } = await mount(Relations, { relations: r, centre: "assignment:1", selected: null });
   nodes(find, "assignment:2")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
   key(nodes(find, "assignment:3"), "Enter", { shiftKey: true });
-  key(nodes(find, "assignment:4"), "Enter", { shiftKey: true });   // no run: nothing
+  key(nodes(find, "assignment:4"), "Enter", { shiftKey: true });
   nodes(find, "director")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
   key(nodes(find, "director"), "Enter", { shiftKey: true });
   assert.deepEqual(emitted.join!.map((a) => a[0]), ["assignment:2", "assignment:3"]);
@@ -534,7 +531,6 @@ test("a pale guide circle lies under everything, centred on the centre, out of r
   for (const [k, v] of [["cx", "0"], ["cy", "0"], ["r", "262"]] as [string, string][]) assert.equal(again.getAttribute(k), v, k);
 });
 
-// ---- card 209 T3: a steward on the star
 
 const { stewarded } = relationsFixture;
 const tipOf = (find: (s: string) => Element | null, key: string) => nodes(find, key)!.querySelector("title")!.textContent!;

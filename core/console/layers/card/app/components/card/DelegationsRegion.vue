@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The delegations of a card at the end of its conversation (card 453): a block each, as long as the brick shows it (`Cards.delegations`: at work, or gave back and its owner has not read it). Its face,
-// its name and its role, whom it works for when another delegation gave it, its state in a word and an icon and its time, what it was asked on a line, a link to its conversation. Read-only: nothing
-// is written to a delegate from here. The one live status announces the transitions by name, never the time.
+// One block per delegation the brick shows (`Cards.delegations`). Read-only: nothing is written to a delegate from here. The one live status announces the transitions by name, never the time.
 const props = defineProps<{ card: string }>();
 const { t } = useI18n();
 const tongue = useTongue();
@@ -11,19 +9,18 @@ const ordered = delegations;
 const head = computed(() => delegationsHead(ordered.value, tongue.value));
 const persona = (d: Delegation) => ({ id: d.agent, name: delegationName(d), has_face: d.has_face });
 const first = (text: string) => text.split("\n").find((l) => l.trim())?.trim() ?? "";
-// One block unfolded at a time (its steps are the session's own work region, read only while it is open).
 const opened = ref("");
 const toggle = (key: string) => { opened.value = opened.value === key ? "" : key; };
 const panel = (i: number) => `deleg-${props.card}-${i}`;
 const signature = computed(() => ordered.value.map((d) => `${d.key}:${d.state}`).join());
-// What the live status says: every delegation in its state (what the server drew, so that hydration finds the same), then, as the states change, only the delegations whose state just changed.
+// What the live status says: every delegation in its state (what the server drew, so that hydration finds the same), then only the delegations whose state just changed.
 const said = ref("");
 const announced = (list: Delegation[]) => list.map((d) => delegationAnnounce(d, tongue.value)).join(". ");
 const status = computed(() => said.value || announced(ordered.value));
 watch(signature, (_, before) => {
   const was = new Set((before ?? "").split(",").filter(Boolean));
   const now = announced(ordered.value.filter((d) => !was.has(`${d.key}:${d.state}`)));
-  if (now) said.value = now;   // a delegation that goes announces nothing
+  if (now) said.value = now;
 });
 </script>
 

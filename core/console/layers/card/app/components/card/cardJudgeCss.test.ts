@@ -1,6 +1,4 @@
-// Card 329, then 462: ✓ ✗ 💬 of a bullet in the Formatted view never cover its text, and never move it. Since 462 the group is out of the flow (absolute), beside the
-// column, past its measure (`--sk-read-col`): appearing shifts nothing, and the row is no longer a grid whose second column takes room from the text. A browser
-// measures it in the proof; here the stylesheet is held to the rule.
+// The group is out of the flow (absolute), beside the column, past its measure (`--sk-read-col`): appearing shifts nothing, and the row is no longer a grid whose second column takes room from the text. A browser measures it in the proof; here the stylesheet is held to the rule.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

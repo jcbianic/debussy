@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The keys of the walk through the captures, opened from the bar's list button (in a popover, a sheet at the foot of the screen under 640 px, by the CSS alone):
-// each numbered, with its name, « appraised / configs » and a dot per config (its mark, dashed when it waits). From 9 keys on a field filters them, by name (accents
-// and case ignored) or the start of the number. ↑ ↓ move the choice, Enter opens it (`go`, with the place of the key's reference config), Escape asks to close
-// (`close`: the bar gives the focus back to its button). The current key is `aria-current`. Presenter; the rules are `cardCaptureKeyMatches`.
+// Popover of the keys of the walk (a sheet under 640 px, by the CSS alone); from 9 keys on a field filters them. Presenter; the rules are `cardCaptureKeyMatches`.
 import type { CardCaptureKeyRow } from "../../utils/cardCaptures";
 const { t } = useI18n();
 const props = defineProps<{ keys: readonly CardCaptureKeyRow[]; current: string }>();

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of a card's walkthrough, in the tab of its type (ADR 0104 D3): the walk of the version `n` of `type`, read from the card (`card-<n>`) with its anchors cut from the
-// diff the Diff tab reads (`card-diff-<n>`: one request serves both), through useCardWalkthrough and its `←` and `→`; the comments on its lines wait in the card's review queue, which it sends from the bar. The page names the card and the version; this acts and CardWalkthrough presents.
+// Region (ADR 0104 D3): reads the walk from the card (`card-<n>`) and cuts its anchors from the diff the Diff tab reads (`card-diff-<n>`: one request serves both). The comments on its lines wait in the card's review queue, which it sends from the bar.
 const { t } = useI18n();
 const props = defineProps<{ card: string; type: string; n: number }>();
 const ask = useCardWalkAsk(() => props.card);

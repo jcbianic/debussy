@@ -5,7 +5,6 @@ import type { CardDetail } from "../../utils/cards.ts";
 import RailSummary from "./RailSummary.vue";
 
 const NOW = Date.parse("2026-11-14T12:00:00Z");
-// stages cut by the decisions of the type: the count runs over the states of all of them, in order
 const stage = (id: string, from: number, ...status: string[]) => ({ stage: id, label: "", status: "current", seconds: 0, result: false, decisions: [], pieces: [], steps: status.map((s, i) => ({ state: `s${from + i}`, label: `Étape ${from + i}`, status: s, visits: [], seconds: 0 })) });
 const detail = (word: string, more: Partial<CardDetail> = {}): CardDetail => ({
   card: { id: 1, archived_at: null, state: "build" },
@@ -20,7 +19,7 @@ test("it says what the card does and since when, where it is on its course, and 
   assert.match(find("[data-test=rail-course]")!.textContent!, /Étape 1\s*étape 2\/3/);
   assert.deepEqual(findAll(".rail-steps i").map((i) => i.getAttribute("data-status")), ["visited", "current", "never"]);
   assert.equal(find("[data-test=rail-total]")!.textContent, "$1.50");
-  assert.equal(find("[data-test=rail-action]"), null);   // nothing waits for the Director
+  assert.equal(find("[data-test=rail-action]"), null);
 });
 
 test("a card that makes an agent learn says which, and its name leads to the agent's page; any other says nothing", async () => {
@@ -92,7 +91,7 @@ test("the live jobs are listed in the domain's order, each a link to its panel w
   assert.equal(rows[0]!.querySelector("code")!.textContent, "debussy run --detach full");
   assert.match(rows[1]!.textContent!, /Job 416\s*en file n° 2 · 4 min/);
   assert.equal(rows[1]!.querySelector("code")!.textContent, "debussy test --fast");
-  assert.equal(find("[data-test=rail-sub]"), null);   // the sub-line does not say the job again
+  assert.equal(find("[data-test=rail-sub]"), null);
 });
 
 test("a wait in line past its long_at is warn, as on the tile", async () => {
