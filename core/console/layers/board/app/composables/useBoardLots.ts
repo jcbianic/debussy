@@ -1,6 +1,6 @@
 // A board's lots (card 568, ADR 0123): read by the key its configuration page reads (`board-<id>`: one read), declared, landed or removed, then read again.
 // The page's region speaks to the gateway only through here.
-import { emptyBoardLot, toBoardLandRequest, toBoardLotRequest, type BoardLot } from "../utils/boardLots";
+import { emptyBoardLot, toBoardLandRequest, toBoardLotRequest, toBoardOpenRequest, type BoardLot } from "../utils/boardLots";
 
 export function useBoardLots(id: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
@@ -11,6 +11,10 @@ export function useBoardLots(id: MaybeRefOrGetter<string>) {
   /** The form's lot declared (a new one, or the one its name finds with the goal given); the form empties. */
   const set = () => acting.run(async () => { await api.lot(toValue(id), toBoardLotRequest(form.value)); form.value = emptyBoardLot(); await detail.refresh(); });
   const land = (name: string) => acting.run(async () => { await api.lot(toValue(id), toBoardLandRequest(name)); await detail.refresh(); });
+  /** A landed lot reopened (card 598). */
+  const reopen = (name: string) => acting.run(async () => { await api.lot(toValue(id), toBoardOpenRequest(name)); await detail.refresh(); });
+  /** The goal of a lot changed, from its own page (card 598): true when it is, so the field can close. */
+  const setGoal = (name: string, goal: string) => acting.run(async () => { await api.lot(toValue(id), toBoardLotRequest({ name, goal })); await detail.refresh(); });
   const remove = (name: string) => acting.run(async () => { await api.unlot(toValue(id), name); await detail.refresh(); });
-  return { lots, form, acting, set, land, remove };
+  return { lots, form, acting, set, land, reopen, setGoal, remove };
 }

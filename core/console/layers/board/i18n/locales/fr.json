@@ -617,7 +617,7 @@
     },
     "lotPick": {"trigger": "Ranger la carte {card} « {title} » dans un lot", "none": "Sans lot", "landed": "{name} · atterri", "retarget": "Son agent reciblera"},
     "lotStrip": {"title": "Lots", "add": "Nouveau lot", "none": "Aucun lot ouvert : déclarez-en un pour regrouper des cartes en livraison.", "taken": "{name} existe déjà (ouvert, {cards})", "cards": "{n} carte | {n} cartes", "takenLanded": "{name} a atterri, choisissez un autre nom", "manage": "Gérer les lots", "all": "Toutes les cartes", "see": "Voir {name}"},
-    "lotPage": {"cards": "Cartes du lot", "loading": "Lecture des cartes du lot…", "none": "Aucune carte dans ce lot.", "awaits": "T'attend", "delivered": "livrée", "more": "Voir les {n} cartes", "onBoard": "Voir sur le board"},
+    "lotPage": {"cards": "Cartes du lot", "loading": "Lecture des cartes du lot…", "none": "Aucune carte dans ce lot.", "awaits": "T'attend", "delivered": "livrée", "more": "Voir les {n} cartes", "onBoard": "Voir sur le board", "goal": "Objectif", "reopen": "Rouvrir", "save": "Enregistrer", "cancel": "Annuler", "goalNone": "Pas d'objectif pour ce lot.", "landAsk": "Faire atterrir le lot {name} ? Ses cartes y restent ; vous pourrez le rouvrir.", "landConfirm": "Atterrir", "unknown": "Ce board n'a pas de lot « {name} ».", "backToBoard": "Retour au board"},
     "lots": {
       "pip": "Lot {name}",
       "pipLanded": "Lot {name} · atterri",
