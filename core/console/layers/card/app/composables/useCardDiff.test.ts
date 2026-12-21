@@ -78,7 +78,7 @@ test("the diff is read once when the tab opens, again when the card moves while 
   await tick(2000);
   assert.equal(reads(), 2, "nothing moved: no read");
   await first.unmount();
-  const page = await mountComposable(() => useCard(ref("42")));   // the page goes on reading the card while the tab is shut
+  const page = await mountComposable(() => useCard(ref("42")));
   now = card({ journal: [{}] });
   await tick(2000);
   assert.equal(reads(), 2, "the tab is shut: a move reads nothing");
@@ -201,7 +201,7 @@ test("a queued comment keeps its files in the page and not in the storage; rewor
   result.amend(0, "un bis");
   await tick(0);
   assert.deepEqual(result.queue.value[0]!.files, [photo]);
-  assert.deepEqual(queued(), [{ ...C1, text: "un bis" }, C2]);   // the browser keeps no file
+  assert.deepEqual(queued(), [{ ...C1, text: "un bis" }, C2]);
   result.amend(1, "deux bis", [photo]);
   assert.deepEqual(result.queue.value[1]!.files, [photo]);
   assert.equal(await result.send(), true);
@@ -238,10 +238,10 @@ test("a hunk move goes to the next file's first hunk and the diff is told what t
   await tick(0);
   const focus = () => result.reading.value.focus;
   assert.equal(focus(), null);
-  result.hunk(1);   // one hunk in tri.py: on to notes.md
+  result.hunk(1);
   assert.equal(result.selected.value?.path, "notes.md");
   assert.deepEqual(focus(), { path: "notes.md", row: 0, seq: 1, flash: null });
-  result.hunk(1);   // the last file, the last hunk: nothing moves
+  result.hunk(1);
   assert.equal(result.selected.value?.path, "notes.md");
   assert.equal(focus()?.seq, 1);
   await unmount();

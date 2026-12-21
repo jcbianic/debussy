@@ -23,7 +23,7 @@ test("the old address leads to /cards/<n>, artifacts included, whatever the boar
 
 test("an artifact is served by its line, and shown when it is an image", () => {
   assert.equal(cardArtifactUrl(3, 7), "/api/cards/3/artifacts/7");
-  assert.equal(cardFileUrl(3, "a1b2-photo 1.png"), "/api/cards/3/files/a1b2-photo%201.png");   // a file of the card's brief, by its name
+  assert.equal(cardFileUrl(3, "a1b2-photo 1.png"), "/api/cards/3/files/a1b2-photo%201.png");
   assert.equal(cardArtifactIsImage({ name: "capture.PNG" }), true);
   assert.equal(cardArtifactIsImage({ name: "demo.gif" }), true);
   assert.equal(cardArtifactIsImage({ name: "cadrage.md" }), false);
@@ -43,9 +43,9 @@ test("the main option is the green one while the note is empty, the first that a
   const drop = { id: "drop", label: "Abandonner", green: false, note: true };
   assert.equal(cardMainOption([go, revise, drop], "")?.id, "go");
   assert.equal(cardMainOption([go, revise, drop], "  \n ")?.id, "go");
-  assert.equal(cardMainOption([go, revise, drop], "Trop lent.")?.id, "revise");   // never « Abandonner », declared after
-  assert.equal(cardMainOption([go], "Trop lent.")?.id, "go");   // no option that asks for a note
-  assert.equal(cardMainOption([revise], ""), undefined);   // no green one, nothing written
+  assert.equal(cardMainOption([go, revise, drop], "Trop lent.")?.id, "revise");
+  assert.equal(cardMainOption([go], "Trop lent.")?.id, "go");
+  assert.equal(cardMainOption([revise], ""), undefined);
 });
 
 test("an option is quiet when it is neither the green one nor the first that asks for a note", () => {
@@ -57,8 +57,8 @@ test("an option is quiet when it is neither the green one nor the first that ask
   const quiet = (options: typeof go[]) => options.filter((o) => cardOptionQuiet(options, o.id)).map((o) => o.id);
   assert.deepEqual(quiet([go, revise, drop]), ["drop"]);
   assert.deepEqual(quiet([ok, fix]), []);
-  assert.deepEqual(quiet([go, drop, revise]), ["revise"]);   // the second one that asks for a note
-  assert.equal(cardOptionQuiet([go, revise, drop], "nothing"), false);   // unknown: not quiet
+  assert.deepEqual(quiet([go, drop, revise]), ["revise"]);
+  assert.equal(cardOptionQuiet([go, revise, drop], "nothing"), false);
 });
 
 const shelf = (type: string, ids: number[], more: Partial<CardShelf> = {}): CardShelf => ({
@@ -72,10 +72,10 @@ const groups = (...types: CardShelf[]): CardGroup[] => [{ label: "", types }];
 test("`?vue=` asks for a tab the card has, else the tab it opens on", () => {
   assert.equal(cardTab("framing", groups(shelf("framing", []), shelf("demo", [7])), "demo"), "framing");
   assert.equal(cardTab("ailleurs", groups(shelf("demo", [7])), "demo"), "demo");
-  assert.equal(cardTab("echange", groups(shelf("demo", [7])), "demo"), "echange");   // so is the talk with its handler
-  assert.equal(cardTab("diff", groups(shelf("demo", [7])), "demo"), "diff");   // the card's own tab, whatever its board declares
+  assert.equal(cardTab("echange", groups(shelf("demo", [7])), "demo"), "echange");
+  assert.equal(cardTab("diff", groups(shelf("demo", [7])), "demo"), "diff");
   assert.equal(cardTab("journal", groups(shelf("demo", [7])), "demo"), "journal");
-  assert.equal(cardTab("timeline", groups(shelf("demo", [7])), "demo"), "timeline");   // the journal told as time, a tab every card has
+  assert.equal(cardTab("timeline", groups(shelf("demo", [7])), "demo"), "timeline");
 });
 
 test("an answer is awaited while a questionnaire has open questions: the shelves that wait and their open questions", () => {
@@ -86,9 +86,9 @@ test("an answer is awaited while a questionnaire has open questions: the shelves
 });
 
 test("an optional type the page does not carry has no tab: asking for it lands on the default tab, and it is never the default", () => {
-  const hidden = groups(shelf("demo", [7]));   // « screens » is optional and has no deposit: the page does not send it
+  const hidden = groups(shelf("demo", [7]));
   assert.equal(cardTab("screens", hidden, "demo"), "demo");
-  assert.equal(cardTab("screens", groups(shelf("demo", [7]), shelf("screens", [9])), "demo"), "screens");   // once deposited, it is there
+  assert.equal(cardTab("screens", groups(shelf("demo", [7]), shelf("screens", [9])), "demo"), "screens");
 });
 
 test("an artifact is drawn as text by its name", () => {
@@ -148,7 +148,6 @@ test("a changed file is drawn by its name and the folder it is in", () => {
   assert.deepEqual(cardFileName("a.py"), { name: "a.py", dir: "" });
 });
 
-// ---- the timeline
 
 test("a card's trail is its board by its name, itself by its title, and the tab open", () => {
   const card = { id: 3, title: "Le flux", board: "le flux" };
@@ -261,7 +260,6 @@ test("a video's playing time reads m:ss, h:mm:ss from an hour, and nothing befor
   assert.deepEqual([cardVideoAt(0), cardVideoAt(0.4), cardVideoAt(Number.NaN), cardVideoAt(-3)], ["", "", "", ""]);
 });
 
-// ---- the rail
 
 test("an artifact is a video by its name, never an image or a text", () => {
   assert.equal(cardArtifactIsVideo({ name: "parcours.MP4" }), true);
@@ -318,16 +316,16 @@ const keys = ["12:a", "12:b", "12:c"];
 
 test("a wider context is kept open by the deposit and the question it belongs to", () => {
   assert.equal(cardContextKey({ id: 12 }, { id: "mobile" }), "12:mobile");
-  assert.deepEqual(cardContextKeys(wide), ["12:mobile"]);   // only the question that has a background
+  assert.deepEqual(cardContextKeys(wide), ["12:mobile"]);
   assert.deepEqual(cardContextKeys(QUESTIONS.versions[0]!.deposits[0]!), []);
 });
 
 test("the key unfolds every wider context when one is folded, and folds them all otherwise", () => {
-  assert.deepEqual([...cardContextsToggled(new Set(), keys)].sort(), keys);   // all folded
-  assert.deepEqual([...cardContextsToggled(new Set(["12:b"]), keys)].sort(), keys);   // mixed: unfold all
-  assert.deepEqual([...cardContextsToggled(new Set(keys), keys)], []);   // all unfolded
-  assert.deepEqual([...cardContextsToggled(new Set(["9:x", ...keys]), keys)], ["9:x"]);   // another deposit's stay as they were
-  assert.deepEqual([...cardContextsToggled(new Set(["9:x"]), [])], ["9:x"]);   // no key: nothing moves
+  assert.deepEqual([...cardContextsToggled(new Set(), keys)].sort(), keys);
+  assert.deepEqual([...cardContextsToggled(new Set(["12:b"]), keys)].sort(), keys);
+  assert.deepEqual([...cardContextsToggled(new Set(keys), keys)], []);
+  assert.deepEqual([...cardContextsToggled(new Set(["9:x", ...keys]), keys)], ["9:x"]);
+  assert.deepEqual([...cardContextsToggled(new Set(["9:x"]), [])], ["9:x"]);
 });
 
 test("the current deposit is the last one of the last version, of a questionnaire only", () => {
@@ -367,7 +365,7 @@ test("a decision is taken on a piece: its type's label and version, the deposit'
   const on = cardDecisionOn({ deposits: demo.deposits }, [{ label: "Revue", types: [DEMO] }]);
   assert.deepEqual(on, { type: "demo", label: "La démo", n: 1, at: demo.deposits.at(-1)!.at, by: demo.deposits.at(-1)!.actor_name });
   assert.equal(cardDecisionOn({ deposits: [] }, [{ label: "Revue", types: [DEMO] }]), null);
-  assert.equal(cardDecisionOn({ deposits: demo.deposits }, []), null);   // a type its card no longer shows
+  assert.equal(cardDecisionOn({ deposits: demo.deposits }, []), null);
 });
 
 test("`?vue=metrics` opens the measure, as the other views of the page; a view the card does not have falls back", () => {

@@ -15,7 +15,7 @@ test("card.question.context is on the card and on the artifact page, given only 
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.question.context")?.keys, ["c"]);
   assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.map((c) => c.id).slice(0, 3), ["card.question.context", "card.dag.back", "card.dag.next"]);
   assert.equal(CARD_ARTIFACT_COMMANDS.page, "card.artifact");
-  assert.equal(cardActs()["card.question.context"], undefined);   // no act: `c` stays « Nouvelle carte »
+  assert.equal(cardActs()["card.question.context"], undefined);
   const toggle = () => {};
   assert.equal(cardActs(undefined, undefined, toggle)["card.question.context"], toggle);
 });
@@ -33,7 +33,7 @@ test("« Revenir au DAG » is Échap and « Prochaine prête » has no key of it
     assert.deepEqual(commands.list.find((c) => c.id === "card.dag.back")?.keys, ["escape"]);
     assert.deepEqual(commands.list.find((c) => c.id === "card.dag.next")?.keys, []);
   }
-  assert.equal(cardActs()["card.dag.back"], undefined);   // no box open: Échap is left to the page
+  assert.equal(cardActs()["card.dag.back"], undefined);
   const back = () => {}, next = () => {};
   const acts = cardActs(undefined, undefined, undefined, back, next);
   assert.deepEqual([acts["card.dag.back"], acts["card.dag.next"]], [back, next]);
@@ -44,7 +44,7 @@ test("« Plein écran » is f on the artifact page only: the card's page keeps f
   assert.deepEqual([full?.label, full?.keys], ["card.commands.viewerFull", ["f"]]);
   assert.equal(CARD_COMMANDS.list.some((c) => c.id === "card.viewer.full"), false);
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.focus")?.keys, ["f"]);
-  // 459 T3: the focus is declared there too, on the same key: the page gives an act to one of the two, never both
+  // the focus is declared there too, on the same key: the page gives an act to one of the two, never both
   assert.deepEqual(CARD_ARTIFACT_COMMANDS.list.filter((c) => c.keys?.includes("f")).map((c) => c.id), ["card.viewer.full", "card.focus"]);
 });
 
@@ -60,7 +60,7 @@ test("a viewer is drawn for captures, and for an image that is not pruned and of
 
 test("card.decide is d, given only with an act", () => {
   assert.deepEqual(CARD_COMMANDS.list.find((c) => c.id === "card.decide")?.keys, ["d"]);
-  assert.equal(cardActs()["card.decide"], undefined);   // nothing awaited: d is left alone
+  assert.equal(cardActs()["card.decide"], undefined);
   const decide = () => {};
   assert.equal(cardActs(undefined, undefined, undefined, undefined, undefined, decide)["card.decide"], decide);
 });

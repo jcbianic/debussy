@@ -1,5 +1,4 @@
-// The texts of a card's deposits drawn as text (a framing, a patch): each read once, in the browser, when the page shows it. A file
-// is read apart from the card (what the console polls is cheap); a deposit never changes, so it is never read again.
+// A file is read apart from the card (what the console polls is cheap); a deposit never changes, so it is never read again.
 export function useCardTexts(card: () => string, shown: () => readonly { id: number; name: string }[]) {
   const api = useCardsApi();
   const { t } = useI18n();

@@ -1,70 +1,57 @@
-// Where the small rings of a star's bubbles go (card 179), without Vue or Nuxt: each bubble that has rings (the delegations, and the one on top
-// when it is the owner) gets its four rings once, outside the star, on a circle around it that cuts the star's circle at two invisible anchors; the
-// rings are at equal angles strictly between the anchors. The place never depends on which bubble is chosen, so a ring does not jump on a click:
-// the Artefacts ring avoids every shape a label can take (whole, the name alone, moved inside), and the sets of two bubbles never touch.
-// `cardRelationsLayout` is the only caller: it hands over the obstacles (discs, boxes, links), the bubbles and the unfolded list's column;
-// everything else (the anchors, the search for the circle's size, the reading direction, the places of the labels) stays here.
-// Label boxes are estimated from geometry, never measured: every constant of that estimate is in `EST`, with a margin of at least 10 %.
+// Each bubble that has rings (the delegations, and the one on top when it is the owner) gets its four rings once, outside the star, on a circle around it that cuts the star's circle at two invisible anchors, at equal angles strictly between the anchors. The place never depends on which bubble is chosen, so a ring does not jump on a click; the Artefacts ring avoids every shape a label can take.
+// `cardRelationsLayout` is the only caller. Label boxes are estimated from geometry, never measured: every constant of that estimate is in `EST`, with a margin of at least 10 %.
 import type { CardRingKind } from "./cardRelations.ts";
 
-/** The estimate of a text's box. A glyph is `bold` px wide at 12.5px/650, `regular` at 11px, `mono` at 10.5px, `ring` at 12px/650; all include
- * the 10 % margin. `chars` is what a thing that changes live (a count, « ● actif », a time) gets reserved, so that nothing moves when it changes. */
+/** A glyph is `bold` px wide at 12.5px/650, `regular` at 11px, `mono` at 10.5px, `ring` at 12px/650; all include the 10 % margin. `chars` is what a thing that changes live gets reserved, so that nothing moves when it changes. */
 export const EST = {
   bold: 7.3, regular: 6.2, mono: 6.9, ring: 7.6, line: 14, pad: 3,
   words: { artifacts: 9, mcp: 3, tools: 6, skills: 6 } as Record<CardRingKind, number>,   // the longest of the two languages
-  count: 4,           // « 1234 » and the room before it
-  mark: 8,            // « ● actif », « en pause », « ● actifs 2 »
-  third: 30,          // a sub-agent's third line: « 21:20–21:51 · ↓12 ↑10 · $12.34 »
-  summary: 28,        // a centre ring's second line: « 2 outils · 148 appels »
+  count: 4,
+  mark: 8,
+  third: 30,
+  summary: 28,
   badge: 12,          // « 12 sessions » (the pill is 6 px a character and 24 more)
-  badgeLong: 26,      // « 2 missions · 12 sessions »
-  second: 22,         // the Director's second line: « crée la carte · 20:21 »
+  badgeLong: 26,
+  second: 22,
 };
-/** A text of `chars` characters at a width per glyph. */
 export const textWidth = (chars: number, glyph: number) => chars * glyph;
 
-/** The column of an unfolded list, on the left of the star: shared by `cardRelationsTray`. */
 export const trayColumn = (compact: boolean) => (compact ? { x: -285, w: 210 } : { x: -505, w: 240 });
 
 export const RM = 16, GAP = 3;
 const rad = (d: number) => (d * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
 
 export interface Box { x: number; y: number; w: number; h: number }
-/** What a ring or a label must not touch: a disc, a box, or a link (soft: it may cross one). `who` names the bubble a shape belongs to,
- * `label` marks the box of that bubble's own label. */
 export type Obstacle = ({ t: "c"; x: number; y: number; r: number } | ({ t: "r" } & Box) | { t: "s"; x1: number; y1: number; x2: number; y2: number; w: number }) & { who?: string; label?: boolean };
 export type Anchor = "start" | "middle" | "end";
-/** A text placed beside a ring (or a bubble): its offset from the ring's centre, its anchor, and its box in the star's coordinates. */
 export interface Placed { dx: number; dy: number; anchor: Anchor; box: Box }
 export interface RingSubject {
   key: string; x: number; y: number; r: number;
-  full: Box | null;     // its label whole, as it is with nobody chosen
-  short: Box | null;    // its label when another is chosen: the name alone
+  full: Box | null;
+  short: Box | null;
 }
 export interface RingSpot { kind: CardRingKind; x: number; y: number; label: Placed }
 export interface RingsPlaced {
-  sets: Record<string, RingSpot[]>;                               // per bubble, in the order Artefacts, MCP, Tools, Skills (or the reverse)
-  inside: Record<string, { box: Box; anchor: Anchor } | null>;    // a bubble's label moved inside the star
-  extent: Box | null;                                             // everything that can be drawn, for the frame
+  sets: Record<string, RingSpot[]>;
+  inside: Record<string, { box: Box; anchor: Anchor } | null>;
+  extent: Box | null;
 }
 
-const KINDS: CardRingKind[] = ["artifacts", "mcp", "tools", "skills"];   // the centre's order, clockwise
+const KINDS: CardRingKind[] = ["artifacts", "mcp", "tools", "skills"];
 const EXTRAS = Array.from({ length: 31 }, (_, i) => 18 + 4 * i);   // the circle's radius is the bubble's + 18 … + 138
-// the places of a ring's label: sixteen directions from the ring's own, stuck to it or a notch farther
 // the order of the rings along the arc: the centre's or its reverse, Artefacts keeping its place or slipping between two others, then any other (a preference, not a rule)
 const perms = <T,>(a: T[]): T[][] => (a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
 const nice = (p: CardRingKind[]) => { const rest = KINDS.filter((k) => k !== "artifacts"), others = p.filter((k) => k !== "artifacts"); return others.join() === rest.join() || others.join() === rest.slice().reverse().join(); };
 const ORDERS: CardRingKind[][] = [...perms(KINDS).filter(nice), ...perms(KINDS).filter((p) => !nice(p))];
 const OPTS = [0, 22.5, -22.5, 45, -45, 67.5, -67.5, 90, -90, 112.5, -112.5, 135, -135, 157.5, -157.5, 180].flatMap((turn) => [{ turn, gap: 6 }, { turn, gap: 16 }]);
 
-// ---- collisions
 const cc = (a: { x: number; y: number }, b: { x: number; y: number }, ra: number, rb: number) => Math.hypot(a.x - b.x, a.y - b.y) < ra + rb + GAP;
 const cr = (c: { x: number; y: number }, r: Box, rc: number) => {
   const dx = Math.max(r.x - c.x, 0, c.x - (r.x + r.w)), dy = Math.max(r.y - c.y, 0, c.y - (r.y + r.h));
   return Math.hypot(dx, dy) < rc + GAP;
 };
 const rr = (a: Box, b: Box) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
-/** Whether a segment (grown by half its stroke) crosses a box: Liang–Barsky. */
+/** Liang–Barsky. */
 const rs = (r: Box, s: { x1: number; y1: number; x2: number; y2: number; w: number }) => {
   const e = s.w / 2 + 1, x0 = r.x - e, x1 = r.x + r.w + e, y0 = r.y - e, y1 = r.y + r.h + e, dx = s.x2 - s.x1, dy = s.y2 - s.y1;
   let t0 = 0, t1 = 1;
@@ -83,8 +70,7 @@ const segDist = (p: { x: number; y: number }, s: { x1: number; y1: number; x2: n
 interface Spotted extends RingSpot { a: number }
 const ringBox = (m: { x: number; y: number }): Box => ({ x: m.x - RM, y: m.y - RM, w: 2 * RM, h: 2 * RM });
 
-/** What touches in a group of rings: `hard` (a disc, a box, another ring or label, its own ring) and `soft` (a link crossed). A ring with no
- * label yet (`label: null`) is judged on its disc alone. */
+/** `soft` is a link crossed: it may cross one. A ring with no label yet (`label: null`) is judged on its disc alone. */
 function clash(rings: { x: number; y: number; label: Placed | null }[], obstacles: Obstacle[], others: { x: number; y: number; label: Placed | null }[]) {
   let hard = 0, soft = 0;
   for (const m of rings) {
@@ -105,7 +91,6 @@ function clash(rings: { x: number; y: number; label: Placed | null }[], obstacle
   return { hard, soft };
 }
 
-/** The box of a ring's label, `opt` choosing its place among `OPTS`: the direction `a` turned by an angle, stuck to the ring or a notch farther. */
 function labelAt(m: { x: number; y: number; a: number }, w: number, opt: number): Placed {
   const o = OPTS[opt]!, a = m.a + o.turn, gap = RM + o.gap, h = EST.line, c = Math.cos(rad(a)), s = Math.sin(rad(a)), px = m.x + gap * c, py = m.y + gap * s;
   if (c > 0.38) return { dx: px - m.x, dy: py + 4 - m.y, anchor: "start", box: { x: px, y: py - 8, w, h } };
@@ -114,12 +99,11 @@ function labelAt(m: { x: number; y: number; a: number }, w: number, opt: number)
     ? { dx: px - m.x, dy: py - 3 - m.y, anchor: "middle", box: { x: px - w / 2, y: py - h, w, h } }
     : { dx: px - m.x, dy: py + 11 - m.y, anchor: "middle", box: { x: px - w / 2, y: py, w, h } };
 }
-const ringWidth = (kind: CardRingKind, compact = false) => (compact ? textWidth(EST.count + 2, EST.ring) : textWidth(EST.words[kind] + EST.count, EST.ring));   // compact: « 28 ▸ »
+const ringWidth = (kind: CardRingKind, compact = false) => (compact ? textWidth(EST.count + 2, EST.ring) : textWidth(EST.words[kind] + EST.count, EST.ring));
 // compact: the circle's radius is the bubble's + one of these, and two rings of a bubble are a chord of 38 px apart at least, found by 3° steps
 const EXTRAS_COMPACT = [26, 34, 44, 56, 70, 86, 104], CHORD = 38, TURN = 3;
 
-/** The chosen bubble's label on the inner side, whole inside the star's circle: the first place, turning from the side opposite to the star's
- * outside, that touches no disc, box or link; the least bad if none. */
+/** The first place, turning from the side opposite to the star's outside, that touches no disc, box or link; the least bad if none. */
 function movedLabel(q: RingSubject, size: { w: number; h: number }, obstacles: Obstacle[], R: number): { box: Box; anchor: Anchor } {
   const theta = deg(Math.atan2(q.y, q.x)), lim = R - GAP;
   const place = (turn: number, dist: number) => {
@@ -140,9 +124,7 @@ function movedLabel(q: RingSubject, size: { w: number; h: number }, obstacles: O
   return best!.p;
 }
 
-/** Compact: the four rings of a bubble on the circle of radius `d` around it, each at the free angle nearest the axis (the star's outside), two
- * rings a chord of `CHORD` apart at least; the arc may jump over what is in the way. Artefacts first, one notch and a half before the axis, then
- * the others. Null when a ring finds no place on this circle. */
+/** Each at the free angle nearest the axis (the star's outside); the arc may jump over what is in the way. Artefacts first, one notch and a half before the axis, then the others. Null when a ring finds no place on this circle. */
 function nearAxis(q: RingSubject, d: number, theta: number, forArtifacts: Obstacle[], forInstruments: Obstacle[], placed: RingSpot[]): Spotted[] | null {
   const notch = deg(2 * Math.asin(Math.min(1, CHORD / 2 / d))), home = Math.hypot(q.x, q.y), got: Spotted[] = [];
   const at = (a: number) => ({ a, x: q.x + d * Math.cos(rad(a)), y: q.y + d * Math.sin(rad(a)) });
@@ -160,8 +142,6 @@ function nearAxis(q: RingSubject, d: number, theta: number, forArtifacts: Obstac
 }
 const angleGap = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
-/** The sets of rings of every bubble, and the label of those that are moved inside. `sizes` is the whole label's box of each bubble (nothing for
- * a bubble with no label). */
 export function placeRings(R: number, subjects: RingSubject[], sizes: Record<string, { w: number; h: number } | undefined>, fixed: Obstacle[], column: Box, compact = false): RingsPlaced {
   const wall: Obstacle[] = [...fixed, { t: "r", ...column }];
   const boxes = (pick: (s: RingSubject) => Box | null, except = ""): Obstacle[] => subjects.flatMap((s) => { const b = s.key === except ? null : pick(s); return b ? [{ t: "r" as const, ...b, who: s.key, label: true }] : []; });
@@ -185,7 +165,7 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
       const placed = Object.entries(sets).filter(([k]) => k !== q.key).flatMap(([, v]) => v);
 
       // the chosen one's instruments: the others' labels are names, its own label is inside
-      const forInstruments = [...wall, ...boxes((s) => s.short, q.key), ...moved().filter((o) => o.who === q.key), ...(compact ? boxes((s) => s.full).filter((o) => o.who === q.key) : [])];   // compact: its own label stays
+      const forInstruments = [...wall, ...boxes((s) => s.short, q.key), ...moved().filter((o) => o.who === q.key), ...(compact ? boxes((s) => s.full).filter((o) => o.who === q.key) : [])];
       const theta = deg(Math.atan2(q.y, q.x));
       // Only the chosen bubble's instruments are ever drawn, with every Artefacts: an instrument avoids the Artefacts of the others, never their instruments
       const against = (kind: CardRingKind) => (kind === "artifacts" ? placed : placed.filter((m) => m.kind === "artifacts"));
@@ -205,8 +185,7 @@ export function placeRings(R: number, subjects: RingSubject[], sizes: Record<str
         const rings = bare.map((m) => ({ ...m, obs: m.kind === "artifacts" ? forArtifacts : forInstruments }));
         const body = rings.map((m, i) => clash([{ x: m.x, y: m.y, label: null }], m.obs, [...against(m.kind), ...rings.slice(0, i), ...rings.slice(i + 1).map((x) => ({ x: x.x, y: x.y, label: null }))]));
         let done: Spotted[] = [], v = 0;
-        // Labels: when no ring touches anything by itself, the first way to give each one a place that touches nothing (a ring that takes a place
-        // another needs gives it back); else each takes its best one, and the group is counted dirty.
+        // Labels: when no ring touches anything by itself, the first way to give each one a place that touches nothing (a ring that takes a place another needs gives it back); else each takes its best one, and the group is counted dirty.
         if (!body.some((c) => c.hard)) {
           let budget = 400;
           const dfs = (i: number, got: Spotted[]): Spotted[] | null => {

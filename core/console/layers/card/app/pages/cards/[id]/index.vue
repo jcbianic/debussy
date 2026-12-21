@@ -1,22 +1,18 @@
 <script setup lang="ts">
-// Handler: a card, at its one address `/cards/<n>` (its board, when it has one, is shown by the icon of its header and by its trail). Its header is
-// a line (`head="line"`): the title and its meta, then what awaits the Director, its state and Pause. Under it, its dashboard: what is asked, its course as a rail in its left column (« À toi », its stages, its decisions), and above its view the bar of its pieces and its tools, what it awaits at its foot (decisions, lines that wait for an answer); in the rail, what it is doing and what it cost, its agents (a
-// click talks to one about the card), what it holds, its figures, and its settings. It
-// alone reads and acts (useCardPage); the components present. The last group of its header is the card's place in its column, « 2 / 7 · En revue » and its two arrows (CardColumnRegion).
+// At its one address `/cards/<n>`; its board, when it has one, is shown by the icon of its header and by its trail. It alone reads and acts (useCardPage); the components present.
 definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const { t } = useI18n();
-const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
+const aside = useAside();
 const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 const page = useCardPage(id);
-/** What the rail asked: a wish, the requirement of a type before a step (the step's demand, the type moved to required), or its refusal let go. */
 function rail(g: CardRailGesture) {
   if ("dismiss" in g) wished.value = "";
   else if ("ask" in g) { wished.value = g.ask; demand(wishBody(g.ask)); }
   else { wished.value = g.require; demand(requireBody(data.value?.demands ?? [], g.step, g.require)); }
 }
-const wished = ref("");   // the type a gesture of the rail was last asked for: the one whose icon breathes, and under which a refusal is written
+const wished = ref("");
 const { band, metricsOpen, talking, talked, talk, pausing, relieving, data, error, busy, failure, setType, renaming, rename, theming, archive, unarchive, asking, demand, answering, answer, replying, reply, telling, message, files, tell, lecture, centre, relations, instruments, wantInstruments, writing, line, write, pair, unread, forYou, tidy, journal, awaitingCount, awaitingNext, tab, setTab, shown, fresh, showVersion, reading, view, links, timeline, cost, recap, frame, proposal, dropPrototype, sendPrototype, prototyping, answerDrafts, feedback, contexts, box, dagLast, dagFresh, boxDrafts, joined } = page;
 const { who, lines, more, older } = journal;
 await page.ready;
@@ -25,7 +21,7 @@ const now = useNow();
 const { director } = useDirectorSpeaker();
 const reviewer = computed(() => directorVoice(director.value));
 useHead({ title: computed(() => `${data.value?.card.title ?? id.value}`) });
-const evolution = useEvolutionDialog(() => `card:${id.value}`);   // « Demander une évolution » (ADR 0101), asked from this card
+const evolution = useEvolutionDialog(() => `card:${id.value}`);
 </script>
 
 <template>

@@ -1,17 +1,10 @@
-// Named `track…`, not `use…`: it is called by a presenter (a `useCard…` call is a brick's composable, which a presenter does not make), and it
-// only listens on `document`, as base/Viewer.vue does.
-// What the Director selected in a card's text, brought back to the units it touches: `picked`, the first and last lines of the units whose visible
-// text the selection takes, and where to put the button that comments them (`x`, `y`, in the root's own box), and the words taken (`excerpt`: what each unit gives, a line apart). Nothing is picked when the selection
-// is empty, leaves the root's table (head, rail) or holds no text of any unit (a thread inserted between units is no unit's).
-// Every listener is on `document`, and that is the one exception to « none on `window` » of the text's gestures: `selectionchange` exists nowhere else
-// (the keyboard and the touch screen change the selection with no pointer). They are removed with the component.
-// A mouse press on the table hides the button and recomputes nothing until the button is up (the selection is on its way); the lock is the mouse's
-// alone, and `pointercancel` lifts it, or a long touch press, which the browser takes for its own gesture, would leave it locked. Escape clears the selection.
+// Named `track…`, not `use…`: a presenter calls it, and it only listens on `document`, as base/Viewer.vue does. That is the one exception to « none on `window` »: `selectionchange` exists nowhere else.
+// A mouse press on the table hides the button until the button is up; `pointercancel` lifts the lock, or a long touch press, which the browser takes for its own gesture, would leave it locked. Escape clears the selection.
 import type { Ref } from "vue";
 
 export type CardPick = { line: number; end_line: number; x: number; y: number; excerpt: string };
 
-const MARGIN = 60;   // the button is centred on x: this far from each side of the root at least
+const MARGIN = 60;
 const ELEMENT = (n: Node | null) => (n && n.nodeType === 1 ? (n as Element) : n?.parentElement ?? null);
 
 export function trackCardTextSelection(root: Ref<HTMLElement | null>, enabled: Ref<boolean>) {
@@ -20,7 +13,7 @@ export function trackCardTextSelection(root: Ref<HTMLElement | null>, enabled: R
 
   /** The visible text the selection takes in a unit (empty when it takes none: a triple-click spills to offset 0 of the next one, which is not taken). */
   const taken = (range: Range, unit: Element) => {
-    const cell = unit.querySelector(".source__cell") ?? unit;   // the gutter's number is no text of the unit's
+    const cell = unit.querySelector(".source__cell") ?? unit;
     if (!range.intersectsNode(cell)) return "";
     const inside = document.createRange();
     inside.selectNodeContents(cell);

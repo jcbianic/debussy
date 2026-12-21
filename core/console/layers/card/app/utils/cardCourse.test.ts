@@ -46,13 +46,13 @@ test("the pieces to answer keep the board's order, the prototype before the ques
 test("each piece says what the data says: it awaits, is decided, or is expected / optional while not deposited", () => {
   const rows = frieze();
   const piece = (tab: string) => rows.find((r) => r.kind === "piece" && r.tab === tab) as Extract<CardCourseRow, { kind: "piece" }>;
-  assert.equal(piece("framing").state, "decided");   // judged by a decision taken
-  assert.equal(piece("questions").state, "awaits");   // open questions
-  assert.equal(piece("demo").state, "awaits");   // the validation awaits on it
+  assert.equal(piece("framing").state, "decided");
+  assert.equal(piece("questions").state, "awaits");
+  assert.equal(piece("demo").state, "awaits");
   assert.equal(piece("demo").version, 1);
   const pr = { ...PR, count: 0, versions: [] };
   const empty = frieze({ groups: [{ label: "", types: [FRAMING, QUESTIONS, DEMO, pr] }] });
-  assert.equal((empty.find((r) => r.kind === "piece" && r.tab === "pr") as Extract<CardCourseRow, { kind: "piece" }>).state, "expected");   // asked for to enter a state
+  assert.equal((empty.find((r) => r.kind === "piece" && r.tab === "pr") as Extract<CardCourseRow, { kind: "piece" }>).state, "expected");
   const optional = frieze({ course: [{ ...COURSE[0]!, pieces: [{ type: "pr", role: "free" }] }], groups: [{ label: "", types: [pr] }] } as never);
   assert.equal((optional.find((r) => r.kind === "piece") as Extract<CardCourseRow, { kind: "piece" }>).state, "optional");
 });
@@ -63,7 +63,6 @@ test("a stage of the rail names the state the card waits in when it holds severa
   assert.equal(at("landing"), "landing");
 });
 
-// 459: a card is in focus on an artifact: a shelf that holds a version, or the Diff.
 const shelf = (type: string, versions: number) => ({ type, versions: Array.from({ length: versions }, (_, i) => ({ n: i + 1 })) });
 const detail = (...shelves: ReturnType<typeof shelf>[]) => ({ groups: [{ label: "", types: shelves }] }) as never;
 
@@ -93,7 +92,6 @@ test("459 cardArtifactStep goes along the artifacts only: it skips the Échange,
   for (const tab of arts) for (const by of [1, -1]) assert.ok(!["echange", "journal", "metrics", "timeline"].includes(cardArtifactStep(d, tab, by) ?? ""));
 });
 
-// 459 T2: the bar of the artifacts is the course drawn as a band: the same lines, the artifacts alone, grouped by stage.
 test("459 cardArtifactBar: the artifacts in the order of the frieze, grouped by their stage, none of the card's own views among them", () => {
   const d = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;
   const bar = cardArtifactBar(d, "framing");
@@ -148,7 +146,6 @@ test("523 cardArtifactBar: stages are told apart by their key, not their name: t
   assert.deepEqual(cardArtifactBar({ course: twin, groups: [{ label: "", types: SHELVES }] } as never, "demo", "framing").groups.map((g) => g.tabs.map((t) => t.tab)), [["questions", "framing"]], "two stages of one name: the chosen one's pieces alone");
 });
 
-// 459 T3: from the page of an artifact, a tab of the bar leads to the page of its artifact, on its latest version; the Diff and a link have no page of their own.
 test("459 cardArtifactTarget: the artifact's page on its latest version, else the card's tab (the Diff, a link)", () => {
   const d = { card: { id: 7 }, groups: [{ label: "", types: SHELVES }] } as never;
   const latest = FRAMING.versions.at(-1)!.n;
@@ -158,7 +155,6 @@ test("459 cardArtifactTarget: the artifact's page on its latest version, else th
   assert.equal(cardArtifactTarget(d, "nope"), "/cards/7?vue=nope");
 });
 
-// 523 E1: the rail draws the course alone, in two rules: a diamond stands before the stage it opens, or after the line of its stage when it stands inside it; the pieces of a decision belong to the stage above its diamond.
 const rail = (more = {}) => cardCourseRail({ course: COURSE, outcome: "", ...more } as never);
 const railNamed = (rows: CardRailRow[]) => rows.map((r) => `${r.kind}:${r.kind === "stage" ? r.stage : r.decision}`);
 const stageRow = (rows: CardRailRow[], id: string) => rows.find((r) => r.kind === "stage" && r.stage === id) as Extract<CardRailRow, { kind: "stage" }>;
@@ -207,7 +203,6 @@ test("523:C7 cardCourseRail: at an end the stage says the outcome, and its time 
 });
 
 
-// 536 T3: the rail draws, under each stage, its pieces (the lines) and what it could still take (the tray); the hand and the lock are said here, drawn by the Course.
 const STEPS = [{ state: "build", label: "Construction", demandable: ["architecture"] }, { state: "validation", label: "À valider", demandable: ["architecture", "plan"] }];
 const WISHING = (more = {}) => {
   const plan = { ...PR, type: "plan", label: "Le plan", form: "file", count: 0, versions: [], awaited: false };
@@ -274,7 +269,6 @@ test("536:C1 cardRailPieces: an archived card has its lines, and no hand, no loc
   assert.deepEqual(out.tray, []);
 });
 
-// 556: a board says which artifact types its cards read first (`artifacts_first`): in each stage they come first, in the list's order.
 const tabs = (d: never, first?: string[]) => cardArtifactBar({ ...(d as object), artifacts_first: first } as never, "framing").groups.map((g) => g.tabs.map((t) => t.tab));
 const piecesOf = (first?: string[]) => cardCourseRail({ course: COURSE, outcome: "", artifacts_first: first } as never).flatMap((r) => (r.kind === "stage" ? [r.pieces] : []));
 const card = { course: COURSE, groups: [{ label: "", types: SHELVES }] } as never;

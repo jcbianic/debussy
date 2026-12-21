@@ -1,6 +1,4 @@
-// How the Director reads a card's Diff (card 201): the grouping they chose, the filter, the groups they folded and the file open, over the files
-// and queue `useCardDiff` holds, and the files seen (`useCardDiffSeen`, kept by the browser for each card). The grouping is a reading preference, kept by the browser for every card; the rest lasts the page. Where the reader is in the open file (`here`, told by the diff) is what `J` and `K` start from, and what they
-// ask the diff to bring to the screen is `focus`.
+// The grouping is a reading preference, kept by the browser for every card; the rest lasts the page. Where the reader is in the open file (`here`, told by the diff) is what `J` and `K` start from, and what they ask the diff to bring to the screen is `focus`.
 import { cardDiffContents, CARD_DIFF_BY, type CardDiffBy } from "../utils/cardDiffContents";
 import { cardDiffMove, type CardDiffAct, type CardDiffFocus, type CardDiffHere, type CardDiffSaid } from "../utils/cardDiffMove";
 import { cardDiffIsSeen } from "../utils/cardDiffSeen";
@@ -10,7 +8,6 @@ import type { CardChange, CardDiffSource, CardReviewComment } from "../utils/car
 const REST: CardDiffHere = { hunk: 0, past: false, end: false };
 export const CARD_DIFF_BY_STORE = "debussy:diff-by";
 
-/** The grouping kept, `module` when none is or the value is unknown. */
 const kept = (): CardDiffBy => {
   try {
     const raw = globalThis.localStorage?.getItem(CARD_DIFF_BY_STORE);
@@ -21,29 +18,27 @@ const kept = (): CardDiffBy => {
 export function useCardDiffReading(card: () => string, files: Ref<CardChange[] | null>, sources: Ref<CardDiffSource[]>, queue: Ref<CardReviewComment[]>) {
   const by = ref<CardDiffBy>("module");
   const filter = ref("");
-  const toggled = ref<ReadonlySet<string>>(new Set());   // the groups whose folding the Director turned over
-  const chosen = ref<string | null>(null);   // the key of the file the Director chose
-  const { seen, mark } = useCardDiffSeen(card);   // the files read, by path, with what they were when read: shared with the frieze's line
-  const here = ref<CardDiffHere>({ ...REST });   // the hunk being read in the open file, as its diff last said
-  const note = ref<{ path: string; row: number; k: number } | null>(null);   // the last comment `m` reached, where the next one starts from
-  const focus = ref<CardDiffFocus | null>(null);   // what the open file's diff is asked to bring under its head
+  const toggled = ref<ReadonlySet<string>>(new Set());
+  const chosen = ref<string | null>(null);
+  const { seen, mark } = useCardDiffSeen(card);
+  const here = ref<CardDiffHere>({ ...REST });
+  const note = ref<{ path: string; row: number; k: number } | null>(null);
+  const focus = ref<CardDiffFocus | null>(null);
   let sequence = 0;
   const contents = computed(() => cardDiffContents(files.value ?? [], sources.value, { by: by.value, filter: filter.value, toggled: toggled.value, queue: queue.value, seen: (c) => cardDiffIsSeen(seen.value, c) }));
   /** The open file: the one chosen while it is still there, even hidden by the filter, else the first of the order shown. */
   const selected = computed(() => files.value?.find((c) => cardChangeKey(c) === chosen.value) ?? contents.value.order[0]?.change ?? files.value?.[0] ?? null);
-  /** The file open on `to`, its `row` brought under its head (null: its top). Where the reader was in the file they leave is forgotten. */
   const go = (to: CardChange, row: number | null, flash: CardDiffFocus["flash"] = null) => {
     if (to !== selected.value) here.value = { ...REST };
     note.value = null;
     chosen.value = cardChangeKey(to);
     focus.value = { path: to.path, row, seq: ++sequence, flash };
   };
-  /** The group a file is in, opened if it was folded: a comment is reached whatever the folds (the filter stays). */
+  /** A comment is reached whatever the folds (the filter stays). */
   const reveal = (to: CardChange) => {
     const g = contents.value.sections.flatMap((x) => x.groups).find((x) => x.entries.some((e) => e.change === to));
     if (g?.folded) toggled.value = new Set(toggled.value).add(g.fold);
   };
-  /** `m`, `M` and a click on the queue: a comment, its file opened and its lines lit; `m` and `M` remember where they got to. */
   const noted = (move: { note: 1 | -1 } | { queued: number }): CardDiffSaid | null => {
     const arrival = cardDiffMove(contents.value, { open: selected.value, here: here.value, note: note.value }, move);
     if (!arrival.to) return arrival.said;
@@ -60,14 +55,12 @@ export function useCardDiffReading(card: () => string, files: Ref<CardChange[] |
     const to = cardDiffMove(contents.value, { open: selected.value }, { file: move < 0 ? -1 : 1 }).to;
     if (to) go(to, null);
   };
-  /** `J` and `K`: the hunk asked for, in this file or the next one's. What the walk could not do says why. */
   const hunk = (move: 1 | -1): CardDiffSaid | null => {
     const arrival = cardDiffMove(contents.value, { open: selected.value, here: here.value }, { hunk: move });
     if (arrival.to) go(arrival.to, arrival.row);
     return arrival.said;
   };
-  /** `v`: the open file marked seen, then the next unseen one of the order shown; taken again when it was seen, it is put back unseen and stays open.
-   * What the walk could not do says why. */
+  /** Taken again when it was seen, the file is put back unseen and stays open. */
   const seenNext = (): CardDiffSaid | null => {
     const open = selected.value;
     if (!open) return null;

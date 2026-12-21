@@ -1,7 +1,4 @@
-// The off-circuit group of a board's clone (card 472): the branches the brick put off circuit, read by the page's own key (so one timer, one
-// read), and the act that arms a card from a branch's pull request: busy, then created (a toast, the clone read again, the row leaves and
-// the focus goes on) or failed (the gateway's words stay in the row; a refusal of the state, 409, reads the page again). Nothing is decided
-// here: the brick says which branches and which pull request; the gateway says whether the arming may be.
+// The page's own key is read (so one timer, one read). Nothing is decided here: the brick says which branches and which pull request; the gateway says whether the arming may be. A refusal of the state (409) reads the page again.
 import { cloneMatches, type CloneOffRow } from "../utils/cardClone.ts";
 
 export function useCardCloneOff(board: MaybeRefOrGetter<string>, repository: MaybeRefOrGetter<string>, query: MaybeRefOrGetter<string>, root: () => HTMLElement | undefined) {
@@ -11,7 +8,7 @@ export function useCardCloneOff(board: MaybeRefOrGetter<string>, repository: May
   const { t } = useI18n();
   const tongue = useTongue();
   const rows = ref<Record<string, CloneOffRow>>({});
-  const live = ref("");   // what the polite region says: the creation, then the exit of the row
+  const live = ref("");
   const off = computed(() => clone.tree.value?.off ?? []);
   const shown = computed(() => off.value.filter((b) => cloneMatches(b, toValue(query))));
   const say = (text: string) => { live.value = text; };

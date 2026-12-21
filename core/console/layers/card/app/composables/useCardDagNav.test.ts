@@ -12,7 +12,7 @@ test("in navigation the arrows follow the links from the box chosen; in a box th
   const box = ref("");
   const { result, unmount } = await mountComposable(() => useCardDagNav(() => DAG_NODES, () => "7:plan", box));
   const act = (id: string) => (result.acts() as Record<string, (() => void) | undefined>)[id];
-  act("card.dag.unblock")!();   // none chosen: the first box
+  act("card.dag.unblock")!();
   assert.equal(result.last.value, "perimetre");
   act("card.dag.unblock")!();
   assert.equal(result.last.value, "donnees");

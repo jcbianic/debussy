@@ -1,8 +1,4 @@
-// A card's tree in the console, without Vue or Nuxt: the reading of its relations (`cards.relations`) put in the shape the Session layer's tree
-// view draws (`Tree`), so that a card's tree and its star are one reading. A column per party (the Director, the card's assignments, then
-// those who spoke from outside it), an exchange between an assignment and its owner a link, a message an arrow, a run a bar. Nothing is
-// grouped here that the domain did not: the exchanges, the counts and the order are the reading's. The reading holds no result of a run,
-// so a link holds messages only. Tested by `pnpm test`.
+// Puts the reading of the relations in the shape the Session layer's tree view draws, so that a card's tree and its star are one reading. Nothing is grouped here that the domain did not. The reading holds no result of a run, so a link holds messages only.
 import type { Schemas } from "~/utils/gateway.gen";
 import { cardPartyState, type CardRelationParty, type CardRelationsRead } from "./cardRelations.ts";
 
@@ -11,7 +7,6 @@ type TreeNode = Schemas["TreeNode"];
 type TreeMessage = Schemas["TreeMessage"];
 type TreeLink = Schemas["TreeLink"];
 
-/** What the tree says of a session from the state of its party: running or failed, else done (between two runs, or over). */
 const statusOf = (p: CardRelationParty): TreeNode["status"] => {
   const state = cardPartyState(p);
   return state === "running" ? "running" : state === "failed" ? "failed" : "done";

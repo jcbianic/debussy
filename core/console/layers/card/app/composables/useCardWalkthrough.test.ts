@@ -90,7 +90,6 @@ test("458:C6 a band unfolds by its step, anchor and place, and starts folded aga
 const WALK = "POST /api/cards/42/walk";
 const line = (kind: string, id: number) => ({ id, kind, owner: "card:42", at: "2026-11-09T09:06:00Z", actor: "director", actor_name: "Director", text: "", role: "keeps", tone: "calm", weight: "none", state: "", state_label: "", label: "", files: [], data: {} }) as never;
 
-/** The card as the ledger says it: the steps walked grow with each walk, and its journal with a line. */
 const serveWalks = () => {
   const walked: string[] = [];
   const journal: unknown[] = [];
@@ -127,7 +126,7 @@ test("527:C4 the act of v validates the current step, and v again reopens it", a
   serveWalks();
   const { result, unmount } = await mountComposable(() => useCardWalkthrough(() => "42", () => "walkthrough", () => 1));
   await settle();
-  acts()["card.walkthrough.seen"]!();   // the current step is the first
+  acts()["card.walkthrough.seen"]!();
   await settle();
   assert.deepEqual(gateway.to(WALK).map((c) => c.body), [{ artifact: 21, step: 1, on: true }]);
   assert.equal(result.walk.value.steps[0]!.validated, true);
@@ -160,7 +159,6 @@ test("527:C4 a validation moves the card's journal and not the diff: the diff is
   await unmount();
 });
 
-/** The walkthrough with a first step on two files, `notes.md` then `core/tri.py`. */
 const twoFiles = () => {
   const v = WALKTHROUGH.versions[0]!;
   const d = v.deposits[0]!;
@@ -203,7 +201,6 @@ test("527:C3 the file read is that of the anchor the reading line reached", asyn
   } finally { delete (globalThis as Record<string, unknown>).IntersectionObserver; els.forEach((a) => a.remove()); }
 });
 
-/** The margins the observers of the visit are given, the bar being `bar` (its `top` as styled, its box) inside `parent`. */
 async function marginsWith(parent: { top: number; scroll: boolean } | null, bar: { top: string; at: number; height: number }) {
   const holder = document.createElement("div");
   if (parent) { holder.style.overflowY = parent.scroll ? "auto" : "visible"; holder.getBoundingClientRect = () => ({ top: parent.top }) as DOMRect; }

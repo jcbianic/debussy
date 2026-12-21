@@ -1,13 +1,9 @@
-// What the Diff's summary shows of a card's changed files (card 201): their groups under a method, in the order the Director reads, and the two orders
-// the keyboard walks. Pure: it is handed the files, the repositories they were read in and the reader's choices, and gives everything back at once.
-// The rule of a file's nature is the brick's (`CardChange.nature`); the module of a file, the folder, the sorts, the filter and the folding of the
-// generated are this file's alone.
+// Pure: it is handed the files, the repositories they were read in and the reader's choices. The rule of a file's nature is the brick's (`CardChange.nature`); the module of a file, the folder, the sorts, the filter and the folding of the generated are this file's alone.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { cardSamePull, type CardChange, type CardDiffSource, type CardReviewComment } from "./cards.ts";
 
-/** How the summary groups the files. `module` is a part of the repository's tree, not the glossary's Module. */
+/** `module` is a part of the repository's tree, not the glossary's Module. */
 export type CardDiffBy = "module" | "nature" | "folder";
-/** The selector's order, the default first. */
 export const CARD_DIFF_BY: readonly CardDiffBy[] = ["module", "nature", "folder"];
 export type CardDiffEntry = { change: CardChange; parent: string; sent: number; queued: readonly CardReviewComment[]; seen: boolean };
 export type CardDiffGroup = {
@@ -15,7 +11,7 @@ export type CardDiffGroup = {
   entries: CardDiffEntry[]; added: number; removed: number; seen: number; folded: boolean;
 };
 export type CardDiffSection = { source: CardDiffSource; groups: CardDiffGroup[] };
-/** `order`: what `j`/`k` walk (the filter applied, the folded groups skipped). `every`: all, filters and folds apart. Both in the order shown. */
+/** `order`: what `j`/`k` walk (the filter applied, the folded groups skipped). `every`: all, filters and folds apart. */
 export type CardDiffContents = { sections: CardDiffSection[]; files: number; added: number; removed: number; seen: number; order: readonly CardDiffEntry[]; every: readonly CardDiffEntry[]; queue: readonly CardReviewComment[] };
 export type CardDiffView = { by: CardDiffBy; filter: string; toggled: ReadonlySet<string>; queue: readonly CardReviewComment[]; seen: (c: CardChange) => boolean };
 
@@ -28,7 +24,6 @@ const byPath = (a: CardChange, b: CardChange) => (a.path < b.path ? -1 : a.path 
 const natureRank = (c: CardChange) => NATURES.indexOf(c.nature);
 const ROOT = "";
 
-/** The segments every code file (source and tests) shares at the head of its folder; with no code, none. */
 function prefixOf(files: readonly CardChange[]): string[] {
   const dirs = files.filter((c) => c.nature === "source" || c.nature === "test").map((c) => dirOf(c.path));
   if (!dirs.length) return [];
@@ -38,7 +33,7 @@ function prefixOf(files: readonly CardChange[]): string[] {
   return first.slice(0, n);
 }
 
-/** A file's module: the segment after the prefix; one directly in the prefix's folder takes its last segment; one outside it, its first segment. */
+/** One directly in the prefix's folder takes its last segment; one outside it, its first segment. */
 function moduleOf(c: CardChange, prefix: readonly string[]): { name: string; rank: number } {
   const dir = dirOf(c.path);
   const inside = prefix.every((s, i) => dir[i] === s);
@@ -49,7 +44,6 @@ function moduleOf(c: CardChange, prefix: readonly string[]): { name: string; ran
 
 type Placed = { key: string; kind: CardDiffGroup["kind"]; name: string; label: MessageKey | null; title: string; rank: string; sort: (a: CardChange, b: CardChange) => number };
 
-/** The groups of one repository's files, filtered, in order. */
 function sectionGroups(files: readonly CardChange[], by: CardDiffBy, keep: (c: CardChange) => boolean, fold: (key: string) => string, toggled: ReadonlySet<string>, entry: (c: CardChange) => CardDiffEntry): CardDiffGroup[] {
   const prefix = prefixOf(files.filter((c) => c.nature !== "generated"));
   const moduleRank = (c: CardChange) => { const m = moduleOf(c, prefix); return `${m.rank}${m.name}`; };
@@ -78,8 +72,7 @@ function sectionGroups(files: readonly CardChange[], by: CardDiffBy, keep: (c: C
   });
 }
 
-/** A repository's block is drawn when the card did something there (files, a pull request), or when a fault stops its reading (card 306): a
- *  clone or base missing, or a head missing that the card declared (only the default's absent `card-N` is no fault). */
+/** A repository's block is drawn when the card did something there (files, a pull request), or when a fault stops its reading: a clone or base missing, or a head missing that the card declared (only the default's absent `card-N` is no fault). */
 const touched = (s: CardDiffSource, own: readonly CardChange[]) =>
   own.length > 0 || s.pull > 0 || s.missing === "clone" || s.missing === "base" || (s.missing === "head" && s.missing_from !== "default");
 

@@ -1,5 +1,4 @@
-// What a card cost and how that splits, read on demand: when the page shows it and when the card moved (a run ended, a cost came in),
-// never on a tick; hidden, it reads nothing, and an answer that says the same leaves the data as it is (keepSame), so nothing is drawn again.
+// Read on demand: when the page shows it and when the card moved, never on a tick; hidden, it reads nothing, and an answer that says the same leaves the data as it is (keepSame), so nothing is drawn again.
 import type { CardCost } from "../utils/cards";
 
 export function useCardCost(id: Ref<string>, shown: Ref<boolean>, moved: () => unknown) {

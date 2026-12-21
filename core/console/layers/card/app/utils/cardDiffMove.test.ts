@@ -70,7 +70,6 @@ test("what is said is told in words", () => {
   assert.equal(cardDiffSaidText("last", tongue), "card.changes.said.last");
 });
 
-// Hunks: a.py has three (rows 0, 3 and 6), b.vue two (rows 0 and 2), c.py none.
 const hunk = (text = "@@") => ({ kind: "hunk" as const, old: null, new: null, text });
 const ctx = (n: number) => ({ kind: "ctx" as const, old: n, new: n, text: "x" });
 const WITH_HUNKS = [

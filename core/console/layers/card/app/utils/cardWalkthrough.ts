@@ -1,27 +1,21 @@
-// A walkthrough as the console reads it, without Vue or the DOM (card 457): its steps (what the brick parsed, `ArtifactView.steps`) each anchor set against the diff
-// the card reads under `card-diff-<n>`. An anchor designates, it never copies: its rows are cut from the diff here, and one the brick says moved since the deposit
-// (`CardDiff.outdated`) has none, so that the step is told outdated and keeps its why. The rule that an anchor is outdated is the brick's, not this file's. Tested by `pnpm test`.
+// Without Vue or the DOM. An anchor designates, it never copies: its rows are cut from the diff here, and one the brick says moved since the deposit (`CardDiff.outdated`) has none, so that the step is told outdated and keeps its why. The rule that an anchor is outdated is the brick's.
 import { cardRangeEdges, cardReviewOnFile, cardSpotRange, type CardRangeEdge } from "./cardReview.ts";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import type { CardArtifact, CardChange, CardDiff, CardDiffComment, CardDiffRow, CardShelf } from "./cards.ts";
 
 export type CardWalkthroughDeposit = Pick<CardArtifact, "id" | "steps"> & Partial<Pick<CardArtifact, "preamble" | "commit">>;
 type Anchor = CardArtifact["steps"][number]["anchors"][number];
-/** What an anchor shows: its `rows`, or why not: the brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: the diff is not read yet; the brick says a file that left the diff is `outdated`). */
+/** The brick says its lines moved (`outdated`), or the diff read does not hold them (`missing`: the diff is not read yet; the brick says a file that left the diff is `outdated`). */
 export type CardWalkthroughAnchor = Anchor & { state: "rows" | "outdated" | "missing"; rows: CardDiffRow[]; added: number; removed: number; hunk: CardDiffRow[]; parts: CardWalkPart[]; comments: CardDiffComment[] };
-/** What an anchor draws of its hunk, in order (by index in `hunk`): a row (`edge`: its place in the anchored block, `null` outside), a band of rows folded (`fold`, both included; `unchanged`: only context rows), or a jump of `gap` lines to the hunk before or after. */
 export type CardWalkPart = { row: number; edge: CardRangeEdge | null } | { fold: [from: number, to: number]; unchanged: boolean } | { gap: number };
-/** A file of a step: the anchors (their places in the step, from 0) that name its path, its `rank` among the step's files (from 1, in order of first appearance) and the lines they designate, and the non-empty `legends` of those anchors (ADR 0120, card 527). */
 export type CardWalkFile = { path: string; rank: number; added: number; removed: number; anchors: number[]; legends: string[] };
 export type CardWalkStep = Omit<CardArtifact["steps"][number], "anchors"> & { anchors: CardWalkthroughAnchor[]; files: CardWalkFile[]; added: number; removed: number; outdated: boolean; validated: boolean };
-/** A walkthrough as the page draws it: its header (the preamble, the short commit, the files and the lines its anchors designate, not the whole diff's) and its steps. */
 export type CardWalk = { preamble: string; commit: string; files: number; added: number; removed: number; validated: number; steps: CardWalkStep[] };
 
-/** The id of the step at `i` (from 0) in the page, and of its anchor `j`: the targets of the links of the story and of the menu. */
 export const cardWalkStepId = (i: number) => `etape-${i + 1}`;
 export const cardWalkAnchorId = (i: number, j: number) => `etape-${i + 1}-ancre-${j + 1}`;
 
-/** The rows from the first line anchored to the last, those of the other side caught between the two included, like a range of the Diff tab; `null` when the file is not in `files` or a line is not whole there. */
+/** The rows of the other side caught between the two are included, like a range of the Diff tab; `null` when the file is not in `files` or a line is not whole there. */
 function rowsOf(files: readonly CardChange[], a: Pick<Anchor, "path" | "side" | "line" | "end">): CardDiffRow[] | null {
   const file = files.find((f) => f.path === a.path);
   if (!file || !cardSpotRange(file.rows, { line: a.line, side: a.side }, { line: a.end, side: a.side })) return null;
@@ -36,7 +30,7 @@ const FOLD_LEAST = 3;   // a run beyond them folds from this length
 
 const lineOf = (r: CardDiffRow, side: "new" | "old") => r[side];
 
-/** The anchor in its hunk (the rows between the `@@` headers around its first row, headers out) and what is drawn of it: the 3 rows around the anchored ones, the longer runs beyond folded, and the jumps to the hunks before and after, counted on the anchor's side (nothing after the last hunk: the file's length is not read). */
+/** Nothing after the last hunk: the file's length is not read. */
 function hunkOf(files: readonly CardChange[], a: Anchor, rows: CardDiffRow[]): { hunk: CardDiffRow[]; parts: CardWalkPart[] } {
   const all = files.find((f) => f.path === a.path)!.rows;
   const side = a.side as "new" | "old";
@@ -48,7 +42,7 @@ function hunkOf(files: readonly CardChange[], a: Anchor, rows: CardDiffRow[]): {
   const edges = cardRangeEdges(hunk, { line: a.line, end_line: a.end, side });
   const first = edges.findIndex((e) => e);
   const last = edges.length - 1 - [...edges].reverse().findIndex((e) => e);
-  const run = (from: number, to: number): CardWalkPart[] => {   // the rows `from`..`to` beyond the kept ones: a band, or drawn when short
+  const run = (from: number, to: number): CardWalkPart[] => {
     if (to - from + 1 < FOLD_LEAST) return Array.from({ length: Math.max(to - from + 1, 0) }, (_, k) => ({ row: from + k, edge: null }));
     return [{ fold: [from, to], unchanged: hunk.slice(from, to + 1).every((r) => r.kind === "ctx") }];
   };
@@ -66,7 +60,6 @@ function hunkOf(files: readonly CardChange[], a: Anchor, rows: CardDiffRow[]): {
   };
 }
 
-/** A deposit read against the diff (`null`: not read yet) and the prints the card says the Director validated (`CardDetail.walked`): each anchor resolved and counted, a step validated while no anchor of it moved, and the header's figures summed over them. */
 export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff | null, walked: readonly string[] = []): CardWalk {
   const moved = new Set((diff?.outdated ?? []).filter((o) => o.artifact === deposit.id).map((o) => `${o.step}:${o.anchor}`));
   const count = (rows: CardDiffRow[], kind: CardDiffRow["kind"]) => rows.filter((r) => r.kind === kind).length;
@@ -92,10 +85,9 @@ export function cardWalkthrough(deposit: CardWalkthroughDeposit, diff: CardDiff 
   };
 }
 
-/** Whether the shelf's last version holds a walkthrough: it is the one the card's page reads. */
 export const cardIsWalkthrough = (shelf: Pick<CardShelf, "versions"> | undefined) => !!shelf?.versions.at(-1)?.deposits.some((d) => d.steps?.length);
 
-/** The acts of the walkthrough's `←`, `→`, `v`, `j` and `k`: `go` takes the step wanted; no act at a bound (the key is then left to the DAG's); `seen` checks or unchecks the step read (`at`), given only with a step (`v` is the Diff tab's otherwise); `file` is the file read in that step (`at` of `of`) and `go` to another: `j` and `k` are the Diff tab's, which is never mounted with the walkthrough, and have no act at a bound. */
+/** No act at a bound (the key is then left to the DAG's); `j` and `k` are the Diff tab's, which is never mounted with the walkthrough, and have no act at a bound. */
 export const cardWalkthroughActs = (at: number, count: number, go: (to: number) => void, seen?: () => void, file?: { at: number; of: number; go: (to: number) => void }) => ({
   "card.diff.next": file && file.at < file.of - 1 ? () => file.go(file.at + 1) : undefined,
   "card.diff.previous": file && file.at > 0 ? () => file.go(file.at - 1) : undefined,
@@ -104,11 +96,9 @@ export const cardWalkthroughActs = (at: number, count: number, go: (to: number) 
   "card.walkthrough.seen": count > 0 ? seen : undefined,
 });
 
-/** What a question is about: a step (`step`) or its explanation (`why`), by its place `at` (from 0) among `of`; or lines of one of its anchors (`lines`: `line` to `end` of `path`, on `side`). */
 type CardWalkPlace = { at: number; of: number; title: string };
 export type CardWalkTarget = (CardWalkPlace & { on: "step" | "why" }) | (CardWalkPlace & { on: "lines"; path: string; line: number; end: number; side: string });
 
-/** The address a question begins with, in the reader's words: « Étape 2/4 « Le tri » », « , explication » for the why, « · a.py:3–5 » for lines (« (avant) » on the old side). */
 export function cardWalkAddress(target: CardWalkTarget, { t }: Tongue): string {
   const named = { at: target.at + 1, of: target.of, title: target.title };
   if (target.on === "why") return t("card.walkthrough.ask.addressWhy", named);
@@ -117,14 +107,13 @@ export function cardWalkAddress(target: CardWalkTarget, { t }: Tongue): string {
   return `${step} · ${target.path}:${target.end > target.line ? `${target.line}–${target.end}` : target.line}${target.side === "old" ? ` ${t("card.walkthrough.ask.before")}` : ""}`;
 }
 
-/** A question as it is sent: the text, then the rule that it is a question and not a review, once. */
 export function cardWalkQuestion(text: string, { t }: Tongue): string {
   const rule = t("card.walkthrough.ask.rule");
   const body = text.trim();
   return body.endsWith(rule) ? body : `${body}\n\n${rule}`;
 }
 
-/** The agent a question goes to: the one chosen last if still there, else the first whose role says « architect », else the first. */
+/** The first whose role says « architect », else the first. */
 export function cardWalkAskAgent(agents: readonly { id: string; title: string }[], chosen: string): string {
   return (agents.find((a) => a.id === chosen) ?? agents.find((a) => /archit/i.test(a.title)) ?? agents[0])?.id ?? "";
 }

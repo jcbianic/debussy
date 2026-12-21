@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the page of an end state's cards, `/boards/<id>/cards?state=<state>[&q][&agent][&page]`: every card of the state not
-// archived, paginated, in the state's order, with what it is doing, under the search and the agent the board had when its « voir les N »
-// was followed (the same total as the column's), the count of the cards out of their range at its head and the mark on each of them: the brick's. It alone speaks to the brick's composables; the card/ components only show and emit.
+// Every card of the state not archived, paginated, in the state's order, under the search and the agent the board had when its « voir les N » was followed (the same total as the column's). It alone speaks to the brick's composables; the card/ components only show and emit.
 definePageMeta({ crumbs: [{ param: "board", to: "/boards/[board]" }, { label: tk("card.title") }] });
 const { t } = useI18n();
 const route = useRoute();

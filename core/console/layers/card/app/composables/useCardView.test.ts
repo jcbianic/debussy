@@ -35,8 +35,8 @@ test("415:C8 ?view=changes survives a reload while the source is not read yet", 
   nuxt.route.query = { view: "changes" };
   const offered = shallowRef<("formatted" | "source" | "changes")[] | null>(null);
   const { result, unmount } = await mountComposable(() => useCardView(() => offered.value));
-  assert.equal(result.view.value, "changes");   // not read: the address is believed
-  assert.equal(nuxt.navigations.length, 0);   // and kept
+  assert.equal(result.view.value, "changes");
+  assert.equal(nuxt.navigations.length, 0);
   offered.value = ["formatted", "source", "changes"];
   await settle();
   assert.equal(result.view.value, "changes");

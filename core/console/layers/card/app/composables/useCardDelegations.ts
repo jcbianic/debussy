@@ -1,6 +1,4 @@
-// The delegations of a card that the block at the end of its conversation draws (card 453), read under their own key (`card-delegations-<n>`, one read whatever their number; every 2 s while one works, none at rest): when
-// the card, read under `card-<n>` as the page reads it, says an agent began or stopped working on it (`at_work`) or its handler changed run, they are read again. A delegate that starts after the
-// handler's run ended appears without a reload, and the block goes when the handler takes the hand back.
+// Read under its own key (`card-delegations-<n>`): one read whatever the number of delegations, every 2 s while one works, none at rest. A delegate that starts after the handler's run ended appears without a reload.
 import type { Delegation } from "../utils/cardDelegations";
 
 export function useCardDelegations(card: () => string) {

@@ -1,20 +1,12 @@
-// The shape of a board's clone (`GET /api/cards/board/{board}/clone`), read again every minute while the tab is shown (git is asked, outside
-// the ledger: the read is named in `TOUCHING`). The page draws `tree`: the last reading that said `read` while git is mute, which `stale`
-// then says is an old one (greyed); `state` is what the latest reading said. A kept reading belongs to the board and repository it was read
-// for. Nothing is computed here of the clone itself: the brick says which branches, at which side (utils/cardClone.ts).
+// Read again every minute while the tab is shown (git is asked, outside the ledger: the read is named in `TOUCHING`). While git is mute the last good reading is kept and `stale` says it is old. A kept reading belongs to the board and repository it was read for.
 import { onMounted, shallowRef } from "vue";
 import { CLONE_PERIOD_MS, cloneShown, type CloneTree } from "../utils/cardClone.ts";
 
-/** What the board's page shows of the default repository's clone: `alert` once read in the browser, `null` until then; `fresh` says that a
- * reading was made since the page was mounted (shared by the two readers below). */
 const alerted = (board: MaybeRefOrGetter<string>) => useState<boolean | null>(`card-clone-alert:${toValue(board)}`, () => null);
-/** The id of the default repository, as the reading of the default said it (`""` until one did). */
 const defaulted = (board: MaybeRefOrGetter<string>) => useState<string>(`card-clone-default:${toValue(board)}`, () => "");
 const freshened = (board: MaybeRefOrGetter<string>) => useState<boolean>(`card-clone-fresh:${toValue(board)}`, () => false);
 
-/** The sentence a screen reader says of the board's Clone tab when its clone asks for a look (`CloneTree.alert`), or `""`. Read at each mount of
- * the page, in the browser alone (git can take seconds, the server draws no dot), and only while `enabled` (a board with no repository has no
- * clone to read); the region's own readings keep it up to date, and a region that read since the mount spares the read. */
+/** Read at each mount of the page, in the browser alone (git can take seconds, the server draws no dot), and only while `enabled`; a region that read since the mount spares the read. */
 export function useCardCloneAlert(board: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean> = true) {
   const api = useCardsApi();
   const { t } = useI18n();
@@ -30,7 +22,7 @@ export function useCardCloneAlert(board: MaybeRefOrGetter<string>, enabled: Mayb
       home.value = answer.repository;
       alert.value = answer.alert;
     } catch {
-      alert.value = false;   // a clone that cannot be read draws no dot: the Clone tab says why
+      alert.value = false;
     }
   };
   onMounted(read);

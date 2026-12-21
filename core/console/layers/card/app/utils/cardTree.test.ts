@@ -5,8 +5,7 @@ import { isDirectorKey, roleHues } from "../../../../app/utils/role.ts";
 import { cardHues } from "./cardRelations.ts";
 import { cardTree } from "./cardTree.ts";
 
-// What the Session layer's tree view makes of this tree (its pairs, its columns) is seen through the card's page, in Dashboard.test.ts: a layer
-// imports nothing from another.
+// What the Session layer's tree view makes of this tree is seen through the card's page, in Dashboard.test.ts: a layer imports nothing from another.
 const { T, party, exchange, message, card, staircase } = relationsFixture;
 
 test("a session per assignment: the card's handler, then its delegations in the order they came in; the Director and the others are not sessions", () => {
@@ -73,7 +72,7 @@ test("the tree costs what the reading says: a session alone, then with everythin
 test("the tree's columns list the roles in the star's order, so that both give a role the same colour (the Director and the others, with no role, take none)", () => {
   const r = card(6);
   r.parties.push(party("engine:sweep", { name: "balayage", kind: "other", depth: 0, runs: [] }) as never);
-  const columns = ["", ...cardTree(r).sessions.map((s) => s.role), ""];   // the Director, the sessions, those from outside: the tree view's columns
+  const columns = ["", ...cardTree(r).sessions.map((s) => s.role), ""];
   const tree = roleHues(columns), star = cardHues(r);
   for (const p of r.parties) if (p.role) assert.equal(tree.get(p.role), star.get(p.role), p.role);
 });

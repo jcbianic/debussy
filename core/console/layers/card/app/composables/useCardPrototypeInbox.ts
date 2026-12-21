@@ -1,16 +1,11 @@
-// What the prototypes' frames propose to the page. A frame is sandboxed without an origin: its messages come from the origin "null", as every
-// such frame's do, so the origin proves nothing; the sender is. Only a window that is the frame of a registered prototype is heard, and its
-// message is read by `cardPrototypeMessage` (what is not one is ignored). A message writes nothing: it is the one proposal the page puts to
-// the Director (the last replaces the one before), and a person alone sends it or drops it. A script that speaks on its own is no one's gesture.
-// The proposal is kept in `sessionStorage` per card, so that it outlives the page of the card and the page of the artifact it was made on (the
-// frame is read again at each, and says nothing more); what is read back goes through `cardPrototypeMessage` again. A browser that keeps nothing: it lives as long as the page.
+// A frame is sandboxed without an origin: its messages come from the origin "null", so the origin proves nothing; the sender is. Only a window that is the frame of a registered prototype is heard, and a message writes nothing: it is the one proposal the page puts to the Director, and a person alone sends it or drops it.
+// The proposal is kept in `sessionStorage` per card, so that it outlives the page of the card and the page of the artifact it was made on; what is read back goes through `cardPrototypeMessage` again.
 import { cardPrototypeMessage, type CardPrototypeMessage } from "../utils/cardPrototype";
 import { cardProposalStore } from "../utils/cardDrafts";
 
 export function useCardPrototypeInbox(card: () => string) {
   const frames = new Set<HTMLIFrameElement>();
   const proposal = ref<CardPrototypeMessage | null>(null);
-  /** A prototype's frame is drawn (`mounted`) or taken off the page. */
   const frame = (el: HTMLIFrameElement, mounted: boolean) => { if (mounted) frames.add(el); else frames.delete(el); };
   function heard(e: MessageEvent) {
     if (e.origin !== "null" || !e.source || ![...frames].some((f) => f.contentWindow === e.source)) return;

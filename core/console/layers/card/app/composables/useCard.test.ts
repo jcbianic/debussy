@@ -7,7 +7,7 @@ import { useCardDecide } from "./useCardDecide.ts";
 
 startEach(import.meta.url);
 
-/** The decision is the verdict region's (card 560); what he read is the card's, held by card: a decider of the same card, as the region's, sends what the page's acts moved on. */
+/** The decision is the verdict region's; what the Director read is the card's, held by card: a decider of the same card, as the region's, sends what the page's acts moved on. */
 const withDecider = (card: ReturnType<typeof useCard>) => ({ ...card, decide: useCardDecide(() => "1", () => card.data.value, card.refresh).decide });
 
 test("what a prototype proposed is sent as an answer or a journal line; a refusal is said apart from the questionnaire's, and the next one goes", async () => {
@@ -36,7 +36,7 @@ test("the answers of a questionnaire go in one send, a list, and the card is rea
   assert.equal(await result.answer(list), true);
   assert.equal(gateway.to("POST /api/cards/1/answers").length, 1);
   assert.deepEqual(gateway.to("POST /api/cards/1/answers")[0]!.body, list);
-  assert.equal(await result.answer({ answers: list, closing: "Merci" }), true);   // with a closing word: one body, the word beside the answers
+  assert.equal(await result.answer({ answers: list, closing: "Merci" }), true);
   assert.deepEqual(gateway.to("POST /api/cards/1/answers")[1]!.body, { answers: list, closing: "Merci" });
   await settle();
   await unmount();
@@ -118,9 +118,9 @@ test("an act of the page that went through moves seen on, so that the decision t
   gateway.on("POST /api/cards/1/decisions", {});
   const { result, unmount } = await mountComposable(() => withDecider(useCard(ref("1"))));
   await settle();
-  result.catchUp();   // the band opened on what he read
+  result.catchUp();
   seen = 7;
-  await result.refresh();   // a read the changes of the ledger brought: nothing moves
+  await result.refresh();
   await result.decide({ decision: "d", option: "o", note: "" });
   assert.equal((gateway.to("POST /api/cards/1/decisions").at(-1)!.body as { seen: number }).seen, 5);
   assert.equal(await result.answer({ artifact: 1, question: "q", option: "a", note: "" }), true);

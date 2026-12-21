@@ -131,5 +131,5 @@ test("a clip's note follows the instant shown while it is empty or only the last
   assert.equal(cardClipNote("à 0:12 : ", "à 0:12 : ", "à 0:30 : "), "à 0:30 : ");
   assert.equal(cardClipNote("à 0:12 : le fond saute", "à 0:12 : ", "à 0:30 : "), "à 0:12 : le fond saute");
   assert.equal(cardClipNote("mon texte", "", "à 0:05 : "), "mon texte");
-  assert.equal(cardClipNote("à 0:30 : ", "à 0:30 : ", ""), "");   // back at 0: the seed goes
+  assert.equal(cardClipNote("à 0:30 : ", "à 0:30 : ", ""), "");
 });

@@ -29,7 +29,6 @@ test("a measure written before the suite was kept says its reference and its sui
   assert.equal(cardMeasureHead(measure({ suite: "", reference: null }), WHEN, EN), "measured 30 nov., 13:06 · 3f2a1c4 · reference and suite not recorded");
 });
 
-// ---- the eight modules: a headline figure, in the brick's reading (card 259, T3)
 
 type Row = CardMeasure["rows"][number];
 const METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"] as const;
@@ -101,7 +100,6 @@ test("a measure says what its figures lack: an uncommitted tree, no base, a repo
   assert.match(cardMeasureNotes(measure({ report: "none" }), FR)[0]!, /`report`/);
 });
 
-// ---- a figure out of its range (card 262, T1): the console reads `out` and never compares
 
 const lines = (r: Partial<Row>) => cardMeasureModules(full({ lines: { head: 2792, reads: "value", usual: { low: 40, high: 2600, n: 12, need: 8 }, side: "high", source: "usual", state: r.out ? "out" : "in", ...r } }), FR, 8)[0]!;
 
@@ -141,7 +139,6 @@ test("a module carries the numbers its track is drawn from: the value and the bo
   assert.deepEqual([lines({ head: null, reads: "absent", state: "absent" }).value], [null]);
 });
 
-// ---- the four states of a reading, explicit (card 263, T5a): the brick's word, the console never compares a value with a bound
 
 test("a module says its state: in its range, out of it, too little history (n of 8), or absent, and nothing for a figure the board does not track", () => {
   const range = { low: 40, high: 2600, n: 12, need: 8 };
@@ -167,7 +164,6 @@ test("a state is the brick's: a value beyond the bounds that the brick does not 
   assert.equal(lines!.state, "in");
 });
 
-// ---- numbers are read, not computed: no float noise, whole numbers from 10 up
 
 test("a range's bounds, the gap and the figure are tidied: whole from 10 up, at most two decimals under, never a float's noise", () => {
   const [m] = cardMeasureModules(full({ lines: { head: 350, reads: "value", usual: { low: -29.269199999999998, high: 95.2692, n: 12, need: 8 }, side: "high", source: "usual", out: true, delta: 254.7308, state: "out" } }), FR, 8);

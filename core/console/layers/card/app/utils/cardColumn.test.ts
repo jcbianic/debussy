@@ -38,7 +38,7 @@ test("the suite follows the board's order: the owed cards first", () => {
 
 test("497:C4 a frozen suite that holds the card wins over the live read: the same rank and total after a card changed state", () => {
   const frozen = cardColumnSuite(read(COLUMNS), [], 6)!;
-  const moved = [col("todo", "À faire", [state("todo", [1, 7])]), col("review", "En revue", [state("a", [5, 6]), state("b", [8, 9])])];   // 7 left the column
+  const moved = [col("todo", "À faire", [state("todo", [1, 7])]), col("review", "En revue", [state("a", [5, 6]), state("b", [8, 9])])];
   const live = cardColumnSuite(read(moved), [], 6);
   const shown = cardColumnShown(frozen, live, 6)!;
   assert.equal(cardColumnPlace(shown, 6)!.of, 5);

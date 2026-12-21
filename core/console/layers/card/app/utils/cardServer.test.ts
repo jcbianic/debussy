@@ -6,7 +6,7 @@ test("the server opens on the other host than the console's: a cookie knows no p
   assert.equal(cardServerUrl("127.0.0.1", 51734, "/panier"), "http://localhost:51734/panier");
   assert.equal(cardServerUrl("localhost", 51734, ""), "http://127.0.0.1:51734");
   assert.equal(cardServerUrl("debussy.local", 8080, "/"), "http://127.0.0.1:8080/");
-  assert.equal(cardServerUrl("", 5173, ""), "http://127.0.0.1:5173");   // no host known (the server's render): never the console's
+  assert.equal(cardServerUrl("", 5173, ""), "http://127.0.0.1:5173");
 });
 
 test("the read repeats every 2 s while it starts, every 15 s while it runs, and not at all otherwise", () => {
@@ -32,7 +32,7 @@ test("the time left before the automatic stop is counted in minutes, rounded up,
   assert.deepEqual(cardServerLeft(until, at("10:54:59")), { min: 6, soon: false });
   assert.deepEqual(cardServerLeft(until, at("10:55:00")), { min: 5, soon: true });
   assert.deepEqual(cardServerLeft(until, at("10:59:50")), { min: 1, soon: true });
-  assert.deepEqual(cardServerLeft(until, at("11:00:01")), { min: 0, soon: true });   // past: the next pass stops it
+  assert.deepEqual(cardServerLeft(until, at("11:00:01")), { min: 0, soon: true });
   assert.equal(cardServerLeft("", at("10:00:00")), null);
 });
 

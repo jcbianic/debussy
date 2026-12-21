@@ -29,7 +29,7 @@ test("a draft says whether it is an answer: « Autre » with blanks only is to c
   assert.equal(cardDraftState(draft({ option: "a", notes: { a: "x" } })), "done");
   assert.equal(cardDraftState(draft({ other: true, free: "   " })), "todo");
   assert.equal(cardDraftState(draft({ other: true, free: " un mot " })), "done");
-  assert.equal(cardDraftState(draft({ option: "a", other: true })), "todo");   // « Autre » keeps the option aside, it is the one that counts
+  assert.equal(cardDraftState(draft({ option: "a", other: true })), "todo");
 });
 
 test("what is sent is the free text with no option, or the option and its own note, never another's", () => {

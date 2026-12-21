@@ -104,7 +104,7 @@ test("on the page of a questionnaire with a wider context, `c` unfolds and folds
   await unmount();
   const none = await mountComposable(() => useCardArtifactPage(ref("1"), ref("framing"), ref(2)));
   await settle();
-  assert.equal(acts().at(-1), undefined);   // not a questionnaire: `c` stays « Nouvelle carte »
+  assert.equal(acts().at(-1), undefined);
   await none.unmount();
 });
 
@@ -119,7 +119,7 @@ test("`f` on the page of a viewer goes full screen and back; a questionnaire has
   assert.equal(result.full.value, true);
   n.value = 2;
   await settle();
-  assert.equal(result.full.value, false);   // another version: back to the page
+  assert.equal(result.full.value, false);
   result.full.value = true;
   n.value = 1;
   await settle();
@@ -130,7 +130,7 @@ test("`f` on the page of a viewer goes full screen and back; a questionnaire has
   await unmount();
   const image = await mountComposable(() => useCardArtifactPage(ref("1"), ref("demo"), ref(1)));
   await settle();
-  assert.equal(typeof acts().at(-1), "function");   // an image has its viewer
+  assert.equal(typeof acts().at(-1), "function");
   await image.unmount();
   const none = await mountComposable(() => useCardArtifactPage(ref("1"), ref("questions"), ref(1)));
   await settle();

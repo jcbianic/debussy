@@ -1,7 +1,4 @@
-// The view of a text a card's tab or an artifact's page shows (`?view=`: Formaté, Source or Changements), kept in the address so that a reload
-// reopens it. Not `?vue=`, which is the tab of the card: the two sit in the same address. `offered` is what the version offers (`cardViews`),
-// null while its source is not read: the address is believed until then, and never rewritten, since `changes` is known only from the source.
-// Once it is read, a view the version does not offer reads as the first one it offers, and the address follows.
+// Not `?vue=`, which is the tab of the card: the two sit in the same address. `offered` is null while its source is not read: the address is believed until then, and never rewritten, since `changes` is known only from the source.
 import type { CardTextView } from "../utils/cardText";
 
 const known = (v: unknown): CardTextView | undefined => (v === "source" || v === "changes" ? v : undefined);

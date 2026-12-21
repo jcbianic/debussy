@@ -1,4 +1,3 @@
-// What the card's cost and its targets say, in the reader's language: French is the reference (cards.test.ts), English is here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";

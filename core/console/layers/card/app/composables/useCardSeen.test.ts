@@ -90,10 +90,10 @@ test("while the card is not read (the server's page), nothing is new and nothing
 
 test("a piece the page shows only while it works out which tab to open on is not read: the reading moves to the talk, the plan was never shown", async () => {
   localStorage.clear();
-  const shown = ref<{ type: string; version: number } | null>({ type: "plan", version: 1 });   // the provisional tab, before what was read is known
+  const shown = ref<{ type: string; version: number } | null>({ type: "plan", version: 1 });
   const { result, unmount } = await mountComposable(() => {
     const seen = useCardSeen(() => "25", () => 2, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => shown.value });
-    watch(seen.taken, () => { shown.value = null; });   // the page settles on the talk, as useCardPage does
+    watch(seen.taken, () => { shown.value = null; });
     return seen;
   });
   await tick(0);
@@ -117,11 +117,11 @@ test("nothing is read from the browser before the page is mounted, even when the
   let takenBeforeMount: string | undefined;
   const Page = defineComponent({
     async setup() {
-      onMounted(() => { takenBeforeMount ??= "mounted"; });   // registered first: it runs before the composable's own
+      onMounted(() => { takenBeforeMount ??= "mounted"; });
       seen = useCardSeen(() => "27", () => runs.value, () => false, { pieces: () => [{ type: "plan", version: 1 }], shown: () => null });
       watch(seen.taken, (t) => { takenBeforeMount ??= t ? "taken" : ""; }, { flush: "sync" });
       await Promise.resolve();
-      runs.value = 2;   // the card arrives, as the page's `await ready` ends: the watcher runs before the first render
+      runs.value = 2;
       await Promise.resolve(); await Promise.resolve();
       return () => h("p", String(seen.newPieces.value.length));
     },

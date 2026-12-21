@@ -6,7 +6,7 @@ test("the list shows the cards not archived, or the archived ones alone, as the 
   assert.equal(cardsShown({ archived: "1" }), "archived");
   assert.equal(cardsShown({ archived: ["true"] }), "archived");
   assert.equal(cardsShown({ archived: "non" }), "current");
-  assert.equal(cardsShown({ mine: "1" }), "mine");   // « À vous »: the cards that await the Director
+  assert.equal(cardsShown({ mine: "1" }), "mine");
   assert.equal(cardsShown({ mine: "1", archived: "1" }), "archived");
   assert.deepEqual(cardsShownQuery("mine"), { mine: "1" });
   assert.deepEqual(cardsListQuery("mine"), { limit: 200 });
@@ -21,7 +21,7 @@ test("« Gelées » is the cards put aside, read from the same word of activity 
   assert.equal(cardsShown({ frozen: "1", archived: "1" }), "archived");
   assert.equal(cardsShown({ frozen: "1", mine: "1" }), "mine");
   assert.deepEqual(cardsShownQuery("frozen"), { frozen: "1" });
-  assert.deepEqual(cardsListQuery("frozen"), { limit: 200 });   // frozen cards are not archived: the same list, filtered by activity
+  assert.deepEqual(cardsListQuery("frozen"), { limit: 200 });
   const cards = [{ id: 1 }, { id: 2 }, { id: 3 }] as { id: number }[];
   assert.deepEqual(cardsFrozen(cards, { 1: { word: "paused" }, 2: { word: "working" } }).map((c) => c.id), [1]);
 });

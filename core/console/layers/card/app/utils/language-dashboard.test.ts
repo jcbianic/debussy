@@ -1,4 +1,3 @@
-// What the card's dashboard counts, in the reader's language: each plural is tried at 0, 1 and 2, in French and in English.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";

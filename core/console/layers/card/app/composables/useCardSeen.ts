@@ -1,9 +1,5 @@
-// What the Director has read of a card, kept in the browser (a card each, `localStorage`): the runs its handler had when its talk was last open, and the version of each piece
-// last shown in the reading (`{ runs, pieces }`; the value kept before was the runs alone, a number, which is read as such: nothing is lost).
-// `opened`: whether the handler had said something not read when the page opened (fixed then, so that reading it does not move the page off its tab); `arrived`: the pieces
-// new then, fixed likewise (« À toi » lists them from the first sight, and a click does not move them); `taken`: the card they are fixed for; `unread`: whether the handler says more now than was read,
-// `newPieces`: the pieces whose version was not shown yet, what the frieze marks. Read in the browser only: the server has no store, and the page it sends is the one that says nothing is new.
-/** `runs`: the handler's runs (none while the card is not read); `open`: whether the talk tab is the open one; `pieces`: the version each piece of the card has now; `shown`: the piece and version the reading shows. */
+// `opened` is fixed when the page opens, so that reading it does not move the page off its tab; `arrived` likewise (« À toi » lists the pieces from the first sight, and a click does not move them). Read in the browser only: the server has no store, and the page it sends is the one that says nothing is new.
+// The value kept before was the runs alone, a number: it is read as such, nothing is lost.
 export function useCardSeen(
   id: () => string, runs: () => number | undefined, open: () => boolean,
   pieces: { pieces: () => readonly { type: string; version: number }[]; shown: () => { type: string; version: number } | null } = { pieces: () => [], shown: () => null },
@@ -44,7 +40,6 @@ export function useCardSeen(
   };
 }
 
-/** What a card's key holds: `{ runs, pieces }`, or the runs alone as a number (what was kept before the pieces were); nothing readable, nothing read. */
 function stored(raw: string | null): { runs: number; pieces: Record<string, number> } {
   try {
     const v: unknown = JSON.parse(raw ?? "0");

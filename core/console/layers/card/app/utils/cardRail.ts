@@ -1,5 +1,4 @@
-// A card's rail, without Vue or Nuxt: its cost, what it holds, its next act and its course at a glance. Tested
-// by `pnpm test`.
+// Without Vue or Nuxt.
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 import { usd, type Tongue } from "../../../../app/utils/format.ts";
 import { type CardDetail, type CardCost, type CardLinkState, type CardStage, type CardGroup, type CardShelf, cardAnswerAwaited, cardVerdictPieces } from "./cards.ts";
@@ -7,29 +6,22 @@ import { type CardDetail, type CardCost, type CardLinkState, type CardStage, typ
 const COST_PARTS: Record<CardCost["parts"][number]["part"], MessageKey> = { handler: tk("card.cost.part.handler"), delegation: tk("card.cost.part.delegation"), direct: tk("card.cost.part.direct"), "sub-cards": tk("card.cost.part.subCards") };
 const COST_FAMILIES: Record<string, string | MessageKey> = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku", other: tk("card.cost.family.other") };
 
-/** A line of the split by who worked: its part, and the agent when there is one (several assignments of it: how many). */
 export const cardCostPartLabel = (p: CardCost["parts"][number], { label }: Tongue) => [label(COST_PARTS[p.part]), p.agent, p.count > 1 ? `×${p.count}` : ""].filter(Boolean).join(" · ");
-/** A line of the split by model: its family, marked when the run did not say which model served it (the one asked for stands in). */
+/** The family is marked when the run did not say which model served it (the one asked for stands in). */
 export const cardCostFamilyLabel = (f: CardCost["families"][number], { t, label }: Tongue) => `${f.family === "other" ? label(COST_FAMILIES.other as MessageKey) : (COST_FAMILIES[f.family] ?? f.family)}${f.estimated ? t("card.cost.estimated") : ""}`;
-/** Each split as bars: a bar a line, as tall as its cost, its share of the total in its text. */
 export const cardCostBars = (rows: readonly { label: string; cost_usd: number }[], total: number) =>
   rows.map((r, i) => ({ key: i, label: r.label, value: r.cost_usd, text: `${usd(r.cost_usd)} · ${total ? Math.round((r.cost_usd / total) * 100) : 0} %` }));
 
-// ---- the rail: what the brick computed, picked and worded for a column that answers « where is this card? ».
 
-/** An agent that intervened on the card, as the brick lists them (`CardDetail.agents`). */
 export type CardAgent = CardDetail["agents"][number];
 
-/** A card's own first gesture, offered at the head of its rail: open the tab where the Director answers or decides, or the open pull
- * request; none when nothing waits for them, or the card is archived. What waits is the brick's (`activity.word`, `awaited`, groups). */
+/** What waits is the brick's (`activity.word`, `awaited`, groups). */
 export type CardRailAction = { label: string; tab?: string; href?: string; decide?: true };
 
-/** The links of a link type, the newest first: a version is one address, shown by its last deposit. */
 export function cardLinkItems(shelf: Pick<CardShelf, "versions">): CardShelf["versions"][number]["deposits"] {
   return shelf.versions.flatMap((v) => v.deposits.at(-1) ?? []).reverse();
 }
 
-/** The pull requests deposited on a card, the domain saying which links are (`LinkState.kind`), with what GitHub said of them. */
 export function cardPulls(groups: readonly CardGroup[], links: Readonly<Record<number, CardLinkState>>): { id: number; title: string; url: string; state: string }[] {
   return groups.flatMap((g) => g.types).filter((t) => t.form === "link").flatMap((t) => t.versions).flatMap((v) => v.deposits.at(-1) ?? [])
     .filter((d) => links[d.id]?.kind === "pull")
@@ -45,15 +37,12 @@ export function cardRailAction(d: Pick<CardDetail, "card" | "activity" | "awaite
   return open ? { label: t("card.rail.openPull"), href: open.url } : null;
 }
 
-/** Where the card is on its course: its place among the states of its type's path (every stage's, in order), and the state's label. */
 export function cardRailCourse(course: readonly CardStage[]): { at: number; of: number; label: string } | null {
   const steps = course.flatMap((g) => g.steps);
   const at = steps.findIndex((s) => s.status === "current");
   return at < 0 ? null : { at: at + 1, of: steps.length, label: steps[at]!.label };
 }
 
-/** The cost's split in a bar: who worked, by part (the handler, the delegations together, what was given by hand), each with its
- * share of the total; the models in a line (« Sonnet 83 % · Opus 17 % »). */
 export function cardRailCost(c: CardCost, tongue: Tongue): { parts: { part: CardCost["parts"][number]["part"]; label: string; cost_usd: number; pct: number }[]; models: string } {
   const labels = { handler: tk("card.cost.rail.handler"), delegation: tk("card.cost.rail.delegation"), direct: tk("card.cost.rail.direct"), "sub-cards": tk("card.cost.rail.subCards") } as const;
   const sum = (p: keyof typeof labels) => c.parts.filter((x) => x.part === p).reduce((n, x) => n + x.cost_usd, 0);

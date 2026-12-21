@@ -18,7 +18,6 @@ test("the delay in four parts: work, jobs (execution and queue), the Director's 
 test("the seconds of the parts add up to the delay of the brick, which the console does not recompute", () => {
   const s = cardTimeSplit(lead, FR_TONGUE)!;
   assert.equal(s.parts.reduce((n, p) => n + p.seconds, 0), lead.total_s);
-  // a contradicting total is shown as the brick says it
   assert.equal(cardTimeSplit({ ...lead, total_s: 7200 }, FR_TONGUE)!.total, "2 h 00");
 });
 

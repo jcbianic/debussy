@@ -1,35 +1,30 @@
-// The DOM side of the margin notes (`cardMargin.ts` is the arithmetic). Named like `trackCardTextSelection`: a util of the card layer, not a composable with effects,
-// which a presenter does not make. The CSS puts a thread under its line by itself (its static position), so the server's render never moves text; from the
-// sheet's margin on (`position: absolute`) this writes each inset's `top` and its `data-docked` (↑ / ↓), `data-hidden` and `data-rank`. It listens to the table,
-// its insets, the scroll and the size of the window (passively), and lays out once a frame, all the reads before the writes.
+// The DOM side of the margin notes (`cardMargin.ts` is the arithmetic), named like `trackCardTextSelection`: a util of the card layer, not a composable with effects, which a presenter does not make. The CSS puts a thread under its line by itself, so the server's render never moves text; from the sheet's margin on it writes each inset's `top` and its data attributes.
+// It listens to the table, its insets, the scroll and the size of the window (passively), and lays out once a frame, all the reads before the writes.
 import { cardMarginStack, cardMarginLayout, cardMarginCurrent, type MarginFil, type MarginItem } from "./cardMargin.ts";
 
 const GAP = 8;   // px between two notes of the margin
 const ROW = 30;   // px of a docked line (`.source__inset[data-docked]`, card-artifact.css)
-const MAX = 4;   // docked lines shown by edge
+const MAX = 4;
 const BAR = 32;   // px of the bar « Fil k sur N » (`.source__margin-bar`, card-artifact.css)
 
-/** What the margin gives its caller: `bring(k)` scrolls the passage of thread `k` to the first third of the visible band; `stop()` ends it all. */
 export type CardMargin = { bring: (k: number) => void; stop: () => void };
 
-/** The element that scrolls `el`'s page: the nearest ancestor that scrolls on its own (the artifact page does, on a tall screen), else the window (`null`). */
+/** The nearest ancestor that scrolls on its own (the artifact page does, on a tall screen), else the window (`null`). */
 function scroller(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) if (/^(auto|scroll)$/.test(getComputedStyle(p).overflowY)) return p;
   return null;
 }
 
-/** The visible band, in the viewport's coordinates: what scrolls the text shows, from what sticks at its top (the scroll-padding) to its bottom. It starts the first third. */
 function band(by: HTMLElement | null): { top: number; bottom: number } {
   if (by) { const r = by.getBoundingClientRect(); return { top: r.top + (parseFloat(getComputedStyle(by).scrollPaddingTop) || 0), bottom: r.bottom }; }
   return { top: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, bottom: window.innerHeight };
 }
 
-/** Lays the margin notes of `root`'s table out now and whenever the table, a note, the scroll or the window changes. `fils` is read at each layout. */
 export function trackCardMarginNotes(root: HTMLElement, fils: () => readonly MarginFil[], said: (current: number) => void = () => {}): CardMargin {
   const table = root.querySelector<HTMLElement>(".source__table");
   if (!table || typeof ResizeObserver === "undefined") return { bring: () => {}, stop: () => {} };
   let frame = 0;
-  let current = -2;   // the current thread last said (-1: before the first)
+  let current = -2;
   let pin: { k: number; at: number } | null = null;   // the thread a step led to, while the page has not moved since: at either end of the text the scroll cannot go so far that it is the last above the first third
   let fresh = false;   // the window was resized: the docked lines are unfolded again to be measured
   const whole = new WeakMap<HTMLElement, number>();   // the whole height of an inset, taken while it is whole (docked, it is a line)
