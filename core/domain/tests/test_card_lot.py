@@ -209,3 +209,67 @@ def test_a_lot_read_meets_the_query_and_a_lot_without_a_card_places_none(carried
 def test_a_list_by_lot_gives_the_same_reduction_and_asks_for_a_board(carried):
     assert [c.id for c in carried.cards.list(board="lots", lot="1.9.0").cards] == [1]
     assert refusal(lambda: carried.cards.list(lot="1.9.0")) == (Kind.INVALID, "BOARD")
+
+
+ENDS = """
+[board]
+name = "Fins"
+
+[[types]]
+id = "work"
+label = "Travail"
+handler = "card-handler"
+
+[[states]]
+id = "build"
+label = "En cours"
+
+[[states]]
+id = "done"
+label = "Livrée"
+end = "success"
+"""
+
+
+@pytest.fixture
+def ended(world):
+    """Board `ends`: more finished cards than a page draws (1.9.0: 7, none: 5, 1.8.0 landed: 1), one archived, one in progress."""
+    from debussy.card import Cards
+
+    world.define("ends", ENDS)
+    world.boards.lot("ends", SetLot(name="1.9.0"))
+    world.boards.lot("ends", SetLot(name="1.8.0"))
+    n = Cards.ENDED_SHOWN
+    assert n < 12
+    for lot, count in (("1.9.0", 7), ("", 5), ("1.8.0", 1)):
+        for i in range(count):
+            c = world.cards.create(NewCard(title=f"{lot or 'none'} {i}", board="ends")).id
+            if lot:
+                world.cards.set(str(c), Change.lotted(lot))
+            world.cards.set(str(c), Change.to_state("done"))
+    gone = world.cards.create(NewCard(title="archived", board="ends")).id
+    world.cards.set(str(gone), Change.lotted("1.9.0"))
+    world.cards.set(str(gone), Change.to_state("done"))
+    world.cards.set(str(gone), Change.archived())
+    world.cards.create(NewCard(title="in progress", board="ends"))
+    return world
+
+
+def at_states(on_board):
+    return {s.state: s for col in on_board.columns for s in col.states}
+
+
+@pytest.mark.proves("597:C3")
+def test_an_end_state_counts_its_cards_by_lot_under_the_same_filters_as_its_total(ended):
+    done = at_states(ended.cards.reads.on_board("ends"))["done"]
+    assert done.lots == {"1.9.0": 7, "": 5, "1.8.0": 1}  # beyond the cut, the archived one not counted
+    assert sum(done.lots.values()) == done.total == 13
+    one = at_states(ended.cards.reads.on_board("ends", lot="1.9.0"))["done"]
+    assert one.lots == {"1.9.0": 7} and one.total == 7
+    found = at_states(ended.cards.reads.on_board("ends", query="none"))["done"]
+    assert found.lots == {"": 5} and found.total == 5
+
+
+@pytest.mark.proves("597:C3")
+def test_a_state_that_is_not_an_end_has_no_count_by_lot(ended):
+    assert at_states(ended.cards.reads.on_board("ends"))["build"].lots == {}
