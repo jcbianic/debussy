@@ -45,7 +45,7 @@ test("the draft is the file's text, or the active definition when there is no fi
 test("a board has its page and its configuration, each board defined its entry in the sidebar, and its cards are seen in it", () => {
   assert.equal(boardPath("a b"), "/boards/a%20b");
   assert.equal(boardConfigPath("a b"), "/instance/boards/a%20b");
-  assert.deepEqual(boardNavItems([BOARD], undefined, FR_TONGUE), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", keys: ["g b"] }]);
+  assert.deepEqual(boardNavItems([BOARD], undefined, FR_TONGUE), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", room: true, keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }], undefined, FR_TONGUE).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([], undefined, FR_TONGUE), []);
   const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } }, FR_TONGUE)[0]!;   // folded to a line: no hint, no pipeline
