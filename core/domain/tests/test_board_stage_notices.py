@@ -91,7 +91,7 @@ def test_a_notice_says_where_the_steward_stands_in_the_engines_count_and_that_it
     worn = Posting(role="promoter", brief="", relieve_after=5)
     waiting = [(Alive(1), worn)]
     text = noticed(waiting, [Alive(1)], {}, lambda s: "", {"staging": 3})[0].text
-    assert "carte 3 sur 5" in text and "ne refuse ni ne laisse" in text
+    assert "carte 3 sur 5" in text and "Ne refuse ni ne laisse" in text
 
 
 def test_a_batch_counts_each_card_up_to_the_engines_count_and_a_steward_to_be_born_starts_at_one():
@@ -107,10 +107,10 @@ def test_a_batch_counts_each_card_up_to_the_engines_count_and_a_steward_to_be_bo
 def test_past_its_count_a_card_says_the_relief_comes_at_the_next_rest():
     worn = Posting(role="promoter", brief="", relieve_after=2)
     text = noticed([(Alive(1), worn)], [Alive(1)], {}, lambda s: "", {"staging": 3})[0].text
-    assert "carte 3, au-delà des 2" in text and "ne refuse ni ne laisse" in text
+    assert "carte 3, au-delà des 2" in text and "Ne refuse ni ne laisse" in text
 
 
 def test_a_state_without_a_relief_count_is_told_as_before():
     plain = noticed([(Alive(1), STAGE)], [Alive(1)], {}, lambda s: "", {"staging": 3})[0].text
-    assert "Relève" not in plain and "sur" not in plain
+    assert "Ta relève" not in plain and "sur" not in plain
     assert plain == noticed([(Alive(1), STAGE)], [Alive(1)], {}, lambda s: "")[0].text

@@ -124,6 +124,13 @@ def test_the_workflow_says_a_state_relieves_its_steward_every_n_cards_and_a_stat
     named(world)
     world.define("b", BOARD.replace('steward = "d2sxs8"\n', 'steward = "d2sxs8"\nsteward_relieve_after = 5\n'))
     text = world.boards.workflow("b").text
-    assert "le board le relève toutes les 5 cartes entrées" in text.split("- `landing` ")[1].split("\n- `")[0]
+    assert "le board le relève toutes les 5 cartes entrées, au repos" in text.split("- `landing` ")[1].split("\n- `")[0]
     world.define("c", BOARD)
     assert "relève" not in world.boards.workflow("c").text
+
+
+def test_the_workflow_says_a_state_relieves_its_steward_at_each_card_when_n_is_one(world):
+    named(world)
+    world.define("b", BOARD.replace('steward = "d2sxs8"\n', 'steward = "d2sxs8"\nsteward_relieve_after = 1\n'))
+    landing = world.boards.workflow("b").text.split("- `landing` ")[1].split("\n- `")[0]
+    assert "le board le relève à chaque carte entrée, au repos" in landing and "toutes les" not in landing

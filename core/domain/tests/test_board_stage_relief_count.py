@@ -59,7 +59,7 @@ def said(w):
 def test_the_notice_of_the_kth_card_says_k_of_n_and_never_to_stop_by_itself(two):
     tick(two)
     land(two)
-    assert "carte 1 sur 2" in said(two) and "ne refuse ni ne laisse" in said(two)
+    assert "carte 1 sur 2" in said(two) and "Ne refuse ni ne laisse" in said(two)
     finish(two)
     tick(two)
     land(two)
@@ -69,4 +69,4 @@ def test_the_notice_of_the_kth_card_says_k_of_n_and_never_to_stop_by_itself(two)
 def test_a_state_without_a_relief_count_says_nothing_of_it(world):
     landing(world, 0)
     land(world)
-    assert "Relève au compte" not in said(world)
+    assert "Ta relève" not in said(world)

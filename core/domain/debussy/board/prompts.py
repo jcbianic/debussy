@@ -246,11 +246,9 @@ def _described(id: str, d: Definition, names: Mapping[str, str] | None = None) -
         if s.steward:
             line += f" (son stage steward, {s.steward.agent}, est prévenu de chaque carte qui y entre"
             line += f", une fois qu'elle y est restée {s.steward_after} min" if s.steward_after else ""
-            line += (
-                f" ; le board le relève toutes les {s.steward_relieve_after} cartes entrées"
-                if names is not None and s.steward_relieve_after
-                else ""
-            )
+            if names is not None and s.steward_relieve_after:
+                every = "à chaque carte entrée" if s.steward_relieve_after == 1 else f"toutes les {s.steward_relieve_after} cartes entrées"
+                line += f" ; le board le relève {every}, au repos"
             line += ")"
         if s.sources is not None:
             line += f" ; depuis {', '.join(s.sources) or 'aucun état'}"

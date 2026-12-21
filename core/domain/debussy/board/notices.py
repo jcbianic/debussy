@@ -135,9 +135,13 @@ def noticed(
 
 
 def _count_said(k: int, n: int) -> str:
-    """Where a steward stands in the engine's count of its relief, and that the board relieves it: it never refuses nor leaves a card by itself."""
-    where = f"carte {k} sur {n} avant ta relève" if k <= n else f"carte {k}, au-delà des {n} : ta relève vient à ton prochain repos"
-    return f"Relève au compte : {where}. Le board te relève de lui-même, au repos : ne refuse ni ne laisse aucune carte de ton propre chef."
+    """Where a steward stands in the engine's count of its relief, and that it never refuses nor leaves a card by itself."""
+    where = (
+        f"carte {k} sur {n}, au compte du board, qui te relève de lui-même à ton premier repos une fois ce compte atteint"
+        if k <= n
+        else f"carte {k}, au-delà des {n}, au compte du board, qui te relève de lui-même à ton prochain repos"
+    )
+    return f"Ta relève : {where}. Ne refuse ni ne laisse aucune carte de ton propre chef."
 
 
 def staged_text(agent: str, n: int, relief: bool) -> str:
