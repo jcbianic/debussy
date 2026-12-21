@@ -253,7 +253,7 @@ def wire(
     *,
     cycle_for: Callable[[str], Cycles],
     post_of: Callable[[str], str | None],
-    confined: Callable[[str], bool] = lambda thread: False,
+    confined: Callable[[str], bool],
     wake: Callable[[str, str], Callable[[str, Caller], bool] | None] = lambda board, state: None,
     jobs: Callable[[], Sequence[Job]] = lambda: (),
     history: Callable[[Sequence[str]], Sequence[Job]] = lambda owners: (),

@@ -27,6 +27,7 @@ def rewired(world, folders, benches) -> Cards:
         world.boards,
         cycle_for=world.boards.cycles,
         post_of=post_of,
+        confined=lambda thread: False,
         media=world.media,
         gh=world.cards._gh,
         folders=folders,

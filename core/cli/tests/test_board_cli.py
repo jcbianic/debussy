@@ -952,6 +952,7 @@ def test_tell_to_a_lot_opens_then_resumes_its_conversation(world, cli):
     cli("board", "lot", "--id", "b", "--name", "1.9.0")
     assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "un").output.startswith("started lot-b run 1")
     assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "deux").output.startswith("queued lot-b")
+    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "--new", "trois").exit_code == 3  # one conversation a lot
 
 
 @pytest.mark.proves("598:C7")

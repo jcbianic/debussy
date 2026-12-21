@@ -562,7 +562,10 @@ class Boards:
     def _tell_lot(
         self, key: str, text: str, caller: Caller, lot: str, conversation: str, new: bool, files: list[Attachment] | None
     ) -> tuple[Told, str]:
-        """The message to the steward of `lot`, in its conversation (see `tell`); with the lot's name as the board spells it."""
+        """The message to the steward of `lot`, in its conversation (see `tell`); with the lot's name as the board spells it. A lot has one
+        conversation: `new` and a named `conversation` are refused (`LOT_ONE_CONVERSATION`)."""
+        if new or conversation:
+            raise refused("LOT_ONE_CONVERSATION", "un lot n'a qu'une conversation : ni --new ni une conversation nommée avec --lot")
         if not files:
             checked_text(text)
         with self._lock:

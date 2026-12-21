@@ -133,6 +133,18 @@ def test_a_first_message_opens_the_conversation_of_the_lot_and_the_second_goes_t
     assert [json.loads(r[0])["lot"] for r in told] == ["1.9.0", "1.9.0"]
 
 
+def test_a_lot_has_one_conversation_so_new_and_a_named_conversation_are_refused(lots):
+    one = lots.boards.tell("p", "a", lot="1.9.0")
+    for ask in (
+        lambda: lots.boards.tell("p", "b", lot="1.9.0", new=True),
+        lambda: lots.boards.tell("p", "b", lot="1.9.0", conversation="n'importe"),
+    ):
+        e = refusal(ask)
+        assert (e.kind, e.code) == (Kind.REFUSED, "LOT_ONE_CONVERSATION")
+    assert len(mine(lots, "lot:1.9.0")) == 1
+    assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
+
+
 @pytest.mark.proves("598:C6")
 def test_two_lots_have_two_conversations_apart_from_a_recruits(lots):
     lots.boards.tell("p", "a", lot="1.9.0")

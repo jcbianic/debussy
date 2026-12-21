@@ -89,7 +89,7 @@ def test_wire_keeps_what_gh_says_a_minute_and_arming_reads_it_anew(armed, tmp_pa
     gh.write_text(f'#!/bin/sh\necho x >> {count}\necho \'[{{"number": 1, "title": "Un"}}]\'\n')
     gh.chmod(0o755)
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
-    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of, confined=lambda thread: False)
     calls = lambda: len(count.read_text().split())  # noqa: E731
     cards.armable("p")
     cards.armable("p")
@@ -130,7 +130,7 @@ def test_wire_reads_the_pull_requests_and_the_merges_with_the_gh_debussy_gh_name
     armed.remote("acme/app")
     armed.clone("livre")
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
-    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of, confined=lambda thread: False)
     cards.pullables("p", "remises")
     cards.reads.releases("livre")
     calls = asked.read_text().splitlines()
@@ -163,7 +163,7 @@ def test_wire_reads_github_with_the_gh_debussy_gh_names(armed, tmp_path):
     gh.write_text('#!/bin/sh\necho \'[{"number": 1, "title": "Un"}]\'\n')
     gh.chmod(0o755)
     settings = Settings(home=None, runtime=tmp_path / "r", env={"DEBUSSY_GH": str(gh)})
-    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of)
+    cards = wire(armed.ledger, settings, armed.sessions, armed.assignments, armed.boards, cycle_for=armed.boards.cycles, post_of=post_of, confined=lambda thread: False)
     assert [x.issue.ref for x in cards.armable("p").issues] == ["acme/produit#1"]
 
 

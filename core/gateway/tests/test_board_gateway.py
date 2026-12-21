@@ -575,6 +575,8 @@ def test_the_conversation_of_a_lot_is_opened_by_a_message_and_read_with_its_post
     r = client.post(where, json={"text": "Où en est-on ?"})
     assert r.status_code == 201 and r.json()["outcome"] == "started"
     assert [c["thread"] for c in client.get(where).json()["conversations"]] == ["lot:Lot été 2"]
+    assert client.post(where, json={"text": "x", "new": True}).status_code == 409  # one conversation a lot
+    assert client.post(where, json={"text": "x", "conversation": "n"}).status_code == 409
     client.put("/boards/livraison/lots", json={"name": "Lot été 2", "landed": True})
     assert client.get(where).json()["landed"] is True
     assert client.post(where, json={"text": "x"}).status_code == 409  # LANDED

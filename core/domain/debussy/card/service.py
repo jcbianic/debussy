@@ -303,7 +303,7 @@ class Cards:
         cycle_for: Callable[[str], Cycles],
         post_of: Callable[[str], str | None],
         media: Path,
-        confined: Callable[[str], bool] = lambda thread: False,
+        confined: Callable[[str], bool],
         clock: Callable[[], str] = now,
         wake: Awake = lambda board, state: None,
         jobs: Callable[[], Sequence[Job]] = lambda: (),
