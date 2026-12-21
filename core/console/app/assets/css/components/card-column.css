@@ -17,4 +17,4 @@
   .page[data-head="line"] .page-head__actions { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow-x: auto; scrollbar-width: none; }
   .card-column { position: sticky; right: 0; padding-left: 10px; background: var(--sk-docked); box-shadow: -10px 0 10px -6px var(--sk-docked); }
 }
-.card-column--waiting { min-inline-size: 190px; }
+.card-column--waiting { min-inline-size: 116px; }

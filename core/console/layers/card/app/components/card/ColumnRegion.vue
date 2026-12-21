@@ -10,7 +10,7 @@ const withKey = (text: string, id: string) => { const k = kbds(keyOf(id)).join("
 </script>
 
 <template>
-  <div v-if="!place && reading" class="card-column card-column--waiting" aria-hidden="true" data-test="card-column"></div>
+  <div v-if="!place && reading" class="card-column card-column--waiting" aria-hidden="true" data-test="card-column" />
   <div v-else-if="place" class="card-column" role="group" :aria-label="t('card.column.group', { label: place.label })" data-test="card-column">
     <span class="card-column__place num" data-test="card-column-place"><b>{{ place.at }}</b> / {{ place.of }}<span class="card-column__dot" aria-hidden="true"> · </span><span class="card-column__label">{{ place.label }}</span></span>
     <span class="card-column__btns">

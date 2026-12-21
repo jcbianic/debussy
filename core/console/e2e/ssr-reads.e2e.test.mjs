@@ -187,7 +187,10 @@ test("596:B1 from the board, the card shows before its column", { timeout: 120_0
   const box = await title.boundingBox();
   const place = page.locator("[data-test=card-column-place]");
   assert.equal(await place.count(), 0, "the column is not read yet");
+  const reserved = (await page.locator("[data-test=card-column]").boundingBox()).width;
   await place.waitFor({ timeout: 8000 });
+  const filled = (await page.locator("[data-test=card-column]").boundingBox()).width;
+  assert.ok(Math.abs(filled - reserved) <= 2, `the reserved group is ${reserved} px, the filled one ${filled} px: the header moves when the column comes`);
   assert.deepEqual(await title.boundingBox(), box, `the title moved when the column came (the card showed after ${took} ms)`);
   await context.close();
 });
