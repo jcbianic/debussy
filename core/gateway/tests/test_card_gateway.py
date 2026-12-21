@@ -1118,7 +1118,7 @@ def test_the_search_forgives_a_small_typo_after_the_exact_matches(client, world)
     assert ids("EVOLUTION") == [1, 2]  # accents and case ignored; the title that starts with it first
     assert ids("evolutoin") == [2, 1]  # a transposition, past 7 letters: forgiven; both approached, the latest first
     assert ids("auter") == [3] and ids("autr") == [3]  # 4 to 7 letters: one typo (swapped, missing)
-    assert ids("revolution") == [2, 1]  # exact before approached: card 2 has it is one letter off
+    assert ids("revolution") == [2, 1]  # exact before approached: id 2 has it, id 1 is one letter off
     assert ids("dux") == [] and ids("dix") == [4]  # 3 letters or less: exact
 
 

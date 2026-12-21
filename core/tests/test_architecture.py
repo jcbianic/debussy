@@ -1720,7 +1720,7 @@ GIT_TOLD = re.compile(
     r"|gh (?:api|auth|issue|pr|repo|release|run|workflow))\b"
 )
 # The arguments of the verbs the module has taken, composed by a caller: a commit's short id (`head`) and a remote's tags (`tags`). Narrow
-# on purpose, and left so by card 190, T2, which removed `run`; a later card widens it, and the guard takes no exception meanwhile.
+# on purpose; a later change widens it, and the guard takes no exception meanwhile.
 GIT_ARGS = re.compile(
     r"""["']rev-parse["']\s*,\s*["']--short["']|["']ls-remote["']|["']merge-base["']|["']ls-files["']|["']--numstat["']"""
 )
@@ -2374,7 +2374,7 @@ def test_the_agent_guard_bites():
     assert AGENT_NAMES.search("x = core_agent('hr')") and not AGENT_NAMES.search("the core agents")
 
 
-# Nor does the core migrate the instance's files (ADR 0096, amended by card 456): a change to the form of `agents/`, `boards/`,
+# Nor does the core migrate the instance's files (ADR 0096): a change to the form of `agents/`, `boards/`,
 # `cast.toml` or `debussy.toml` is a card of the steward, which applies the diff and validates it; the core reads the current form and
 # refuses the old one, saying where. The only migrations are the ledger's (`schema.MIGRATIONS`). MIGRATES only shrinks.
 
