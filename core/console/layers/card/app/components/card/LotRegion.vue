@@ -2,7 +2,7 @@
 // Region (ADR 0104 D3): reads the card by the key its page reads (useCardLot) and says why a change was refused. A landed lot the card holds stays shown, not offered.
 const props = defineProps<{ id: string }>();
 const { t } = useI18n();
-const { lot, open, busy, failure, set } = useCardLot(() => props.id);
+const { lot, board, open, busy, failure, set } = useCardLot(() => props.id);
 const held = computed(() => lot.value?.name ?? "");
 const field = ref<HTMLSelectElement>();
 const choose = async (e: Event) => {
@@ -19,6 +19,7 @@ const choose = async (e: Event) => {
       <option v-for="name in open" :key="name" :value="name">{{ name }}</option>
       <option v-if="lot && lot.state !== 'open'" :value="lot.name" disabled>{{ t("card.lot.landed", { name: lot.name }) }}</option>
     </select>
+    <NuxtLink v-if="lot && board" :to="boardLotPath(board, lot.name)" class="cardlot__page" data-test="card-lot-page">{{ t("card.lot.page", { name: lot.name }) }}</NuxtLink>
     <p v-if="lot?.goal" class="cardlot__goal" data-test="card-lot-goal">{{ lot.goal }}</p>
     <span v-if="failure" class="cardlot__failure" role="alert" data-test="card-lot-failure">{{ failure }}</span>
   </div>

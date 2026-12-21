@@ -3,7 +3,7 @@
 // A name already taken (folded) is stopped here: nothing is sent, the screen says so. Presenter: the region holds the form (v-model:form) and acts.
 import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
-const props = defineProps<{ lots: readonly BoardLot[]; busy: boolean; failure: string; to: string }>();
+const props = defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string; to: string }>();
 const { t } = useI18n();
 const form = defineModel<BoardLotForm>("form", { required: true });
 const lot = defineModel<string>("lot", { default: "" });   // the lot whose cards are shown, none: all
@@ -31,7 +31,10 @@ watch(() => props.busy, (now, was) => { if (was && !now && !form.value.name) add
   <section class="board-lotstrip" data-test="board-lotstrip">
     <span class="board-lotstrip__label">{{ t('board.lotStrip.title') }}</span>
     <template v-if="opened.length">
-      <button v-for="l in opened" :key="l.name" type="button" class="board-lotstrip__chip" :aria-pressed="lot === l.name" :title="l.goal || undefined" data-test="board-lotchip" @click="pick(l.name)">{{ l.name }} <small v-if="l.cards !== null">{{ l.cards }}</small></button>
+      <span v-for="l in opened" :key="l.name" class="board-lotstrip__item">
+        <button type="button" class="board-lotstrip__chip" :aria-pressed="lot === l.name" :title="l.goal || undefined" data-test="board-lotchip" @click="pick(l.name)">{{ l.name }} <small v-if="l.cards !== null">{{ l.cards }}</small></button>
+        <NuxtLink v-if="lot === l.name" :to="boardLotPath(board, l.name)" class="board-lotstrip__open" :aria-label="t('board.lotStrip.open', { name: l.name })" :title="t('board.lotStrip.open', { name: l.name })" data-test="board-lotchip-open"><UIcon name="i-lucide-arrow-up-right" class="icon-s" /></NuxtLink>
+      </span>
       <button v-if="lot" type="button" class="board-lotstrip__clear" data-test="board-lotstrip-clear" @click="lot = ''"><UIcon name="i-lucide-x" class="icon-s" />{{ t('board.lotStrip.all') }}</button>
     </template>
     <span v-else class="board-lotstrip__none" data-test="board-lotstrip-none">{{ t('board.lotStrip.none') }}</span>

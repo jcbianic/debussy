@@ -6,5 +6,5 @@ const l = useBoardLots(() => props.board);
 </script>
 
 <template>
-  <BoardLotsStrip v-model:form="l.form.value" v-model:lot="lot" :lots="l.lots.value" :busy="l.acting.busy.value" :failure="l.acting.failure.value" :to="boardConfigPath(board)" @set="l.set" />
+  <BoardLotsStrip :board="board" v-model:form="l.form.value" v-model:lot="lot" :lots="l.lots.value" :busy="l.acting.busy.value" :failure="l.acting.failure.value" :to="boardConfigPath(board)" @set="l.set" />
 </template>
