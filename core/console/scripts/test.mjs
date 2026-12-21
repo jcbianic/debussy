@@ -1,8 +1,7 @@
-// `pnpm test`: the console's tests, and its extensions', in a few processes at once, each running its share of the files in one process
-// (`--experimental-test-isolation=none`: a file's test that leaves a composable mounted fails, `test/composable.ts`). A share is chosen by
-// the files' size, the lint rules' tests apart (they load ESLint whole). Each process's report is printed once it ends, in order; their
-// JUnit reports are merged into node_modules/.junit-test.xml, which the report of named numbers reads (core/tools/report.py).
-// `TEST_PROCESSES=1` runs them all in one.
+// Runs the console's tests and its extensions' in a few processes, each running its share of the files in one (`--experimental-test-isolation=none`:
+// a test that leaves a composable mounted fails, `test/composable.ts`). A share is chosen by the files' size, the lint rules' tests apart (they load
+// ESLint whole). The JUnit reports are merged into node_modules/.junit-test.xml, which core/tools/report.py reads. `TEST_PROCESSES=1` runs them all
+// in one.
 import { spawn } from "node:child_process";
 import { globSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";

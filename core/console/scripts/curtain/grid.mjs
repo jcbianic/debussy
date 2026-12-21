@@ -1,6 +1,6 @@
-// The curtain's world primitives: a 480×432 world of logical pixels, drawn once and written as stacked SVG layers. Solid runs are
-// 1-unit strokes, dithered fields rectangles filled with the shell's 8×8 Bayer patterns (one per role and level: `curtain-d<role>-<level>`). The drawing knows
-// colour roles by class name (`curtain__night`…) and nothing of the colours: curtain.css gives them.
+// The curtain's world primitives: a 480×432 world of logical pixels, written as stacked SVG layers. The drawing knows colour roles by class name
+// (`curtain__night`…) and nothing of the colours: curtain.css gives them. Dithered fields are filled with the shell's 8×8 Bayer patterns
+// (`curtain-d<role>-<level>`).
 
 export const W = 480, H = 432;
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -20,7 +20,6 @@ export class Layer {
   i(x, y) { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= this.w || y >= this.h ? -1 : y * this.w + x; }
   set(x, y, c) { const i = this.i(x, y); if (i >= 0) this.p[i] = c; }
   get(x, y) { const i = this.i(x, y); return i < 0 ? 0 : this.p[i]; }
-  /** A dithered pixel: colour c at density t (0..1), quantized to 16 levels; full density is solid. */
   dset(x, y, c, t) { const L = Math.round(clamp(t) * 16); if (L <= 0) return; this.set(x, y, L >= 16 ? c : c * 32 + L); }
   setW(x, y, c) { const m = ((Math.round(x) % W) + W) % W; this.set(m, y, c); this.set(m + W, y, c); }
   dsetW(x, y, c, t) { const L = Math.round(clamp(t) * 16); if (L <= 0) return; this.setW(x, y, L >= 16 ? c : c * 32 + L); }
@@ -33,16 +32,13 @@ export class Layer {
   bbox() { let x0 = this.w, y0 = this.h, x1 = -1, y1 = -1; for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.p[y * this.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return x1 < 0 ? null : [x0, y0, x1, y1]; }
 }
 
-/** Rim light: silhouette pixels whose neighbour toward the light is open take the rim colour. */
 export function rim(l, sil, rimC, lx, ly) {
   const hits = [];
   l.each((x, y, c) => { if (c !== sil) return; const sx = Math.sign(lx - x), sy = Math.sign(ly - y); const thick = (sx && l.get(x - sx, y)) || (sy && l.get(x, y - sy)); if (!thick) return; if ((sx && !l.get(x + sx, y)) || (sy && !l.get(x, y + sy))) hits.push([x, y]); });
   hits.forEach(([x, y]) => l.set(x, y, rimC));
 }
 
-/** The roles a pixel's colour number stands for (1..8); the stylesheet decides what each looks like. */
 export const ROLE = ["", "night", "haze", "ink", "shine", "moon", "accent", "star", "sea"];
-/** The inner SVG of a layer: solid colours as strokes, each dithered (colour, level) as merged rectangles filled with its pattern. */
 export function enc(l) {
   const solids = {}, dith = {};
   for (let y = 0; y < l.h; y++) {
@@ -58,7 +54,6 @@ export function enc(l) {
   let out = Object.keys(solids).map((c) => `<path class="curtain__${ROLE[c]}" d="${solids[c].d.replace(/ -/g, "-")}"/>`).join("");
   for (const v of Object.keys(dith)) {
     const c = (v / 32) | 0, L = v % 32;
-    // merge identical runs of consecutive rows into rectangles
     const rects = [], active = new Map();
     const byRow = new Map(); for (const r of dith[v]) (byRow.get(r[2]) ?? byRow.set(r[2], []).get(r[2])).push(r);
     let prev = -2;
@@ -79,8 +74,6 @@ export function enc(l) {
   return out;
 }
 
-/** One positioned <svg> for one or several layers (drawn in order), cropped to their union bbox, on one line: the position in whole
- *  pixels of the world, as properties. `mods` are the layer's modifiers (`back`, `twinkle`…), `extra` more properties. */
 export function svgOf(mods, layers, extra = "") {
   let bb = null;
   for (const l of layers) { const b = l.bbox(); if (!b) continue; bb = bb ? [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])] : b; }

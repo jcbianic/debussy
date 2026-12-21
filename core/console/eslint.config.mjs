@@ -1,5 +1,5 @@
-// The console's ESLint: Nuxt's recommended rules (Vue, TypeScript), without formatting, and the project's architecture rules
-// (lint/debussy.mjs). `pnpm lint`; the proof that each rule bites is in lint/rules.test.mjs.
+// Nuxt's recommended rules (Vue, TypeScript) without formatting, and the project's architecture rules (lint/debussy.mjs). lint/rules.test.mjs proves
+// that each rule bites.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vueI18n from "@intlify/eslint-plugin-vue-i18n";
@@ -99,7 +99,6 @@ export default withNuxt(
     rules: { "debussy/one-composer": "error" },
   },
   {
-    // A component (a presenter, a region) takes NARROW entries at most; WIDE lists the debts (ADR 0104).
     name: "debussy/narrow-interface",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
     plugins: { debussy: plugin },
@@ -114,11 +113,10 @@ export default withNuxt(
   {
     name: "debussy/components-present",
     files: ["app/components/**/*.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*.vue`)],
-    ignores: ["**/*Region.vue"],   // a region reads and acts (ADR 0104 D3)
+    ignores: ["**/*Region.vue"],
     rules: { "no-restricted-syntax": ["error", ...presenterSyntax], "vue/no-restricted-syntax": ["error", ...presenterSyntax] },
   },
   {
-    // A region (ADR 0104 D3) calls its layer's composables: layer-calls keeps it from another layer's.
     name: "debussy/regions-act-through-their-layer",
     files: ["app/components/**/*Region.vue", ...BRICKS.map((b) => `layers/${b}/app/components/**/*Region.vue`)],
     rules: { "no-restricted-syntax": ["error", ...regionSyntax], "vue/no-restricted-syntax": ["error", ...regionSyntax] },

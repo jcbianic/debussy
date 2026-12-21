@@ -1,5 +1,3 @@
-// The curtain's drawing is code: the file the console reads is the generator's output, its layers sit on whole pixels, its vocabulary
-// (the seam with curtain.css) holds, and it stays light.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -28,7 +26,7 @@ test("every layer sits on whole pixels of the world", () => {
 
 test("the seam with the stylesheet: the layers, their modifiers and their properties", () => {
   for (const mod of ["rise", "drift", "shoot", "bob"]) assert.equal(count(mod).length, 1, mod);
-  assert.equal(count("twinkle").length, 12);   // seven stars, five fireflies
+  assert.equal(count("twinkle").length, 12);
   for (const l of count("twinkle")) assert.ok(props(l.style)["--sk-period"], l.style);
   assert.equal(count("frame").length, 6);
   for (const l of count("frame")) assert.ok(props(l.style)["--sk-period"] && props(l.style)["--sk-at"], l.style);
@@ -68,9 +66,7 @@ test("the drawing stays within its weight", () => {
   assert.ok(zipped <= 38_000, `${zipped} bytes gzipped`);
 });
 
-// The drawing is pinned: these are the paths of the lake redrawn by card 383 (moon, reflection, foreground, clouds, sky), then brought
-// into the band a window shows (the lake v2: the milky way, the stars, the far peaks, the boat, the heron, the fireflies). Card 317 renamed
-// the vocabulary without moving a pixel; card 383 and the lake v2 moved them on purpose, so the hash is renewed with every deliberate touch-up.
+// The drawing is pinned: renew the hash with every deliberate touch-up of the paths.
 const PATHS_SHA256 = "9137830c5ee9d4e440ea2e287b0eefe10cb199560fe0844537be1f76d9ee30ef";
 
 test("the drawing is pinned: the paths, in order, are those of the lake v2", () => {
@@ -86,7 +82,7 @@ test("the layers of each motion are counted", () => {
   );
 });
 
-// Card 383: the intent of the redrawing, kept from one touch-up to the next. One line of the scene is one layer.
+// The intent of the redrawing, kept from one touch-up to the next. One line of the scene is one layer.
 const sceneLines = scene.split("\n").filter(Boolean);
 const lineWith = (mod) => sceneLines.filter((l) => l.startsWith(`<svg class="curtain__layer`) && l.split(" viewBox")[0].includes(`curtain__layer--${mod}`));
 const levels = (line, role) => [...line.matchAll(new RegExp(`curtain-d${role}-(\\d+)\\)`, "g"))].map((m) => Number(m[1]));
@@ -96,7 +92,6 @@ test("383:C1 the moon's crescent is one flat, with no dither of moon or sea", ()
   assert.doesNotMatch(rise, /curtain-d(?:moon|sea)-/);
 });
 
-// The pixels a line lights, by row, as runs [from, to] (path `d` is `M x y`, `h w`, `m dx dy`; the roles are pooled).
 const runsByRow = (line) => {
   const rows = new Map();
   for (const [, d] of line.matchAll(/<path [^>]*d="([^"]*)"/g)) {

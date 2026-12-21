@@ -1,22 +1,4 @@
-// The console's architecture rules, held by ESLint (eslint.config.mjs):
-//   - a component presents: it neither reads, reads again, acts nor navigates (the page orchestrates), but a region (`<Name>Region.vue`,
-//     ADR 0104 D3), which acts through its layer's composables (`use<Brick><Name>`): it reaches the gateway by none else, and binds no key;
-//   - the shell (app/) names no brick, except the layout, the front's composition root;
-//   - a layer (layers/<brick>/) imports nothing from another layer, the shell nothing from a layer;
-//   - a layer names nothing of another layer that its `interface.json` does not list (a util, a composable, a component: a call, a reference or
-//     a tag): Nuxt auto-imports them into every layer, so they would pass the rule above without an `import`; the owner of a name is read in
-//     Nuxt's maps (lint/nuxt-maps.mjs), never guessed from its prefix;
-//   - a component takes 20 entries at most (`debussy/narrow-interface`, ADR 0104): its props, each `defineModel` and each event, a region as a presenter;
-//     a wider one is a debt listed in WIDE with its exact count, which only shrinks;
-//   - a brick's page draws itself in <AppPage> (header, content, rail as slots): the shell holds its width, its header, its rail;
-//   - the look lives in app/assets/css/: neither <style> nor utility class in a .vue;
-//   - a session's page is built in one place, `sessionPath(session)`: its link follows its id, never its name, which archiving frees;
-//   - no text written in a template: it is a message of the catalogues (ADR 0082), everywhere;
-//   - a layer's messages are its own: a key of another layer's is refused as its composable is (layer-calls);
-//   - only utils/format.ts reads a time zone (`debussy/time-zone`): the rest formats through `useFormat()`;
-//   - a Director is recognised by `isDirectorKey`, never by an equality on an actor, a sender or a requester (`debussy/director-predicate`, ADR 0102);
-//   - text is written in one field, `<BaseComposer>` (`debussy/one-composer`): no `<textarea>` nor `<UTextarea>` elsewhere, but a file edited as such, marked `data-editor`;
-//   - the keyboard is one keymap, bound by the layout (ADR 0031): a brick declares its commands (its page's meta and useCommands, NavItem.keys), it binds none.
+// The console's architecture rules, held by ESLint (eslint.config.mjs). Their messages say what each one holds.
 // The bricks are read from layers/: a new layer is covered without touching this file.
 import { readdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -26,16 +8,14 @@ import { declaredInterface, owners, shellInterface } from "./nuxt-maps.mjs";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** What a template says that is text: its content, and the attributes that carry some. Punctuation, figures and symbols alone are not text. */
+/* Punctuation, figures and symbols alone are not text. */
 export const RAW_TEXT = {
   attributes: { "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext", "label", "placeholder", "description", "alt"] },
   ignorePattern: "^[\\s\\d\\p{P}\\p{S}]*$",
 };
-/** The bricks: a folder per layer in layers/. */
 export const BRICKS = readdirSync(resolve(ROOT, "layers"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const Cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-/** The calls that have an effect: read the gateway, read again, act, navigate. */
 export const EFFECTS = ["$fetch", "useRequestFetch", "useGateway", "useFetch", "useLazyFetch", "useAsyncData", "useLazyAsyncData", "useRead", "useNuxtData", "refreshNuxtData", "clearNuxtData",
   "navigateTo", "useRouter", "usePolling", "useAct"];
 const BRICK_CALL = `CallExpression[callee.name=/^use(${BRICKS.map(Cap).join("|")})/]`;
@@ -44,15 +24,14 @@ const EFFECT_CALL = `CallExpression[callee.name=/^(${EFFECTS.map((e) => e.replac
 const PRESENT = "a component presents: props in, events out; the page orchestrates (reads, acts, navigation)";
 const SHELL = "the shell names no brick: only app/layouts/default.vue composes their entries";
 
-/** The keyboard is one keymap, which the layout binds (ADR 0031): a brick declares its commands, it binds no key of its own. */
 export const keymapSyntax = [{ selector: "CallExpression[callee.name='defineShortcuts']",
   message: "the keyboard is one keymap, bound by the layout (ADR 0031): declare a command (definePageMeta({ commands }) and useCommands, or NavItem.keys), bind no key" }];
 
-/** A fold's name is a literal (ADR 0086): an extension that observes the console reads the names from its sources, and `:name` has none to read. */
+/* A fold's name is a literal (ADR 0086): an extension that observes the console reads the names from its sources, and `:name` has none to read. */
 export const foldSyntax = [{ selector: "VElement[rawName='BaseFold'] > VStartTag > VAttribute[directive=true][key.name.name='bind'][key.argument.name='name']",
   message: "a fold's name is a literal (ADR 0086): write name=\"<layer>-<place>-<what>\", never :name" }];
 
-// A presenter drawn by the server and hydrated by the browser reads the time it is given: the clock moves between the two.
+// Between a server draw and hydration the clock moves: a presenter reads the time it is given.
 const CLOCK = "a component draws the page's time from the page's clock: take it as a prop, best the getter `clock` (the page's `() => now.value`, of useNow) read in computeds, so a tick that changes no word draws nothing; never `Date.now()`, which moves between the server's render and the browser's";
 export const presenterSyntax = [
   ...foldSyntax,
@@ -61,7 +40,6 @@ export const presenterSyntax = [
   { selector: BRICK_CALL, message: PRESENT },
   ...keymapSyntax,
 ];
-/** A region (ADR 0104 D3) acts through its layer's composables: it may call them (`layer-calls` keeps it to its own layer), never the gateway, a read or a navigation itself, and binds no key. */
 export const regionSyntax = [
   ...foldSyntax,
   { selector: EFFECT_CALL, message: "a region acts through its layer's composables (use<Brick><Name>), never the gateway, a read or a navigation itself" },
@@ -76,7 +54,6 @@ export const pageSyntax = [
   { selector: "VElement[rawName='BasePageHeader']", message: FRAME },
 ];
 
-/** The prefixes of Tailwind's utility classes: the look is described in app/assets/css/, not in a template. */
 export const UTILITY_CLASSES = [
   "/^-?(m|p)[trblxyse]?-/", "/^(w|h|min-w|min-h|max-w|max-h|size)-/", "/^(gap|space)(-[xy])?-/",
   "/^(text|bg|from|via|to|fill|stroke|ring|divide|opacity|decoration|accent|caret|placeholder)-/",
@@ -88,7 +65,6 @@ export const UTILITY_CLASSES = [
   "/^(truncate|uppercase|lowercase|capitalize|italic|underline|antialiased)$/", "/^[a-z0-9-]+:/",
 ];
 
-/** Whom a path belongs to: a brick (`session`), the shell (`shell`), or nothing else of the console (null). */
 function owner(path) {
   const rel = relative(ROOT, path).split(sep);
   if (rel[0] === "layers" && rel[1]) return rel[1];
@@ -96,7 +72,6 @@ function owner(path) {
   return null;
 }
 
-/** An import's target, as an absolute path, when it is in the console (relative, ~~/, @@/), otherwise null. */
 function target(source, file) {
   if (source.startsWith(".")) return resolve(dirname(file), source);
   const m = /^(~~|@@)\/(.*)$/.exec(source);
@@ -122,21 +97,18 @@ const layerBoundary = {
   },
 };
 
-/** A component's name as Nuxt registers it: `session-link` is `SessionLink`, and `lazy-session-link`, its lazy twin, `LazySessionLink`
- * (a component is its layer's whether it is drawn lazily or not). */
+/* A lazy twin (`LazySessionLink`) is its component's layer's too. */
 const pascal = (name) => name.replace(/(^|-)([a-z])/g, (_, __, c) => c.toUpperCase());
 const eager = (name) => name.replace(/^Lazy(?=[A-Z])/, "");
 
-// What this rule holds is what D11 words: the auto-imports of another layer, called, referred to or drawn (its lazy twin too). It does not see an explicit `import`, from a path (`layer-boundary`) or from `#components` / `#imports`, nor
-// `resolveComponent("…")`, nor a function kept in a variable: they are not auto-imports.
-/** The calls that take a message key: `t`, `$t` (a template's), and the marker `tk`. */
+// Sees the auto-imports of another layer, called, referred to or drawn (its lazy twin too). Not an explicit `import`, `#components` / `#imports`,
+// `resolveComponent("…")` nor a function kept in a variable: they are not auto-imports.
 const MESSAGE_CALLS = ["t", "$t", "tk"];
 
 const layerCalls = {
   meta: { type: "problem", docs: { description: "a layer names nothing of another layer that the other's interface.json does not list" },
-    // `interfaces`: a layer's list instead of its interface.json (lint/interface.test.mjs measures with none, to find what is in use).
-    // `extension`: the rule of an extension's repository (ADR 0104 D1): the console's names come from the .nuxt/ of the application that lints, and an
-    // extension's layer takes of them only app/interface.json, and nothing of a brick's layer.
+    // `interfaces`: a layer's list instead of its interface.json (lint/interface.test.mjs measures with none). `extension`: an extension's repository
+    // (ADR 0104 D1): the names come from the .nuxt/ of the application that lints, and its layer takes only app/interface.json.
     schema: [{ type: "object", properties: { interfaces: { type: "object" }, extension: { type: "boolean" } }, additionalProperties: false }],
     messages: { offered: "an extension's layer names nothing of the console's but what it offers: « {{name}} » is the {{to}}'s and is not in `app/interface.json` (a brick's layer offers nothing to an extension)",
                 name: "a layer names nothing of another layer's but its interface: « {{name}} » is the layer « {{to}} »'s and `layers/{{to}}/interface.json` does not list it; Nuxt auto-imports it without an `import`; share it as a base/ name, or go through the gateway, or list it there if it must be shared",
@@ -144,12 +116,11 @@ const layerCalls = {
                 key: "a layer uses no message of another layer: « {{name}} » is the layer « {{to}} »'s; a layer's messages are its own (under its prefix), or the shell's (`shell.`)" } },
   create(context) {
     const extension = context.options[0]?.extension === true;
-    const mine = extension ? null : owner(context.filename);   // the config scopes this rule to layers/
+    const mine = extension ? null : owner(context.filename);
     const others = BRICKS.filter((b) => b !== mine);
     const listed = (layer) => context.options[0]?.interfaces?.[layer] ?? declaredInterface(layer);
     const offered = extension ? shellInterface() : [];
     const { values, components } = owners(extension ? resolve(context.cwd, ".nuxt") : undefined);
-    // A name that Nuxt auto-imports from another layer's files, and that this layer's interface does not list.
     const unlisted = (name, map) => {
       const to = map.get(name);
       if (extension) return to && !(to === "shell" && offered.includes(name)) ? to : null;
@@ -159,12 +130,12 @@ const layerCalls = {
       const to = unlisted(name, values);
       if (to) context.report({ node, messageId: extension ? "offered" : "name", data: { name, to } });
     };
-    const foreign = (node, key) => {   // a message key is `<layer>.…`: only the layer's own, or the shell's
+    const foreign = (node, key) => {
       const to = others.find((b) => key.startsWith(`${b}.`));
       if (to) context.report({ node, messageId: "key", data: { name: key, to } });
     };
     const script = {
-      "Program:exit"() {   // every name the script uses and declares nowhere (a call, or a reference): left unresolved, or resolved to a global that Nuxt's config declares for its auto-imports
+      "Program:exit"() {   // Names the script uses and declares nowhere: unresolved, or resolved to a global that Nuxt's config declares for its auto-imports.
         const global = context.sourceCode.scopeManager.globalScope;
         for (const ref of [...global.through, ...global.variables.filter((v) => v.defs.length === 0).flatMap((v) => v.references)]) if (!ref.isTypeReference || ref.isValueReference) value(ref.identifier, ref.identifier.name);   // a type is no call: the interface lists no type (ADR 0104 D2)
       },
@@ -182,7 +153,7 @@ const layerCalls = {
       const to = unlisted(tag, components);
       if (to) context.report({ node, messageId: extension ? "offered" : "component", data: { name, to } });
     };
-    // A template's name that no `v-for` nor slot declares may be the script's: a prop, or a binding of `<script setup>` (`label`, `icon`), which is the layer's own.
+    // A template name that no `v-for` nor slot declares may be the script's: a prop, or a `<script setup>` binding.
     let bindings;
     const declared = (name) => {
       const descriptor = parse(context.sourceCode.text, { filename: context.filename }).descriptor;
@@ -196,11 +167,10 @@ const layerCalls = {
   },
 };
 
-/** The entries a component may have: props, each `defineModel` and each event. */
+/* Props, each `defineModel` and each event. */
 export const NARROW = 20;
 
-/** The components over NARROW, each with its exact count (by Nuxt's name): a debt, which only shrinks. A count that grows fails, and so does one that
- * falls (lower it here), and one back under NARROW (remove it). */
+/* A debt, which only shrinks: a count that grows fails, and so does one that falls (lower it here) or is back under NARROW (remove it). */
 export const WIDE = {
   BaseCardTile: 21, BaseColumns: 23,
   AgentRail: 24,
@@ -208,8 +178,7 @@ export const WIDE = {
   CardArtifactPage: 32, CardDashboard: 60, CardRail: 31, CardTalk: 27,
 };
 
-/** Why each debt of WIDE is there (a name per entry, the same keys): the rule that holds a list of exceptions says it (AGENTS.md). The first eight are the ones ADR 0104 D4
- * counted when it set the bound (their counts have fallen since); the three marked « measured » were over it too when `narrow-interface` first ran, and ADR 0104 does not name them. */
+/* Why each WIDE entry is there (AGENTS.md). The first eight are the ones ADR 0104 D4 counted when it set the bound; the three marked « measured » were over it too when `narrow-interface` first ran. */
 export const WHY = {
   BaseCardTile: "measured, not named by ADR 0104 D4: 21 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
   BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran, 23 with `owed` (card 475), `board` out and `lanes` in (card 597); cut it where it does two things, or lower the count",
@@ -223,7 +192,6 @@ export const WHY = {
   CardTalk: "ADR 0104 D4 (Talk, 25, now 27 with the joined conversation's passage): kept until `CardTalkRegion` takes the tab's acts (T6)",
 };
 
-/** A component's name as Nuxt registers it: `layers/card/app/components/card/Rail.vue` is `CardRail`, `session/SessionLink.vue` is `SessionLink`. */
 function componentName(file) {
   const parts = relative(ROOT, file).split(sep);
   const name = parts.at(-1).replace(/\.vue$/, "");
@@ -232,7 +200,6 @@ function componentName(file) {
   return parts.includes("components") && dir !== "components" && !name.startsWith(prefix) ? prefix + name : name;
 }
 
-/** The members a props or emits declaration lists (a type literal, an array or an object), or null when it is not written in place. */
 function members(node) {
   const arg = node.typeArguments?.params[0] ?? node.typeParameters?.params[0];
   if (arg) return arg.type === "TSTypeLiteral" ? arg.members.length : null;
@@ -275,10 +242,9 @@ const narrowInterface = {
   },
 };
 
-/** Where the console builds a session's page: the only file allowed to write its path. */
 export const SESSION_PATH_HOME = "layers/session/app/utils/sessions.ts";
 
-/** The prefixes of a session's page, the current one and the old one (redirected, but a link written by hand to it would be unguarded). */
+/* The old one is redirected, but a link written by hand to it would be unguarded. */
 const SESSION_PATHS = ["/observability/sessions/", "/sessions/"];
 
 const sessionLink = {
@@ -296,15 +262,14 @@ const sessionLink = {
   },
 };
 
-/** Where the console reads a time zone: the only file allowed to (the functions there receive the zone; `useFormat()` binds the reader's). */
 export const TIME_ZONE_HOME = "app/utils/format.ts";
 
 const LOCAL_DATE = new Set(["getHours", "getMinutes", "getSeconds", "getDate", "getDay", "getMonth", "getFullYear", "getTimezoneOffset",
   "setHours", "setMinutes", "setSeconds", "setDate", "setMonth", "setFullYear", "toLocaleString", "toLocaleDateString", "toLocaleTimeString"]);
 
-// What it sees: `Intl.DateTimeFormat`, a `timeZone` property, `toLocale{,Date,Time}String` and the local accessors of `Date`, in a script
-// or in a template. `toISOString` and the UTC accessors do not depend on the zone and are allowed. What it does not see: a string cut
-// out of a timestamp (`at.slice(0, 10)`), which only the review holds.
+// Sees `Intl.DateTimeFormat`, a `timeZone` property, `toLocale{,Date,Time}String` and the local accessors of `Date`, in a script or a template.
+// `toISOString` and the UTC accessors do not depend on the zone. Does not see a string cut out of a timestamp (`at.slice(0, 10)`): the review holds
+// it.
 const timeZone = {
   meta: { type: "problem", docs: { description: "only utils/format.ts reads a time zone" }, schema: [],
     messages: { zone: "only app/utils/format.ts reads a time zone: format with `useFormat()` (or the functions of utils/format.ts, given the zone), never `{{what}}`" } },
@@ -325,12 +290,10 @@ const timeZone = {
   },
 };
 
-/** The one file that tells a Director's key from another (ADR 0102): the rest asks `isDirectorKey`. */
 export const DIRECTOR_HOME = "app/utils/role.ts";
 
-// A Director is anonymous (`director`) or named (`director:alice`): the key of who acted, sent or asked (`actor`, `sender`, `requester`)
-// is never compared with `"director"`, which stays true for the first and false for the second. What it does not see: a key held in a
-// variable of another name, which the review holds.
+// A Director is `director` (anonymous) or `director:alice` (named): comparing the key with `"director"` is true for the first and false for the
+// second. Does not see a key held in a variable of another name: the review holds it.
 const WHO = new Set(["actor", "sender", "requester"]);
 const directorPredicate = {
   meta: { type: "problem", docs: { description: "a Director is recognised by isDirectorKey, not by an equality" }, schema: [],
@@ -352,12 +315,10 @@ const directorPredicate = {
   },
 };
 
-/** The one file that calls Nuxt's reads: every other read of the console goes through `useRead` (or `usePolledRead`, which uses it). */
 export const READ_HOME = "app/composables/useRead.ts";
 
-// Nuxt reads a key again on the server each time a component asks for it: the layout's header drawn with one answer, the page's later
-// read writing another into the payload, the browser hydrates onto other text. `useRead` reads a key once per request; a bare
-// `useAsyncData` or `useFetch` would not.
+// Nuxt reads a key again on the server each time a component asks for it: a layout header drawn with one answer and a page read writing another into
+// the payload hydrate onto other text. `useRead` reads a key once per request; a bare `useAsyncData` or `useFetch` would not.
 const NUXT_READS = new Set(["useAsyncData", "useLazyAsyncData", "useFetch", "useLazyFetch"]);
 const oneRead = {
   meta: { type: "problem", docs: { description: "a read goes through useRead" }, schema: [],
@@ -371,11 +332,10 @@ const oneRead = {
   },
 };
 
-/** The one file that draws a text area: the common field. */
 export const COMPOSER_HOME = "app/components/base/Composer.vue";
 
-// A text the Director writes goes through `<BaseComposer>` (mentions, keys, files, one look). An element marked `data-editor` is the exception:
-// a file edited as such (a TOML definition, a SKILL.md, an agent's document, a description). The mark is the declaration; the review weighs it.
+// Text the Director writes goes through `<BaseComposer>`. `data-editor` marks the exception, a file edited as such (a TOML definition, a SKILL.md, an
+// agent's document): the mark declares it, the review weighs it.
 const oneComposer = {
   meta: { type: "problem", docs: { description: "a text is written in <BaseComposer>, not in a bare text area" }, schema: [],
     messages: { bare: "write text in `<BaseComposer>` (mode=\"form\" in a form), not in a bare `<{{name}}>`; a file edited as such is marked `data-editor`" } },

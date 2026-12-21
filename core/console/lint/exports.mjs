@@ -1,17 +1,14 @@
-// A name the console's utils and composables export has a user: another file of the console, or of an extension's console layer, which draws
-// on the console's API (`useActiveField` is the probe's). Tests do not count. Held by lint/exports.test.mjs, not by a rule of one file: it reads
-// them all. Interface: `deadExports`, `consoleSources`, `uncommented`, `UNUSED`.
+// A name the console's utils and composables export has a user: another file of the console, or of an extension's console layer (`useActiveField` is
+// the probe's). Tests do not count. Held here, not by a rule of one file: it reads them all.
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
 import { ROOT } from "./debussy.mjs";
 
-/** The files whose exports are held: the shell's, and each layer's utils and composables. */
 const HELD = /^(app\/.+\.ts|layers\/[^/]+\/app\/(utils|composables)\/.+\.ts)$/;
 const TEST = /\.test\.(ts|mjs)$/;
 
-/** The exports that have no user yet, found when the rule was written, each with why it is here (only tests name it, or no file does): a debt, which only shrinks.
- * Take a name out when it gains a user or loses its `export`; add none: a new export has a user. */
+/* A debt, which only shrinks: exports with no user yet, each with why it is here. Take a name out when it gains a user or loses its `export`; add none. */
 export const UNUSED = {
   "app/composables/useRead.ts": { "readRule": "only tests name it (it was `sameInRequest`, which it now holds with Nuxt's `dedupe`)" },
   "app/composables/useShell.ts": { "sidebarFolded": "only tests name it", "sidebarToggle": "only tests name it" },
@@ -66,7 +63,6 @@ export const UNUSED = {
   "layers/session/app/utils/sessionTree.ts": { "countsText": "only tests name it", "GEOMETRY": "only tests name it", "messageId": "only tests name it", "pairCounts": "only tests name it", "pairItems": "only tests name it", "partiesOf": "only tests name it", "treeHues": "only tests name it", "waitText": "only tests name it" },
 };
 
-/** The values a file exports (a type or an interface is no value), by name. */
 function exported(file, code) {
   const names = [];
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, false);
@@ -80,10 +76,9 @@ function exported(file, code) {
   return names;
 }
 
-/** A code without its comments (`/* *\/`, `<!-- -->`, and a `//` that starts a line or follows a space, never the one of a URL): a name said only in a comment has no user. */
+/* Strips block comments, `<!-- -->` and a `//` that starts a line or follows a space (never a URL's): a name said only in a comment has no user. */
 export const uncommented = (code) => code.replace(/(^|[\s;{(])\/\*[\s\S]*?\*\//g, "$1 ").replace(/<!--[\s\S]*?-->/g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
 
-/** The exports held that no other file names, `[{ file, name }]` sorted. `sources` is `{ path (from the console's root): text }`, tests left out by the caller or by name. */
 export function deadExports(sources) {
   const words = new Map(Object.entries(sources).filter(([f]) => !TEST.test(f)).map(([f, code]) => [f, new Set(uncommented(code).match(/[A-Za-z_$][\w$]*/g))]));
   const dead = [];
@@ -96,7 +91,6 @@ export function deadExports(sources) {
   return dead.sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
 }
 
-/** The console's sources and its extensions' console layers: `{ path from the console's root: text }`. */
 export function consoleSources() {
   const globs = ["app/**/*.{ts,vue}", "layers/*/app/**/*.{ts,vue}", "server/**/*.ts", "*.ts", "e2e/probe/**/console/**/*.{ts,vue}", "../../extensions/*/debussy_*/console/**/*.{ts,vue}"];
   const files = globs.flatMap((g) => globSync(g, { cwd: ROOT, exclude: (name) => name === "node_modules" || name.startsWith(".") }));

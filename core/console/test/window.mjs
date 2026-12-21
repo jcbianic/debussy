@@ -1,6 +1,6 @@
-// A DOM for the presenters' tests: happy-dom's window, its names made global before Vue first reads `document`. Its events too,
-// over Node's own: happy-dom dispatches only its own. And its web storages: Node 25+ already declares `localStorage` and `sessionStorage`
-// on `globalThis` (undefined without `--localstorage-file`), so the name's presence says nothing.
+// happy-dom's window, its names made global before Vue first reads `document`. Its events too, over Node's own: happy-dom dispatches only its own.
+// And its web storages: Node 25+ already declares `localStorage` and `sessionStorage` on `globalThis` (undefined without `--localstorage-file`), so
+// the name's presence says nothing.
 import { Window } from "happy-dom";
 
 const window = new Window({ url: "http://localhost/" });
