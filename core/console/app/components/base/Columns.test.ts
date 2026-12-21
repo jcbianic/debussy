@@ -487,7 +487,7 @@ test("the board rests: a tick of the page's clock that changes no word draws no 
   const at = ref(Date.parse("2026-11-09T12:00:00Z"));
   const since = (iso: string): Partial<PlacedActivity> => ({ word: "running", since: iso, handler: "h1", handler_name: "Tri" });
   const columns: CardColumn[] = [{ id: "work", label: "Travail", count: 2, groups: [], drain: false, states: [
-    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "doing", [], since("2026-11-09T10:00:00Z")), placed(2, "doing", [], since("2026-11-09T11:58:30Z"))] },
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(1, "doing", [], since("2026-11-09T10:00:00Z")), placed(2, "doing", [], since("2026-11-09T11:58:30Z"))] },
   ] }];
   const { findAll, updates } = await mount(Columns, props({ columns, clock: () => at.value }));
   const words = () => findAll(".cardtile__since").map((s) => text(s));
@@ -504,7 +504,7 @@ test("the board rests: a tick of the page's clock that changes no word draws no 
 test("a read that changed one card draws its tile alone: the others keep their rows, their faces and their deposit's link", async () => {
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const }, faure: { id: "faure", name: "Fauré", has_face: false, state: "au travail", presence: "working" as const } };
   const delegated = [{ agent: "faure", agent_name: "Fauré", session: "s-2" }] as PlacedActivity["participants"];   // a face beside the handler's, on the card that changes
-  const read = (title: string): CardColumn[] => [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const read = (title: string): CardColumn[] => [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1, deposited: [{ id: "plan", label: "Plan", count: 1, asked: "" }] }),
     { ...placed(2, "todo", [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel", participants: delegated, deposited: [{ id: "plan", label: "Plan", count: 1, asked: "" }] }), title_provisional: title === "" },
   ] }] }];
@@ -516,4 +516,81 @@ test("a read that changed one card draws its tile alone: the others keep their r
   assert.deepEqual([drawn.Columns, drawn.CardTile, drawn.PersonaFace], [1, 1, undefined]);   // the changed tile alone, and none of the faces, its own included
   assert.equal(findAll("[data-test=board-card-face]").length, 1);
   assert.deepEqual(findAll("[data-test=board-card]").map((c) => c.hasAttribute("data-provisional")), [false, false]);
+});
+
+// ---- Lanes: the board cut by lot (card 597) ----
+const inLot = (p: PlacedCard, lot: string): PlacedCard => ({ ...p, card: { ...p.card, lot } });
+const laneColumns = (): CardColumn[] => [
+  { id: "todo", label: "À faire", count: 3, groups: [], drain: false, states: [
+    { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [inLot(placed(1, "todo"), "1.0"), inLot(placed(2, "todo"), "2.0"), placed(3, "todo")] },
+  ] },
+  { id: "work", label: "Travail", count: 2, groups: [{ parent: 40, here: 2, cards: [inLot(placed(40, "doing"), "1.0"), inLot(placed(41, "doing"), "1.0"), inLot(placed(42, "doing"), "2.0")] }], drain: false, states: [
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 3, end: "", total: 0, lots: {}, cards: [inLot(placed(4, "doing"), "2.0")] },
+    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [] },
+  ] },
+  { id: "done", label: "Livré", count: 8, groups: [], drain: false, states: [
+    { state: "done", label: "Livré", start: false, fold: false, grouped: 0, end: "done", total: 8, lots: { "1.0": 5, "2.0": 2, "": 1 }, cards: [inLot(placed(5, "done"), "1.0"), inLot(placed(6, "done"), "2.0")] },
+  ] },
+];
+const lane = (lot: string, more = {}) => ({ lot, landed: false, count: 1, owed: 0, folded: false, ...more });
+const LANES = [lane("1.0"), lane("2.0"), lane("")];
+const lanesProps = (more = {}) => props({ columns: laneColumns(), lanes: LANES, splits: [{ ...SPLIT40, columns: ["work"] }], stateTo: (state: string, lot?: string) => (lot === "" ? "" : `/boards/flux/states/${state}${lot ? `?lot=${lot}` : ""}`), ...more });
+const cardIds = (find: (s: string) => unknown, findAll: (s: string) => Element[]) => findAll("[data-test=board-card]").map((c) => c.querySelector(".cardtile__title")!.textContent!.replace("Carte ", "")).map(Number).sort((a, b) => a - b);
+
+test("597:C4 every card drawn in columns is drawn in lanes, once, in the lane of its lot", async () => {
+  const columns = await mount(Columns, props({ columns: laneColumns(), splits: [{ ...SPLIT40, columns: ["work"] }] }));
+  const inColumns = cardIds(columns.find, columns.findAll);
+  columns.unmount();
+  const { find, findAll } = await mount(Columns, lanesProps({ slots: undefined }));
+  const inLanes = cardIds(find, findAll);
+  assert.deepEqual(inLanes, inColumns);
+  assert.equal(new Set(inLanes).size, inLanes.length);
+  const laneOf = (n: number) => [...findAll("[data-test=board-card]")].find((c) => c.querySelector(".cardtile__title")!.textContent === `Carte ${n}`)!.closest("[data-lane]")!.getAttribute("data-lane");
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 40, 41, 42].map(laneOf), ["1.0", "2.0", "", "2.0", "1.0", "2.0", "1.0", "1.0", "2.0"]);
+});
+
+test("597:C2 by lanes, one head per column stands above them, and no cell has a head of its own", async () => {
+  const { find, findAll } = await mount(Columns, lanesProps());
+  assert.deepEqual(findAll(".columns__track > .columns__headcell .columns__head b").map(text), ["À faire", "Travail", "Livré"]);
+  assert.equal(findAll(".columns [data-lane] .columns__head").length, 0);
+  // a column of two states carries a line each in its head, an end state its « voir les 8 » there
+  assert.deepEqual(findAll("[data-test=board-head-state-doing], [data-test=board-head-state-review]").map(text), ["En cours", "En revue"]);
+  assert.equal(text(find(".columns__track [data-test=board-state-all-done]")), "voir les 8");
+});
+
+test("a folded lane draws its head and no cell", async () => {
+  const { find, findAll } = await mount(Columns, lanesProps({ lanes: [lane("1.0", { folded: true }), lane("2.0"), lane("")] }));
+  assert.equal(find("[data-lane=\"1.0\"]"), null);
+  assert.ok(find("[data-lane=\"2.0\"]"));
+  assert.equal(findAll("[data-lane-head]").length, 3);
+});
+
+test("a lane's end cell links « voir les N » on its lot, without a link where the page has none", async () => {
+  const { find } = await mount(Columns, lanesProps());
+  const see = (lot: string) => find(`[data-lane="${lot}"][data-test=board-column-done] [data-test^=board-state-]:is(a, .columns__state-total)`);
+  assert.equal(text(see("1.0")), "voir les 5");
+  assert.equal(see("1.0")!.getAttribute("href"), "/boards/flux/states/done?lot=1.0");
+  assert.equal(text(see("")), "1");
+  assert.equal(see("")!.getAttribute("href"), null);
+});
+
+test("the start slot is drawn once, above the lanes, in the column of the birth state", async () => {
+  const wrapper = defineComponent({ render: () => h(Columns, lanesProps(), { start: () => h("button", { "data-test": "new" }, "Nouvelle carte") }) });
+  const { findAll, find } = await mount(wrapper);
+  assert.equal(findAll("[data-test=new]").length, 1);
+  assert.ok(find(".columns__start [data-test=new]"));
+});
+
+test("the lane slot is drawn once a lane, with its lane", async () => {
+  const wrapper = defineComponent({ render: () => h(Columns, lanesProps(), { lane: ({ lane: l }: { lane: { lot: string } }) => h("i", { "data-test": "head" }, l.lot) }) });
+  const { findAll } = await mount(wrapper);
+  assert.deepEqual(findAll("[data-test=head]").map(text), ["1.0", "2.0", ""]);
+});
+
+test("a scroll of the cells carries the heads' track along", async () => {
+  const { find } = await mount(Columns, lanesProps());
+  const grid = find(".columns")! as HTMLElement;
+  Object.defineProperty(grid, "scrollLeft", { value: 40, configurable: true });
+  fire(grid, "scroll");
+  assert.equal((find(".columns__track") as HTMLElement).style.transform, "translateX(-40px)");
 });

@@ -7,18 +7,28 @@ import type { Lane } from "../../utils/columnOrder";
 const props = withDefaults(defineProps<{
   columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { id: number }) => string; sessionTo: (id: string) => string;
   clock?: () => number; folds?: TileFolds; splits?: CardSplit[]; watched?: Record<number, TileWatch>; agents?: Record<string, TileAgent>;
-  presence?: { working: string; quiet: string }; owed?: number[]; lanes?: Lane[]; stateTo?: (state: string) => string; depositTo?: (card: { board: string; id: number }, type: string) => string;
+  presence?: { working: string; quiet: string }; owed?: number[]; lanes?: Lane[]; stateTo?: (state: string, lot?: string) => string; depositTo?: (card: { board: string; id: number }, type: string) => string;
 }>(), { clock: () => 0, folds: () => ({ dense: false, splits: {}, cards: {} }), splits: () => [], watched: () => ({}), owed: () => [], agents: () => ({}), presence: () => ({ working: "", quiet: "" }), depositTo: undefined, stateTo: undefined, lanes: undefined });
 const { t } = useI18n();
 /** The rows of cells: one without a lane (the columns), else one per lane, folded or not. */
 const rows = computed(() => props.lanes ?? [undefined]);
 const bands = computed(() => splitRows(props.splits, props.columns.map((c) => c.id)));
 const splitOf = (parent: number) => props.splits.find((x) => x.parent === parent);
-const drawing = (col: CardColumn) => columnDrawing({ columns: props.columns, splits: props.splits }, col.id, props.owed);
-const groupsOf = (col: CardColumn) => drawing(col).halos;
+const drawing = (col: CardColumn, lot?: string) => columnDrawing({ columns: props.columns, splits: props.splits }, col.id, props.owed, lot);
+const groupsOf = (col: CardColumn, lot?: string) => drawing(col, lot).halos;
 const owedSet = computed(() => new Set(props.owed));
 const isOwed = (p: PlacedCard) => owedSet.value.has(p.card.id);
-const pinnedOf = (col: CardColumn) => drawing(col).pinned;
+const pinnedOf = (col: CardColumn, lot?: string) => drawing(col, lot).pinned;
+/** Where a state's « voir les N » leads, by lane: empty when the page has no word for it (the lane of no lot). */
+const seeAllTo = (s: { state: string }, lane?: Lane) => props.stateTo?.(s.state, lane?.lot) ?? "";
+/** The grid by lanes, in rows: the bands, the start slot's row, then for each lane its head and its cells. */
+const bandRows = computed(() => bands.value.reduce((n, b) => Math.max(n, b.row + 1), 0));
+const headRow = (i: number) => bandRows.value + 2 + 2 * i;
+const birth = computed(() => props.columns.findIndex((c) => c.states.some((s) => s.start)));
+/** The heads' track follows the cells' scroll, written straight to the style: a reactive offset would draw every cell at each scroll event. */
+const track = ref<HTMLElement>();
+const follow = (e: Event) => { if (track.value) track.value.style.transform = `translateX(${-(e.currentTarget as HTMLElement).scrollLeft}px)`; };
+/** The strays, those owed to the Director first (card 475). */
 const straysFirst = computed(() => [...props.strays.filter(isOwed), ...props.strays.filter((p) => !isOwed(p))]);
 const pinnedIn = (s: { cards: PlacedCard[] }) => s.cards.filter(isOwed).length;
 const toneOf = (parent: number) => bands.value.find((b) => b.split.parent === parent)?.tone ?? "family";
@@ -41,24 +51,37 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
 </script>
 
 <template>
-  <div class="columns" :data-split="splits.length > 0 || undefined" :style="{ '--sk-rows': bands.reduce((n, b) => Math.max(n, b.row + 1), 0) + 1, '--sk-cols': columns.length }" data-test="board-columns">
+  <div v-if="lanes" class="columns__heads" data-test="board-heads">
+    <div ref="track" class="columns__track" :style="{ '--sk-cols': columns.length }">
+      <div v-for="col in columns" :key="col.id" class="columns__headcell" :data-test="`board-head-${col.id}`">
+        <BaseColumnHead :column="col" :state-to="stateTo" lanes>
+          <template #drain="{ column }"><slot name="drain" :column="column" /></template>
+          <template #limit="{ state }"><slot name="limit" :state="state" /></template>
+        </BaseColumnHead>
+      </div>
+    </div>
+  </div>
+  <div class="columns" :data-split="splits.length > 0 || undefined" :data-lanes="lanes ? '' : undefined" :style="{ '--sk-rows': bandRows + 1, '--sk-cols': columns.length }" data-test="board-columns" @scroll.passive="lanes && follow($event)">
     <BaseSplitBand v-for="b in bands" :key="b.split.parent" :split="b.split" :to="cardTo({ id: b.split.parent })" :tone="b.tone"
                    :style="{ '--sk-row': b.row + 1, '--sk-from': b.from + 1, '--sk-to': b.to + 1 }"
                    :folded="splitFolded(folds, b.split.parent)" @fold="emit('foldSplit', b.split.parent, !splitFolded(folds, b.split.parent))" />
-    <template v-for="lane in rows" :key="lane?.lot ?? ''">
-    <section v-for="col in columns" :key="col.id" class="columns__column" :data-test="`board-column-${col.id}`">
+    <div v-if="lanes && birth >= 0" class="columns__start" :style="{ '--sk-row': bandRows + 1, '--sk-col': birth + 1 }"><slot name="start" /></div>
+    <template v-for="(lane, i) in rows" :key="lane?.lot ?? ''">
+    <div v-if="lane" class="columns__lane" :style="{ '--sk-row': headRow(i) }" :data-lane-head="lane.lot"><slot name="lane" :lane="lane" /></div>
+    <template v-if="!lane?.folded">
+    <section v-for="(col, c) in columns" :key="col.id" class="columns__column" :data-lane="lane?.lot" :style="lane ? { '--sk-row': headRow(i) + 1, '--sk-col': c + 1 } : undefined" :data-test="`board-column-${col.id}`">
       <BaseColumnHead v-if="!lanes" :column="col" :state-to="stateTo">
         <template #drain="{ column }"><slot name="drain" :column="column" /></template>
         <template #limit="{ state }"><slot name="limit" :state="state" /></template>
       </BaseColumnHead>
-      <slot v-if="col.states.some((s) => s.start)" name="start" />
-      <section v-if="pinnedOf(col).length" class="columns__pinned" data-test="board-pinned">
+      <slot v-if="!lane && col.states.some((s) => s.start)" name="start" />
+      <section v-if="pinnedOf(col, lane?.lot).length" class="columns__pinned" data-test="board-pinned">
         <h3 class="columns__pinned-head">{{ t('shell.columns.pinned') }}</h3>
-        <BaseCardTile v-for="p in pinnedOf(col)" :key="p.card.id" :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :clock="clock" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)"
+        <BaseCardTile v-for="p in pinnedOf(col, lane?.lot)" :key="p.card.id" :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :clock="clock" :busy="busy" :folded="isFolded(p, stateOf(col, p)?.fold)"
                       :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
       </section>
-      <BaseSplitGroup v-for="g in groupsOf(col)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ id: g.parent })" :tone="toneOf(g.parent)">
+      <BaseSplitGroup v-for="g in groupsOf(col, lane?.lot)" :key="g.parent" :group="g" :split="splitOf(g.parent)" :to="cardTo({ id: g.parent })" :tone="toneOf(g.parent)">
         <template #default="{ placed: p }">
           <p v-if="isOwed(p)" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: 1 }) }}</p>
           <BaseCardTile v-else :placed="p" :state="stateOf(col, p)?.label ?? ''" :labelled="col.states.length > 1" :meta="p.card.id === g.parent ? splitOf(g.parent) : undefined"
@@ -66,21 +89,22 @@ const cardHandlerTo = (p: PlacedCard) => (p.activity.handler ? props.sessionTo(p
                         @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, stateOf(col, p)?.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
         </template>
       </BaseSplitGroup>
-      <div v-for="s in col.states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
-        <div v-if="col.states.length > 1 || s.label !== col.label" class="columns__state-head">
+      <div v-for="s in drawing(col, lane?.lot).states" :key="s.state" class="columns__state" :data-test="`board-state-${s.state}`">
+        <div v-if="col.states.length > 1 || s.label !== col.label || (lane && s.end && s.total > 0)" class="columns__state-head">
           <span>{{ s.label }}</span><small v-if="s.start">{{ $t('shell.columns.birth') }}</small>
-          <NuxtLink v-if="s.end && s.total > 0 && stateTo" :to="stateTo(s.state)" class="columns__state-total columns__see-all" :data-test="`board-state-all-${s.state}`">{{ $t('shell.columns.seeAll', { n: s.total }) }}</NuxtLink>
+          <NuxtLink v-if="s.end && s.total > 0 && seeAllTo(s, lane)" :to="seeAllTo(s, lane)" class="columns__state-total columns__see-all" :data-test="`board-state-all-${s.state}`">{{ $t('shell.columns.seeAll', { n: s.total }) }}</NuxtLink>
           <span v-else-if="s.end && s.total > 0" class="num columns__state-total" :data-test="`board-state-total-${s.state}`">{{ s.total }}</span>
-          <slot v-if="col.states.length > 1" name="limit" :state="s.state" />
+          <slot v-if="!lane && col.states.length > 1" name="limit" :state="s.state" />
         </div>
         <BaseCardTile v-for="p in s.cards.filter((c) => !isOwed(c))" :key="p.card.id" :placed="p" :state="s.label" :clock="clock" :busy="busy" :folded="isFolded(p, s.fold)"
                       :to="cardTo(p.card)" :card-handler-to="cardHandlerTo(p)" :watch="watched[p.card.id]" :faces="facesOf(p)" :deposit-to="depositOf(p)" :quota-turn="turns.get(p.card.id)"
                       @relaunch="(card) => emit('relaunch', card)" @decide="(card) => emit('decide', card)" @keeper="(card, by) => emit('keeper', card, by)" @agent="(id) => emit('agent', id)" @reply="(card, r) => emit('reply', card, r)" @retell="(card, line) => emit('retell', card, line)" @fold="(card) => emit('fold', card, !isFolded(p, s.fold))"><template #mark="{ card }"><slot name="mark" :card="card" /></template></BaseCardTile>
         <p v-if="pinnedIn(s) > 0" class="columns__state-empty" data-test="board-pinned-trace">{{ t('shell.columns.pinnedHere', { n: pinnedIn(s) }) }}</p>
         <p v-if="col.states.length > 1 && s.grouped > 0" class="columns__state-empty" data-kind="above" data-test="split-above">{{ t('shell.split.above', { n: s.grouped }) }}</p>
-        <p v-else-if="!s.cards.length && !s.grouped" class="columns__state-empty">—</p>
+        <p v-else-if="!s.cards.length && !s.grouped && !(lane && s.total > 0)" class="columns__state-empty">—</p>
       </div>
     </section>
+    </template>
     </template>
   </div>
   <section v-if="strays.length" class="columns__strays" data-test="board-strays">
