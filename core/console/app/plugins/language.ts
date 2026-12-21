@@ -1,6 +1,5 @@
-// The language of the page, before anything draws (ADR 0082). The gateway's open route, GET /director, gives the id, to name the reader's cookie (`debussy-lang-<id>`, one per instance on a machine),
-// and the language, for a browser that has no cookie. The answer is kept in `useState`, so that the door's middleware does not ask again
-// and the browser hydrates from the server's page. The language is decided once, on the server, and kept in `useState("language")`: the browser never reads the cookie while it hydrates,
+// The language of the page, before anything draws (ADR 0082): GET /director gives the id (the cookie `debussy-lang-<id>` is one per instance) and a default for a browser with no cookie.
+// Decided once on the server and kept in `useState("language")`: the browser never reads the cookie while it hydrates,
 // or a cookie written meanwhile (another tab) would make it pick another language than the server drew.
 import type { Schemas } from "~/utils/gateway.gen";
 import { languageCookie, languageOf } from "~/utils/locale";
