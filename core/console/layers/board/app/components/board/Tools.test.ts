@@ -78,3 +78,16 @@ test("476:C7 on the clone the search is of its branches, cards are not folded, a
   assert.equal(find("[data-test=board-dense]"), null);
   assert.deepEqual([...find("[data-test=board-tab]")!.querySelectorAll("button")].map((b) => b.textContent!.trim()), ["Cartes", "Livré", "Journal", "Clone"]);
 });
+
+test("597:C9 without the lots' switch the board has none, and with it the switch says whether the lanes are on", async () => {
+  const none = await mount(Tools, props());
+  assert.equal(none.find("[data-test=board-by-lot]"), null);
+  const { find, set, emitted } = await mount(Tools, props({ byLot: false }));
+  assert.equal(find("[data-test=board-by-lot]")!.getAttribute("aria-pressed"), "false");
+  (find("[data-test=board-by-lot]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.byLot, [[]]);
+  await set({ byLot: true });
+  assert.equal(find("[data-test=board-by-lot]")!.getAttribute("aria-pressed"), "true");
+  await set({ tab: "journal" });
+  assert.equal(find("[data-test=board-by-lot]"), null);
+});

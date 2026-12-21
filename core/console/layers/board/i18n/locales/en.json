@@ -357,7 +357,18 @@
       "tab": "Board view",
       "agentCards": "{name}'s cards",
       "clearAgent": "Remove the filter: {name}'s cards",
-      "clear": "Remove the filter"
+      "clear": "Remove the filter",
+      "byLot": "By lot",
+      "byLotHint": "One row a lot, under the same columns"
+    },
+    "lanes": {
+      "none": "No lot",
+      "noneGoal": "The cards no lot carries",
+      "landed": "landed",
+      "count": "{n} card | {n} cards",
+      "owed": "{n} for you",
+      "fold": "Fold the lane",
+      "unfold": "Unfold the lane"
     },
     "tabs": {
       "cards": "Cards",

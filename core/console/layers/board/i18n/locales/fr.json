@@ -357,7 +357,18 @@
       "tab": "Vue du board",
       "agentCards": "Cartes de {name}",
       "clearAgent": "Retirer le filtre : cartes de {name}",
-      "clear": "Retirer le filtre"
+      "clear": "Retirer le filtre",
+      "byLot": "Par lot",
+      "byLotHint": "Une rangée par lot, sous les mêmes colonnes"
+    },
+    "lanes": {
+      "none": "Sans lot",
+      "noneGoal": "Les cartes qu'aucun lot n'emporte",
+      "landed": "atterri",
+      "count": "{n} carte | {n} cartes",
+      "owed": "{n} à vous",
+      "fold": "Replier le couloir",
+      "unfold": "Déplier le couloir"
     },
     "tabs": {
       "cards": "Cartes",
