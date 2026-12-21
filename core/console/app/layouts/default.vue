@@ -47,7 +47,7 @@ const libraryTerm = () => libraryFilterOf(route.query).q;
 const agentLibrary = useAgentLibrary(onLibrary, libraryTerm);
 const libraryReads = [agentLibrary, useBoardLibraryTally(onLibrary, libraryTerm), useInstanceSkinsTally(onLibrary, libraryTerm)];
 provideLibraryBar({ tallies: Object.assign({}, ...libraryReads.map((r) => r.tallies)), sources: () => agentLibrary.sources.value?.map((s) => s.source), changed: () => Promise.all(libraryReads.map((r) => r.refresh())) });   // the sources plugged, as the selector of the bar and the address's `?source=` know them
-provideObservabilityCounts({ [tk("session.title")]: browserReads(() => useSessionRunning()), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) });
+provideObservabilityCounts(browserReads(() => ({ [tk("session.title")]: useSessionRunning(), [tk("card.title")]: useCardCount(onObservability), [tk("agent.assignments")]: useAssignmentCount(onObservability), [tk("queue.title")]: useQueueRunning(onObservability) }), onObservability()));
 provideOwners({ card: cardOwner, board: boardOwner });
 // The header's tools are read in the browser, once the page is drawn, and drawn there under one `<ClientOnly>`: a key a page reads at the server (the upkeep on the Instance page) would else reach the browser in the payload, which would hydrate the header onto other data (card 596, ADR 0104 D1). The server reads for them only on the Home, which draws their numbers.
 const { host, hostError, capacity, capacityError, ceilings, steward, providers, vibeQuota, quotaQueued, quota, reloadQuota, pace, relaunch, relaunching, tried, refusedAt, dismiss, restartInstance, restartFailure } = browserReads(() => {
@@ -71,14 +71,16 @@ const { about, update, check, checking, failure, apply, applying, applyFailure }
 const now = useNow();
 const clock = () => now.value;   // the header's clock, a getter that does not change: the layout is not drawn again every second
 const instanceDraft = browserReads(() => useInstanceDraft(() => about.value?.instance?.id ?? ""));
-const awaiting = useCardsAwaiting(onHome);
-const stats = useCardStats(onHome);
-const conversations = useInstanceConversations();   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`)
+const { awaiting, stats, conversations } = browserReads(() => ({
+  awaiting: useCardsAwaiting(onHome),
+  stats: useCardStats(onHome),
+  conversations: useInstanceConversations(),   // the Home's threads: the instance's conversations, one call; read on every page since the rail and the tab's title count those at the Director's hand (a read of the ledger alone, on `/changes`); the server reads it on the Home alone
+}), onHome());
 const awaitingOff = useBoardAwaiting();
 const hand = computed(() => (onHome() && !home.loading.value ? home.hand.value : homeHandOff(awaitingOff.value, conversations.conversations.value, now.value)));
 const { boards } = useBoardList();
 const threadBoards = computed(() => homeThreadBoards(boards.value).map((b) => b.id));
-const cardThreads = useCardsOfBoards(() => threadBoards.value, onHome);
+const cardThreads = browserReads(() => useCardsOfBoards(() => threadBoards.value, onHome), onHome());
 const pile = useThreadPile({ threads: () => home.threads.value, keep: onHome });
 const thread = useSessionThread(() => (pile.open.value ? pile.current.value?.session ?? "" : ""));
 const panelled = computed(() => pile.current.value);
@@ -120,8 +122,8 @@ const overlays = useOverlays();
 const evolution = useEvolutionDialog(() => "instance");
 const hubOpen = ref(false);
 watch(() => route.fullPath, () => (hubOpen.value = false));
-const fab = useBoardFab();
-const { shortcuts } = useInstanceShortcuts({ follow: true });
+const fab = useBoardFab();   // the floating button that puts a card on any board (the command `newCard` opens it)
+const { shortcuts } = browserReads(() => useInstanceShortcuts({ follow: true }));   // the keys are drawn in tooltips and `aria-keyshortcuts` alone: the defaults until they are read
 const observabilityTabs = useObservabilityTabs();
 const observability = computed(() => observabilityTabs.value.map((tab) => ({ ...tab, label: t("shell.observabilityTab", { tab: tab.label }), icon: OBSERVABILITY_NAV.icon })));
 const parent = computed(() => parentPath(crumbs.value));

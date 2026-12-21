@@ -86,3 +86,11 @@ test("a badge says what it counts to a screen reader, and wears its tone", async
   await set({ item: { ...item, badgeTone: undefined } });
   assert.equal(find("[data-test=nav-instance-badge]")!.getAttribute("data-tone"), null);
 });
+
+test("596:N1 the badge and the board's states are drawn only in the browser", async () => {
+  const pipeline = [{ id: "a", label: "Cadrage", n: 2, progress: 0 }];
+  const { find } = await mount(RailLink, { item: { ...item, pipeline }, path: "/", collapsed: false });
+  for (const part of ["badge", "pipeline", "hint"]) assert.ok(find(`[data-test=nav-instance-${part}]`)!.closest("[data-client-only]"), `${part} is under ClientOnly`);
+  for (const part of ["tag"]) assert.equal(find(`[data-test=nav-instance-${part}]`)!.closest("[data-client-only]"), null, `${part} is the server's`);
+  assert.equal(find("b")!.closest("[data-client-only]"), null);
+});

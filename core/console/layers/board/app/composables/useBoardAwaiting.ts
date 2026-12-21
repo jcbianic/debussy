@@ -2,6 +2,6 @@
 // Home's badge on the rail and in the tab's title when the Home is not shown. 0 until the counts are read.
 export function useBoardAwaiting(): ComputedRef<number> {
   const api = useBoardsApi();
-  const { data: counts } = usePolledRead("boards-counts", () => api.counts().catch(() => null), { default: () => null });
+  const { data: counts } = browserReads(() => usePolledRead("boards-counts", () => api.counts().catch(() => null), { default: () => null }));
   return computed(() => boardAwaitingTotal(counts.value));
 }
