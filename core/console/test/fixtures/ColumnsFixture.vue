@@ -5,7 +5,7 @@
 import type { CardColumn, PlacedCard } from "../../app/utils/tile";
 
 defineOptions({ inheritAttrs: false });
-defineProps<{ columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { board: string; id: number }) => string; sessionTo: (id: string) => string }>();
+defineProps<{ columns: CardColumn[]; strays: PlacedCard[]; busy: boolean; cardTo: (card: { id: number }) => string; sessionTo: (id: string) => string }>();
 </script>
 
 <template>

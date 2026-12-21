@@ -691,6 +691,10 @@ _Avoid_: Tag, label, category, epic
 A release target a board declares, by a name (`1.9.0`) and a goal, `open` until the Director lands it (ADR 0123). A card is carried by one open lot of its board, or none. French: *lot*.
 _Avoid_: Release, target, milestone, version
 
+**Couloir**:
+A display mode of the board's Cards view: one row for each lot (and one for no lot) under the same columns, under a single head of columns (card 597). It is not a workflow *lane*, which ADR 0069 withdrew. French: *couloir*.
+_Avoid_: Lane (the workflow's), swimlane
+
 **Lot Steward**:
 The post a board declares (`[lots] steward`) for one conversation per lot, opened by the Director's message. It reads cards and attaches them to a lot; it moves no card and sets no lot (ADR 0123 D7). French: *steward de lot*.
 _Avoid_: Release manager, lot agent

@@ -30,4 +30,4 @@ La release du Plan comme support ; `[[lots]]` dans le fichier du board ; un arte
 
 ## Tranches
 
-T1 (construite) : le board déclare ses lots (`board lot`, `board unlot`, `board show`). T2 (construite, PR suivante) : la carte porte son lot, avec le rail et la tuile de la console. T3 (carte séparée, board Medicis) : Inklyne s'en sert. Carte 598 : T1 la page (D6), T2 le steward (D7), T3 sa conversation sur la page.
+T1 (construite) : le board déclare ses lots (`board lot`, `board unlot`, `board show`). T2 (construite, PR suivante) : la carte porte son lot, avec le rail et la tuile de la console. T3 (carte séparée, board Medicis) : Inklyne s'en sert. T4 (carte 597) : la console les montre en couloirs, un mode de la vue Cartes (voir **Couloir** au glossaire), le compte d'un état de fin se lisant par lot (`CardsAtState.lots`). Carte 598 : T1 la page (D6), T2 le steward (D7), T3 sa conversation sur la page.

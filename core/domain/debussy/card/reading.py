@@ -543,6 +543,7 @@ class Reading:
         ended = {b: [s.id for s in cycles[b].cards.states if cycles[b].cards.outcome(s.id)] for b in boards}
         found: dict[str, builtins.list[CardEntry]] = {b: [] for b in boards}
         totals: dict[str, int] = {}
+        by_lot: dict[str, dict[str, int]] = {}
         with self._lock:
             for c in self._store.listed(board=boards, query=query, ids=only, outside=ended):  # the cards in progress, all of them
                 found[c.board].append(c)
@@ -554,7 +555,8 @@ class Reading:
                     found[alone] += self._store.listed(
                         board=alone, state=state, query=query, ids=only, limit=cut, by=cycles[alone].cards.sort(state).by
                     )
-                    totals[state] = self._store.counted(board=alone, state=state, query=query, ids=only)
+                    by_lot[state] = self._store.counted_by_lot(board=alone, state=state, query=query, ids=only)
+                    totals[state] = sum(by_lot[state].values())
             tally = self._store.tally(ended)
             filtered = alone and (query or only is not None)
             total_of = {b: tally.get(b, (0, 0))[0] for b in boards}
@@ -569,7 +571,16 @@ class Reading:
         shown: dict[str, CardsOnBoard] = {}
         for b, read in zip(boards, reads, strict=True):
             shown[b] = self._on_board(
-                b, cycles[b], found[b], read, drawn[b], placed, totals if b == alone else {}, total_of[b], tally.get(b, (0, 0))[1]
+                b,
+                cycles[b],
+                found[b],
+                read,
+                drawn[b],
+                placed,
+                totals if b == alone else {},
+                by_lot if b == alone else {},
+                total_of[b],
+                tally.get(b, (0, 0))[1],
             )
         return shown, failed
 
@@ -582,6 +593,7 @@ class Reading:
         drawn: _Drawn,
         placed: Mapping[int, PlacedCard],
         totals: Mapping[str, int],
+        lots: Mapping[str, Mapping[str, int]],
         total: int,
         open_cards: int,
     ) -> CardsOnBoard:
@@ -614,6 +626,7 @@ class Reading:
                         grouped=grouped_at[s],
                         end=states[s].end,
                         total=totals[s] if s in totals else len(at.get(s, [])) + grouped_at[s],
+                        lots=dict(lots.get(s, {})),
                     )
                     for s in col.states
                 ],

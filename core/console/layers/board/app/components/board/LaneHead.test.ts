@@ -1,0 +1,39 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mount } from "../../../../../test/mount.ts";
+import LaneHead from "./LaneHead.vue";
+
+const lane = (more = {}) => ({ lot: "1.9.0", landed: false, count: 7, owed: 0, folded: false, ...more });
+const lot = { name: "1.9.0", goal: "Livrer le board en couloirs", state: "open", cards: 7 };
+const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim();
+
+test("a lane's head names its lot, its goal in a line (whole in its title) and its count", async () => {
+  const { find } = await mount(LaneHead, { lane: lane(), lot });
+  assert.equal(text(find("[data-test=lane-name]")), "1.9.0");
+  assert.equal(text(find("[data-test=lane-goal]")), "Livrer le board en couloirs");
+  assert.equal(find("[data-test=lane-goal]")!.getAttribute("title"), "Livrer le board en couloirs");
+  assert.equal(text(find("[data-test=lane-count]")), "7 cartes");
+});
+
+test("the lane of no lot is named so, with no goal of a lot", async () => {
+  const { find } = await mount(LaneHead, { lane: lane({ lot: "" }) });
+  assert.equal(text(find("[data-test=lane-name]")), "Sans lot");
+  assert.ok(find("[data-test=lane-goal]"));
+});
+
+test("a landed lot says so", async () => {
+  const { find } = await mount(LaneHead, { lane: lane({ landed: true }), lot: { ...lot, state: "landed" } });
+  assert.ok(find("[data-test=lane-landed]"));
+  assert.equal((await mount(LaneHead, { lane: lane(), lot })).find("[data-test=lane-landed]"), null);
+});
+
+test("597:C6 the cards owed to you are counted in a folded lane only, and the button folds it", async () => {
+  const open = await mount(LaneHead, { lane: lane({ owed: 2 }), lot });
+  assert.equal(open.find("[data-test=lane-owed]"), null);
+  assert.equal(open.find("[data-test=lane-fold]")!.getAttribute("aria-expanded"), "true");
+  const { find, emitted } = await mount(LaneHead, { lane: lane({ owed: 2, folded: true }), lot });
+  assert.equal(text(find("[data-test=lane-owed]")), "2 à vous");
+  assert.equal(find("[data-test=lane-fold]")!.getAttribute("aria-expanded"), "false");
+  (find("[data-test=lane-fold]") as HTMLButtonElement).click();
+  assert.deepEqual(emitted.fold, [[]]);
+});

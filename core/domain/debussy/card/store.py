@@ -537,6 +537,11 @@ class CardStore:
         sql = "SELECT board, state, COUNT(*) FROM cards WHERE board<>'' AND archived_at IS NULL GROUP BY board, state ORDER BY board, state"
         return [(str(r[0]), str(r[1]), int(r[2])) for r in self._db.execute(sql)]
 
+    def counted_by_lot(self, *, board: str = "", state: str = "", query: str = "", ids: Iterable[int] | None = None) -> dict[str, int]:
+        """The cards `counted` counts (not archived), by lot (`""`: none)."""
+        where, args = _where(board, state, query, False, ids=ids)
+        return {lot: int(n) for lot, n in self._db.execute(f"SELECT lot, COUNT(*) FROM cards{where} GROUP BY lot", args)}
+
     def counted(
         self,
         *,
