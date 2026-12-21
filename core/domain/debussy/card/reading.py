@@ -573,7 +573,16 @@ class Reading:
         shown: dict[str, CardsOnBoard] = {}
         for b, read in zip(boards, reads, strict=True):
             shown[b] = self._on_board(
-                b, cycles[b], found[b], read, drawn[b], placed, totals if b == alone else {}, by_lot if b == alone else {}, total_of[b], tally.get(b, (0, 0))[1]
+                b,
+                cycles[b],
+                found[b],
+                read,
+                drawn[b],
+                placed,
+                totals if b == alone else {},
+                by_lot if b == alone else {},
+                total_of[b],
+                tally.get(b, (0, 0))[1],
             )
         return shown, failed
 
