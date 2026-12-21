@@ -324,6 +324,7 @@ class AgentPersona(AgentLink):
     writes none)."""
 
     has_face: bool
+    department: str = ""  # where its file sits it in the organisation: empty when it writes none
 
 
 class AgentOwn(View):

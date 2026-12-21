@@ -336,8 +336,9 @@ def show(
             lines.append("steward: no steward (steward = false)")
         else:
             lines.append(f"steward {d.steward.name} {d.steward.status}" if d.steward else "steward: none yet (debussy board tell)")
-        if len(d.conversations) > 1 or any(c.archived for c in d.conversations):
-            lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in d.conversations)]
+        talks = boards.steward_conversations(d.board.id)
+        if len(talks) > 1 or any(c.archived for c in talks):
+            lines += ["conversations:", *(f"  {c.name}{' (archived)' if c.archived else ''}" for c in talks)]
         if recruits := boards.recruits(d.board.id):
             lines += [
                 "recruits:",

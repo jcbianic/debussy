@@ -179,6 +179,7 @@ CASES: list[tuple[str, str, dict[str, Any] | None, int, object]] = [
     ("PUT", "/boards/{id}/definition", {"text": "x"}, 422, {"code": "DEFINITION"}),
     ("PATCH", "/boards/{id}", {"name": "Autre"}, 200, {"id": "idea", "name": "Autre"}),
     ("POST", "/boards/{id}/steward", {"text": "Alors ?"}, 200, {"outcome": "started", "name": "steward-idea"}),
+    ("GET", "/boards/{id}/steward", None, 200, []),
     ("GET", "/boards/{id}/recruits/{agent}/work", None, 200, {"board": "idea", "agent": "reviewer"}),
     ("GET", "/boards/{id}/stewards", None, 200, {"board": "idea", "at_work": ["card-handler"]}),
     ("PUT", "/boards/{id}/stewards/{post}", {"on": False}, 404, {"code": "STEWARD"}),

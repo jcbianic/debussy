@@ -27,7 +27,7 @@ export function boardWatchByCard(watch: BoardWatch | null | undefined): Record<n
   return out;
 }
 
-/** One of the conversations with a board's steward (`BoardDetail.conversations`, newest first, archived ones too): an assignment. */
+/** One of the conversations with a board's steward (`GET /boards/{id}/steward`, newest first, archived ones too): an assignment. */
 export type BoardConversation = Schemas["AssignmentView"];
 
 /** How a conversation is shown, in the rail and in the panel's column: its current session's title (the steward's, or the Director's), else its own. */
@@ -40,12 +40,6 @@ export const boardRecentConversations = (conversations: readonly BoardConversati
 /** The conversations the steward's panel draws, and `[` / `]` walk: the archived ones only when asked (the brick gives them newest first). */
 export const boardDrawnConversations = (conversations: readonly BoardConversation[], archived: boolean): BoardConversation[] =>
   conversations.filter((c) => archived || !c.archived);
-
-/** The two counters of the conversations with a board's steward: those open (not archived) and those for the Director (open, and the steward spoke last: `current.awaits`). */
-export const boardStewardTally = (conversations: readonly BoardConversation[]): { open: number; yours: number } => {
-  const open = conversations.filter((c) => !c.archived);
-  return { open: open.length, yours: open.filter((c) => !!c.current?.awaits).length };
-};
 
 /** An agent of the board's team (`GET /boards/{id}/recruits`, card 55, ADR 0079): the posts it holds, or its department when it holds none,
  * whether it is at work and how many cards it serves. The Board Steward's holder is the first, the head;

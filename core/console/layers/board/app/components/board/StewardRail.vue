@@ -3,13 +3,14 @@
 // of which asks to be shown (the page opens the panel on it), and « Nouvelle conversation ». What is told to it is told in the panel alone.
 // Presenter: the page opens the panel.
 import type { BoardDetail } from "../../utils/boards";
+import type { BoardConversation } from "../../utils/boardTeam";
 import type { Persona } from "~/utils/persona";
 
-const props = defineProps<{ detail: BoardDetail; now: number; persona?: Persona | null; folded?: boolean }>();   // `folded`: on the definition's page, where the fold takes its steward's name and counts its conversations
+const props = defineProps<{ detail: BoardDetail; conversations: readonly BoardConversation[]; now: number; persona?: Persona | null; folded?: boolean }>();   // `folded`: on the definition's page, where the fold takes its steward's name and counts its conversations
 defineEmits<{ pick: [name: string]; begin: [] }>();
 const { t } = useI18n();
 const { ago } = useFormat();
-const recent = computed(() => boardRecentConversations(props.detail.conversations));
+const recent = computed(() => boardRecentConversations(props.conversations));
 const open = ref(!props.folded);
 </script>
 

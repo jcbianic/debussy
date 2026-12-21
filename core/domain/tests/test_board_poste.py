@@ -45,7 +45,7 @@ def test_a_board_without_steward_shows_none_and_refuses_to_be_spoken_to(world):
     assert b.steward is None
     assert kind_of(lambda: world.boards.tell("seul", "bonjour")) == (Kind.REFUSED, "NO_STEWARD")
     assert kind_of(lambda: world.boards.ask_type("seul", NewType(id="analyse"))) == (Kind.REFUSED, "NO_STEWARD")
-    assert world.boards.get("seul").steward is None and world.boards.get("seul").conversations == []
+    assert world.boards.get("seul").steward is None and world.boards.steward_conversations("seul") == []
     assert [p for p in world.boards.posts() if p.scope == "board:seul"] == []
 
 
@@ -218,7 +218,7 @@ def test_the_relief_of_a_board_steward_is_found_by_its_thread_whatever_its_assig
     assert a.thread == "steward"
     birth = world.boards._birth_of(world.boards._store.board("livraison"), a)
     assert birth is not None and birth.thread == "steward"
-    assert [c.name for c in world.boards.get("livraison").conversations] == ["autre"]
+    assert [c.name for c in world.boards.steward_conversations("livraison")] == ["autre"]
 
 
 def test_a_board_steward_s_post_says_the_board_that_holds_its_requests_and_no_other_post_does(world):

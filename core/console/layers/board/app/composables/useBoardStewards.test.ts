@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ref } from "vue";
 import { gateway, mountComposable, tick, startEach } from "../../../../test/composable.ts";
 import { useBoardStewards } from "./useBoardStewards.ts";
+import { LEDGER } from "../../../../app/utils/polling.ts";
 
 startEach(import.meta.url);
 
@@ -224,4 +225,21 @@ test("switching a post closes its confirmation when it goes through and keeps it
   assert.equal(await result.switchSteward("watch", false), true);
   assert.equal(result.asking.value, "");
   await unmount();
+});
+
+test("586:C3 the watch is read once a minute, however the ledger moves, and at once when asked", async () => {
+  gateway.on("GET /api/boards/flux/stewards", stewards);
+  const { result, unmount } = await mountComposable(() => useBoardStewards("flux", () => false));
+  const reads = () => gateway.to("GET /api/boards/flux/stewards").length;
+  try {
+    LEDGER.said("g:0");
+    for (let s = 1; s <= 300; s++) { LEDGER.said(`g:${s}`); await tick(1000); }   // the ledger moves every second for 5 minutes
+    assert.ok(reads() <= 6, `read ${reads()} times in 5 minutes`);
+    const before = reads();
+    await result.refresh();
+    assert.equal(reads(), before + 1, "a gesture reads it at once");
+  } finally {
+    LEDGER.lost();
+    await unmount();
+  }
 });

@@ -121,8 +121,14 @@ const { boards: instanceBoards } = useBoardList();   // the instance's own board
 const send = async (text: string, attached: File[]) => {
   if (evolving.mode.value === "card") return evolving.say(text, attached);
   await b.tell(text, attached, talk.target.value);
-  talk.told();
+  await Promise.all([talk.told(), veille.refresh()]);   // the watch is read on a slow tick: a gesture that puts an agent to work reads it at once
 };
+// The same for a word to a recruit and a card relaunched: the agent they wake shows at work now, not at the next tick.
+const tellRecruit = async (text: string) => { await recruited.tell(text); await veille.refresh(); };
+const relaunch = async (card: number) => { await b.relaunch(card); await veille.refresh(); };
+const reply = async (...a: Parameters<typeof answering.answer>) => { await answering.answer(...a); await veille.refresh(); };
+const retell = async (...a: Parameters<typeof answering.retell>) => { await answering.retell(...a); await veille.refresh(); };
+const run = async (...a: Parameters<typeof runRoutine>) => { await runRoutine(...a); await veille.refresh(); };
 const message = ref("");
 const files = ref<File[]>([]);
 // A request written in the panel: it opens a card of the instance's own board, and its handler's conversation is shown.
@@ -240,7 +246,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseNotice v-if="lotting.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-lot-pick-error">{{ lotting.failure.value }}</BaseNotice>
       <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
-                   :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent, lot)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
+                   :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent, lot)" @relaunch="relaunch" @reply="reply" @retell="retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #mark="{ card }">
           <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
           <BoardLotPick :card="card.id" :title="card.title" :lot="card.lot" :lots="data.board.lots" :busy="lotting.busy.value" @pick="(to: string) => b.setLot(card.id, to)" />
@@ -278,7 +284,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseFold v-if="!data.board.problem && gates.total" name="board-page-gates" :title="$t('board.page.gates')" icon="i-lucide-gavel" :count="gates.total">
         <BoardGates :gates="gates" @open="decide" />
       </BaseFold>
-      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="runRoutine" @switch="switchRoutine" />
+      <BoardRoutinesFold v-if="data.board.routines.length" :board="data.board.id" :routines="routines" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" :chosen="routineChosen" @open="routineShown = $event" @run="run" @switch="switchRoutine" />
       <BaseFold v-if="!data.board.problem" name="board-page-stats" :title="$t('board.page.stats')" icon="i-lucide-chart-column">
         <BoardStatsFacts :stats="stats" />
         <p v-if="stats" class="board-fold-foot"><NuxtLink :to="`/boards/${data.board.id}/stats`" data-test="board-stats-stays">{{ $t('board.stays.link') }}</NuxtLink></p>
@@ -302,10 +308,10 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
                        :keeper="veille.keeperName.value" :target="veille.target.value" :session="veille.session.value" :live="veille.live.value" :now="now"
                        :busy="veille.switching.busy.value || veille.relieving.busy.value" :failure="veille.switching.failure.value || veille.relieving.failure.value" :asking="veille.asking.value" :relief="veille.relieved.value"
                        @choose="veille.choose" @ask="askChange" @switch="veille.switchSteward" @confirming="veille.ask" @dismiss="veille.asking.value = ''" @relieve="veille.relieve" />
-    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="runRoutine" @switch="switchRoutine" />
+    <BoardRoutinePanel v-model:open="routineOpen" :board="data.board" :routine="routineOne" :states="data.board.states" :now="now" :busy="routining.busy.value" :failure="routining.failure.value" @run="run" @switch="switchRoutine" />
     <BoardAgentPanel v-model:open="recruited.open.value" v-model:tab="recruited.tab.value" :recruit="recruitedOne" :presence="boardPresence(atWork, recruited.agent.value)" :work="agentWork.work.value ?? null" :board="id" :card-to="cardTo" :session-to="sessionTo"
                      :title="recruited.title.value" :context="recruited.context.value" :conversations="recruited.conversations.value" :session="recruited.session.value"
-                     :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="recruited.tell"
+                     :persona="recruitedFace" :agent-to="recruited.agent.value ? agentPath(recruited.agent.value) : ''" :send="tellRecruit"
                      :selected="recruited.selected.value" :fresh="recruited.fresh.value" :now="now"
                      :speech="$t('board.page.talkSpeech')" :start="$t('board.page.talkStart')"
                      @pick="recruited.pick" @begin="recruited.begin" @retitled="recruited.reload" />

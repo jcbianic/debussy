@@ -11,15 +11,21 @@ const reads = () => gateway.calls.filter((c) => c.path !== "/api/director/person
 
 const talk = (name: string, id: string, archived = false) => ({ name, archived, current: { id, name, status: "done" } });
 type Detail = Parameters<typeof useBoardSteward>[0];
-const board = (conversations: ReturnType<typeof talk>[], steward = conversations.find((c) => !c.archived)?.current ?? null): Detail =>
-  ref({ board: { id: "flux" }, steward, conversations } as never) as Detail;
+/** The board's detail (its steward and its tally, no conversations), whose conversations the gateway serves at `/steward`. */
+const board = (conversations: ReturnType<typeof talk>[], steward = conversations.find((c) => !c.archived)?.current ?? null): Detail => {
+  gateway.on("GET /api/boards/flux/steward", conversations);
+  const open = conversations.filter((c) => !c.archived);
+  return ref({ board: { id: "flux" }, steward, tally: { open: open.length, yours: open.filter((c) => (c.current as { awaits?: boolean } | null)?.awaits).length } } as never) as Detail;
+};
+const steward = () => gateway.calls.filter((c) => c.path === "/api/boards/flux/steward");
 const noop = async () => undefined;
 
 test("the default is the board's steward; picking a conversation shows it and aims a message at it; begin aims at a new one", async () => {
   const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]), noop));
+  result.open.value = true;
+  await settle();
   assert.equal(result.selected.value, "steward-flux.2");
   assert.equal(result.target.value, undefined);
-  result.open.value = true;
   result.pick("steward-flux");
   await tick(0);
   assert.deepEqual([result.selected.value, result.target.value, result.session.value?.id, result.shown.value], ["steward-flux", { conversation: "steward-flux" }, "s1", "s1"]);
@@ -33,10 +39,11 @@ test("the default is the board's steward; picking a conversation shows it and ai
 test("a new conversation told is the one shown once born", async () => {
   const detail = board([talk("steward-flux", "s1")]);
   const { result, unmount } = await mountComposable(() => useBoardSteward(detail, noop));
-  result.begin();
-  detail.value = board([talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]).value;
   result.open.value = true;
-  result.told();
+  await settle();
+  result.begin();
+  gateway.on("GET /api/boards/flux/steward", [talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]);   // the message gave it birth
+  await result.told();   // reads the conversations again before choosing the newest
   assert.equal(result.fresh.value, false);
   assert.equal(result.selected.value, "steward-flux.2");
   await unmount();
@@ -46,7 +53,8 @@ test("closing a conversation posts its outcome by its key, leaves the one shown,
   gateway.on("POST /api/assignments/assignment%3A7/close", { archived: true, outcome: "dropped" });
   let reloaded = 0;
   const detail = board([{ ...talk("steward-flux", "s1"), key: "assignment:7" } as never]);
-  const { result, unmount } = await mountComposable(() => useBoardSteward(detail, async () => { reloaded++; }));
+  const { result, unmount } = await mountComposable(() => useBoardSteward(detail, async () => { reloaded++; }, true));
+  await settle();
   result.pick("steward-flux");
   assert.equal(await result.close("assignment:7", "dropped"), true);
   assert.deepEqual(gateway.to("POST /api/assignments/assignment%3A7/close").map((c) => c.body), [{ outcome: "dropped" }]);
@@ -58,7 +66,8 @@ test("closing a conversation posts its outcome by its key, leaves the one shown,
 
 test("the conversations are walked in the order they are drawn: [ goes to the one above, ] to the one below, and stops at the ends", async () => {
   const detail = board([talk("steward-flux.3", "s3"), talk("steward-flux.2", "s2", true), talk("steward-flux", "s1")], null);
-  const { result, unmount } = await mountComposable(() => useBoardSteward(detail, noop));
+  const { result, unmount } = await mountComposable(() => useBoardSteward(detail, noop, true));
+  await settle();
   assert.deepEqual(result.walkable.value.map((c) => c.name), ["steward-flux.3", "steward-flux"]);   // the archived ones are left out unless asked
   result.step(1);   // nothing is shown yet: the first one
   assert.equal(result.selected.value, "steward-flux.3");
@@ -76,25 +85,45 @@ test("the conversations are walked in the order they are drawn: [ goes to the on
 });
 
 test("walking from a new conversation leaves it and shows the first conversation", async () => {
-  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]), noop));
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux.2", "s2"), talk("steward-flux", "s1")]), noop, true));
+  await settle();
   result.begin();
   result.step(1);
   assert.deepEqual([result.fresh.value, result.selected.value], [false, "steward-flux.2"]);
   await unmount();
 });
 
-test("it tallies the open conversations and those for the Director, and follows the board's next read", async () => {
-  const mk = (name: string, awaits: boolean, pending = 0, archived = false) => ({ name, archived, current: { id: name, name, status: "done", awaits, pending } });
-  const detail = board([mk("a", true), mk("b", true), mk("c", false), mk("d", true, 0, true), { name: "e", archived: false, current: null }] as never);
+test("the tally is the detail's, whatever the panel does, and follows the board's next read", async () => {
+  const detail = board([]);
+  detail.value = { board: { id: "flux" }, steward: null, tally: { open: 4, yours: 2 } } as never;
   const { result, unmount } = await mountComposable(() => useBoardSteward(detail, noop));
   assert.deepEqual(result.tally.value, { open: 4, yours: 2 });
-  detail.value = { ...detail.value, conversations: [mk("a", false, 1), mk("b", true), mk("c", false), mk("d", true, 0, true), { name: "e", archived: false, current: null }] } as never;
+  detail.value = { board: { id: "flux" }, steward: null, tally: { open: 4, yours: 1 } } as never;
   assert.deepEqual(result.tally.value, { open: 4, yours: 1 });
+  assert.equal(steward().length, 0);
   await unmount();
 });
 
+test("586:C6 the conversations are read when the panel opens, not before and not while it is closed; always reads them at once", async () => {
+  const { result, unmount } = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop));
+  await settle();
+  assert.equal(steward().length, 0);
+  result.open.value = true;
+  await settle();
+  assert.equal(steward().length, 1);
+  assert.deepEqual(result.conversations.value.map((c) => c.name), ["steward-flux"]);
+  await unmount();
+
+  gateway.calls.length = 0;
+  const kept = await mountComposable(() => useBoardSteward(board([talk("steward-flux", "s1")]), noop, true));
+  await settle();
+  assert.equal(steward().length, 1);
+  assert.equal(kept.result.conversations.value.length, 1);
+  await kept.unmount();
+});
+
 test("the default steward's persona is read without opening the panel, and is null with no steward or when the read fails", async () => {
-  const owned = ref({ board: { id: "flux" }, steward: { id: "s1", name: "steward-flux", status: "done", owner: "assignment:7" }, conversations: [] } as never) as Detail;
+  const owned = ref({ board: { id: "flux" }, steward: { id: "s1", name: "steward-flux", status: "done", owner: "assignment:7" }, tally: { open: 0, yours: 0 } } as never) as Detail;
   gateway.on("GET /api/assignments/assignment%3A7/persona", { id: "lead", name: "Ravel", has_face: true, function: "handler" });
   const one = await mountComposable(() => useBoardSteward(owned, noop));
   await tick(0);

@@ -15,7 +15,7 @@ const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, editing, paths, cloning, grouping, groupForm } = c;
 // Its steward's conversation, read while the panel is open; what is told is read again once told.
-const talk = useBoardSteward(data, c.refresh);
+const talk = useBoardSteward(data, c.refresh, true);   // `always`: the rail lists its conversations
 const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
 const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
@@ -26,7 +26,7 @@ const about = computed(() => { const s = dropped.value ? undefined : flow.value?
 watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
 const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));   // its face and its name even before it has a conversation
-const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); talk.told(); };
+const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); await talk.told(); };
 const message = ref("");   // the panel's request field, which this page does not use
 const files = ref<File[]>([]);
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
@@ -74,7 +74,7 @@ useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, 
       <BaseFold name="board-rail-workflow" :title="t('board.flowFacts.fold')" icon="i-lucide-workflow">
         <BoardWorkflowFacts :flow="flow" :selected="selected" :type="flowType" :director="director" @reveal="c.reveal" />
       </BaseFold>
-      <BoardStewardRail :detail="data" :now="now" :persona="stewardFace" folded @pick="showTalk" @begin="beginTalk" />
+      <BoardStewardRail :detail="data" :conversations="talk.conversations.value" :now="now" :persona="stewardFace" folded @pick="showTalk" @begin="beginTalk" />
       <BoardRail :detail="data" :recruits="team.recruits.value" :file="file" here />
     </template>
     <div class="board-dock" :data-docked="docked || undefined">

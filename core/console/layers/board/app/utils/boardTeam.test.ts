@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BoardConversation, BoardWatch } from "./boardTeam.ts";
-import { boardAgentPresence, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardStewardTally, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardRecruitSub, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardPeekCards, BOARD_PEEK_CARDS, boardAgentTab } from "./boardTeam.ts";
+import { boardAgentPresence, boardConversationTitle, boardWatchByCard, boardRecentConversations, boardDrawnConversations, boardRecruitPills, boardHeadOf, boardRecruitText, boardTalkContext, boardTalkTitle, boardRecruitSub, boardWatchOf, boardPresence, boardFaceOf, BOARD_PRESENCE, boardPresenceText, boardPeekCards, BOARD_PEEK_CARDS, boardAgentTab } from "./boardTeam.ts";
 import { tongueOf } from "../../../../test/i18n.ts";
 import { BOARD } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
@@ -98,14 +98,6 @@ test("a conversation is shown by its current session's title, or by its own when
   assert.equal(boardConversationTitle(talk("Steward du board X", { title: "Les cartes bloquées" })), "Les cartes bloquées");
   assert.equal(boardConversationTitle(talk("Steward du board X", { title: "" })), "Steward du board X");
   assert.equal(boardConversationTitle(talk("Steward du board X", null)), "Steward du board X");
-});
-
-test("the tally counts the open conversations and those for the Director: the archived never, one with no session only open", () => {
-  const c = (archived: boolean, current: unknown) => ({ name: "x", archived, current }) as unknown as BoardConversation;
-  const awaiting = { awaits: true };
-  const all = [c(false, awaiting), c(false, awaiting), c(false, { awaits: false }), c(true, awaiting), c(false, null)];
-  assert.deepEqual(boardStewardTally(all), { open: 4, yours: 2 });
-  assert.deepEqual(boardStewardTally([]), { open: 0, yours: 0 });
 });
 
 test("the conversations drawn: the archived ones only when asked, the order kept", () => {
