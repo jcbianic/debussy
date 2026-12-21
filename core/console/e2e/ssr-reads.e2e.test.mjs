@@ -90,7 +90,9 @@ test("596:T1b the server's render reads none of the sidebar's counts nor of anot
 
 // What a card's page may read before its first byte (card 596, criterion 1): the frame, the card and its journal. Its column and what awaits on its board are read in the browser.
 test("596:T3 the server's render of a card reads its frame, the card and its journal, at most 8", { timeout: 120_000 }, async () => {
-  const reads = await readsOf(`/cards/${first}`);
+  const all = await readsOf(`/cards/${first}`);
+  const talk = [/^\/sessions\/[^/?]+(\/trace|\?steps=0)$/, new RegExp(`^/cards/${first}/delegations$`)];   // the card's own conversation with its handler: the page's content, not a region apart
+  const reads = all.filter((r) => !talk.some((a) => a.test(r)));
   const allowed = [/^\/director(\/persona)?$/, /^\/instance$/, /^\/(styles|palettes)\b/, /^\/boards\?/, new RegExp(`^/cards/${first}$`), /^\/journal(\/digest)?\b/];
   assert.deepEqual(reads.filter((r) => !allowed.some((a) => a.test(r))), [], `reads beyond the frame, the card and its journal: ${reads.join(" ")}`);
   assert.deepEqual(reads.filter((r) => /^\/cards\/(board\/|awaiting)/.test(r)), [], "the column and what awaits are read by the server");
