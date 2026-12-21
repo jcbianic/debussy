@@ -2,7 +2,7 @@
 // At its one address `/cards/<n>`; its board, when it has one, is shown by the icon of its header and by its trail. It alone reads and acts (useCardPage); the components present.
 definePageMeta({ wide: true, crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("card.title"), to: "/observability/cards" }, { param: "id" }], commands: CARD_COMMANDS });
 const { t } = useI18n();
-const aside = useAside();
+const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
 const { lasting } = useFormat();
 const route = useRoute();
 const id = computed(() => String(route.params.id));

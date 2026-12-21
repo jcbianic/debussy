@@ -9,7 +9,7 @@ const n = computed(() => Number(route.params.n));
 const page = useCardArtifactPage(id, type, n);
 const { full, zoning, view, outline, outlineCounts, data, error, shelf, version, latest, deposit, select, texts, crumbs, back, answering, answer, prototyping, answerDrafts, contexts, box, dagLast, dagFresh, boxDrafts, frame, proposal, dropPrototype, sendPrototype, talking, authorArchived, authorPrefill, read, feedback } = page;
 const { t } = useI18n();
-const aside = useAside();
+const aside = useAside();   // under 1100 px the rail is a panel: the review's bar asks the rail for its review
 const { director } = useDirectorSpeaker();
 const who = computed(() => directorVoice(director.value));
 await page.ready;

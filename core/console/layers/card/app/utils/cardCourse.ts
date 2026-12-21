@@ -109,7 +109,7 @@ export function cardArtifactBar(d: Pick<CardDetail, "course" | "groups"> & Parti
   return { groups, at: at < 0 ? null : at + 1, count: tabs.length, prev: tabs[at - 1]?.item.tab ?? null, next: at < 0 ? null : tabs[at + 1]?.item.tab ?? null };
 }
 
-/** The state, the label and the version are the course's (`cardCourseRows`): the rule is not written again. A card archived is read and no longer asked. */
+/** The stage of the rail (its key) that holds the piece `tab`, none for a tool, the Diff or a piece the course does not place. */
 export function cardStageOf(d: Pick<CardDetail, "course">, tab: string): string {
   return cardCourseRail({ course: d.course, outcome: "" }).flatMap((r) => (r.kind === "stage" && r.pieces.includes(tab) ? [r.stage] : []))[0] ?? "";
 }
@@ -133,6 +133,7 @@ export function cardArtifactTarget(d: Pick<CardDetail, "card" | "groups">, tab: 
 export type CardRailLine = { tab: string; label: string; state: CardPieceState; asked: "" | "optional" | "required"; ask: boolean; require: { state: string; label: string } | null; held: "" | "missing" | "answers" | "feedback" };
 export type CardRailTray = { tab: string; label: string; form: string };
 
+/** The state, the label and the version are the course's (`cardCourseRows`): the rule is not written again. A card archived is read and no longer asked. */
 export function cardRailPieces(d: Pick<CardDetail, "course" | "groups" | "demands" | "ask_steps" | "type" | "card"> & Partial<Pick<CardDetail, "held">>, pieces: readonly string[]): { lines: CardRailLine[]; tray: CardRailTray[] } {
   const rows = cardCourseRows(d).flatMap((r) => (r.kind === "piece" ? [r] : []));
   const open = !d.card.archived_at;

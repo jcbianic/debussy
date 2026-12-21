@@ -25,7 +25,7 @@ export function useCardVerdictBand(card: () => string) {
   const go = async () => {
     open.value = true;
     if (!drawn.value[card()]) return void (await navigateTo(cardPath({ id: Number(card()) })));
-    aside.open.value = false;
+    aside.open.value = false;   // under 1100 px the rail is a panel: it would hide the band
     await nextTick();
     const band = globalThis.document?.querySelector<HTMLElement>("[data-test=card-decisions]");
     band?.scrollIntoView?.({ block: "end" });
@@ -47,7 +47,7 @@ export function useCardVerdict(card: () => string) {
   const waiting = useCardAwaiting(id, () => data.value?.card.board);
   watch(band.open, (o) => { if (o) decider.catchUp(); });
   const decide = async (choice: CardChoice) => {
-    const from = column.rows();
+    const from = column.rows();   // before the verdict: the card decided leaves its column
     // what waits in the review goes with the verdict, whichever option: all or none, both queues kept whole when it is refused (STALE included)
     const done = await feedback.carry((comments) => review.carry((lines) => decider.decide({ ...choice, ...(comments.length ? { comments } : {}), ...(lines.length ? { review: lines } : {}) })));
     if (done) {

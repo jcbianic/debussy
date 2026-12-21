@@ -4,7 +4,7 @@ export function useCardForYou(
   seen: { taken: Ref<string>; opened: Ref<boolean>; arrived: Ref<string[]>; unread: Ref<boolean>; newPieces: Ref<string[]> },
 ) {
   const tongue = useTongue();
-  const kept = ref<CardForYouEntry[]>([]);
+  const kept = ref<CardForYouEntry[]>([]);   // what was listed once the browser read; empty until then
   const listed = (news: CardNews) => { const d = data(); return d ? cardForYou(d, news, tongue.value, kept.value) : []; };
   watch(id, () => { kept.value = []; });
   watch(seen.taken, (t) => { if (t) kept.value = listed({ talk: seen.opened.value, pieces: seen.arrived.value }); });

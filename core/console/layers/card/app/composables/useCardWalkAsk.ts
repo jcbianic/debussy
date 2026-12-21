@@ -16,7 +16,7 @@ export function useCardWalkAsk(card: () => string) {
   const opened = ref(false);
   const prefill = ref("");
   const act = useAct();
-  const refused = ref("");
+  const refused = ref("");   // the place of the field the last refusal came from, so that no other field says it
   const send = async (text: string) => {
     const told = await api.talkAbout(card(), agent.value, cardWalkQuestion(text, tongue.value));
     sessions.value = { ...sessions.value, [agent.value]: told.session };

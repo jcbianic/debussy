@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 
 export type CardPick = { line: number; end_line: number; x: number; y: number; excerpt: string };
 
-const MARGIN = 60;
+const MARGIN = 60;   // the button is centred on x: this far from each side of the root at least
 const ELEMENT = (n: Node | null) => (n && n.nodeType === 1 ? (n as Element) : n?.parentElement ?? null);
 
 export function trackCardTextSelection(root: Ref<HTMLElement | null>, enabled: Ref<boolean>) {
@@ -13,7 +13,7 @@ export function trackCardTextSelection(root: Ref<HTMLElement | null>, enabled: R
 
   /** The visible text the selection takes in a unit (empty when it takes none: a triple-click spills to offset 0 of the next one, which is not taken). */
   const taken = (range: Range, unit: Element) => {
-    const cell = unit.querySelector(".source__cell") ?? unit;
+    const cell = unit.querySelector(".source__cell") ?? unit;   // the gutter's number is no text of the unit's
     if (!range.intersectsNode(cell)) return "";
     const inside = document.createRange();
     inside.selectNodeContents(cell);
