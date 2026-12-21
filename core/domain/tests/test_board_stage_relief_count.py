@@ -56,6 +56,7 @@ def said(w):
     return w.agent.launches[-1][0].prompt
 
 
+@pytest.mark.proves("583:C2")
 def test_the_notice_of_the_kth_card_says_k_of_n_and_never_to_stop_by_itself(two):
     tick(two)
     land(two)
@@ -66,6 +67,7 @@ def test_the_notice_of_the_kth_card_says_k_of_n_and_never_to_stop_by_itself(two)
     assert "carte 2 sur 2" in said(two)
 
 
+@pytest.mark.proves("583:C2")
 def test_a_state_without_a_relief_count_says_nothing_of_it(world):
     landing(world, 0)
     land(world)
