@@ -378,3 +378,17 @@ test("584:C4 the cards of a lot are asked with it, and read again when it change
   assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { lot: "1.9.0" });
   await unmount();
 });
+
+test("584:C5 setLot puts a card in a lot (POST /cards/<n>/lot), then reads the board and its cards again; a refusal keeps its why", async () => {
+  const { result, unmount } = await open();
+  gateway.on("POST /api/cards/12/lot", { id: 12 });
+  const reads = [gateway.to("GET /api/boards/b1").length, gateway.to("GET /api/cards/board/b1").length];
+  await result.setLot(12, "1.9.0");
+  assert.deepEqual(gateway.to("POST /api/cards/12/lot").map((c) => c.body), [{ to: "1.9.0" }]);
+  assert.equal(gateway.to("GET /api/boards/b1").length, reads[0]! + 1);
+  assert.equal(gateway.to("GET /api/cards/board/b1").length, reads[1]! + 1);
+  gateway.on("POST /api/cards/12/lot", () => { throw gateway.failure(409, "le lot a atterri", "LANDED"); });
+  await result.setLot(12, "1.8.0");
+  assert.match(result.lotting.failure.value, /a atterri/);
+  await unmount();
+});

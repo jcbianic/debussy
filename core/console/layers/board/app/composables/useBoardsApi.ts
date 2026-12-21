@@ -109,6 +109,8 @@ export const useBoardsApi = (gateway = useGateway()) => ({   // with the Directo
   answer: (card: number, reply: { kind: string; to: number; text: string }) => gateway<Schemas["Written"]>(`/api/cards/${card}/journal`, { method: "POST", body: reply }),
   /** An answer told again to its recipient, the journal unchanged (« Lui redire »). */
   retell: (card: number, line: number) => gateway<BoardTold>(`/api/cards/${card}/journal/${line}/retell`, { method: "POST", body: {} }),
+  /** A card put in a lot of its board, or out of any (`to` empty): the card's own route, the board relays it (card 584); its view is not read. */
+  setLot: (card: number, to: string) => gateway<unknown>(`/api/cards/${card}/lot`, { method: "POST", body: { to } }),
   /** A card relaunched: its handler asked where it is, or started when it has none. */
   relaunch: (card: number) => gateway<BoardTold>(`/api/cards/${card}/relaunch`, { method: "POST" }),
   /** One of the board's groups, of issues or of pull requests, set (a new one, or its filters): kept by the ledger, this machine's. */

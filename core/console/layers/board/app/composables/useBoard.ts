@@ -70,6 +70,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   const applyPreset = (name: string) => capacitating.run(async () => { await api.applyPreset(id.value, name); await Promise.all([refresh(), boards.refresh()]); });
   const adding = useAct();
   const relaunching = useAct();
+  const lotting = useAct();
   const newCard = ref(emptyNewBoardCard());
   const open = ref(false);
   const arming = ref(emptyBoardArming());
@@ -91,6 +92,8 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** The form's card put on the board: the dialog closes and the form empties. */
   const addCard = () => adding.run(async () => { await api.addCard(id.value, newCard.value); open.value = false; newCard.value = emptyNewBoardCard(); await refresh(); });
   /** A card's handler asked where it is (started when it has none); a refusal (the pause) is in `relaunching.failure`. */
+  /** A card put in a lot of the board, or out of any (`to` empty): its pip and the lot's count move together, as both are read again; a refusal is in `lotting.failure`. */
+  const setLot = (card: number, to: string) => lotting.run(async () => { await api.setLot(card, to); await refresh(); });
   const relaunch = (card: number) => relaunching.run(async () => { await api.relaunch(card); await refresh(); });
   /** The issues of the form's group, from the module Git's minute of memory when the dialog opens or its group changes, read anew on
    * GitHub on « Relire » (`fresh`). A read for a group the form has left since is dropped. */
@@ -120,7 +123,7 @@ export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: 
   /** To await in `<script setup>` so that the first read is done on the server. */
   const ready = Promise.all([awaited(), routined.ready]).then(() => undefined);
   return {
-    ready, refresh, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
+    ready, refresh, setLot, lotting, data, error, cardsRead, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, setBoardPause, applyPreset, stateLines, setStateCapacity, setStatePause, relaunching, relaunch, newCard, open, adding, addCard, arming, armOpen, armable, reading,
     readIssues, armed, arm, tell, newType, typing, asking, askType, looking, look, describing, editLook, describe,
   };
 }

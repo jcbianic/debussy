@@ -615,6 +615,7 @@
       "notMade": "not cloned yet",
       "state": "{where} — {made}"
     },
+    "lotPick": {"trigger": "Put card {card} “{title}” in a lot", "none": "No lot", "landed": "{name} · landed", "retarget": "Its agent will retarget"},
     "lotStrip": {"title": "Lots", "add": "New lot", "none": "No open lot: declare one to group cards into a delivery.", "taken": "{name} already exists (open, {cards})", "cards": "{n} card | {n} cards", "takenLanded": "{name} has landed, pick another name", "manage": "Manage lots", "all": "All cards", "see": "See {name}"},
     "lots": {
       "pip": "Lot {name}",
