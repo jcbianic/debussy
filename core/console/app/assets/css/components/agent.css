@@ -1,7 +1,4 @@
-/* What belongs to the Agent brick alone (layers/agent/app/components/agent/). The rest of its look comes from the base components
-   (base.css). The colours come from the palette's tokens, never from a component. */
 
-/* AgentTable, AgentRoster, AgentVersions: an agent or an assignment, what it is for, a link to its page or its current session. */
 .agent-name { color: var(--sk-ink); font-weight: 600; }
 .agent-title { display: block; color: var(--sk-ink2); font-size: 12px; }
 .agent-what { display: block; max-width: 44ch; overflow: hidden; color: var(--sk-ink); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }  /* what the mission was given: cut, so that its columns stay in view */
@@ -12,10 +9,8 @@
 .agent-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .agent-none { color: var(--sk-ink2); }
 
-/* AgentRoster: a role file that does not read says why, under the role. */
 .agent-error { display: block; color: var(--sk-bad); font-size: 12px; }
 
-/* AgentRail: who the agent presents itself as, its face first, then what it may do. */
 .agent-persona { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .agent-persona p { margin: 0; color: var(--sk-ink2); line-height: 1.5; white-space: pre-line; }
 .agent-role-edit { display: flex; flex-direction: column; gap: 8px; }
@@ -25,10 +20,8 @@
 .agent-persona-pick__row[data-held] { opacity: 0.55; }
 .agent-persona-pick__row[data-current] b { color: var(--sk-ink); }
 
-/* An agent's page: its instructions, as long as they are, in a readable measure. */
 .agent-instructions { max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; }
 
-/* An agent's badge (ADR 0042, D10), and the Agents page's roster (ADR 0091): a row per agent under its department, a column per place */
 .agent-badge { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .agent-badge .agent-name, .agent-badge .agent-title, .agent-badge .role { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-badge .agent-title { flex: 0 1 auto; }
@@ -45,15 +38,12 @@
 .roster__ghosts { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 24px; }
 .roster__ghosts li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--sk-line); font-size: 13px; }
 
-/* An agent learns from its assignments (ADR 0042, D8): the dialog that launches it. */
 .agent-learn-help { margin: 0; color: var(--sk-ink2); font-size: 13px; line-height: 1.5; }
 
-/* AgentDelegations: the delegations an agent's assignments gave, then those it received, a table each under its heading. */
 .agent-delegations { display: flex; flex-direction: column; gap: 8px; }
 .agent-delegations + .agent-delegations { margin-top: 20px; }
 .agent-delegations-head { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
 
-/* AgentDelegationSummary: the butterfly of an agent's partners (card 194). ↗ given = --sk-family, ↙ received = --sk-family-2. */
 .agent-dsum { container: agent-dsum / inline-size; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 12px 14px 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .agent-arr { font-weight: 700; }
 .agent-arr--given { color: var(--sk-family); }
@@ -91,7 +81,6 @@
 .agent-dname > span:not(.persona__face) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-dname:hover > span:not(.persona__face, .role) { text-decoration: underline; text-underline-offset: 3px; }
 .agent-dname .role { flex: 0 1 auto; max-width: 16ch; font-weight: 400; }
-/* the choice: the picked line stands out, the others fade, and a picked way fades the other */
 .agent-dsum[data-picked] .agent-drow:not([data-selected]) { opacity: 0.38; }
 .agent-drow[data-selected] { background: color-mix(in oklab, var(--sk-accent) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sk-accent) 35%, transparent); }
 .agent-drow[data-selected] .agent-dname { font-weight: 700; }
@@ -101,7 +90,6 @@
 .agent-dmore { display: flex; justify-content: center; margin-top: 2px; }
 .agent-dmore button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); background: none; color: var(--sk-ink2); font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .agent-dmore button:hover { border-color: var(--sk-ink3); color: var(--sk-ink); }
-/* while it is read: skeleton bars, still */
 .agent-dsk { display: block; height: 12px; border-radius: 4px; background: var(--sk-line); opacity: 0.7; }
 .agent-dsk--title { width: 180px; height: 18px; }
 .agent-drow--sk { pointer-events: none; }
@@ -109,7 +97,6 @@
 .agent-drow--sk > span:nth-child(1) { grid-area: g; justify-content: flex-end; }
 .agent-drow--sk > span:nth-child(2) { grid-area: n; justify-content: center; border-inline: 1px solid var(--sk-line); }
 .agent-drow--sk > span:nth-child(3) { grid-area: r; }
-/* shorter bars on a narrow tab, then under 360 px the two figures alone */
 @container agent-dsum (max-width: 520px) {
   .agent-drow, .agent-dcols { grid-template-columns: minmax(0, 1fr) 11ch minmax(0, 1fr); }
   .agent-dname .persona__face { display: none; }
@@ -129,7 +116,6 @@
   .agent-drow--sk > span:nth-child(2) { justify-content: flex-start; border: 0; }
   .agent-drow--sk .agent-dsk { max-width: 100%; }
 }
-/* the filter's chip above the tables, and the line a way picked leaves of the other list */
 .agent-dfilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; margin-bottom: 8px; }
 .agent-dfilter__label { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink3); }
 .agent-dchip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 3px; border: 1px solid var(--sk-accent); border-radius: var(--sk-round); background: color-mix(in oklab, var(--sk-accent) 9%, var(--sk-raised)); color: var(--sk-ink); font-size: 13px; font-weight: 600; }
@@ -139,7 +125,6 @@
 .agent-dhidden { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 14px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-radius); color: var(--sk-ink2); font-size: 13px; }
 .agent-dlink { padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-/* AgentCosts: the figures of what a session costs, then its distribution and its evolution, a section each. */
 .agent-costs { display: flex; flex-direction: column; gap: 20px; }
 .agent-costs__figures { display: flex; flex-wrap: wrap; gap: 6px 28px; }
 .agent-costs__figures span { display: grid; }
@@ -150,13 +135,11 @@
 .agent-costs [data-series="cost"] { --sk-series: var(--sk-accent); }
 .agent-costs__head { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 600; }
 .agent-costs__window { display: flex; justify-content: flex-end; }
-/* The delegations' cost: what the agent's own sessions cost and what it delegated, then each agent delegated to. */
 .agent-costs__delegations { display: flex; flex-direction: column; gap: 12px; }
 .agent-costs__delegations-tiles { grid-template-columns: repeat(2, 1fr); }
 .agent-costs__runs { display: flex; flex-direction: column; gap: 12px; }
 .agent-costs__runs-tiles { grid-template-columns: repeat(5, 1fr); }
 
-/* An agent's skills (ADR 0066) */
 .agent-skills { display: flex; flex-direction: column; gap: 20px; }
 .agent-skills__source { flex: 0 1 auto; width: auto; }
 .agent-skill-name { padding: 0; border: 0; background: none; color: var(--sk-ink); font: inherit; font-weight: 600; cursor: pointer; }
@@ -165,7 +148,6 @@
 .agent-skill-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .agent-skill-plug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-/* The documents an agent keeps (ADR 0068): the paths and their files beside the document open, then the question to the agent */
 .agent-documents { display: flex; flex-direction: column; gap: 20px; }
 .agent-documents__layout { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 3fr); gap: 24px; align-items: start; }
 .agent-documents__list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -178,7 +160,6 @@
 .agent-documents__question { width: 100%; }
 .agent-documents__list .agent-skill-name { text-align: left; overflow-wrap: anywhere; }
 
-/* The page Skills of the instance and a skill's page (ADR 0077). */
 .skills-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .skills-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .skills-toolbar .agent-costs__head { margin: 0; }
@@ -221,7 +202,6 @@
 .skills-row__figure dt { margin: 0; }
 .skills-row__figure dd { margin: 0; color: var(--sk-ink); }
 .skills-row__acts { display: flex; flex-wrap: wrap; gap: 6px; }
-/* The catalogue's skills: one list per source, separators and fixed columns (name, state, agents, action), no card per row; a folder is a subhead. */
 .skills-list--rows { gap: 0; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .skills-row--cols { display: grid; grid-template-columns: minmax(0, 1fr) 150px 130px 132px; align-items: center; gap: 4px 20px; padding: 8px 16px; border: 0; border-top: 1px solid var(--sk-line); border-radius: 0; background: none; }
 .skills-row--cols:first-child { border-top: 0; }
@@ -240,7 +220,7 @@
   .skills-row--cols .skills-row__acts { grid-area: acts; }
 }
 .skills-fold .fold__title { font-family: var(--sk-font-mono); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--sk-ink); overflow-wrap: anywhere; }
-.skills-fold .fold__head { flex-wrap: wrap; row-gap: 4px; line-height: 1.3; }   /* under 640px the head wraps instead of overflowing */
+.skills-fold .fold__head { flex-wrap: wrap; row-gap: 4px; line-height: 1.3; }
 .skills-folder { margin: 6px 0 2px; }
 .skills-folder .fold__title { font-family: var(--sk-font-mono); font-size: 12px; overflow-wrap: anywhere; }
 .skills-folder .fold__head { flex-wrap: wrap; row-gap: 4px; }
@@ -251,7 +231,7 @@
 .skills-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px dashed var(--sk-line); border-radius: var(--sk-radius); }
 .skill-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 20px; align-items: start; }
 .skill-page__main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-@media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } .skill-page__agents { order: -1; } }   /* the agents before the diff, on a narrow screen */
+@media (width <= 900px) { .skill-page { grid-template-columns: minmax(0, 1fr); } .skill-page__agents { order: -1; } }
 
 .agent-evolve { display: flex; flex-direction: column; width: min(290px, calc(100vw - 24px)); padding: 6px; }
 .agent-evolve__item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--sk-ink); font-size: 13px; text-align: left; cursor: pointer; }
@@ -260,7 +240,6 @@
 .agent-evolve__item b { font-weight: 500; }
 .agent-evolve__item small { color: var(--sk-ink3); font-size: 11.5px; }
 
-/* The agents a skill is installed on: faces on the line, a popover that lists them (a sheet at the bottom of the screen on a small one). */
 .skill-holders { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 button.skill-holders { cursor: pointer; border-radius: 999px; }
 button.skill-holders:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
@@ -280,11 +259,9 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .holders-pop { max-width: none; padding: 16px; }
 }
 
-/* An agent's tab while it is read: three still bars (the console rests, nothing moves). */
 .agent-skeleton { display: grid; gap: 10px; }
 .agent-skeleton__line { height: 28px; border-radius: var(--sk-radius); background: var(--sk-line); opacity: 0.5; }
 
-/* An agent's connectors (ADR 0098). */
 .mcp { display: grid; gap: 18px; align-content: start; min-width: 0; container: mcp / inline-size; }
 .mcp-tally { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .mcp-tally .pill { padding: 3px 11px; font-size: 12.5px; }
@@ -326,7 +303,6 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .mcp-cmd { padding-left: 0; }
 }
 
-/* An agent's skills as cards: the name is the button, its ::after covers the card, the action sits above it */
 .agent-skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .agent-skill-tile { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 .agent-skill-tile:hover { border-color: var(--sk-ink2); }
@@ -347,14 +323,12 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .agent-skill-screen__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--sk-ink2); }
 .agent-skill-screen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
-/* The versions' list: a row opens its version; its chevron ends it, and the row lights up under the pointer. */
 .agent-version__id { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 .agent-versions .agent-version__open { width: 1%; padding-left: 0; }
 .agent-version__go { display: inline-flex; padding: 4px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink3); cursor: pointer; transition: color .14s, transform .14s; }
 .agent-versions tbody tr:hover .agent-version__go, .agent-version__go:focus-visible { color: var(--sk-ink); transform: translateX(2px); }
-@media (max-width: 640px) { .agent-versions .agent-version__since { display: none; } }   /* a small screen keeps the figures in view */
+@media (max-width: 640px) { .agent-versions .agent-version__since { display: none; } }
 
-/* An open version: the way back, then its number and its figures on one line, then its sections. */
 .agent-version { display: flex; flex-direction: column; gap: 4px; }
 .agent-version__back { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; cursor: pointer; }
 .agent-version__back:hover { color: var(--sk-ink); }
@@ -372,12 +346,11 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .version-content__moves { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 6px 14px; margin: 0; }
 .version-content__moves dd { margin: 0; }
 .version-content__diff { margin-top: 0; }
-.version-content__diff span { white-space: pre-wrap; }   /* instructions are prose: their lines wrap */
+.version-content__diff span { white-space: pre-wrap; }
 .version-content__delta { display: inline-flex; gap: 6px; font: 600 11.5px/1 var(--sk-font-mono); }
 .version-content__delta [data-kind="add"] { color: var(--sk-ok); }
 .version-content__delta [data-kind="del"] { color: var(--sk-bad); }
 
-/* The Réglages fold: a block per setting (a label, what it holds, where it comes from), as the queue's settings. */
 .agent-settings { display: grid; }
 .agent-set { display: grid; gap: 6px; padding: 8px 0; }
 .agent-set:first-child { padding-top: 2px; }
@@ -393,24 +366,20 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
    outside the list makes a sixth segment. */
 .agent-set .segmented { display: flex; flex-wrap: wrap; gap: var(--sk-stroke); overflow: hidden; background: var(--sk-line2); }
 .agent-set .segmented button { flex: 1 1 auto; padding: 5px 8px; border-left: 0; }
-/* What the settings hold for: the next sessions (the status of each field, beside its label, says where its own value stands). */
 .agent-note { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; padding: 6px 8px; border-radius: 8px; color: var(--sk-ink2); font-size: 12px; line-height: 1.4; }
 
-/* The harness group: two equal halves, each with its logo; a harness that cannot launch is greyed (card 196, T4b). */
 .agent-set .segmented--harness button { display: inline-flex; flex: 1 1 0; padding: 8px; font-size: 13.5px; align-items: center; justify-content: center; gap: 6px; }
 .segmented__image { width: 16px; height: 16px; flex: none; }
 .segmented--harness button[disabled] .segmented__image { filter: grayscale(1); opacity: .6; }
 .segmented--harness button[disabled] { cursor: not-allowed; }
 .agent-set__source a { color: var(--sk-ink); text-decoration: underline; }
 
-/* The confirmation of a switch of harness, in the fold: the one write that asks first. */
 .agent-confirm { display: grid; gap: 4px; padding: 10px; border: var(--sk-stroke) solid var(--sk-line); border-radius: 8px; background: var(--sk-line2); font-size: 12px; line-height: 1.4; }
 .agent-confirm__title { margin: 0; font-weight: 600; }
 .agent-confirm__label { margin: 4px 0 0; color: var(--sk-ink2); font-weight: 600; }
 .agent-confirm__list { margin: 0; padding-left: 16px; }
 .agent-confirm__none { margin: 0; color: var(--sk-ink2); }
 .agent-confirm__actions { display: flex; gap: 8px; margin-top: 6px; }
-/* The view Sources: running help, then a table headed once; the figures are right-aligned columns (card 214, T9). */
 .sources-help { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.5; }
 .sources-scroll { position: relative; overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .sources-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -421,7 +390,6 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .sources-table .sources-table__n { text-align: right; font-variant-numeric: tabular-nums; }
 .sources-table .sources-table__name { white-space: normal; min-width: 180px; overflow-wrap: anywhere; }
 .sources-table .sources-table__act { text-align: right; }
-/* Reading a source again: the version, its ↻ (always drawn, a 36 px target), what it gave, and ↑N while updates wait (card 285). */
 .src-ver { display: inline-flex; align-items: center; gap: 6px; }
 .src-ver__old, .src-ver__to { color: var(--sk-ink3); }
 .src-ver__to { width: 12px; height: 12px; }
@@ -452,10 +420,8 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
   .sources-table .sources-table__name { min-width: 128px; }
 }
 
-/* The view Updates: a group a kind, 28 px apart (card 214, T10). */
 .updates-groups { gap: 28px; }
 
-/* The Library's Connectors: a row is five columns (server, state, agents, calls, last run) and the act « Ajouter à un agent »; under 640px two floors (server, then state · agents · calls · run). */
 .connector-row, .mcp-head { grid-template-columns: minmax(0, 1fr) 150px 110px 120px 110px 36px; }
 .mcp-head { padding-block: 6px; color: var(--sk-ink2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: var(--sk-sunk); }
 .mcp-head:first-child { border-top: 0; }
@@ -477,7 +443,6 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .mcp-command { display: block; padding: 4px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-round); background: var(--sk-raised); color: var(--sk-ink); font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; user-select: all; }
 .mcp-headers { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font: 12.5px var(--sk-font-mono); overflow-wrap: anywhere; }
 
-/* A server's page, « Par jour »: stacked bars, the successes (accent) under the failures (bad); `--sk-ok` and `--sk-ko` are shares (0 to 1) of the plot. */
 .days { display: grid; gap: 6px; min-width: 0; }
 .days__plot { display: flex; align-items: stretch; gap: 2px; height: 120px; margin: 0; padding: 8px; list-style: none; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
 .days__bar { position: relative; flex: 1; min-width: 0; display: flex; }
@@ -492,16 +457,13 @@ button.skill-holders .persona__face:first-child { margin-left: 0; }
 .days__key[data-kind="ok"] { color: var(--sk-accent); }
 .days__key[data-kind="ko"] { color: var(--sk-bad); }
 .days__dash { display: inline-block; height: 12px; border-left: 1px dashed var(--sk-ink3); }
-/* « Par outil » */
 .agent-tools__since { margin: 0 0 6px; color: var(--sk-ink2); font-size: 12.5px; }
 .agent-tools__share { display: block; width: 64px; height: 4px; border-radius: 2px; background: var(--sk-sunk); }
 .agent-tools__share i { display: block; width: calc(var(--sk-share) * 100%); height: 100%; border-radius: 2px; background: var(--sk-bad); }
 .agent-tools__before { margin: 0; padding: 8px 10px; color: var(--sk-ink3); font-size: 12.5px; opacity: .8; }
 
-/* The login of a server that asks for one, unfolded under its row on the whole width. */
 .connector-row__connect { grid-column: 1 / -1; }
 
-/* The title of an agent's page: its face, then its name (the instance's way); compact, the face is 28 px and the gap 8. */
 .agent-head { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
 .agent-head > .persona__face { flex: none; }
 .page[data-compact] .agent-head { gap: 8px; }

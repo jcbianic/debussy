@@ -40,7 +40,6 @@ test("a count with a mark says the number and shows the icon", async () => {
   assert.equal(find("[data-test=tab-mark-File]")!.getAttribute("aria-label"), "file en pause");
 });
 
-// The test DOM has no layout: how wide the row is, how wide its tabs, and how far it is scrolled, is what a test says.
 function layout(scrollWidth: number, clientWidth: number, scrollLeft = { value: 0 }) {
   const proto = HTMLElement.prototype;
   Object.defineProperty(proto, "scrollWidth", { configurable: true, get: () => scrollWidth });
@@ -69,7 +68,7 @@ test("a row cut at its end fades there; scrolled, it fades at both ends, then on
     nav.dispatchEvent(new Event("scroll"));
     await new Promise((r) => setTimeout(r));
     assert.equal(nav.getAttribute("data-fade"), "both");
-    at.value = 200;   // 200 + 400 = 600: the last tab is seen
+    at.value = 200;
     nav.dispatchEvent(new Event("scroll"));
     await new Promise((r) => setTimeout(r));
     assert.equal(nav.getAttribute("data-fade"), "start");

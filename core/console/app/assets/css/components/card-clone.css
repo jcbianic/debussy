@@ -1,5 +1,3 @@
-/* CardClone: the page of a board's clone, read only: its line (path, last fetch, reading), its counts, then its branches as rows, those at work
-   first and those at rest dimmed. A clone read again while git is mute is drawn greyed (`data-stale`). */
 .clone {   /* the tokens are the page's, not the tree's: the legend draws the same trunk and bands */
   display: flex; flex-direction: column; gap: 14px; min-width: 0; transition: opacity var(--sk-move);
   --sk-clone-trunk: var(--sk-ink2); --sk-clone-dormant: color-mix(in sRGB, var(--sk-ink3) 70%, transparent); --sk-clone-lane: var(--sk-ink3);
@@ -37,7 +35,6 @@
   .clone-row__upstream, .clone-row__worktree, .clone-row__commit { grid-column: 1 / -1; }
 }
 
-/* CloneGraph: the wood (SVG, every stroke a class) and its leaves (HTML) on the same coordinates. The trunk and the dormant tone come from the tokens. */
 .clone-tree-box { overflow-x: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .clone-tree { position: relative; margin: 0 auto; }
 .clone-wood { position: absolute; inset: 0; overflow: visible; }
@@ -118,7 +115,6 @@
 .clone-lane[data-dim], .clone-leaf[data-dim] { opacity: .22; }
 .clone-leaf[role="treeitem"] { transition: opacity var(--sk-move); }
 
-/* The tools above the tree: the filter, the legend. */
 .clone-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
 .clone-ro { color: var(--sk-ink3); }
 .clone-nomatch { margin: -4px 0 0; color: var(--sk-ink2); font-size: 13px; }
@@ -151,7 +147,6 @@
 .clone-swatch--live::before { left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--sk-accent); }
 .clone-swatch--rest::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: repeating-linear-gradient(180deg, var(--sk-clone-dormant) 0 4px, transparent 4px 8px); }
 
-/* The body: the tree, and beside it the panel of the branch chosen (a bottom sheet on a phone). */
 .clone-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
 .clone-body[data-open] { grid-template-columns: minmax(0, 1fr) 340px; }
 .clone-scrim { display: none; }
@@ -187,16 +182,12 @@
 @keyframes clone-slide { from { opacity: 0; transform: translateX(12px); } }
 @keyframes clone-up { from { opacity: 0; transform: translateY(24px); } }
 
-/* The branches grow when they are drawn: a stroke traced from the fork to the head, once (a lane that appears later grows too). The ones at rest,
-   lost or alone are dashed and do not. A reader who asks for less motion sees them drawn. */
 @keyframes clone-grow { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .clone-lane:not(.clone-lane--rest, .clone-lane--lost, .clone-lane--foot) .clone-stroke { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: clone-grow .7s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) { .clone-panel, .clone-leaf[role="treeitem"] { animation: none; transition: none; } }
 
-/* CloneOff: the off-circuit group, a flat list before the tree: amber while it holds a branch, grey when empty. A row is a branch and its act;
-   a row that was armed turns green until the clone is read again and it leaves. */
 .clone-off { display: grid; border: 1px solid color-mix(in sRGB, var(--sk-warn) 34%, var(--sk-line)); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .clone-off__head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--sk-line); border-radius: var(--sk-radius) var(--sk-radius) 0 0; background: color-mix(in sRGB, var(--sk-warn) 7%, var(--sk-docked)); color: var(--sk-warn); }
 .clone-off__head h2 { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 650; }
@@ -254,7 +245,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .clone-off__row { transition: none; } .clone-off__arm[aria-busy="true"] .icon-s { animation: none; } }
 
-/* The spent group (card 554): the worktrees of finished cards, *à nettoyer*; quiet, like the off group but never warn-coloured as a whole. */
+/* The spent group: the worktrees of finished cards, *à nettoyer*; quiet, like the off group but never warn-coloured as a whole. */
 .clone-spent { display: grid; gap: 6px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .clone-spent__head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--sk-ink3); }
 .clone-spent__head h2 { margin: 0; color: var(--sk-ink); font-size: 14px; font-weight: 650; }

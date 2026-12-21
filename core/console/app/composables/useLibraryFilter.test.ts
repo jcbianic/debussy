@@ -32,7 +32,7 @@ test("a source still plugged stays in the address, and so does one while the sou
   nuxt.route.query = { source: "acme/s" };
   const known = shallowRef<string[] | null | undefined>(undefined);
   const { unmount } = await mountComposable(() => useLibraryFilter(() => known.value));
-  known.value = null;   // a failed read: no list
+  known.value = null;
   await settle();
   assert.deepEqual(nuxt.route.query, { source: "acme/s" });
   known.value = ["acme/s", "b/t"];
@@ -61,7 +61,7 @@ test("a quick typing is written once, with its last word, and the term is never 
   result.setTerm("ju");
   await tick(100);
   assert.deepEqual(nuxt.route.query, {}, "the timer started again");
-  nuxt.route.query = { q: "j" };   // an earlier write lands while the Director goes on typing
+  nuxt.route.query = { q: "j" };
   await settle();
   assert.equal(result.term.value, "ju");
   await tick(50);

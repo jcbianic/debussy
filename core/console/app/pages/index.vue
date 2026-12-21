@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The Home, where `/`, the brand and the login lead. It answers the Director's one question on arrival: what is expected of me, and does it
-// run without me? The threads (the conversations held off the boards) are the page, beside the boards' lines; « À traiter » keeps what the instance says waits, and the cards of a board whose line or threads could not be read; the band above says what awaits, what runs and whether it runs.
-// The band above carries the light, the counters and the quota; a new instance (nothing yet) is told how to start by the setup region the layout hands over (ADR 0117), and when nothing awaits the band says so.
-// It takes what the layout reads (useHome: the shell names no brick) and computes no rule of the domain; the acts with a stake stay on their pages.
 definePageMeta({ crumbs: [{ label: tk("shell.home.title") }] });
 const { t } = useI18n();
 useHead({ title: () => t("shell.home.title") });

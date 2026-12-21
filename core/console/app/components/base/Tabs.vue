@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// Tabs that are pages: a link each, the current one marked by the router (`aria-current`). `label` names them for screen readers;
-// `counts`, by tab label, a badge on the tab of what it holds (a number, or `{ count?, mark }`: a mark, an icon named by `mark`, shown even with no count); `null` is a count not read yet: the badge says "–", so the tabs do not jump; `undefined`, no badge.
-// `apart` on a tab (Sources, Updates in the Library): a rule before it (`data-apart`), for a view that is no shelf of the others.
-// The row scrolls when its tabs do not all fit, and fades at the edge where tabs are left to see (`data-fade`: start, end or both; none when
-// they all fit): measured as it scrolls, as it is resized and as its tabs change.
 import type { ScrollEdges } from "../../utils/scroll";
 import type { TabCount, TabMark } from "../../composables/useObservabilityCounts";
 

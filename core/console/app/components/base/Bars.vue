@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A few values as bars side by side, each as tall as its share of the greatest (the component sets `--sk-bar`, 0 to 1; the CSS draws it): a
-// histogram, a series by day. `from` and `to` name the two ends of the axis; `values` writes each bar's `text` above it, else it is its
-// tooltip alone. `label` names the chart for a screen reader.
 const props = defineProps<{ bars: readonly { key: string | number; label: string; value: number; text: string }[]; from: string; to: string; label: string; values?: boolean }>();
 const top = computed(() => Math.max(0, ...props.bars.map((b) => b.value)));
 const share = (v: number) => (top.value ? v / top.value : 0);

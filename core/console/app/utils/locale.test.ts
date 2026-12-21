@@ -21,7 +21,7 @@ test("the reader's cookie is named after the instance, as the door's: two instan
 });
 
 test("the reader's language is the cookie's, else the instance's, else French", () => {
-  assert.equal(languageOf("fr", "en"), "fr");   // the cookie wins over the instance
+  assert.equal(languageOf("fr", "en"), "fr");
   assert.equal(languageOf("en", "fr"), "en");
   assert.equal(languageOf(undefined, "en"), "en");   // no cookie: the instance's
   assert.equal(languageOf(undefined, undefined), "fr");   // the gateway did not answer

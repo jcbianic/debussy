@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Key figures as tiles: a label, a value; `wide` takes the whole width.
 defineProps<{ tiles: readonly { label: string; value: string | number; wide?: boolean }[] }>();
 </script>
 

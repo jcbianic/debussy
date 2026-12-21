@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A reply in place, under a thread's row. A conversation at the Director's hand shows what its agent last said, then the Director's composer (`BaseComposer`: its keys, its « Reformuler »); a card shows the
-// questions that wait on it, each answered where it is asked (`BaseQuestion`), since that is how a card is answered. Presenter: the Home sends, by the door of the thread's kind.
 import type { HomeThread } from "~/utils/home";
 import type { AskReply } from "~/utils/receipt";
 

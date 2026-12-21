@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// One block of BaseMarkdown, drawn as elements (a heading under the page's by `under`, its id in a document of sections). A page that draws a
-// text unit by unit (BaseMarkdown's `unit` slot) draws each one with it and gives it `unit`: a list item comes as a list of that item alone,
-// one level in for a sub-item (`depth`), the list's space after it only when it closes the list (`end`).
 import type { MdBlock, MdUnit } from "../../utils/markdown";
 
 withDefaults(defineProps<{ block: MdBlock; under?: number; unit?: Pick<MdUnit, "depth" | "end"> }>(), { under: 2, unit: undefined });

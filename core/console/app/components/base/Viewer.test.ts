@@ -52,7 +52,6 @@ test("a key typed in a field is left to the field", async () => {
   assert.equal(emitted.step, undefined);
 });
 
-/** The browser's full screen API, simulated on the document: what was asked, and the change it tells. */
 function fullscreenApi() {
   const doc = document.documentElement as unknown as { requestFullscreen?: () => Promise<void> };
   const d = document as unknown as { fullscreenElement: Element | null; exitFullscreen?: () => Promise<void> };
@@ -75,7 +74,7 @@ test("the full screen button puts the document and the frame in full screen, tak
   assert.equal(api.log.asked, 1);
   assert.equal(root.hasAttribute("data-full"), true);
   assert.equal(button().getAttribute("aria-label"), "Quitter le plein écran (Échap)");
-  assert.ok(document.activeElement === root);   // the arrows reach the frame at once
+  assert.ok(document.activeElement === root);
   assert.deepEqual(emitted["update:full"], [[true]]);
   click(button());
   await Promise.resolve();
@@ -105,7 +104,7 @@ test("without the full screen API the frame is full all the same, and Escape lea
   key(root, "Escape");
   await Promise.resolve();
   assert.equal(root.hasAttribute("data-full"), false);
-  key(root, "Escape");   // not full: nothing to leave, the key is left alone
+  key(root, "Escape");
   assert.equal(root.hasAttribute("data-full"), false);
 });
 
@@ -115,7 +114,7 @@ test("full, the frame leaves on Escape wherever the focus went: it covers the wi
   click(find("[data-test=viewer-full]"));
   await Promise.resolve();
   assert.equal(root.hasAttribute("data-full"), true);
-  key(document.body, "Escape");   // the focus left the frame (a button redrawn, a click outside it)
+  key(document.body, "Escape");
   await Promise.resolve();
   assert.equal(root.hasAttribute("data-full"), false);
   unmount();
@@ -126,9 +125,9 @@ test("a refused full screen is ignored; the arrows still step in full screen; th
   doc.requestFullscreen = () => Promise.reject(new Error("refused"));
   const { find, emitted } = await mount(Viewer, { count: 3, index: 0, full: true });
   const root = find("[data-test=viewer]") as HTMLElement;
-  assert.equal(root.hasAttribute("data-full"), true);   // given by the model
+  assert.equal(root.hasAttribute("data-full"), true);
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(root.hasAttribute("data-full"), true);   // the refusal leaves the CSS alone enough
+  assert.equal(root.hasAttribute("data-full"), true);
   key(root, "ArrowRight");
   key(root, "ArrowLeft");
   assert.deepEqual(emitted.step, [[1], [-1]]);

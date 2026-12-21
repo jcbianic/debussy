@@ -1,9 +1,6 @@
-// The colour slot of a party's role, for every brick that draws who spoke (the session's tree, a card's relations): without Vue or Nuxt.
-/** The Director's key, in every view of who said what. */
 export const DIRECTOR = "director";
 /** Whether a key is a Director's, anonymous (`director`) or named (`director:alice`): the one way to ask, never an equality (ADR 0102). */
 export const isDirectorKey = (key: string) => key === DIRECTOR || key.startsWith(`${DIRECTOR}:`);
-/** How many colours a palette gives to roles (`--sk-role-1` … `--sk-role-N`), besides the Director's and the neutral one. */
 export const ROLE_HUES = 7;
 
 /** The colour slot of a role, knowing none: a role is a free word, so the same word always lands in the same of the ROLE_HUES slots

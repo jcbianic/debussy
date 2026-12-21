@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A detail folded by default, unfolded with a click: a line (a label, a hint that gets cut) and its content below. `dense`:
-// the version for a line in a list. The label can be a slot. The head names its body (`aria-controls`). `shortcut`: the key that also
-// opens it, told to assistive tech and, for a precise pointer only, drawn.
 defineProps<{ label?: string; hint?: string; dense?: boolean; shortcut?: string }>();
 const open = defineModel<boolean>("open", { default: false });
 const body = useId();

@@ -5,7 +5,7 @@
 import type { Persona } from "~/utils/persona";
 
 export function usePersona(owner: MaybeRefOrGetter<string>) {
-  const gateway = useGateway();   // with the Director's session (ADR 0027)
+  const gateway = useGateway();
   const { data } = useRead(
     () => `persona-${toValue(owner)}`,
     async () => {

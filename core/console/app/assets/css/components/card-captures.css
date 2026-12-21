@@ -1,6 +1,3 @@
-/* CardCaptures: a proof plan's keys, one click apart; a key's two sides, side by side or stacked, each under a band of its own colour
-   that says its ref (zoomed by the BaseViewer around it); a comment under each side. */
-/* The identity line above the image, one row at every width: the key, its configs as icons in one group (a +n menu past six), the expected folded. */
 .card-captures__id { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 36px; }
 .card-captures__name { flex: 0 1 auto; min-width: 0; max-width: 34ch; overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
 .card-captures__name .num { color: var(--sk-ink3); font-weight: 500; }
@@ -37,13 +34,11 @@
 .card-shots[data-mode="sweep"] { gap: 0 12px; }
 .card-shots[data-mode="sweep"] .card-shot { border: 0; border-radius: 0; background: none; }
 .card-shots[data-mode="sweep"] .card-shot__band { border-radius: var(--sk-radius) var(--sk-radius) 0 0; }
-/* Full screen: the keys, the configs and the bar stay at the top, the shots are the stage that scrolls (the sweep's grip is sticky to it), the feedback and the queue stay at the foot. */
 .card-captures { container: captures / inline-size; }
 .card-captures[data-full] > .card-shots { flex: 1; min-height: 200px; overflow: auto; align-content: start; }
 .card-captures[data-full] .card-shot__stage { max-height: none; overflow: visible; }
 .card-captures[data-full] > :is(.card-feedback, .card-progress) { flex: none; }
 .card-captures__why { color: var(--sk-ink2); font-size: 12.5px; }
-/* Zones (card 184, ADR 0033): a layer over the image, the zones in proportions of its box, the note of the draft beside it. The frame is as wide as the image (the zoom widens the frame, the image fills it). */
 .card-shot__frame { position: relative; }
 .viewer[data-zoom="150"] .card-shot__frame { width: 150%; }
 .viewer[data-zoom="200"] .card-shot__frame { width: 200%; }
@@ -77,7 +72,6 @@
 .zone-chip button:hover { background: color-mix(in oklab, var(--sk-human) 18%, transparent); }
 .zone-compose__empty { margin: 0; color: var(--sk-warn); font-size: 12px; }
 .zone-compose__foot { margin: 0; color: var(--sk-ink3); font-size: 11.5px; }
-/* The list of the zones of the capture shown, under the buttons. */
 .notes { display: flex; flex-direction: column; gap: 6px; }
 .notes__empty { margin: 0; color: var(--sk-ink3); font-size: 13px; }
 .notes ol { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
@@ -94,7 +88,6 @@
 .state[data-state="draft"] { background: var(--sk-human-bg); color: var(--sk-human); }
 .state[data-state="pending"] { border: 1px solid var(--sk-warn); color: var(--sk-warn); }
 .state[data-state="sent"] { color: var(--sk-ink3); }
-/* The sweep: the stage scrolls; the frame in it is as wide as the images (the zoom widens the frame, the images fill it), carries the curtain and the pointer. */
 .card-sweep { grid-column: 1 / -1; border-radius: 0 0 var(--sk-radius) var(--sk-radius); border: 1px solid var(--sk-line); background: var(--sk-raised); }
 .card-sweep__frame { position: relative; display: grid; touch-action: pan-x pan-y; cursor: ew-resize; user-select: none; }
 .viewer[data-zoom="25"] .card-sweep__frame { width: 25%; }
@@ -104,7 +97,7 @@
 .viewer[data-zoom="200"] .card-sweep__frame { width: 200%; }
 .viewer[data-zoom="300"] .card-sweep__frame { width: 300%; }
 .viewer[data-zoom="400"] .card-sweep__frame { width: 400%; }
-.viewer[data-zoom] .card-sweep__frame img { grid-area: 1 / 1; width: 100%; }   /* the zoom widens the frame, not the images */
+.viewer[data-zoom] .card-sweep__frame img { grid-area: 1 / 1; width: 100%; }
 .card-sweep__frame img[data-side="after"] { clip-path: inset(0 0 0 var(--sk-sweep)); }
 .card-sweep__line { position: absolute; inset: 0 auto 0 var(--sk-sweep); width: 2px; margin-left: -1px; background: var(--sk-human); box-shadow: 0 0 0 1px var(--sk-raised); pointer-events: none; }
 .card-sweep__grip { position: sticky; top: calc(50% - 22px); display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -21px; pointer-events: auto; touch-action: none; }
@@ -152,7 +145,6 @@
 .card-seg--end::before { border-radius: 99px; }
 .card-seg--end > * { position: relative; }
 .card-seg--end[aria-current="step"] { color: var(--sk-human); }
-/* The track keeps 40 % of the bar; short of room the tally is its numbers beside their dots (the words stay in the title and for readers) and the send button its icon and count. */
 @container captures (max-width: 1100px) {
   .card-progress__tally { gap: 6px; }
   .card-progress__tally > [data-n]::after { content: attr(data-n); font-weight: 600; color: var(--sk-ink); }
@@ -162,7 +154,7 @@
   .card-progress__tally > [data-mark="wait"]::before { background: var(--sk-human); }
   .card-progress .card-review-finish__label { display: none; }
 }
-@container captures (max-width: 640px) { .card-progress__tally, .card-progress__where { display: none; } }   /* the key is also on the identity line above the image */
+@container captures (max-width: 640px) { .card-progress__tally, .card-progress__where { display: none; } }
 @media (max-width: 640px) {
   .card-progress { gap: 4px; padding: 4px 8px; }
   .card-progress__where, .card-progress .card-review-finish__label { display: none; }
@@ -170,7 +162,7 @@
   .card-progress__steps { gap: 6px; }
   .card-progress__group { flex: none; }
   .card-progress__finish [class*="chevron"] { display: none; }
-  .card-seg { flex: none; width: 13px; max-width: none; min-width: 0; }   /* a step is fixed, the track scrolls when there are more than it holds */
+  .card-seg { flex: none; width: 13px; max-width: none; min-width: 0; }
   .card-seg--end { width: 22px; }
   .card-captures__id { gap: 6px; }
   .card-captures__name { flex: 1 1 auto; font-size: 14px; }
@@ -178,7 +170,6 @@
   .card-captures__expect-text { display: none; }
   .card-captures__expect-full { left: auto; right: 0; width: 80cqw; }
   .card-config { padding: 0 7px; }
-  /* The shots go to the screen's edges (the page's side padding is theirs to use), and the options of a question wrap instead of running on. */
   .card-captures:not([data-full]) .card-shots { margin-inline: calc(-1 * var(--sk-bleed-l)) calc(-1 * var(--sk-bleed-r)); }
   .card-captures .card-shot { border-inline: 0; border-radius: 0; }
   .card-captures .card-shot__stage { padding: 0; }
@@ -186,8 +177,6 @@
   /* The bar is docked at the foot of the viewer, and the card's foot (the answer it awaits) comes after it in the flow: it would sit over the bar. */
   .page__main:has(.card-captures) .card-foot { position: static; }
 }
-/* « Tout vu »: the configs with their state before the review goes. */
-/* The thumbnail of a zone (card 184, B3): the capture's file cropped in CSS around the zone; `--sk-zt-*` are set by `cardZoneFrame`, the box is 5:3 and the image, `--sk-zt-s` times as wide, centred on the crop. */
 .zone-thumb { --sk-ztc: var(--sk-human); position: relative; display: block; flex: none; width: 72px; aspect-ratio: 5 / 3; padding: 0; overflow: hidden; border: 1px solid var(--sk-line2); border-radius: 6px; background: var(--sk-sunk); cursor: pointer; }
 .zone-thumb:hover, .zone-thumb:focus-visible { border-color: var(--sk-ztc); }
 .zone-thumb__img { position: absolute; left: 50%; top: 50%; display: block; width: calc(100% * var(--sk-zt-s)); transform: translate(calc(-100% * var(--sk-zt-cx)), calc(-100% * var(--sk-zt-cy))); }
@@ -199,7 +188,7 @@
 .note > .zn { order: -2; }
 .note > .zone-thumb { order: -1; }
 .zn[role="button"] { cursor: pointer; }
-.zone[data-flash] { animation: zone-flash .6s ease-in-out 3; }   /* three blinks, then still: the console rests */
+.zone[data-flash] { animation: zone-flash .6s ease-in-out 3; }
 @keyframes zone-flash { 50% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--sk-zc) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .zone[data-flash] { animation: none; box-shadow: 0 0 0 4px color-mix(in oklab, var(--sk-zc) 45%, transparent); } }
 .card-seen__zones { display: flex; flex-direction: column; gap: 6px; }
@@ -225,14 +214,11 @@
 .card-seen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--sk-ink2); font-size: 13px; }
 .card-feedback__acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .card-feedback__acts > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* On a phone the two marks share a row and « Ajouter à la revue », the longest label, has the next one: nothing is cut. */
 @media (max-width: 640px) { .card-feedback__acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .card-feedback__acts > * { justify-content: center; padding-inline: 6px; } .card-feedback__acts > :last-child { grid-column: 1 / -1; } }
 /* Across the screen the floating « + » would sit over the bar's right end (the finish button, the last segments): the bar keeps clear of it, as the card's foot does. */
 @media (max-width: 1100px) { .card-progress { padding-right: var(--sk-fab-clear); } }
 @media (max-width: 900px) { .card-shots { grid-template-columns: minmax(0, 1fr); } }
 
-/* The list of the keys, opened from the bar: a popover above its button, a sheet at the foot of the screen under 640 px (as the queue layer's job panel, the one
-   content, no second component). A row: its number, its name, appraised/configs and a dot per config (the mark; dashed when it waits). */
 .card-keys { display: flex; flex-direction: column; width: min(380px, 92vw); max-height: min(62vh, 520px); color: var(--sk-ink); }
 .card-keys__head { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px; border-bottom: 1px solid var(--sk-line); }
 .card-keys__title { display: flex; align-items: baseline; justify-content: space-between; }
@@ -258,7 +244,6 @@
   .card-keys { width: 100%; max-height: 78vh; border-radius: 16px 16px 0 0; }
 }
 
-/* The one bar of a proof's clips (card 507) */
 .card-clip-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; }
 .card-clip-bar__range { flex: 1; min-width: 0; }
 .card-clip-bar__linked { font-size: 12.5px; color: var(--sk-ink2); }

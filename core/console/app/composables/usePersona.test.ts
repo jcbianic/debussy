@@ -44,7 +44,7 @@ test("an owner no agent is (the Director's, a sub-session's) has no persona: nul
   await tick(10_000);
   assert.equal(gateway.to(route("director")).length, 1);
   await unmount();
-  const failing = await mountComposable(() => usePersona(() => "assignment:9"));   // no route: the fake gateway fails the read
+  const failing = await mountComposable(() => usePersona(() => "assignment:9"));
   assert.equal(failing.result.persona.value, null);
   await failing.unmount();
 });

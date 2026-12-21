@@ -52,7 +52,6 @@ test("the legend offers to resume where the Director was, and holds the shore, n
   assert.equal(find("[data-test=hub-link-instance]")!.closest(".hub__legend"), legend);
 });
 
-// Whether the window shows every landmark (SIGNS) is its own: a test sets the answer, and fires the change a resize would.
 function windowShows(matches: boolean) {
   const was = window.matchMedia, asked: string[] = [], listeners = new Set<() => void>();
   const query = { matches, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) };

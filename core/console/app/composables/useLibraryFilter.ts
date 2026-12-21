@@ -1,8 +1,7 @@
-// What the Library is filtered by, kept in the address (`?source=&q=`, so that it is shared, survives a reload and follows the back button): read from the
-// route, written by `replace` (a choice is no step of the history), and a source that is no longer plugged taken out of it. `known` is the sources the
-// layout read: `null` or `undefined` while they are not (or could not be): nothing is taken out then, only a list read that lacks the source does.
-// The term is typed in a field that must not lag: `term` follows the keys at once and the address follows 150 ms after the last one; an address that
-// changes while nothing is typed (the back button, a link) gives the field its term back, and one that lags behind a typing in progress never overwrites it.
+// What the Library is filtered by, kept in the address (`?source=&q=`, so that it is shared, survives a reload and follows the back button): read
+// from the route, written by `replace` (a choice is no step of the history), and a source that is no longer plugged taken out of it. `known` is the
+// sources the layout read: `null` or `undefined` while they are not (or could not be): nothing is taken out then, only a list read that lacks the
+// source does.
 import { libraryFilterOf, libraryFilterQuery } from "../utils/libraryFilter";
 
 const WAIT = 150;

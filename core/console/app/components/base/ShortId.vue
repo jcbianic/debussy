@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// An identifier: shortened to eight characters, whole in a tooltip (`full` shows it whole).
 defineProps<{ id: string; full?: boolean }>();
 </script>
 

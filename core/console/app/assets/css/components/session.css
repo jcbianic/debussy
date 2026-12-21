@@ -1,24 +1,17 @@
-/* What belongs to the Session brick alone (layers/session/app/components/session/). The rest of its look comes from the base
-   components (base.css). The colours come from the palette's tokens, never from a component. */
 
-/* SessionStatus: the status and the messages that wait; in a table, pills of the same width. */
 .sess-pending { margin-left: 6px; font: 600 11px var(--sk-font-mono); color: var(--sk-warn); }
 .table .sess-status .pill { min-width: 74px; text-align: center; }
 
-/* SessionLink */
 .sess-link { display: inline-block; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .sess-subs__name { max-width: 28ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sess-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sess-tag { display: block; color: var(--sk-ink2); font-size: 11.5px; }
 
-/* SessionTable: the folder · model column. */
 .sess-cwd span { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .sess-cwd small, .sess-when small { display: block; color: var(--sk-ink2); font-size: 11.5px; }
 .split .sess-cwd span { max-width: 170px; }
 .sess-table th, .sess-table td { padding-left: 10px; padding-right: 10px; }
 
-/* SessionTable as a tree: the name, its chevron (a session that has sub-sessions), their count (folded). A sub-session is shifted one notch
-   per depth (`data-depth` on the row), its status pill with its name. */
 .sess-tree { display: inline-flex; align-items: center; gap: 4px; }
 .sess-tree__fold { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
 .sess-tree__fold:hover { background: var(--sk-sunk); color: var(--sk-ink); }
@@ -34,7 +27,6 @@
 .table tr[data-depth="4"] td:first-child { padding-left: 82px; }
 .table tr[data-depth="4"] .sess-tree { margin-left: 72px; }
 
-/* SessionState: the state of the sessions in the rail, a status per line, clickable (the filtered status is pressed). */
 .sess-state { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .sess-state button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); font: inherit; cursor: pointer; }
 .sess-state button:hover { background: var(--sk-raised); }
@@ -43,7 +35,6 @@
 .sess-state b { margin-left: auto; font: 600 15px var(--sk-font-display); }
 .sess-state__none { margin: 0; font-size: 13px; color: var(--sk-ink2); }
 
-/* SessionPeek: the preview of a session chosen in the list. */
 .sess-peek { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
 .sess-peek__label { font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; color: var(--sk-ink2); }
 .sess-peek__name { margin: 0; font: 600 18px/1.2 var(--sk-font-display); overflow-wrap: anywhere; }
@@ -56,9 +47,6 @@
 .sess-subs .pill { min-width: 64px; text-align: center; }
 .sess-subs__show { padding: 0; border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
-/* SessionChat: the conversation. The area scrolls between the run navigation and the input. A run (SessionRun) is held by a line on
-   its left (its tint: going, failed; dashed: the run to come, SessionQueue), its label stuck at the top with a dot on the line. The marker (chat__anchor) serves
-   the navigation and does not move: a run is not positioned, so the marker's offset is the area's. */
 .chat { container: chat / inline-size; position: relative; display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 420px; min-width: 0; }
 .chat__scroll { position: relative; flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding: 4px 6px 12px 0; }
 .chat__run { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 4px 6px; padding: 0 0 8px 20px; border-left: 2px solid var(--sk-line2); }
@@ -91,7 +79,6 @@
 @media (max-width: 1100px) { .chat__footer { padding-right: var(--sk-fab-clear); } }   /* across the screen, its send button would sit under the new-card button */
 .tool-arg { margin: 2px 0 6px; padding: 8px 10px; border-radius: var(--sk-radius); background: var(--sk-sunk); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* SessionRunNav: the strip of runs (up to six), or the compact bar (previous, current run and its list, a timeline with a tick per run). */
 .runnav { position: relative; margin-bottom: 10px; }
 .runnav__bar { display: flex; align-items: center; gap: 6px; padding: 4px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); }
 .runnav__step { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); cursor: pointer; }
@@ -113,7 +100,6 @@
 .runnav__ask { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink2); }
 .runnav__list small { color: var(--sk-ink3); white-space: nowrap; }
 
-/* SessionRail, SessionActions: the acts at the top of the rail, « tout replier », the result. */
 .rail-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0 10px; }
 .rail-tools__fold { display: inline-flex; gap: 12px; }
 .rail-tools__fold button { border: 0; background: none; color: var(--sk-ink2); font: inherit; font-size: 12px; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
@@ -121,8 +107,6 @@
 .sess-actions { display: flex; align-items: center; gap: 8px; }
 .rail-result { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; line-clamp: 8; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* SessionWork: what a run did, folded into a pill that flows into the agent's line (`display: contents`), its steps on a line of their
-   own under it. SessionTool: one call on a line, unfolded to what it was given and what it answered. */
 .work { display: contents; }
 .work__line { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 11px 3px 8px; border: 1px solid var(--sk-line); border-radius: 999px; background: var(--sk-surface); color: var(--sk-ink2); font: inherit; font-size: 12px; cursor: pointer; }
 .work__line:hover { border-color: var(--sk-line2); color: var(--sk-ink); }
@@ -144,7 +128,6 @@
 .cut::before, .cut::after { content: ""; flex: 1; border-top: 1px dashed var(--sk-line2); }
 .tool-output { margin-top: 0; background: var(--sk-surface); }
 
-/* A text read whole (card 341): the input as pairs and blocks, the output, the loading mark, the notes, and a long say folded in a fade. */
 .call__more { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 8px 28px; }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 0; font: 12px/1.5 var(--sk-font-mono); }
 .kv dt { color: var(--sk-ink3); }
@@ -178,11 +161,9 @@
 .say__more span { color: var(--sk-ink3); font: 400 11px var(--sk-font-mono); }
 @media (max-width: 560px) { .call__more { padding-left: 8px; } }
 
-/* SessionContext: how full the context is. */
 .sess-context { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .sess-context__left { margin: 0; font-size: 12.5px; color: var(--sk-ink2); }
 
-/* SessionChanges: the files changed, name and folder one under the other, lines added and removed. */
 .sess-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .sess-changes .disclosure__label { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
 .sess-changes__name { display: flex; flex-direction: column; min-width: 0; }
@@ -192,16 +173,12 @@
 .sess-add { color: var(--sk-ok); font-style: normal; }
 .sess-del { color: var(--sk-bad); font-style: normal; }
 
-/* SessionAccess, SessionSkills, SessionConnectors. */
 .sess-access__mode { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; }
 .sess-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .sess-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
 .sess-list li > span { color: var(--sk-ink2); white-space: nowrap; font-size: 11.5px; }
 .sess-list li[data-idle] { opacity: .55; }
 
-/* SessionSequence: the sequence of a tree (a lifeline per session, time going down). The colour slot of a party's role (`data-hue`,
-   `roleHue` in sessionTree.ts: the Director, none, or 1 to ROLE_HUES) picks one of the palette's --sk-role-* tokens; `--sk-role` is that
-   colour for everything inside the element. No role name is known here: a role is a free word. */
 [data-hue] { --sk-role: var(--sk-role-none); }
 [data-hue="director"] { --sk-role: var(--sk-role-director); }
 [data-hue="1"] { --sk-role: var(--sk-role-1); }
@@ -235,9 +212,6 @@
 .seq__hit[data-selected] .seq__label { font-weight: 700; }
 .seq__hit:hover .seq__arrow { stroke-width: 3; }
 
-/* SessionLinkPanel: beside the diagram when the tree is wide enough (stuck under the header, its own scrolling); otherwise
-   (`.tree[data-narrow]`, the page measures the tree, see BESIDE_MIN) a sheet fixed at the bottom, opened by a click on an
-   arrow (`.tree[data-open]`) and closed by ×. */
 .tree { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .linkpanel { position: sticky; top: 64px; display: flex; flex-direction: column; max-height: calc(100dvh - 80px); border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .linkpanel__head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--sk-line); }
@@ -261,12 +235,10 @@
 .tree[data-narrow] .linkpanel { display: none; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; max-height: 62dvh; border-radius: var(--sk-panel-radius) var(--sk-panel-radius) 0 0; box-shadow: 0 -12px 40px -12px var(--sk-drawer-shadow); }
 .tree[data-narrow][data-open] .linkpanel { display: flex; }
 .tree[data-narrow] .linkpanel__close { display: block; }
-/* Inline (a tree drawn inside another page's panel): narrow, the link stays in the flow, under the sequence: no sheet over the page. */
 .tree[data-inline][data-narrow] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .tree[data-inline][data-narrow] .linkpanel { display: flex; position: static; max-height: 440px; border-radius: var(--sk-panel-radius); box-shadow: var(--sk-elevation); }
 .tree[data-inline][data-narrow] .linkpanel__close { display: none; }
 
-/* SessionTitle: a session's title under its name, and its editing in place. */
 .sess-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; }
 .sess-title__text { font-size: 15px; color: var(--sk-ink); }
 .sess-title__text[data-empty] { color: var(--sk-ink3); font-style: italic; }
@@ -276,14 +248,12 @@
 .sess-title[data-compact] { flex: 1; min-width: 0; margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
 .sess-title[data-compact] > :is(.sess-title__text, .sess-title__form) { max-width: 100%; }
 .sess-title__text--edit { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: left; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The title shrinks to its ellipsis and the pencil stays beside it, on one line; a failure goes under both. */
 .sess-title[data-compact]:has(.sess-title__text--edit) { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: start; align-items: center; column-gap: 4px; }
 .sess-title[data-compact] .sess-title__text--edit { min-width: 0; }
 .sess-title[data-compact] .sess-title__failure { flex-basis: 100%; grid-column: 1 / -1; }
 
-/* SessionTalkHead: the one head of a conversation's panel: who is spoken to and whether they work, the title, what marks it, its cost, its session, the cross. */
 .talk-head { display: flex; align-items: center; gap: 8px 12px; padding: 12px 16px; border-bottom: var(--sk-stroke) solid var(--sk-line2); }
-.thread-head:has(+ .thread-acts) { border-bottom: 0; }   /* the line goes under the row of gestures the layout gives */
+.thread-head:has(+ .thread-acts) { border-bottom: 0; }
 .thread-acts { padding: 0 16px 10px; border-bottom: var(--sk-stroke) solid var(--sk-line2); }
 .talk-head__who { display: inline-flex; flex: none; align-items: center; gap: 8px; color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underline; }
@@ -301,7 +271,6 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 /* The dot beats three times when a run begins, then stays lit: no loop (the console rests when nothing changes). */
 @keyframes talk-head-beat { 50% { box-shadow: 0 0 0 4px color-mix(in sRGB, var(--sk-accent) 30%, transparent); } }
 @media (prefers-reduced-motion: no-preference) { .talk-head[data-working] .talk-head__state::before { animation: talk-head-beat 1.2s ease-in-out 3; } }
-/* Narrow: the name, the state word, the cost and the session leave for the menu ⋯, the title is cut, the state stays on the face's ring. */
 .talk-head__more { display: none; }
 @media (max-width: 1100px) {
   .talk-head { flex-wrap: nowrap; }
@@ -309,12 +278,10 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
   .talk-head__more { display: inline-flex; }
   .talk-head__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-/* A message's files (SessionFiles). */
 .chat__files { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat__media { display: block; max-width: 100%; max-height: 280px; border-radius: var(--sk-radius); }
 .chat__file { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: underline; }
 
-/* SessionCeilings: the cap on the runs at once in the rail, a minus and a plus around its value. */
 .sess-ceilings { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .sess-ceilings__cap { display: inline-flex; align-items: center; gap: 10px; }
 .sess-ceilings__value { min-width: 2ch; text-align: center; font-size: 20px; font-weight: 600; color: var(--sk-ink); }
@@ -322,12 +289,10 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .sess-ceilings__budget { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
 .sess-ceilings__budget .select { flex: 0 0 auto; width: 9ch; }
 
-/* SessionRunners: the runners in the rail, a row each: name and Director, then the presence pill, then the beat and the copied id, wrapping. */
 .sess-runners { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .sess-runners__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .sess-runners__row > span, .sess-runners__row > small { font-size: 12px; color: var(--sk-ink2); }
 
-/* SessionTalk: the Director's conversation with an agent, in a panel wide enough for it, which the chat fills to its height. */
 .talk { display: flex; flex-flow: column; max-width: min(46rem, 100vw); }
 .talk__body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 16px; overflow: hidden; }
 .talk .runnav__bar { border: 0; background: none; box-shadow: none; }
@@ -336,18 +301,15 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 .talk__context { margin: 0 0 12px; font-size: 12px; color: var(--sk-ink2); }
 .talk__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 
-/* A sub-session inspected from the tree: the link panel's frame, its conversation filling it. */
 .inspect { height: calc(100dvh - 80px); }
 .inspect .chat { flex: 1; min-height: 0; }
 [data-enterable] { cursor: pointer; }
 [data-enterable]:hover .seq__head-box { stroke: var(--sk-ink2); }
 
-/* The mark of a run that was given a text it did not apply: dashed, in the label, which opens the cartouche. */
 .chat__unapplied { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border: 1px dashed var(--sk-line2); border-radius: var(--sk-round); background: none; color: var(--sk-ink3); font: inherit; cursor: pointer; }
 .chat__unapplied:hover { color: var(--sk-ink); border-color: var(--sk-ink3); }
 .chat__unapplied:focus-visible, .inforce__chip:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
 
-/* SessionInForce: the cartouche at the end of the run bar. Folded, a chip; unfolded, a sheet under the bar (as the list of runs), a bottom sheet in a narrow panel. */
 .inforce { display: contents; }
 .inforce__chip { display: inline-flex; align-items: center; gap: 2px; flex: none; height: 30px; margin-left: auto; padding: 0 6px 0 4px; border: 1px solid var(--sk-line); border-radius: var(--sk-round); background: var(--sk-surface); color: var(--sk-ink2); font: 12px var(--sk-font-mono); white-space: nowrap; cursor: pointer; }
 .inforce__chip:hover { border-color: var(--sk-line2); color: var(--sk-ink); }
@@ -393,13 +355,11 @@ a.talk-head__who:hover, a.talk-head__who:focus-visible { text-decoration: underl
 @container chat (max-width: 380px) { .inforce__chip .persona__face { display: none; } }
 @media (prefers-reduced-motion: reduce) { .inforce__chev { transition: none; } }
 
-/* The pile's arrows in the panel's head: ↑ n / N ↓, next to the cross, at the same place whatever the title. */
 .pile { display: inline-flex; flex: none; align-items: center; padding-left: 10px; border-left: var(--sk-stroke) solid var(--sk-line); }
 .pile__at { min-width: 44px; color: var(--sk-ink2); font-size: 12px; text-align: center; white-space: nowrap; }
 .pile__at--grew { color: var(--sk-ink); font-weight: 600; transition: color .2s; }
 @media (max-width: 640px) { .pile { padding-left: 6px; } .pile__at { min-width: 38px; } }
 
-/* The end of the pile, in the panel's body: the sentence, the tally of the way, the ways out. */
 .pile-end { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
 .pile-end__icon { width: 28px; height: 28px; color: var(--sk-ink2); }
 .pile-end__title { margin: 0; font-size: 16px; font-weight: 600; color: var(--sk-ink); }

@@ -55,7 +55,7 @@ test("its tooltip says the shortcut that goes to it, folded or not; unfolded and
   await set({ collapsed: false });
   assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), null);
   await set({ item: { ...item, keys: [] } });
-  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "");   // no key: none drawn
+  assert.equal(find("[data-kbds]")!.getAttribute("data-kbds"), "");
   assert.equal(find("[data-kbds]")!.getAttribute("data-disabled"), "");
 });
 
@@ -82,7 +82,7 @@ test("a badge says what it counts to a screen reader, and wears its tone", async
   assert.equal(badge.querySelector(".sr-only")!.textContent, "2 cartes vous attendent");
   assert.equal(badge.getAttribute("data-tone"), "warn");
   await set({ collapsed: true });
-  assert.equal(find("[data-test=nav-instance-badge]")!.textContent!.includes("2"), true);   // folded, the badge stays on the icon
+  assert.equal(find("[data-test=nav-instance-badge]")!.textContent!.includes("2"), true);
   await set({ item: { ...item, badgeTone: undefined } });
   assert.equal(find("[data-test=nav-instance-badge]")!.getAttribute("data-tone"), null);
 });

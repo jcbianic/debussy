@@ -1,7 +1,6 @@
-/* Bridge to Nuxt UI: the --ui-* read the active palette's and style's tokens, whichever they are. */
 html[data-palette] {
   --ui-radius: var(--sk-radius);
-  --ui-bg: var(--sk-float);   /* what floats (a popover, a dialog, a menu): opaque, whatever the panels are */
+  --ui-bg: var(--sk-float);
   --ui-bg-muted: var(--sk-sunk);
   --ui-bg-elevated: var(--sk-raised);
   --ui-bg-accented: var(--sk-line);

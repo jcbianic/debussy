@@ -20,7 +20,7 @@ test("a card's line says what happened to the card", () => {
   assert.equal(says("renamed", "Un titre précis"), "a renommé la carte : « Un titre précis »");
   assert.equal(says("theme", "La conversation"), "a classé la carte dans le thème « La conversation »");
   assert.equal(says("theme", ""), "a retiré le thème de la carte");
-  assert.equal(says("lot", "1.9.0"), "a mis la carte dans le lot « 1.9.0 »");   // 568:C9
+  assert.equal(says("lot", "1.9.0"), "a mis la carte dans le lot « 1.9.0 »");
   assert.equal(says("lot", ""), "a sorti la carte de son lot");
   assert.equal(says("archived", ""), "a archivé la carte");
   assert.equal(says("archived", "en double"), "a archivé la carte : en double");
@@ -45,7 +45,7 @@ test("a card's line says what happened to the card", () => {
 test("a staged line says its text as the core wrote it, and its icon is the hand's", () => {
   assert.equal(journalLineText({ owner: "card:1", kind: "staged", text: "annoncée à Lander, relève 3" }, FR_TONGUE), "annoncée à Lander, relève 3");
   assert.equal(journalLineIcon({ kind: "staged", role: "hands" }), "i-lucide-handshake");
-  assert.equal(journalLineIcon({ kind: "staged" }), "i-lucide-handshake");   // a timeline row has no role
+  assert.equal(journalLineIcon({ kind: "staged" }), "i-lucide-handshake");
 });
 
 test("527:C4 a walk line says its text as the core wrote it", () => {
@@ -59,10 +59,10 @@ test("a merge line says its text as the core wrote it (« PR #18 fusionnée (cod
 
 test("a kind a card type declares gives its label, then its text", () => {
   assert.equal(journalLineText({ owner: "card:1", kind: "question", text: "Une page ?", label: "Question au Directeur" }, FR_TONGUE), "Question au Directeur : Une page ?");
-  assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }, FR_TONGUE), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");   // the core's own line: no « a … »
+  assert.equal(journalLineText({ owner: "card:1", kind: "watch", text: "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)" }, FR_TONGUE), "signalée à task-x-1, essai 2/2 (arrêtée depuis 14:30)");
   assert.equal(journalLineIcon({ kind: "watch" }), "i-lucide-bell-ring");
   assert.equal(journalLineText({ owner: "card:1", kind: "phase", text: "On code." }, FR_TONGUE), "phase : On code.");
-  assert.equal(journalLineText({ kind: "phase", text: "On code." }, FR_TONGUE), "phase : On code.");   // no owner given (a timeline row): a card's
+  assert.equal(journalLineText({ kind: "phase", text: "On code." }, FR_TONGUE), "phase : On code.");
 });
 
 test("544:C9 a card's told line says the Director spoke to its handler, a board's one to its steward", () => {
@@ -105,10 +105,10 @@ test("a line's icon is its role's, the generic dot never; a row without a role t
   const icons = roles.map((role) => journalLineIcon({ role, kind: "x" }));
   assert.equal(new Set(icons).size, roles.length, "one icon per role");
   assert.ok(icons.every((i) => i !== "i-lucide-dot"));
-  assert.equal(journalLineIcon({ role: "asks", kind: "question" }), journalLineIcon({ role: "asks", kind: "demand" }));   // the role, not the kind
+  assert.equal(journalLineIcon({ role: "asks", kind: "question" }), journalLineIcon({ role: "asks", kind: "demand" }));
   assert.equal(journalLineIcon({ role: "judges", kind: "decision" }), "i-lucide-gavel");
   assert.equal(journalLineIcon({ kind: "renamed" }), "i-lucide-pencil-line");
-  assert.equal(journalLineIcon({ kind: "theme" }), "i-lucide-tag");   // a timeline row
+  assert.equal(journalLineIcon({ kind: "theme" }), "i-lucide-tag");
   assert.equal(journalLineIcon({ kind: "lot" }), "i-lucide-package");
   assert.equal(journalLineIcon({ kind: "recap" }), "i-lucide-scroll-text");
   assert.equal(journalLineIcon({ kind: "whatever" }), "i-lucide-dot");
@@ -137,14 +137,11 @@ const ids = (episodes: { lines: JournalLine[] }[]) => episodes.map((e) => e.line
 
 test("an episode is the lines of one owner and one side written 25 minutes apart at most, the same day", () => {
   const a = (id: number, at: string, more: Partial<JournalLine> = {}) => line(id, at, { actor: "id-1", actor_name: "card-1", ...more });
-  // exactly 25 minutes joins; 26 starts another
   assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:51:00Z")], "UTC")), [[3], [1, 2]]);
-  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:50:00Z")], "UTC")), [[1, 2, 3]]);   // each follows the last line
-  // the Director's side and the others' are two episodes; the agent's lines go on across the Director's
+  assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:25:00Z"), a(3, "2026-11-09T10:50:00Z")], "UTC")), [[1, 2, 3]]);
   const mixed = journalEpisodes([a(1, "2026-11-09T10:00:00Z"), line(2, "2026-11-09T10:01:00Z"), a(3, "2026-11-09T10:02:00Z")], "UTC");
-  assert.deepEqual(ids(mixed), [[1, 3], [2]]);   // by their last line, the newest first
+  assert.deepEqual(ids(mixed), [[1, 3], [2]]);
   assert.deepEqual(mixed.map((e) => e.side), ["others", "director"]);
-  // another owner is another episode; the day cuts one that goes across midnight
   assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-09T10:00:00Z"), a(2, "2026-11-09T10:01:00Z", { owner: "card:2" })], "UTC")), [[2], [1]]);
   assert.deepEqual(ids(journalEpisodes([a(1, "2026-11-08T23:50:00Z"), a(2, "2026-11-09T00:10:00Z")], "UTC")), [[2], [1]]);
   assert.deepEqual(journalEpisodes([], "UTC"), []);
@@ -167,7 +164,7 @@ test("a fold says its traces: the deposits and the « où en est la carte », th
   assert.deepEqual(fold.files.map((f) => [f.name, f.image, f.versions.map((l) => l.id)]), [["a.png", true, [1, 3]], ["b.md", false, [2]]]);
   assert.equal(fold.files[0]!.latest.id, 3);
   assert.deepEqual(fold.progress.map((l) => l.id), [4]);
-  assert.deepEqual(fold.items.map((i) => (i.type === "line" ? i.line.id : "replies")), [5]);   // the facts stay out of the fold
+  assert.deepEqual(fold.items.map((i) => (i.type === "line" ? i.line.id : "replies")), [5]);
   assert.equal(fold.thin, false);
   assert.equal(journalFold(episode([deposit(1, "a.png")]), FR_TONGUE).summary, "1 dépôt");
   assert.equal(journalFold(episode([progress(1), progress(2)]), FR_TONGUE).summary, "2 « où en est la carte »");
@@ -186,7 +183,7 @@ test("the replies of an episode are grouped: the first three, then « et N autre
   assert.equal(fold.items.length, 2);
   const group = fold.items[1]!;
   assert.equal(group.type, "replies");
-  if (group.type === "replies") { assert.deepEqual(group.shown.map((l) => l.id), [2, 3, 4]); assert.equal(group.rest, 2); assert.deepEqual(group.more.map((l) => l.id), [5, 6]); }   // the others, for a click
+  if (group.type === "replies") { assert.deepEqual(group.shown.map((l) => l.id), [2, 3, 4]); assert.equal(group.rest, 2); assert.deepEqual(group.more.map((l) => l.id), [5, 6]); }
   const few = journalFold(episode([reply(1), reply(2)]), FR_TONGUE).items[0]!;
   assert.ok(few.type === "replies" && few.rest === 0 && few.shown.length === 2 && few.more.length === 0);
 });
@@ -194,11 +191,11 @@ test("the replies of an episode are grouped: the first three, then « et N autre
 test("an episode's pastille: green for a verdict, red for a return, dark for an end, rose for the Director or a question, dashed for a board, the state's colour for a move", () => {
   const tone = (l: JournalLine) => journalEpisodeTone(episode([l]));
   const at = "2026-11-09T10:01:00Z";
-  assert.equal(tone(line(1, at, { role: "judges", tone: "green" })), "ok");   // before the Director: a verdict is a verdict
+  assert.equal(tone(line(1, at, { role: "judges", tone: "green" })), "ok");
   assert.equal(tone(line(1, at, { role: "judges", tone: "not_green" })), "bad");
   assert.equal(tone(line(1, at, { actor: "id-1", role: "closes", kind: "closing" })), "end");
-  assert.equal(tone(line(1, at, { actor: "id-1", role: "moves", state_rank: 4, state_ranks: 5, state_end: "success" })), "end");   // delivered
-  assert.equal(tone(line(1, at, { actor: "id-1", role: "asks", kind: "question" })), "director");   // a question waits for the Director
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "moves", state_rank: 4, state_ranks: 5, state_end: "success" })), "end");
+  assert.equal(tone(line(1, at, { actor: "id-1", role: "asks", kind: "question" })), "director");
   assert.equal(tone(line(1, at, { role: "says" })), "director");
   assert.equal(tone(line(1, at, { actor: "id-1", owner: "board:b", role: "says" })), "board");
   assert.equal(tone(line(1, at, { actor: "id-1", role: "moves" })), "state");
@@ -212,11 +209,11 @@ test("an episode's pastille has an icon by what it is, and a step for the colour
   assert.equal(journalEpisodeIcon(ep(line(1, at, { role: "judges", tone: "not_green" }))), "i-lucide-x");
   assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "closes" }))), "i-lucide-flag");
   assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "asks" }))), "i-lucide-message-circle-question");
-  assert.equal(journalEpisodeIcon(ep(line(1, at, { role: "says" }))), "i-lucide-message-circle-reply");   // the Director's act
+  assert.equal(journalEpisodeIcon(ep(line(1, at, { role: "says" }))), "i-lucide-message-circle-reply");
   assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "moves" }))), "i-lucide-milestone");
   assert.equal(journalEpisodeIcon(ep(line(1, at, { actor: "id-1", role: "edits" }))), journalLineIcon({ role: "edits", kind: "x" }));
   const moved = episode([line(1, "2026-11-09T10:01:00Z", { actor: "id-1", state_rank: 1, state_ranks: 6 }), line(2, "2026-11-09T10:02:00Z", { actor: "id-1", state_rank: 3, state_ranks: 6 })]);
-  assert.equal(journalEpisodeStep(moved), 3);   // the last state it reached
+  assert.equal(journalEpisodeStep(moved), 3);
   assert.equal(journalEpisodeStep(episode([line(1, at, { actor: "id-1", state_rank: -1, state_ranks: 0 })])), null);
 });
 
@@ -224,9 +221,9 @@ test("a state's step runs 0 to 5 along its owner's course; an end state and a fa
   const step = (rank: number, ranks: number, end: JournalLine["state_end"] = "") => journalStateStep({ state_rank: rank, state_ranks: ranks, state_end: end });
   assert.equal(step(0, 6), 0);
   assert.equal(step(5, 6), 5);
-  assert.equal(step(2, 4), 3);   // 2 of 3 gaps, on a scale of 5
+  assert.equal(step(2, 4), 3);
   assert.equal(step(0, 1), 0);
-  assert.equal(step(-1, 6), null);   // no state
+  assert.equal(step(-1, 6), null);
   assert.equal(step(0, 0), null);
   assert.equal(step(5, 6, "success"), "end");
   assert.equal(step(5, 6, "failure"), "closed");
@@ -234,8 +231,8 @@ test("a state's step runs 0 to 5 along its owner's course; an end state and a fa
 
 test("pages merge by place: each line once, in the order of the places", () => {
   const a = { lines: [line(3, "t"), line(4, "t")] };
-  const b = { lines: [line(1, "t"), line(2, "t"), line(3, "t")] };   // older ones, one already held
-  const c = { lines: [line(4, "t"), line(5, "t")] };               // newer ones, one already held
+  const b = { lines: [line(1, "t"), line(2, "t"), line(3, "t")] };
+  const c = { lines: [line(4, "t"), line(5, "t")] };
   assert.deepEqual(journalMerge([b, a, c]).map((l) => l.id), [1, 2, 3, 4, 5]);
   assert.deepEqual(journalMerge([c, a, b]).map((l) => l.id), [1, 2, 3, 4, 5]);
   assert.deepEqual(journalMerge([]), []);
@@ -268,11 +265,11 @@ const DIGEST = (more: Partial<JournalDigest> = {}): JournalDigest => ({
 
 test("a day of the digest reads as the Director's glance: who moved, was judged, was delivered or closed, and where he was waited for", () => {
   const t = journalToday(DIGEST(), "2026-11-09");
-  assert.deepEqual(t.moved, [{ owner: "card:42", name: "Le tri" }, { owner: "card:7", name: "Sept" }]);   // named from the owners the digest lists
+  assert.deepEqual(t.moved, [{ owner: "card:42", name: "Le tri" }, { owner: "card:7", name: "Sept" }]);
   assert.deepEqual(t.green, [{ owner: "card:7", name: "Sept" }]);
   assert.deepEqual(t.notGreen, [{ owner: "card:42", name: "Le tri" }]);
   assert.deepEqual(t.delivered, [{ owner: "card:7", name: "Sept" }]);
-  assert.deepEqual(t.closed, [{ owner: "card:9", name: "Neuf" }]);   // its own name, though it has no entry among the owners
+  assert.deepEqual(t.closed, [{ owner: "card:9", name: "Neuf" }]);
   assert.deepEqual(t.waiting, [{ owner: "card:42", name: "Le tri", since: "2026-11-09T09:00:00Z", what: ["Validation"] }]);
   assert.equal(t.waits, 2);
   assert.equal(t.longest, 7800);

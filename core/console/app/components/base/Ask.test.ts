@@ -50,20 +50,20 @@ test("the chip toggles none and optional; the padlock toggles required; the othe
   await unfold(find);
   buttons(find, "shots")[0]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "optional" } });
-  buttons(find, "shots")[1]!.click();   // the padlock, from none: required
+  buttons(find, "shots")[1]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "required" } });
   await set({ form: { to: "build", picks: { proto: "optional", shots: "required" } } });
   assert.equal(buttons(find, "shots")[1]!.getAttribute("aria-pressed"), "true");
-  buttons(find, "shots")[1]!.click();   // the padlock again: back to optional
+  buttons(find, "shots")[1]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "optional" } });
-  buttons(find, "shots")[0]!.click();   // the chip of a required type: none
+  buttons(find, "shots")[0]!.click();
   assert.deepEqual(forms.at(-1), { to: "build", picks: { proto: "optional", shots: "" } });
 });
 
 test("only the types the aimed step makes demandable are offered, and the form follows the step", async () => {
   const forms: { to: string; picks: Record<string, string> }[] = [];
   const { find, findAll, set } = await mount(Ask, { types, steps, form: { to: "", picks: {} }, "onUpdate:form": (f: never) => forms.push(f) });
-  assert.deepEqual(forms.at(-1), { to: "build", picks: {} });   // no step aimed at yet: the first one
+  assert.deepEqual(forms.at(-1), { to: "build", picks: {} });
   await unfold(find);
   assert.deepEqual(offered(findAll), ["ask-shots", "ask-proto"]);
   await set({ form: { to: "validation", picks: {} } });

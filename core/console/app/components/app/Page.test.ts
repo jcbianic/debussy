@@ -8,7 +8,6 @@ import { settle } from "../../../test/composable.ts";
 import Page from "./Page.vue";
 import { asideFocus, asideToggle, useAside } from "../../composables/useShell.ts";
 
-// The browser's observer, reduced to what the page asks of it: the entries it is told of, and whether it was disconnected.
 type Entry = { isIntersecting: boolean; boundingClientRect: { bottom: number } };
 const observers: FakeObserver[] = [];
 class FakeObserver {
@@ -22,8 +21,6 @@ class FakeObserver {
 }
 const seen = (isIntersecting: boolean, bottom: number) => observers.at(-1)!.notify([{ isIntersecting, boundingClientRect: { bottom } }]);
 const slots = { title: () => h("span", "Un titre") };
-// The document as the page reads it: its height, the window's, the scroll, and the header's own height. All of it is the test's own for
-// as long as it runs (`pnpm test` shares one process between files): what it redefines is put back as it was after each test.
 const HEAD = 90;
 type Held = { target: object; key: string; was: PropertyDescriptor | undefined };
 const held: Held[] = [];
@@ -72,11 +69,11 @@ test("a page that overflows the window by less than the header's height stays ex
   seen(false, 10);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), false);
-  document_(800 + HEAD - 21);  // one px more of scroll: the sentinel stays out of view once the header is compact
+  document_(800 + HEAD - 21);
   seen(false, 10);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), true);
-  document_(800 + 10);  // compact already: the header stays so while it is out of view, whatever the room
+  document_(800 + 10);
   seen(false, 5);
   await set({});
   assert.equal(find(".page")!.hasAttribute("data-compact"), true);
@@ -204,7 +201,7 @@ test("561:C1 a wide page folds the sidebar for its room, and leaves it folded wh
 test("the next wide page claims the sidebar before the previous one leaves: the fold stays, and the Director's unfold with it", async () => {
   const state = () => nuxt.states.get("sidebar-squeezed")!;
   const first = await mount(Page, { wide: true }, slots);
-  state().value = false;   // the Director unfolds the sidebar
+  state().value = false;
   const second = await mount(Page, { wide: true }, slots);
   first.unmount();
   await settle();
@@ -225,7 +222,7 @@ test("the folded rail's gutter draws a section's alert count on its icon, said i
 });
 
 test("a page that arrives from another card carries its move and is inert until it has arrived, then says so once", async () => {
-  document.documentElement.style.setProperty("--sk-move", "60ms");   // no CSS in a test: the token is the test's, long enough to be seen
+  document.documentElement.style.setProperty("--sk-move", "60ms");
   try {
     const { find, emitted } = await mount(Page, { move: "forward" }, slots);
     assert.equal(find(".page")!.getAttribute("data-move"), "forward");
@@ -279,9 +276,8 @@ test("keep-tools reaches the header: its tools stay where the compact header kee
   assert.equal(plain.find("header.page-head")!.getAttribute("data-tools"), "");
 });
 
-// The room a page's content asks (`needs`): the width of the page, the rail's column taken, against what the page needs; a `needs` that comes and goes (the card's tab of a walkthrough) folds the rail, then gives it back.
-class FakeResize { static all: FakeResize[] = []; notify: () => void; constructor(notify: () => void) { this.notify = notify; FakeResize.all.push(this); } observe() { this.notify(); } disconnect() {} }   // the browser's observer reports the size once observed
-const resizeWas = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");   // the process is shared: what was there is put back
+class FakeResize { static all: FakeResize[] = []; notify: () => void; constructor(notify: () => void) { this.notify = notify; FakeResize.all.push(this); } observe() { this.notify(); } disconnect() {} }
+const resizeWas = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
 const roomy = (width: number) => {
   Object.defineProperty(globalThis, "ResizeObserver", { value: FakeResize, configurable: true, writable: true });
   FakeResize.all.length = 0;
@@ -332,7 +328,6 @@ test("459 the Director's unfold wins until the need changes, then the fold follo
   assert.equal(railFolded(), true);
 });
 
-// 459: `focus`, the mode of a page, asked by the page; the rail is a gutter from the first render, the Director's unfold holds while it keeps its value.
 test("459:C2 focus from the mount: the rail is a gutter and the root carries data-focus, at the first render", async () => {
   nuxt.states.clear();
   const { find } = await mount(Page, { focus: true }, railSlots);
@@ -385,7 +380,6 @@ test("459 a page that passes no focus never carries data-focus, even folded for 
   assert.equal(find(".page")!.hasAttribute("data-focus"), false);
 });
 
-// 539: `railWide`, the page's rail is for reading long: 480 px, the sidebar folded for it while it is a column. The shell knows the widths, the page only says why.
 const sidebarFolded_ = () => nuxt.states.get("sidebar-squeezed")?.value ?? false;
 
 test("539:C1 rail-wide marks the root from the first render; without it, never", async () => {
@@ -451,7 +445,7 @@ test("539:C3 the Director's unfold holds while rail-wide keeps its value; off th
   await settle();
   const state = () => nuxt.states.get("sidebar-squeezed")!;
   assert.equal(state().value, true);
-  state().value = false;   // the Director unfolds the sidebar
+  state().value = false;
   await settle();
   assert.equal(state().value, false);
   await set({ railWide: true });
@@ -466,7 +460,7 @@ test("539:C3 the Director's unfold holds while rail-wide keeps its value; off th
 });
 
 test("539 a change of rail-wide fits again with no resize", async () => {
-  roomy(1132);   // 1132 less 56: the 320 px rail leaves 732, the 480 px one 572
+  roomy(1132);
   nuxt.states.clear();
   const { set } = await mount(Page, { needs: 720 }, railSlots);
   assert.equal(railFolded(), false, "320 px: room enough");
@@ -487,7 +481,6 @@ test("539:C4 css: the rail's width is one variable, 320 px, 480 px with data-rai
   assert.equal((css.match(/480px/g) ?? []).length, 1, "the target lives in one place of the CSS");
 });
 
-// 532: the window's width, told by the shell in a cookie, decides the fold for room from the page's creation (the server's draw too), before any measure.
 const windowWas = (width: number | null, collapsed = false) => {
   nuxt.states.clear();
   if (width) nuxt.states.set("cookie:debussy-width", ref(width));
@@ -531,14 +524,13 @@ test("532 a page folded for room by its guess gives the rail back when its need 
 test("532 a sidebar folded for the page's room (`wide`) is a folded sidebar for the guess", async () => {
   windowWas(1200);
   nuxt.states.set("sidebar-squeezed", ref(true));
-  await mount(Page, { needs: 1000 }, railSlots);   // 1132 px of page: 732 beside the rail, room enough for 700 not for 1000
+  await mount(Page, { needs: 1000 }, railSlots);
   assert.equal(railFolded(), true);
   nuxt.states.set("cookie:debussy-width", ref(1500));
-  await mount(Page, { needs: 1000 }, railSlots);   // 1432: 1032 beside the rail
+  await mount(Page, { needs: 1000 }, railSlots);
   assert.equal(railFolded(), false);
 });
 
-// 532 T3b: a walk (‹ ›) keeps the rail's fold: the page that arrives by `move` takes the fold of the one it replaces, whatever its own `focus` says at the start.
 const folding = (squeezed: boolean) => { nuxt.states.clear(); nuxt.states.set("aside-squeezed", ref(squeezed)); };
 
 test("532 a page that arrives by move keeps the fold of the page it replaces, whatever its focus", async () => {

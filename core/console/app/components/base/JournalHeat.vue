@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The 24 hours of a UTC day as cells, each darker with more lines against `max` (the busiest hour shown beside it). Decoration: the numbers
-// are in the titles and in the rows' volume.
 import type { JournalDigestDay } from "~/utils/journal";
 
 defineProps<{ hours: JournalDigestDay["hours"]; max: number }>();

@@ -35,7 +35,7 @@ test("the cookie of another instance is not written, and an instance not known y
   known(null); nuxt.states.delete("cookie:debussy-lang-demo");
   const again = await mountComposable(() => useLanguage());
   again.result.language.value = "fr";
-  assert.deepEqual(asked.at(-1), "fr");   // the page still changes
+  assert.deepEqual(asked.at(-1), "fr");
   assert.equal([...nuxt.states.keys()].some((k) => k.startsWith("cookie:")), false);
   await again.unmount();
 });

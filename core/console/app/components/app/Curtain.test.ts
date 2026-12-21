@@ -65,7 +65,6 @@ test("down: `starting` says a start in place of the restart, for whoever draws i
   assert.equal(find("[data-test=curtain] .curtain__status")!.textContent, "Debussy démarre…");
 });
 
-// --- the kept curtain (card 317, T3) ---
 const KEPT_SCENE = '<svg class="curtain__layer" viewBox="0 0 480 300" style="--sk-x:0;--sk-y:0;--sk-w:480;--sk-h:300" aria-hidden="true"><path class="curtain__moon" d="M1 1h4"/></svg>\n';
 const kept = (scene: string | null) => ({ v: 1 as const, scene, name: "Medicis", version: "1.0", language: "fr" });
 
@@ -158,7 +157,6 @@ test("the line is the same under its two writings: the string's (down) and Vue's
   failed.unmount();
 });
 
-// The room for the player (ROOM, utils/curtain.ts) is the window's: a test sets its answer, and fires the change a resize or a turn would.
 type Query = { matches: boolean; addEventListener: (e: string, f: () => void) => void; removeEventListener: (e: string, f: () => void) => void };
 function window_(matches: boolean) {
   const was = window.matchMedia;

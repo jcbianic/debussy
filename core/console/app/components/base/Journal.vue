@@ -1,12 +1,4 @@
 <script setup lang="ts">
-// A journal as a frieze (the V4 drew a card's): by day, the newest first, a sticky header each; a day is made of episodes (the lines of one
-// owner and one side written close together), each with a pastille for its kind (a verdict, a return, an end, the Director's act, a board's
-// line). An episode's facts are read as lines; its traces (deposits, « où en est la carte ») are folded in one summary, and open on a click:
-// the files with their versions, a thumbnail of each image loaded only then. It names an episode's owner once (a card's number and title, a
-// board's name) when that is not the scope the page reads (`scope`), unless the page hides it (`owner`, a card's page). The links are the
-// page's (props in, nothing read, nothing navigated here): `lineTo`, where an owner leads (empty: nowhere, the name alone); `fileTo`, the
-// file a deposit holds; `attachmentTo`, the file a line was written with. Whose lines it shows (`who`) is the caller's, read by the gateway; the page puts its own filters in the slot
-// `filters`; older lines are asked for (`older`) while `more`. Nothing here writes.
 import type { JournalDigest, JournalEpisode, JournalAttachment, JournalLine, JournalWho } from "~/utils/journal";
 
 const props = withDefaults(defineProps<{ lines: readonly JournalLine[]; now: number; scope: string; owner?: boolean; digest?: JournalDigest; lineTo?: (line: JournalLine) => string; fileTo?: (line: JournalLine) => string; attachmentTo?: (line: JournalLine, file: JournalAttachment) => string; more?: boolean; busy?: boolean; failure?: string; empty?: string }>(), {
@@ -22,14 +14,12 @@ const waitsOf = computed(() => (props.digest ? journalWaits(props.digest) : new 
 const maxHour = computed(() => Math.max(0, ...(props.digest?.days.flatMap((x) => x.hours) ?? [])));
 const days = computed(() => journalDays(props.lines, props.now, zone.value, tongue.value).map((d) => ({ ...d, episodes: d.episodes.map((e) => ({ e, fold: journalFold(e, tongue.value), tone: journalEpisodeTone(e), icon: journalEpisodeIcon(e), step: journalEpisodeStep(e), span: Date.parse(e.lines[e.lines.length - 1]!.at) - Date.parse(e.lines[0]!.at), waits: journalEpisodeWaits(e, waitsOf.value.get(e.owner)) })), stats: props.digest?.days.find((x) => x.day === d.day) })));
 const folded = computed(() => days.value.flatMap((d) => d.episodes).filter((x) => x.fold.summary));
-const opened = reactive(new Set<number>());   // the folds open, by their episode
-const repliesOpen = reactive(new Set<number>());   // the episodes whose replies are all shown
+const opened = reactive(new Set<number>());
+const repliesOpen = reactive(new Set<number>());
 const allOpen = computed(() => folded.value.length > 0 && folded.value.every((x) => opened.has(x.e.id)));
 const toggle = (e: JournalEpisode) => { if (!opened.delete(e.id)) opened.add(e.id); };
 const toggleAll = () => { const close = allOpen.value; for (const x of folded.value) { if (close) opened.delete(x.e.id); else opened.add(x.e.id); } };
-/** What an owner is called, in words: a card by its number and title, anything else by its name. */
 const ownerText = (l: JournalLine) => (journalOwner(l).kind === "card" ? t("shell.journal.cardOwner", { ref: journalOwner(l).ref, name: l.owner_name }) : l.owner_name || journalOwner(l).ref);
-/** How long a wait lasted or has lasted: to now while it is open. */
 const waited = (w: { start: string; end: string; open: boolean }) => journalDuration(((w.open ? props.now : Date.parse(w.end)) - Date.parse(w.start)) / 1000, tongue.value);
 const named = (e: JournalEpisode) => props.owner && e.owner !== props.scope;
 </script>

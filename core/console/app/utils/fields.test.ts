@@ -29,7 +29,7 @@ test("the active field follows the focus, and nothing follows once it is stopped
   const stop = trackActiveField(document, (f) => seen.push(f?.id ?? null));
   const go = (type: string, id: string) => box.querySelector(`#${id}`)!.dispatchEvent(new FocusEvent(type, { bubbles: true }));
   go("focusin", "t");
-  go("focusin", "p");  // a password is no field
+  go("focusin", "p");
   go("focusout", "p");
   go("focusin", "b");
   stop();
@@ -49,14 +49,14 @@ test("a text written in a field is typed in: it lands at the caret, replaces the
   await nextTick();
   // a native field under Vue's v-model: the same event Nuxt UI's UInput and UTextarea bind under (proved on both in the browser, e2e)
   const input = host.querySelector("input")!;
-  input.setSelectionRange(8, 10);  // « le »
+  input.setSelectionRange(8, 10);
   writeField(input, "ce");
   assert.equal(input.value, "bonjour ce monde");
-  assert.equal(text.value, "bonjour ce monde");  // the binding followed
+  assert.equal(text.value, "bonjour ce monde");
   assert.equal(input.selectionStart, 10);
   writeField(input, "!");
   assert.equal(text.value, "bonjour ce! monde");
-  writeField(host.querySelector("textarea")!, "un\nautre");  // an empty textarea, its caret at 0
+  writeField(host.querySelector("textarea")!, "un\nautre");
   assert.equal(area.value, "un\nautre");
   app.unmount();
   host.remove();

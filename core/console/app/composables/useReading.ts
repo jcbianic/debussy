@@ -1,7 +1,3 @@
-// What is being read in a long page: of a list of elements, the last whose head reached the reading line (`Reading.at`, by `readingAt`), whether
-// that head has since gone above it (`past`) and whether the end of the document is on screen (`end`). Watched with IntersectionObserver, as AppPage
-// does, and no listener on `window`: the targets by a one-pixel band on the line, the end by the viewport. The line is the page's `scroll-padding-top`
-// (where a jump puts a target) unless `line` says another. Without an observer (a test's DOM, the server) nothing moves: `{ at: 0, past: false, end: false }`.
 import { readingAt, type Reading } from "../utils/reading";
 
 const REST: Reading = { at: 0, past: false, end: false };
@@ -13,10 +9,10 @@ export function useReading(targets: () => readonly Element[], options: { line?: 
   function follow() {
     stop();
     const els = targets();
-    if (typeof IntersectionObserver === "undefined" || !els.length) { reading.value = { ...REST }; return; }   // else what was read stays read until the observer's first report names every target (card 549)
+    if (typeof IntersectionObserver === "undefined" || !els.length) { reading.value = { ...REST }; return; }   // else what was read stays read until the observer's first report names every target
     const line = options.line?.() ?? (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
     const reached = els.map(() => false);
-    const crossing = els.map(() => false);   // the head is on the line now
+    const crossing = els.map(() => false);
     let end = false;
     const settle = () => {
       const at = readingAt(reached, end);

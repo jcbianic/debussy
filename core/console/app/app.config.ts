@@ -1,5 +1,5 @@
-// Nuxt UI's semantic colours point at the active palette's tokens (see assets/css/theme/). A button with a face (solid, outline, soft,
-// subtle; not ghost, not link) is a key, which a style may draw as one (components/base.css, .key).
+// Nuxt UI's semantic colours point at the active palette's tokens (assets/css/theme/). A button with a face (solid, outline, soft, subtle; not ghost,
+// not link) is a key, which a style may draw as one (components/base.css, .key).
 import type { ExtensionCommandSpec } from "./utils/keys";
 import type { ExtensionNavSpec } from "./utils/nav";
 

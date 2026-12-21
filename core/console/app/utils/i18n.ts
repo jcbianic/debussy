@@ -6,5 +6,4 @@
  * (modules/message-keys.ts), so that the shell knows a brick's keys without importing its catalogue. */
 export type MessageKey = DebussyMessageKey;
 
-/** Marks `key` as a message key, without translating it: a key that does not exist fails `pnpm typecheck`. */
 export const tk = <K extends MessageKey>(key: K): K => key;

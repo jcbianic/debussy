@@ -11,15 +11,12 @@ const LANGUAGES: readonly Language[] = [python, typescript, html];
 /** A line longer than this stays raw: a minified file must not stall a rendering on the server. */
 const LONGEST = 2000;
 
-/** The language a fence's name (`py`) or a file's path (`core/x.py`) says, if the shell has it. */
 function languageOf(of: string): Language | undefined {
   const key = of.toLowerCase();
   const extension = key.split("/").pop()?.split(".").slice(1).pop();
   return LANGUAGES.find((l) => l.names.includes(key)) ?? (extension ? LANGUAGES.find((l) => l.extensions.includes(extension)) : undefined);
 }
 
-/** Each line cut into tokens whose texts, end to end, give the line back exactly (an empty line gives none). `of` is a fence's language
- *  or a file's path; a language the shell does not know gives each line back whole, uncoloured. */
 export function highlight(lines: readonly string[], of: string): Token[][] {
   const language = languageOf(of);
   let state: unknown;

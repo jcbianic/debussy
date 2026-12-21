@@ -1,31 +1,20 @@
-/* What belongs to the Card brick alone (layers/card/app/components/card/). The rest of its look comes from the base components
-   (base.css). The colours come from the palette's tokens, never from a component. */
 
-/* CardTable, CardRail: a link to a card or a session. */
 .card-link { color: var(--sk-ink); font-weight: 600; text-decoration: none; }
 .card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* CardDashboard: a card's page under its header, from top to bottom: what is asked, its course (a column) beside the open view's panel,
-   and, held at its foot, the decisions it awaits. */
 .card-dash { display: flex; flex-direction: column; gap: 16px; }
 .card-brief__files { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
 .card-brief__files a { display: inline-flex; flex-direction: column; gap: 3px; max-width: 160px; }
 .card-brief__files img { width: 160px; max-width: 100%; height: 100px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); object-fit: cover; background: var(--sk-sunk); }
-/* The description, in the rail: the text held to about four lines by BaseClamp (« Voir plus » unfolds it). */
 .card-brief { color: var(--sk-ink2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .card-brief .clamp__box { max-height: 6.2em; }
 
-/* CardCourse: the course as a frieze, a column of about 290 px beside the open view (under 900 px, above it). A line per stage (a pin, its name and status), per decision (a diamond:
-   tinted when it awaits the Director, green once taken, dotted to come) and per piece (a mark, its name, its version and time, its state); the name comes first, the time yields when
-   the room is short. A vertical rule runs through the pins; what is to come is dotted. */
 html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-course ul { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 0 0 4px; list-style: none; }
 .card-course ul::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: 15px; width: 2px; background: var(--sk-line); }
 .card-course li { position: relative; }
 .card-frieze-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-height: 26px; padding: 3px 8px 3px 0; }
-/* A stage: its pin, then two lines: its name and time, its status (or its end), the state it waits in and « ×n », which wrap rather than end in an ellipsis. */
 .card-stage { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 6px; width: 100%; padding: 3px 6px 4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-/* a stage is a pressed button (E2, 536): the one chosen is tinted, the focus is drawn */
 .card-stage:hover { background: var(--sk-sunk); }
 .card-stage[aria-pressed="true"] { background: var(--sk-raised); box-shadow: inset 2px 0 0 var(--sk-accent); }
 .card-stage:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
@@ -33,7 +22,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-stage__first b { min-width: 0; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .card-stage__time { flex: none; color: var(--sk-ink2); font-size: 11.5px; }
 .card-stage__second { grid-column: 2; min-width: 0; color: var(--sk-ink2); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.card-stage__again { color: var(--sk-warn); font-weight: 600; }   /* a token already used for text (the Diff's warning): no new colour to prove */
+.card-stage__again { color: var(--sk-warn); font-weight: 600; }
 .card-stage[data-ended="success"] .card-stage__second > :first-child { color: var(--sk-ok); font-weight: 600; }
 .card-stage[data-ended="failure"] .card-stage__second > :first-child { color: var(--sk-bad); font-weight: 600; }
 .card-stage > i, .card-frieze-decision > i { position: relative; z-index: 1; flex: none; align-self: center; width: 12px; height: 12px; margin-inline: 6px; border: 2px solid var(--sk-ink3); border-radius: 50%; background: var(--sk-docked); }
@@ -51,7 +40,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-frieze-decision[data-status="awaited"] small { color: var(--sk-human); font-weight: 600; }
 .card-stage[data-future] > i, .card-frieze-decision[data-future] > i { border-style: dashed; }
 .card-frieze-decision[data-status="held"] { margin: 2px 0; border: 1px dashed var(--sk-line2); border-radius: 10px; background: var(--sk-sunk); }
-.card-line__warn { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-warn); font-size: 11px; }   /* the Diff tab's tally (CardDiffTallyRegion), in the bar */
+.card-line__warn { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-warn); font-size: 11px; }
 .card-line__warn svg { width: 12px; height: 12px; }
 .card-line__meta { color: var(--sk-ink3); font: 500 11px/1.4 var(--sk-font-mono); white-space: nowrap; }
 .card-line__seen { display: inline-flex; align-items: center; gap: 3px; color: var(--sk-ok); font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -60,27 +49,23 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-tab__ask { display: inline-flex; margin-left: 6px; vertical-align: -2px; color: var(--sk-ink2); font-size: 13px; }
 .card-tab__ask[data-missing] { color: var(--sk-human); }
 
-/* The course's column, beside the open view's panel; under 900 px, above it. */
-/* The course's rail, beside the open view: 220 px, the same in focus and out of it (523). The bar of the artifacts and the panel are one column, `.card-main`; under 900 px the rail is above it. */
 .card-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .card-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* The bar of the artifacts (459 T2, 523): the head of the content, the pieces then the tools. On the card's page (`.card-main`) it is drawn in focus and out of it; on the artifact's page, in the header, in focus only. It does not stick: the walkthrough's bar (card-walk.css) keeps its place under the header. « Revue » and « Déplier » (`__end`) are the focus's. */
 .card-artifact-bar { display: none; }
-.page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }   /* above the card's panel (the dashboard): a rule under it */
+.page[data-focus] .card-artifact-bar, .card-main > .card-artifact-bar { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--sk-line); }
 .page[data-focus] .card-artifact-bar__end { display: flex; }
-/* The artifact's page has one line of header (card 462): in focus the bar of the artifacts (its tabs, ‹ n / N ›, Formaté / Source, « Revue », « Déplier ») sits in the header's line, between the meta (who, when) and the review's act,
-   and the page's row of tools gives up its own Formaté / Source (the bar has it). Out of focus the bar is not drawn and the row keeps it. Under 1280px the line wraps (the bar, with its « Revue » and « Déplier », and the review's act need about 1080px of header): the bar takes a line of its own. */
-.page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar { flex: 1 1 0; min-width: 0; padding-bottom: 0; border-bottom: 0; }   /* in the header's line: no rule, no room under */
+.page[data-focus][data-head="line"] .page-head__main > .card-artifact-bar { flex: 1 1 0; min-width: 0; padding-bottom: 0; border-bottom: 0; }
 .page[data-focus] .card-artifact__tools [data-test="artifact-views"] { display: none; }
-.page[data-focus] .card-artifact__tools:not(:has([data-test="artifact-files"], [data-test="artifact-older"], [data-test="artifact-decision"])) { display: none; }   /* nothing left in the row: no empty row, no gap above the text */
+.page[data-focus] .card-artifact__tools:not(:has([data-test="artifact-files"], [data-test="artifact-older"], [data-test="artifact-decision"])) { display: none; }
 @media (max-width: 1280px) {
-  .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) { flex-wrap: wrap; }   /* the header that holds the bar only: the card's own header (its bar is above its panel) keeps its line */
+  .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) { flex-wrap: wrap; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main { flex-wrap: wrap; flex: 1 1 100%; }
   .page[data-focus][data-head="line"] .page-head:has(> .page-head__main > .card-artifact-bar) > .page-head__main > .card-artifact-bar { flex: 1 1 100%; flex-wrap: wrap; }
 }
 .card-artifact-bar__lead { display: flex; flex: none; align-items: center; gap: 6px; min-width: 0; }
 .card-artifact-bar__session { max-width: 160px; overflow: hidden; color: var(--sk-ink2); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 900px) { .card-artifact-bar { flex-wrap: wrap; } }   /* 526: « Échange » joins the bar: on a phone the strip wraps under it rather than overflowing the page */
+@media (max-width: 900px) { .card-artifact-bar { flex-wrap: wrap; } }
 .card-artifact-bar__end { display: none; flex: none; align-items: center; gap: 6px; }
 .card-artifact-bar__tabs { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .card-artifact-bar__tabs::-webkit-scrollbar { display: none; }
@@ -89,7 +74,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__tab { position: relative; display: inline-flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .card-artifact-bar__tab:hover { background: var(--sk-sunk); color: var(--sk-ink); }
 .card-artifact-bar__tab[aria-selected="true"] { border-color: var(--sk-accent); background: var(--sk-raised); color: var(--sk-ink); }
-.card-artifact-bar__sep { flex: none; width: 1px; height: 20px; margin: 0 6px 0 auto; background: var(--sk-line); }   /* the pieces stay at the start, the card's own views go to the end */
+.card-artifact-bar__sep { flex: none; width: 1px; height: 20px; margin: 0 6px 0 auto; background: var(--sk-line); }
 .card-artifact-bar__none { flex: none; padding: 0 8px; color: var(--sk-ink2); font-size: 12.5px; }
 .card-artifact-bar__tab--tool { gap: 6px; padding: 0 8px; color: var(--sk-ink3); font-size: 12.5px; }
 .card-artifact-bar__tab--tool[aria-selected="true"] { color: var(--sk-ink); }
@@ -100,14 +85,12 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-artifact-bar__pos > span { min-width: 42px; text-align: center; white-space: nowrap; }
 .card-artifact-bar__pos > button { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid transparent; border-radius: var(--sk-radius); background: none; color: var(--sk-ink); cursor: pointer; }
 .card-artifact-bar__pos > button:disabled { opacity: .4; cursor: default; }
-.page[data-focus] .card-panel__head h2 { display: none; }   /* the open tab of the bar says it */
-/* A note and a questionnaire keep a reading measure and are centred; the prototype, the walkthrough, the captures and the diff take the width. */
+.page[data-focus] .card-panel__head h2 { display: none; }
 .page[data-focus] .card-doc--md, .page[data-focus] .card-questionnaire { width: min(100%, 76ch); margin-inline: auto; }   /* a width, not only a max: auto margins cancel a stretch, and a questionnaire (a container) has no width of its own */
 .page[data-focus] .card-doc--md.md--page { width: min(100%, 48rem); }
-.page[data-focus] .source[data-view="formatted"] { width: min(100%, 72rem); }   /* the column and the sheet's paddings, and the margin of the threads (card 462 T2): the column's own measure is its `ch`. Not centred (card 572): the sheet starts at the page's edge and the free space goes to the threads' side */
+.page[data-focus] .source[data-view="formatted"] { width: min(100%, 72rem); }   /* the column and the sheet's paddings, and the margin of the threads: the column's own measure is its `ch`. Not centred: the sheet starts at the page's edge and the free space goes to the threads' side */
 .card-changes__side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-changes__cols { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; }
-/* The summary: its head (the total, the grouping, the filter) and the groups below it; from 1100 px it stays under the page's compact header and scrolls on its own. */
 .card-summary__head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; background: var(--sk-docked); }
 .card-summary__total { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 12.5px; }
 .card-summary__total .num { font-size: 11.5px; }
@@ -130,7 +113,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-changed__name small { min-width: 0; overflow: hidden; color: var(--sk-ink3); font-size: 10.5px; font-weight: 400; text-overflow: ellipsis; direction: rtl; text-align: left; }
 .card-changed__n { font-size: 11.5px; white-space: nowrap; }
 .card-changed__sent { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--sk-raised); color: var(--sk-ink2); font-size: 11px; line-height: 18px; text-align: center; }
-/* One repository's diff: its head (where it was read from, base ← head, counts) and what is missing under it. */
 .card-repo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .card-repo__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 12.5px; }
 .card-repo__head [data-muted] { color: var(--sk-ink3); }
@@ -147,7 +129,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-repo__why small { font-size: 11.5px; }
 .card-repo__reread { margin-top: 4px; padding: 0; border: 0; background: none; color: var(--sk-accent); font: inherit; font-size: 11.5px; cursor: pointer; }
 .card-repo__none { margin: 0; color: var(--sk-ink3); font-size: 11.5px; }
-/* The merge of a pull request (card 471): the button of a repository's head, its confirmation, the block a failed one leaves. No animation: the console rests. */
 .card-merge { display: inline-flex; align-items: center; gap: 6px; }
 .card-merge__btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 .card-merge__btn:hover, .card-merge__btn[aria-expanded="true"] { border-color: var(--sk-accent); color: var(--sk-accent); }
@@ -186,9 +167,8 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 @media (max-width: 1100px) { .card-changes__cols { grid-template-columns: minmax(0, 1fr); } .card-summary__list { max-height: 260px; overflow-y: auto; } .card-summary__list[data-shut] { display: none; } .card-summary__fold { display: inline-flex; } }
 .card-add { color: var(--sk-ok); font-style: normal; }
 .card-del { color: var(--sk-bad); font-style: normal; }
-.card-dash .journal { --sk-journal-top: var(--sk-dock-compact); }   /* a day's header under the compact header */
+.card-dash .journal { --sk-journal-top: var(--sk-dock-compact); }
 .card-course { position: sticky; top: var(--sk-dock-compact); z-index: 8; max-height: calc(100dvh - var(--sk-dock-compact) - 16px); overflow-y: auto; }
-/* « À toi »: the head of the column. An entry keeps its height whatever it says (its why, or what became of it). */
 .card-course__head { margin-bottom: 10px; }
 .card-foryou__head { display: flex; align-items: baseline; gap: 6px; margin: 0 0 4px; padding-inline: 4px; color: var(--sk-ink2); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .card-foryou__head b { color: var(--sk-human); font-weight: 700; }
@@ -210,16 +190,12 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 @media (max-height: 699px) {
   .card-split[data-talk] .card-panel { position: relative; }
 }
-/* One bar on the talk: the thread's parts are the panel's own (`.chat` is no box), so `‹ run n / N ›` takes the right of the header, on the
-   line of the Conversation/Arbre switch, and the thread and its foot take the full width under it. The Arbre and Relations views have no run:
-   no `.runnav`, the header stays alone. (This reads the Chat's `.chat`, `.runnav`, `.chat__scroll` and `.chat__footer`: the e2e "run bar joins" breaks if they change.) */
 .card-split[data-talk] .card-panel .chat:not(.card-join .chat) { display: contents; }
 .card-split[data-talk] .card-panel .chat__scroll:not(.card-join .chat__scroll) { flex: none; height: max(10rem, calc(100dvh - 400px)); }
-.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto); align-items: center; gap: 14px 8px; }   /* the run bar's column may give way (`minmax(0, …)`): `auto` held it at its content, wider than the panel, and the foot, across both columns, ran under the rail */
+.card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto); align-items: center; gap: 14px 8px; }
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) > .card-panel__head { grid-column: 1; grid-row: 1; flex-wrap: nowrap; }
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { grid-column: 2; grid-row: 1; justify-self: end; width: 100%; min-width: 0; margin: 0; position: sticky; top: var(--sk-dock-compact); z-index: 7; padding-block: 4px; background: var(--sk-docked); }
 @media (min-height: 700px) { .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav { top: 0; } }
-/* Joined to the switch, the run bar is a bare control, not a bar of its own: no frame, no ticks (the list still jumps to any run). */
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__bar { gap: 2px; min-width: 0; overflow: hidden; padding: 0; border: 0; background: none; box-shadow: none; }   /* in a narrow panel the bar gives way at its tail, the list (outside the bar) stays whole */
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .runnav .runnav__ticks { display: none; }
 .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) :is(.chat__scroll, .chat__footer) { grid-column: 1 / -1; align-self: stretch; contain: inline-size; }   /* across both columns: its own min-content would widen them past the panel, and the foot under the rail; its width is the tracks', never its content's */
@@ -227,9 +203,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-panel__head h2 { margin: 0; font-size: 17px; }
 .card-panel__description { margin: 0; max-width: 72ch; color: var(--sk-ink2); font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .card-panel__head > button { margin-left: auto; }
-/* The talk's header keeps the Conversation/Arbre switch in reach: it sticks under the compact header, on one
-   line (its title and sentence go: the open tab says them), with the docked ground so what scrolls under it is hidden. In a window tall enough the panel
-   scrolls by itself, so it sticks at the panel's top. */
 .card-split[data-talk] .card-panel__head { position: sticky; top: var(--sk-dock-compact); z-index: 7; align-items: center; padding-block: 4px; background: var(--sk-docked); }
 .card-split[data-talk] .card-panel__head :is(h2, small) { display: none; }
 @media (min-height: 700px) { .card-split[data-talk] .card-panel__head { top: 0; } }
@@ -239,12 +212,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-course { position: static; max-height: 40dvh; }
 }
 
-/* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows
-   (`data-talk` keeps what is the thread's alone). The header and the brief keep their height, the panel takes what is left and its
-   one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the course, in its column, scrolls by itself, and so do
-   the tree and an empty panel. On a window shorter than 700 px that would leave the thread and its foot less than they need (the foot alone
-   is 200 px with its notice): the page scrolls, as it does on any tab, and the foot sticks to the window's bottom. The stage alone is filled
-   only from 901 px wide too: under it, the course is above it and the page scrolls (the undo below). */
+/* A filled panel (`data-fill`, every tab) is one panel the page does not scroll (the window's height less the bar): the talk, and what the stage shows (`data-talk` keeps what is the thread's alone). The header and the brief keep their height, the panel takes what is left and its one body alone scrolls (the thread, or the stage's files), the foot at its bottom; the course, in its column, scrolls by itself, and so do the tree and an empty panel. */
 @media (min-height: 700px) {
   .page:has(.card-split[data-fill]) { box-sizing: border-box; height: calc(100dvh - var(--sk-bar-h)); grid-template-rows: minmax(0, 1fr); padding-bottom: 16px; }
   .page:has(.card-split[data-fill]) .page__main { display: flex; flex-direction: column; align-self: stretch; min-height: 0; }
@@ -253,7 +221,7 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-dash[data-fill] > * { flex: none; }
   .card-dash > .card-split[data-fill] { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
   .card-split[data-fill] .card-course { position: static; max-height: none; min-height: 0; }
-  .card-split[data-fill] .card-main { min-height: 0; }   /* the bar keeps its height, the panel alone scrolls (a single scroll, the rail beside it) */
+  .card-split[data-fill] .card-main { min-height: 0; }
   .card-split[data-fill] .card-main > .card-panel { flex: 1 1 0; min-height: 0; overflow-y: auto; }
   .card-split[data-fill] .card-panel .journal { --sk-journal-top: 0px; }   /* the panel scrolls by itself, already under the header: a day's header sticks at its top edge, not 108px down it */
   .card-split[data-fill] .card-panel > header { flex: none; }
@@ -261,14 +229,12 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
   .card-split[data-talk] .card-panel .chat__scroll { height: auto; min-height: 0; }
   /* Same weight as the fixed height above (its `:not()` counts), or it wins and the thread keeps 100dvh - 400px under an open dock: the panel then scrolls and the sticky foot floats over the thread. */
   .card-split[data-talk] .card-panel:has(.runnav):not(:has(.card-join)) .chat__scroll:not(.card-join .chat__scroll) { height: auto; min-height: 0; }
-  /* The foot is in the flow, at the column's bottom: the panel (flex: 1) is shortened from below by what the band takes, folded or unfolded, so the band never
-     covers it. Under 901 px the page scrolls and the foot sticks to the window's bottom (below). */
   @media (min-width: 901px) {
     .card-dash[data-fill] > .card-foot { position: static; margin-top: 0; }
-    /* The Diff's panel scrolls by itself, already under the header: what sticks in it sticks at its top edge, not 108px down it (card 201). */
+    /* The Diff's panel scrolls by itself, already under the header: what sticks in it sticks at its top edge, not 108px down it. */
     .card-split[data-fill]:not([data-talk]) .card-panel .card-diff__head { top: 0; }
-    .card-split[data-fill]:not([data-talk]) .card-panel .card-walk { --sk-walk-top: 0px; }   /* same for the visit's bar and file heads (card 527) */
-    .card-split[data-fill]:not([data-talk]) .card-panel:has(.card-walk) { container-type: size; }   /* the visit's story measures its height against the panel (card 549) */
+    .card-split[data-fill]:not([data-talk]) .card-panel .card-walk { --sk-walk-top: 0px; }
+    .card-split[data-fill]:not([data-talk]) .card-panel:has(.card-walk) { container-type: size; }
   }
   @media (min-width: 1101px) {
     .card-split[data-fill]:not([data-talk]) .card-panel .card-changes__side { top: 0; max-height: calc(100dvh - var(--sk-dock-compact) - 32px); }
@@ -279,11 +245,10 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
     .page:has(.card-split[data-fill]:not([data-talk])) { height: auto; grid-template-rows: none; padding-bottom: 12px; }
     .card-dash > .card-split[data-fill]:not([data-talk]) { flex: none; align-items: start; grid-template-rows: none; }
     .card-split[data-fill]:not([data-talk]) .card-panel { overflow-y: visible; }
-    .card-split[data-fill]:not([data-talk]) .card-panel .journal { --sk-journal-top: var(--sk-dock-compact); }   /* the page scrolls again: under the compact header */
+    .card-split[data-fill]:not([data-talk]) .card-panel .journal { --sk-journal-top: var(--sk-dock-compact); }
   }
 }
 
-/* CardVersions: a type's versions, the newest open; each deposit drawn (an image, a text as it is) and named. */
 .card-versions { display: flex; flex-direction: column; gap: 10px; }
 .card-version { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: var(--sk-stroke) solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); backdrop-filter: var(--sk-glass); }
 .card-version:not([open]) { background: transparent; }
@@ -292,8 +257,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-version__head::-webkit-details-marker { display: none; }
 .card-version__head b { color: var(--sk-ink); font-size: 13.5px; }
 .card-version__files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-/* CardVersionRow and CardVersionStage: the versions of a type as a row of chips, the newest on the left, and the one shown under it. */
-/* The row never wraps: thirty versions scroll sideways (snapping loosely to a chip, the vertical wheel left to the page), with a chevron laid over each edge that has more. */
 .card-version-bar { position: relative; min-width: 0; }
 .card-version-row { display: flex; gap: 6px; padding-bottom: 4px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
 .card-version-row::-webkit-scrollbar { display: none; }
@@ -311,7 +274,6 @@ html:has(.card-dash) { scroll-padding-top: calc(var(--sk-dock-compact) + 8px); }
 .card-version-chip__dot[data-state="awaited"] { background: var(--sk-warn); }
 .card-version-chip__latest { color: var(--sk-ink2); font-size: 11px; }
 .card-version-chip__new { padding: 0 6px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; }
-/* The row of versions: the chips (they scroll) and, held to their width, what is said of the version shown. */
 .card-version-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; container: versionline / inline-size; }
 .card-version-line > .card-version-bar { flex: 1 1 240px; min-width: 0; }
 .card-version-aside { flex: none; max-width: 100%; margin-left: auto; }
@@ -335,16 +297,13 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-file img { display: block; max-width: 100%; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); }
 .card-file video { display: block; width: 100%; max-height: 70vh; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-docked); }
 .card-file figcaption { font-size: 12.5px; }
-/* CardPrototypeProposal: what a prototype proposes to write, and the Director's two ways out. */
 .card-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .card-proposal__acts { display: flex; gap: 6px; }
-/* CardPrototype: the frame a prototype is played in, wide, on the page's own surface. */
 .card-prototype { display: block; width: 100%; height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); }
 
-/* CardLink: a link deposited on the card, a row of its version (title and where it points, what GitHub says of it, a way to open it). */
 .card-linkrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 0; min-width: 0; width: 100%; }
 .card-linkrow__icon { flex: none; color: var(--sk-ink2); font-size: 18px; }
-.card-linkrow .pill[data-tone="neutral"] { color: var(--sk-ink3); }   /* a merged or closed pull request: muted, the word says which (card 517); the other neutral pills keep the ink */
+.card-linkrow .pill[data-tone="neutral"] { color: var(--sk-ink3); }   /* A merged or closed pull request: muted, the word says which; the other neutral pills keep the ink. */
 .card-linkrow__main { flex: 1 1 16rem; display: flex; flex-direction: column; min-width: 0; }
 .card-linkrow__source { color: var(--sk-ink2); font: 600 11px/1.4 var(--sk-font-mono); letter-spacing: 0.04em; }
 .card-linkrow__title { font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -354,11 +313,7 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
 .card-open:hover { opacity: 0.85; }
 .card-doc { max-height: 480px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); font: 13px/1.55 var(--sk-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-doc--md { font: inherit; white-space: normal; }
-/* A page to read has no frame of a text file: the sheet the Formatted view takes, whole (no height cut, no scroll of its own). */
 .card-doc--md.md--page { max-height: none; padding: 28px; overflow: visible; border: 0; border-radius: 0; background: var(--sk-float); font-family: var(--sk-font-read); font-size: 17px; line-height: 1.68; white-space: normal; }
-/* The stage's body: a text has no frame of its own here (the page, or the stage's files, scroll it) and a prototype stands 70dvh tall. From 700 px tall
-   and 901 px wide the panel is filled (`data-fill`): the stage takes what is left, its meta line stays, its files are the one thing that scrolls, and
-   a lone deposit (a prototype, a video, the viewer's image) takes all of them, down to a floor (the body scrolls under it). The artifact's page (`.card-artifact`) keeps its own 480 px. */
 .card-version-stage .card-doc { max-height: none; overflow: visible; }
 .card-version-stage .card-prototype { height: 70dvh; }
 @media (min-height: 700px) and (min-width: 901px) {
@@ -377,13 +332,10 @@ html.dark .card-file img[data-svg] { filter: invert(1) hue-rotate(180deg); }
   .card-split[data-fill] .card-version-stage .viewer__stage { flex: 1; max-height: none; min-height: 240px; }
   .card-split[data-fill] .card-version-stage .card-file video { flex: 1; min-height: 200px; max-height: none; object-fit: contain; }
 }
-/* On the page of a version the formatted document is the page: it flows in it (no 480px box), and a jump to one of its sections stops under
-   the bar and the docked header, softly unless motion is unwelcome. The card's tab keeps its box. */
 .card-artifact > .card-doc--md { max-height: none; overflow: visible; }
 html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact) + 12px); }
 @media (prefers-reduced-motion: no-preference) { html:has(.card-artifact > .md) { scroll-behavior: smooth; } }
 
-/* CardOutline: the sections of a document, the second level indented; the one being read has a rule of accent on its left, its text in full ink. */
 .card-outline li { position: relative; }
 .card-outline ul { margin: 0; padding: 0; list-style: none; }
 .card-outline ul ul { padding-left: 12px; }
@@ -391,7 +343,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-outline a:hover { color: var(--sk-ink); }
 .card-outline a[aria-current="location"] { border-left-color: var(--sk-accent); color: var(--sk-ink); }
 
-/* CardQuestionnaire: its questions, each with its options (the recommended one said), its last answer and the Director's note. */
 .card-questionnaire { display: flex; flex-direction: column; gap: 14px; }
 .card-questions { display: flex; flex-direction: column; gap: 10px; }
 .card-questions__head { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
@@ -408,21 +359,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-question__answer { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--sk-ok); font-size: 13px; }
 .card-question__answer b { color: var(--sk-ink); }
 
-/* CardDecisions: the decisions a card awaits, docked at the foot of its page: at the bottom of the screen whatever the content's height
-   (the page is at least a screen tall, the foot goes to its bottom), and held there while a long page scrolls. Its ground is opaque
-   (--sk-docked): a style's glass would show what scrolls under it, so it sits over the course, the tabs and the page's header (z-index 8 to 10),
-   under the top bar (20). */
 .page:has(.card-foot) { min-height: calc(100dvh - 52px); padding-bottom: 12px; }
 .page__main:has(.card-foot) { display: flex; flex-direction: column; align-self: stretch; }
 .page__main > .card-dash:has(.card-foot) { flex: 1; }
-/* The verdict band: a thin line (about 54 px) that stays as it is, folded or unfolded; its body, the piece, the consequences and the note, unfolds upwards from it (0.24 s, none with reduced motion). */
 .card-ask { container-type: inline-size; display: flex; flex-direction: column; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-left-width: 4px; border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
-.card-decision { display: flex; flex-direction: column-reverse; }   /* the body is above the line it unfolds from, the title first in the order of the keys */
+.card-decision { display: flex; flex-direction: column-reverse; }
 .card-decision + .card-decision { border-top: 1px solid var(--sk-line); }
-/* Layout B, one rule for the page and the panel (a container query on the band): [title][field][options][quiet] on one row; two rows, [title … quiet] / [field … options], at 880px with a quiet option or 640px
-   for any decision; at 520px three, the field alone and the options stretched under it. The field grows upwards at the focus: its foot and its message hang under it, out of the flow, and the bar keeps
-   room for them (`--sk-below`), so that the options stay on the field's own bottom. */
-/* The refusal STALE (ADR 0102): one line above the decision's band, in the colour of a warning, no modal; it plays its entrance once. */
 .card-stale { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 2px 8px; align-items: start; margin: 8px 12px 0; padding: 8px 10px; border: 1px solid color-mix(in oklab, var(--sk-warn) 55%, var(--sk-line)); border-left: 4px solid var(--sk-warn); border-radius: var(--sk-radius); background: var(--sk-raised); animation: card-stale-enter 0.25s ease-out 1; }
 .card-stale__icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in oklab, var(--sk-warn) 20%, transparent); color: var(--sk-warn); }
 .card-stale p { margin: 0; line-height: 22px; overflow-wrap: anywhere; }
@@ -447,7 +389,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-options__btn { min-width: 6rem; justify-content: center; font-weight: 600; }
 .card-decision__fold { display: grid; grid-template-rows: 0fr; overflow: hidden; transition: grid-template-rows 0.24s; }
 .card-ask[data-open="true"] .card-decision__fold { grid-template-rows: 1fr; }
-.card-decision__body { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 45vh; overflow-y: auto; padding: 0 14px; }   /* a tall unfolded band scrolls here, not the foot */
+.card-decision__body { display: flex; flex-direction: column; gap: 8px; min-height: 0; max-height: 45vh; overflow-y: auto; padding: 0 14px; }
 .card-ask[data-open="true"] .card-decision__body { padding-top: 10px; }
 .card-decision__piece { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--sk-ink2); font-size: 12.5px; }
 .card-decision__open { padding: 0 2px; border: 0; background: none; font: inherit; cursor: pointer; }
@@ -458,7 +400,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-decision__note { grid-area: note; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: text; }
 .card-decision__live { position: absolute; top: 100%; left: 0; right: 0; }
 .card-decision__required { display: block; padding: 2px 4px 0; color: var(--sk-warn); font-size: 12px; }
-/* In the line the field rests at 36px, border included, and grows to 5 lines at the focus; its foot (the hint, « Reformuler ») shows at the focus only. */
 .card-decision__note .composer { position: relative; gap: 0; }
 .card-decision__note .composer__card { box-sizing: border-box; padding: 0 2px 0 8px; }
 .card-decision__note .composer__icon { height: 34px; }
@@ -489,11 +430,9 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 @media (prefers-reduced-motion: reduce) { .card-decision__fold, .card-decision__chevron { transition: none; } }
 .card-ask__failure { margin: 0 14px 10px; }
 
-/* CardWaiting: the lines of its journal that wait for an answer, dashed tickets held at the foot of the page with the decisions. */
-.card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; }   /* no overflow here: the mentions' list opens upward from the note's field, over the page */
-@media (max-width: 1100px) { .card-foot { padding-right: var(--sk-fab-clear); } }   /* across the screen, its buttons would sit under the new-card button */
+.card-foot { position: sticky; bottom: 12px; z-index: 12; display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+@media (max-width: 1100px) { .card-foot { padding-right: var(--sk-fab-clear); } }
 
-/* The foot of a card whose decision is not receivable yet (card 544): the frame stays where the decision's was, neutral, tinted « you » only when the Director holds the card. */
 .card-held { border: 1px solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-docked); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-held[data-you] { border-color: color-mix(in oklab, var(--sk-human) 55%, transparent); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); }
 .card-held__bar { display: grid; grid-template-columns: minmax(0, auto) auto minmax(0, 1fr); align-items: center; gap: 8px 12px; min-height: 54px; padding: 6px 14px; }
@@ -523,16 +462,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-held__who { color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
 @media (max-width: 1100px) { .card-held__bar { grid-template-columns: minmax(0, 1fr) auto; } .card-held__hand { grid-column: 1 / -1; justify-self: start; } }
 @media (prefers-reduced-motion: reduce) { .card-held__chev { transition: none; } }
-/* The line at the foot that leads to the questions of the handler that wait (CardWaiting): solid and opaque, over the ground of the foot. */
 .card-refer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border: 1px solid color-mix(in oklab, var(--sk-human) 55%, transparent); border-radius: var(--sk-radius); background-color: var(--sk-docked); background-image: linear-gradient(var(--sk-human-bg), var(--sk-human-bg)); box-shadow: 0 10px 30px -14px var(--sk-shadow); }
 .card-refer > .iconify { color: var(--sk-human); }
 .card-refer b { flex: 1; min-width: 0; font-size: 14px; }
 
-/* The questions of the handler at the end of the conversation (CardTalkAsks): a bubble of the agent, in the human accent while it waits, quiet once answered.
-   The root draws no box: the thread, its footer and the panel's grid stay as they are (the `.chat` is `display: contents` in the card's panel). */
 .card-talk-asks, .card-talk-asks__region { display: contents; }
 .card-talk-asks__tail { display: flex; flex-direction: column; gap: 14px; margin: 6px 0 0 6px; padding-left: 22px; }
-/* The delegations at work, at the end of the conversation (CardDelegationsRegion, card 453): a dashed rail like « what comes », a block each. Fades in; nothing pulses; the state is a word and an icon, never the colour alone. */
 .deleg-tail { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px 6px; padding: 0 0 8px 20px; border-left: 2px dashed var(--sk-line2); }
 .deleg-tail[data-live] { border-left-color: color-mix(in oklab, var(--sk-accent) 55%, var(--sk-line2)); }
 .deleg-tail__label { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 4px 0 2px; color: var(--sk-ink3); font: 11.5px var(--sk-font-mono); }
@@ -590,22 +525,19 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-talk-ask__other { margin: 0; color: var(--sk-ink2); font-size: 13px; }
 .card-talk-ask .bubble > button { align-self: flex-start; }
 
-/* The field's chip « En réponse à : … ✕ » and the quiet buttons of the other kinds of answer; the badge « Question en attente ↓ » (narrow screens only: the card draws it then). */
 .card-talk-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .card-talk-field__chip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 2px 4px 2px 10px; border: 1px solid color-mix(in oklab, var(--sk-human) 40%, var(--sk-line)); border-radius: var(--sk-round); background: var(--sk-human-bg); color: var(--sk-human); font-size: 12.5px; }
 .card-talk-field__to { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-talk-asks__badge { position: absolute; left: 16px; bottom: calc(100% + 8px); box-shadow: 0 4px 14px var(--sk-shadow); }
-.chat__footer:has(.card-talk-asks__badge) .chat__down { display: none; }   /* one pill at a time: « Récents ↓ » gives way */
+.chat__footer:has(.card-talk-asks__badge) .chat__down { display: none; }
 @media (max-width: 900px) {
   .card-talk-ask button, .card-talk-field button, .card-talk-asks__badge { min-height: 44px; min-width: 44px; }
 }
 
-/* CardRail: the sessions owned. */
 .card-sessions { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .card-sessions li { display: flex; align-items: center; gap: 8px; }
 .card-sessions small { color: var(--sk-ink2); font-size: 12px; }
 
-/* CardRail: its head (what it does, where it is, what it cost), its agents, what it holds, its cost in a bar, its settings. */
 .rail-summary { display: flex; flex-direction: column; gap: 8px; }
 .rail-summary__title { display: flex; align-items: baseline; gap: 6px; margin: 0; font-size: 14px; }
 .rail-summary__title .icon-s { align-self: center; }
@@ -613,7 +545,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-summary[data-word="awaits"] .rail-summary__title, .rail-summary[data-word="asks"] .rail-summary__title { color: var(--sk-warn); }
 .rail-summary[data-word="failed"] .rail-summary__title { color: var(--sk-bad); }
 .rail-summary[data-word="running"] .rail-summary__title { color: var(--sk-accent); }
-.rail-summary[data-word="handed"] .rail-summary__title .icon-s { color: var(--sk-accent); }   /* the icon alone: a title in accent already means running */
+.rail-summary[data-word="handed"] .rail-summary__title .icon-s { color: var(--sk-accent); }
 .rail-summary__sub { margin: 0; color: var(--sk-ink2); font-size: 12.5px; }
 .rail-summary__sub a { color: inherit; text-decoration: underline; }
 .rail-summary__go { align-self: flex-start; font-size: 13px; font-weight: 600; }
@@ -624,7 +556,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-steps i[data-status="current"] { background: var(--sk-accent); }
 .rail-summary__cost { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
 .rail-agents { display: flex; flex-direction: column; gap: 2px; }
-.rail-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }   /* wraps: the unfolded sessions take a line of their own under the agent */
+.rail-agent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .rail-agent-row .rail-agent { flex: 1; min-width: 0; }
 .rail-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "face name status" "face role status" "face meta status"; column-gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rail-agent:hover { background: var(--sk-surface); }
@@ -640,8 +572,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .rail-list li { display: flex; align-items: center; gap: 8px; }
 .rail-list li small { margin-left: auto; color: var(--sk-ink2); }
-/* The card's targets (ADR 0078): a block per measure on two lines, its label and its gap, then its value / target, to fit the rail at 320 px with nothing cut. A figure over its target: bold,
-   `--sk-warn`, the target icon in the markup; indicative, never `--sk-bad`, no animation. */
 .rail-gates { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .rail-gates li { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .rail-gates__open, .rail-gates__hold { color: var(--sk-ink2); }
@@ -665,13 +595,11 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .rail-settings { display: flex; flex-direction: column; gap: 10px; }
 .rail-settings__head { margin: 6px 0 0; color: var(--sk-ink2); font: 600 10.5px/1 var(--sk-font-label); letter-spacing: var(--sk-label-tracking); text-transform: uppercase; }
 
-/* CardAwaiting: the header's link to the next card that awaits the Director. */
 .card-awaiting { text-decoration: none; }
 .card-awaiting:hover .pill { text-decoration: underline; text-underline-offset: 3px; }
 
-/* A card's measure (ADR 0072, card 259): eight modules of one ink, no tone. Light and dark come from the ink tokens alone. */
 .card-measure__head { margin: 0 0 12px; color: var(--sk-ink2); font-size: 12.5px; }
-.card-measure__modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin: 0; padding: 0; list-style: none; }   /* the prototype's lines: no frame, two columns */
+.card-measure__modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin: 0; padding: 0; list-style: none; }
 .card-measure__module { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 11px 0; border-top: 1px solid var(--sk-line); color: var(--sk-ink); }
 .card-measure__name { display: inline-flex; align-items: center; gap: 6px; color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
 .card-measure__figure { font-size: 22px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
@@ -687,7 +615,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-figures__signal small { flex-basis: 100%; color: var(--sk-ink2); font-size: 12px; font-weight: 400; }
 .card-figures__section h3 { margin: 0 0 8px; color: var(--sk-ink2); font-size: 13px; font-weight: 700; }
 .card-figures__section > * + * { margin-top: 12px; }
-/* The track of a reading: the height and the round ends of `.rail-bar`; the band is the range, the mark the value (a diamond when out), dashed when there is no range yet. */
 .reading-track { position: relative; height: 8px; border-radius: var(--sk-round); background: var(--sk-line); }
 .reading-track[data-dashed] { background: none; border: 1px dashed var(--sk-line2); }
 .reading-track__band { position: absolute; top: 0; bottom: 0; border-radius: var(--sk-round); background: var(--sk-band); border: 1px solid var(--sk-band-edge); box-sizing: border-box; }
@@ -700,14 +627,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-measure__fold summary { cursor: pointer; }
 .card-measure__fold p, .card-measure__fold ul { margin: 4px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 
-/* A card's theme in its rail (ADR 0111): the theme, or its absence in the muted ink, and the field that changes it. */
 .cardtheme { display: grid; gap: 6px; }
 .cardtheme__theme { font-weight: 600; overflow-wrap: anywhere; }
 .cardtheme__theme[data-none] { color: var(--sk-ink3); font-weight: 400; }
 .cardtheme__edit { display: flex; align-items: center; gap: 6px; }
 .cardtheme__field { flex: 1 1 auto; min-width: 0; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
 .cardtheme__failure { color: var(--sk-bad); font: 400 13px/1.3 var(--sk-font-ui); }
-/* A card's lot in its rail (card 568): the field of the open lots, the lot's goal under it, and the refusal. */
 .cardlot { display: grid; gap: 6px; }
 .cardlot__field { width: 100%; min-width: 0; padding: 2px 8px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font: inherit; }
 .cardlot__goal { margin: 0; color: var(--sk-ink2); font: 400 13px/1.3 var(--sk-font-ui); overflow-wrap: anywhere; }
@@ -716,14 +641,12 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-activity__out { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--sk-warn); font-weight: 700; }
 .card-list-out { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-warn); font-weight: 700; }
 
-/* The rail keeps the compact line: one column, the name and the figure on a line, the track and the words under it. */
 .card-figures[data-rail] .card-measure__modules { grid-template-columns: minmax(0, 1fr); }
 .card-figures[data-rail] .card-measure__module { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 10px; padding: 8px 0; }
 .card-figures[data-rail] .card-measure__module > :not(.card-measure__name, .card-measure__figure) { grid-column: 1 / -1; }
 .card-figures[data-rail] .card-measure__figure { font-size: 15px; }
 .card-figures__more { padding-right: var(--sk-fab-clear); }   /* the floating « + » never sits over the foot of the rail */
 @media (max-width: 700px) { .card-measure__modules { grid-template-columns: minmax(0, 1fr); } }
-/* The contract: a matrix, a row per criterion, a column per proof; a promised proof is an empty cell (icon, « promis »), the others a dash. */
 .card-contract { width: 100%; border-collapse: collapse; font-size: 13px; }
 .card-contract th, .card-contract td { padding: 8px 10px; border-bottom: 1px solid var(--sk-line); text-align: left; vertical-align: baseline; }
 .card-contract thead th { color: var(--sk-ink2); font-size: 12px; font-weight: 600; }
@@ -750,7 +673,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-tally__item[data-tone="alert"] { color: var(--sk-bad); font-weight: 600; }
 .card-tally__item[data-tone="neutral"] { color: var(--sk-ink2); }
 
-/* The tuning of a card in its rail (card 353, ADR 0115): three read-only lines under « locked at creation ». */
 .card-tuning { display: grid; margin: 0; }
 .card-tuning__row { display: grid; grid-template-columns: 76px 1fr; gap: 2px 10px; padding: 6px 0; align-items: baseline; }
 .card-tuning__row + .card-tuning__row { border-top: 1px dashed var(--sk-line); }
@@ -761,7 +683,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-tuning dd small[data-chosen] { color: var(--sk-accent); }
 .card-tuning dd code { font: 11.5px var(--sk-font-mono); }
 
-/* Card 319: beyond four pull requests the selector is a menu (button, then a list of links), and a folded summary keeps the pull read of each repository in view. */
 .card-pulls__btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border: var(--sk-stroke) solid var(--sk-line2); border-radius: var(--sk-radius); background: var(--sk-raised); color: var(--sk-ink); font-size: 13px; cursor: pointer; }
 .card-pulls__btn b { font-weight: 600; }
 .card-pulls__btn span { min-width: 0; overflow: hidden; color: var(--sk-ink2); text-overflow: ellipsis; white-space: nowrap; }
@@ -781,8 +702,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-outline a[data-pending] { padding-right: 28px; }
 .card-outline__pending { position: absolute; top: 4px; right: 2px; min-width: 18px; padding: 0 5px; border-radius: var(--sk-round); background: var(--sk-accent-fill); color: var(--sk-on-accent); font-size: 11px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 
-/* The pieces of a stage in the rail, and what is asked from them (536): a line a piece (a mark, its name, a tag), the hand or the lock in place of the tag on the pointer or the focus, the tray of the types the stage could still take, a refusal under what was asked.
-   The hand never sits over the tag, and never widens the line: a touch screen has no pointer to wait for, so it shows the hand after the tag. */
 .card-piece { display: flex; align-items: center; }
 .card-piece .card-line { flex: 1 1 auto; min-width: 0; }
 .card-line { display: grid; grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr) auto; grid-template-areas: "mark name . tag"; align-items: center; gap: 0 8px; width: calc(100% - 26px); min-height: 26px; margin-left: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--sk-ink2); font: inherit; text-align: left; cursor: pointer; }
@@ -815,7 +734,6 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
 .card-ibtn:hover { border-color: var(--sk-line2); background: var(--sk-raised); color: var(--sk-ink); }
 .card-ibtn:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: -2px; }
 .card-ibtn[aria-disabled="true"] { cursor: default; opacity: 0.55; }
-/* The tooltip of an icon, at once: a title waits. */
 .card-ibtn[data-tip] { position: relative; }
 .card-ibtn[data-tip]:hover::after, .card-ibtn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; padding: 3px 8px; border-radius: 6px; background: var(--sk-ink); color: var(--sk-ground); font-size: 11.5px; font-weight: 500; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 .card-tray-row { display: flex; align-items: center; min-height: 28px; }
@@ -835,7 +753,7 @@ html:has(.card-artifact > .md) { scroll-padding-top: calc(var(--sk-dock-compact)
   @keyframes card-ask-breathe { 50% { opacity: 0.35; } }
 }
 
-/* Under 390 px the band, which holds the review's way out (« Conclure au verdict »), is the review's bar: the bar, which would stack a second line on it, is left out (card 560). */
+/* Under 390 px the band, which holds the review's way out (« Conclure au verdict »), is the review's bar: the bar, which would stack a second line on it, is left out. */
 @media (max-width: 390px) {
   :has(> .card-dash .card-ask:not(.card-expected)) > .card-review-bar { display: none; }
 }

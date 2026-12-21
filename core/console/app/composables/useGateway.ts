@@ -1,7 +1,7 @@
-// How the console reads the gateway: with the Director's session (ADR 0027). During SSR, the browser's cookie goes along
-// (`useRequestFetch`); in the browser, a read refused because the session is over (401) leads back to the door, the page shown kept
-// in `then`, rather than saying the same refusal on every tick. Each read, answered or not, also tells useReachable whether the server was reached. On /login, a 401 is a wrong key: the page says it. Every `use*Api`
-// reads through it, never through `$fetch`.
+// How the console reads the gateway: with the Director's session (ADR 0027). During SSR, the browser's cookie goes along (`useRequestFetch`); in the
+// browser, a read refused because the session is over (401) leads back to the door, the page shown kept in `then`, rather than saying the same
+// refusal on every tick. Each read, answered or not, also tells useReachable whether the server was reached. On /login, a 401 is a wrong key: the
+// page says it.
 export function useGateway(): typeof $fetch {
   if (import.meta.server) return useRequestFetch();
   const route = useRoute();

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A boxed message. `bad` makes it an alert announced by screen readers; `warn` is tinted, not announced.
 defineProps<{ tone?: "bad" | "warn" | "info"; icon?: string }>();
 </script>
 

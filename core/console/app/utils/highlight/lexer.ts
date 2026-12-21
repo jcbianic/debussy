@@ -8,7 +8,6 @@ export type Token = { text: string; kind?: Kind };
 /** A rule takes the text at `at` and says how long it is and of which kind (none: bare), or takes nothing. Never an empty take. */
 export type Rule = (line: string, at: number) => [length: number, kind?: Kind] | undefined;
 
-/** A language: its names and extensions (lower case), and one line cut into tokens, with the state it hands to the next line. */
 export interface Language {
   names: readonly string[];
   extensions: readonly string[];
@@ -24,7 +23,6 @@ export function sticky(re: RegExp, kind?: Kind | ((text: string) => Kind | undef
   };
 }
 
-/** Adds text to the tokens, merging it into the last one of the same kind. */
 export function push(tokens: Token[], text: string, kind?: Kind): void {
   if (!text) return;
   const last = tokens[tokens.length - 1];
@@ -32,7 +30,6 @@ export function push(tokens: Token[], text: string, kind?: Kind): void {
   else tokens.push(kind ? { text, kind } : { text });
 }
 
-/** Cuts `line` from `from` by the first rule that takes each position, into `tokens`. */
 export function scan(line: string, rules: readonly Rule[], tokens: Token[] = [], from = 0): Token[] {
   let at = from;
   while (at < line.length) {

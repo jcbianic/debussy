@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// A page's rail, drawn by AppPage alone: its head (its button alone: the panel's cross at narrow width, above it the one that
-// folds it into a gutter and unfolds it; its label names the aside, and is drawn only as a panel's title, at narrow width), its gutter (an icon per section, BaseFold, which declares itself to it, with its flag or its alert count and its full name),
-// then its content. A click on an icon opens its section alone in a popover beside the gutter (`popover="manual"`, in the top layer, out of the rail's overflow); the rail stays folded, only its head's button unfolds it. The
-// section's body is moved there by BaseFold, not copied. Every rail has this grammar with nothing to wire; the decisions are rail.ts's (`toggle`, `railEscapes`, `railOutside`, `railRefocus`, `railPlace`).
 defineProps<{ label: string }>();
 const aside = useAside();
 const route = useRoute();
@@ -13,7 +9,6 @@ const nav = useTemplateRef<HTMLElement>("nav");
 const icons = () => [...(nav.value?.querySelectorAll<HTMLElement>(".page__icon") ?? [])];
 const index = computed(() => (peek.value ? sections.value.indexOf(peek.value) : -1));
 
-// The popover, shown in the top layer when a section is in it (`showPopover` is the browser's: left out where there is none), placed at its icon.
 function place() {
   const pop = popover.value, icon = icons()[index.value];
   if (!pop || !icon) return;
@@ -30,11 +25,10 @@ watch(peek, async (now) => {
   await nextTick();
   if (!pop.matches(":popover-open")) pop.showPopover?.();
   place();
-  pop.querySelector<HTMLElement>(".page__peek-title")?.focus();   // Tab goes on into the section
+  pop.querySelector<HTMLElement>(".page__peek-title")?.focus();
 }, { flush: "post" });
 onMounted(() => { rail.into.value = popover.value?.querySelector<HTMLElement>(".page__peek-body") ?? null; });
 
-// Closed by the cross, the same icon, Escape, a press outside, a navigation, the unfolding or the narrow width; the focus goes back to the icon unless a press outside took it elsewhere.
 async function close() {
   if (!peek.value) return;
   const at = index.value, back = railRefocus(document.activeElement, popover.value, document.body);
@@ -59,7 +53,6 @@ onBeforeUnmount(() => {
 watch(() => route.fullPath, close);
 watch(() => [aside.folded.value, aside.squeezed.value, aside.narrow.value] as const, ([folded, squeezed, narrow]) => { if (narrow || !(folded || squeezed)) close(); });
 
-// A page's request (`asideShow`): the rail answers by its own state; under 1100 px the panel opens, in a column the section comes into view.
 watch(() => aside.show.value, async (ask) => {
   if (!ask) return;
   aside.show.value = null;

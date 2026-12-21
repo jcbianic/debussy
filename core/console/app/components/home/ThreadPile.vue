@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The arrows of the panel that reads a thread: ↑ « n / N » ↓, in its head (the `nav` slot of the session layer's panel). It decides nothing: it emits the step (±1) and the layout moves the pile. A polite live region says
-// the thread shown, for a screen reader; a button that has the focus and is disabled by the step it made hands the focus to the other. Presenter: the layout holds the pile (`useThreadPile`).
 import type { PilePlace } from "~/utils/threadPile";
 
 const props = defineProps<{ place: PilePlace; title: string; keys?: { prev: readonly string[]; next: readonly string[] } }>();
@@ -8,9 +6,9 @@ defineEmits<{ step: [by: 1 | -1] }>();
 const { t } = useI18n();
 const root = ref<HTMLElement | null>(null);
 const button = (which: "prev" | "next") => root.value?.querySelector<HTMLButtonElement>(`[data-act=pile-${which}]`);
-const held = ref<"prev" | "next" | null>(null);   // the button that has the focus
+const held = ref<"prev" | "next" | null>(null);
 const leaving = (e: FocusEvent) => { if (e.relatedTarget && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) held.value = null; };
-const grew = ref(false);   // N just grew (an arrival): flagged for a moment
+const grew = ref(false);
 let fade: ReturnType<typeof setTimeout> | undefined;
 watch(() => props.place.of, (now, before) => {
   clearTimeout(fade);

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";
 import Clamp from "./Clamp.vue";
 
-// The test DOM has no layout: the content's height is what a test says.
 function layout(scroll: number, client: number) {
   const proto = HTMLElement.prototype;
   Object.defineProperty(proto, "scrollHeight", { configurable: true, get: () => scroll });

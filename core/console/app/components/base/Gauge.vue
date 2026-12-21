@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A ring gauge: `value` from 0 to 1, tinted by the level (`tone`), a value in the centre (`label`), its caption below
-// (`caption`), and an optional tick on the ring (`mark`, 0 to 1: where the value should be).
 const props = defineProps<{ value: number; tone?: Tone; label: string; caption?: string; mark?: number | null }>();
 const R = 44;
 const C = 2 * Math.PI * R;

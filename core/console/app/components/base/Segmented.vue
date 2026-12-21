@@ -1,6 +1,4 @@
 <script setup lang="ts" generic="T extends string">
-// One choice among a few options, as joined buttons. `label` names the group for screen readers; a `disabled` option stays shown, its
-// `hint` saying why it cannot be chosen (in a tooltip, and, for an option with an `image`, to screen readers); a `level` (1 to 5) draws a gauge of five rising bars, that many full, and says its label to screen readers alone; `busy` (a write under way) disables every option and makes the chosen one beat; an `alert` (a dot, its words said to a screen reader) marks an option that needs the reader; an `image` (a url) is drawn before it as a decorative `<img alt="">`; a `tag` (an id) is shown beside its label, in monospace; the slot `option` (given the option) draws a richer label than its text; an `icon` is drawn before it, `iconLabel` saying what it means to a screen reader.
 defineProps<{ options: readonly { id: T; label: string; tag?: string; image?: string; icon?: string; iconLabel?: string; alert?: string; hint?: string; disabled?: boolean; level?: 1 | 2 | 3 | 4 | 5 }[]; label: string; busy?: boolean }>();
 const model = defineModel<T>({ required: true });
 // Wider than its place, the group scrolls: the chosen option is brought into view, on mount and when it changes. Only the group's own

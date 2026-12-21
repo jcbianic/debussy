@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A chat bubble: `out` what one says (on the right), `in` the answer (on the left), `other` what a third party says (on the left, tinted). `wait`: not read yet (outlined); `typing`: it is
-// working; `tone`: the tint of a state (a failure); `copy`: the text a button, shown on hover or focus, copies.
 const props = defineProps<{ side: "in" | "out" | "other"; wait?: boolean; typing?: boolean; tone?: Tone; copy?: string }>();
 const { t } = useI18n();
 const copied = ref(false);

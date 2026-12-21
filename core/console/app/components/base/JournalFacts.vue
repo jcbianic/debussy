@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What a UTC day of the digest did, in a line: the cards that moved, the verdicts (green, sent back), those delivered and closed, and the
-// waits for the Director that began (how many, the longest). Used by the rhythm's rows and by the frieze's day headers.
 import type { JournalDigestDay } from "~/utils/journal";
 
 const props = defineProps<{ day: JournalDigestDay }>();

@@ -26,7 +26,7 @@ test("a reason is asked only when the caller gives its placeholder; it goes with
   const { find, set, emitted } = await mount(Archive, { busy: false });
   button(find, "archive")!.click();
   await set({});
-  assert.equal(find("[data-test=archive-reason]"), null);   // not asked: the archiving has none to give
+  assert.equal(find("[data-test=archive-reason]"), null);
   await set({ askReason: "Pourquoi ? (facultatif)" });
   const why = () => find("[data-test=archive-reason]") as HTMLInputElement;
   assert.equal(why().getAttribute("placeholder"), "Pourquoi ? (facultatif)");
@@ -37,7 +37,7 @@ test("a reason is asked only when the caller gives its placeholder; it goes with
   await set({});
   button(find, "archive")!.click();
   await set({});
-  assert.equal(why().value, "");   // forgotten
+  assert.equal(why().value, "");
   why().value = "finie";
   why().dispatchEvent(new Event("input"));
   await tick();

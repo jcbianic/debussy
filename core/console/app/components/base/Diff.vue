@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A diff, line by line: the addition, the removal, the hunk header and the context each have their tint (data-kind).
 defineProps<{ lines: readonly string[] }>();
 </script>
 

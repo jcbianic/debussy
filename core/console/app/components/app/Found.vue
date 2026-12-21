@@ -1,17 +1,14 @@
 <script setup lang="ts">
-// The form of the first login, in the cartouche of the curtain (ADR 0107, card 413): the hub's key (asked only when the link did not carry
-// it), a login, a display name, and a password typed twice. Checked here before it is handed over (the gateway says the same rules in
-// 422); the login and the name trimmed, the password as typed. Presenter: /login gives it to the gateway.
 import type { FoundingFault } from "~/utils/director";
 
 type Field = FoundingFault["field"];
-const props = defineProps<{ asksKey: boolean; sending: boolean; failure: string; failField?: Field | ""; name?: string | null; version?: string | null }>();   // `failField`: the field a refusal of the gateway points at
+const props = defineProps<{ asksKey: boolean; sending: boolean; failure: string; failField?: Field | ""; name?: string | null; version?: string | null }>();
 const emit = defineEmits<{ found: [founding: { key: string; login: string; name: string; password: string }] }>();
 const { t } = useI18n();
 const tongue = useTongue();
 const id = useId();
 const min = PASSWORD_MIN;
-const START = "debussy start";   // commands and files, said as they are in both languages
+const START = "debussy start";
 const KEY_FILE = "director.key";
 const values = reactive<Record<Field, string>>({ key: "", login: "", name: "", password: "", again: "" });
 const problem = ref<FoundingFault | null>(null);
@@ -28,7 +25,6 @@ function give() {
   emit("found", { key: props.asksKey ? values.key.trim() : "", login: values.login.trim(), name: values.name.trim(), password: values.password });
 }
 onMounted(() => focusOn(props.asksKey ? "key" : "login"));
-// A refusal points at its field; a key asked afresh (after a wrong one) is empty and takes the focus, the other fields keep what was typed.
 watch(() => props.asksKey, async (asks) => {
   if (!asks) return;
   values.key = "";

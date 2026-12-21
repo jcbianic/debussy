@@ -40,7 +40,7 @@ test("ago says since when, in words", () => {
   assert.equal(ago("2026-11-08T11:55:00Z", now, FR_TONGUE), "il y a 5 min");
   assert.equal(ago("2026-11-08T09:10:00Z", now, FR_TONGUE), "il y a 2 h");
   assert.equal(ago("2026-11-05T12:00:00Z", now, FR_TONGUE), "il y a 3 j");
-  assert.equal(ago("2026-11-08T12:00:09Z", now, FR_TONGUE), "à l'instant");   // a clock a little ahead
+  assert.equal(ago("2026-11-08T12:00:09Z", now, FR_TONGUE), "à l'instant");
   assert.equal(ago(null, now, FR_TONGUE), "—");
   assert.equal(ago("hier", now, FR_TONGUE), "—");
 });
@@ -112,17 +112,17 @@ test("a day is the civil day in the zone: a line of 23:30Z is already the next d
   assert.equal(dayOf("2026-11-07T23:30:00Z", "UTC"), "2026-11-07");
   assert.equal(dayOf(Date.parse("2026-11-07T23:30:00Z"), PARIS), "2026-11-08");
   assert.equal(dayOf("n'importe quoi", PARIS), "");
-  const now = Date.parse("2026-11-08T09:00:00Z");   // the 8th in Paris, as in UTC
+  const now = Date.parse("2026-11-08T09:00:00Z");
   assert.equal(dayLabel("2026-11-08", now, PARIS, FR_TONGUE), "Aujourd'hui");
   assert.equal(dayLabel("2026-11-07", now, PARIS, FR_TONGUE), "Hier");
-  assert.equal(dayLabel("2026-11-07", Date.parse("2026-11-07T23:30:00Z"), PARIS, FR_TONGUE), "Hier");   // 00:30 on the 8th in Paris
+  assert.equal(dayLabel("2026-11-07", Date.parse("2026-11-07T23:30:00Z"), PARIS, FR_TONGUE), "Hier");
   assert.equal(dayLabel("2026-11-07", Date.parse("2026-11-07T23:30:00Z"), "UTC", FR_TONGUE), "Aujourd'hui");
   assert.equal(dayLabel("2026-11-05", now, PARIS, FR_TONGUE), "jeudi 5 novembre");
   assert.equal(dayLabel("pas une date", now, PARIS, FR_TONGUE), "pas une date");
 });
 
 test("yesterday is the eve of the day's key, not now minus 24 hours: the night summer time begins", () => {
-  const now = Date.parse("2026-03-29T22:30:00Z");   // 00:30 on 30 March in Paris, 23 h after midnight of the 29th
+  const now = Date.parse("2026-03-29T22:30:00Z");
   assert.equal(dayOf(now, PARIS), "2026-03-30");
   assert.equal(dayLabel("2026-03-29", now, PARIS, FR_TONGUE), "Hier");
   assert.equal(dayLabel("2026-03-28", now, PARIS, FR_TONGUE), "samedi 28 mars");

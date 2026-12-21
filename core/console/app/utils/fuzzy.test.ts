@@ -17,9 +17,9 @@ test("a transposition, a missing, an extra or a wrong letter is forgiven from 4 
 
 test("two typos are forgiven only from 8 letters", () => {
   assert.equal(matchRank("Schubertiade", "schbuertiade"), 1);
-  assert.equal(matchRank("Recrues", "rcerues2"), 1); // 8 letters: transposition and an extra letter
+  assert.equal(matchRank("Recrues", "rcerues2"), 1);
   assert.equal(matchRank("Recrues", "rcerues22"), null);
-  assert.equal(matchRank("Recrues", "rcrus"), null); // 5 letters: only one
+  assert.equal(matchRank("Recrues", "rcrus"), null);
 });
 
 test("a word of 3 letters or less is exact", () => {

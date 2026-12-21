@@ -6,7 +6,6 @@ import { useNow } from "./useNow.ts";
 
 startEach(import.meta.url);
 
-/** The page goes to the background (`true`) or comes back, as the browser tells it. */
 function hide(hidden: boolean) {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));

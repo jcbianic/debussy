@@ -44,8 +44,8 @@ test("a page that draws its own trail is current where its trail starts: a card,
   const trail = { path: "/cards/1", crumbs: [{ label: "Le flux", to: "/boards/k7m2qx" }, { label: "Une carte", to: "/cards/1" }, { label: "Journal" }] };
   assert.equal(navPath("/cards/1", trail), "/boards/k7m2qx");
   assert.equal(isCurrent({ match: "/boards/k7m2qx" }, navPath("/cards/1", trail)), true);
-  assert.equal(navPath("/cards/2", trail), "/cards/2");   // another page's trail says nothing of this one
-  assert.equal(navPath("/cards/1", { path: "/cards/1", crumbs: [{ label: "Journal" }] }), "/cards/1");   // a trail with no link
+  assert.equal(navPath("/cards/2", trail), "/cards/2");
+  assert.equal(navPath("/cards/1", { path: "/cards/1", crumbs: [{ label: "Journal" }] }), "/cards/1");
   assert.equal(navPath("/cards/1", null), "/cards/1");
 });
 
@@ -111,7 +111,7 @@ test("an extension's entry shows only when that extension is loaded, said in the
   const [entry] = extensionEntries([WALK], LOADED, french);
   assert.deepEqual([entry!.to, entry!.match, entry!.label, entry!.icon, entry!.keys], ["/walk", "/walk", "Accueil", "i-lucide-footprints", ["g w"]]);
   assert.equal(goId(entry!.to), "go.walk");
-  assert.deepEqual(extensionEntries([WALK], [{ name: "walk", state: "failed" }], french), []);   // its wire failed: nothing drawn (ADR 0057 D10)
+  assert.deepEqual(extensionEntries([WALK], [{ name: "walk", state: "failed" }], french), []);
   assert.deepEqual(extensionEntries([WALK], [{ name: "walk", state: "off" }], french), []);
   assert.deepEqual(extensionEntries([WALK], undefined, french), [], "not read yet");
   assert.deepEqual(extensionEntries([{ ...WALK, extension: "late" }], LOADED, french), []);

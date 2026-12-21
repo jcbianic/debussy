@@ -1,11 +1,8 @@
-// Python for `highlight`: keywords, the name after def and class, decorators, constants and numbers, strings (prefixes, escapes, triple
-// quotes carried from a line to the next) and comments. An f-string is one string: nothing inside its braces is coloured.
 import { push, scan, sticky, type Language, type Rule, type Token } from "./lexer.ts";
 
 const KEYWORDS = new Set("and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case".split(" "));
 const CONSTANTS = new Set(["None", "True", "False"]);
 
-/** How far a string body goes from `at`: past its closing `quote` (or to the end of the line), and whether it closed. */
 function body(line: string, at: number, quote: string): [end: number, closed: boolean] {
   for (let i = at; i < line.length; i++) {
     if (line[i] === "\\") i++;
@@ -27,7 +24,7 @@ export const python: Language = {
       if (closed) open = null;
       from = end;
     }
-    let named = false;   // the next identifier is what def or class names
+    let named = false;
     const rules: Rule[] = [
       sticky(/#.*/y, "comment"),
       (text, at) => {

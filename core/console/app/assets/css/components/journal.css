@@ -1,7 +1,3 @@
-/* BaseJournal, a frieze: by day, the newest first, a sticky header each; a day is made of episodes, each with a pastille for its kind; a
-   line per fact (its hour, its icon, who and what, the state the card was at), the Director's lines tinted as a person's, a decision's note
-   quoted; the traces folded in a summary. The states have a colour, a ramp of the accent from the first (light) to the last (dark), an end
-   and a failure apart: always beside the state's label. In a rail, the state goes under the line. */
 :root {
   --sk-state-0: color-mix(in oklab, var(--sk-accent) 30%, var(--sk-surface));
   --sk-state-1: color-mix(in oklab, var(--sk-accent) 45%, var(--sk-surface));
@@ -21,9 +17,7 @@ html.dark {
   --sk-state-closed: color-mix(in oklab, var(--sk-ink3) 70%, var(--sk-surface));
 }
 .journal { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; container-type: inline-size; }
-/* A day's header sticks under what the page already holds at its top (the bars: `--sk-journal-top`, else the header's real bottom, `--sk-head-bottom`,
-   which `AppPage` measures, else the compact header); in a rail, which scrolls by itself, under the rail's own head. */
-.page__rail .journal { --sk-journal-top: var(--sk-head-h); }   /* the rail head: as high as the page's, stuck at the top of the rail's scroll */
+.page__rail .journal { --sk-journal-top: var(--sk-head-h); }
 .journal__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .journal__day { scroll-margin-top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); }
 .journal__dayhead { position: sticky; top: var(--sk-journal-top, var(--sk-head-bottom, var(--sk-dock-compact))); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 4px; background: var(--sk-ground); }
@@ -90,7 +84,6 @@ a.journal-episode__owner:hover { color: var(--sk-ink); text-decoration: underlin
 .journal-line__note::after { content: " »"; color: var(--sk-human); }
 .journal-line__state { justify-self: end; margin-top: 2px; }
 @container (width < 420px) {
-  /* no room for the hour's column: the hour goes above the episode's body, beside its pastille */
   .journal-episode { grid-template-columns: 22px minmax(0, 1fr); }
   .journal-episode__pastille { grid-row: 1 / 3; }
   .journal-episode__time { grid-column: 2; grid-row: 1; flex-direction: row; gap: 6px; padding-top: 2px; }
@@ -100,12 +93,10 @@ a.journal-episode__owner:hover { color: var(--sk-ink); text-decoration: underlin
 }
 .journal__more { display: flex; justify-content: center; }
 
-/* A wait on the Director: the episode that opened it is ringed in pink while it lasts, and says since when (or for how long it did). */
 .journal-episode[data-wait="open"] .journal-episode__body { padding: 2px 10px; border-radius: var(--sk-radius); box-shadow: 0 0 0 2px var(--sk-human); background: color-mix(in oklab, var(--sk-human-bg) 35%, transparent); }
 .journal-wait { display: inline-flex; align-items: center; align-self: flex-start; gap: 5px; margin: 4px 0 2px; color: var(--sk-ink2); font-size: 12px; }
 .journal-wait > * { width: 13px; height: 13px; }
 .journal-wait[data-open] { color: var(--sk-human); font-weight: 600; }
-/* The hours of a day as 24 cells, darker with more lines (the accent over the sunk ground; an empty hour stays the ground). */
 .journal-heat { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; height: 16px; }
 .journal-heat i { border-radius: 2px; background: var(--sk-sunk); }
 .journal-heat i[data-level="1"] { background: color-mix(in oklab, var(--sk-accent) 25%, var(--sk-sunk)); }
@@ -118,7 +109,6 @@ a.journal-episode__owner:hover { color: var(--sk-ink); text-decoration: underlin
 .journal-facts__ok { color: var(--sk-ok); font-weight: 600; }
 .journal-facts__bad { color: var(--sk-bad); font-weight: 600; }
 .journal-facts__wait { color: var(--sk-human); font-weight: 600; }
-/* « Aujourd'hui »: four boxes on one hairline grid; the last, pink, is what waits for the Director now. */
 .journal-today { container-type: inline-size; margin-bottom: 12px; }
 .journal-today__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-line); overflow: hidden; }
 .journal-today__grid > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 7px 14px; background: var(--sk-surface); color: var(--sk-ink2); font-size: 12.5px; }
@@ -138,7 +128,6 @@ a.journal-episode__owner:hover { color: var(--sk-ink); text-decoration: underlin
 .journal-today__grid > .journal-today__wait[data-empty] { background: var(--sk-raised); }
 .journal-today__wait[data-empty] b { color: var(--sk-ink3); }
 @container (width < 820px) { .journal-today__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* The rhythm: a row per day (its label, its hours, its volume, its facts); a day with lines opens on a click. */
 .journal-rhythm { margin-bottom: 14px; padding: 6px 12px 10px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); container-type: inline-size; }
 .journal-rhythm__legend { margin: 0 0 4px; color: var(--sk-ink3); font-size: 12px; }
 .journal-rhythm__day { display: grid; grid-template-columns: 118px minmax(150px, 240px) minmax(80px, 1fr) minmax(0, 1.6fr); gap: 12px; align-items: center; width: 100%; padding: 5px 6px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

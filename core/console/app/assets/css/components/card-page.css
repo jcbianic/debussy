@@ -1,5 +1,3 @@
-/* What a card's page gained last, after its relations in the cascade: its header on one line, its live jobs and its feedback buffer in
-   the rail, its server, and the Diff's « seen ». */
 /* A card's header is a line (AppPage `head="line"`, page.css): the title gives way alone (its text, never its pencil), its editor takes the whole left
    group and hides the meta while it is open; the right group never gives way, it degrades by the header's width, in this order: the description
    to its icon, how long it has been so into the state's pill, Pause to its icon, the type truncated. The number and « À vous » never go. */
@@ -22,14 +20,12 @@
 @container (max-width: 720px) { .card-head__type { max-width: 8ch; } }
 .page[data-head="line"] .card-dash > :first-child:not(.page-dock) { margin-top: 12px; }
 
-/* A card's live jobs in its rail (card 108): one link per job, its two durations never added; the wait in line turns warn when it is long. */
 .rail-jobs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .rail-jobs a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--sk-ink2); text-decoration: none; }
 .rail-jobs a b { color: var(--sk-ink); }
 .rail-jobs a:hover b { text-decoration: underline; }
 .rail-jobs code { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sk-ink3); font-size: 11px; }
 .rail-jobs a[data-long] .rail-jobs__times { color: var(--sk-warn); font-weight: 600; }
-/* The card's feedback buffer, its pending review, in a rail: a group per artifact version (its name, its count), a thread per comment under where it aims (the lines, the first quoted, a link back), « Terminer la revue (n) » at its foot. */
 .card-buffer { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
 .card-buffer__none { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--sk-ink3); font-size: 12.5px; line-height: 1.45; }
 .card-buffer__none .iconify { flex: none; margin-top: 2px; }
@@ -62,7 +58,6 @@
 .card-buffer__flags em[data-flag="pruned"], .card-buffer__flags em[data-flag="gone"] { color: var(--sk-bad); }
 
 
-/* CardServer (card 182, ADR 0097): a card's server, a bar over a frame the size of a prototype's. The state is in `data-state`. */
 .srv { display: flex; flex-direction: column; align-self: stretch; gap: 10px; min-width: 0; }
 .srv__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 40px; padding: 6px 8px 6px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-panel-radius); background: var(--sk-raised); box-shadow: var(--sk-elevation); font-size: 13px; }
 .srv__state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
@@ -72,13 +67,13 @@
 .srv[data-state="failed"] .srv__dot { background: var(--sk-bad); }
 .srv[data-state="failed"] .srv__state { color: var(--sk-bad); }
 .srv__spin { width: 12px; height: 12px; border: 2px solid var(--sk-line2); border-top-color: var(--sk-accent); border-radius: 50%; }
-@media (prefers-reduced-motion: no-preference) { .srv__spin { animation: srv-spin .8s linear 80; } }   /* a start is given up after 60 s: bounded, the console rests */
+@media (prefers-reduced-motion: no-preference) { .srv__spin { animation: srv-spin .8s linear 80; } }
 @keyframes srv-spin { to { transform: rotate(360deg); } }
 .srv__facts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--sk-ink2); }
 .srv__fact { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .srv__fact[data-tone="bad"] { color: var(--sk-bad); }
 .srv__fact[data-tone="warn"] { color: var(--sk-warn); }
-.srv__square { width: 9px; height: 9px; flex: none; border-radius: 2px; background: currentColor; }   /* ■: filled, an outline reads as an empty box */
+.srv__square { width: 9px; height: 9px; flex: none; border-radius: 2px; background: currentColor; }
 .srv__other { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; }
 .srv__progress { width: 96px; height: 4px; appearance: none; border: 0; border-radius: 2px; background: var(--sk-line); overflow: hidden; }
 .srv__progress::-webkit-progress-bar { background: var(--sk-line); }
@@ -87,7 +82,6 @@
 .srv__drift { margin-left: auto; }
 .srv__drift + .srv__end { margin-left: 0; }
 .srv__end { display: inline-flex; align-items: center; gap: 8px 12px; margin-left: auto; }
-/* Narrow: the way to the tab comes first on the bar, the button stays at its end (the bar wraps). */
 @media (max-width: 640px) { .srv__end { display: contents; } .srv__end > a { order: -1; } .srv__end > button { margin-left: auto; } }
 .srv__stage { display: flex; flex: 1; min-height: 480px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-surface); overflow: hidden; }
 .srv__stage > * { flex: 1; min-width: 0; }
@@ -101,7 +95,6 @@
 .srv__acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .card-artifact > .srv { flex: 1; min-height: 0; }
 
-/* The Diff's « seen » (card 201, T2): a mark by each file and in the diff's head, the progress in the summary's head and by group, the foot of the diff. */
 .card-changed-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; }
 .card-read { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--sk-line2); cursor: pointer; }
 .card-read:hover { color: var(--sk-ink2); }
@@ -119,7 +112,6 @@
 .card-diff__rank { padding-left: 8px; border-left: 1px solid var(--sk-line); }
 /* The head of the open file sticks under the page's header (`--sk-dock-compact`): its height is fixed so that a row brought to the screen stops right under it (`scroll-margin-top`, on top of the page's `scroll-padding-top`), and `ChangeDiff` measures the line a hunk is read at from it. */
 .diff--rows [data-row] { scroll-margin-top: var(--sk-diff-head); }
-/* The lines of a comment reached by `m`, `M` or the queue: lit once (the console rests), a still ring under reduced motion. */
 .diff--rows [data-flash], .card-note[data-flash] { animation: card-flash 1.4s ease-out 1; }
 @keyframes card-flash { 0%, 40% { background: color-mix(in oklab, var(--sk-accent) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .diff--rows [data-flash], .card-note[data-flash] { animation: none; box-shadow: inset 0 0 0 1px var(--sk-accent); } }
@@ -147,7 +139,6 @@
 .rail-split__cards li[aria-current="page"] { font-weight: 600; }
 .rail-split__issue { grid-column: 2; color: var(--sk-ink2); font-size: 12px; }
 
-/* The review's bar: on a small screen, where the rail is a panel, « n en attente · Terminer » sticks to the foot of the page. */
 .card-review-bar { display: none; }
 @media (max-width: 1100px) {
   .card-review-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 12px; border-top: 1px solid var(--sk-line); background: var(--sk-surface); }

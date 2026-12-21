@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The gestures of a thread, in a menu ⋯ at the end of its row: open it, open its page, relaunch it (when it failed), open its pull request (a learning that has one), rule on it (a card at the
-// Director's hand: the verdict is taken on its page) and close it, done or dropped (a conversation only: a card is closed by its board). It decides nothing: it emits the gesture. It says it opened
-// (`opened`) so that the Home reads what it needs once (the card's pull request), and `pull` is that address ("" none, undefined not read). Presenter: the Home acts.
 import type { HomeThread } from "~/utils/home";
 
 const props = defineProps<{ thread: HomeThread; pull?: string }>();

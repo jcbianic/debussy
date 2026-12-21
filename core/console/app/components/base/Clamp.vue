@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A content of any length held to a fixed height, a fade at its foot where it is cut, and a button that unfolds it. The button
-// exists only when the content is longer than the height (measured, and again when the content or the width changes).
 const open = ref(false);
 const cut = ref(false);
 const box = ref<HTMLElement | null>(null);

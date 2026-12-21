@@ -1,13 +1,10 @@
-// The Director's key in the console (ADR 0027): where a link brings it, and where the console goes once it is given. The gateway
-// decides who presents it; the console only carries it there. Tested by `pnpm test`.
 
 /** The key a link brings in its fragment (`/login#<key>`, which `debussy start` prints): a fragment never reaches a server. */
 export function directorKeyOf(hash: string): string {
   const raw = hash.replace(/^#/, "");
-  try { return decodeURIComponent(raw).trim(); } catch { return raw.trim(); }   // a key the Director wrote may hold any character
+  try { return decodeURIComponent(raw).trim(); } catch { return raw.trim(); }
 }
 
-/** Where to go once the key is given: the page that was asked for (`?then=`), if it is one of the console's, else the home. */
 export function directorReturn(then: unknown): string {
   return typeof then === "string" && /^\/(?![/\\])/.test(then) && !then.startsWith("/login") ? then : "/";
 }
@@ -19,15 +16,13 @@ export function doorCurtain(reach: "up" | "down" | "failed", readFailed: boolean
   return readFailed ? "failed" : reach;
 }
 
-/** The kernel's rules for a login, a display name and a password (`kernel/director.py`): the gateway decides, the console only spares a round trip. */
 export const PASSWORD_MIN = 12;
 const NAME_MAX = 60;
 const LOGIN_RULE = /^[a-z][a-z0-9-]{0,31}$/;
 
-export type FoundingForm = { key: string | null; login: string; name: string; password: string; again: string };   // `key`: null when the link carried it
+export type FoundingForm = { key: string | null; login: string; name: string; password: string; again: string };
 export type FoundingFault = { field: "key" | "login" | "name" | "password" | "again"; problem: "empty" | "login" | "name" | "short" | "mismatch" };
 
-/** The first fault of the first login's form, in the order of its fields; `empty` is a required field left blank (the focus goes there, no text). */
 export function foundingFault(f: FoundingForm): FoundingFault | null {
   if (f.key !== null && !f.key.trim()) return { field: "key", problem: "empty" };
   const login = f.login.trim();
@@ -40,7 +35,6 @@ export function foundingFault(f: FoundingForm): FoundingFault | null {
   return null;
 }
 
-/** What the form says of a fault the gateway or the console found: the text of a problem that is not an empty field. */
 export function foundingText(problem: Exclude<FoundingFault["problem"], "empty">, { t }: Tongue): string {
   switch (problem) {
     case "login": return t("shell.found.badLogin");

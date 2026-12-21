@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// « + Demande »: the dialog the layout holds (as it holds the cards' button) and the Home's button opens. Three choices (a board's steward, the instance's, an agent's learning),
-// each with the field it needs; a choice that cannot be made stays shown and says why. The text goes through `BaseComposer`. Presenter: the layout gives the choices, the boards and
-// the agents it may name and sends the form by the door of its choice (`useHomeDemand`); the brick says why it refuses and the dialog shows it.
 import type { DemandAgent, DemandChoice, DemandForm } from "~/utils/demand";
 
 const props = defineProps<{ choices: readonly DemandChoice[]; boards: readonly { id: string; name: string }[]; agents: readonly DemandAgent[]; busy: boolean; error: string }>();

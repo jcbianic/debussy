@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The name of a source where a view of the Library shows what it offers: a button that asks to filter the views by it (`source`). Presenter.
 defineProps<{ source: string }>();
 defineEmits<{ source: [source: string] }>();
 const { t } = useI18n();

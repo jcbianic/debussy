@@ -14,10 +14,10 @@ async function type(field: Element | null, value: string) {
 
 test("it asks the login and the password, the password as typed", async () => {
   const { find, emitted } = await mount(Door, { sending: false, failure: "" });
-  assert.equal(find("[data-test=director-login]")!.getAttribute("autocomplete"), "username");   // the browser may keep them
+  assert.equal(find("[data-test=director-login]")!.getAttribute("autocomplete"), "username");
   await type(find("[data-test=director-login]"), " jc ");
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-  assert.equal(emitted.give, undefined);   // a login alone opens nothing
+  assert.equal(emitted.give, undefined);
   assert.equal(document.activeElement, find("[data-test=director-password]"));
   await type(find("[data-test=director-password]"), " un mot de passe ");
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -45,7 +45,7 @@ test("every field has a visible label", async () => {
     const label = login.find(`label[for="${input.id}"]`);
     assert.ok(input.id && label && label.textContent!.trim(), `${field} has no label`);
       }
-  assert.equal(login.find("h1.door__title")!.textContent, "Debussy");   // read by a screen, drawn by the scene's word
+  assert.equal(login.find("h1.door__title")!.textContent, "Debussy");
 });
 
 test("the failure is in the cartouche as an alert", async () => {
@@ -115,7 +115,7 @@ test("the door is headed by the kept instance's name; without one, by the word �
 test("with a kept instance, the door carries the mention and the name's text fallback, as the cartouche does", async () => {
   const { find } = await mount(Door, { sending: false, failure: "", name: "Medicis", version: "v0.4.2" });
   assert.match(find(".curtain__by")!.textContent!, /propulsé par Debussy v0\.4\.2/);
-  assert.equal(find(".curtain__by-name")!.textContent, "Medicis · ");   // shown alone below 520 px, where the drawn name goes
+  assert.equal(find(".curtain__by-name")!.textContent, "Medicis · ");
 });
 
 test("with no kept instance, the door carries no mention", async () => {

@@ -98,7 +98,7 @@ test("`during` holds the timer only while it is true, and reads once again when 
 test("a reader held back by `during` does not hold back another reader of the same key", async () => {
   gateway.on("GET /api/a", { n: 1 });
   const page = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
-  const shell = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000, during: () => false }));   // mounted last, as the layout after its page
+  const shell = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000, during: () => false }));
   const before = gateway.to("GET /api/a").length;
   await tick(2000);
   assert.equal(gateway.to("GET /api/a").length - before, 2, "the page's reader keeps the key polled");
@@ -117,7 +117,7 @@ test("while the gateway's stream is open, a read of the ledger waits for a move,
     assert.equal(gateway.to("GET /api/a").length, 2, "the stream opened: what was read before it is read once more, at the period's tick, then nothing moved: not read again");
     assert.equal(gateway.to("GET /api/trace").length, 6, "a trace is a file: nothing says it moved, it is read on its period");
     LEDGER.said("g:2");
-    await tick(1000);   // the catch-up read may have just been made: a move reads at the next period at the latest
+    await tick(1000);
     assert.equal(gateway.to("GET /api/a").length, 3, "the ledger moved: read");
     await tick(30_000);
     assert.equal(gateway.to("GET /api/a").length, 4, "30 s with no move: read all the same");
@@ -125,13 +125,12 @@ test("while the gateway's stream is open, a read of the ledger waits for a move,
     await tick(1000);
     assert.equal(gateway.to("GET /api/a").length, 5, "the stream lost: every period again");
   } finally {
-    LEDGER.lost();   // the console's one feed: the next test finds it closed
+    LEDGER.lost();
     await ledger.unmount();
     await trace.unmount();
   }
 });
 
-/** The page goes to the background (`true`) or comes back, as the browser tells it. */
 function hide(hidden: boolean) {
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
   document.dispatchEvent(new Event("visibilitychange"));
@@ -178,7 +177,7 @@ test("a composable left mounted fails its test and is unmounted: the timer it he
   gateway.on("GET /api/a", { n: 1 });
   const { unmount } = await mountComposable(() => usePolledRead("a", () => $fetch("/api/a"), { ms: 1000 }));
   await tick(1000);
-  assert.equal(gateway.to("GET /api/a").length, 2);   // its first read, then its own timer's tick
+  assert.equal(gateway.to("GET /api/a").length, 2);
   await unmount();
 });
 

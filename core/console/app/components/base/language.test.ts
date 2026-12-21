@@ -1,4 +1,3 @@
-// The journal's and the split's presenters, and the talk button, in English: the words are the catalogue's, the plurals agree at 0, 1 and 2.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../test/mount.ts";

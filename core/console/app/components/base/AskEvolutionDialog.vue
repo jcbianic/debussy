@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// « Demander une évolution » (ADR 0101) in a dialog, for the surfaces that have no panel of their own (an agent's page, the instance's, a card's rail,
-// the palette): AskEvolution over a modal. Presenter: the page owns the draft and sends it (useEvolutionDialog), and leads the Director to the card.
 defineProps<{ from: string; fromName: string; target: string; busy: boolean; failure: string }>();
 const open = defineModel<boolean>("open", { required: true });
 const message = defineModel<string>("message", { required: true });

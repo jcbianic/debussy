@@ -6,11 +6,11 @@ import { typescript } from "./typescript.ts";
 
 type State = {
   mode: "text" | "comment" | "tag";
-  name: boolean;     // the next word is the tag's name
-  raw: string;       // "script" or "style" while their content runs
-  enters: string;    // the raw content this open tag starts at its ">"
-  quote: string;     // the quote of an attribute value left open
-  js: unknown;       // the state of TypeScript inside a script
+  name: boolean;
+  raw: string;
+  enters: string;
+  quote: string;
+  js: unknown;
 };
 
 const RAW = new Set(["script", "style"]);
@@ -22,14 +22,14 @@ export const html: Language = {
     const s: State = { ...((state as State | undefined) ?? { mode: "text", name: false, raw: "", enters: "", quote: "", js: undefined }) };
     const tokens: Token[] = [];
     const rules: Rule[] = [
-      (text, at) => {        // an attribute value left open, or one opening here
+      (text, at) => {
         const quote = s.mode === "tag" ? s.quote || (`"'`.includes(text[at]!) ? text[at]! : "") : "";
         if (!quote) return undefined;
         const end = text.indexOf(quote, at + (s.quote ? 0 : 1));
         s.quote = end < 0 ? quote : "";
         return [(end < 0 ? text.length : end + 1) - at, "string"];
       },
-      (text, at) => {        // a comment still open, or opened here
+      (text, at) => {
         if (s.mode === "comment" || (s.mode === "text" && text.startsWith("<!--", at))) {
           const end = text.indexOf("-->", s.mode === "comment" ? at : at + 4);
           s.mode = end < 0 ? "comment" : "text";
@@ -38,7 +38,7 @@ export const html: Language = {
         return undefined;
       },
       (text, at) => (s.mode === "text" ? sticky(/<!doctype[^>]*>/yi, "keyword")(text, at) : undefined),
-      (text, at) => {        // a tag opens: "<" or "</", then its name
+      (text, at) => {
         const m = s.mode === "text" ? /<(\/?)(?=[A-Za-z])/y : undefined;
         if (!m) return undefined;
         m.lastIndex = at;
@@ -69,7 +69,7 @@ export const html: Language = {
       (text, at) => (s.mode === "tag" ? sticky(/[^\s"'<>/=]+/y, "attr")(text, at) : undefined),
     ];
     for (let at = 0; at < line.length; ) {
-      if (s.raw) {          // a script's or a style's content, up to its closing tag
+      if (s.raw) {
         const end = line.toLowerCase().indexOf(`</${s.raw}`, at);
         const stop = end < 0 ? line.length : end;
         if (s.raw === "script" && stop > at) {

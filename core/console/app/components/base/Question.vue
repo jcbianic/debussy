@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A question that waits for the Director, set where it waits (a tile, the Home): who asks (the label of the session that wrote it), the text
-// cut by the CSS to what the place allows (`compact`: the tile's one-line excerpt; the Home gives it whole), and « Répondre », which opens a composer
-// in place; it emits `reply` with the first kind the line can be answered by (`answerable[0]`) and the question's place. Presenter: the page sends.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { AskReply } from "~/utils/receipt";
 

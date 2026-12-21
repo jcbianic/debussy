@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A parent card's band, above the columns, from the first column of her split to the last (ADR 0069; its place is the board's, utils/split.ts's
-// `splitRows`): « carte mère n », her title linked to her page (`to`, the page's), the bar of her sub-cards, how many ended, and a pill
-// when some wait for the Director. Her button (`folded`, `fold`) says whether her sub-cards are folded to a line and asks the page to flip it; the page keeps the order. `tone` is the colour its row gives (`family`, `family-2`). The brick computes the counts.
 import type { CardSplit } from "../../utils/split";
 
 const props = defineProps<{ split: CardSplit; to: string; tone: "family" | "family-2"; folded?: boolean }>();

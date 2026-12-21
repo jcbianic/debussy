@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// One fact of a journal (its hour is its episode's: said once there): its role's icon, who wrote it and what, a decision's note quoted, the state its owner was at (a pastille
-// coloured by its step, always with its label). A deposit links to its file, which the page names (`fileTo`); the files a text was written with are linked
-// below it, each at the address the page gives (`attachmentTo`), an image drawn as one.
 import type { JournalAttachment, JournalLine } from "~/utils/journal";
 import { isDirectorKey } from "../../utils/role.ts";
 

@@ -44,7 +44,6 @@ test("its meta slot is drawn in the head's bar, and a section without it draws n
   assert.equal(plain.find(".fold__meta"), null);
 });
 
-// A rail of three sections, the middle one drawn only when `middle` is set.
 let sections: ComputedRef<RailSection[]>;
 const Rail = defineComponent({
   props: { middle: Boolean },
@@ -62,7 +61,7 @@ const titles = () => sections.value.map((s) => `${s.icon} ${s.title}`);
 test("inside a rail each section declares itself, in the order it is drawn, and leaves when it goes", async () => {
   const { set } = await mount(Rail);
   assert.deepEqual(titles(), ["i-env Environnement", "i-metrics Métriques"]);
-  await set({ middle: true });   // drawn later, declared last: still in its place
+  await set({ middle: true });
   assert.deepEqual(titles(), ["i-env Environnement", "i-ctx Contexte", "i-metrics Métriques"]);
   await set({ middle: false });
   assert.deepEqual(titles(), ["i-env Environnement", "i-metrics Métriques"]);

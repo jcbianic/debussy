@@ -1,17 +1,11 @@
-// What waits for the Director, worded in the reader's language: the domain says a `kind` and facts (instance/attention.py), the console
-// writes the sentences, once, for the Home and the Instance page. `why` is the one text that is not ours (another module wrote it): shown
-// as it comes. Without Vue or Nuxt.
 import type { Schemas } from "./gateway.gen";
 import { hour, lasting, type Tongue } from "./format.ts";
 
 export type Attention = Schemas["Attention"];
 export type AttentionChange = Schemas["Change"];
 
-/** The file an instance is defined in. */
 const FILE = "debussy.toml";
 
-/** A field of `debussy.toml` that differs, in a line: « version : 0.3.0 → 0.4.0 ». An extension's names say which are off, and that a
- * configuration moved (never its content). */
 export function changeSaid(c: AttentionChange, { t }: Tongue): string {
   const names = (list: string | null, off: readonly string[]) => (list ?? "").split(", ").filter(Boolean).map((n) => (off.includes(n) ? `${n} (${t("shell.attention.off")})` : n)).join(", ");
   const running = c.field === "extensions" ? names(c.running, c.running_off ?? []) : c.running;
@@ -20,7 +14,6 @@ export function changeSaid(c: AttentionChange, { t }: Tongue): string {
   return t("shell.attention.change", { field: c.field, running: running || "—", defined: moved || "—" });
 }
 
-/** When the closed quota starts again, in the reader's zone and as a span from now (« 16:00 », « dans 1 h 35 »): null when no end is known or it is past. */
 export function quotaReopening(until: string, now: number, zone: string, tongue: Tongue): { at: string; in: string } | null {
   const left = (Date.parse(until) - now) / 1000;
   if (!(left > 0)) return null;
@@ -30,7 +23,6 @@ export function quotaReopening(until: string, now: number, zone: string, tongue:
 
 const servers = (a: Attention) => a.connectors.map((c) => c.server).join(", ");
 
-/** The title and the detail of an attention ("" when it has none), from its kind and its facts. */
 export function attentionWords(a: Attention, tongue: Tongue, zone: string, now: number): { title: string; detail: string } {
   const { t } = tongue;
   switch (a.kind) {

@@ -100,7 +100,6 @@ test("a thread with no agent says no empty « · », and a card's thread has no 
   assert.equal(emitted.page!.length, 1, "its card's page");
 });
 
-// The gestures (card 205, T6).
 const DOOR = { kind: "talk" as const, agent: "a", board: "", name: "n", about: "" };
 const click = (el: Element | null) => (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
 

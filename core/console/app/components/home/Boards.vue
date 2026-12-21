@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// « Boards »: each working board on one line of figures, as the brick counted them (`/cards/stats`): the hand for what waits for the
-// Director, which unfolds those cards to be answered in place, then what runs, what waits in line, what failed (shown only when something did) and what was
-// delivered over 7 days. A paused board says so and offers to resume; a board that no longer reads says so in place of its figures; a read that failed
-// says so and never reads as « no board »; no working board offers where to define one. Presenter: the lines, the clock and what is unfolded come from the Home.
 import type { HomeBoardLine, HomeRead } from "~/utils/home";
 import type { AskReply } from "~/utils/receipt";
 
