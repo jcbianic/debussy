@@ -27,7 +27,7 @@ test("Vibe is disabled with its reason and the link to the account, and clicking
   const v = buttons(find("[data-test=agent-harness]"))[1]!;
   assert.equal(v.disabled, true);
   assert.equal(v.getAttribute("title"), why);
-  assert.match(v.textContent!, new RegExp(why.slice(0, 20)));   // said to screen readers
+  assert.match(v.textContent!, new RegExp(why.slice(0, 20)));
   const line = find("[data-test=agent-harness-why]")!;
   assert.match(line.textContent!, /sa clé manque/);
   assert.equal(line.querySelector("a")!.getAttribute("href"), "/account");

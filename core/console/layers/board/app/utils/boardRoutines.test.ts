@@ -68,8 +68,8 @@ test("470:C4 a card of a routine reads its state as its board words it, and what
   assert.equal(say("doing", "awaits"), "En cours de travail · Verdict attendu");
   assert.equal(say("done", "done"), "Livrée");
   assert.equal(say("closed", "done"), "Fermée");
-  assert.equal(say("todo", "idle", "2026-11-20T00:00:00Z"), "À faire");   // archived: its state alone
-  assert.equal(boardRoutineCardState(opened("gone"), undefined, STATES, FR_TONGUE), "gone");   // a state the board no longer knows: its id
+  assert.equal(say("todo", "idle", "2026-11-20T00:00:00Z"), "À faire");
+  assert.equal(boardRoutineCardState(opened("gone"), undefined, STATES, FR_TONGUE), "gone");
 });
 
 test("470:C4 the count says « 10 sur 47 » only when the page is cut", () => {

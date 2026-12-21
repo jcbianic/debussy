@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// One cell of a type's stats (ADR 0078): its median and its range in words, then a track with the band, the median's tick and a point per card. A point
-// the brick marks is a diamond, the latest card is ringed, and each opens its card; its title and its words name the card and its value. For a screen
-// reader: a sentence (`role="img"`) and the points as a list. The brick said everything: this only draws. Presenter.
 import type { BoardTypeCell } from "../../utils/boardStats";
 
 defineProps<{ cell: BoardTypeCell }>();

@@ -1,9 +1,4 @@
-// The network of what a board delivered (ADR 0111), without Vue or Nuxt: where each delivered card sits, the hull of each theme, the links from a
-// mother to her daughters and from an origin `card:<n>` to its card, and the mothers that are not delivered, drawn as ghosts. No link is invented: they
-// are born only of `parent` and of `asked_from = card:<n>`. The seed is fixed, so the same data draw the same picture.
-// Forces: a pull to the anchor of the node's theme (the anchors sit on an ellipse), a repulsion between nodes, a spring along each link, then a few
-// passes that push apart what still overlaps. O(n²) per iteration: 320 iterations of 220 nodes are a few tens of milliseconds, computed once per read.
-// Beyond about 500 cards a finer layout (a grid of cells for the repulsion) will be needed; that is not handled here. Tested by `pnpm test`.
+// the seed is fixed, so that the same data draw the same picture; nodes are born only of `parent` and of `asked_from = card:<n>`
 
 export interface NetworkCard { id: number; theme: string; parent: number; asked_from: string }
 export interface NetworkParent { id: number }
@@ -13,7 +8,6 @@ export interface NetworkNode extends Point { id: number; theme: string }
 export interface NetworkGhost extends Point { id: number }
 export interface NetworkLink { kind: "parent" | "origin"; from: number; to: number; x1: number; y1: number; x2: number; y2: number }
 export interface NetworkHull { theme: string; count: number; points: Point[]; label: Point }
-/** The release axis: the columns asked for, left to right (a release no drawn card is in has none), and each card's release. */
 export interface ReleaseAxis { columns: string[]; of: Record<number, string> }
 export interface NetworkColumn { release: string; x0: number; x1: number; x: number; count: number }
 export interface Network {
@@ -26,11 +20,11 @@ const WIDTH = 1000;
 const HEIGHT = 700;
 const RADIUS = 5;
 const ITERATIONS = 320;
-const COLUMN = 90;   // the width of a release's column, and what each card adds (by the root of their number)
-const ROW = 130;     // the height of a theme's band with the release axis
-const PAD = 14;   // how far a hull stands from its outermost nodes
+const COLUMN = 90;
+const ROW = 130;
+const PAD = 14;
 
-function random(seed: number): () => number {   // mulberry32
+function random(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -41,7 +35,6 @@ function random(seed: number): () => number {   // mulberry32
   };
 }
 
-/** The convex hull of some points (Andrew's monotone chain), counter-clockwise. */
 function hull(points: Point[]): Point[] {
   const p = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
   if (p.length < 3) return p;
@@ -67,7 +60,7 @@ export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], th
   const rnd = random(seed);
   const names = themes.map((t) => t.theme).filter((t) => cards.some((c) => c.theme === t));
   const columns: NetworkColumn[] = [];
-  if (axis) {   // the world is as wide as its columns and as high as its bands
+  if (axis) {
     let x = 0;
     for (const release of axis.columns) {
       const count = cards.filter((c) => axis.of[c.id] === release).length;
@@ -88,7 +81,6 @@ export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], th
     };
   });
   const columnOf = new Map(columns.map((c) => [c.release, c]));
-  /** Where a card is pulled: its theme's anchor, or with the axis the crossing of its release's column and its theme's band. */
   const anchorOf = (c: NetworkCard): Point => {
     const a = anchors[c.theme] ?? { x: cx, y: cy };
     const col = axis ? columnOf.get(axis.of[c.id] ?? "") : undefined;
@@ -124,7 +116,7 @@ export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], th
     for (const s of all) {
       if (s.fixed) continue;
       let ax: number, ay: number, k: number;
-      if (s.theme === null) {   // a ghost stays among its daughters
+      if (s.theme === null) {
         const ds = edges.filter((e) => e.from === s.id).map((e) => byId.get(e.to)!);
         ax = ds.reduce((n, d) => n + d.x, 0) / (ds.length || 1) || cx;
         ay = ds.reduce((n, d) => n + d.y, 0) / (ds.length || 1) || cy;
@@ -158,7 +150,7 @@ export function layoutNetwork(cards: NetworkCard[], parents: NetworkParent[], th
       s.vx *= 0.5; s.vy *= 0.5;
     }
   }
-  const min = RADIUS * 2 + 0.5;   // what still overlaps is pushed apart
+  const min = RADIUS * 2 + 0.5;
   for (let pass = 0; pass < 60; pass++) {
     let moved = false;
     for (let i = 0; i < all.length; i++) {

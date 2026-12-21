@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// A board's workflow, drawn: a box per state, a curve per `from`, the card types to light one path. What it draws is what the Board brick
-// read in the draft (`flow`); a draft that does not read leaves the last drawing and says why (`problem`). Clicking a box or a link
-// selects it (`select`, a state id or `source>target`); clicking it again lets it go. A board that groups its states in columns is drawn
-// a zone per column, unfolded unless the page lists it in `folded`; its button asks the page to fold it (`fold`, a column id). Each box carries its gate (the Director's mark, a disc per piece)
-// and who stands on it (WorkflowMarks); `lit` is the agent chosen in the band (`DIRECTOR` for the Director), the states it stands on stay lit and the rest dim. Presenter: the page holds what is selected, what is folded and what is lit.
 import type { Voice } from "~/utils/persona";
 import type { BoardFlow } from "../../utils/boards";
 

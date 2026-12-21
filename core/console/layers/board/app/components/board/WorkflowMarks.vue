@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// What a state's box carries on the drawing, in the box's own coordinates (the SVG group of its node). On its bottom edge, to the left: its exit, the gates of the states it opens
-// (those a card is given here to go on), each from the left, the Director's mark first (a tab with his face, naming the verdict; dimmed and dashed when the gate only asks
-// again one that an earlier gate asked; compact, the face alone), then a disc per piece the gate takes, in the icon of its form, dashed for what the Director may demand.
-// Each mark says the state it opens (`data-opens`). On its bottom edge, to the right: the faces of who stands on it, three at most, else two and `+N`; compact, one and `+N`.
-// Presenter: the page holds the agent lit, and what the Board brick drew (`flow`) holds the rest.
 import type { Voice } from "~/utils/persona";
 import type { BoardFlow, WorkflowState } from "../../utils/boards";
 
@@ -48,7 +43,6 @@ const exit = computed(() => {
 });
 const voice = (agent: string) => flowVoice(props.flow, agent, props.director);
 const name = (agent: string) => voice(agent).name;
-// An image that does not load gives way to the initial: those that failed, by their URL. An error before the page is alive is lost, so each image drawn is probed once mounted.
 const failed = reactive(new Set<string>());
 const drawn = (href: string | null | undefined) => !!href && !failed.has(href);
 onMounted(() => { for (const href of [props.director.face, ...shown.value.map((p) => voice(p.agent).face)]) if (href) probeFace(href, () => failed.add(href)); });

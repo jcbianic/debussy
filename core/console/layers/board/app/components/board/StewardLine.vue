@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The queue of a steward: the cards at work, those to tell (with their due time) and those handled with their outcome (the guard's alone: a stage steward's are under its reliefs); a row leads to its card.
-// A keeper chosen shows only its own, said once with a way to let it go. Presenter: the page filters through the brick's view.
 import type { BoardQueueRow } from "../../utils/boardStewards";
 
 const props = defineProps<{ board: string; queue: { current: BoardQueueRow[]; upcoming: BoardQueueRow[]; handled: BoardQueueRow[] }; keeper: string; held: boolean; kind: "task" | "stage" }>();

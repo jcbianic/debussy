@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Tests: the steps `debussy test` runs for the board's cards, numbered in the order they run: each with its command where it runs (the repository's root, when it says none) and the file of numbers it writes for the measure (`report`), the
-// heavy ones marked (they go through the queue), and its line. Values are the view's. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "tests">; places: Record<string, number> | null; linked: boolean }>();

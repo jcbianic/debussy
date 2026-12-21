@@ -1,11 +1,4 @@
 <script setup lang="ts">
-// The conversations with a board's steward, in a panel that opens from its pill in the board's page header: the conversations in a
-// column beside it (BoardStewardSide: a new one to begin, the archived ones when asked, a live one closed from its row), under one head (SessionTalkHead: the steward's
-// face and name, which lead to its page, its state, the title of the conversation renamed in place (the Director's title is his: the steward does not overwrite it), its cost, its session, the cross),
-// and the conversation itself, which the Session layer's region reads, draws and says to (`SessionConversationRegion`: run by run, what to tell it below, the first message makes it
-// born, told the board's instructions). What varies is `send`, the route of the owner (the board's steward, or a request's handler in evolution mode); `prefill` is the text an empty
-// field starts with. A request being written, and a handler that waits for its place, have no conversation to read: the panel draws them apart. Its dialog's title is hidden: the
-// head is its own. Presenter: the page chooses the conversation (useBoardSteward).
 import type { BoardConversation, BoardSteward } from "../../utils/boardTeam";
 import type { BoardView } from "../../utils/boards";
 import type { Persona } from "~/utils/persona";
@@ -16,14 +9,13 @@ type Evolution = {
   available: boolean; mode: "talk" | "request" | "card"; requests: { id: number; title: string; state: string }[]; activity: Record<number, { handler_name: string } | undefined>;
   shown: { card: number; session: string } | null; waiting: boolean; target: string;
 };
-// A board whose definition no longer reads asks its steward to help repair it (`board.problem`).
 const props = defineProps<{
   board: BoardView; steward: BoardSteward | null; conversations: BoardConversation[]; selected: string; fresh: boolean; tally: { open: number; yours: number };
   shown: string; send: (text: string, files: File[]) => Promise<unknown>; busy: boolean; failure: string; persona: Persona | null; narrow: boolean;
-  evolution?: Evolution; docked?: boolean; about?: { id: string; label: string } | null; states?: readonly string[]; prefill?: string;   // `docked`: a column of the page beside its content, no panel over it
+  evolution?: Evolution; docked?: boolean; about?: { id: string; label: string } | null; states?: readonly string[]; prefill?: string;
 }>();
 const open = defineModel<boolean>("open", { required: true });
-const message = defineModel<string>("message", { required: true });   // the request being written (its field is the panel's, not the region's)
+const message = defineModel<string>("message", { required: true });
 const files = defineModel<File[]>("files", { required: true });
 const archived = defineModel<boolean>("archived", { required: true });
 const emit = defineEmits<{
@@ -31,7 +23,6 @@ const emit = defineEmits<{
   unabout: []; pickState: [id: string]; askEvolution: []; pickEvolution: [card: { id: number; title: string; state: string }]; asked: []; leave: [];
 }>();
 const { t } = useI18n();
-// The states the steward names in code are chips to press: they choose the state in the drawing (the page's). The region redraws the chat on its own: what it draws is marked as it changes.
 const side = useTemplateRef<{ $el: HTMLElement }>("side");
 let watching: MutationObserver | undefined;
 const mark = () => { const root = side.value?.$el.parentElement; if (root && props.states?.length) markStateChips(root, props.states); };
@@ -48,7 +39,7 @@ const head = computed(() => sessionTalkHead(props.conversations.find((c) => c.na
 const evolving = computed(() => (props.evolution?.available ? props.evolution : undefined));
 const mode = computed(() => evolving.value?.mode ?? "talk");
 const card = computed(() => (mode.value === "card" ? evolving.value?.shown?.card : undefined));
-const talking = computed(() => mode.value === "talk" || (mode.value === "card" && !!evolving.value?.shown && !evolving.value.waiting));   // a conversation the region reads
+const talking = computed(() => mode.value === "talk" || (mode.value === "card" && !!evolving.value?.shown && !evolving.value.waiting));
 const sessionTo = computed(() => (props.steward && !props.fresh ? sessionPath(props.steward) : ""));
 const composer = computed(() => (card.value
   ? { surface: "card-handler" as const, about: `card:${card.value}`, dataTest: "evolution-talk", label: t("board.steward.say"), files: true }

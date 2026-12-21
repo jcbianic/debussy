@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The section Artefacts: the artifacts each card type asks for, one tab a type in the file's order (all drawn, the others `hidden="until-found"`: ⌘F finds and opens them), the type's path under the tabs,
-// and a table of its artifacts in the order the view serves (by group): the artifact with the marks of its form (server, captures and their axes, optional, interactive unless it never is, the recipe it
-// cites), its description (folded when long; a missing one is said), and its line in the file (`index` is its rank among the type's tables, not its place in this table). Values are the view's. Presenter.
 import type { BoardView } from "../../utils/boards";
 import { artifactMarks, type ArtifactMark } from "../../utils/boardArtifacts.ts";
 
@@ -15,13 +12,11 @@ const chosen = computed(() => (props.board.types.some((x) => x.id === tab.value)
 const options = computed(() => props.board.types.map((x) => ({ id: x.id, label: x.label || x.id, tag: String(x.artifacts.length) })));
 const path = (ty: Type) => ty.states.map((id) => props.board.states.find((s) => s.id === id)?.label || id).join(" → ");
 const bare = (ty: Type) => ty.artifacts.filter((a) => !a.description).length;
-// The artifacts of a type by group, in the order served (a group is where its first artifact stands); the ungrouped come under no heading.
 const grouped = (ty: Type) => {
   const groups = new Map<string, Type["artifacts"]>();
   for (const a of ty.artifacts) groups.set(a.group, [...(groups.get(a.group) ?? []), a]);
   return [...groups].map(([group, artifacts]) => ({ group, artifacts }));
 };
-// An artifact's rank among the ranked types this tab declares (no gap for one it does not), and where it comes from; unranked, the course's order holds.
 const rank = (ty: Type, id: string) => {
   const own = props.board.artifacts_first.filter((r) => ty.artifacts.some((a) => a.id === r.type));
   const at = own.findIndex((r) => r.type === id);
@@ -29,7 +24,6 @@ const rank = (ty: Type, id: string) => {
   return `${at + 1} · ${own[at]!.origin === "board" ? t("board.settings.artifacts.origin.board") : t("board.settings.artifacts.origin.instance")}`;
 };
 const at = (m: ArtifactMark) => ("states" in m ? m.states.join(", ") : "");
-// A mark's words, and its tone for the two that oblige (required, a decision); the rest are neutral.
 const said = (m: ArtifactMark) => {
   if (m.kind === "decision") {
     const words = m.verdict ? t("board.settings.artifacts.verdict", { label: m.label, states: at(m) }) : t("board.settings.artifacts.decision", { label: m.label, states: at(m) });

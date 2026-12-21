@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The time a column would take to empty, in its head beside its limit (card 175, ADR 0078 D11): « ≈ 18 h »,
-// « < 1 h », « 0 h » or « — » when the exits are too few. A quiet figure, not a control; its tooltip says what it rests on and that it is
-// the working time alone (UTooltip: Escape and focus come with it). Nothing until the page has read the drain. Presenter.
 import type { BoardDrain } from "../../utils/boardDrain";
 
 const props = defineProps<{ drain: BoardDrain | undefined }>();

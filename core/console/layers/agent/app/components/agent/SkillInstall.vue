@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// « Installer sur… » (ADR 0066): from a skill's line of the catalogue, an icon that opens the agents the instance has a file for, each ticked where the
-// skill is installed; ticking installs it (a skill a library offers is pulled first), unticking uninstalls it, and the note says the effect comes
-// at the agent's next session. A search by name past eight agents. The icon is never disabled, so that « no agent » can be read. Presenter.
+// the icon is never disabled, so that « no agent » can be read
 import type { LibrarySkill, SkillCandidate } from "../../utils/agentSkills";
 
 const SEARCH_FROM = 8;

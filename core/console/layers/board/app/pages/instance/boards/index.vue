@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the instance's boards, one of its pages (each board defined has its own page and its entry in the sidebar). Their table
-// (by id; a row opens the board's configuration), a search in the id and the name, a trash on each row that asks for its deletion (a confirmation that wants its name), the choice of which boards stay in this Director's own sidebar, a way to ask for one (its Board Steward is born and writes its
-// file: one goes to watch it work), those being created, and the files of the boards' folder that are no boards (yet), with the reason.
-// It alone speaks to the brick's composables; the board/ components show.
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("shell.sidebar.boards") }] });
 const { t } = useI18n();
 useHead({ title: () => t("shell.sidebar.boards") });
@@ -18,7 +14,7 @@ async function create() {
 }
 const own = computed(() => boardsOwn(boards.value));
 const ofPosts = computed(() => boardsOfPosts(boards.value));
-const removal = useBoardRemoval(ref(""));   // « Supprimer », a row's trash: the board asked for is the one deleted
+const removal = useBoardRemoval(ref(""));
 const doomed = computed(() => boards.value.find((b) => b.id === removal.id.value));
 const copy = useCopyId();
 const hiding = useBoardHiding(query);   // « Dans ma barre »: this Director's own bar, nobody else's

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// An agent's rail: who it presents itself as (its face, its name, its short title, its personality), what it may do (who declares it, its skills, the tools it has, those it never has), its function with the posts it holds, each where it is, with its share
-// of their assignments. Its department sits with its persona, leading to the departments (ADR 0071). `face`: where its image is served, null when its persona of the day names none; its initial is drawn then, and when the image does not load, as the badge does.
 import type { AgentDetail, AgentPost, AgentView, PersonaView } from "../../utils/assignments";
 import type { FieldState, SettingsField } from "../../composables/useAgentSettings.ts";
 import type { AgentSettings as SettingsView } from "../../utils/agentSettings.ts";
@@ -13,12 +11,11 @@ const emit = defineEmits<{
   edit: [change: { harness?: string; model?: string; effort?: string }];
   cast: [word: string]; write: [word: string, name: string, face: string, personality: string, to: string]; drop: [word: string];
 }>();
-// Who plays the agent is chosen here (ADR 0096): `choosing` opens the choice (the address' `?persona=pick` does), `editing a persona` the form.
+// `choosing` opens the persona choice (so does `?persona=pick`), `editing a persona` the form (ADR 0096)
 const choosing = defineModel<boolean>("choosing", { default: false });
 const form = ref<{ word: string } | null>(null);
 const formPersona = computed(() => (form.value?.word ? (props.personas ?? []).find((p) => p.word === form.value!.word) ?? null : null));
 const write = (...args: [string, string, string, string, string]) => { emit("write", ...args); form.value = null; };
-// The role and its description are written in place: `editing` is the page's to close once the file is written (it stays open on a refusal).
 const editing = defineModel<boolean>("editing", { default: false });
 const title = ref("");
 const description = ref("");

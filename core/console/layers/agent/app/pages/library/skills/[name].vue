@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: a skill's page (ADR 0077). Its state and where it comes from in its meta; its acts as its state allows: pulled from its
-// library, moved to its update, made the instance's own (copied into skills/, to edit), taken out of the catalogue (confirmed; refused
-// while an agent installs it); its update or what its library did since, its SKILL.md (edited when it is the instance's), its files, and
-// the agents it is installed on. Read when shown (the brick reads git): useSkill alone reads and acts; the agent/ component only shows.
 
 const { t } = useI18n();
 const tongue = useTongue();

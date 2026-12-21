@@ -1,6 +1,3 @@
-// The cards a routine opened, read when its panel is open: the 10 most recent of the board's, archived ones too, and the total (GET /cards?board&routine).
-// Key `board-routine-cards-<board>-<routine>`; no routine, nothing read. Read again with the ledger (usePolledRead).
-
 export function useBoardRoutineCards(board: MaybeRefOrGetter<string>, routine: MaybeRefOrGetter<string>) {
   const api = useBoardsApi();
   const on = () => !!toValue(routine);

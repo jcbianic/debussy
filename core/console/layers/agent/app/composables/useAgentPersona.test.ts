@@ -17,7 +17,7 @@ test("casting sends the word, then reads the personas and the page again; an emp
   assert.deepEqual(gateway.to("PATCH /api/agents/lead").map((c) => c.body), [{ persona: "farrenc" }, { persona: "" }]);
   assert.equal(read, 2);
   assert.equal(result.personas.value[0]!.word, "farrenc");
-  assert.deepEqual(result.faces.value, ["avatars/a.png"]);   // pulled ones only
+  assert.deepEqual(result.faces.value, ["avatars/a.png"]);
   await unmount();
 });
 

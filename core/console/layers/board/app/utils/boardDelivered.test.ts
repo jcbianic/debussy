@@ -46,7 +46,6 @@ test("the shape is written only when it is not the one the screen would give", (
   assert.deepEqual(deliveredShapeQuery("network", true), { shape: "network" });
 });
 
-// ── Filters: theme, period, type, mother (T2c) ──
 const mk = (id: number, o: Partial<DeliveredCard> = {}): DeliveredCard => ({ ...card(id, ""), ...o });
 const NONE = deliveredFilter({});
 const board = (cards: DeliveredCard[], parents: BoardDelivered["parents"] = []): BoardDelivered => ({ ...view([]), total: cards.length, cards, parents });
@@ -68,8 +67,8 @@ test("choices of one filter are OR, filters among themselves are AND", () => {
 test("an option counts the cards that pass the other filters and that option", () => {
   const v = board([mk(1, { theme: "A", type: "work" }), mk(2, { theme: "B", type: "work" }), mk(3, { theme: "A", type: "fix" })]);
   const f = { ...NONE, themes: ["A"], types: ["work"] };
-  assert.equal(counts(v, f, "theme", "B", "UTC"), 1);   // B and type work: card 2 (the theme filter itself is set aside)
-  assert.equal(counts(v, f, "type", "fix", "UTC"), 1);  // A and fix: card 3
+  assert.equal(counts(v, f, "theme", "B", "UTC"), 1);
+  assert.equal(counts(v, f, "type", "fix", "UTC"), 1);
   assert.equal(counts(v, f, "type", "work", "UTC"), 1);
 });
 
@@ -94,7 +93,6 @@ test("the mother's state: none, delivered, open (outcome empty) or closed (failu
   assert.deepEqual([ids("none"), ids("delivered"), ids("open"), ids("closed")], [[1], [2], [3], [4]]);
 });
 
-// ── The release lens (T4) ──
 const READ = { board: "flux", tags: ["v1", "v2"], cards: { 1: "v1", 2: "v2", 3: "unreleased", 4: "" }, answered: true, read_at: "2026-11-20T10:00:00Z" };
 const four = () => board([mk(1, { theme: "A" }), mk(2, { theme: "A" }), mk(3, { theme: "B" }), mk(4, { theme: "B" })]);
 
@@ -124,7 +122,7 @@ test("the release filter narrows the cards (choices OR), and each option counts 
   const f = { ...NONE, releases: ["v1", "unreleased"] };
   assert.deepEqual(narrowDelivered(v, f, "UTC").cards.map((c) => c.id), [1, 3]);
   assert.equal(counts(v, f, "release", "v2", "UTC"), 1);
-  assert.equal(counts(v, { ...f, themes: ["A"] }, "release", "unreleased", "UTC"), 0);   // the other filters are kept
+  assert.equal(counts(v, { ...f, themes: ["A"] }, "release", "unreleased", "UTC"), 0);
 });
 
 test("the options are the tags oldest first, then « pas encore publiée », then « sans release »; none while nothing was read", () => {

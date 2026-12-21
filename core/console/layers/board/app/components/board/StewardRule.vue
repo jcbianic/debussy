@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A steward's rule, folded: the trigger, the threshold and the pool, the holders and their shares, the brief, and « Demander un changement au
-// Board Steward » (the file is written by him, ADR 0065). Presenter.
 import type { BoardStewardState } from "../../utils/boardStewards";
 
 const props = defineProps<{ entry: BoardStewardState; stateLabel: string; now: number }>();

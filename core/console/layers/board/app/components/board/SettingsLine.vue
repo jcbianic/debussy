@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A place's line in the file, as a short chip « L4 »: a link into the editor while the editor shows this file (`linked`), the bare line otherwise; none for a place the file does not declare. Presenter.
 defineProps<{ line: number; linked: boolean }>();
 defineEmits<{ reveal: [line: number] }>();
 const { t } = useI18n();

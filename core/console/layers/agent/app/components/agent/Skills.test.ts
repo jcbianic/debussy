@@ -39,8 +39,8 @@ test("a pulled skill reserved to the human offers « Rendre appelable », which 
   assert.match(tile("tdd").textContent!, /réservé à l'humain.*rendez-le appelable/);
   (tile("tdd").querySelector("[data-test=agent-skill-unlock]") as HTMLButtonElement).click();
   assert.deepEqual(emitted.unlock, [["tdd"]]);
-  assert.equal(tile("pr").querySelector("[data-test=agent-skill-unlock]"), null); // in no catalogue: nothing to adopt
-  const none = await mount(Skills, props); // no_tool: the remedy is the agent's tools, not the skill
+  assert.equal(tile("pr").querySelector("[data-test=agent-skill-unlock]"), null);
+  const none = await mount(Skills, props);
   assert.equal(none.find("[data-test=agent-skill-unlock]"), null);
 });
 
@@ -52,7 +52,7 @@ test("the uncallable messages say the remedy", async () => {
 
 test("a skill says its use, never used when it is; pr is no longer in the catalogue, with no opener", async () => {
   const { find, findAll } = await mount(Skills, props);
-  const tile = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-tile]") ?? findAll("[data-test=skill-tile]").find((c) => c.textContent!.includes(n))!;   // this mount's tiles alone: another test's, left in the document, are not its
+  const tile = (n: string) => find(`[data-test=agent-skills-installed] [data-skill=${n}]`)?.closest("[data-test=skill-tile]") ?? findAll("[data-test=skill-tile]").find((c) => c.textContent!.includes(n))!;
   assert.match(tile("tdd").textContent!, /3 appels · dernier 2026-11-16/);
   assert.match(tile("pr").textContent!, /plus au catalogue/);
   assert.equal(find("button[data-skill=pr]"), null);
@@ -124,7 +124,7 @@ test("a reading that failed is told in the dialog, and Réessayer asks the same 
 });
 
 test("closing the dialog gives the focus back to the tile, even when the skill changed group", async () => {
-  document.body.replaceChildren();   // the earlier tests' mounts stay in the document, and the focus looks the tile up there
+  document.body.replaceChildren();
   const { find, set } = await mount(Skills, { ...props, open: "review", detail });
   assert.equal(find("[data-skill=review]")!.closest("[data-test=agent-skills-available]") !== null, true);
   await set({ open: "", usage: [...usage, { name: "review", installed: true, in_catalogue: true, calls: 0, last_used: "", never_used: true }], catalogue: [catalogue[0], { ...catalogue[1], installed: true }] });

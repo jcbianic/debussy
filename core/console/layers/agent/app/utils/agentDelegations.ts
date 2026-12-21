@@ -1,12 +1,9 @@
-// The butterfly of an agent's delegations, without Vue or Nuxt (194): which partner lines it draws, folded or not, and the bar's
-// scale. The domain merged and sorted the partners (`Assignments.delegations`); this only decides how many the summary shows.
 import type { Schemas } from "~/utils/gateway.gen";
 
 export type AgentDelegations = Schemas["AgentDelegations"];
 export type DelegationPartner = AgentDelegations["partners"][number];
 export type Side = "given" | "received";
 
-/** Lines shown while folded, and the number of partners from which the rest folds (8 or fewer: all, no « + N autres »). */
 export const SHOWN = 7;
 export const FOLD_OVER = 8;
 

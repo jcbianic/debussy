@@ -1,5 +1,4 @@
-// A server's page (ADR 0098): its entry and its definition, and the agents it names its uses by. Read when the page is shown (`mcp.toml` and `.env.local`
-// are files), never polled. A name no one knows is `missing` (the gateway's 404), not a failure.
+// read when the page is shown (`mcp.toml` and `.env.local` are files), never polled
 import type { ConnectorPage } from "../utils/agentConnectors";
 import type { AgentListing } from "../utils/assignments";
 import { LIBRARY_KEYS } from "../utils/library";

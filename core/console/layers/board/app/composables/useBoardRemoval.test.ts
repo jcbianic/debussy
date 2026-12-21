@@ -12,7 +12,7 @@ test("what the deletion takes is read when the confirmation opens, and the typed
   gateway.on("GET /api/boards", { boards: [], total: 0, unloaded: [], pending: [] });
   gateway.on("GET /api/boards/flux/removal", REMOVAL);
   const { result, unmount } = await mountComposable(() => useBoardRemoval(shallowRef("flux")));
-  assert.equal(gateway.to("GET /api/boards/flux/removal").length, 0);   // not polled, not read before it is asked
+  assert.equal(gateway.to("GET /api/boards/flux/removal").length, 0);
   result.typed.value = "Flu";
   result.open.value = true;
   await settle();
@@ -70,7 +70,7 @@ test("nothing is polled while the board is being deleted, whatever the outcome",
   gateway.on("GET /api/boards/flux/removal", REMOVAL);
   gateway.on("GET /api/probe", { ok: true });
   const { result, unmount } = await mountComposable(() => { const r = useBoardRemoval(shallowRef("flux")); usePolledRead("probe", () => $fetch("/api/probe"), { ms: 1000 }); return r; });
-  gateway.on("DELETE /api/boards/flux", () => { mock.timers.tick(3000); throw gateway.failure(409, "refusé"); });   // three ticks while it goes
+  gateway.on("DELETE /api/boards/flux", () => { mock.timers.tick(3000); throw gateway.failure(409, "refusé"); });
   const before = gateway.to("GET /api/probe").length;
   assert.equal(await result.remove(), false);
   assert.equal(gateway.to("GET /api/probe").length, before, "no tick read while the delete was going");

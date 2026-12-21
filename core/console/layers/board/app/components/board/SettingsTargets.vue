@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Cibles: a row per target of the active definition (`cost`, `lead`, `stay`): what it measures, what it is set on (a card type, or a state, by label) and its value in its own
-// unit. Indicative: nothing is refused for them, the card that goes over is flagged to the board's steward (said under the table). The table of the file is one place, one line. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "types" | "states" | "targets">; places: Record<string, number> | null; linked: boolean }>();

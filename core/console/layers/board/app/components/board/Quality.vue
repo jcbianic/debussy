@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// A board's quality trend, as its rail's section reads it: first the figures the board tracks, then for each series (a level of the repository, a tracked figure) its last value, its gap
-// over the window and a line with a point per measured card, the usual range laid as a band, and a table that says the same to a screen reader; then the five hot spots with what weighs
-// them and their share, and the median time of `debussy test`. The brick computed every figure and the scale is `boardQualityCharts`'s: this draws, and judges nothing. A point asks
-// for its card (`pick`). Presenter.
 const props = defineProps<{ trend: BoardQuality | null }>();
 const emit = defineEmits<{ pick: [card: number | string] }>();
 const { t } = useI18n();

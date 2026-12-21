@@ -25,7 +25,7 @@ test("a segment is pressed only for what the file writes: « Default » (empty) 
 test("a model the list does not hold is the sixth segment, its id; one the list holds, or none, is not", () => {
   assert.equal(handWritten(s({ model: "claude-opus-5-5", model_from: "agent" })), "claude-opus-5-5");
   assert.equal(handWritten(s({ model: "opus", model_from: "agent" })), "");
-  assert.equal(handWritten(s({ model: "claude-opus-5-5", model_from: "instance" })), "");   // the instance's default is no hand-written line
+  assert.equal(handWritten(s({ model: "claude-opus-5-5", model_from: "instance" })), "");
 });
 
 test("the model's source line: the instance's default with its id, fixed for the agent, hand-written outside the list, or the harness's", () => {

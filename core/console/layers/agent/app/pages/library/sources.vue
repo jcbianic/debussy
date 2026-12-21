@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the page of the view Sources of the Library (ADR 0077, ADR 0088): the sources plugged in two steps (the repository, then the skills, avatars
-// and personas to pull), unplugged, each saying what it offers by kind; « Vérifier » reads them all again, the ↻ of a row that one. Read when shown, never polled (the brick reads git):
-// useLibrary alone reads and acts; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/skills" }, { label: tk("agent.libraryPage.viewSources") }], library: { label: tk("agent.libraryPage.viewSources"), order: 200, apart: true } });
 const { t } = useI18n();
 const bar = useLibraryBar();

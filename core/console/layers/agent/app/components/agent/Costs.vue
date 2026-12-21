@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// What the sessions of an agent cost over a window (a session alone, counted whole on the day it started): three figures, then a chart with a
-// point per session, the oldest on the left, doubled by a table for a screen reader; the delegations and the runs to solve fold under « Détail ».
-// The brick computed every number and `agentCosts.ts` scales the chart: this draws, and judges nothing. Under the figures, the usual range in words and, behind the points, its band: every session has the same point. A point asks for its session (`pick`). Presenter.
 import type { AgentCosts } from "../../utils/assignments";
 import { agentCostChart, agentCostFigures } from "../../utils/agentCosts.ts";
 

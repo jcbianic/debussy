@@ -1,6 +1,4 @@
-// The act of attaching and detaching an agent's MCP servers (ADR 0098), from its Connectors tab: one `PATCH` of the agent (`connect`, `disconnect`, `strict`,
-// `account`), whose effect comes at its next mission. On an agent with no key, an attach is not made: it opens the strict dialog (`strict`, what is asked
-// and what is ticked) and writes only on `confirmStrict`. Each act says so in a toast; the passages to strict, back to the account and to none each have an « Annuler » (the key as it was). The mode control opens steps (`toStrict`, `toNone`, `toAccount`) and writes nothing itself. A refusal of the brick stays in `failure`; the page's reads are done again only when an act went through.
+// the strict dialog (`strict`) writes only on `confirmStrict`; the page's reads are redone only when an act went through
 import type { AgentConnectors, StrictPlan } from "../utils/agentConnectors";
 import type { AgentEdit } from "../utils/assignments";
 
@@ -26,18 +24,15 @@ export function useAgentConnect(id: Ref<string>, name: Ref<string>, connectors: 
     return attached ? t("agent.connector.act.attached", p) : t("agent.connector.act.detached", p);
   };
 
-  /** The brick's plan of the passage to strict for a key naming `keep`; none (and `failure` said) when it cannot be read. */
   async function planFor(keep: string[]): Promise<StrictPlan | null> {
     try { return await api.strictPlan(id.value, keep); } catch (e) { failure.value = errorText(e, tongue.value); return null; }
   }
-  /** Ticks or unticks servers of the key the dialog would write: the brick draws its plan again. */
   async function pick(picked: string[]): Promise<void> {
     if (!strict.value) return;
     const plan = await planFor(picked);
     if (plan && strict.value) strict.value = { ...strict.value, picked, plan };
   }
 
-  /** The strict dialog from the account's mode with nothing asked: ticked with the servers called (`empty`: none ticked, the passage to no connector). */
   async function openStrict(empty: boolean): Promise<void> {
     const picked = empty ? [] : (connectors.value?.strict?.keeps ?? []).filter((k) => k.called).map((k) => k.server);
     const plan = await planFor(picked);
@@ -46,12 +41,9 @@ export function useAgentConnect(id: Ref<string>, name: Ref<string>, connectors: 
     failure.value = "";
   }
   const held = () => connectors.value?.declared ?? [];
-  /** Removes the key; the toast's Annuler writes it back as it was (the servers it named, `mcp = []` when it named none). */
   const toAccount = () => write({ account: true }, t("agent.connector.act.toAccount", { agent: who() }), { strict: true, connect: held() });
-  /** Detaches every server of the key, which gives `mcp = []`; the toast's Annuler attaches them again. */
   const toNone = () => write({ disconnect: held() }, t("agent.connector.act.toNone", { agent: who() }), { connect: held() });
 
-  /** Attaches `servers`; false when nothing was written (the strict dialog is open, or the brick refused). */
   async function attach(servers: string[]): Promise<boolean> {
     const c = connectors.value;
     if (c?.mode === "account") {

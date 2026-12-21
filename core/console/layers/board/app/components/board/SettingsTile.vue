@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A family's tile in the grid of the page, in three lines: its icon, its label and its status (said in full: a colour alone says nothing); its figure with its unit; its short
-// facts. A link to its section. Presenter: the model says the figure and the facts, in keys; the tongue writes them.
 import type { BoardFamily, BoardSay } from "../../utils/boardSettings";
 
 const props = defineProps<{ family: BoardFamily }>();

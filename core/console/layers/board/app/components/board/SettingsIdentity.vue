@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Identité: each key of [board] with the value the view gives it (resolved: its default is the view's, not the console's), the line the file
-// writes it on or « par défaut », and the instance's group, which is the instance's own. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: BoardView; places: Record<string, number> | null; linked: boolean; team: number }>();

@@ -13,7 +13,7 @@ test("a draft begins from a text, is changed once it differs from it, and is dro
   result.draft.value = "Tu tranches.";
   assert.equal(result.dirty.value, true);
   result.draft.value = "Tu mènes.";
-  assert.equal(result.dirty.value, false);   // written back as it was: nothing to lose
+  assert.equal(result.dirty.value, false);
   result.draft.value = "x";
   result.stop();
   assert.deepEqual([result.editing.value, result.draft.value, result.dirty.value], [false, "", false]);

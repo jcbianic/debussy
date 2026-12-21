@@ -35,7 +35,7 @@ test("the figures are asked once the reads the page awaits have answered: they h
   gateway.on("GET /api/cards/board/b1", cards(1));
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
-  gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));   // what waits, held back
+  gateway.on("GET /api/cards/board/b1/waiting", () => new Promise((ok) => { answer = ok; }));
   const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
   assert.equal(gateway.to("GET /api/cards/board/b1/stats").length, 0);
   answer({ board: "b1", cards: [], paused: false });
@@ -64,7 +64,7 @@ test("the cards are said read once they answered, not before: the page is drawn 
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
   gateway.on("GET /api/cards/board/b1/stats", { board: "b1", running: 0 });
   gateway.on("GET /api/cards/awaiting", { cards: [], boards: {} });
-  gateway.on("GET /api/cards/board/b1", () => new Promise((ok) => { answer = ok; }));   // its cards, held back
+  gateway.on("GET /api/cards/board/b1", () => new Promise((ok) => { answer = ok; }));
   const { result, unmount } = await mountComposable(() => useBoard(ref("b1")));
   assert.equal(result.cardsRead.value, false);
   answer(cards(1));
@@ -108,7 +108,7 @@ test("the board is paused or resumed with no state, and the board read again fol
   gateway.on("GET /api/cards/board/b1", cards(3, true));
   const lists = gateway.to("GET /api/boards").length;
   await result.setBoardPause(true);
-  assert.ok(gateway.to("GET /api/boards").length > lists);   // the sidebar's list follows at once
+  assert.ok(gateway.to("GET /api/boards").length > lists);
   assert.deepEqual(gateway.to("PUT /api/boards/b1/pause")[0]?.body, { state: "", paused: true });
   assert.deepEqual([result.turns.value.paused, result.turns.value.capacity], [true, 3]);
   gateway.on("PUT /api/boards/b1/pause", { board: "b1", state: "", paused: false });
@@ -182,7 +182,7 @@ test("a board that declares routines reads them apart from its cards, and one th
   gateway.on("GET /api/cards/board/b2", { ...cards(0), board: "b2" });
   const none = await mountComposable(() => useBoard(ref("b2")));
   assert.deepEqual(none.result.routines.value, []);
-  assert.equal(gateway.to("GET /api/boards/b2/routines").length, 0);  // nothing to read, so no quota read for it
+  assert.equal(gateway.to("GET /api/boards/b2/routines").length, 0);
   await none.unmount();
 });
 
@@ -233,7 +233,7 @@ test("what waits is read apart from the cards: the search narrows the cards, nev
   assert.equal(gateway.to("GET /api/cards/board/b1/waiting").at(-1)?.query, undefined);
   gateway.on("GET /api/cards/board/b1", cards(1));
   await result.refresh();
-  assert.equal(result.waiting.value.count, 2);   // no search text goes with it, and none narrows it
+  assert.equal(result.waiting.value.count, 2);
   await unmount();
 });
 
@@ -243,7 +243,7 @@ test("a card the brick no longer lists leaves the fold at the next read", async 
   gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [wait(1, "asks")], paused: false });
   await result.refresh();
   assert.equal(result.waiting.value.count, 1);
-  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });   // it was answered
+  gateway.on("GET /api/cards/board/b1/waiting", { board: "b1", cards: [], paused: false });
   await result.refresh();
   assert.deepEqual([result.waiting.value.count, result.waiting.value.read], [0, "ok"]);
   await unmount();
@@ -260,15 +260,15 @@ test("a read of what waits that fails says so: it is never what nothing waits", 
 
 test("what waits for the Director is the brick's for the board, whatever is searched or filtered: its tally, the cards ringed, the longest verdict", async () => {
   const { result, unmount } = await open();
-  assert.equal(result.toDecide.value?.total, undefined);   // nothing waits: no tally
+  assert.equal(result.toDecide.value?.total, undefined);
   assert.equal(result.longest.value?.id, undefined);
   const tally = { board: "b1", total: 3, asks: 1, awaits: 2, failed: 0, verdict: 5 };
   gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits"), owes(6, "awaits")], boards: { b1: tally } });
   await result.refresh();
   assert.deepEqual(result.toDecide.value, tally);
   assert.deepEqual(result.awaiting.value, [9, 5, 6]);
-  assert.equal(result.longest.value?.id, 5);   // the card the brick names, not the first listed
-  assert.deepEqual(gateway.to("GET /api/cards/awaiting").at(-1)?.query, { board: "b1" });   // the board alone, no search, no agent
+  assert.equal(result.longest.value?.id, 5);
+  assert.deepEqual(gateway.to("GET /api/cards/awaiting").at(-1)?.query, { board: "b1" });
   await unmount();
 });
 
@@ -286,7 +286,7 @@ test("the cards of an agent are asked with the search, and read again when eithe
   gateway.on("GET /api/cards/board/b1", { ...cards(0), total: 2 });
   const [search, agent] = [ref(""), ref("")];
   const { result, unmount } = await mountComposable(() => useBoard(ref("b1"), search, agent));
-  assert.equal(gateway.to("GET /api/cards/board/b1").at(-1)?.query?.agent, undefined);   // no agent, no parameter
+  assert.equal(gateway.to("GET /api/cards/board/b1").at(-1)?.query?.agent, undefined);
   agent.value = "farrenc";
   await settle();
   assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { agent: "farrenc" });
@@ -330,8 +330,8 @@ test("532 the cards pinned are those of the first answer: a card that becomes du
   assert.deepEqual(result.pinned.value, [9]);
   gateway.on("GET /api/cards/awaiting", { cards: [owes(9, "asks"), owes(5, "awaits")], boards: {} });
   await result.refresh();
-  assert.deepEqual(result.awaiting.value, [9, 5]);   // the pills and the rings follow
-  assert.deepEqual(result.pinned.value, [9]);   // the columns do not move
+  assert.deepEqual(result.awaiting.value, [9, 5]);
+  assert.deepEqual(result.pinned.value, [9]);
   await unmount();
 });
 
@@ -372,7 +372,7 @@ test("584:C4 the cards of a lot are asked with it, and read again when it change
   gateway.on("GET /api/cards/board/b1", cards(0));
   const lot = ref("");
   const { unmount } = await mountComposable(() => useBoard(ref("b1"), ref(""), ref(""), lot));
-  assert.equal(gateway.to("GET /api/cards/board/b1").at(-1)?.query?.lot, undefined);   // no lot, no parameter
+  assert.equal(gateway.to("GET /api/cards/board/b1").at(-1)?.query?.lot, undefined);
   lot.value = "1.9.0";
   await settle();
   assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { lot: "1.9.0" });

@@ -1,5 +1,3 @@
-// An agent's Connectors tab on the fake gateway: it reads the agent and the catalogue; attaching on a strict key sends connect, on an agent with no key opens
-// the strict dialog and sends nothing until it is confirmed; the toast's Annuler undoes; a refusal is a notice and the table does not change.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -50,7 +48,7 @@ test("with no key, attaching opens the dialog and sends no PATCH; Annuler sends 
   assert.deepEqual(patches(), []);
   await click(findAll("[data-test=attach-pop] input")[1]!);
   await click(find("[data-test=attach-go]"));
-  assert.equal(findAll("[data-test=strict-keep-row] input").filter((i) => (i as HTMLInputElement).checked).length, 2);   // linear asked, github called
+  assert.equal(findAll("[data-test=strict-keep-row] input").filter((i) => (i as HTMLInputElement).checked).length, 2);
   await click(find("[data-test=strict-go]"));
   assert.deepEqual(patches(), [{ connect: ["linear", "github"], strict: true }]);
 });

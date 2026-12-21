@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The left of the « Depuis une PR » tab (card 442): the board's pull groups (to choose when there are several), the pull requests of the
-// group read on GitHub, each with the card that arms or holds it (a row an armed card, a held branch or a fork makes cannot be chosen),
-// and the address of one outside the list. Presenter: the region reads and arms (useBoardArmPull).
 import type { BoardIssueGroup } from "../../utils/boardArming";
 import { boardPullAddressReadable, boardPullChoosable, boardPullStateOf, boardPullStateText, type BoardPulls } from "../../utils/boardArmPull.ts";
 

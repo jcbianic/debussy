@@ -37,9 +37,9 @@ test("470:C4 the brief is folded by default and unfolds; « Ses cartes » follow
   const { find, findAll } = await mount(RoutinePanel, base);
   await settle();
   const brief = find("[data-test=stewards-brief]")!;
-  assert.ok(brief.closest(".clamp"));   // BaseClamp: two lines, a button when the text is longer
+  assert.ok(brief.closest(".clamp"));
   const cards = find("[data-test=routine-cards]")!;
-  assert.ok(brief.compareDocumentPosition(cards) & 4);   // the cards come after the brief
+  assert.ok(brief.compareDocumentPosition(cards) & 4);
   assert.equal(findAll("[data-test=routine-card]").length, 1);
   assert.deepEqual(gateway.to("GET /api/cards").map((c) => c.query), [{ board: "flux", routine: "hygiene", all: true, limit: 10 }]);
 });

@@ -27,14 +27,14 @@ test("whence a state is entered, and the file beside the definition, in words", 
   assert.equal(boardSources(state("a", ["b", "c"]), FR_TONGUE), "depuis b, c");
   assert.equal(boardSources(state("a", []), FR_TONGUE), "depuis aucun état");
   for (const status of ["same", "changed", "invalid", "missing"] as const) assert.ok(boardFileText({ path: "", status, problem: "", text: "" }, FR_TONGUE).length > 10);
-  assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }, FR_TONGUE), /ne se lit plus/);   // the active definition no longer reads
+  assert.match(boardFileText({ path: "", status: "same", problem: "decisions : …", text: "" }, FR_TONGUE), /ne se lit plus/);
 });
 
 test("a board whose definition no longer reads says why and what to do, and its entry in the sidebar says so", () => {
   assert.equal(boardUnreadableText(BOARD, FR_TONGUE), "");
   assert.match(boardUnreadableText(UNREADABLE, FR_TONGUE), /^Sa définition ne se lit plus \(decisions : se déclare dans un type de carte\)\. Ses cartes attendent .* Steward/);
   assert.equal(boardNavItems([UNREADABLE], undefined, FR_TONGUE)[0]!.hint, "définition illisible");
-  assert.equal(boardNavItems([UNREADABLE], undefined, FR_TONGUE)[0]!.to, "/boards/flux");   // it still opens
+  assert.equal(boardNavItems([UNREADABLE], undefined, FR_TONGUE)[0]!.to, "/boards/flux");
 });
 
 test("the draft is the file's text, or the active definition when there is no file", () => {
@@ -48,9 +48,9 @@ test("a board has its page and its configuration, each board defined its entry i
   assert.deepEqual(boardNavItems([BOARD], undefined, FR_TONGUE), [{ id: "board-flux", to: "/boards/flux", match: "/boards/flux", label: "Flux", icon: "i-lucide-kanban", hint: "", room: true, keys: ["g b"] }]);
   assert.deepEqual(boardNavItems([BOARD, { ...BOARD, id: "ops" }], undefined, FR_TONGUE).map((i) => i.keys), [["g b"], undefined]);   // the first board only
   assert.deepEqual(boardNavItems([], undefined, FR_TONGUE), []);
-  const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } }, FR_TONGUE)[0]!;   // folded to a line: no hint, no pipeline
+  const paused = boardNavItems([{ ...BOARD, paused: true }], { boards: { flux: { todo: 2 } }, awaiting: { flux: 1 } }, FR_TONGUE)[0]!;
   assert.deepEqual([paused.paused, paused.hint, paused.pipeline], [true, "", undefined]);
-  assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }], undefined, FR_TONGUE)[0]!.paused, undefined);   // an unreadable one says that first
+  assert.equal(boardNavItems([{ ...UNREADABLE, paused: true }], undefined, FR_TONGUE)[0]!.paused, undefined);
   assert.deepEqual(emptyNewBoardCard(), { title: "", brief: "", type: "", files: [], ask: { to: "", picks: {} } });
 });
 
@@ -64,7 +64,7 @@ test("a board's look is its icon, Lucide's, on a tile of its colour in its entry
   assert.equal(boardIcon({ icon: "rocket" }), "i-lucide-rocket");
   const [tinted] = boardNavItems([{ ...BOARD, icon: "rocket", color: "teal" }], undefined, FR_TONGUE);
   assert.deepEqual([tinted!.icon, tinted!.tint], ["i-lucide-rocket", "teal"]);
-  assert.equal(boardNavItems([BOARD], undefined, FR_TONGUE)[0]!.tint, undefined);   // no colour: the icon alone
+  assert.equal(boardNavItems([BOARD], undefined, FR_TONGUE)[0]!.tint, undefined);
 });
 
 test("a type asked of the board needs an id and is sent trimmed", () => {
@@ -109,7 +109,7 @@ test("a state's chip is the cards placed over its places and what is in line, sh
 
 test("a card may be put on any board whose definition reads; the button opens on the board shown, else on the first", () => {
   const boards = [{ id: "a", problem: "", post: false }, { id: "b", problem: "grammaire", post: false }, { id: "c", problem: "", post: false }, { id: "poste-instance", problem: "", post: true }];
-  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);   // not a post's board either
+  assert.deepEqual(boardsOpenToCards(boards).map((b) => b.id), ["a", "c"]);
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "c"), "c");
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "b"), "a");   // the board shown cannot take it
   assert.equal(cardFabBoard(boardsOpenToCards(boards), "poste-instance"), "a");   // nor can a post's board
@@ -126,7 +126,7 @@ test("a line of a text is its span, for the editor's cursor", () => {
 
 test("a card is sent with its board, its type and, when something is asked for its next step, the demand", () => {
   const card = { title: " Le tableau ", brief: " Une page. ", type: "fix", files: [], ask: { to: "", picks: {} } };
-  assert.deepEqual(toBoardCardRequest("self", card), { title: "Le tableau", brief: "Une page.", board: "self", type: "fix" });   // nothing asked: no demand
+  assert.deepEqual(toBoardCardRequest("self", card), { title: "Le tableau", brief: "Une page.", board: "self", type: "fix" });
   const asked = { ...card, ask: { to: "", picks: { framing: "required", proto: "optional" } } } as const;
   assert.deepEqual(toBoardCardRequest("self", asked).ask, { to: "", required: ["framing"], optional: ["proto"] });
 });
@@ -147,8 +147,8 @@ test("a column's limit is drawn for a state the board knows and works at, never 
 test("a post's board is the core's model: the sidebar and the instance's own boards leave it out, and its cards are requests", () => {
   const post: BoardView = { ...BOARD, id: "poste-master-flux", name: "Requêtes du Board Steward de Flux", model: "poste", post: true, steward: null };
   assert.deepEqual([boardIsPost(BOARD), boardIsPost(post)], [false, true]);
-  assert.deepEqual(boardNavItems([post, BOARD], undefined, FR_TONGUE).map((i) => i.id), ["board-flux"]);   // not in the sidebar
-  assert.deepEqual(boardNavItems([post, BOARD], undefined, FR_TONGUE).map((i) => i.keys), [["g b"]]);   // the shortcut stays on the first board listed
+  assert.deepEqual(boardNavItems([post, BOARD], undefined, FR_TONGUE).map((i) => i.id), ["board-flux"]);
+  assert.deepEqual(boardNavItems([post, BOARD], undefined, FR_TONGUE).map((i) => i.keys), [["g b"]]);
   assert.deepEqual(boardsOwn([post, BOARD]), [BOARD]);
   assert.deepEqual(boardsOfPosts([post, BOARD]), [post]);
   assert.equal(boardCardWord(post, FR_TONGUE).new, "Nouvelle requête");
@@ -157,7 +157,7 @@ test("a post's board is the core's model: the sidebar and the instance's own boa
 });
 
 test("the board's page declares s for its steward, e for its team, r for the release axis of its delivered cards and [ ] for the steward's conversations; acts come only when there is something to open", () => {
-  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.steward", ["s"]], ["board.team", ["e"]], ["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.axis", ["r"]], ["board.delete", undefined]]);   // deleting has no default key
+  assert.deepEqual(BOARD_COMMANDS.list.map((c) => [c.id, c.keys]), [["board.steward", ["s"]], ["board.team", ["e"]], ["board.talk.previous", ["["]], ["board.talk.next", ["]"]], ["board.axis", ["r"]], ["board.delete", undefined]]);
   const seen: number[] = [];
   const asked: string[] = [];
   const acts = boardActs({ step: (by) => seen.push(by), remove: () => asked.push("remove"), steward: () => asked.push("steward"), team: () => asked.push("team"), axis: () => asked.push("axis") });
@@ -185,10 +185,10 @@ test("a card is armed from an issue only on a board that has issue groups and a 
   const type = { id: "carte" } as BoardView["types"][number];
   const bare = { ...BOARD, repositories: [] };
   assert.equal(boardArmOffered({ ...bare, issues: [group], types: [type] }), true);
-  assert.equal(boardArmOffered({ ...bare, issues: [], types: [type] }), false);   // no issue group, no repository: nothing to arm from
-  assert.equal(boardArmOffered({ ...bare, issues: [group], types: [] }), false);   // no type: no card is put before one is asked
+  assert.equal(boardArmOffered({ ...bare, issues: [], types: [type] }), false);
+  assert.equal(boardArmOffered({ ...bare, issues: [group], types: [] }), false);
   assert.equal(boardArmPullOffered({ ...bare, types: [type] }), false);
-  assert.equal(boardArmPullOffered({ ...BOARD, types: [type] }), true);   // a repository: an address can be read, even with no group
+  assert.equal(boardArmPullOffered({ ...BOARD, types: [type] }), true);
   assert.equal(boardArmOffered({ ...BOARD, issues: [], types: [type] }), true);
   assert.equal(boardArmPullOffered({ ...BOARD, types: [] }), false);
 });
@@ -196,7 +196,7 @@ test("a card is armed from an issue only on a board that has issue groups and a 
 test("a board is deleted only once its name is typed exactly", () => {
   assert.equal(canRemoveBoard("Flux", { name: "Flux" }), true);
   for (const typed of ["", "flux", "Flux ", " Flux", "Flu"]) assert.equal(canRemoveBoard(typed, { name: "Flux" }), false, typed);
-  assert.equal(canRemoveBoard("", { name: "" }), false);   // a board always has a name: an empty one arms nothing
+  assert.equal(canRemoveBoard("", { name: "" }), false);
 });
 
 test("what a deletion takes is said in words, in the plural when there are several", () => {
@@ -212,7 +212,7 @@ test("a card is put on a board with a title or with what is asked, and not with 
   assert.equal(canCreateBoardCard({ ...form, title: "  ", brief: " \n " }), false);
   assert.equal(canCreateBoardCard({ ...form, title: "Le tableau" }), true);
   assert.equal(canCreateBoardCard({ ...form, brief: "Une page." }), true);
-  assert.deepEqual(toBoardCardRequest("self", { ...form, brief: " Une page. " }), { title: "", brief: "Une page.", board: "self", type: "" });   // no title: the card derives its own
+  assert.deepEqual(toBoardCardRequest("self", { ...form, brief: " Une page. " }), { title: "", brief: "Une page.", board: "self", type: "" });
 });
 
 test("598:C1 a lot's page is the board's, then /lots/ and the name encoded once: a dot, a blank and an accent come back whole", () => {

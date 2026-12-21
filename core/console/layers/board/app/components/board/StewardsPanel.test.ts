@@ -22,7 +22,6 @@ const base = {
   open: true, view: "activity", board: { id: "flux", name: "Flux" }, entry: task(), states: [{ id: "staging", label: "Staging" }, { id: "landing", label: "Atterrissage" }], keeper: "",
   target: task().keepers[0], session: { id: "id-task-flux-1", name: "task-flux-1" }, live: null, clock: () => NOW, busy: false, failure: "", asking: "", relief: null, reason: "", relievedKeeper: "",
 };
-// The conversation of the keeper's session stays mounted behind the activity (hidden): its session is read on the fake gateway.
 async function mount(...args: Parameters<typeof mountPanel>) {
   for (const id of ["id-task-flux-1", "id-task-flux-2"]) {
     gateway.on(`GET /api/sessions/${id}`, { session: { id, name: id, status: "done", owner: "" }, runs: [], messages: [] });
@@ -88,7 +87,7 @@ test("choosing a keeper, or letting the filter go, is asked; the queue shows onl
   assert.deepEqual(findAll("[data-test=steward-handled] li").map((li) => text(li).slice(0, 12)), ["n° 52 Pagina"]);
   assert.equal(findAll("[data-test=steward-upcoming] a").length, 0);
   (find("[data-test=steward-unfilter]") as HTMLElement).click();
-  assert.deepEqual(emitted.choose![1], ["task-flux-2"]);   // the page's toggle lets it go
+  assert.deepEqual(emitted.choose![1], ["task-flux-2"]);
 });
 
 test("a stage steward's panel queue has no Traitées group", async () => {
@@ -108,7 +107,7 @@ test("the switch turns the panel into the conversation, and back; the rule and t
   assert.ok(find("[data-test=steward-talk]"));
   assert.equal(find("[data-test=steward-line]"), null);
   assert.equal(find("[data-test=board-stewards-switch]"), null);
-  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");   // the same panel: nothing opens over it
+  assert.equal(find("[data-slideover]")!.getAttribute("data-slideover"), "Task Steward");
 });
 
 test("a message being written says so on the switch whichever view is shown, and Conversation is out of reach with nobody to talk to", async () => {
@@ -158,7 +157,7 @@ test("the menu ⋯ is in the header: it relieves, suspends and asks for a rule, 
 });
 
 test("the menu refuses the relief of a keeper at work with its words, and nothing is asked", async () => {
-  const { find, emitted } = await mount(StewardsPanel, base);   // the target is task-flux-1, at work
+  const { find, emitted } = await mount(StewardsPanel, base);
   assert.match(text(find("[data-test=steward-menu-refusal]")), /^Refusé pendant qu'il travaille/);
   (find("[data-test=steward-menu-relieve]") as HTMLElement).click();
   assert.equal(emitted.confirming, undefined);

@@ -37,7 +37,7 @@ test("a table: the agent, a column per place, the cost last; a row per agent und
   assert.match(text(ravel!), /Ravel[\s\S]*Développeur[\s\S]*Steward[\s\S]*Build[\s\S]*\$2\.00/);
   assert.match(text(satie!), /Satie[\s\S]*opus · high[\s\S]*\$1\.00/);
   assert.match(text(cage!), /Équipe/);
-  assert.equal(findAll("[data-test=agent-row]").length, 3);   // the registry's entry is no row
+  assert.equal(findAll("[data-test=agent-row]").length, 3);
 });
 
 test("the cell of an agent leads to its page and has « Converser » and its face", async () => {
@@ -70,7 +70,7 @@ test("the entries of the registry with no file nor post are folded: their number
   const { find } = await mount(Roster, { roster: WORLD });
   const fold = find("[data-test=agents-registry]")!;
   assert.match(text(fold), /1 entrée du registre[\s\S]*\$4\.00/);
-  assert.equal(fold.querySelector("a"), null);   // folded
+  assert.equal(fold.querySelector("a"), null);
   (fold.querySelector("button") as HTMLButtonElement).click();
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(fold.querySelector("a")!.getAttribute("href"), "/agents/ghost");

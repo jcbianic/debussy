@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// One avatar of the catalogue as a tile: its image, its name without folder nor extension (the whole name and its source in the tooltip),
-// a mark when its source holds another image, and last its button « Tirer » or the mark « tiré », so that tiles side by side align. Presenter.
+// the « Tirer » button or « tiré » mark comes last, so that tiles side by side align
 import type { AvatarView } from "../../utils/library";
 
 defineProps<{ avatar: AvatarView; busy?: boolean }>();

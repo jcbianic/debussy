@@ -1,15 +1,10 @@
 <script setup lang="ts">
-// Orchestrator: an agent's page (ADR 0042, D10). In its rail, who it presents itself as (its face, served by the gateway, its name, its
-// personality), its permissions, its function and the posts it holds; its views, chosen in its header and kept in the URL, a
-// command each (ADR 0031): its assignments (archived ones too, each with the version it was born of, leading to its current session), its
-// delegations (given by its assignments, received; each leading to its current session), its versions, its instructions, its documents (`owns`, ADR 0068: the paths it keeps and their Markdown files, one read, edited by the Director, or asked about: useAgentDocuments, read on demand while the tab is shown), its connectors (the MCP servers it names or receives, their state and last run, from the ledger alone: read with the page, attached and detached by its region: AgentConnectorsRegion; ADR 0098), its skills (installed, used, the catalogue of the instance's libraries, a skill explored: useAgentSkills, read on demand while the tab is shown; ADR 0066), what a session of it costs (its window in the URL, a command each; read on demand, only while the tab is shown: useAgentCosts). « Faire évoluer » (« Apprendre », a command too) asks it to learn from the assignments the Director chooses (ADR
-// 0042, D8), then follows what the gateway opens (useAgentLearning). Read once: the gateway reads its file for
-// it. « Converser » opens the Director's conversations with it at the instance in a panel (ADR 0050); all its conversations, those held elsewhere too, are listed with their place (« Conversations »), and its discussions with the steward beneath (« Discussions avec le steward », each opening its panel); « Faire évoluer ▾ » offers « Demander une évolution » (a request of the instance, `agent:<id>`, ADR 0101) only when the instance has a place of its own to receive it, `evolution.available`, and « Apprendre de ses missions »; an instance without one can no longer open a discussion with the steward from here, those already opened stay readable under « Discussions avec le steward ». It alone reads and acts (useAgent, useAgentLearning, useAgentConversation); the agent/ components only show.
+// « Demander une évolution » is offered only when the instance has a place of its own to receive it (`evolution.available`, ADR 0101)
 import { publicationOf, type Draft } from "../../utils/agentSettings";
 import { AGENT_COMMANDS, agentVersion, costWindow, costWindows, costWindowQuery, type AgentTab, type CostWindow } from "../../utils/assignments";
 
 const copy = useCopyId();
-const owners = useOwners();   // how the shell shows whom a mission works for
+const owners = useOwners();
 definePageMeta({ crumbs: [{ label: tk("agent.agents"), to: organisationPath() }, { param: "id" }], commands: AGENT_COMMANDS });
 const tongue = useTongue();
 const windows = computed(() => costWindows(tongue.value));
@@ -18,8 +13,8 @@ const router = useRouter();
 const id = computed(() => String(route.params.id));
 const tab = computed(() => agentTab(route.query));
 const period = computed(() => costWindow(route.query));
-const version = computed(() => agentVersion(route.query));   // the version open in its Versions view
-const showVersion = (n: number | null) => router.push({ query: { ...agentTabQuery("versions"), ...(n ? { version: String(n) } : {}) } });   // a step of its own: back leads to the list
+const version = computed(() => agentVersion(route.query));
+const showVersion = (n: number | null) => router.push({ query: { ...agentTabQuery("versions"), ...(n ? { version: String(n) } : {}) } });
 const { ready, data, error, refresh: refreshPage } = useAgent(id);
 // read only when the instance writes the agent a file: with none (a post of the core), there is nothing to read and its text says so (404 otherwise)
 const instructions = useAgentInstructions(id, refreshPage, () => tab.value === "instructions" && !!data.value?.file);
@@ -32,18 +27,17 @@ const editInstructions = () => { if (tab.value === "instructions" && !instructio
 const missions = useAgentMissions(id, computed(() => tab.value === "assignments"));
 const versionMissions = useAgentMissions(id, computed(() => tab.value === "versions"), version);
 const delegations = useAgentDelegations(id, computed(() => tab.value === "delegations"));
-const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload(), versionMissions.reload()]); };   // the light answer and the tab open; one not open is read again when it is
+const refresh = async () => { await refreshPage(); await Promise.all([missions.reload(), delegations.reload(), versionMissions.reload()]); };
 const learning = useAgentLearning(id);
-const evolution = useEvolutionDialog(() => `agent:${id.value}`);   // « Demander une évolution » (ADR 0101): a request asked from this agent
+const evolution = useEvolutionDialog(() => `agent:${id.value}`);
 const role = useAgentTitle(id, refresh);
 const settings = useAgentSettings(id, refresh);
-const publication = computed(() => publicationOf(useNuxtData<Draft>("instance-draft").data.value));   // the header's draft (read there, under this key): what a taken value still waits for
+const publication = computed(() => publicationOf(useNuxtData<Draft>("instance-draft").data.value));
 const editingRole = ref(false);
 const saveRole = async (title: string, description: string) => { if (await role.save(title, description)) editingRole.value = false; };
 const persona = useAgentPersona(id, refresh);
-const choosing = ref(route.query.persona === "pick");   // `?persona=pick`: the library offers to cast one on an agent it just pulled
+const choosing = ref(route.query.persona === "pick");
 onMounted(() => { void persona.load(); });
-// A written persona is the form's: a changed word is renamed first (the file and the line, one act), then the persona is written under its word.
 const writePersona = async (word: string, name: string, face: string, personality: string, to: string) => {
   if (to && !(await persona.rename(word, to))) return;
   await persona.write(to || word, name, face, personality);
@@ -52,7 +46,7 @@ const talk = useAgentConversation(data, refresh);
 const discuss = useAgentConversation(data, refresh, "steward");
 const skills = useAgentSkills(id, computed(() => tab.value === "skills"), refresh);
 const documents = useAgentDocuments(id, computed(() => tab.value === "documents"));
-const asking = useAct();   // a question about a document goes to the agent's route here, the panel opens on it
+const asking = useAct();
 const ask = (text: string, path: string, files: File[]) => asking.run(async () => { talk.open.value = true; await talk.tell(id.value, text, files, path); });
 const costs = useAgentCosts(id, period, computed(() => tab.value === "costs"));
 useCrumbName(id, () => data.value?.agent.name);   // the crumb says the agent's name, never its id
@@ -66,11 +60,11 @@ const tabs = computed(() =>
     { count: data.value ? connectorCount(data.value.connectors, tongue.value) : "0", problems: data.value?.connectors.problems ?? 0 },
     tongue.value,
   ));
-const agentFace = computed(() => (data.value ? { id: data.value.agent.id, name: data.value.agent.name || data.value.agent.id, has_face: !!data.value.agent.face } : null));   // who the conversation speaks to
-const { persona: stewardFace } = usePersona(() => data.value?.discussions.find((d) => d.name === discuss.selected.value)?.current?.owner ?? data.value?.discussion?.current?.owner ?? "");   // the instance's steward, owner of the discussion
+const agentFace = computed(() => (data.value ? { id: data.value.agent.id, name: data.value.agent.name || data.value.agent.id, has_face: !!data.value.agent.face } : null));
+const { persona: stewardFace } = usePersona(() => data.value?.discussions.find((d) => d.name === discuss.selected.value)?.current?.owner ?? data.value?.discussion?.current?.owner ?? "");
 const face = computed(() => (data.value?.agent.face ? agentFaceUrl(id.value) : null));
 useHead({ title: computed(() => data.value?.agent.name || id.value) });
-useCrumbName(id, () => data.value?.agent.name);   // reached by its emitted id, its crumb says its name
+useCrumbName(id, () => data.value?.agent.name);
 </script>
 
 <template>

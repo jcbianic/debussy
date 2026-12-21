@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Above what is typed to a board's steward, from a page that draws the board's workflow: the state chosen in the drawing, as a chip, which goes with the message (a cross lets it go), or the word that none is chosen. Presenter.
 defineProps<{ about: { id: string; label: string } | null }>();
 defineEmits<{ drop: [] }>();
 const { t } = useI18n();

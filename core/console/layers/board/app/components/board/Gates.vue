@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The Gates of a board, in its rail (card 544): how many cards are receivable (✓), a pill per reason counting cards, then a line per card
-// held, with its pills (no figure), « au travail » when the Director is talking with its handler, and who has the hand. The core judged
-// (`boardGates` counts cards); this presents and emits `open`.
 import { BOARD_GATE_KINDS, type BoardGateKind, type BoardGates } from "../../utils/boardGates.ts";
 
 defineProps<{ gates: BoardGates }>();

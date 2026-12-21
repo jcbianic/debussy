@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The rows of a list of skills of the catalogue: its name (leading to its page), description, state, update, agents, « Tirer » for one a library offers, and « Installer sur… ». Presenter.
 import type { LibrarySkill, SkillCandidate } from "../../utils/agentSkills";
 import type { AgentListing } from "../../utils/assignments";
 

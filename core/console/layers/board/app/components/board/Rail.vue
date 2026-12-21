@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The rail of a board, beside its cards and on its definition's page (`here`): where its definition is (a link, unless it is the page one is on), when the active one dates from, how its file stands (on its definition's page),
-// what its page does not say (how late a card waits for the Director), and, on its definition's page, the posts held, in a fold called « Postes » that starts folded: each holder with the posts it holds, as the brick labels them
-// (its page's rail has the whole team in the header's popover). A post is filled from this page, never from the team's list. Its recipes are a section of the definition's page, not the rail's. Its steward is the rail's head (StewardRail). Presenter.
 import type { BoardDetail, BoardFile } from "../../utils/boards";
 import type { BoardRecruit } from "../../utils/boardTeam";
 const { shortTime } = useFormat();
@@ -17,7 +14,7 @@ const facts = computed(() => [
 ]);
 const holders = computed(() => (props.recruits ?? []).filter((r) => r.posts.length));
 const agentsOpen = ref(false);
-const definitionOpen = ref(!props.here);   // on its definition's page the folds start folded, the workflow's facts above them
+const definitionOpen = ref(!props.here);
 const cloneOpen = ref(!props.here);
 const repositories = computed(() => board.value.repositories);
 </script>

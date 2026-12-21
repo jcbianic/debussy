@@ -20,7 +20,7 @@ test("what waits for the Director comes first, under its verbs, then a rule and 
   assert.deepEqual([...held.querySelectorAll("h4")].map((h) => h.textContent), ["Board plein"]);
   assert.equal(find("[data-test=board-awaiting-none]"), null);
   const order = [...find("[data-test=board-awaiting]")!.parentElement!.querySelectorAll("[data-test=board-awaiting], [data-test=board-line]")];
-  assert.deepEqual(order.map((e) => e.getAttribute("data-test")), ["board-awaiting", "board-line"]);   // his part, then the machine's
+  assert.deepEqual(order.map((e) => e.getAttribute("data-test")), ["board-awaiting", "board-line"]);
 });
 
 test("a card that waits for him is a whole link to its card, with how long, and a late one says so", async () => {
@@ -44,9 +44,9 @@ test("what the machine holds is grouped by reason, each card a link with its pla
   const items = groups[0]!.querySelectorAll("li");
   assert.deepEqual([...items].map((li) => li.querySelector(".num")?.textContent ?? ""), ["n° 1", "n° 2"]);
   assert.equal(items[0]!.querySelector("a")!.getAttribute("href"), "/cards/4");
-  assert.equal(groups[1]!.querySelector(".num"), null);   // a card with no place in line shows none
+  assert.equal(groups[1]!.querySelector(".num"), null);
   assert.equal(items[0]!.querySelector("small")!.textContent, "depuis 3 h 05");
-  assert.equal(find("[data-test=board-awaiting]"), null);   // none waits for him: no part of his
+  assert.equal(find("[data-test=board-awaiting]"), null);
 });
 
 test("when nothing waits for him it says so, and says nothing of a machine that holds nothing", async () => {

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The section Colonnes: a row per column of the active definition: its id and label, the states it gathers (by their labels), whether it drains, and its line. Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "states" | "columns">; places: Record<string, number> | null; linked: boolean }>();

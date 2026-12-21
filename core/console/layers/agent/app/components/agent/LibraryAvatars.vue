@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The instance's catalogue of avatars (ADR 0088): each image a source offers or the instance has pulled, as a tile in a grid. A collection (a
-// sub-folder of the source's avatars/, ADR 0088 D1) is a group open on the spot, « Tirer la collection » in its title; the avatars of none
-// follow as « Hors collection ». The count and the button speak of the whole collection (`whole`, `avatars` by default), the filter showing
-// only some of it. A mark says when a source holds another image (the choice is in the tab Updates). Presenter: the page acts (useLibrary).
+// the count and the button speak of the whole collection (`whole`), the filter showing only some of it
 import type { AvatarView } from "../../utils/library";
 import LibraryAvatarTile from "./LibraryAvatarTile.vue";
 

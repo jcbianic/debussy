@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// « En cours » of a recruit's panel (card 171): what the agent does on this board, a line per session in the order the brick gives (what works first, then the
-// most recent: the console sorts nothing). Each line: a dot (at work or silent), its card's number, title and state, or its post's label, or « Conversation », the
-// mark « par délégation », « à vous » when a conversation waits for the Director, since when, and its last sentence (two lines, cut by CSS). A click on the line leads to
-// its session, the card's number to the card. With none, it says so and offers the conversation; « N autres ailleurs » leads to the agent's page.
-// `work` is what the brick says, null while it is not read. Presenter: it emits that the Director wants to write.
 import type { BoardAgentWork, BoardPresence, BoardRecruit } from "../../utils/boardTeam";
 
 const props = defineProps<{ recruit: BoardRecruit; presence?: BoardPresence; work: BoardAgentWork | null; board: string; now: number; cardTo: (card: { board: string; id: number }) => string; sessionTo: (session: string) => string }>();

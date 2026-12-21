@@ -1,5 +1,3 @@
-// A server's page on the fake gateway: it asks for /api/connectors/{name}; draws the head (state, agents, calls, last run), the definition and one row per
-// agent (an agent that got it from the account too); a server no file defines is a notice and the agents that name it; an unknown name is « introuvable ».
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

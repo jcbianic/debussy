@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Postes: a legend of how many posts of each kind the board names, then a card per agent that holds a post (its face, its name linked to its page,
-// its role) with a pastille per post held. Presenter: the model says who holds what, in keys; the tongue writes them.
 import type { BoardView } from "../../utils/boards";
 import type { BoardRecruit } from "../../utils/boardTeam";
 import { boardPostHolders, boardPostTally, type BoardSay } from "../../utils/boardSettings.ts";

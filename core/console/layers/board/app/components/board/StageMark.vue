@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// The watch mark of a state, in the head of its column, beside its limit: only a watched state carries one. A state with a stage steward (the
-// archivist's included) has its pill, a button that asks for the steward's panel: the flag, its agent, its delay (`after`) if it has one, the
-// cards in its charge, its status as a dot. The agent is its face and its state (au travail, silencieux), its name in the tooltip: the page hands the face (from the recruits) and
-// the state; an agent that is no recruit keeps its name (never its id). A state without a steward renders nothing (card 91): nobody is told of the cards that enter it,
-// and the Veille of the rail says which states are watched. Presenter: it emits the key asked for.
+// a state without a steward renders nothing; an agent that is no recruit keeps its name, never its id
 import type { BoardStewardState } from "../../utils/boardStewards";
 import type { BoardPresence } from "../../utils/boardTeam";
 

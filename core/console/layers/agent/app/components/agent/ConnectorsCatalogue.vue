@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The instance's connectors (ADR 0098): a summary in pills (the states, the variables absent), the servers of mcp.toml and those the agents name, one row
-// each (with the slot `act` of its row), then « Vus dans les runs » apart, without an act: a connector of the account is not attached. The rule is Agent's (`model.catalogue`): the rows come
-// sorted and judged, nothing is decided here. It keeps which server's login is unfolded (the slot `connect`, under its row), one at a time. Presenter.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorSource, connectorSummary, type ConnectorCatalogue } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
@@ -9,7 +6,7 @@ import type { AgentListing } from "../../utils/assignments";
 const props = defineProps<{ catalogue: ConnectorCatalogue; whole: ConnectorCatalogue; listing?: AgentListing | null; now: number }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const connecting = ref("");   // the server whose login is open: one at a time
+const connecting = ref("");
 const summary = computed(() => connectorSummary(props.whole, tongue.value));
 const COLUMNS = computed(() => [t("agent.connector.catalogue.colServer"), t("agent.connector.catalogue.colState"), t("agent.connector.catalogue.colAgents"), t("agent.connector.catalogue.colCalls"), t("agent.connector.catalogue.colLast")]);
 </script>

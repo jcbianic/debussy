@@ -1,5 +1,4 @@
-// The words of a board's quality trend (ADR 0072): the brick measured every figure, this picks the series a person follows week after week
-// and words their last value and their gap over the window. A figure no point gives is absent, never 0. Pure.
+// a figure no point gives is absent, never 0
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
@@ -7,7 +6,6 @@ import { usualBounds, usualDomain, usualInsufficient, usualRangeWords } from "..
 
 export type BoardQuality = Schemas["QualityTrend"];
 
-// The figures drawn, in the order read: the name the brick gives, what a person calls it and how it is written.
 const SERIES = [
   { key: "lines.source", label: tk("board.quality.series.linesSource"), unit: "" },
   { key: "lines.test", label: tk("board.quality.series.linesTest"), unit: "" },
@@ -19,7 +17,6 @@ const SERIES = [
   { key: "concentration.source_top5", label: tk("board.quality.series.concentration"), unit: "share" },
 ] as const satisfies readonly { key: string; label: MessageKey; unit: string }[];
 
-// The label of each name the brick tracks; a name added there breaks the typecheck here.
 const USUAL = {
   cost: tk("board.usual.name.cost"),
   lead: tk("board.usual.name.lead"),
@@ -56,7 +53,6 @@ function gapped(unit: string, n: number, tongue: Tongue): string {
 
 type Band = { low: number | null; high: number | null };
 
-/** What a figure is drawn from: its label, its unit and its points oldest first (`counted` false: hollow, of another suite), and the band it carries, if any. */
 type Drawn = { key: string; label: string; unit: string; suite: string; points: { card: number; at: string; value: number; counted: boolean }[]; band: Band | null; note: string; range: string };
 
 function chart(d: Drawn, tongue: Tongue) {
@@ -90,7 +86,6 @@ function chart(d: Drawn, tongue: Tongue) {
   };
 }
 
-/** A chart per series the board follows: each level of the repository, then each tracked figure that has a trend and a point, with its band (the usual range, or the fixed target) or its note « insufficient history (n/8) », its scale, its points and the rows of its table. A board with no measure draws none. */
 export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
   const { t } = tongue;
   const levels = SERIES.flatMap((s) => {
@@ -118,7 +113,6 @@ export function boardQualityCharts(trend: BoardQuality, tongue: Tongue) {
   return [...levels, ...figures];
 }
 
-/** The first five hot spots with what weighs each (the cards that touched it × its lines), and the share of the weight they carry together. */
 export function boardQualityHot(trend: BoardQuality, tongue: Tongue) {
   const { t } = tongue;
   return {

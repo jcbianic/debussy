@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// What the Board brick says of the state or the link selected in the workflow, in words, and the way to its place in the draft.
-// Then what it takes to enter it, and to go to each state its box opens, as lists by hand (the Director's, the handler's, the sub-cards': an icon per condition, the line of the file that asks it) and who steps in on it, level by level: on it, through its type, on the whole board. Drawn in the page's rail.
-// Presenter: the page holds the selection and moves the editor's cursor (`reveal`).
 import type { Voice } from "~/utils/persona";
 import type { BoardFlow } from "../../utils/boards";
 
@@ -14,7 +11,6 @@ const state = computed(() => props.flow?.states.find((x) => x.id === props.selec
 const presence = computed(() => (props.flow && state.value ? flowPresence(props.flow, state.value, props.type) : []));
 const at = (level: string) => presence.value.filter((p) => p.level === level);
 const voice = (agent: string) => flowVoice(props.flow!, agent, props.director);
-// What it takes to enter the state, then what it takes to go to each state its box opens.
 const gate = computed(() => (props.flow && state.value ? flowGate(props.flow, state.value, props.type) : []));
 const exits = computed(() => (props.flow && state.value ? flowExits(props.flow, state.value.id, props.type).filter((x) => x.id !== state.value!.id).map((x) => ({ state: x, gate: flowGate(props.flow!, x, props.type) })) : []));
 const blocks = computed(() => (state.value ? [{ state: state.value, gate: gate.value, exit: false }, ...exits.value.map((e) => ({ ...e, exit: true }))] : []));

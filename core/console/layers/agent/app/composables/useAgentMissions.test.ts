@@ -72,7 +72,7 @@ test("an unreadable tab says so, and reload reads the page again when shown, els
   const before = gateway.to(route).length;
   shown.value = false;
   await settle();
-  await result.reload();   // hidden: nothing read yet
+  await result.reload();
   assert.equal(gateway.to(route).length, before);
   shown.value = true;
   await settle();

@@ -16,7 +16,7 @@ test("the header draws three faces with their state, then « +N »; a face opens
   assert.deepEqual(emitted.open, [["lucie"]]);
   const more = find("[data-test=board-recruit-more]")!;
   assert.equal(more.querySelector(".recruit-more__rest")!.textContent, "+1");
-  assert.equal(more.querySelector(".recruit-more__all")!.textContent, "1/5");   // compact or narrow, CSS shows how many of the team are at work instead
+  assert.equal(more.querySelector(".recruit-more__all")!.textContent, "1/5");
   assert.equal(more.getAttribute("title"), "1 agent au travail sur 5");
   assert.equal(more.getAttribute("aria-label"), "1 autre agent : l'équipe entière");
   assert.equal(more.getAttribute("aria-keyshortcuts"), "e");
@@ -27,7 +27,7 @@ test("on an unreadable board the faces carry no state, and with every agent in v
   assert.equal(findAll("[data-test=board-recruit-pill]")[0]!.getAttribute("aria-label"), "Parler à SATIE");
   assert.equal(find("[data-test=board-recruit-more] .recruit-more__rest")!.textContent, "···");
   assert.equal(find("[data-test=board-recruit-more]")!.getAttribute("aria-label"), "L'équipe entière");
-  assert.equal(find("[data-test=board-recruit-more] .recruit-more__all")!.textContent, "2");   // no state to count: the team's size
+  assert.equal(find("[data-test=board-recruit-more] .recruit-more__all")!.textContent, "2");
   assert.equal(find("[data-test=board-recruit-more]")!.getAttribute("title"), "2 agents");
 });
 

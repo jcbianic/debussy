@@ -1,15 +1,11 @@
 <script setup lang="ts">
-// A board's capacity, how many of its cards work at once, on the board itself: a pill with a square per place (a card at work, ringed
-// when it awaits the Director; a free place, empty, none while it is paused) and what waits, and beside it a minus and a plus that set it one card at a time (0:
-// no limit), then a pause that holds the board (nothing new starts, its capacity as it was) or resumes it. Presenter: it emits what is
-// asked; the page sets it (useBoard).
 import type { BoardTurns } from "../../utils/boards";
 
 const props = defineProps<{ turns: BoardTurns; awaiting: number[]; busy: boolean }>();
 defineEmits<{ set: [value: number]; pause: [paused: boolean] }>();
 const { t } = useI18n();
 const tongue = useTongue();
-const free = computed(() => (props.turns.paused ? 0 : Math.max(0, props.turns.capacity - props.turns.active.length)));   // none is free while it is paused
+const free = computed(() => (props.turns.paused ? 0 : Math.max(0, props.turns.capacity - props.turns.active.length)));
 </script>
 
 <template>

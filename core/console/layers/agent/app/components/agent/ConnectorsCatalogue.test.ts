@@ -1,5 +1,3 @@
-// The instance's connectors drawn from what the brick says: its counts and tally dressed as pills, one row a defined server, « Vus dans les runs » apart
-// with no act, and the empty and unreadable states. The presenter judges nothing: it counts nothing either.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "vue";

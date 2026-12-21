@@ -1,4 +1,3 @@
-// The region of the lots strip on the fake gateway: it shares the board's read, declares a lot, and shows the domain's refusal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextTick } from "vue";

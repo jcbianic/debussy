@@ -1,16 +1,14 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Missions: every assignment not archived, newest first, a role held for an owner and played by
-// sessions (ADR 0028), each leading to its current session. It alone speaks to the brick's composables; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("agent.assignments") }], observability: { label: tk("agent.assignments"), order: 30 } });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("agent.assignments"), section: t("shell.observability.label") }) });
 const tabs = useObservabilityTabs();
 const counts = useObservabilityCounts();
-const owners = useOwners();   // how the shell shows whom a mission works for
+const owners = useOwners();
 
 const { ready, data, assignments, total, bounds, at, show, resize, error } = useAssignmentList();
 await ready;
-const now = useNow();   // the missions' ages, drawn alike by the server and the browser
+const now = useNow();
 </script>
 
 <template>

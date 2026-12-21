@@ -16,7 +16,6 @@ const catalogue = [
 const sources = [{ source: "acme/s", commit: "abc1234", path: "", available: 2, problem: "" }] as SkillSource[];
 const agents = { agents: [{ id: "lead", name: "Ravel", shown: "Ravel", department: "Direction", face: "", declared_by: ["instance"] }] } as unknown as AgentListing;
 const press = async (el: Element | null | undefined, type = "click") => { el!.dispatchEvent(new Event(type)); await nextTick(); };
-// A head as read: the title, then each part of its meta.
 const heads = (findAll: (s: string) => Element[]) => findAll("[data-test=skills-section] > .fold__bar .fold__head")
   .map((h) => [h.querySelector(".fold__title")!, ...h.querySelectorAll(".fold__meta > *")].map((e) => e.textContent).join(" "));
 
@@ -50,9 +49,9 @@ test("each skill says its state, its update and its agents, and leads to its pag
   assert.match(tdd!.textContent!, /tiré · abc1234[\s\S]*abc1234 → def5678/);
   assert.match(tdd!.querySelector("[data-test=holders-trigger]")!.getAttribute("aria-label")!, /installé sur 1 agent/);
   assert.equal(tdd!.querySelector("[data-test=holders-agent]")!.textContent!.includes("Ravel"), true);
-  assert.doesNotMatch(tdd!.textContent!, /\blead\b/);   // no raw id
-  assert.ok(pr!.querySelector("[data-test=holders-trigger]"));   // a skill to pull shows its agents too
-  assert.equal(pr!.querySelector("[data-test=holders-unknown]")!.textContent!.trim(), "dev");   // unknown: its id, mono, no link
+  assert.doesNotMatch(tdd!.textContent!, /\blead\b/);
+  assert.ok(pr!.querySelector("[data-test=holders-trigger]"));
+  assert.equal(pr!.querySelector("[data-test=holders-unknown]")!.textContent!.trim(), "dev");
   assert.equal(tdd!.querySelector("[data-test=skills-open]")!.getAttribute("href"), "/library/skills/tdd");
   assert.equal(findAll("[data-test=skills-update]").length, 1);
 });
@@ -72,12 +71,12 @@ test("a term (the bar's) crosses the sections and opens them all, the filter nar
   assert.deepEqual(open(), ["true", "false"]);
   await set({ q: "td" });
   assert.equal(findAll("[data-test=skills-row]").length, 1);
-  assert.deepEqual(open(), ["true"]);   // only acme/s is left, open though folded before
+  assert.deepEqual(open(), ["true"]);
   await set({ q: "" });
-  assert.deepEqual(open(), ["true", "false"]);   // the Director's folding is kept
+  assert.deepEqual(open(), ["true", "false"]);
   await press(findAll("[data-test=skills-filter] button")[2]);
   assert.deepEqual(findAll("[data-test=skills-row]").map((r) => r.querySelector("[data-test=skills-open]")!.textContent), ["pr"]);
-  assert.deepEqual(heads(findAll), ["acme/s 1 à tirer @abc1234"]);   // the counts are the result's; skills/ is not empty-stated under a filter
+  assert.deepEqual(heads(findAll), ["acme/s 1 à tirer @abc1234"]);
   await set({ q: "ghost" });
   assert.match(find("[data-test=skills-catalogue]")!.textContent!, /Aucun skill ne correspond/);
   assert.equal(findAll("[data-test=skills-section]").length, 0);
@@ -106,8 +105,8 @@ test("a library of several folders lists them open, as subheads with their count
   const { findAll, find } = await mount(SkillsCatalogue, { catalogue: folded, sources: [{ ...sources[0]!, available: 4 }] });
   const heads = findAll("[data-test=skills-folder]");
   assert.deepEqual(heads.map((h) => [".skills-subhead__name", ".skills-subhead__meta"].map((c) => h.querySelector(c)!.textContent).join(" ")), ["engineering 2 skills · 2 tirés · 1 mise à jour", "misc 1 skill"]);
-  assert.equal(find("[data-test=skills-folder] [aria-expanded]"), null);   // no fold: nothing to open
-  assert.equal(findAll("[data-test=skills-row]").length, 4);   // every row is there, none hidden
+  assert.equal(find("[data-test=skills-folder] [aria-expanded]"), null);
+  assert.equal(findAll("[data-test=skills-row]").length, 4);
 });
 
 test("a library of a single folder shows no label", async () => {
@@ -126,7 +125,7 @@ test("every row has an « Installer sur… » icon that lists the agents, ticked
   for (const r of rows) assert.equal(r.querySelector("[data-test=install-trigger]")!.getAttribute("aria-label"), "Installer sur…");
   const [, pr, tdd] = rows;
   const box = (r: Element | undefined) => r!.querySelector("[data-test=install-agent] input") as HTMLInputElement;
-  assert.equal(box(tdd).checked, true);   // tdd is installed on lead
+  assert.equal(box(tdd).checked, true);
   assert.equal(box(pr).checked, false);
   assert.match(tdd!.querySelector("[data-test=install-agent]")!.textContent!, /Ravel/);
   assert.doesNotMatch(tdd!.querySelector("[data-test=install-pop]")!.textContent!, /\blead\b/);

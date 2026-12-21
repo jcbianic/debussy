@@ -1,7 +1,3 @@
-// The Board brick's model in the console, without Vue or Nuxt: the gateway's shapes (generated from its OpenAPI, see
-// app/utils/gateway.gen.ts) and the display rules. Tested by `pnpm test`. The console decides nothing: the cards reach it sorted into the
-// board's columns; how a card and its moves are drawn is shared with every page that draws a board's cards (app/utils/tile.ts).
-// A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { askBody, emptyAsk, type AskForm } from "../../../../app/utils/ask.ts";
@@ -11,18 +7,14 @@ import { type BoardPresence, boardPresenceText } from "./boardTeam.ts";
 
 export type BoardState = Schemas["StateView"];
 export type BoardView = Schemas["BoardView"];
-/** A board as the list shows it: a board with `hidden`, whether the one who reads the list hid it from their sidebar (card 287). */
 export type ListedBoard = Schemas["ListedBoard"];
 export type BoardFile = Schemas["FileView"];
 export type BoardDetail = Schemas["BoardDetail"];
 export type BoardListing = Schemas["BoardListing"];
 export type BoardPending = Schemas["Pending"];
-/** A board's cards in its columns, each with its moves (computed by the brick, GET /cards/board/{id}). */
 export type BoardCards = Schemas["CardsOnBoard"];
-/** A board's capacity held against its cards: the capacity (0: no limit), the cards at work and those in line, by number, and whether it is paused. */
 export type BoardTurns = Schemas["TurnsView"];
 
-/** A board's capacity for one of its states held against the cards at it: the capacity (0: no limit), the cards that have a place and those in line. */
 export type BoardStateLine = Schemas["StateLineView"];
 
 /** A state's capacity as its page says it: the places taken over the places it has, and what is in line; without a limit, only who is at it. */
@@ -32,24 +24,18 @@ export function boardStateLineText(l: BoardStateLine | undefined, { t }: Tongue)
   return [places, l.paused ? t("board.limit.paused") : "", l.queue.length ? t("board.limit.queued", { n: l.queue.length }) : ""].filter(Boolean).join(" · ");
 }
 
-/** The state a column's limit is drawn for: one the board works at; none for an end state, nor for one it does not name (the columns and the states are two reads, which may differ a moment). */
 export function boardLimitedState(states: readonly BoardState[], id: string): BoardState | undefined {
   const s = states.find((x) => x.id === id);
   return s && !s.end ? s : undefined;
 }
 
-/** A state's limit as the chip in its column's head says it, short: the cards placed over its places, and what is in line; empty when it has none. */
 export function boardStateChip(l: BoardStateLine | undefined): string {
   if (!l) return "";
   return `${l.capacity ? `${l.placed.length}/${l.capacity}` : l.placed.length}${l.queue.length ? ` +${l.queue.length}` : ""}`;
 }
 
-/** What the gateway answers when a board is asked for (its Board Steward) or its steward is spoken to. */
 export type BoardTold = Schemas["Told"];
-/** The board's clone on this machine: its path (designated, or Debussy's in the instance's runtime), and whether it is there. */
 export type BoardClone = Schemas["CloneView"];
-/** The form of a new board; the gateway receives a `Schemas["NewBoard"]` of it (POST /boards): a session writes its file. Its
- * repository is the instance's Product by default, its clone Debussy's. */
 export interface NewBoard { name: string; brief: string; repository: string; clone: string; files: File[] }
 
 export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository: "", clone: "", files: [] });
@@ -57,25 +43,19 @@ export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository:
 /** A name is all it needs: the system emits the board's id (ADR 0076), the Director never types one. */
 export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 
-/** What the gateway receives: the fields trimmed. */
-export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> => ({   // its files go as uploads (`useBoardsApi`)
+export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> => ({
   name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
-/** The repository a board's cards move forward first (owner/name); empty when there is none. */
 export const boardDefaultRepository = (b: BoardView): string => b.repositories.find((r) => r.default)?.repository ?? "";
 
-/** The board's clone in words: who put it where it is, and whether it is made. */
 export function boardCloneText(c: BoardClone, { t }: Tongue): string {
   if (!c.path) return t("board.clonePath.nowhere");
   return t("board.clonePath.state", { where: c.designated ? t("board.clonePath.designated") : t("board.clonePath.runtime"), made: c.present ? t("board.clonePath.made") : t("board.clonePath.notMade") });
 }
 
-/** A board's icon as the console draws it: the board names one of Lucide's (among those its brick knows, `model.ICONS`). With its
- * colour (`color`, a tint of the palettes; empty: none), its look, which tells it apart at a glance. */
 export const boardIcon = (b: Pick<BoardView, "icon">) => `i-lucide-${b.icon}`;
 
-/** A board's page, its cards: each has its own, which its entry in the sidebar opens. */
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 
 /** A lot's page (card 598): the board's, then `/lots/<name>`; the name is encoded here once (the router hands it back decoded). */
@@ -84,99 +64,74 @@ export const boardLotPath = (board: string, lot: string) => `${boardPath(board)}
 /** A board's configuration (its definition, the sessions that configure it): a page of the instance, under the list of its boards. */
 export const boardConfigPath = (id: string) => `/instance/boards/${encodeURIComponent(id)}`;
 
-/** The boards of the instance, the list a deleted board leaves for. */
 export const BOARD_LIST_PATH = "/instance/boards";
 
-/** What goes with a board that is deleted: its cards, archived ones too (GET /boards/{id}/removal). */
 export type BoardRemoval = Schemas["Removal"];
 
-/** Whether what was typed is the board's name, exactly (case, spaces and accents included): the one thing that arms its deletion. */
 export const canRemoveBoard = (typed: string, board: Pick<BoardView, "name">): boolean => typed !== "" && typed === board.name;
 
-/** What the deletion takes, in words: « 3 cartes », « aucune carte » for a board with none. */
 export function boardRemovalText(r: Pick<BoardRemoval, "cards">, { t }: Tongue): string {
   return t("board.remove.cards", { n: r.cards });
 }
 
-/** Every board's cards not archived, counted by state, and those that await the Director (GET /cards/counts, the brick's count): what the sidebar draws. */
 export type BoardCounts = Schemas["CardCounts"];
 
-/** A post's board (ADR 0051): its definition is the core's model, and its cards are the requests made of the post. */
 export const boardIsPost = (b: Pick<BoardView, "post">): boolean => b.post;
 
-/** The boards the instance defines itself: those the sidebar lists and its page edits; the posts' boards are reached from their post. */
 export const boardsOwn = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter((b) => !boardIsPost(b));
 
 /** The boards the core gives the posts: the page of the instance's boards lists them apart, read only. */
 export const boardsOfPosts = <B extends Pick<BoardView, "post">>(boards: readonly B[]): B[] => boards.filter(boardIsPost);
 
-/** Whether a board offers to arm a card from a pull request (card 442): it has a repository (an address can be read, a group or not) and a type its cards can take. */
 export const boardArmPullOffered = (b: Pick<BoardView, "repositories" | "types">): boolean => b.repositories.length > 0 && b.types.length > 0;
 
-/** Whether a board offers to arm a card: from an issue, when it has issue groups, or from a pull request; and a type its cards can take (as « Nouvelle carte » asks). */
 export const boardArmOffered = (b: Pick<BoardView, "issues" | "types" | "repositories">): boolean => b.types.length > 0 && (b.issues.length > 0 || boardArmPullOffered(b));
 
-/** The words of a card on a board: a post's board holds requests, any other cards. */
 export const boardCardWord = (b: Pick<BoardView, "post">, { t }: Tongue): { new: string } => ({ new: boardIsPost(b) ? t("board.card.newRequest") : t("board.card.new") });
 
-/** Why a post's board has no definition to edit: it comes from the core, the same for every post. */
 export const BOARD_POST_MODEL_TEXT = tk("board.config.postModel");
 
 /** The cards that await the Director on every board, as the brick counts them (a paused board is left out by the brick); 0 until they are read. What the Home's badge counts away from the Home. */
 export const boardAwaitingTotal = (counts: Readonly<BoardCounts> | null): number => Object.values(counts?.awaiting ?? {}).reduce((n, k) => n + k, 0);
 
-/** The word on the instance's own board (its file says `self = true`), in the sidebar and in the table of the instance's boards. */
 export const boardSelfTag = "self";
 
-/** Why a board's definition no longer reads (Debussy's grammar changed since it was adopted), as the brick says it, and what to do:
- * its cards wait for its file to be repaired, which its steward helps with. Empty: it reads. */
 export const boardUnreadableText = (b: Pick<BoardView, "problem">, { t }: Tongue): string =>
   b.problem ? t("board.unreadable", { problem: b.problem }) : "";
 
-/** The form that changes a board's own words (PATCH /boards/{id}): its name, description, icon and colour as they are now. */
 export interface BoardLook { name: string; description: string; icon: string; color: string }
 export const boardLookOf = (b: Pick<BoardView, "name" | "description" | "icon" | "color">): BoardLook => ({ name: b.name, description: b.description, icon: b.icon, color: b.color });
 export const canSetBoardLook = (f: BoardLook): boolean => f.name.trim().length > 0;
-/** What is sent: the four words, trimmed; the brick judges the icon and the colour. */
 export const toBoardLookRequest = (f: BoardLook): Schemas["Describe"] => ({ name: f.name.trim(), description: f.description.trim(), icon: f.icon, color: f.color });
 
 /** The form of a card put on the board: what is asked and a title, one of the two at least (without a title its handler gives it one); it is born in the board's first state. `tuning`: what was chosen of its harness, model and effort when its type offers it (ADR 0115); absent: nothing. */
 export interface NewBoardCard { title: string; brief: string; type: string; files: File[]; ask: AskForm; tuning?: Schemas["Tuning-Input"] }
 export const emptyNewBoardCard = (): NewBoardCard => ({ title: "", brief: "", type: "", files: [], ask: emptyAsk() });
 
-/** A card may be put on a board with a title or with what is asked, not with neither. */
 export const canCreateBoardCard = (f: Pick<NewBoardCard, "title" | "brief">): boolean => f.title.trim().length > 0 || f.brief.trim().length > 0;
 
-/** What is sent to put a card on a board: its text trimmed, and the demand for its next step when something is asked (its files go as uploads, `useBoardsApi`). */
 export function toBoardCardRequest(board: string, card: NewBoardCard): Schemas["NewCard"] {
   const ask = askBody(card.ask);
   return { title: card.title.trim(), brief: card.brief.trim(), board, type: card.type, ...(ask ? { ask } : {}), ...(card.tuning ? { tuning: card.tuning } : {}) };
 }
 
-/** The form of a card type asked of a board (POST /boards/{id}/types): its steward writes it in the board's file (ADR 0030). */
 export interface NewBoardType { id: string; label: string; brief: string; files: File[] }
 export const emptyNewBoardType = (): NewBoardType => ({ id: "", label: "", brief: "", files: [] });
-/** An id is enough; its shape is a rule of the board, which the gateway judges. */
 export const canAskBoardType = (f: NewBoardType) => f.id.trim().length > 0;
 export const toBoardTypeRequest = (f: NewBoardType): Omit<Schemas["NewType"], "files"> => ({ id: f.id.trim(), label: f.label.trim(), brief: f.brief.trim() });
-/** The boards a card may be put on from anywhere (the floating button): those whose definition reads, a post's board apart (its
- * requests are made from its post). */
 export const boardsOpenToCards = <B extends Pick<BoardView, "problem" | "post">>(boards: readonly B[]): B[] => boards.filter((b) => !b.problem && !b.post);
 
 /** The board the floating button opens on: the one whose page is shown when it can take a card, else the first. Empty: none can. */
 export const cardFabBoard = (targets: readonly Pick<BoardView, "id">[], shown: string | undefined): string =>
   targets.find((b) => b.id === shown)?.id ?? targets[0]?.id ?? "";
 
-/** A card type of the board, as a new card's form offers it. */
 export type BoardCardType = Schemas["CardTypeView"];
 
-/** Whence a state is entered, in words. */
 export function boardSources(s: BoardState, { t }: Tongue): string {
   if (s.sources === null) return t("board.sources.any");
   return s.sources.length ? t("board.sources.from", { states: s.sources.join(", ") }) : t("board.sources.none");
 }
 
-/** The board's file beside its active definition, in words. */
 export function boardFileText(f: BoardFile, { t }: Tongue): string {
   switch (f.status) {
     case "same": return f.problem ? t("board.file.sameProblem") : t("board.file.same");
@@ -194,7 +149,6 @@ export const boardDraft = (definition: string, f: BoardFile): string => (f.statu
 export const boardNextDraft = (draft: string, before: string | null, now: string): { draft: string; stale: boolean } =>
   before === null || draft === before ? { draft: now, stale: false } : { draft, stale: draft !== now };
 
-/** A preset of pace the board's file declares (ADR 0053): its id and its label. */
 export type BoardPreset = Schemas["PresetView"];
 
 /** A board's capacity as its page says it: the places taken over the places it has, and what waits; without a limit, only who works. A
@@ -207,20 +161,18 @@ export function boardCapacityText(turns: BoardTurns, { t }: Tongue): string {
   return turns.paused ? `${t("board.capacity.paused")} · ${places}` : places;
 }
 
-/** What a click on the steward's pill does, in words, for its tooltip: its post's name (ADR 0074), its state when the board says one. */
 export const boardStewardText = (b: Pick<BoardView, "name">, steward: Pick<Schemas["SessionView"], "label"> | null, presence: BoardPresence | undefined, tongue: Tongue): string => {
   const { t } = tongue;
   return (steward ? t("board.stewardPill.talk", { board: b.name, name: steward.label }) : t("board.stewardPill.start", { board: b.name })) + (presence ? ` · ${boardPresenceText(presence, tongue)}` : "");
 };
 
-/** The board page's commands (ADR 0031): the steward's conversation (`s`), the team (`e`), the release axis of the delivered network (`r`, T4), the previous and the next conversation with the steward while its panel is open, and the board's deletion. */
 export const BOARD_COMMANDS: PageCommands = { page: tk("board.one"), list: [
   { id: "board.steward", label: tk("board.commands.steward"), icon: "i-lucide-crown", keys: ["s"] },
   { id: "board.team", label: tk("board.commands.team"), icon: "i-lucide-users", keys: ["e"] },
   { id: "board.talk.previous", label: tk("board.commands.talkPrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "board.talk.next", label: tk("board.commands.talkNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
-  { id: "board.axis", label: tk("board.commands.axis"), icon: "i-lucide-tag", keys: ["r"] },   // acts on the Delivered tab's network alone
-  { id: "board.delete", label: tk("board.commands.delete"), icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
+  { id: "board.axis", label: tk("board.commands.axis"), icon: "i-lucide-tag", keys: ["r"] },
+  { id: "board.delete", label: tk("board.commands.delete"), icon: "i-lucide-trash-2" },
 ] };
 
 /** Their acts, each given only when it has something to do: the steward's panel (`steward`, on a board that has one) and the team (`team`), a step through the
@@ -230,14 +182,12 @@ export const boardActs = (acts: { step?: (by: number) => void; remove?: () => vo
   "board.talk.previous": acts.step && (() => acts.step!(-1)), "board.talk.next": acts.step && (() => acts.step!(1)), "board.delete": acts.remove,
 });
 
-/** A draft read as a board (POST /boards/check): its workflow, the graph the configuration page draws. */
 export type BoardChecked = Schemas["Checked"];
 export type BoardFlow = Schemas["Workflow"];
 export type WorkflowState = Schemas["WorkflowState"];
 export type WorkflowEdge = Schemas["WorkflowEdge"];
 export type WorkflowStage = Schemas["WorkflowStage"];
 
-/** The line `line` (from 1) of a text, as the span of its characters, for an editor to select; null when the text has no such line. */
 export function boardLineSpan(text: string, line: number): [number, number] | null {
   const lines = text.split("\n");
   if (line < 1 || line > lines.length) return null;
@@ -245,5 +195,4 @@ export function boardLineSpan(text: string, line: number): [number, number] | nu
   return [start, start + lines[line - 1]!.length];
 }
 
-/** A board as the owner of a mission: its name (the domain gives it), leading to its page. */
 export const boardOwner = (ref: string, name: string) => ({ icon: "i-lucide-layout-dashboard", label: name || ref, to: boardPath(ref) });

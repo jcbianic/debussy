@@ -1,5 +1,4 @@
-// The Library's Connectors on the fake gateway: it asks for /api/connectors and draws the servers and their calls; says why when mcp.toml defines nothing
-// or does not read; leaves « Vus dans les runs » out when nothing was seen; never draws a value of a variable.
+// never draws a value of a variable
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -28,7 +27,7 @@ test("it asks for /api/connectors and draws each server with its state and its c
   serve(CATALOGUE);
   const { find, findAll } = await mount(Region, props);
   await settle();
-  assert.ok(gateway.to("GET /api/connectors").length >= 1);   // the catalogue's own key: Nuxt shares one read between its readers, the fake does not
+  assert.ok(gateway.to("GET /api/connectors").length >= 1);
   const rows = findAll("[data-test=connector-row]");
   assert.deepEqual(rows.map((r) => r.getAttribute("data-server")), ["sentry", "github"]);
   assert.match(rows[0]!.textContent!, /en échec[\s\S]*needs-auth/);
@@ -92,7 +91,7 @@ test("a row's popover attaches and detaches through the agent's PATCH; a server 
   gateway.on("PATCH /api/agents/c", () => ({ agent: "c" }));
   const { find, findAll } = await mount(Region, props);
   await settle();
-  assert.equal(findAll("[data-test=add-trigger]").length, 2);   // one per defined row, none on « Vus dans les runs »
+  assert.equal(findAll("[data-test=add-trigger]").length, 2);
   const click = async (el: Element | null) => { (el as HTMLElement).click(); await settle(); };
   await click(find("[data-server=sentry] [data-test=add-trigger]"));
   await click(findAll("[data-test=add-agent] input")[0]!);

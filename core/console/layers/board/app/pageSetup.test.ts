@@ -1,5 +1,3 @@
-// A page's setup runs top to bottom, and a composable's first read calls its getters at once (on the server, to await the read): a name used in such a getter before its
-// `const` is a ReferenceError there, a 500 on a direct load (`?view=delivered`, card 280). The names `useBoard` hands to the page must be taken before any line uses them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

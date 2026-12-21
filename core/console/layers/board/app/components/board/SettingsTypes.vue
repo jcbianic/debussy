@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The section Types de carte: a row per type of the active definition, the file's order: its label and id, its path (the states it passes through over the board's), its Handler, its
-// artifacts (their count, a link to their own section on the tab of this type), its decisions (the artifacts they are taken on, their options) and its journal kinds, and its line. Each cell is one
-// block, so that a stacked row keeps its words together. Values are the view's. Presenter.
+// each cell is one block, so that a stacked row keeps its words together
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "states" | "types">; places: Record<string, number> | null; linked: boolean }>();

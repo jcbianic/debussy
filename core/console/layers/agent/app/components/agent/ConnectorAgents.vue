@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A server's uses, one row per agent: its face and name (a link to its Connectors tab), its mode (an agent with no key that got the server from the
-// account says « compte »), its state, its calls over 30 days and its last run, and « Détacher » for an agent whose key names the server (not for « compte »: nothing to detach). Presenter: it emits `detach`.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorMode, connectorSession, connectorState, type ConnectorUse } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";

@@ -1,16 +1,12 @@
-// What the board's configuration page says of its settings, as a model without a screen (the presenters read it, they do not decide it):
-// the health of the board's file (the banner above both modes), the places of its settings and the families the view groups them in.
 import type { BoardDetail, BoardFile, BoardView } from "./boards";
 import type { BoardRecruit } from "./boardTeam";
 import type { BoardRoutine } from "./boardRoutines";
 import { tk, type MessageKey } from "../../../../app/utils/i18n.ts";
 
-/** The page's two modes: what the board is configured to do (`view`), and its file with the drawing over it (`file`). */
 export type BoardMode = "view" | "file";
 
 export type BoardHealthTone = "ok" | "warn" | "bad";
 
-/** The file's state, said once: `tone` (bad when nothing of it can be adopted, warn when something waits or is to be written anew), why, and what the banner lists. */
 export type BoardHealth = {
   tone: BoardHealthTone;
   status: BoardFile["status"];
@@ -23,7 +19,6 @@ export type BoardHealth = {
   stale: boolean;
 };
 
-/** The health of a board's file: read from the file's status, the board's own problem (its active definition no longer reads), a draft waiting. */
 export function boardHealth({ file, board, dirty, refused = "", stale = false }: { file: BoardFile | null; board: Pick<BoardView, "problem">; dirty: boolean; refused?: string; stale?: boolean }): BoardHealth {
   const status = file?.status ?? "same";
   const problem = status === "invalid" ? file!.problem : board.problem;
@@ -33,35 +28,26 @@ export function boardHealth({ file, board, dirty, refused = "", stale = false }:
   return { tone: bad ? "bad" : warn ? "warn" : "ok", status, problem, refused: unchecked, draft: dirty, stale: dirty && stale };
 }
 
-/** The families of settings the page shows: the file's, in the order of its grammar, then two read across (the posts held, this machine's groups of issues). */
 export type BoardFamilyId =
   | "board" | "repositories" | "recipes" | "states" | "columns" | "types" | "artifacts" | "activity" | "watch" | "split" | "targets" | "routines" | "presets" | "test"
   | "posts" | "groups" | "lots";
-export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";   // unchecked: the file's check was refused, so what it declares is not known
+export type BoardFamilyStatus = "set" | "default" | "warn" | "bad" | "unchecked";
 export type BoardAlert = { kind: "clone" | "routine"; place: string };
-/** A short phrase of the tile, as a key and its figures: the view writes it in the tongue (`n` picks the plural). */
 export type BoardSay = { key: MessageKey; n?: number; params?: Record<string, string | number>; icon?: string };
 export type BoardFamily = {
   id: BoardFamilyId;
-  /** What the tile reads at a glance: a value (a count, a delay, a dash when the family says nothing) and what it counts. */
   figure: { value: string | number; unit?: BoardSay };
-  /** Its short facts, in the order they are said; none when the family says nothing. */
   facts: BoardSay[];
-  /** The faces its tile stacks after the figure (the posts' holders), in order; none for a family that has none. */
   faces?: { id: string; name: string; has_face: boolean }[];
-  /** The tables of the grammar it shows (what the section says in `data-grammar`). */
   tables: string[];
   status: BoardFamilyStatus;
   count: number;
-  /** The line of its first place (its table's header), 0 when the file does not declare it. */
   line: number;
-  /** The line of each entry of a list of tables. */
   entries: number[];
   alerts: BoardAlert[];
 };
 
 const NOTHING = "—";
-// The words a tile says, keys held in data (`tk`): the figures' units, and the facts.
 const U = {
   self: tk("board.settings.figure.self"),
   repositories: tk("board.settings.figure.repositories"),
@@ -108,7 +94,6 @@ const F = {
 const said = (key: MessageKey, n?: number, params?: Record<string, string | number>): BoardSay => ({ key, n, params });
 const unit = (key: MessageKey, n?: number): BoardSay => ({ key, n });
 
-/** The families of the file, each with the tables of the grammar it holds, whether it is a list of tables, and its icon, its label and the phrase of its default (keys held in data: `tk`). */
 export const BOARD_FAMILIES = [
   { id: "board", tables: ["[board]"], list: false, icon: "i-lucide-id-card", label: tk("board.settings.family.board"), none: tk("board.settings.none.board") },
   { id: "repositories", tables: ["[[repositories]]"], list: true, icon: "i-lucide-git-branch", label: tk("board.settings.family.repositories"), none: tk("board.settings.none.repositories") },
@@ -129,7 +114,6 @@ export const BOARD_FAMILIES = [
   { id: "lots", tables: [], list: false, icon: "i-lucide-package", label: tk("board.settings.family.lots"), none: tk("board.settings.none.lots") },
 ] as const;
 
-/** What a pastille says, in words (the colour alone says nothing). */
 export const BOARD_STATUS_LABEL = {
   set: tk("board.settings.status.set"), default: tk("board.settings.status.default"), warn: tk("board.settings.status.warn"),
   bad: tk("board.settings.status.bad"), unchecked: tk("board.settings.status.unchecked"),
@@ -137,28 +121,23 @@ export const BOARD_STATUS_LABEL = {
 
 const FILE_FAMILIES: ReadonlySet<string> = new Set(BOARD_FAMILIES.filter((f) => f.tables.length).map((f) => f.id));
 
-/** The family of a place of the file (`types[0].artifacts[1]`, `watch.pool`): the one function that cuts the vocabulary of places; null for a place no family shows. */
 function boardFamilyOf(place: string): BoardFamilyId | null {
-  if (/^types\[\d+\]\.artifacts\b/.test(place)) return "artifacts";   // an artifact is declared in its type's table, and shown in its own section
+  if (/^types\[\d+\]\.artifacts\b/.test(place)) return "artifacts";
   const head = /^\w+/.exec(place)?.[0] ?? "";
   return FILE_FAMILIES.has(head) ? (head as BoardFamilyId) : null;
 }
 
-// What a problem's first word names, when it is not a family's own (a decision, an artifact or a journal kind is declared in a card type).
 const PROBLEM_HEADS: Record<string, BoardFamilyId> = { decisions: "types", journal: "types", handler: "types" };
 
-/** The family a problem of the definition points at (`decisions : …`, `types[1].states[2] : …`, `watch.pool : …`); null when it names none. */
 export function boardProblemFamily(problem: string): BoardFamilyId | null {
   const place = /^\s*([\w.[\]]+)/.exec(problem)?.[1] ?? "";
   return boardFamilyOf(place) ?? PROBLEM_HEADS[place] ?? null;
 }
 
-/** The line of a place in the file, 0 when it is not declared (the setting then takes its default). */
 export const boardLine = (places: Record<string, number> | null, place: string): number => places?.[place] ?? 0;
 
 const sum = <T>(xs: readonly T[], of: (x: T) => number) => xs.reduce((n, x) => n + of(x), 0);
 
-// What the view says of each list, when the file's places are not known (the read of the file was refused).
 const VIEWED: Record<string, (b: BoardView) => number> = {
   states: (b) => b.states.length, columns: (b) => b.columns.length, types: (b) => b.types.length, artifacts: (b) => sum(b.types, (t) => t.artifacts.length), repositories: (b) => b.repositories.length,
   recipes: (b) => b.recipes.length, routines: (b) => b.routines.length, presets: (b) => b.presets.length, test: (b) => b.tests.length, targets: (b) => b.targets.length,
@@ -169,11 +148,9 @@ const VIEWED: Record<string, (b: BoardView) => number> = {
 const some = (...xs: (BoardSay | false)[]): BoardSay[] => xs.filter((x): x is BoardSay => x !== false);
 const when = (n: number, key: MessageKey) => n > 0 && said(key, n);
 
-/** What a family's tile reads at a glance, from the active definition: a figure and its unit, then the facts that are true of it (a fact that is nil is not said). */
 function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): Pick<BoardFamily, "figure" | "facts" | "faces"> {
   const { board } = detail;
   const counted = (n: number, key: MessageKey) => ({ value: n, unit: unit(key, n) });
-  // The distinct artifact ids that some gate asks by `by` (the core serves the gates), all types together.
   const asked = (by: string) => new Set(board.types.flatMap((t) => t.artifacts.filter((a) => a.gates.some((g) => g.by === by)).map((a) => a.id))).size;
   switch (id) {
     case "board": return { figure: board.is_self ? { value: "self", unit: unit(U.self) } : { value: NOTHING }, facts: some(said(F.identity), when(recruits.length, F.recruits)) };
@@ -182,7 +159,6 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
     case "states": return { figure: counted(board.states.length, U.states), facts: some(when(board.states.filter((s) => s.start).length, F.start), when(board.states.filter((s) => s.end).length, F.ends), when(board.states.filter((s) => s.when).length, F.conditions), when(board.states.filter((s) => s.steward).length, F.stewards)) };
     case "columns": return { figure: counted(board.columns.length, U.columns), facts: some(when(board.columns.filter((c) => c.drain).length, F.drain)) };
     case "types": return { figure: counted(board.types.length, U.types), facts: some(when(sum(board.types, (t) => t.decisions.length), F.decisions), when(sum(board.types, (t) => t.journal.length), F.journal)) };
-    // The tile counts the artifacts by id (an id shared by two types is one artifact), while `count` counts the tables of the file, as every family does.
     case "artifacts": return { figure: counted(new Set(board.types.flatMap((t) => t.artifacts.map((a) => a.id))).size, F.artifacts), facts: some(when(asked("deposit"), F.required), when(asked("demand"), F.demandable)) };
     case "activity": return { figure: board.activity.late ? { value: board.activity.late, unit: unit(U.late) } : { value: NOTHING }, facts: board.activity.first ? [said(F.first, undefined, { first: board.activity.first })] : [] };
     case "watch": return { figure: board.watch ? { value: `${board.watch.stalled}m`, unit: unit(U.alert) } : { value: NOTHING }, facts: board.watch ? some(said(F.pool, board.watch.pool), said(F.steward, undefined, { name: board.watch.steward.agent_name })) : [] };
@@ -201,9 +177,7 @@ function glance(id: BoardFamilyId, detail: BoardDetail, recruits: readonly Pick<
 }
 
 export type BoardPostKind = "board" | "stage" | "task" | "handler";
-/** A post the view names, as a pastille says it: its kind and icon, its short text (a name of the file said as is, or a word of the console), its full label (tip, screen reader). */
 export type BoardPost = { kind: BoardPostKind; icon: string; short: string | BoardSay; full: BoardSay };
-// The kinds of post, in the order they are said: their icon (the first three are the band « Qui intervient »'s) and the key of their count.
 const POST_KINDS = {
   board: { icon: "i-lucide-crown", count: tk("board.settings.posts.count.board") },
   stage: { icon: "i-lucide-flag", count: tk("board.settings.posts.count.stage") },
@@ -212,7 +186,6 @@ const POST_KINDS = {
 } as const satisfies Record<BoardPostKind, { icon: string; count: MessageKey }>;
 const FULL = { board: tk("board.settings.posts.board"), stage: tk("board.settings.posts.stage"), task: tk("board.settings.posts.task"), handler: tk("board.settings.posts.handler") } as const;
 
-/** Every post the view names, with who holds it, in the order the kinds are said: board, stages, task, handlers. */
 function boardPostsOf(board: BoardView): { agent: string; post: BoardPost }[] {
   const post = (kind: BoardPostKind, short: BoardPost["short"], full: BoardSay): BoardPost => ({ kind, icon: POST_KINDS[kind].icon, short, full });
   return [
@@ -223,43 +196,34 @@ function boardPostsOf(board: BoardView): { agent: string; post: BoardPost }[] {
   ];
 }
 
-/** The recruits that hold a post, in the brick's order (the head first), each with its posts in the order the kinds are said: board, stages, task, handlers. */
 export function boardPostHolders<R extends Pick<BoardRecruit, "agent">>(board: BoardView, recruits: readonly R[]): { recruit: R; posts: BoardPost[] }[] {
   const all = boardPostsOf(board);
   return recruits.map((recruit) => ({ recruit, posts: all.filter((p) => p.agent === recruit.agent).map((p) => p.post) })).filter((h) => h.posts.length);
 }
 
-/** How many posts of each kind the view names, a kind at 0 left out: facts with an icon. */
 export function boardPostTally(board: BoardView): BoardSay[] {
   const all = boardPostsOf(board);
   return (Object.keys(POST_KINDS) as BoardPostKind[]).map((k) => ({ k, n: all.filter((p) => p.post.kind === k).length })).filter((x) => x.n > 0)
     .map(({ k, n }) => ({ key: POST_KINDS[k].count, n, icon: POST_KINDS[k].icon }));
 }
 
-/** The dock's state at a scroll: `detailTop` is where the heading of the detail stands, `tops` where each section's top stands, `line` the line under the page's header
- * where the dock docks. It shows once the heading has passed the line; its current chip is the last section whose top has passed it (none before the first). */
 export function boardDockAt(detailTop: number, tops: readonly { id: string; top: number }[], line: number): { shown: boolean; current: string } {
   return { shown: detailTop < line, current: tops.reduce((id, s) => (s.top <= line ? s.id : id), "") };
 }
 
-/** An alert of a family, with the family and the status it makes: what the banner lists, each leading to its section. */
 export type BoardFamilyAlert = BoardAlert & { family: BoardFamilyId; status: BoardFamilyStatus };
 
-/** Every family's alerts, in the order of the families. */
 export const boardAlerts = (families: readonly Pick<BoardFamily, "id" | "status" | "alerts">[]): BoardFamilyAlert[] =>
   families.flatMap((f) => f.alerts.map((a) => ({ family: f.id, status: f.status, ...a })));
 
-/** The tally the banner says: the families of the file (not the two read across), how many are set (a family to look at is set too) and how many are by default. */
 export function boardTally(families: readonly Pick<BoardFamily, "id" | "status">[]): { families: number; set: number; default: number } {
   const file = families.filter((f) => FILE_FAMILIES.has(f.id));
   return { families: file.length, set: file.filter((f) => f.status === "set" || f.status === "warn" || f.status === "bad").length, default: file.filter((f) => f.status === "default").length };
 }
 
-/** The families of the page, each with its status (locked, bad, warn, set, default), its count, its lines and its alerts; the values are read in the view, not here. */
 export function boardSettings(detail: BoardDetail, places: Record<string, number> | null, recruits: readonly Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "posts">[], routines: readonly Pick<BoardRoutine, "held">[]): BoardFamily[] {
   const { board } = detail;
   const faulty = board.problem ? boardProblemFamily(board.problem) : null;
-  // A post's board shows its identity alone (its file says its look, the core's model says the rest).
   return BOARD_FAMILIES.filter((def) => !board.post || def.id === "board").map((def): BoardFamily => {
     const id = def.id as BoardFamilyId;
     const inFile = FILE_FAMILIES.has(id);
@@ -272,7 +236,7 @@ export function boardSettings(detail: BoardDetail, places: Record<string, number
     if (id === "posts") count = recruits.filter((r) => r.posts.length).length;
     else if (id === "groups") count = board.issues.length;
     else if (id === "lots") count = board.lots.length;
-    else if (id === "board") count = 1;   // the one table every file has
+    else if (id === "board") count = 1;
     else if (places === null) count = VIEWED[id]?.(board) ?? 0;
     else count = def.list ? entries.length : keys.length ? 1 : 0;
     const lines = keys.map((k) => places![k]!);

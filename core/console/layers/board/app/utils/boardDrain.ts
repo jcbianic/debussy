@@ -1,5 +1,3 @@
-// The words of a column's drain (card 175, ADR 0078 D11): the brick computed the seconds a column would take to empty (its cards times the median
-// of the active time of a pass, over the places); this says them in hours, rounded to the hour whatever their size, and words the tooltip. Pure.
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 
@@ -9,12 +7,10 @@ const HOUR = 3_600;
 /** The exits over 30 days the brick asks for before it estimates (its own threshold, said here only to tell the reader). */
 const MIN_EXITS = 5;
 
-/** A duration in hours alone, « 3 h », « < 1 h » under an hour. */
 function hoursText(seconds: number, { t }: Tongue): string {
   return seconds < HOUR ? t("board.drain.under") : t("board.drain.hour", { n: Math.round(seconds / HOUR) });
 }
 
-/** « ≈ 18 h », « ≈ 312 h », « < 1 h » under an hour, « 0 h » when no card stands in the column, « — » when the brick could not estimate. */
 export function boardDrainText(drain: BoardDrain, { t }: Tongue): string {
   const { seconds } = drain;
   if (seconds === null) return t("board.drain.unknown");
@@ -23,7 +19,6 @@ export function boardDrainText(drain: BoardDrain, { t }: Tongue): string {
   return t("board.drain.hours", { n: Math.round(seconds / HOUR) });
 }
 
-/** What the head draws and the tooltip says: the figure, its title, the cards, the places and the median of a pass over the exits, the caveat (none for an empty or unknown drain), and the whole as one label. */
 export function boardDrain(drain: BoardDrain, tongue: Tongue) {
   const { t } = tongue;
   const unknown = drain.seconds === null;

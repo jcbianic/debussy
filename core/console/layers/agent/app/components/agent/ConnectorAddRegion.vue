@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The region of « Ajouter à un agent » (ADR 0104 D3), for one server by its name: it reads the server's entry and the agents through useAgentConnectorAdd,
-// and draws the popover that ticks the agents and the strict dialog an attach to an agent with no key opens. It binds no key.
 const props = defineProps<{ server: string }>();
 const act = useAgentConnectorAdd(() => props.server);
 const asking = computed({ get: () => act.strict.value !== null, set: (open) => { if (!open) act.cancelStrict(); } });

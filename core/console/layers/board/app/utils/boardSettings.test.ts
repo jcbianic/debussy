@@ -46,7 +46,6 @@ test("a file not read yet is not an alarm", () => {
   assert.equal(health(null).tone, "ok");
 });
 
-// The families of the page: one per table of the file, and the two read across (the posts held, the groups of issues).
 const detail = (more = {}, board = {}) => ({
   board: { post: false, problem: "", states: [{ id: "todo" }], columns: [], types: [], repositories: [], recipes: [], routines: [], presets: [], issues: [], lots: [], watch: null, tests: [], targets: [], split_parent: "", is_self: false, ...board },
   clones: [],
@@ -146,7 +145,7 @@ test("a definition that reads but whose check was refused keeps its values and w
   const list = boardSettings(detail({}, { states: [{}, {}], routines: [{}], issues: [{}] }), null, [], []);
   assert.deepEqual([fam(list, "states").status, fam(list, "states").count], ["unchecked", 2]);
   assert.deepEqual([fam(list, "watch").status, fam(list, "targets").status], ["unchecked", "unchecked"]);
-  assert.equal(fam(list, "groups").status, "set");   // this machine's, not the file's
+  assert.equal(fam(list, "groups").status, "set");
 });
 
 test("without places, a list is counted from the view", () => {
@@ -194,7 +193,6 @@ test("the types' facts count their decisions and their journal kinds, and no lon
   assert.deepEqual(says(fam(list, "types")), [["decisions", 1], ["journal", 1]]);
 });
 
-// The artifacts' tile: its status counts the tables of the file (every family's meaning), its figure the distinct ids.
 const two = [{ artifacts: [{ id: "spec", gates: [] }, { id: "pr", gates: [] }], decisions: [], journal: [] }, { artifacts: [{ id: "pr", gates: [] }], decisions: [], journal: [] }];
 const PLACED = { "types[0]": 3, "types[0].artifacts[0]": 5, "types[0].artifacts[1]": 9, "types[1]": 14, "types[1].artifacts[0]": 16 };
 
@@ -202,7 +200,7 @@ test("533:C9 an artifact's place belongs to the family Artefacts, its entries ar
   const list = boardSettings(detail({}, { types: two }), PLACED, [], []);
   assert.deepEqual([fam(list, "artifacts").status, fam(list, "artifacts").count, fam(list, "artifacts").entries, fam(list, "artifacts").line], ["set", 3, [5, 9, 16], 5]);
   assert.deepEqual(fam(list, "types").entries, [3, 14]);
-  assert.deepEqual(figure(fam(list, "artifacts")), [2, "board.settings.facts.artifacts", 2]);   // the unit is the key of the fact it replaces
+  assert.deepEqual(figure(fam(list, "artifacts")), [2, "board.settings.facts.artifacts", 2]);
 });
 
 test("without the places, the artifacts' count comes from the view; without any, the family is by default", () => {
@@ -218,7 +216,7 @@ test("a problem on an artifact makes the family Artefacts bad and leaves Types u
 
 test("the tally counts the families of the file alone: those set, those by default, those to look at", () => {
   const list = boardSettings(detail({ clones: [{ repository: "r", path: "/x", present: false, designated: true }] }, { issues: [{}] }), { "states[0]": 4, "targets": 8, "repositories[0]": 9 }, [{ posts: ["handler"] }] as never, []);
-  assert.deepEqual(boardTally(list), { families: 14, set: 4, default: 10 });   // board, repositories (warn: it is set), states, targets; the groups and the posts are not the file's
+  assert.deepEqual(boardTally(list), { families: 14, set: 4, default: 10 });
 });
 
 test("the alerts of every family are listed in the order of the families, each with its family and its status", () => {
@@ -227,7 +225,6 @@ test("the alerts of every family are listed in the order of the families, each w
   assert.deepEqual(boardAlerts(boardSettings(detail(), {}, [], [])), []);
 });
 
-// The dock: shown once the heading of the detail has scrolled under the line, its current chip the last section whose top has passed the line.
 const tops = [{ id: "board", top: -300 }, { id: "repositories", top: -40 }, { id: "recipes", top: 90 }, { id: "states", top: 400 }];
 
 test("the dock stays hidden while the detail's heading is still below the line, and shows once it has passed", () => {
@@ -246,11 +243,10 @@ test("the current chip is the last section whose top is at or above the line, no
 test("a file that changed under a draft is a case of the same banner: it warns and says so only while the draft waits", () => {
   const same = { status: "same", path: "/b/x.toml", text: "", problem: "" } as BoardFile;
   assert.deepEqual([health(same, {}, true, "", true).tone, health(same, {}, true, "", true).stale], ["warn", true]);
-  assert.equal(health(same, {}, false, "", true).stale, false);   // the draft is gone: nothing left to warn of
+  assert.equal(health(same, {}, false, "", true).stale, false);
   assert.equal(health(same, {}, true).stale, false);
 });
 
-// Carte 534: the posts, said as pastilles per holder and as a tally per kind.
 const hold = (agent: string) => ({ function: "x", agent, agent_name: agent.toUpperCase() });
 const posted = (more = {}) => ({
   steward: hold("lead"), watch: { steward: hold("lead"), pool: 5, stalled: 30, tries: 2 },

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The agents a skill is installed on, or that use a connector (`tab`, ADR 0076: agents are named, never shown by id): the faces of the first three and
-// « +N » on the line, and a popover that lists each agent (face, name, title) with a link to its tab of the same name, then, for a skill, « Gérer » to
-// its page. One with no agent known (or while the agents are not read) is its id in mono, with no link. Presenter.
+// agents are named, never shown by id
 import type { AgentListing } from "../../utils/assignments";
 
 const props = defineProps<{ ids: string[]; listing: AgentListing | null | undefined; skill?: string; tab?: "skills" | "connectors" }>();

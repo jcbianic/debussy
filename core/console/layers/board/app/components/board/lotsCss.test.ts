@@ -1,4 +1,4 @@
-// Card 568: the lots table never clips its actions column. A browser measures it in the proof; here the stylesheet is held to the rule.
+// the lots table never clips its actions column (a browser measures it in the proof; here the stylesheet is held to the rule)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

@@ -11,7 +11,6 @@ const conversation = (name: string, born_at: string, archived = false) =>
   ({ name, title: name, born_at, archived, current: session(`id-${name}`, name, "running") }) as unknown as BoardConversation;
 const detail = (steward: BoardSteward | null) => ({ board: { id: "flux", steward: { function: "board-steward", agents: [] } }, steward }) as unknown as BoardDetail;
 
-/** The rail takes its conversations as a prop: the page reads them apart from the detail. */
 const mountRail = (props: { detail: BoardDetail; conversations: BoardConversation[]; now: number; persona?: unknown; folded?: boolean }) => mount(StewardRail, props as never);
 
 test("the steward leads the rail: its page, its status, then its three most recent conversations that are not archived, each with its age", async () => {
@@ -40,7 +39,7 @@ test("without a steward, the rail says so, and still offers a new conversation: 
   assert.match(find(".board-none")!.textContent!, /Pas encore de Steward/);
   assert.equal(find("[data-test=board-conversation]"), null);
   assert.ok(find("[data-test=board-conversation-new]"));
-  assert.equal(find("[data-test=board-tell]"), null);   // the composer is in the panel alone
+  assert.equal(find("[data-test=board-tell]"), null);
 });
 
 test("when an agent plays the steward, its persona is above its session", async () => {
@@ -76,7 +75,7 @@ test("each conversation of the rail shows its title first, then its technical na
   const row = find("[data-test=board-conversation]")!;
   assert.equal(row.querySelector(".board-conversation__name")!.textContent, "Les cartes bloquées");
   assert.match(row.querySelector("small")!.textContent!, /steward-flux\.2.*il y a 1 h/);
-  const facts = row.querySelector(".board-conversation__facts")!;   // beneath the title, not beside it
+  const facts = row.querySelector(".board-conversation__facts")!;
   assert.ok(facts.querySelector(".board-conversation__name") === null && facts.contains(row.querySelector("small")));
   assert.match(facts.textContent!, /running/);
 });

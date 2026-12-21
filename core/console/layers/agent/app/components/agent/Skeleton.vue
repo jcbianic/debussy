@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A list or a table while it is read: three still lines in its place, announced as busy. The caller gives it its `data-test`.
+// the caller gives it its `data-test`
 </script>
 
 <template>

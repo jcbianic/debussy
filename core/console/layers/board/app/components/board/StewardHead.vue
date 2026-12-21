@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The head of the steward's panel: the steward's face with its crown, its conversation's head (`SessionTalkHead`) and the link to its session, when there is one (`sessionTo`).
-// In evolution mode (`card`: the request's number), a bar under it leads back to the conversations and to the request's card. Presenter: the panel gives the head, the persona and what renaming says; the conversation's region renames.
 import type { Persona } from "~/utils/persona";
 
 defineProps<{ head: ReturnType<typeof sessionTalkHead>; persona: Persona | null; sessionTo: string; busy: boolean; retitleFailure: string; card?: number }>();

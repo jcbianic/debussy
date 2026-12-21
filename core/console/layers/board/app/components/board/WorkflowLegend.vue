@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The key of the workflow's marks, under the drawing: the Director's verdict and the one it only asks again, a post and a recruit, then what a gate takes (a piece, what the Director may
-// demand, the sub-cards). Said to no screen reader: each box says it itself. Presenter.
 import type { Voice } from "~/utils/persona";
 
 defineProps<{ director: Voice }>();

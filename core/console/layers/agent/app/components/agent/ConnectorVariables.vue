@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The variables a server's definition names: `🔑 NAME`, in warn and « absente » when `.env.local` gives it no value. The name only: the value never
-// reaches the console. Presenter.
+// the name only: the value never reaches the console
 import { connectorVariable, type ConnectorVariable } from "../../utils/agentConnectors.ts";
 
 defineProps<{ variables: ConnectorVariable[] }>();

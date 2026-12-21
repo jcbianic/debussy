@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The documents an agent keeps (`owns`, ADR 0068): each path it keeps with its mode, the Markdown documents under it, the document open
-// (read as Markdown, or edited: the Director's edit is written straight in the file, and the agent is told at its next assignment), and
-// a question to the agent, in general or about the document open (its text goes with it). Presenter: the page acts (useAgentDocuments,
-// useAgentConversation).
 import { askLabel, documentGroups, documentRelative, documentSize, lastEdit, modeHint, modeLabel } from "../../utils/agentDocuments.ts";
 import type { DocumentList, DocumentRead } from "../../utils/agentDocuments";
 
@@ -10,7 +6,7 @@ const props = defineProps<{ list: DocumentList; doc: DocumentRead | null; editin
 const draft = defineModel<string>("draft", { default: "" });
 const question = ref("");
 const tongue = useTongue();
-const OWNS = "owns";   // the words of the agent's file, said as they are written there
+const OWNS = "owns";
 const CONVERSATION = "conversation = true";
 const files = ref<File[]>([]);
 const emit = defineEmits<{ open: [path: string]; edit: [on: boolean]; save: []; ask: [text: string, path: string, files: File[]] }>();

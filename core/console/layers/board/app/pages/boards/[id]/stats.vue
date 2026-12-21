@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: a board's stays state by state over its last 30 days (ADR 0078, D11), opened from the « Stats » fold of its page, then « Par type ».
-// Read once when it opens and never polled: the read replays the journal of every card. The crumb says the board's name, never its id (ADR 0076).
 const { t } = useI18n();
 definePageMeta({ crumbs: [{ param: "id", to: "/boards/[id]" }, { label: tk("board.stays.crumb") }] });
 const route = useRoute();

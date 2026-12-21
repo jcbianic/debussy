@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The rows of an agent's connectors, in the order given (Agent sorts them): a server, its state (icon, word, and why when `init` or the
-// rule says), its last run (when, and its session) and its calls over the window. Presenter of Connectors.vue.
 import { ago } from "../../../../../app/utils/format.ts";
 import { connectorCalls, connectorSession, connectorState, type ConnectorLine, type StrictPlan } from "../../utils/agentConnectors.ts";
 

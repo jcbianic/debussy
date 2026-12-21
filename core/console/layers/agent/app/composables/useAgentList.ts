@@ -1,4 +1,3 @@
-// The agents the core and the instance declare, read once (the gateway reads files for it: nothing polls it).
 export function useAgentList() {
   const api = useAssignmentsApi();
   const asyncData = useRead("agent-list", () => api.agents());

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: a server's page (ADR 0098): `/library/connectors/<name>`. The region reads and draws; the page gives it the name and the clock.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title"), to: "/library/connectors" }, { param: "name", verbatim: true }] });
 const route = useRoute();
 const name = computed(() => String(route.params.name));

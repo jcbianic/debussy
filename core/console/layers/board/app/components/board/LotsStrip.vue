@@ -1,12 +1,10 @@
 <script setup lang="ts">
-// The lots strip of a board's page (card 584): the open lots as chips (buttons: a click shows that lot's cards alone, a second one lifts it) (name, cards, goal on hover), « Nouveau lot » that opens the form in place, and a link to Configurer.
-// A name already taken (folded) is stopped here: nothing is sent, the screen says so. Presenter: the region holds the form (v-model:form) and acts.
 import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
 const props = defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string; to: string }>();
 const { t } = useI18n();
 const form = defineModel<BoardLotForm>("form", { required: true });
-const lot = defineModel<string>("lot", { default: "" });   // the lot whose cards are shown, none: all
+const lot = defineModel<string>("lot", { default: "" });
 const emit = defineEmits<{ set: [] }>();
 const adding = ref(false);
 // the open lots, and the one shown when it has landed or the board does not know it: its chip is pressed, so its cross lifts the filter
@@ -23,7 +21,6 @@ const takenText = computed(() => {
   return l.state === "open" ? t("board.lotStrip.taken", { name: l.name, cards: t("board.lotStrip.cards", { n: l.cards }, l.cards) }) : t("board.lotStrip.takenLanded", { name: l.name });
 });
 const submit = () => { if (form.value.name.trim() && !taken.value) emit("set"); };
-// the form closes once the lot is declared: the region empties it only on success
 watch(() => props.busy, (now, was) => { if (was && !now && !form.value.name) adding.value = false; });
 </script>
 

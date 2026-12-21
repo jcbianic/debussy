@@ -25,7 +25,7 @@ test("a group's issues are listed, one already armed shows its card and cannot b
   assert.equal(free!.disabled, false);
   assert.equal(armed!.disabled, true);
   assert.equal(find("[data-test=board-arm-card]")!.getAttribute("href"), "/cards/3");
-  assert.equal(find("[data-test=board-arm-submit]"), null);   // nothing chosen: no button that arms
+  assert.equal(find("[data-test=board-arm-submit]"), null);
   assert.match(find("[data-test=board-arm-preview]")!.textContent!, /Choisissez une issue/);
 });
 
@@ -80,7 +80,7 @@ const titles = (findAll: (s: string) => Element[]) => findAll("[data-test=board-
 
 test("each issue shows its status on its project, and the one chosen says it beside its facts", async () => {
   const { findAll, find } = await mount(Arm, props({ armable: WITH_STATUS, form: { group: "", issue: 12, query: "", status: "" } }));
-  assert.deepEqual(findAll("[data-test=board-arm-issue-status]").map((e) => e.textContent), ["In progress", "Todo"]);   // none for the one on no project
+  assert.deepEqual(findAll("[data-test=board-arm-issue-status]").map((e) => e.textContent), ["In progress", "Todo"]);
   assert.match(find("[data-test=board-arm-chosen-status]")!.textContent!, /Statut : In progress/);
 });
 
@@ -103,7 +103,7 @@ test("the list is filtered on a status: the group's own at first, another chosen
   const groups = [{ ...GROUPS[0]!, status: "Todo" }];
   const forms: unknown[] = [];
   const { findAll, find, set } = await mount(Arm, props({ groups, armable: WITH_STATUS, "onUpdate:form": (f: unknown) => forms.push(f) }));
-  assert.equal((find("[data-test=board-arm-status]") as HTMLSelectElement).value, "Todo");   // from the first, with no choice made
+  assert.equal((find("[data-test=board-arm-status]") as HTMLSelectElement).value, "Todo");
   assert.deepEqual(titles(findAll), ["Une autre"]);
   const select = find("[data-test=board-arm-status]") as HTMLSelectElement;
   select.value = "";
@@ -114,7 +114,7 @@ test("the list is filtered on a status: the group's own at first, another chosen
   await set({ form: { group: "", issue: 0, query: "", status: "In progress" } });
   assert.deepEqual(titles(findAll), ["Le tableau"]);
   await set({ armable: { ...WITH_STATUS, statuses: [] } });
-  assert.equal(find("[data-test=board-arm-status]"), null);   // no project: no filter to offer
+  assert.equal(find("[data-test=board-arm-status]"), null);
 });
 
 test("the tabs of groups that read a connected repository say which", async () => {
@@ -142,7 +142,7 @@ test("442:C9 a board with issue groups opens on the issues and offers the pull r
 test("442:C9 a board without issue group opens on the pull request tab, alone", async () => {
   const { find } = await mount(Arm, props({ pull: true, groups: [], armable: null }), pullSlot);
   assert.ok(find("[data-test=pull-slot]"));
-  assert.equal(find("[data-test=board-arm-tab]"), null);   // one tab: nothing to choose
+  assert.equal(find("[data-test=board-arm-tab]"), null);
   assert.equal(find("[data-test=board-arm-preview]"), null);
 });
 

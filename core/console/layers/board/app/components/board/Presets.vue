@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A board's presets, the named sets of pace its file declares (ADR 0053), on the board itself: a button each, the last one applied
-// pressed and said modified when a setting it names has moved since (the brick computes it, the view says it). Presenter: it emits
-// the preset asked; the page applies it (useBoard).
 import type { BoardPreset } from "../../utils/boards";
 
 defineProps<{ presets: BoardPreset[]; current: string; modified: boolean; busy: boolean }>();

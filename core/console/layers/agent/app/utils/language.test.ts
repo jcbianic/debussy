@@ -1,5 +1,3 @@
-// What the agent layer's utils write, in the reader's language: French is the reference (the tests of each util say it), English is here.
-// Each plural is tried at 0, 1 and 2, in both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";

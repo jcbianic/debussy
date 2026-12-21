@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A board's rare actions behind one « ⋯ » button, in a menu: Modifier (emits, unless `editable` is off, the page opens the dialog), Copier l'id (emits `copy`, the page copies it), Configurer (a link, none for a
-// post's board) and, last and as a danger, Supprimer (emits, the page opens the confirmation; none for a post's board). Enter, Space or ↓ opens it on its first item, ↑ on its last; ↑ ↓ Home End walk it, Escape closes it and gives the focus back,
-// and so does leaving it (Tab, a click elsewhere). Presenter. Without Modifier (a list, a header that edits nothing) the button is discreet: ghost, small.
 withDefaults(defineProps<{ configurable: boolean; removable?: boolean; editable?: boolean; to: string }>(), { editable: true });
 const emit = defineEmits<{ edit: []; copy: []; remove: [] }>();
 const { t } = useI18n();

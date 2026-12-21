@@ -1,4 +1,3 @@
-// The region of a routine's cards (ADR 0104 D3) on the fake gateway: given a board and a routine, it reads them and hands what it read to its slot.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "vue";

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The mark ↻ of a card born of a routine (card 470), for the `mark` slot of a card's tile: its label in the tooltip, a link to the board's Routines section (`to`, named by the page).
 defineProps<{ label: string; to: string }>();
 const { t } = useI18n();
 </script>

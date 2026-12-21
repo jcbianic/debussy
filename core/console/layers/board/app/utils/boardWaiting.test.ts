@@ -9,10 +9,10 @@ import { BOARD } from "../../test/fixtures.ts";
 const FR_TONGUE = tongueOf("fr");
 
 test("a file read again replaces a draft left as it was read, and keeps a draft being edited", () => {
-  assert.deepEqual(boardNextDraft("", null, "FILE"), { draft: "FILE", stale: false });   // the first read
-  assert.deepEqual(boardNextDraft("FILE", "FILE", "FILE v2"), { draft: "FILE v2", stale: false });   // not edited: it follows the file, no notice
-  assert.deepEqual(boardNextDraft("EDITED", "FILE", "FILE v2"), { draft: "EDITED", stale: true });   // being edited: kept, and the file moved under it
-  assert.deepEqual(boardNextDraft("EDITED", "FILE", "EDITED"), { draft: "EDITED", stale: false });   // the file became what the draft says: nothing to warn of
+  assert.deepEqual(boardNextDraft("", null, "FILE"), { draft: "FILE", stale: false });
+  assert.deepEqual(boardNextDraft("FILE", "FILE", "FILE v2"), { draft: "FILE v2", stale: false });
+  assert.deepEqual(boardNextDraft("EDITED", "FILE", "FILE v2"), { draft: "EDITED", stale: true });
+  assert.deepEqual(boardNextDraft("EDITED", "FILE", "EDITED"), { draft: "EDITED", stale: false });
 });
 
 test("what waits for the Director on a board is worded from the brick's tally, its total first, a part at zero left out; the sidebar's badge is the same total", () => {
@@ -21,7 +21,7 @@ test("what waits for the Director on a board is worded from the brick's tally, i
   assert.equal(boardAwaitingText({ ...tally, total: 3, asks: 3, awaits: 0, failed: 0 }, FR_TONGUE), "À vous : 3 · 3 réponses");
   assert.equal(boardAwaitingText({ ...tally, total: 0, asks: 0, awaits: 0, failed: 0 }, FR_TONGUE), "");
   assert.equal(boardAwaitingText(null, FR_TONGUE), "");
-  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } }, FR_TONGUE)[0]!.badge, tally.total);   // both the brick's figure
+  assert.equal(boardNavItems([BOARD], { boards: { flux: { todo: 6 } }, awaiting: { flux: 4 } }, FR_TONGUE)[0]!.badge, tally.total);
 });
 
 const wc = (card: number, reason: string, since = "") => ({ card, title: `Carte ${card}`, reason, rank: 0, since, late: false }) as BoardWaiting;

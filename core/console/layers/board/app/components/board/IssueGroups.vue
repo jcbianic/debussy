@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The board's groups, of issues or of pull requests, set in advance on this machine (kept by the ledger, never by its file): a table of
-// them, each with its filters, and under it the form that adds one (Issues | PR), or changes one its « Modifier » fills. A card is armed
-// from the issues or the pull requests of a group on the board's page.
-// Presenter: the page holds the form (v-model:form) and acts.
+// groups are set in advance on this machine, kept by the ledger, never by its file
 import type { BoardGroupForm, BoardIssueGroup, BoardRepository } from "../../utils/boardArming";
 
 const props = defineProps<{ groups: BoardIssueGroup[]; repositories: BoardRepository[]; busy: boolean; failure: string }>();
@@ -19,9 +16,8 @@ const columns = computed<TableColumn[]>(() => [
 ]);
 const pulls = computed(() => form.value.kind === "pulls");
 const kinds = computed(() => [{ id: "issues", label: t("board.groups.option.issues") }, { id: "pulls", label: t("board.groups.option.pulls") }]);
-/** Changing the kind starts the form over for it (a pull group is assigned to no one), keeping what names the group and where it reads. */
 const kind = computed({ get: () => form.value.kind, set: (k: string) => { const { id, label, repository } = form.value; form.value = { ...emptyBoardGroup(k), id, label, repository }; } });
-const adding = ref(false);   // the form to add or to change a group is folded until asked for
+const adding = ref(false);
 function set(field: keyof BoardGroupForm, v: string | number) { form.value = { ...form.value, [field]: String(v) }; }
 </script>
 

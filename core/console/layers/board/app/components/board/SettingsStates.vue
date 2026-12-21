@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The section États: a row per state of the active definition, in the file's order, in six columns: the state (its label, its id, the start marked), where it is entered from (anywhere,
-// when the file says none), what it takes (its condition, what a card may be asked for there), its Stage Steward, its cards (its end, whether they are folded) and its line. The capacity and
-// the pause of a state are this machine's: they are set on the board's page, not read here. Each cell is one block, so that a stacked row keeps its words together. Values are the view's, never the console's. Presenter.
+// each cell is one block, so that a stacked row keeps its words together; values are the view's, never the console's
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ board: Pick<BoardView, "id" | "states">; places: Record<string, number> | null; linked: boolean }>();

@@ -41,7 +41,7 @@ test("the arrows open it on its first or last item, walk it round, Home and End 
   await key(document.activeElement!, "ArrowDown");
   assert.equal(focused(), "board-configure");
   await key(document.activeElement!, "ArrowDown");
-  assert.equal(focused(), "board-edit-open");   // round
+  assert.equal(focused(), "board-edit-open");
   await key(document.activeElement!, "ArrowUp");
   assert.equal(focused(), "board-configure");
   await key(document.activeElement!, "Home");
@@ -96,7 +96,7 @@ test("a board of its own can be deleted from the menu, a post's cannot: Supprime
   remove.click();
   await nextTick();
   assert.deepEqual(emitted.remove, [[]]);
-  assert.equal(find("[data-test=board-more-menu]"), null);   // the menu closes: the confirmation is the page's
+  assert.equal(find("[data-test=board-more-menu]"), null);
   await set({ removable: false });
   trigger(find).click();
   await nextTick();

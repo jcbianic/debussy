@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The floating button that puts a card on any board, from any page: a tab per board that can take one (the context), then the form of a new card
-// (BoardNewCard) with the types and the birth state of the board chosen, and the tuning region (ADR 0115) when the type chosen offers it. Presenter: the layout holds what it shows (useBoardFab) and sends it.
 import type { BoardView, NewBoardCard } from "../../utils/boards";
 
 const props = defineProps<{ boards: BoardView[]; busy: boolean; error: string }>();
@@ -8,8 +6,8 @@ const open = defineModel<boolean>("open", { required: true });
 const board = defineModel<string>("board", { required: true });
 const form = defineModel<NewBoardCard>("form", { required: true });
 const chosen = computed(() => props.boards.find((b) => b.id === board.value));
-const type = computed(() => chosen.value?.types.find((ty) => ty.id === form.value.type) ?? chosen.value?.types[0]);   // the type the card will have: the first by default
-watch(board, () => { const { tuning: _other, ...rest } = form.value; form.value = rest; });   // another board is other agents: what was chosen for the tuning goes
+const type = computed(() => chosen.value?.types.find((ty) => ty.id === form.value.type) ?? chosen.value?.types[0]);
+watch(board, () => { const { tuning: _other, ...rest } = form.value; form.value = rest; });
 const { t } = useI18n();
 defineEmits<{ submit: [] }>();
 </script>

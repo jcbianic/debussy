@@ -89,7 +89,7 @@ test("the button pulls the board and its dependencies in one gesture: open with 
   assert.match(submit().textContent!, /Tirer le board et ses 3 dépendances/);
   assert.equal(find("[data-test=screen-agents-link]"), null);
   assert.equal(find("[data-test=screen-blocked]"), null);
-  await set({ screen: { ...screen, dependencies: [...screen.dependencies, tree[3]!, tree[4]!] } });  // a skill to pull, an unknown one
+  await set({ screen: { ...screen, dependencies: [...screen.dependencies, tree[3]!, tree[4]!] } });
   assert.equal(submit().disabled, false);
   assert.match(submit().textContent!, /^\s*Tirer le board et sa dépendance\s*$/);
   await set({ screen: { ...screen, dependencies: [...tree, node({ word: "ghost", answer: "inconnu", problem: "aucune source branchée n'offre l'agent 'ghost'" })] } });

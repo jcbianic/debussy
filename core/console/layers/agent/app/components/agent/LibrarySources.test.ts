@@ -49,7 +49,7 @@ test("« Utilisés » says it is being read, without touching the other figures"
   const { findAll } = await mount(LibrarySources, { sources, reading: true });
   const [acme, folder] = findAll("[data-test=library-source]");
   const used = (row: Element) => row.querySelectorAll("[data-test=skills-figure]")[3]!.textContent;
-  assert.equal(used(acme!), "1"); // a figure already read stays
+  assert.equal(used(acme!), "1");
   assert.equal(used(folder!), "…");
   assert.equal(folder!.querySelectorAll("[data-test=skills-figure]")[2]!.textContent, "0");
 });
@@ -62,7 +62,6 @@ test("a click on the name of a source asks to filter by it", async () => {
   assert.deepEqual(emitted.source, [["acme/skills"]]);
 });
 
-// Reading one source again, from its row (285): the page keeps the state (useLibrary), the row only draws it.
 const versioned = sources[0]!;
 const rereadButton = (row: Element) => row.querySelector("[data-test=sources-reread]") as HTMLButtonElement | null;
 
@@ -97,7 +96,7 @@ test("current says so, a move says from which version to which, a failure says w
   const row = () => findAll("[data-test=library-source]")[0]!;
   assert.equal(rereadButton(row())!.dataset.state, "current");
   await set({ rereads: { "acme/skills": { from: "def5678" } } });
-  assert.equal(cells(row())[0], "@def5678@abc1234");   // the arrow between them is an icon
+  assert.equal(cells(row())[0], "@def5678@abc1234");
   await set({ rereads: { "acme/skills": { phase: "failed", why: "repository not found" } } });
   assert.equal(rereadButton(row())!.dataset.state, "failed");
   assert.match(row().querySelector(".agent-error")!.textContent!, /Relecture impossible : repository not found/);

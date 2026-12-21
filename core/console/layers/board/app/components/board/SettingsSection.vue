@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// What a section says of its family, under the head the fold draws: when the file declares nothing of it, "not declared" and what its default does (when the file's check is not known, "not checked" instead: nothing is said of its defaults); otherwise the lines
-// of its entries, each a link into the editor while the file is the one it shows (`linked`). Presenter.
 import type { BoardFamily } from "../../utils/boardSettings";
 
 const props = defineProps<{ family: BoardFamily; linked: boolean }>();

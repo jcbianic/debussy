@@ -1,4 +1,3 @@
-// A server's tools: sorted by calls, the tool without its prefix, a failure share, the agents' faces, the last call, and a dim last row for the runs before the detail.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

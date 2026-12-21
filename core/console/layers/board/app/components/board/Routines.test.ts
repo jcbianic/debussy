@@ -19,7 +19,7 @@ test("470:C3 a routine's head opens it; its line, its interval, its last card, L
   (find(`${r} [data-test=board-routine-open]`) as HTMLButtonElement).click();
   assert.deepEqual(emitted.open, [["hygiene"]]);
   assert.equal(text(find, `${r} [data-test=board-routine-next]`), "Prochaine dans 12 min");
-  assert.equal(find(`${r} [data-test=board-routine-held]`), null);   // no « En attente » pill: it is the name of another section
+  assert.equal(find(`${r} [data-test=board-routine-held]`), null);
   assert.equal(text(find, `${r} [data-test=board-routine-every]`), "toutes les 30 min · Demande : quota « ok » au pire · 1 place libre");
   assert.equal(text(find, `${r} [data-test=board-routine-last]`), "Dernière carte : n° 12 · il y a 18 min");
   assert.equal(find(`${r} [data-test=board-routine-last] a`)!.getAttribute("href"), "/cards/12");
@@ -40,7 +40,7 @@ test("a routine whose card is still at work says so, with a link to it and no pi
   assert.equal(text(find, "[data-test=board-routine-next]"), "Sa carte n° 468 travaille encore");
   assert.equal(find("[data-test=board-routine-next] a")!.getAttribute("href"), "/cards/468");
   assert.equal(find("[data-test=board-routine-held]"), null);
-  assert.equal(find("[data-test=board-routine-last]"), null); // its card is already named by the line
+  assert.equal(find("[data-test=board-routine-last]"), null);
 });
 
 test("a routine that never opened a card, and is switched off, says so, asks nothing, alerts, and offers to switch it on", async () => {
@@ -97,6 +97,6 @@ test("470:C6 the routine asked is ringed, the others are not; none asked, none r
   const { find, set } = await mount(Routines, props({ chosen: "hygiene" }));
   assert.equal(find("[data-test=board-routine-hygiene]")!.hasAttribute("data-chosen"), true);
   assert.equal(find("[data-test=board-routine-vite]")!.hasAttribute("data-chosen"), false);
-  await set({ chosen: "retiree" });   // a routine the file no longer declares: nothing is ringed
+  await set({ chosen: "retiree" });
   assert.equal(find("[data-chosen]"), null);
 });

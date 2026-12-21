@@ -1,5 +1,3 @@
-// What the board layer's utils write for the board's page, in the reader's language: French is the reference (the tests of each util say
-// it), English is here. Each plural is tried at 0, 1 and 2, in both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tongueOf } from "../../../../test/i18n.ts";
@@ -46,7 +44,7 @@ const routine = (more: Partial<BoardRoutine> = {}, declared: Partial<BoardRoutin
 
 test("a routine says in English when it is due and what it asks, its places agreeing at 1 and 2; what holds it is said by key", () => {
   assert.deepEqual(boardRoutineLine(routine({ held: "waiting", next_at: "2026-11-10T10:12:00Z" }), AT, en), { kind: "next", text: "Next in 12 min" });
-  assert.deepEqual(boardRoutineLine(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, en), { kind: "held", pill: "Held by the quota", tone: "warn", text: "le quota dépasse « ok »" });   // the brick's own words
+  assert.deepEqual(boardRoutineLine(routine({ held: "quota", why: "le quota dépasse « ok »" }), AT, en), { kind: "held", pill: "Held by the quota", tone: "warn", text: "le quota dépasse « ok »" });
   assert.deepEqual(boardRoutineLine(routine(), AT, en), { kind: "ready", text: "ready: opens at the next pass" });
   assert.deepEqual([0, 1, 2].map((places) => boardRoutineAsks(routine({}, { quota: "ok", places }).routine, en)), ["quota “ok” at worst", "quota “ok” at worst · 1 free place", "quota “ok” at worst · 2 free places"]);
   assert.deepEqual([0, 1, 2].map((places) => boardRoutineAsks(routine({}, { places }).routine, fr)), ["", "1 place libre", "2 places libres"]);

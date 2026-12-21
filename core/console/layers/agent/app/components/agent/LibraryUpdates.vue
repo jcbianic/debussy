@@ -1,12 +1,8 @@
 <script setup lang="ts">
-// What the sources moved since the Director pulled it (ADR 0077 D2, ADR 0088): the skills whose library holds a newer version (from which to
-// which version, the agents that will have it at their next assignment; applied one by one (all at once from the page's toolbar); what changes is read on the
-// skill's page), the avatars whose image changed there (the two images side by side, replaced or kept) and the personas whose file did (replaced or kept; the cast stays as it is). Presenter: the page acts (useLibrary).
 import type { LibrarySkill } from "../../utils/agentSkills";
 import type { AgentListing, PersonaView } from "../../utils/assignments";
 import type { AvatarView } from "../../utils/library";
 
-// One group (a fold) a kind, titled and counted, each kind's gestures of one size (xs).
 const props = defineProps<{ skills: LibrarySkill[]; avatars: AvatarView[]; personas?: PersonaView[]; agents?: AgentListing | null; busy?: boolean }>();
 defineEmits<{ upgrade: [names: string[]]; replace: [name: string]; keep: [name: string]; replacePersona: [word: string]; keepPersona: [word: string] }>();
 const { t } = useI18n();

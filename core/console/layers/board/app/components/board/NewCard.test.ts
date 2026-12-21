@@ -17,11 +17,11 @@ test("a card's form updates the page's model, field by field, and is sent once i
     busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, "onUpdate:form": (f: unknown) => forms.push(f),
   });
   const send = find("button[type=submit]") as HTMLButtonElement;
-  assert.equal(send.disabled, true);   // neither a title nor what is asked, nothing to send
+  assert.equal(send.disabled, true);
   await fill(find("[data-test=board-new-card-title]"), "Le tableau");
   assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "", type: "", files: [], ask: ASK });
   await set({ form: { title: "Le tableau", brief: "", type: "", files: [], ask: ASK } });
-  assert.equal(send.disabled, false);   // a title is enough
+  assert.equal(send.disabled, false);
   await fill(find("[data-test=board-new-card-brief]"), "Une page.");
   assert.deepEqual(forms.at(-1), { title: "Le tableau", brief: "Une page.", type: "", files: [], ask: ASK });
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -37,7 +37,7 @@ test("a board with several card types offers them, the first being the default",
   const forms: unknown[] = [];
   const types = [{ id: "idea", label: "Idée" }, { id: "fix", label: "Correction" }].map((x) => ({ ...x, artifacts: [], decisions: [], journal: [], handler: null }));
   const { find, findAll, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "", brief: "", type: "", files: [], ask: ASK }, types: types.slice(0, 1) });
-  assert.equal(find("[data-test=board-new-card-type]"), null); // one type: nothing to choose
+  assert.equal(find("[data-test=board-new-card-type]"), null);
   await set({ types, "onUpdate:form": (f: unknown) => forms.push(f) });
   const tabs = () => findAll("[data-test=board-new-card-type] button");
   assert.deepEqual(tabs().map((b) => b.textContent), ["Idée", "Correction"]);
@@ -75,13 +75,13 @@ const asks = (find: (s: string) => Element | null) => ["proto", "shots", "plan"]
 test("the step after the card's birth is implicit: what it makes demandable is offered at once, with no fold and no step choice", async () => {
   const forms: unknown[] = [];
   const { find, set } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "", files: [], ask: { to: "", picks: {} } }, types: [idea], states: STATES, "onUpdate:form": (f: unknown) => forms.push(f) });
-  assert.deepEqual(asks(find), ["proto", "shots"]);   // `plan` is declared by the type, but no step makes it demandable
+  assert.deepEqual(asks(find), ["proto", "shots"]);
   assert.equal(find("[data-test=ask-toggle]"), null);
   assert.equal(find("[data-test=ask-step]"), null);
   assert.equal(find("[data-test=ask-label]")!.textContent, "À demander");
   assert.match(find("[data-test=ask-help]")!.textContent!, /Construction/);
   assert.equal((forms[0] as { ask: { to: string } }).ask.to, "build");
-  await set({ form: { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: {} } } });   // the page hands the aimed form back
+  await set({ form: { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: {} } } });
   (find("[data-test=ask-proto]")!.querySelectorAll("button")[0] as HTMLButtonElement).click();
   assert.deepEqual(forms.at(-1), { title: "x", brief: "", type: "", files: [], ask: { to: "build", picks: { proto: "optional" } } });
   (find("[data-test=ask-proto]")!.querySelectorAll("button")[1] as HTMLButtonElement).click();
@@ -89,7 +89,7 @@ test("the step after the card's birth is implicit: what it makes demandable is o
 });
 
 test("the implicit step is the first of the card type's path after its birth, not the board's", async () => {
-  const late = { ...idea, id: "late", states: ["idea", "review", "done"] };   // this type skips `build`
+  const late = { ...idea, id: "late", states: ["idea", "review", "done"] };
   const { find } = await mount(NewCard, { busy: false, error: "", open: true, form: { title: "x", brief: "", type: "late", files: [], ask: ASK }, types: [idea, late], states: STATES });
   assert.deepEqual(asks(find), ["shots"]);
   assert.match(find("[data-test=ask-help]")!.textContent!, /Revue/);

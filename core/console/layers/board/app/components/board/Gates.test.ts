@@ -17,7 +17,7 @@ const text = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " "
 
 test("544:C1 the tally counts the receivable cards first, then a pill per kind in the fixed order, each a number of cards", async () => {
   const { find, findAll } = await mount(Gates, { gates: GATES });
-  assert.equal(text(find("[data-test=board-gates-ok]")), "2cartes recevables");   // the figure, then the hidden words
+  assert.equal(text(find("[data-test=board-gates-ok]")), "2cartes recevables");
   assert.deepEqual(findAll("[data-test=board-gates-tally] > span").map((c) => c.getAttribute("data-kind")), ["ok", "missing", "talk"]);
 });
 

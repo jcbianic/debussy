@@ -1,6 +1,3 @@
-// The Director's answer given where the question is shown on a board (a tile): the journal line it writes (`answer`, to whom asked, ADR 0040) and
-// « Lui redire » (`retell`, the same body told again to its recipient), each followed by a toast that says what telling came to, or why it did not.
-// `refresh` reads the board again. A refusal keeps the board as it was.
 import type { AskReply } from "~/utils/receipt";
 
 export function useBoardAnswer(refresh: () => Promise<unknown>) {

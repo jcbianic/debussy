@@ -19,7 +19,6 @@ const flow: BoardFlow = {
   stages: ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase(), states: [id] })),
   stage_edges: [{ source: "a", target: "b", types: ["work"], back: false }, { source: "b", target: "c", types: [], back: false }],
 };
-// The same board, its states grouped in two big steps: a and b, then c.
 const grouped: BoardFlow = {
   ...flow,
   states: flow.states.map((s) => ({ ...s, stage: s.id === "c" ? "two" : "one" })),
@@ -99,7 +98,6 @@ test("a zone folds and unfolds with its button; folded, it is a box of its steps
   assert.deepEqual(emitted.fold!.at(-1), ["one"]);
 });
 
-// A board that says who stands where: the Director's verdicts open `plan` and, again, `implement`; `plan` may be asked a prototype; a Stage Steward stands on `landing`, recruits on the rest.
 const cast: BoardFlow = {
   ...flow,
   states: [
@@ -247,7 +245,6 @@ test("the name of the state chosen is in bold in its facts, and its box is outli
   assert.match(css, /\.board-flow__node\[data-selected\] \.board-flow__box \{ stroke-width: 3; stroke: var\(--sk-accent\); \}/);
 });
 
-// The Debussy board: each gate is drawn on the box where the card produces it, the state before the one it opens.
 const debussy = (more = {}) => props({ flow: DEBUSSY_FLOW, type: "work", ...more });
 const opens = (els: Element[]) => els.map((e) => e.getAttribute("data-opens"));
 const word = (e: Element | null) => [...e!.querySelectorAll("text")].at(-1)!.textContent!.trim();

@@ -43,7 +43,7 @@ test("moving from a view to another reads nothing; leaving and coming back reads
   const on = shallowRef(true);
   const { unmount } = await mountComposable(() => useAgentLibrary(() => on.value));
   assert.deepEqual(count(), [1, 1, 1, 1, 1]);
-  on.value = true;   // another view of the Library: `onLibrary` stays true
+  on.value = true;
   await settle();
   assert.deepEqual(count(), [1, 1, 1, 1, 1]);
   on.value = false;
@@ -61,7 +61,7 @@ test("the tab of each view counts what it holds, by source", async () => {
   await settle();
   assert.deepEqual(result.tallies[tk("agent.libraryPage.viewSkills")]!.value, { "acme/s": 2, "": 1 });
   assert.deepEqual(result.tallies[tk("agent.libraryPage.viewAvatars")]!.value, { "acme/s": 1 });
-  assert.deepEqual(result.tallies[tk("agent.libraryPage.viewAgents")]!.value, { "acme/s": 1 });   // the package's agent is no one of the sources'
+  assert.deepEqual(result.tallies[tk("agent.libraryPage.viewAgents")]!.value, { "acme/s": 1 });
   assert.deepEqual(result.tallies[tk("agent.libraryPage.viewPersonas")]!.value, { "acme/s": 1 });
   assert.deepEqual(result.tallies[tk("agent.libraryPage.viewSources")]!.value, { "acme/s": 1 });
   assert.deepEqual(result.tallies[tk("agent.libraryPage.viewUpdates")]!.value, { "acme/s": 1 });

@@ -1,19 +1,13 @@
 <script setup lang="ts">
-// One setting of a section: its label, its value as the view says it (never a constant of the console), where it comes from (the file, this machine, the
-// instance) and, for the file's, its line: its line as a short chip (a link into the editor while the editor shows this file, `linked`), or a discreet tag « défaut » whose title says what the default does
-// when the file does not write it. A setting of this machine has no line: it leads to the board's page, where it is set. Presenter.
+// the value as the view says it, never a constant of the console
 defineProps<{
   label: string;
   value?: string;
   source: "file" | "machine" | "instance";
-  /** Its line in the file; 0: the file does not write it, the setting takes its default. */
   line?: number;
   linked?: boolean;
-  /** What the default does, said when the file writes nothing of it. */
   fallback?: string;
-  /** Where a setting of this machine is set. */
   to?: string;
-  /** What is done there, said by the link (« se règle sur la page du board » when none). */
   action?: string;
   dataKey?: string;
 }>();

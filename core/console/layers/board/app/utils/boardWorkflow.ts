@@ -1,29 +1,19 @@
-// How a board's workflow is laid out on the page. The rank, the edges, which of them go back, the columns (the big steps) and the
-// edges between them are the Board brick's (`workflow`); here they only become coordinates. A board whose columns hold one state each
-// is flat: a box per state in the column of its rank, a curve per `from`. Otherwise a zone per column, left to right: unfolded, its
-// states stacked, with their links and their returns; folded, one box, and the links in or out of it become one per pair of zones.
-// Without Vue or Nuxt: tested by `pnpm test`.
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
 import type { BoardFlow, WorkflowEdge, WorkflowStage, WorkflowState } from "./boards";
 
 export const FLOW_BOX = { w: 156, h: 48, gapX: 64, gapY: 28, pad: 16 };
-/** A zone: its side room (for the links inside it), its header (its name, its fold), the room under its boxes, the room between two. */
 export const FLOW_ZONE = { side: 36, head: 38, foot: 18, gap: 40 };
 
 export type FlowNode = { state: WorkflowState; x: number; y: number; lit: boolean };
-/** A link: `stage` when it is one of the aggregated links between zones, which no click selects. */
 export type FlowLink = { edge: WorkflowEdge; key: string; d: string; lit: boolean; stage: boolean };
 export type FlowZone = { stage: WorkflowStage; x: number; y: number; w: number; h: number; folded: boolean; lit: boolean };
 export type FlowLayout = { width: number; height: number; nodes: FlowNode[]; links: FlowLink[]; zones: FlowZone[] };
 
 type Rect = { x: number; y: number; w: number; h: number };
 
-/** A link's identity, `source>target`. */
 export const flowKey = (e: { source: string; target: string }) => `${e.source}>${e.target}`;
 
-/** A forward link leaves the right side of its source and enters the left side of its target; one that goes back (or stays) leaves
- *  the bottom of its source, swings under both boxes and enters the bottom of its target. */
 function curve(a: Rect, b: Rect, back: boolean, floor = 0): string {
   if (!back) {
     const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mid = (x1 + x2) / 2;
@@ -40,20 +30,16 @@ function against(a: Rect, b: Rect): string {
   return `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
 }
 
-/** A link to a zone further on goes over the ones between: from the top of its source to the top of its target. */
 function over(a: Rect, b: Rect, lift: number): string {
   const x1 = a.x + a.w / 2, x2 = b.x + b.w / 2, top = Math.min(a.y, b.y) - lift * 1.2;
   return `M${x1},${a.y} C${x1},${top} ${x2},${top} ${x2},${b.y}`;
 }
 
-/** A link between two boxes of one zone: forward on its right side, a return on its left. */
 function beside(a: Rect, b: Rect, back: boolean): string {
   const x = back ? a.x : a.x + a.w, bulge = back ? -FLOW_ZONE.side * 0.8 : FLOW_ZONE.side * 0.8, y1 = a.y + a.h / 2, y2 = b.y + b.h / 2;
   return `M${x},${y1} C${x + bulge},${y1} ${x + bulge},${y2} ${x},${y2}`;
 }
 
-/** The workflow placed. `type` (a card type's id, or "" for the board): what is not on its path is left unlit. `folded`: the zones
- *  (stage ids) drawn as one box. A link goes round the zones between its ends, not through them. A flat board (the brick says so) has no zone. */
 export function flowLayout(flow: BoardFlow, type = "", folded: readonly string[] = []): FlowLayout {
   return flow.flat ? flatLayout(flow, type) : zonedLayout(flow, type, folded);
 }
@@ -106,8 +92,7 @@ function zonedLayout(flow: BoardFlow, type: string, folded: readonly string[]): 
   const lit = (e: WorkflowEdge) => !type || e.types.includes(type);
   for (const e of flow.edges) {
     const a = stageOf.get(e.source)!, b = stageOf.get(e.target)!;
-    if (!open(a) || !open(b)) continue;  // one end is folded: the link is aggregated below
-    // Between two zones, back is where the zones stand (the columns may run against the states' order); in one, the states' order.
+    if (!open(a) || !open(b)) continue;
     const d = a === b ? beside(box.get(e.source)!, box.get(e.target)!, e.back) : place.get(b)! < place.get(a)! ? against(box.get(e.source)!, box.get(e.target)!) : curve(box.get(e.source)!, box.get(e.target)!, false);
     links.push({ edge: e, key: flowKey(e), d, lit: lit(e), stage: false });
   }
@@ -132,7 +117,6 @@ const NEEDS = {
   tested: tk("board.flowFacts.need.tested"),
 };
 
-/** What it takes to enter a state, one phrase per hand (you, the handler, the sub-cards), in the catalogue's words; the file's own labels stay as written. Empty: nothing. */
 export function entryWords(state: BoardFlow["states"][number], { t, label }: Pick<Tongue, "t" | "label">): { hand: string; needs: string }[] {
   const word = (n: BoardFlow["states"][number]["entry"][number]) =>
     n.kind === "demanded" && n.demandable.length ? t("board.flowFacts.need.demanded", { types: n.demandable.join(", ") }) : label(NEEDS[n.kind], { label: n.label });
@@ -142,7 +126,6 @@ export function entryWords(state: BoardFlow["states"][number], { t, label }: Pic
   });
 }
 
-/** What a selected state or link says, for the rail: a line per fact, in words. */
 export function flowFacts(flow: BoardFlow, selected: string, tongue: Tongue): { title: string; lines: string[]; line: number } | null {
   const { t } = tongue;
   const s = flow.states.find((x) => x.id === selected);

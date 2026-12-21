@@ -14,7 +14,7 @@ test("the team lists every agent with its posts and its state, the Steward first
   const rows = findAll("[data-test=board-recruit]");
   assert.equal(find("[data-test=board-team]")!.getAttribute("aria-label"), "Équipe du board");
   assert.equal(rows.length, 2);
-  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward\s*au repos/);   // the Steward heads the list
+  assert.match(rows[0]!.textContent!, /RAVEL\s*Board Steward\s*au repos/);
   assert.match(rows[1]!.textContent!, /SATIE\s*Stage Steward todo, Stage Steward done\s*au travail/);
   assert.ok(rows[0]!.querySelector("[data-head]"));
   assert.equal(rows[1]!.querySelector("[data-head]"), null);
@@ -86,10 +86,10 @@ test("« Recruter » opens the choice; one click on an agent recruits it, and no
   assert.deepEqual(closed.emitted.toggle, [[]]);
   const farrenc = option("farrenc");
   const open = await mount(Team, { recruits: [recruit("ravel")], head: "ravel", atWork: [], adding: true, options: [farrenc, option("chopin")] });
-  assert.equal(open.find("[data-test=board-recruit-option-id]"), null);   // the id is copied from the team, never read here
+  assert.equal(open.find("[data-test=board-recruit-option-id]"), null);
   (open.findAll("[data-test=board-recruit-option]")[0] as HTMLElement).click();
   assert.deepEqual(open.emitted.recruit, [[farrenc]]);
-  assert.equal(open.findAll("[data-test=board-recruit-post]").length, 0);   // no second step
+  assert.equal(open.findAll("[data-test=board-recruit-post]").length, 0);
   const none = await mount(Team, { recruits: [recruit("ravel")], head: "ravel", atWork: [], adding: true, options: [] });
   assert.ok(none.find("[data-test=board-recruit-none]"));
 });
@@ -113,13 +113,13 @@ test("each line's ⋯ menu offers a dismissal that asks to be confirmed, and a h
   assert.equal(dismiss.textContent!.trim(), "Renvoyer du board");
   dismiss.click();
   await nextTick();
-  assert.deepEqual(emitted.dismiss ?? [], []);   // not yet: it asks
+  assert.deepEqual(emitted.dismiss ?? [], []);
   assert.equal(dismiss.textContent!.trim(), "Confirmer le renvoi");
   dismiss.click();
   await nextTick();
   assert.deepEqual(emitted.dismiss, [["farrenc"]]);
   assert.equal(find("[data-test=board-recruit-menu]"), null);
-  (findAll("[data-test=board-recruit-actions]")[0] as HTMLElement).click();   // the holder's
+  (findAll("[data-test=board-recruit-actions]")[0] as HTMLElement).click();
   await nextTick();
   assert.equal((find("[data-test=board-recruit-dismiss]") as HTMLButtonElement).disabled, true);
   assert.match(find("[data-test=board-recruit-kept]")!.textContent!, /tient le poste Board Steward/);

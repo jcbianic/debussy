@@ -1,5 +1,4 @@
-// A board's stays for its stats page (ADR 0078, D11) and the stats beside them (« Par type »): read once when the page opens, and again only when the
-// board changes, never polled: the stays replay the journal of every card of the board. A failed read says why and keeps nothing.
+// read once when the page opens, and again only when the board changes, never polled
 import type { Ref } from "vue";
 
 export function useBoardStays(id: Ref<string>) {

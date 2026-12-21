@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// « Ajouter à un agent » (ADR 0098), the connectors' « Installer sur… »: an icon that opens the agents the instance has a file for, each ticked where its key
-// names the server, with its mode; ticking attaches, unticking detaches, and the note says the effect comes at the agent's next mission. An agent whose
-// harness ignores `mcp` is disabled and says why. A server no file defines has no act. Presenter: it emits `attach` and `detach` with the agent's id.
 import { connectorMode, connectorTargets, type ConnectorEntry } from "../../utils/agentConnectors.ts";
 import type { AgentListing } from "../../utils/assignments";
 

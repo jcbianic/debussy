@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The « Routines » fold of a board's rail, after « En attente »: the cards the board opens by itself, one head per routine that opens its panel (BoardRoutines).
-// Its count is the routines that something stops (the switch, the quota, the places: `boardRoutinesBlocked`), in the alert tone and none at 0; the
-// rail folded into a gutter keeps it on the section's icon. It is drawn when the board declares a routine (the page decides); the board says nothing else here.
-// `chosen`: the routine a link asked for, ringed. Presenter: it emits the routine asked for; the page acts (useBoard).
 import type { BoardRoutine } from "../../utils/boardRoutines";
 
 const props = defineProps<{ board: string; routines: BoardRoutine[]; clock: () => number; busy: boolean; failure: string; chosen?: string }>();

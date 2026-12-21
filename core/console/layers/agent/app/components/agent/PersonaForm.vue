@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A persona written from a form (ADR 0096): its name, its face (an image the instance pulled, `avatars/…`, or the path it already has), its personality
-// and, when it exists, its word, whose change is a rename (one act, file and line) that `save` carries as `to`. Presenter: the page writes. Removing is refused by the brick
-// while an agent plays it, and says who.
 import type { PersonaView } from "../../utils/assignments";
 
 const props = defineProps<{ persona: PersonaView | null; faces: string[]; busy?: boolean; error?: string }>();
@@ -13,7 +10,7 @@ const personality = ref(props.persona?.personality ?? "");
 const choices = computed(() => (face.value && !props.faces.includes(face.value) ? [face.value, ...props.faces] : props.faces));
 function submit() {
   const current = props.persona?.word ?? "";
-  const to = current && word.value.trim() !== current ? word.value.trim() : "";   // a changed word is a rename, which the page does before it writes
+  const to = current && word.value.trim() !== current ? word.value.trim() : "";
   emit("save", current, name.value, face.value, personality.value, to);
 }
 </script>

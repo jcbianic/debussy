@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The dock of the page's sections: the families again, small, once the grids have scrolled away: a chip per family (its icon, its figure, a dot when it is to look at or in
-// error), the one of the section on screen current and naming itself, the others naming themselves in their title and their label. It docks under the page's header
-// (`page-dock`) and scrolls on its own when it overflows. A separator sets the families read across apart from the file's. Presenter: the page says when it shows, and which is current.
 import type { BoardFamily } from "../../utils/boardSettings";
 
 defineProps<{ families: BoardFamily[]; current?: string; shown?: boolean }>();

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Put a card on the board: its type first, as joined buttons, when the board declares several (the first by default), then what is asked, then a title (one of the two is enough: left empty,
-// the handler gives it one); what it asks for its next step (BaseAsk, flat: the step is implicit, the first after its birth that makes something demandable, ADR 0044 D3; the later ones are asked at a verdict or by a demand of their own); it is born in the board's state marked as its start (`born`, its label). A card is created here, in its board. Presenter: the page holds the form
-// (v-model:form) and sends it (useBoard). `trigger` is the button that opens it (none: the page opens it, as the floating one does); the slot
-// `top` is above the fields, `last` below them (the tuning, when the type offers it: the page puts its region there).
 import type { BoardCardType, BoardState, NewBoardCard } from "../../utils/boards";
 
 const props = withDefaults(defineProps<{ busy: boolean; error: string; types?: BoardCardType[]; states?: BoardState[]; born?: string; trigger?: string; title?: string }>(), { types: () => [], states: () => [], born: "", trigger: undefined, title: undefined });
@@ -22,7 +18,7 @@ const steps = computed(() => {   // the first step ahead of its birth on its typ
   return props.states.filter((s) => ahead.includes(s.id) && s.demandable.length).map((s) => ({ state: s.id, label: s.label, demandable: s.demandable })).slice(0, 1);
 });
 const where = computed(() => (props.born ? t("board.newCard.bornIn", { state: props.born }) : t("board.newCard.bornInDefault")));
-const named = computed(() => ({ trigger: props.trigger ?? t("board.card.new"), title: props.title ?? t("board.card.new") }));   // the defaults say the words of the reader's language
+const named = computed(() => ({ trigger: props.trigger ?? t("board.card.new"), title: props.title ?? t("board.card.new") }));
 defineEmits<{ submit: [] }>();
 </script>
 

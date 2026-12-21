@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A skill as a tile (ADR 0066): its source (and folder), state, name and description cut to two lines. The name is the button that opens it,
-// its ::after covering the tile; the `act` slot sits above, so no button holds another. Presenter: it knows no agent and no mode.
 import type { LibrarySkill } from "../../utils/agentSkills";
 
 defineProps<{ name: string; skill: LibrarySkill | null; folder?: string; tone?: "bad" | "warn" }>();

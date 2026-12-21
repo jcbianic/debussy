@@ -21,7 +21,7 @@ test("at work: the card it treats leads to its page, with its title, when it was
   assert.match(text(find("[data-test=steward-now]")), /Dernière carte dite, à 09:57/);
   assert.equal(text(find("[data-test=steward-now-run]")), "run 2 min 40 s");
   assert.equal(text(find("[data-test=steward-now-step]")), "Read src/export.py");
-  assert.equal(find("[data-test=steward-now-said]"), null);   // what it said last is for when it rests
+  assert.equal(find("[data-test=steward-now-said]"), null);
   assert.equal(find("a[href='/observability/sessions/s1']")!.textContent, "task-flux-1");
 });
 

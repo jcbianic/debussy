@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// The tuning of a card in its form (ADR 0115, card 353): a fold, closed, last, whose head says what the card would run with (« Claude Code · Opus ·
-// Haut — défauts de l'agent »); open, the harness, the model and the effort, each with the line that says where its value comes from, and the way
-// back to the default. A harness that holds no model (Vibe) locks the other two and warns of what it does not hold; one that cannot launch is
-// greyed, with its reason and the link to the account. Presenter: `pick` says what was chosen (a field and a value, "" for the default); the region holds the draft.
+// a harness that cannot launch is greyed, with its reason and the link to the account
 import { harnessShown } from "../../../../../app/utils/provider.ts";
 import { EFFORTS, MODELS, effortSegments, modelChoiceLabel } from "../../../../../app/utils/models.ts";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";

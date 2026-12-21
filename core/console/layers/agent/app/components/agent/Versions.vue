@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// An agent's versions, newest first (ADR 0042, D2): its fingerprint, when the first of its assignments was born, how many were and what they
-// cost, always shown together (D9); the one the core and the instance declare now says so. A row opens its version (`open`, the number in the
-// address): its figures and the missions born of it, each leading to its session, with the way back to the list. A number the agent never had
-// opens nothing: the list. A chevron ends each row of the list (a button: the keyboard opens it too) and the row lights up under the pointer, so that it reads as openable.
-// The open version says itself on one line, its figures as icons and numbers (their words in the tooltip); its missions drop the version column, all the same. Props in, `open`, `close`, `page` and `size` out.
+// a number the agent never had opens nothing; the row lights up under the pointer so that it reads as openable
 import type { AgentAssignments, AgentVersion } from "../../utils/assignments";
 import type { Owners } from "../../../../../app/utils/owner";
 
@@ -26,7 +22,7 @@ const rowAttrs = () => ({ "data-test": "agent-version" });
 const { shortTime } = useFormat();
 const opened = computed(() => props.versions.find((v) => v.number === props.open));
 const before = computed(() => props.versions.find((v) => v.number === (props.open ?? 0) - 1));
-const folded = ref(false);   // the missions of the version, folded under its content
+const folded = ref(false);
 const bounds = computed(() => pageBounds(props.missions?.total ?? 0, props.at.page, props.at.size));
 </script>
 

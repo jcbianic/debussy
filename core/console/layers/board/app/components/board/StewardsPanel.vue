@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// The panel of what watches a board, the same slide-over as its Steward's (480 px, full screen on a phone, closed by Escape). A task steward or a
-// stage steward (the archivist's included), with no tab, read from top to bottom: who it is, its status, what it has cost; « Maintenant », what the
-// keeper shown is doing; for a stage steward, « Relèves » (its sessions, the cards each had, BoardStewardReliefs); its keepers (a line each, for a task steward: a click filters its queue and picks who is talked to); its queue (at work,
-// to tell, handled with their outcome); its rule, folded. A switch turns the whole panel into the conversation with the keeper, and back: the
-// message being typed stays. Its menu ⋯ is in the header (relieve, suspend or resume, ask for a change of rule), each act confirmed over the panel. (A routine has its own panel,
-// BoardRoutinePanel.) Presenter: the page reads and acts; the brick decides who is in charge, which card is next, when.
 import type { BoardKeeper, BoardRelief, BoardStewardState, BoardStewardsView } from "../../utils/boardStewards";
 
 const props = defineProps<{
@@ -18,7 +12,7 @@ const reason = defineModel<string>("reason", { required: true });
 const relievedKeeper = defineModel<string>("relievedKeeper", { required: true });
 defineEmits<{ choose: [name: string]; ask: []; switch: [id: string, on: boolean]; confirming: [what: "relieve" | "suspend" | "resume"]; dismiss: []; relieve: [] }>();
 
-const drafted = ref(false);   // a message is being written in the conversation, which stays mounted (hidden) behind the activity
+const drafted = ref(false);
 const { t } = useI18n();
 const tongue = useTongue();
 const m = computed(() => props.entry);
@@ -68,7 +62,6 @@ const views = computed(() => [
         </p>
         <BaseSegmented :model-value="view" :options="views" :label="t('board.panel.viewLabel')" data-test="steward-view" @update:model-value="pick" />
       </header>
-      <!-- Kept mounted behind the activity (`v-show`): the draft mark on the switch is the region's, and a conversation read when the panel opens shows at once (pinned by StewardsPanel.test). -->
       <BoardStewardTalk v-show="view === 'talk'" :entry="m" :target="target?.name ?? ''" :session="session" @choose="$emit('choose', $event)" @draft="drafted = $event" />
       <template v-if="view !== 'talk'">
         <section class="steward-sec">

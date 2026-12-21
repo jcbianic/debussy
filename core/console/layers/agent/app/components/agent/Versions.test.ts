@@ -75,8 +75,8 @@ test("it says what changed since the previous version: lines removed and added, 
   const { find, findAll } = await mount(Versions, { ...detail, missions: { assignments: [], total: 0 } });
   assert.deepEqual(findAll("[data-test=version-diff] [data-kind=del], [data-test=version-diff] [data-kind=add]").map((l) => l.textContent!.trim()), ["- Tu rends compte.", "+ Tu relis."], "the line removed, then the one added");
   const changes = find("[data-test=version-changes]")!.textContent!;
-  assert.match(changes, /tdd/);   // skills gained
-  assert.match(changes, /review/);   // and lost
+  assert.match(changes, /tdd/);
+  assert.match(changes, /review/);
   assert.match(changes, /WebFetch/);
 });
 

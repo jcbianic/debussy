@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The instance's catalogue of boards (ADR 0093, D5): each board a source offers, with its state, its source and, once pulled, a link to the board. A
-// source that moved since is a pill, nothing to choose. One offered is seen first, on the screen of trust, then pulled: « Voir et tirer » only asks
-// the page to open it. Presenter: the page acts (useBoardLibrary).
 import type { BoardOffer } from "../../utils/boardLibrary";
 
 const props = defineProps<{ offers: BoardOffer[]; busy?: boolean }>();

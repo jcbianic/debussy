@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The conversation with a steward, in its panel: who is talked to (for a task steward, a keeper among its keepers), and the conversation of its session,
-// which the Session layer's region reads, draws and says to (messages of the session). The keeper chosen is the panel's; `draft` says whether a message is being
-// written. Presenter: the region reads.
 import type { BoardStewardState } from "../../utils/boardStewards";
 
 defineProps<{ entry: BoardStewardState; target: string; session: { id: string; name: string } | null }>();

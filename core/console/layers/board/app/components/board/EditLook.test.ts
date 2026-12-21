@@ -12,7 +12,7 @@ test("the form offers the icons and colours the brick serves, and changes the pa
   const forms: unknown[] = [];
   const { find, findAll } = await mount(EditLook, { ...props(), "onUpdate:form": (f: unknown) => forms.push(f) });
   assert.deepEqual(findAll("[data-test=board-edit-icon] option").map((o) => o.getAttribute("value")), ["kanban", "rocket"]);
-  assert.deepEqual(findAll("[data-test=board-edit-color] option").map((o) => o.getAttribute("value")), ["", "red", "blue"]);  // none first
+  assert.deepEqual(findAll("[data-test=board-edit-color] option").map((o) => o.getAttribute("value")), ["", "red", "blue"]);
   const icon = find("[data-test=board-edit-icon]") as HTMLSelectElement;
   icon.value = "rocket";
   icon.dispatchEvent(new Event("change"));

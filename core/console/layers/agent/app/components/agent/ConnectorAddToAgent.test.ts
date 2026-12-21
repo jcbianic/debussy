@@ -1,5 +1,3 @@
-// « Ajouter à un agent »: the boxes ticked are the agents whose key names the server, each with its mode; ticking emits attach, unticking detach; an agent whose
-// harness ignores mcp is disabled with its reason; a server no file defines has no popover.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -22,14 +22,14 @@ test("the version open on its Versions view is in the URL, a whole number from 1
   assert.equal(agentVersion({ view: "versions", version: "2" }), 2);
   assert.equal(agentVersion({ view: "versions" }), null);
   for (const odd of ["0", "-1", "1.5", "x", ""]) assert.equal(agentVersion({ view: "versions", version: odd }), null);
-  assert.equal(agentVersion({ view: "costs", version: "2" }), null);   // another view: nothing is open
+  assert.equal(agentVersion({ view: "costs", version: "2" }), null);
 });
 
 test("its view is in the URL: its assignments by default, its instructions or its versions when asked", () => {
   assert.equal(agentTab({}), "assignments");
   assert.equal(agentTab({ view: "versions" }), "versions");
   assert.equal(agentTab({ view: "instructions" }), "instructions");
-  assert.equal(agentTab({ view: "learning" }), "assignments");   // the former view: back to the default
+  assert.equal(agentTab({ view: "learning" }), "assignments");
   assert.equal(agentTab({ view: "delegations" }), "delegations");
   assert.equal(agentTab({ view: "autre" }), "assignments");
   assert.deepEqual(agentTabQuery("assignments"), {});

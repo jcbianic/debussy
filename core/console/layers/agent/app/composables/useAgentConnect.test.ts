@@ -47,7 +47,7 @@ test("with `mcp = []` the attach is direct, without a warning", async () => {
 test("with no key, attaching opens the strict dialog and writes nothing; cancelling writes nothing either", async () => {
   const { result, unmount } = await setup(held(null, { strict: PLAN }));
   assert.equal(await result.attach(["linear"]), false);
-  assert.deepEqual(result.strict.value, { asked: ["linear"], picked: ["linear", "github"], plan: PLAN });   // the asked one, and those already called and defined; the plan is the brick's, asked for that key
+  assert.deepEqual(result.strict.value, { asked: ["linear"], picked: ["linear", "github"], plan: PLAN });
 assert.deepEqual(gateway.to("GET /api/agents/lead/strict").map((c) => c.query), [{ keep: ["linear", "github"] }]);
   result.cancelStrict();
   assert.equal(result.strict.value, null);
@@ -59,7 +59,7 @@ test("confirming sends connect and strict; the toast's Annuler sends account", a
   const { result, unmount } = await setup(held(null, { strict: PLAN }));
   await result.attach(["linear"]);
   await result.pick(["linear"]);
-  assert.deepEqual(gateway.to("GET /api/agents/lead/strict").at(-1)!.query, { keep: ["linear"] });   // the brick draws the plan again for each key
+  assert.deepEqual(gateway.to("GET /api/agents/lead/strict").at(-1)!.query, { keep: ["linear"] });
   assert.equal(await result.confirmStrict(), true);
   assert.deepEqual(patches(), [{ connect: ["linear"], strict: true }]);
   assert.equal(result.strict.value, null);

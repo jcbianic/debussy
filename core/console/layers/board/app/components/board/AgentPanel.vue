@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// A recruit's panel on a board's page (card 171): a drawer with two tabs, « En cours » (`BoardAgentWork`: what the agent does on the board, the one a click on an agent
-// opens, unless a conversation waits for the Director) and « Conversation » (`SessionTalkPane`, the conversation with it as the agent's page draws it, with the same
-// props, no file: the recruit's route takes none). `tab` is the page's; the panel says which the Director chooses. The drawer's own `title` is its accessible name. Presenter: the page chooses the thread and gives the route (`send`).
 import type { Persona } from "~/utils/persona";
 import type { BoardAgentWork as WorkRead, BoardPresence, BoardRecruit } from "../../utils/boardTeam";
 

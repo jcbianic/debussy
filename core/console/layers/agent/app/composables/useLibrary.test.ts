@@ -14,7 +14,6 @@ const avatars = [{ name: "bach.png", source: "acme/s", state: "offered", version
 const personas = [{ word: "farrenc", name: "Farrenc", face: "avatars/farrenc.png", personality: "", agent: "", agent_name: "", state: "offered", source: "acme/s", version: "", update: "" }] as PersonaView[];
 const templates = [{ id: "hr", state: "to_pull", agent: "", source: "", update: "" }, { id: "ravel", state: "to_pull", agent: "", source: "acme/s", update: "" }] as TemplateView[];
 
-/** The page's composable, with a `changed` that counts, and the lists the layout would have read under their keys. */
 async function page(onChange: () => void = () => {}) {
   nuxt.data.set(LIBRARY_KEYS.catalogue, { data: shallowRef(catalogue), error: shallowRef(undefined) });
   nuxt.data.set(LIBRARY_KEYS.sources, { data: shallowRef(sources), error: shallowRef(undefined) });
@@ -139,7 +138,7 @@ test("an agent is pulled at the version shown, then the layout is told; MOVED is
   assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234", { tdd: "abc1234" }), true);
   assert.deepEqual(gateway.to("POST /api/templates/ravel/pull")[0]?.body, { source: "acme/s", version: "abc1234", pins: { tdd: "abc1234" } });
   assert.equal(changes.n, 1);
-  assert.equal(result.pulledAgent.value, "a1");   // the id the screen links to; no persona is cast
+  assert.equal(result.pulledAgent.value, "a1");
   refuse = true;
   assert.equal(await result.pullAgent("ravel", "acme/s", "abc1234"), false);
   assert.match(result.failure.value, /est passée/);
@@ -152,7 +151,7 @@ test("the usage is read only on demand, then again after an act", async () => {
   gateway.on("POST /api/skills/pull", () => ["tdd"]);
   const { result, unmount } = await page();
   assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
-  await result.pull(["tdd"]); // an act before the usage was asked: it stays unasked
+  await result.pull(["tdd"]);
   assert.equal(gateway.to("GET /api/skills/sources/usage").length, 0);
   await result.readUsage();
   assert.equal(result.usage.value?.[0]?.used, 1);
@@ -195,7 +194,6 @@ test("a collection is pulled by its name alone, the brick adding what the instan
   await unmount();
 });
 
-// Reading one source again (the row's ↻): the page's own state, kept off `busy` and `failure` which belong to the whole page.
 const setSources = (list: SkillSource[]) => { (nuxt.data.get(LIBRARY_KEYS.sources) as { data: { value: SkillSource[] } }).data.value = list; };
 const setSkills = (list: LibrarySkill[]) => { (nuxt.data.get(LIBRARY_KEYS.catalogue) as { data: { value: LibrarySkill[] } }).data.value = list; };
 const two = [...sources, { ...sources[0]!, source: "acme/t", commit: "aaa0001" }] as SkillSource[];

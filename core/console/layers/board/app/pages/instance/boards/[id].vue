@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// A board's configuration, a page of the instance (reached from the list of its boards), in two modes (`?vue=`): the view, what the board is set to do,
-// and the file, its definition to edit (and, when it no longer reads, why, to repair it); the workflow it draws is a section of the view, which follows the draft; a banner above both says how the
-// file stands and, while a draft waits, that the view shows the active definition. Its issue groups (this machine's, kept by the ledger: what its cards are armed from) and its lots (the same);
-// in the rail, its steward's conversations (which open its panel), its definition (the date of the active one, how its file stands, the cards late) and its posts held (folded): its repositories, their clones and its recipes are sections of the view. In the file's mode, the file alone: its path, its state and its text; the drawing, the groups and the clones are sections of the view. Its steward has its pill in the header, as on the board's own page, and its panel with the conversation. Its file is read when shown, not on every tick: « Relire le fichier » reads it again. It alone reads and
-// acts; the components present.
 import { BOARD_COMMANDS } from "../../../utils/boards";
 
 definePageMeta({ crumbs: [{ label: tk("shell.crumbs.instance"), to: "/instance" }, { label: tk("shell.sidebar.boards"), to: "/instance/boards" }, { param: "id" }], commands: BOARD_COMMANDS });
@@ -14,44 +9,37 @@ const copy = useCopyId();
 const now = useNow();
 useCrumbName(id, () => c.data.value?.board.name);   // the crumb says the board's name, never its id
 const { mode, data, error, file, flow, flowProblem, selected, lit, flowType, zonesFolded, cursor, draft, dirty, editing, paths, cloning, grouping, groupForm } = c;
-// Its steward's conversation, read while the panel is open; what is told is read again once told.
-const talk = useBoardSteward(data, c.refresh, true);   // `always`: the rail lists its conversations
+const talk = useBoardSteward(data, c.refresh, true);
 const narrow = useAside().narrow;
 const speaker = useDirectorSpeaker();
-const director = computed(() => directorVoice(speaker.director.value));   // the Director's face on the workflow: the shell's, as the header draws it
-const { docked } = useBoardDockedTalk(talk.open);   // above 1100 px the conversation is a column beside the drawing, which stays within reach
-// The state chosen in the drawing goes with the message (a cross lets it go); a state the steward names, pressed, is chosen, and under 1100 px the panel steps aside to show it.
+const director = computed(() => directorVoice(speaker.director.value));
+const { docked } = useBoardDockedTalk(talk.open);
 const dropped = ref(false);
 const about = computed(() => { const s = dropped.value ? undefined : flow.value?.states.find((x) => x.id === selected.value); return s ? { id: s.id, label: s.label } : null; });
 watch(selected, () => { dropped.value = false; });
 const tongue = useTongue();
-const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));   // its face and its name even before it has a conversation
+const stewardFace = computed(() => talk.stewardPersona.value ?? flowPersona(flow.value, flow.value?.steward ?? ""));
 const send = async (text: string, attached: File[]) => { await c.tell(aboutMessage(text, about.value, tongue.value), attached, talk.target.value); await talk.told(); };
-const message = ref("");   // the panel's request field, which this page does not use
+const message = ref("");
 const files = ref<File[]>([]);
 const pickState = (id: string) => { selected.value = id; if (narrow.value) talk.open.value = false; };
-// From the rail: a conversation shown, or begun, in the panel.
 const showTalk = (name: string) => { talk.pick(name); talk.open.value = true; };
 const beginTalk = () => { talk.begin(); talk.open.value = true; };
-// Its team, for the posts held (the Postes fold of the rail): the same read as the board's page, from the board's own route.
 const team = useBoardRecruits(id, () => data.value?.board.updated_at ?? "");
-const routined = useBoardRoutines(id, c.data, c.ready);   // the same read as the board's page: one key
+const routined = useBoardRoutines(id, c.data, c.ready);
 await Promise.all([c.ready, team.ready, routined.ready]);
-// Its commands' acts (ADR 0031): the previous and the next conversation with its steward, while the panel is open with two or more.
 useCommands(() => boardActs({ step: talk.open.value && talk.walkable.value.length > 1 ? talk.step : undefined, steward: data.value?.board.steward ? () => { talk.open.value = !talk.open.value; } : undefined }));
 const { t } = useI18n();
 const health = computed(() => (data.value ? boardHealth({ file: file.value, board: data.value.board, dirty: dirty.value, refused: c.placesProblem.value, stale: c.stale.value }) : null));
 const modes = computed(() => [{ id: "view" as const, label: t("board.settings.mode.view") }, { id: "file" as const, label: t("board.settings.mode.file") }]);
-// What the view says: a family per table of the file (its status, its count, its lines), over the active definition's places; a routine held makes its family warn.
 const families = computed(() => (data.value ? boardSettings(data.value, c.places.value, team.recruits.value, routined.routines.value) : []));
 const tally = computed(() => boardTally(families.value));
 const alerts = computed(() => boardAlerts(families.value));
 const settings = useTemplateRef("settings");
-// From the banner: to a family's section, from the file's mode too.
 const gotoFamily = async (id: string) => { if (mode.value !== "view") await c.setMode("view"); await nextTick(); settings.value?.goto(id); };
 const label = useLabel();
 useHead({ title: () => t("board.configTitle", { name: data.value?.board.name ?? id.value }) });
-useCrumbName(id, () => data.value?.board.name);   // reached by its emitted id, its crumb says its name
+useCrumbName(id, () => data.value?.board.name);
 </script>
 
 <template>

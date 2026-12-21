@@ -43,7 +43,7 @@ test("an edit starts from the text, is written straight in the file, then the do
   gateway.on("GET /api/agents/architect/documents/read", () => read("# Vue\n"));
   gateway.on("PUT /api/agents/architect/documents", () => read("# Revu\n", [{ at: "2026-11-18T09:30:00Z", by: "director", size: 7 }]));
   const { result, unmount } = await mountComposable(() => useAgentDocuments(ref("architect"), ref(true)));
-  assert.equal(await result.save(), false);   // nothing open, nothing being edited
+  assert.equal(await result.save(), false);
   await result.open("repo:docs/architecture/overview.md");
   result.edit(true);
   assert.deepEqual([result.editing.value, result.draft.value], [true, "# Vue\n"]);

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// « Relèves » of a stage steward's panel: a thread of reliefs, one under the other, the latest first (the brick orders them and says what each had in hand).
-// A relief's head: #n, its span, how many cards; its cards as chips that wrap (mark, number, relay « 6→ » received from relief 6, « →7 » passed to 7). The relief at
-// work is unfolded, a card a line with its outcome, the time of its notice and its relay, and a link to its session; the others unfold on click. Nothing born yet:
-// an empty box that says so. Presenter: its only state is which reliefs were turned over.
 import type { BoardReliefOf, BoardStewardState } from "../../utils/boardStewards";
 
 const props = defineProps<{ reliefs: BoardReliefOf[]; reliefsOut: number; agents: BoardStewardState["agents"]; states: { id: string; label: string }[]; now: number }>();

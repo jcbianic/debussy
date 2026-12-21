@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The catalogue of personas (ADR 0096, ADR 0093): each persona a source offers or the instance has, with its face, its name, its personality
-// (read before the pull: it enters an agent's instructions), its state and its source, and a mark when its source holds another file (the
-// choice, replace or keep, is in the tab Updates). One a source offers is pulled from here, with its avatar; nothing is cast. Presenter: the
-// page acts (useLibrary).
 import type { PersonaView } from "../../utils/assignments";
 
 defineProps<{ personas: PersonaView[]; busy?: boolean }>();

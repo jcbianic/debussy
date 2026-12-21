@@ -1,14 +1,10 @@
 <script setup lang="ts">
-// A recruit in the header: a round face with a dot that says its state (au travail, silencieux: none while the board cannot say), and a mark of its own (`data-awaits`, in `--sk-human`) while a conversation
-// waits for the Director's answer. Hovering or focusing it opens its peek (`BoardAgentPeek`, in a popover; the open state goes out as `peek`: the agent, or "" once closed, so the page reads
-// what it does only meanwhile); a click closes the peek and opens the panel. A presenter: it emits whom to talk to and whom is peeked at.
 import type { BoardAgentWork, BoardPresence, BoardRecruit } from "../../utils/boardTeam";
 
 const props = defineProps<{ recruit: BoardRecruit; presence?: BoardPresence; work?: BoardAgentWork | null; held?: boolean }>();
 const emit = defineEmits<{ open: [agent: string]; peek: [agent: string]; talk: [agent: string] }>();
 const tongue = useTongue();
 const peeking = ref(false);
-// `held`: a panel is open (the page says so): it is the answer, so no peek opens over it, and the face that opened it is not peeked at again by the focus it keeps.
 const setPeek = (on: boolean) => {
   if (on && props.held) return;
   peeking.value = on;

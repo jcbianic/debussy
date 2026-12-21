@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The region of the Library's view Connectors (ADR 0104 D3): it reads the catalogue and the agents' names through useAgentConnectorsCatalogue, narrows the
-// rows by the term it is given and draws the presenter, or what stands in its place: the reading, the failure, no row under the term. It binds no key.
 import type { LibraryFilter } from "../../../../../app/utils/libraryFilter";
 
 const props = defineProps<{ filter: LibraryFilter; now: number }>();

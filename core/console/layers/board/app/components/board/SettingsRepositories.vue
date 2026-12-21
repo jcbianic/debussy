@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Dépôts (ADR 0056): a row per repository the board moves its cards forward (ADR 0056): its id and owner/name (the default one marked), its role, and its clone on this machine (there or not, and where: an agent clones it, not Debussy),
-// with its line. The Product of the instance, which a file that names none gets, has no line, and says it is by default. A clone absent makes its row, and the family, to look at. The form to designate another path is the page's, under the table. Presenter.
 import type { BoardClone, BoardView } from "../../utils/boards";
 
 const props = defineProps<{ repositories: BoardView["repositories"]; clones: readonly BoardClone[]; places: Record<string, number> | null; linked: boolean }>();

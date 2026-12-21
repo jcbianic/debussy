@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The « Depuis une PR » tab of the arming dialog, whole (ADR 0104 D3, card 442): it takes the board's id and whether the dialog is open,
-// reads (`useBoardArmPull`: the pull requests of a group, one by its address), arms, and tells `armed` so the page closes the dialog.
-// The list and the address are on the left, the pull request seen before it is armed on the right.
 const props = defineProps<{ board: string; open: boolean }>();
 const emit = defineEmits<{ armed: [] }>();
 const p = useBoardArmPull(() => props.board, () => props.open, () => emit("armed"));

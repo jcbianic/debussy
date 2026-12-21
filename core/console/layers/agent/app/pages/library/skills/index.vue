@@ -1,14 +1,11 @@
 <script setup lang="ts">
-// Orchestrator: the view Skills of the Library (ADR 0077, ADR 0088; each view is a page, `/library/<kind>`): the skills of the instance and those
-// its sources offer, one state each, pulled from here and installed on an agent. « Écrire un skill » makes one in skills/ and opens its page. Read when shown,
-// never polled (the brick reads git): useLibrary alone reads and acts; the agent/ components only show.
 definePageMeta({ crumbs: [{ label: tk("agent.libraryPage.title") }], library: { label: tk("agent.libraryPage.viewSkills"), order: 10 } });
 const { t } = useI18n();
 const bar = useLibraryBar();
 const skills = useLibrary(bar.changed);
 const catalogue = computed(() => skills.catalogue.value ?? []);
 const sources = computed(() => skills.sources.value ?? []);
-const found = computed(() => catalogue.value.some((s) => skillMatch(s, bar.filter.value)));   // the catalogue narrowed by the bar, as its sections will be
+const found = computed(() => catalogue.value.some((s) => skillMatch(s, bar.filter.value)));
 const writing = ref(false);
 const write = async (name: string, description: string) => {
   const made = await skills.write(name, description);

@@ -5,7 +5,6 @@ import { rangeScale } from "../../../../app/utils/rangeScale.ts";
 
 export type BoardStats = Schemas["BoardStats"];
 
-/** What a board has cost and delivered as the rail's facts: the brick computed every figure, this words them (« — »: nothing to draw it from). */
 export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
   const { t } = tongue;
   return [
@@ -61,7 +60,6 @@ export function boardTypeCells(types: readonly BoardStats["by_type"][number][], 
   return types.map((r) => ({ type: r.type, label: r.label, cells: [cell(r, "cost"), cell(r, "lead")] }));
 }
 
-/** One cell of a type: its cost or its lead. */
 export type BoardTypeCell = ReturnType<typeof boardTypeCells>[number]["cells"][number];
 
 export type BoardStays = Schemas["BoardStays"];

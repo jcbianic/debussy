@@ -15,7 +15,7 @@ test("nothing is read while no agent is peeked at, one read when it opens, a rea
   const { result, unmount } = await mountComposable(() => useBoardAgentWork("flux", () => agent.value));
   await tick(0);
   assert.equal(gateway.to(ROUTE).length, 0);
-  const read = () => result.work.value;   // read again: the assertion would narrow it
+  const read = () => result.work.value;
   assert.equal(read(), null);
   agent.value = "ravel";
   await tick(0);

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The lot of a card, picked from its tile (card 584), for the `mark` slot: a small button that opens a menu of the board's open lots (the one the card carries ticked) and « Sans lot ».
-// A landed lot the card carries is shown, disabled; the card may leave it. Choosing the lot already carried sends nothing. Presenter: the page acts (`useBoard.setLot`).
 import type { BoardLot } from "../../utils/boardLots";
 
 const props = defineProps<{ card: number; title: string; lot: string; lots: readonly BoardLot[]; busy: boolean }>();

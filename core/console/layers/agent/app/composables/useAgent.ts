@@ -1,5 +1,3 @@
-// One agent, its assignments, its versions and its learnings, read once per agent shown (the gateway reads its file for it: nothing
-// polls it), and again when the page asks (`refresh`: a learning launched).
 export function useAgent(id: Ref<string>) {
   const api = useAssignmentsApi();
   const asyncData = useRead(() => `agent-${id.value}`, () => api.agent(id.value));

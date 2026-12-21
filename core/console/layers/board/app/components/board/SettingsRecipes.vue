@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The section Recettes (ADR 0099): each recipe the file names, with its keys as the view says them (its label, its command, its folder, its repository, the seconds a server it launches has to answer, its skill), each on the line the
-// file writes it on or « par défaut » with what the default does, and the artifacts that cite it (`artifact_label (type_label)`). Presenter.
 import type { BoardView } from "../../utils/boards";
 
 const props = defineProps<{ recipes: BoardView["recipes"]; places: Record<string, number> | null; linked: boolean }>();
