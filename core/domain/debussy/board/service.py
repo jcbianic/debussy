@@ -99,7 +99,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
-from debussy.board.model import Lot, post_of, steward_name
+from debussy.board.model import Lot, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
