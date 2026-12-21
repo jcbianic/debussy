@@ -726,6 +726,7 @@
        "fold": false,
        "grouped": 0,
        "label": "framing",
+       "lots": {},
        "start": true,
        "state": "framing",
        "total": 3
@@ -745,6 +746,7 @@
        "fold": false,
        "grouped": 0,
        "label": "build",
+       "lots": {},
        "start": false,
        "state": "build",
        "total": 0
@@ -859,6 +861,9 @@
        "fold": false,
        "grouped": 0,
        "label": "done",
+       "lots": {
+        "": 1
+       },
        "start": false,
        "state": "done",
        "total": 1
@@ -1207,6 +1212,7 @@
        "fold": false,
        "grouped": 0,
        "label": "framing",
+       "lots": {},
        "start": true,
        "state": "framing",
        "total": 3
@@ -1226,6 +1232,7 @@
        "fold": false,
        "grouped": 0,
        "label": "build",
+       "lots": {},
        "start": false,
        "state": "build",
        "total": 0
@@ -1340,6 +1347,9 @@
        "fold": false,
        "grouped": 0,
        "label": "done",
+       "lots": {
+        "": 1
+       },
        "start": false,
        "state": "done",
        "total": 1
@@ -1688,6 +1698,7 @@
        "fold": false,
        "grouped": 0,
        "label": "framing",
+       "lots": {},
        "start": true,
        "state": "framing",
        "total": 3
@@ -1707,6 +1718,7 @@
        "fold": false,
        "grouped": 0,
        "label": "build",
+       "lots": {},
        "start": false,
        "state": "build",
        "total": 0
@@ -1726,6 +1738,7 @@
        "fold": false,
        "grouped": 0,
        "label": "done",
+       "lots": {},
        "start": false,
        "state": "done",
        "total": 0
@@ -2363,6 +2376,7 @@
        "fold": false,
        "grouped": 2,
        "label": "framing",
+       "lots": {},
        "start": true,
        "state": "framing",
        "total": 5
@@ -2382,6 +2396,7 @@
        "fold": false,
        "grouped": 0,
        "label": "build",
+       "lots": {},
        "start": false,
        "state": "build",
        "total": 0
@@ -2401,6 +2416,7 @@
        "fold": false,
        "grouped": 0,
        "label": "done",
+       "lots": {},
        "start": false,
        "state": "done",
        "total": 0
