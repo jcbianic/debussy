@@ -24,7 +24,7 @@ from debussy.build import Debussy
 
 GROUP = "debussy.gateway"
 
-Found = Callable[[], Mapping[str, Callable[[], Any]]]  # what provides gateway modules: extension names, each the loader of its module
+Found = Callable[[], Mapping[str, Callable[[], Any]]]
 
 
 def discover() -> dict[str, Callable[[], Any]]:

@@ -22,13 +22,11 @@ from debussy_cli import brand, checkout, common, instance, stack, wiring
 from debussy_cli.checkout import said
 from debussy_cli.instance import reloaded
 
-# ---- tell
-
 
 def test_tell_starts_a_session_and_prints_the_outcome(world, cli):
     r = cli("session", "tell", "--name", "alpha", "salut", "à", "tous", "--cwd", "/w")
     assert r.exit_code == 0 and r.output.strip() == "started alpha run 1"
-    assert world.agent.launches[0][0].prompt == "salut à tous"  # the words are joined
+    assert world.agent.launches[0][0].prompt == "salut à tous"
 
 
 def test_id_is_an_alias_of_name(cli, spawn):
@@ -40,7 +38,7 @@ def test_a_session_that_serves_a_brick_above_is_refused_create_with_exit_3(world
     boss = world.sessions.tell(Tell(name="boss", text="x", start=Start(owner="ticket:12"))).session
     r = cli("session", "tell", "--name", "free", "--create", "x", env={"DEBUSSY_SESSION_ID": boss})
     assert r.exit_code == 3 and "FREE_SESSION" in r.output
-    assert cli("session", "tell", "--name", "free", "--create", "x").exit_code == 0  # the Director creates as before
+    assert cli("session", "tell", "--name", "free", "--create", "x").exit_code == 0
 
 
 def test_tell_reads_a_prompt_file(world, tmp_path, cli):
@@ -74,7 +72,7 @@ def test_queued_outcome_exit_0(cli):
 
 
 def test_held_outcome_exit_0_with_its_reason(cli, spawn):
-    for n in "abcd":  # the capacity is 4
+    for n in "abcd":
         spawn(n)
     r = cli("session", "tell", "--name", "e", "x", "--create")
     assert r.exit_code == 0 and r.output.startswith("held e") and "en attente d'une place" in r.output
@@ -85,22 +83,19 @@ def test_tell_json(cli):
     assert out["outcome"] == "started" and out["name"] == "a"
 
 
-# ---- exit codes
-
-
 def test_exit_codes(world, cli):
-    assert cli("session", "tell", "--name", "ghost", "x").exit_code == 1  # unknown, no start options
+    assert cli("session", "tell", "--name", "ghost", "x").exit_code == 1
     assert cli("session", "show", "--name", "ghost").exit_code == 1
     cli("session", "tell", "--name", "alpha", "x", "--cwd", "/w")
-    assert cli("session", "tell", "--name", "alpha", "x", "--cwd", "/w").exit_code == 3  # it exists
+    assert cli("session", "tell", "--name", "alpha", "x", "--cwd", "/w").exit_code == 3
     world.paused = True
-    assert cli("session", "tell", "--name", "alpha", "y").exit_code == 3  # refused by a hard barrier
+    assert cli("session", "tell", "--name", "alpha", "y").exit_code == 3
 
 
 def test_a_rejected_request_is_exit_2_not_a_traceback(cli):
-    r = cli("session", "tell", "--name", "a", "--create")  # no text
+    r = cli("session", "tell", "--name", "a", "--create")
     assert r.exit_code == 2 and "text" in r.output and "Traceback" not in r.output
-    assert cli("session", "tell", "x").exit_code == 2  # no name, nothing to start it with
+    assert cli("session", "tell", "x").exit_code == 2
     assert cli("session", "stop").exit_code == 2
     assert cli("session", "archive").exit_code == 2
     assert cli("session", "tell", "--name", "a", "x", "--owner", "engine:x").exit_code == 2
@@ -114,9 +109,6 @@ def test_a_usage_error_is_exit_2(cli):
 def test_an_error_prints_its_code_and_reason(cli):
     r = cli("session", "show", "--name", "ghost")
     assert r.exit_code == 1 and r.output.startswith("NOT_FOUND:")
-
-
-# ---- show
 
 
 def test_show_prints_owner_requester_role_thread_runs_and_messages(cli):
@@ -180,9 +172,6 @@ def test_show_without_a_name_is_the_declared_session(cli, spawn):
     assert r.exit_code == 2 and "DEBUSSY_SESSION_ID" in r.output
 
 
-# ---- list
-
-
 def test_list_json_filters_and_limit(cli, spawn):
     spawn("a", thread="fil-1")
     spawn("b", thread="fil-2")
@@ -209,9 +198,6 @@ def test_list_all_includes_the_archived_and_filters_by_owner_and_role(cli, spawn
         assert [s["name"] for s in json.loads(cli("session", "list", "--json", *flag).output)["sessions"]] == ["b"]
 
 
-# ---- stop
-
-
 def test_stop_prints_the_run_it_interrupted_and_its_reason_is_shown(cli, spawn):
     t = spawn("a")
     r = cli("session", "stop", "--name", "a", "--reason", "fausse piste")
@@ -227,9 +213,6 @@ def test_archive_prints_the_session_and_its_reason_is_shown(world, cli, spawn):
     r = cli("session", "archive", "--name", "a", "--reason", "rangée")
     assert r.exit_code == 0 and r.output.strip() == f"archived a ({t.session})"
     assert "archived rangée" in cli("session", "show", "--name", t.session).output
-
-
-# ---- sweep, whoami, caller
 
 
 def test_sweep_command(world, cli, spawn):
@@ -261,8 +244,8 @@ def test_whoami(cli, spawn):
     out = cli("whoami", env={"DEBUSSY_SESSION_ID": t.session}).output
     assert f"session {t.session}" in out and "name alpha" in out and "owner director" in out and "thread fil-1" in out
     r = cli("whoami")
-    assert r.exit_code == 2 and "NO_SESSION" in r.output  # none declared
-    assert cli("whoami", env={"DEBUSSY_SESSION_ID": "ghost"}).exit_code == 1  # declared, not in the ledger
+    assert r.exit_code == 2 and "NO_SESSION" in r.output
+    assert cli("whoami", env={"DEBUSSY_SESSION_ID": "ghost"}).exit_code == 1
 
 
 def test_help_lists_the_verbs(cli):
@@ -270,9 +253,6 @@ def test_help_lists_the_verbs(cli):
     h = cli("session", "--help").output
     assert all(v in h for v in ("tell", "show", "list", "stop", "archive", "sweep"))
     assert cli("session", "tell", "-h").exit_code == 0
-
-
-# ---- start
 
 
 def test_start_creates_the_ledger_then_starts_everything_and_stops_cleanly(tmp_path, start_cmd, FakeStack):
@@ -469,7 +449,7 @@ def test_trace_prints_where_it_works_what_it_changed_and_the_context(world, cli,
     assert as_json["changes"][0]["path"] == "/w/a.py" and as_json["runs"][0]["steps"][0]["tool"]["name"] == "Skill"
     declared = cli("session", "trace", env={"DEBUSSY_SESSION_ID": t.session})
     assert declared.exit_code == 0 and "/w/a.py" in declared.output
-    assert cli("session", "trace").exit_code == 2  # no session to speak of
+    assert cli("session", "trace").exit_code == 2
 
 
 def test_trail_prints_the_acts_as_text_or_json(world, cli, spawn):
@@ -485,7 +465,7 @@ def test_trail_prints_the_acts_as_text_or_json(world, cli, spawn):
     assert {x["verb"] for x in as_json} == {"stop", "tell", "create"} and {x["actor"] for x in as_json} == {"director"}
     declared = cli("session", "trail", env={"DEBUSSY_SESSION_ID": t.session})
     assert declared.exit_code == 0 and "create" in declared.output
-    assert cli("session", "trail").exit_code == 2  # no session to speak of
+    assert cli("session", "trail").exit_code == 2
     assert cli("session", "trail", "--name", "alpha", "--limit", "-1").exit_code == 2
 
 
@@ -534,7 +514,7 @@ def test_a_restart_asked_stops_everything_reads_the_definition_again_and_starts_
         and r.output.count("ports: gateway :4000 (") == 2
     )
     assert "(up to date)" in r.output
-    done = Cycle(tmp_path / "runtime").phase()  # how it went, kept for the console
+    done = Cycle(tmp_path / "runtime").phase()
     assert (done.state, done.kind, done.asked_at) == ("done", "restart", "now") and done.done_at
     again = real(reads[-1])  # what the restart read: the new definition, its state where it was (a changed id does not move it)
     assert (again.instance.name, again.runtime) == ("Démo II", tmp_path / "runtime")  # type: ignore[union-attr]
@@ -595,7 +575,7 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp
     fake = FakeStack(waits=[asked_restart(tmp_path, broken), lambda until: None])
     r = start_cmd(fake)
     assert r.exit_code == 0 and "RESTART: " in r.output and "restarting with the former definition" in r.output
-    assert r.output.count("open      http://127.0.0.1:3150/login") == 2 and r.output.count("ports: gateway :3151 (") >= 2  # the same ports
+    assert r.output.count("open      http://127.0.0.1:3150/login") == 2 and r.output.count("ports: gateway :3151 (") >= 2
     assert r.output.count("ports: gateway :3151 (default), console :3150 (default)") == 2
     done = Cycle(tmp_path / "runtime").phase()
     assert done.state == "failed" and "BAD_INSTANCE" in done.why and done.done_at
@@ -604,12 +584,12 @@ def test_a_restart_with_a_definition_that_does_not_read_keeps_the_former_one(tmp
 def test_a_restart_asked_of_a_start_that_is_gone_is_dropped_once_up(tmp_path, start_cmd, FakeStack):
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "yesterday")
     cycle._ask("restart")
-    assert cycle.phase().state == "asked"  # nobody runs: it stays asked
+    assert cycle.phase().state == "asked"
     assert start_cmd(FakeStack()).exit_code == 0 and cycle.phase().state == "nothing"
 
 
 def test_instance_restart_asks_the_start_that_runs(world, monkeypatch, tmp_path, spawn, verb, FakeStack):
-    assert verb(FakeStack(), "instance", "restart").exit_code == 1  # nothing runs
+    assert verb(FakeStack(), "instance", "restart").exit_code == 1
     env = {"DEBUSSY_INSTANCE": str(tmp_path / "demo"), "DEBUSSY_RUNTIME": str(tmp_path / "runtime")}
     monkeypatch.setattr(wiring, "debussy", lambda: world.debussy_for(Settings.from_env(env)))
     r = verb(FakeStack(), "instance", "restart", up=4242)
@@ -653,9 +633,6 @@ def test_a_second_start_is_refused_and_touches_nothing(tmp_path, start_cmd, Fake
     r = start_cmd(fake, up=4242)
     assert r.exit_code == 1 and "already up (pid 4242)" in r.output and fake.calls == []
     assert not (tmp_path / "runtime" / "debussy.sqlite").exists()
-
-
-# ---- stop, update, test
 
 
 def test_stop_stops_the_running_start(monkeypatch, verb, FakeStack):
@@ -712,9 +689,6 @@ def test_sigterm_stops_start_as_ctrl_c_does_and_its_handler_is_put_back(start_cm
     assert signal.getsignal(signal.SIGTERM) is before
 
 
-# ---- tree
-
-
 def family(world, spawn):
     """lead -> impl-a (→ rev), impl-b; impl-a answers lead; the Director tells rev; impl-b has a sister message pending."""
     lead = spawn("lead", "pilote", role="dispatcher", title="Pilote")
@@ -750,7 +724,7 @@ def test_three_runs_of_a_session_show_what_each_cost_and_the_tree_what_they_cost
 
 def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, cli, spawn):
     family(world, spawn)
-    r = cli("session", "tree", "--name", "rev")  # any session of the family gives the whole tree
+    r = cli("session", "tree", "--name", "rev")
     assert r.exit_code == 0
     lines = r.output.splitlines()
     assert lines[0].startswith("lead ") and "dispatcher" in lines[0] and "« Pilote »" in lines[0] and "1 run" in lines[0]
@@ -758,7 +732,7 @@ def test_tree_prints_a_line_per_session_with_guides_and_a_summary(world, cli, sp
     assert lines[2].startswith("│  └─ rev") and "checker" in lines[2] and "↓1 ↑0" in lines[2]
     assert lines[3].startswith("└─ impl-b") and "↓1 ↑0" in lines[3]
     assert lines[4] == "-- 4 sessions, 5 runs, $0.50, 4 running"
-    assert "$0.50 (tree $0.50)" in lines[1] and "$0.00 (tree $0.50)" in lines[0]  # alone, then with what is below
+    assert "$0.50 (tree $0.50)" in lines[1] and "$0.00 (tree $0.50)" in lines[0]
 
 
 def test_tree_links_prints_each_link_then_what_is_outside(world, cli, spawn):
@@ -787,7 +761,7 @@ def test_tree_without_a_name_is_the_declared_session(world, cli, spawn):
     lead, _, _ = family(world, spawn)
     r = cli("session", "tree", env={"DEBUSSY_SESSION_ID": lead.session})
     assert r.exit_code == 0 and r.output.startswith("lead ")
-    assert cli("session", "tree").exit_code == 2  # no session to speak of
+    assert cli("session", "tree").exit_code == 2
 
 
 def test_a_session_alone_is_a_tree_of_one(cli, spawn):
@@ -796,16 +770,13 @@ def test_a_session_alone_is_a_tree_of_one(cli, spawn):
     assert out[0].startswith("solo ") and "↓" not in out[0] and out[1] == "-- 1 session, 1 run, $0.00, 1 running"
 
 
-# ---- annotate
-
-
 def test_annotate_prints_and_changes_the_title(world, cli, spawn):
     spawn("alpha")
     r = cli("session", "annotate", "--name", "alpha", "--title", "Le nouveau titre")
     assert r.exit_code == 0 and r.output.strip() == "annotated alpha « Le nouveau titre »"
     assert world.sessions.get("alpha").session.title == "Le nouveau titre"
     assert json.loads(cli("session", "annotate", "--name", "alpha", "--title", "", "--json").output)["title"] == ""
-    assert cli("session", "annotate", "--name", "alpha").exit_code == 2  # --title is needed
+    assert cli("session", "annotate", "--name", "alpha").exit_code == 2
     assert cli("session", "annotate", "--name", "alpha", "--title", "x" * 121).exit_code == 2
 
 
@@ -816,12 +787,12 @@ def test_annotate_without_a_name_is_the_declared_session_and_a_stranger_is_refus
     r = cli("session", "annotate", "--name", "beta", "--title", "intrus", env={"DEBUSSY_SESSION_ID": a.session})
     assert r.exit_code == 3 and "NOT_YOURS" in r.output and world.sessions.get("beta").session.title == ""
     assert b.name == "beta"
-    assert cli("session", "annotate", "--title", "x").exit_code == 2  # no session to speak of
+    assert cli("session", "annotate", "--title", "x").exit_code == 2
 
 
 def test_annotate_by_the_session_after_the_director_exits_3(world, cli, spawn):
     a = spawn("alpha")
-    assert cli("session", "annotate", "--name", "alpha", "--title", "Le mien").exit_code == 0  # the Director
+    assert cli("session", "annotate", "--name", "alpha", "--title", "Le mien").exit_code == 0
     r = cli("session", "annotate", "--title", "pris", env={"DEBUSSY_SESSION_ID": a.session})
     assert r.exit_code == 3 and "DIRECTOR_TITLE" in r.output and world.sessions.get("alpha").session.title == "Le mien"
 
@@ -837,9 +808,6 @@ def test_list_pages_searches_and_says_how_many_there_are(cli, spawn):
     assert cli("session", "list", "--offset", "-1").exit_code == 2
 
 
-# ---- instance
-
-
 def test_instance_show_without_an_instance_says_debussy_runs_bare(monkeypatch, tmp_path, cli, world):
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}, cwd=tmp_path))
     r = cli("instance", "show")
@@ -852,7 +820,7 @@ def test_instance_show_gives_the_definition_and_its_json(monkeypatch, tmp_path, 
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({"XDG_STATE_HOME": "/st"}, cwd=tmp_path))
     r = cli("instance", "show")
     assert r.exit_code == 0 and "instance acme (Acme) 0.1.0" in r.output and "icon logo.svg" in r.output
-    assert "language fr" in r.output  # the console's, as the definition says it (fr when it says none)
+    assert "language fr" in r.output
     assert "state /st/debussy/acme" in r.output and "shortcuts - (the console's own)" in r.output
     j = json.loads(cli("instance", "show", "--json").output)
     assert j["debussy"] == world.running and j["instance"]["id"] == "acme"
@@ -907,9 +875,9 @@ def test_instance_show_says_the_repository_s_position_as_the_console_reads_it(mo
     assert found
     line = found[0]
     assert line.endswith("(main → origin/main): 1 to pull, 1 not pushed, 1 modified")
-    seen = wiring.debussy(wiring.settings()).instance.repository()  # the console's reading: the same figures
+    seen = wiring.debussy(wiring.settings()).instance.repository()
     assert (seen.behind, seen.ahead, seen.modified) == (1, 1, 1)
-    assert "repository" not in json.loads(cli("instance", "show", "--json").output)  # --json stays About: it starts no git
+    assert "repository" not in json.loads(cli("instance", "show", "--json").output)
 
 
 def test_instance_show_says_where_the_repository_is_not_followed(monkeypatch, tmp_path, cli):
@@ -975,9 +943,6 @@ def test_a_bad_definition_is_exit_2(monkeypatch, tmp_path, cli):
     assert r.exit_code == 2 and "BAD_INSTANCE" in r.output
 
 
-# ---- update check, apply
-
-
 def test_update_check_says_how_far_behind_debussy_is(world, cli):
     assert "nothing published yet" in cli("update", "check").output
     world.published[:] = ["0.0.0"]
@@ -1015,9 +980,9 @@ def test_start_puts_back_the_build_of_its_sources_set_aside_and_builds_nothing(m
     src = tmp_path / "wheel"
     (src / "app").mkdir(parents=True)
     monkeypatch.setattr(stack, "SHIPPED", src)
-    installed_verb(FakeStack(), "start")  # lays the sources out
+    installed_verb(FakeStack(), "start")
     c = tmp_path / "state" / "console"
-    kept = c / stack.ASIDE / stack.sources_key(c)  # a build of these sources, set aside when another one served
+    kept = c / stack.ASIDE / stack.sources_key(c)
     (kept / "server").mkdir(parents=True)
     (kept / "server" / "index.mjs").write_text("")
     (kept / stack.MARKER).write_text(stack.sources_key(c))
@@ -1032,7 +997,7 @@ def test_installed_start_refuses_dev_and_update_apply_refuses_without_a_pin(inst
     assert r.exit_code == 1 and "--dev runs the console from Debussy's checkout" in r.output
     fake = FakeStack()
     r = installed_verb(fake, "update", "apply")
-    assert r.exit_code == 3 and "NO_PIN" in r.output and fake.calls == []  # its instance pins no tag: nothing to move, nothing run
+    assert r.exit_code == 3 and "NO_PIN" in r.output and fake.calls == []
 
 
 PINNED = '[tool.uv.sources]\ndebussy-cli = {{ git = "https://example.org/d.git", tag = "v{tag}", subdirectory = "core/cli" }}\n'
@@ -1044,7 +1009,7 @@ def pinned_on(world, monkeypatch, tmp_path, tag="0.0.0"):
     (tmp_path / "acme" / "pyproject.toml").write_text(PINNED.format(tag=tag))
     world.published = ["0.1.0"]
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
-    shipped = tmp_path / "wheel"  # the console's sources the installed package carries
+    shipped = tmp_path / "wheel"
     (shipped / "app").mkdir(parents=True, exist_ok=True)
     (shipped / "package.json").write_text("{}")
     monkeypatch.setattr(stack, "SHIPPED", shipped)
@@ -1059,9 +1024,7 @@ def test_update_apply_on_an_installed_debussy_in_a_folder_with_no_draft_moves_it
     fake = FakeStack()
     r = installed_verb(fake, "update", "apply")
     assert r.exit_code == 0, r.output
-    assert "no pull request" in r.output and pin.read_text() == PINNED.format(
-        tag="0.1.0"
-    )  # the folder is in no repository: nothing to publish
+    assert "no pull request" in r.output and pin.read_text() == PINNED.format(tag="0.1.0")
     assert fake.calls == [("run, to the terminal", ["sync"])]  # no checkout to pull; the new code builds its own console at start
 
 
@@ -1097,12 +1060,11 @@ def test_an_installed_debussy_that_runs_follows_the_pin_a_merge_moved_syncs_and_
     world, monkeypatch, tmp_path, installed_verb, FakeStack
 ):
     pin = pinned_on(world, monkeypatch, tmp_path)
-    pin.write_text(PINNED.format(tag="0.1.0"))  # what the merge of « Pin Debussy 0.1.0 » and the alignment left in the root
+    pin.write_text(PINNED.format(tag="0.1.0"))
     monkeypatch.setattr(wiring, "reexec", lambda: (_ for _ in ()).throw(Reexec()))
     fake = FakeStack(waits=[installed_update(tmp_path)])
     r = installed_verb(fake, "start")
     assert isinstance(r.exception, Reexec), r.output
-    # the packages synced, then the next console built beside the one that serves, while Debussy runs
     assert [c[1] for c in fake.calls if c[0] == "run, to the terminal"] == [["sync"], ["install", "build"]]
     assert fake.calls[-1] == ("down",) and pin.read_text() == PINNED.format(tag="0.1.0")
     assert "update ready: to 0.1.0, " in r.output
@@ -1127,12 +1089,9 @@ def test_an_installed_update_that_fails_while_debussy_runs_stops_nothing_and_say
     r = installed_verb(fake, "start")
     assert r.exit_code == 0, r.output
     assert "Debussy keeps running as it was" in r.output and "pins it again" in r.output and pin.read_text() == PINNED.format(tag="0.1.0")
-    assert syncs == [["sync"]]  # nothing is written back: the pin is the merge's
+    assert syncs == [["sync"]]
     done = Cycle(tmp_path / "state").phase()
     assert (done.state, done.why) == ("failed", "sync failed (exit 1)")
-
-
-# ---- creating an instance: `debussy instance init`, and `debussy start` where there is none
 
 
 def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
@@ -1144,7 +1103,7 @@ def test_instance_init_writes_the_definition_and_the_pin(tmp_path, bare):
         f"instance acme (Acme) created in {folder}: debussy.toml, pyproject.toml, .gitignore, library.toml, README.md; product acme/shop"
         in r.output
     )
-    assert "debussy board create" not in r.output  # the console guides the first board now (ADR 0117)
+    assert "debussy board create" not in r.output
     assert f'tag = "v{released(debussy_version())}"' in (folder / "pyproject.toml").read_text() and not (folder / ".git").exists()
 
 
@@ -1156,7 +1115,7 @@ def test_init_asks_three_questions_and_one_confirmation_and_its_last_line_gives_
         for q in ("Name of the instance", "Product, the repository", "Language of the console", "Plug jcbianic/debussy-templates")
         if q in r.output
     ]
-    assert len(asked) == 4 and r.output.count("[Y/n]") == 1, r.output  # the three questions, and the one confirmation
+    assert len(asked) == 4 and r.output.count("[Y/n]") == 1, r.output
     assert bare.equipped == [tmp_path / "work"]
     last = r.output.strip().splitlines()[-1]
     assert "http://127.0.0.1:3150" in last and "debussy instance setup" in last
@@ -1207,9 +1166,9 @@ def test_debussy_init_is_short_for_instance_init(tmp_path, bare):
 
 
 def test_instance_init_asks_on_a_terminal_and_is_invalid_without_one(bare):
-    assert bare("instance", "init", "--name", "Démo").exit_code == 2  # no Product, nobody to ask
+    assert bare("instance", "init", "--name", "Démo").exit_code == 2
     r = bare("instance", "init", tty=True, input="\nacme/app\n\n\n\n")
-    assert r.exit_code == 0 and "instance work (work) created" in r.output and "Login" not in r.output  # the folder's name, by default
+    assert r.exit_code == 0 and "instance work (work) created" in r.output and "Login" not in r.output
 
 
 def test_instance_init_is_refused_in_debussy_s_checkout(tmp_path, bare):
@@ -1227,7 +1186,7 @@ def test_start_without_an_instance_offers_one_then_starts_for_it(tmp_path, bare)
     r = bare("start", tty=True, input="y\nDémo\nacme/app\n\n\n\n")
     assert r.exit_code == 0, r.output
     assert "Create one here?" in r.output and "instance demo (Démo) created" in r.output and "debussy is up" in r.output
-    assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()  # its ledger, out of its folder
+    assert (tmp_path / "state" / "debussy" / "demo" / "debussy.sqlite").exists()
 
 
 def test_start_opens_on_the_brand(monkeypatch, bare, start_cmd, FakeStack):
@@ -1255,7 +1214,7 @@ def test_start_refuses_while_claude_is_out_of_the_shell_s_reach(verb, FakeStack)
     fake = FakeStack()
     r = verb(fake, "start", env={"DEBUSSY_CLAUDE": "no-such-claude-anywhere"})
     assert r.exit_code == 1 and "Claude Code (no-such-claude-anywhere) is not found" in r.output and "DEBUSSY_CLAUDE" in r.output
-    assert fake.calls == []  # nothing started
+    assert fake.calls == []
 
 
 def _no_login(tmp_path, verb, fake, *args, env=None, **kw):
@@ -1288,7 +1247,7 @@ def test_on_a_terminal_a_local_hub_asks_no_login(monkeypatch, tmp_path, verb, Fa
 def test_an_exposed_hub_or_a_runners_door_still_asks_the_first_login_on_a_terminal(monkeypatch, tmp_path, verb, FakeStack, extra):
     fake = FakeStack()
     other, r = _no_login(tmp_path, verb, fake, **extra)
-    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []  # no terminal
+    assert r.exit_code == 1 and "no Director has a login" in r.output and fake.calls == []
     monkeypatch.setattr(wiring, "interactive", lambda: True)
     r = verb(
         fake,
@@ -1352,10 +1311,10 @@ def test_init_dev_pins_the_checkout_by_path_and_writes_nothing_in_the_ledger(tmp
     pin = (tmp_path / "work" / "pyproject.toml").read_text()
     assert f'path = "{tmp_path / "home" / "core" / "cli"}", editable = true' in pin and "tag =" not in pin
     assert "dev = true" not in (tmp_path / "work" / "debussy.toml").read_text()
-    assert not (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").exists()  # nothing is said to a ledger
+    assert not (tmp_path / "state" / "debussy" / "dev" / "debussy.sqlite").exists()
     r = bare("instance", "init", "--folder", "other", tty=True, input="Other\nacme/app\n\ny\n\n")
     assert "Pin this checkout" in r.output and "editable = true" in (tmp_path / "work" / "other" / "pyproject.toml").read_text()
-    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n\n\n")  # no: the tag
+    r = bare("instance", "init", "--folder", "third", tty=True, input="Third\nacme/app\n\n\n\n")
     assert f'tag = "v{released(debussy_version())}"' in (tmp_path / "work" / "third" / "pyproject.toml").read_text()
 
 
@@ -1370,9 +1329,6 @@ def test_an_installed_debussy_has_no_checkout_to_pin(monkeypatch, tmp_path, cli)
     assert r.exit_code == 1 and "NO_CHECKOUT" in r.output and not (tmp_path / "debussy.toml").exists()
 
 
-# ---- update apply on a Debussy that runs: asked of the `debussy start` that runs, which pulls, syncs and runs the new code
-
-
 class Reexec(Exception):
     """What the tests' `wiring.reexec` raises instead of replacing the process."""
 
@@ -1381,7 +1337,7 @@ def test_once_up_after_an_update_the_steward_is_asked_to_check_the_boards(world,
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     cycle = Cycle(tmp_path / "runtime", clock=lambda: "now")
     cycle._ask("update")
-    cycle.take()  # what the former code did before it ran this one
+    cycle.take()
     r = start_cmd(FakeStack())
     assert r.exit_code == 0 and "the update is checked by session " in r.output, r.output
     assert [s.role for s in world.sessions.find(role="instance-steward")] == ["instance-steward"]

@@ -32,7 +32,7 @@ def test_a_second_join_from_the_same_folder_keeps_its_id(bare, tmp_path, monkeyp
     assert first.exit_code == 0, first.output
     second = bare(*args, input="mot-de-passe\n")
     assert second.exit_code == 0, second.output
-    assert said[0]["id"] == "" and said[1]["id"] == "r-new" and said[1]["token"] == "jeton-1"  # the second renews the first
+    assert said[0]["id"] == "" and said[1]["id"] == "r-new" and said[1]["token"] == "jeton-1"
     kept = tomllib.loads((tmp_path / "atelier" / "runner.toml").read_text())
     assert kept == {"url": "https://hub:3160", "id": "r-new", "token": "jeton-2", "fingerprint": "ab" * 32}
     assert stat.S_IMODE((tmp_path / "atelier" / "runner.toml").stat().st_mode) == 0o600
@@ -48,7 +48,7 @@ def test_serve_takes_an_order_of_the_hub_to_its_end(bare, world, tmp_path, monke
     folder.mkdir()
     (folder / "runner.toml").write_text(f'url = "https://hub:3160"\nid = "{runner}"\ntoken = "x"\nfingerprint = "{"0" * 64}"\n')
     monkeypatch.setattr("debussy_cli.runner.HubHttp", lambda url, fp, id, token: HubInMemory(runners, id, {}))
-    order = runners.order(runner, "probe.ping", "corps", "ref-1")  # a family this runner has no performer for: it says so and ends it
+    order = runners.order(runner, "probe.ping", "corps", "ref-1")
     r = bare("runner", "serve", "--folder", str(folder), "--once")
     assert r.exit_code == 0, r.output
     ended = runners.orders_of("ref-1")[0]

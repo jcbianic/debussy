@@ -15,11 +15,11 @@ FLOW = (
 
 def test_a_board_asked_for_starts_its_board_steward_and_is_listed_as_pending(client, world):
     r = client.post("/boards", json={"name": "Livraison", "brief": "Trois états."})
-    id = r.json()["board"]  # the id the system emitted, which the answer carries
+    id = r.json()["board"]
     assert r.status_code == 201 and (r.json()["outcome"], r.json()["name"]) == ("started", f"steward-{id}")
     assert is_issued(id) and world.sessions.get(f"steward-{id}").messages[0].sender == "director"
     assert [p["id"] for p in client.get("/boards").json()["pending"]] == [id]
-    with_file = client.post("/boards", json={"name": "Site", "files": [{"name": "n.txt", "data": "bm90ZXM="}]})  # base64
+    with_file = client.post("/boards", json={"name": "Site", "files": [{"name": "n.txt", "data": "bm90ZXM="}]})
     [view] = world.sessions.get(f"steward-{with_file.json()['board']}").messages[-1].files
     assert world.sessions.attachment(f"steward-{with_file.json()['board']}", view.name).read_bytes() == b"notes"
 
@@ -35,13 +35,13 @@ def test_list_detail_file_and_edit_are_the_bricks_reads_and_its_edit(client, wor
     )
     assert [b["post"] for b in boards.values()].count(True) == 2 and boards["livraison"]["post"] is False
     d = client.get("/boards/livraison").json()
-    assert "file" not in d and d["definition"] == FLOW  # polled: it reads no file
-    assert client.get("/boards/livraison/file").json()["status"] == "same"  # its own route
+    assert "file" not in d and d["definition"] == FLOW
+    assert client.get("/boards/livraison/file").json()["status"] == "same"
     edited = client.put("/boards/livraison/definition", json={"text": FLOW.replace("Flux", "Autre")})
     assert edited.status_code == 200 and edited.json()["name"] == "Autre"
     assert client.get("/boards", params={"q": "autr", "limit": 1, "offset": 0}).json()["total"] == 1
     assert client.get("/boards", params={"limit": 200}).status_code == 200
-    assert client.get("/boards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
+    assert client.get("/boards", params={"limit": 201}).status_code == 422
 
 
 def test_the_recruits_of_a_board_are_a_read_of_their_own_with_the_agents_names(client, world):
@@ -70,7 +70,7 @@ def test_a_board_s_name_description_icon_and_colour_are_patched_alone(client, wo
     world.define("livraison", FLOW)
     r = client.patch("/boards/livraison", json={"description": "Ce qui part.", "icon": "rocket", "color": "blue"})
     assert r.status_code == 200 and (r.json()["name"], r.json()["description"], r.json()["icon"]) == ("Flux", "Ce qui part.", "rocket")
-    assert [s["id"] for s in r.json()["states"]] == ["todo", "doing", "done"]  # the rest of its file is as it was
+    assert [s["id"] for s in r.json()["states"]] == ["todo", "doing", "done"]
 
 
 def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a_422(client):
@@ -85,7 +85,7 @@ def test_a_draft_is_checked_into_its_workflow_without_a_board_and_a_mistake_is_a
 def test_a_card_moved_by_its_handler_is_read_on_its_board_and_the_director_has_no_route_to_move_it(client, world):
     world.define("flux", FLOW)
     card = client.post("/cards", json={"title": "T", "board": "flux"}).json()
-    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404  # its handler moves it (ADR 0065)
+    assert client.post(f"/cards/{card['id']}/state", json={"to": "doing"}).status_code == 404
     world.cards.set(str(card["id"]), Change.to_state("doing"))
     on = client.get("/cards/board/flux").json()
     assert [[s["state"] for s in col["states"]] for col in on["columns"]] == [["todo"], ["doing"], ["done"]]
@@ -118,7 +118,7 @@ def test_the_steward_is_told_through_its_board_as_the_director(client, world):
 def test_the_journal_is_read_through_the_journal_and_the_director_writes_no_note_in_it(client, world):
     world.define("b", FLOW)
     client.post("/boards/b/steward", json={"text": "Où en est-on ?"})
-    assert not {"journal", "sessions"} & client.get("/boards/b").json().keys()  # the console reads neither with the board
+    assert not {"journal", "sessions"} & client.get("/boards/b").json().keys()
     journal = client.get("/journal", params={"scope": "board:b"}).json()["lines"]
     assert [(x["kind"], x["text"]) for x in journal] == [("created", "Flux"), ("told", "Où en est-on ?")]
     assert client.post("/boards/b/journal", json={"text": "Vu."}).status_code == 404  # no such route: his lines are his acts' (ADR 0065)
@@ -129,8 +129,8 @@ def test_a_boards_repository_and_its_clone_are_asked_through_their_routes(client
     world.define("b", FLOW)
     designated = client.put("/boards/b/clone", json={"path": str(tmp_path / "b")})
     assert designated.status_code == 200 and designated.json()["designated"] is True
-    assert client.put("/boards/b/clone", json={}).json()["designated"] is False  # no path undoes it
-    assert client.post("/boards/b/clone").status_code == 405  # making it is the agent's, not Debussy's
+    assert client.put("/boards/b/clone", json={}).json()["designated"] is False
+    assert client.post("/boards/b/clone").status_code == 405
 
 
 def test_a_board_says_its_repositories(client, world):
@@ -150,7 +150,7 @@ def test_a_boards_repositories_are_designated_each_through_the_same_route(client
     designated = client.put("/boards/b/clone", json={"path": str(tmp_path / "api"), "repository": "api"}).json()
     assert (designated["repository"], designated["designated"]) == ("api", True)
     assert [c["designated"] for c in client.get("/boards/b").json()["clones"]] == [False, True]
-    (tmp_path / "api").mkdir()  # an agent cloned it there
+    (tmp_path / "api").mkdir()
     assert [c["present"] for c in client.get("/boards/b").json()["clones"]] == [False, True]
     assert client.put("/boards/b/clone", json={"repository": "web"}).status_code == 422
 
@@ -260,7 +260,7 @@ def test_a_board_is_paused_with_no_state_held_against_its_cards_and_resumed(clie
     assert client.put("/boards/b/capacity", json={"value": 2}).status_code == 200
     assert client.put("/boards/b/pause", json={"paused": True}).json() == {"board": "b", "state": "", "paused": True}
     assert client.get("/boards/b").json()["board"]["paused"] is True
-    [listed] = [x for x in client.get("/boards").json()["boards"] if x["id"] == "b"]  # beside it, its posts' boards, at ids drawn
+    [listed] = [x for x in client.get("/boards").json()["boards"] if x["id"] == "b"]
     assert listed["paused"] is True
     client.post("/cards", json={"title": "un", "board": "b"})
     turns = client.get("/cards/board/b").json()["turns"]
@@ -341,11 +341,11 @@ def test_the_recruitable_are_listed_and_recruiting_and_dismissing_edit_the_board
     assert r.status_code == 200 and r.json()["bounded"] and r.json()["file"] == "boards/livraison.toml"
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward", "chopin"]
     assert client.get("/boards/livraison/recruitable").json() == []
-    assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409  # of the team already
+    assert client.post("/boards/livraison/recruits", json={"agent": "chopin"}).status_code == 409
     assert client.post("/boards/livraison/recruits", json={"agent": "ghost"}).status_code == 404
     assert client.post("/boards/livraison/recruits", json={"agent": ""}).status_code == 422
     assert client.get("/boards/absent/recruitable").status_code == 404
-    assert client.delete("/boards/livraison/recruits/board-steward").status_code == 409  # a holder
+    assert client.delete("/boards/livraison/recruits/board-steward").status_code == 409
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 200
     assert [x["agent"] for x in client.get("/boards/livraison/recruits").json()] == ["board-steward"]
     assert client.delete("/boards/livraison/recruits/chopin").status_code == 404
@@ -358,7 +358,7 @@ def test_a_recruit_is_talked_to_and_its_conversations_listed_with_how_it_is_held
     for id in ("chopin", "ravel"):
         write_agent(folder, id, persona=f'name = "{id.title()}"\n')
     world.define("livraison", FLOW)
-    assert client.post("/boards/livraison/recruits/ravel/conversations", json={"text": "x"}).status_code == 409  # NOT_RECRUIT
+    assert client.post("/boards/livraison/recruits/ravel/conversations", json={"text": "x"}).status_code == 409
     client.post("/boards/livraison/recruits", json={"agent": "chopin"})
     r = client.post("/boards/livraison/recruits/chopin/conversations", json={"text": "Où en est-on ?"})
     assert r.status_code == 201 and r.json()["name"] == "talk-livraison-chopin"
@@ -393,7 +393,7 @@ def test_a_boards_stewards_are_read(client, world):
     world.define("plain", FLOW)
     assert got["at_work"] == []
     assert client.get("/boards/plain/stewards").json() == {"board": "plain", "stewards": [], "at_work": []}
-    assert client.post("/cards", json={"title": "T", "board": "b"}).status_code in (200, 201)  # its handler is at work
+    assert client.post("/cards", json={"title": "T", "board": "b"}).status_code in (200, 201)
     assert client.get("/boards/b/stewards").json()["at_work"] == ["card-handler"]
     assert client.get("/boards/zz/stewards").status_code == 404
 
@@ -401,8 +401,8 @@ def test_a_boards_stewards_are_read(client, world):
 def test_a_steward_is_relieved_by_the_director_or_refused(client, world):
     world.define("b", FLOW + 'handler = "card-handler"\n[watch]\nsteward = "gardien"\nstalled = "15m"\npool = 5\n')
     gone = client.post("/boards/b/stewards/watch/relieve", json={"reason": "x"})
-    assert gone.status_code == 404 and gone.json()["code"] == "STEWARD"  # none is born
-    assert client.post("/boards/b/stewards/watch/relieve", json={}).status_code == 422  # no reason
+    assert gone.status_code == 404 and gone.json()["code"] == "STEWARD"
+    assert client.post("/boards/b/stewards/watch/relieve", json={}).status_code == 422
     assert client.post("/boards/zz/stewards/watch/relieve", json={"reason": "x"}).status_code == 404
     client.put("/boards/b/stewards/watch", json={"on": False})
     off = client.post("/boards/b/stewards/watch/relieve", json={"reason": "x"})
@@ -474,7 +474,7 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", "boards"], check=True)
     up = Upstream(world.folder.parent / "library.toml", tmp_path / "rt", fetch=lambda url, here: git.clone(f"file://{root}", here))
-    world.registry.lenient = False  # a word nothing emitted is no agent
+    world.registry.lenient = False
     boards = Boards(
         world.ledger,
         world.assignments,
@@ -483,7 +483,7 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
         instance="Test",
         ids=world.registry,
         upstream=up,
-    )  # the world's boards over a library that plays acme/boards
+    )
     up.declare("board", check=lambda name: name, only="Director").plug(parse_source("acme/boards"), DIRECTOR)
     client = gateway(dataclasses.replace(world.debussy, boards=boards))
 
@@ -494,7 +494,7 @@ def test_the_library_serves_the_boards_a_source_offers_its_screen_and_the_pull_o
     assert client.get("/library/boards/nope/preview", params={"source": "acme/boards"}).status_code == 404
     lacking = client.post("/library/boards/besoin/pull", json={"source": "acme/boards"})
     assert lacking.status_code == 409 and lacking.json()["code"] == "MISSING_AGENT" and "inconnu-de-tous" in lacking.json()["detail"]
-    assert client.post("/library/boards/flux/pull", json={"source": "acme/boards", "version": "0000000"}).status_code == 409  # MOVED
+    assert client.post("/library/boards/flux/pull", json={"source": "acme/boards", "version": "0000000"}).status_code == 409
     version = shown.json()["version"]
     done = client.post(
         "/library/boards/flux/pull", json={"source": "acme/boards", "version": version, "versions": {"acme/boards": version}}
@@ -538,11 +538,11 @@ def test_the_stewards_route_serves_each_relief_with_its_cards(client, world):
 
 def test_hiding_without_a_login_is_refused_whatever_the_board(client, world):
     world.define("livraison", FLOW)
-    refused = client.put("/boards/livraison/hidden")  # no Directors: the anonymous one, who has no login to hide for
+    refused = client.put("/boards/livraison/hidden")
     assert (refused.status_code, refused.json()["code"]) == (409, "NO_LOGIN")
     assert client.delete("/boards/livraison/hidden").status_code == 409
     assert not any(b["hidden"] for b in client.get("/boards").json()["boards"])
-    assert client.put("/boards/zz/hidden").status_code == 409  # no login comes before the board is looked for
+    assert client.put("/boards/zz/hidden").status_code == 409
 
 
 @pytest.mark.proves("442:C7")

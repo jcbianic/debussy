@@ -120,7 +120,7 @@ def follow(queue: Queue, job: JobView) -> int:
         said = queue.output(job.id, offset)
         typer.echo(said.text, nl=False)
         offset = said.offset
-    said = queue.output(job.id, offset)  # what it wrote between the last read and its end
+    said = queue.output(job.id, offset)
     typer.echo(said.text, nl=False)
     if job.stopped_by == "memory":
         typer.echo(

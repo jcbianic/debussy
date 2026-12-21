@@ -37,10 +37,10 @@ from debussy.runners import Joined, Order, Report, RunnerView, Taken
 from debussy_gateway import cli, director
 from debussy_gateway.changes import Watch
 
-WAIT_MAX = 25.0  # seconds an orders request may wait for an order
+WAIT_MAX = 25.0
 NO_RUNNER = "ce jeton n'est pas celui de cet atelier"
-MEDIA = "media/sessions"  # under the runtime: a session's files, by the id of the session
-SKILLS = "skills"  # under the runtime
+MEDIA = "media/sessions"
+SKILLS = "skills"
 
 
 class Joining(BaseModel):

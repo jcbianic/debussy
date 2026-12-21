@@ -46,7 +46,7 @@ def test_a_digest_is_read_at_a_scope_over_some_days(client, world):
     assert [x["day"][:4] for x in digest["days"]] == ["2026", "2026"] and len(digest["days"][0]["hours"]) == 24
     assert digest["days"][0]["moved"] == ["card:1"] and "card:1" in [o["owner"] for o in digest["owners"]]
     assert digest["waiting_now"] == []
-    assert len(client.get("/journal/digest", params={"scope": "*"}).json()["days"]) == 7  # a week by default
+    assert len(client.get("/journal/digest", params={"scope": "*"}).json()["days"]) == 7
 
 
 def test_a_digest_is_refused_on_a_bad_scope_or_days(client, world):

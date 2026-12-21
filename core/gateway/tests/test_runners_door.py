@@ -37,9 +37,7 @@ def test_the_door_serves_the_runners_routes_and_cli_and_nothing_else(world, dire
         assert joined.status_code == 200
         auth = {"authorization": f"Bearer {joined.json()['token']}"}
         assert door.get(f"/runners/{joined.json()['id']}/orders", headers=auth).json() == []
-        assert (
-            door.post("/cli", json={"argv": ["session", "list"], "cwd": "/", "env": {}}).status_code == 401
-        )  # a run token, not a Director's
+        assert door.post("/cli", json={"argv": ["session", "list"], "cwd": "/", "env": {}}).status_code == 401
         # the Director's routes are not here, whatever badge is shown: the key's, the login's…
         for path in ("/runners", "/sessions", "/cards", "/director/session", "/changes", "/instance"):
             assert door.get(path, headers={"authorization": "Bearer la-cle"}).status_code == 404, path

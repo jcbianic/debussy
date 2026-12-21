@@ -14,7 +14,7 @@ def test_journal_reads_a_card_a_board_a_state_or_the_instance(world, cli):
     at = cli("journal", "--scope", "board:self", "--state", "on-hold").output
     assert "state" in at and "on-hold" in at and "draft" not in at
     assert "card:2" in cli("journal", "--scope", "*").output
-    assert "board:self" in cli("journal", "--scope", "*").output  # the boards' own lines too
+    assert "board:self" in cli("journal", "--scope", "*").output
     assert "board:self" in cli("journal", "--scope", "board:self").output
     lines = json.loads(cli("journal", "--scope", "board:self", "--actor", "director", "--json").output)["lines"]
     assert {x["actor"] for x in lines} == {"director"} and {x["owner"] for x in lines} >= {"card:1"}
@@ -27,7 +27,7 @@ def test_journal_says_where_older_lines_are_and_reads_them(world, cli):
     world.at = "2026-11-08T10:00:00Z"
     cli("card", "state", "--id", "1", "--to", "done")
     first = cli("journal", "--scope", "card:1").output
-    assert " state " in first and " created " not in first  # the last day
+    assert " state " in first and " created " not in first
     assert "-- older lines: --before" in first
     place = first.rstrip().rsplit("--before ", 1)[1]
     older = cli("journal", "--scope", "card:1", "--before", place).output
@@ -62,7 +62,7 @@ def test_journal_refuses_a_malformed_page(world, cli):
 
 
 def test_card_journal_is_gone(world, cli):
-    assert cli("card", "journal", "--id", "1").exit_code == 2  # no such command
+    assert cli("card", "journal", "--id", "1").exit_code == 2
 
 
 def test_digest_prints_a_block_a_day_then_who_awaits_the_director_now(world, cli):
@@ -74,7 +74,7 @@ def test_digest_prints_a_block_a_day_then_who_awaits_the_director_now(world, cli
     out = cli("journal", "--scope", "board:self", "--digest", "--days", "2").output
     assert out.index("2026-11-08") < out.index("2026-11-07")
     today, before = out.split("2026-11-07")[0], out.split("2026-11-07")[1]
-    assert "ont bougé : card:1" in today and "ont bougé : card:1" in before  # born at a state, then moved
+    assert "ont bougé : card:1" in today and "ont bougé : card:1" in before
     assert "verts : -" in today and "renvoyés : -" in today and "attentes : 0" in today
     assert "vous attend maintenant : -" in out
     data = json.loads(cli("journal", "--scope", "card:1", "--digest", "--days", "1", "--json").output)

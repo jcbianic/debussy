@@ -63,7 +63,7 @@ def pull(template: Template, source: Source = "", yes: Yes = False, as_json: Jso
         assert preview is not None
         _screen(preview, yes)
         shown = preview.version  # what is written is what was shown: a source that moved since refuses
-        pins = {n.name: n.version for n in preview.skills_needed if n.state == "to_pin"}  # pinned at the version shown, plugging no source
+        pins = {n.name: n.version for n in preview.skills_needed if n.state == "to_pin"}
     made = d.assignments.create(FromTemplate(word=template, source=source, version=shown, pins=pins), caller_of(d))
     output(
         TemplateView(id=template, state="pulled", agent=made.id, source=source),

@@ -69,7 +69,7 @@ def test_the_runner_token_never_leaves_for_a_hub_whose_fingerprint_changed(tmp_p
                 raw, _ = listener.accept()
                 with context.wrap_socket(raw, server_side=True) as tls:
                     tls.settimeout(2)
-                    with contextlib.suppress(OSError):  # the client left at once: nothing was said
+                    with contextlib.suppress(OSError):
                         heard.append(tls.recv(65536))
             except OSError:
                 pass
@@ -103,15 +103,15 @@ def test_hub_http_plays_the_scenario_of_the_in_memory_hub(world, tmp_path):
         taken = hub.take(order.id)
         assert taken.secret and runners.taken_with(taken.secret).id == order.id
         with pytest.raises(DomainError) as again:
-            hub.take(order.id, "pas-le-secret")  # a wrong former is still refused
+            hub.take(order.id, "pas-le-secret")
         assert again.value.code == "TAKEN"
         first = taken.secret
         taken = hub.take(order.id)  # a take whose answer was lost: its own runner takes it again, secretless
         assert taken.secret != first and runners.taken_with(taken.secret).id == order.id and runners.taken_with(first) is None
-        first, taken = taken.secret, hub.take(order.id, taken.secret)  # a runner back from a restart presents its former
+        first, taken = taken.secret, hub.take(order.id, taken.secret)
         assert taken.secret != first and runners.taken_with(taken.secret).id == order.id
         assert hub.push(order.id, 0, b"abc") == 3
-        assert hub.push(order.id, 0, b"abc") == 3  # again at the offset: kept once
+        assert hub.push(order.id, 0, b"abc") == 3
         assert hub.push(order.id, 3, b"def") == 6
         with pytest.raises(DomainError) as gap:
             hub.push(order.id, 9, b"x")
@@ -124,7 +124,7 @@ def test_hub_http_plays_the_scenario_of_the_in_memory_hub(world, tmp_path):
         with pytest.raises(DomainError) as outside:
             hub.file("runtime:debussy.sqlite")
         assert outside.value.code == "FILE"
-    with pytest.raises(DomainError):  # a token that is not the runner's: the door answers 401
+    with pytest.raises(DomainError):
         HubHttp(url, fingerprint, joined.id, "faux").pending(0, 0)
 
 
@@ -141,7 +141,7 @@ def test_a_machine_sees_the_door_s_fingerprint_and_joins_pinned_to_it(world, tmp
         assert HubHttp.fingerprint_of(url) == fingerprint
         first = HubHttp.join(url, fingerprint, login="jc", password="un-mot-de-passe", name="laptop")
         again = HubHttp.join(url, fingerprint, login="jc", password="un-mot-de-passe", name="laptop", id=first.id, token=first.token)
-        assert again.id == first.id and again.token != first.token  # renewed from its own folder: the same runner, a new token
+        assert again.id == first.id and again.token != first.token
         assert HubHttp(url, fingerprint, again.id, again.token).pending(0, 0) == []
         with pytest.raises(DomainError) as wrong:
             HubHttp.join(url, fingerprint, login="jc", password="faux faux faux", name="laptop")

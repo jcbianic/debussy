@@ -52,7 +52,7 @@ def test_a_collection_is_listed_filtered_and_pulled_whole(cli, world, remote):
         ["chopin.png", "musiciens", "offered"],
         ["ravel.png", "musiciens", "offered"],
     ]
-    assert cli("instance", "avatars", "pull").exit_code == 2  # neither an avatar nor a collection
+    assert cli("instance", "avatars", "pull").exit_code == 2
     assert cli("instance", "avatars", "pull", "--collection", "musiciens").output.strip() == "pulled: chopin.png, ravel.png"
     assert (world.folder.parent / "avatars" / "ravel.png").read_bytes() == b"png"
     assert cli("instance", "avatars", "pull", "--collection", "musiciens").output.strip() == "nothing to pull: the instance has them all"
@@ -77,7 +77,7 @@ def test_an_avatar_changed_upstream_is_shown_then_upgraded_or_kept(cli, world, r
     moved(remote, world)
     assert "update" in cli("instance", "avatars", "list").output.splitlines()[0]
     shown = cli("instance", "avatars", "show", "--avatar", "bach.png").output
-    assert "3 bytes" in shown and "4 bytes" in shown  # the instance's image, and the library's
+    assert "3 bytes" in shown and "4 bytes" in shown
     assert cli("instance", "avatars", "keep", "--avatar", "bach.png").output.strip() == "kept: bach.png"
     assert here.read_bytes() == b"png" and "update" not in cli("instance", "avatars", "list").output
     moved(remote, world, b"png3!")

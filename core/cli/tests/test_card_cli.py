@@ -41,11 +41,11 @@ def test_create_show_list_state_archive(world, cli):
     assert "on-hold" in listed and "Le tableau" in listed and "-- 1 of 1 card(s)" in listed
     assert cli("card", "archive", "--id", "1", "--reason", "en double").output.strip() == "archived 1 « Le tableau »"
     shown = cli("card", "show", "--id", "1").output
-    assert "archived 2026-" in shown and "archived en double" in shown  # when, then who and why in the journal
+    assert "archived 2026-" in shown and "archived en double" in shown
     assert "-- 0 of 0 card(s)" in cli("card", "list").output
     listed = cli("card", "list", "--all").output
     assert "Le tableau  archived" in listed and "-- 1 of 1 card(s)" in listed
-    assert cli("card", "state", "--id", "1", "--to", "draft").exit_code == 3  # an archived card no longer moves
+    assert cli("card", "state", "--id", "1", "--to", "draft").exit_code == 3
 
 
 def test_create_help_says_the_board_is_given_by_id(cli):
@@ -81,7 +81,7 @@ def test_show_opens_on_the_gates_and_says_who_holds_each(world, cli):
     shown = cli("card", "show", "--id", "1")
     assert shown.exit_code == 0 and "may not move to" not in shown.output
     assert "gate done « Fini »: held by the handler: un artefact « Le plan »" in shown.output
-    assert "  « Le plan » : Les étapes." in shown.output  # the brief, indented under its gate
+    assert "  « Le plan » : Les étapes." in shown.output
     assert [x["state"] for x in json.loads(cli("card", "show", "--id", "1", "--json").output)["gates"]] == ["done"]
 
 
@@ -102,14 +102,14 @@ def test_the_brief_may_come_from_a_file(world, tmp_path, cli):
 def test_inside_a_session_the_caller_is_that_session(world, cli):
     t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
     cli("card", "create", "--title", "T", env={"DEBUSSY_SESSION_ID": t.session})
-    assert world.cards.get("1").card.requester == t.session  # a party by its key (kernel.caller.key)
-    shown = cli("card", "show", "--id", "1").output  # and read by its name, never its id
+    assert world.cards.get("1").card.requester == t.session
+    shown = cli("card", "show", "--id", "1").output
     assert "by orch  created" in shown and f"orch{' ' * 16} created" in shown and t.session not in shown
 
 
 def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli, tmp_path):
     cli("card", "create", "--title", "Anonyme")
-    assert world.cards.get("1").card.requester == "director"  # no login set: unsigned
+    assert world.cards.get("1").card.requester == "director"
     Directors(tmp_path / "runtime").found("alice", "Alice", "un mot de passe")
     cli("card", "create", "--title", "Signée")
     assert world.cards.get("2").card.requester == "director:alice"
@@ -117,7 +117,7 @@ def test_outside_a_session_the_caller_is_the_director_the_login_signs(world, cli
     assert world.cards.get("2").journal[-1].actor == "director:alice"
     t = world.sessions.tell(Tell(name="orch", text="x", start=Start()))
     cli("card", "create", "--title", "De session", env={"DEBUSSY_SESSION_ID": t.session})
-    assert world.cards.get("3").card.requester == t.session  # inside a session nothing changes
+    assert world.cards.get("3").card.requester == t.session
 
 
 def test_show_says_the_director_of_the_card_or_that_it_is_shared(world, cli, tmp_path):
@@ -142,7 +142,7 @@ def test_a_session_of_a_card_is_refused_with_exit_3_on_another_card(world, cli):
     assert cli("card", "state", "--id", "1", "--to", "draft", env=mine).exit_code == 0
     r = cli("card", "state", "--id", "2", "--to", "draft", env=mine)
     assert r.exit_code == 3 and "NOT_YOURS" in r.output and "carte 1" in r.output and "carte 2" in r.output
-    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0  # the Director, with no session, is not held
+    assert cli("card", "state", "--id", "2", "--to", "draft").exit_code == 0
 
 
 def test_the_handler_of_a_card_is_refused_a_free_session_with_exit_3(world, cli):
@@ -160,15 +160,15 @@ def test_json_output(cli):
 
 
 def test_refusals_are_exit_codes(cli):
-    assert cli("card", "create").exit_code == 2  # no title: the request is rejected
+    assert cli("card", "create").exit_code == 2
     assert cli("card", "create", "--title", "T", "--board", "Pas Un Nom").exit_code == 2
-    assert cli("card", "create", "--title", "T", "--board", "inconnu").exit_code == 1  # a board must exist
-    assert cli("card", "show").exit_code == 2  # no --id
+    assert cli("card", "create", "--title", "T", "--board", "inconnu").exit_code == 1
+    assert cli("card", "show").exit_code == 2
     assert cli("card", "show", "--id", "7").exit_code == 1
     assert cli("card", "state", "--id", "7", "--to", "x").exit_code == 1
     cli("card", "create", "--title", "T")
     assert cli("card", "state", "--id", "1", "--to", "deux mots").exit_code == 2
-    assert cli("card", "archive").exit_code == 2  # no --id
+    assert cli("card", "archive").exit_code == 2
     assert cli("card", "archive", "--id", "7").exit_code == 1
 
 
@@ -213,7 +213,7 @@ label = "Correction"
 def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
+    base = first(world)
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
@@ -230,25 +230,22 @@ def test_an_artifact_a_decision_and_the_handler(world, tmp_path, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "awaits the decision validation « Validation » of the Director: ok (Validé), fix (Corriger) with a note" in shown
     assert f"artifact {base + 2}  La démo: demo.gif  by card-handler · T" in shown and "handler card-1 " in shown
-    # a line per stage (cut by the decisions of its type), then the decisions that stand in it
     assert "course review*: review* 1x" in shown and "course delivered [result]: delivered 0x" in shown
     assert "  decision validation « Validation » before delivered: awaited" in shown
     assert (
         cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok", env=handler).exit_code == 3
     )
     read = seen_in(cli)
-    assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 2  # --seen is required
+    assert cli("card", "decide", "--id", "1", "--decision", "validation", "--option", "ok").exit_code == 2
     r = cli("card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "fix", "--note", "Trop lent.")
     assert r.output.strip() == "decided Validation : Corriger  told to the handler (queued)"
     shown = cli("card", "show", "--id", "1").output
     assert "decision Validation : Corriger: Trop lent." in shown
-    assert "  decision validation « Validation » before delivered: taken fix" in shown  # not green, so not opened
-    late = cli(
-        "card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "ok"
-    )  # read before the decision above
+    assert "  decision validation « Validation » before delivered: taken fix" in shown
+    late = cli("card", "decide", "--id", "1", "--seen", read, "--decision", "validation", "--option", "ok")
     assert late.exit_code == 3 and "STALE" in late.output and f"depuis votre lecture (ligne {read})" in late.output
     refused = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
-    assert refused.exit_code == 3 and "NOT_RECEIVABLE" in refused.output  # sent back: asked again once the handler deposits again
+    assert refused.exit_code == 3 and "NOT_RECEIVABLE" in refused.output
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f), env=handler)
     r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
     assert r.output.strip().startswith("decided Validation : Validé (green)")
@@ -269,11 +266,11 @@ def test_progress_and_relaunch(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "activity running since " in shown and "1 session(s) at work  0.00 $" in shown
     assert "progress " in shown and "  Plan validé." in shown
-    assert cli("card", "progress", "--id", "1").exit_code == 2  # nothing said
+    assert cli("card", "progress", "--id", "1").exit_code == 2
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     assert cli("card", "relaunch", "--id", "1").output.strip() == "resumed card-1 run 2"
-    assert cli("card", "relaunch").exit_code == 2  # no --id
+    assert cli("card", "relaunch").exit_code == 2
 
 
 def test_a_card_stalled_says_so(world, cli):
@@ -297,7 +294,7 @@ def test_a_card_whose_job_waits_in_line_says_so(world, cli):
     world.sessions.sweep()
     world.executor.stay = True
     world.queue.set_ceilings(SetQueueCeilings(cap=1))
-    world.queue.submit(["sleep"], "/w", DIRECTOR)  # takes the one place
+    world.queue.submit(["sleep"], "/w", DIRECTOR)
     asked = world.queue.submit(["debussy", "test"], "/w", Caller("session", world.cards.get("1").handler.id))
     shown = cli("card", "show", "--id", "1").output
     assert f"waiting for job : {asked.id} « debussy test », en file n° 1   since " in shown
@@ -306,16 +303,16 @@ def test_a_card_whose_job_waits_in_line_says_so(world, cli):
 def test_a_link_is_deposited_shown_and_read_for_its_state(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
+    base = first(world)
     url = "https://github.com/acme/produit/pull/12"
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     r = cli("card", "artifact", "--id", "1", "--type", "pr", "--url", url, "--title", "Le tableau", env=handler)
     assert r.exit_code == 0 and r.output.strip() == f"deposited {base + 2} pr « Le tableau »"
     assert f"artifact {base + 2}  La PR: Le tableau  {url}  by card-handler · T" in cli("card", "show", "--id", "1").output
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  -"
-    r = cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--line", "0", "Bonne piste.")  # a link, as a whole
+    r = cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--line", "0", "Bonne piste.")
     assert r.exit_code == 0 and url in r.output
-    assert cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--mark", "conform").exit_code == 2  # a mark is a capture's
+    assert cli("card", "comment", "--id", "1", "--artifact", str(base + 2), "--mark", "conform").exit_code == 2
     world.on_pulls[url] = Pull("merged", "Le tableau, enfin")
     assert cli("card", "links", "--id", "1").output.strip() == f"link {base + 2}  merged  Le tableau, enfin"
     assert json.loads(cli("card", "links", "--id", "1", "--json").output)["links"] == [
@@ -331,22 +328,20 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
     world.paused = True
     cli("card", "create", "--title", "T", "--board", "auto")  # the pause: its handler is born with no session
     world.paused = False
-    assert cli("card", "artifact", "--id", "1", "--type", "demo").exit_code == 2  # no --file
-    assert cli("card", "artifact", "--id", "1").exit_code == 2  # no --type
-    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "http://x.org").exit_code == 2  # not https
-    assert cli("card", "artifact", "--id", "1", "--type", "demo", "--url", "https://x.org").exit_code == 2  # a file's type
+    assert cli("card", "artifact", "--id", "1", "--type", "demo").exit_code == 2
+    assert cli("card", "artifact", "--id", "1").exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "pr", "--url", "http://x.org").exit_code == 2
+    assert cli("card", "artifact", "--id", "1", "--type", "demo", "--url", "https://x.org").exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(tmp_path / "x")).exit_code == 1
-    assert cli("card", "decide", "--id", "1", "--decision", "validation").exit_code == 2  # no --option
-    assert (
-        cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok").exit_code == 3
-    )  # no demo
-    assert cli("card", "tell", "--id", "1").exit_code == 2  # nothing to say
+    assert cli("card", "decide", "--id", "1", "--decision", "validation").exit_code == 2
+    assert cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok").exit_code == 3
+    assert cli("card", "tell", "--id", "1").exit_code == 2
     assert cli("card", "tell", "--id", "1", "--prompt-file", str(tmp_path / "x")).exit_code == 1
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
     r = cli("card", "decide", "--id", "1", "--seen", seen_in(cli), "--decision", "validation", "--option", "ok")
-    assert r.output.strip() == "decided Validation : Validé (green)  told to the handler (started)"  # its first session
+    assert r.output.strip() == "decided Validation : Validé (green)  told to the handler (started)"
     world.paused = True
     assert cli("card", "tell", "--id", "1", "Commence.").exit_code == 3
 
@@ -355,19 +350,17 @@ def test_an_artifact_a_decision_or_a_message_refused_is_an_exit_code(world, tmp_
 def test_an_undeclared_type_is_exit_2_and_a_free_one_is_deposited(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    assert (
-        cli("card", "artifact", "--id", "1", "--type", "note-de-route", "--file", str(tmp_path / "x")).exit_code == 2
-    )  # undeclared, no prefix
+    assert cli("card", "artifact", "--id", "1", "--type", "note-de-route", "--file", str(tmp_path / "x")).exit_code == 2
     free = tmp_path / "x.md"
     free.write_text("une note")
     r = cli("card", "artifact", "--id", "1", "--type", "free:note-de-route", "--file", str(free))
-    assert r.exit_code == 0 and "free:note-de-route" in r.output  # a free deposit (card 340)
+    assert r.exit_code == 0 and "free:note-de-route" in r.output
 
 
 def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli):
     world.define("auto", AUTO)
     assert cli("card", "create", "--title", "Un bug", "--board", "auto", "--type", "fix").exit_code == 0
-    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
+    base = first(world)
     assert cli("card", "create", "--title", "T", "--board", "auto", "--type", "bug").exit_code == 2
     cli("card", "create", "--title", "Une idée", "--board", "auto")
     shown = cli("card", "show", "--id", "1").output
@@ -383,8 +376,8 @@ def test_a_card_of_a_type_and_a_line_written_to_its_journal(world, tmp_path, cli
     assert "its journal takes (card write): question (by session), answer (by director)" in shown
     assert "question Question au Directeur: Une page ?" in shown and "answer   Réponse: Une seule." in shown
     assert cli("card", "write", "--id", "2", "Sans genre").exit_code == 2
-    assert cli("card", "write", "--id", "2", "--kind", "answer").exit_code == 2  # nothing to write
-    assert cli("card", "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3  # a session's kind
+    assert cli("card", "write", "--id", "2", "--kind", "answer").exit_code == 2
+    assert cli("card", "write", "--id", "2", "--kind", "question", "Moi ?").exit_code == 3
 
 
 QA = """
@@ -410,7 +403,7 @@ answers = "question"
 def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
     world.define("qa", QA)
     cli("card", "create", "--title", "T", "--board", "qa")
-    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
+    base = first(world)
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert (
         cli("card", "write", "--id", "1", "--kind", "question", "Une", "page", "?", env=handler).output.strip()
@@ -431,19 +424,17 @@ def test_a_line_answers_the_line_it_names_and_show_says_what_waits(world, cli):
 def test_an_answer_that_names_no_waiting_line_is_an_exit_code(world, cli):
     world.define("qa", QA)
     cli("card", "create", "--title", "T", "--board", "qa")
-    base = first(world)  # where card 1's journal begins: a board's lines share its sequence (ADR 0065, D7)
+    base = first(world)
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     cli("card", "write", "--id", "1", "--kind", "question", "Une page ?", env=handler)
     answer = ("card", "write", "--id", "1", "--kind", "answer", "Une seule.")
-    assert cli(*answer).exit_code == 2  # it names no line
-    assert (
-        cli("card", "write", "--id", "1", "--kind", "question", "--to", str(base + 2), "Et ?", env=handler).exit_code == 2
-    )  # answers nothing
-    assert cli(*answer, "--to", "99").exit_code == 1  # no such line
-    assert cli(*answer, "--to", str(base)).exit_code == 2  # a line, but not a question
-    assert cli(*answer, "--to", "-1").exit_code == 2  # not a place
+    assert cli(*answer).exit_code == 2
+    assert cli("card", "write", "--id", "1", "--kind", "question", "--to", str(base + 2), "Et ?", env=handler).exit_code == 2
+    assert cli(*answer, "--to", "99").exit_code == 1
+    assert cli(*answer, "--to", str(base)).exit_code == 2
+    assert cli(*answer, "--to", "-1").exit_code == 2
     assert cli(*answer, "--to", str(base + 2)).exit_code == 0
-    assert cli(*answer, "--to", str(base + 2)).exit_code == 3  # one answer to a line
+    assert cli(*answer, "--to", str(base + 2)).exit_code == 3
 
 
 def test_waiting_lists_what_waits_for_the_director_first_and_says_when_it_is_late_or_the_board_is_paused(world, tmp_path, cli):
@@ -488,7 +479,7 @@ form = "questionnaire"
 def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     world.define("ask", ASK)
     cli("card", "create", "--title", "T", "--board", "ask")
-    a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
+    a = first(world) + 2
     f = tmp_path / "q.toml"
     f.write_text(
         "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
@@ -496,15 +487,11 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=handler).exit_code == 0
     assert "  question tri  Quel tri ?  [a, c]  open" in cli("card", "show", "--id", "1").output
-    assert (
-        "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
-    )  # a reply is due, though its handler works
+    assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
-    assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output  # the answers he owes
-    assert [(a["card"]["id"], a["word"]) for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [
-        (1, "asks")
-    ]  # his queue holds the answers he owes
+    assert "waiting for director : réponse au questionnaire" in cli("card", "show", "--id", "1").output
+    assert [(a["card"]["id"], a["word"]) for a in json.loads(cli("card", "awaiting", "--json").output)["cards"]] == [(1, "asks")]
     r = cli("card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--option", "a", "--note", "Comme partout.")
     assert r.exit_code == 0 and r.output.strip() == "answered Quel tri ? : Activité  told to the handler (resumed)"
     assert "  question tri  Quel tri ?  [a, c]  answered Activité: Comme partout." in cli("card", "show", "--id", "1").output
@@ -515,7 +502,7 @@ def test_a_question_of_a_questionnaire_is_answered(world, tmp_path, cli):
 def test_answers_go_in_a_batch_or_free_and_the_handler_is_told_once(world, tmp_path, cli):
     world.define("ask", ASK)
     cli("card", "create", "--title", "T", "--board", "ask")
-    a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
+    a = first(world) + 2
     f = tmp_path / "q.toml"
     f.write_text(
         "[[questions]]\nid = 'tri'\ntext = 'Quel tri ?'\ncontext = 'Ce qui est demandé, et ce qui change selon l option.'\noptions = [{id='a', label='Activité'}, {id='c', label='Création'}]\n"
@@ -523,9 +510,7 @@ def test_answers_go_in_a_batch_or_free_and_the_handler_is_told_once(world, tmp_p
     )
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
     assert cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(f), env=handler).exit_code == 0
-    free = cli(
-        "card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--note", "Un tri à moi."
-    )  # no option: a free answer
+    free = cli("card", "answer", "--id", "1", "--artifact", str(a), "--question", "tri", "--note", "Un tri à moi.")
     assert free.exit_code == 0 and free.output.startswith("answered Quel tri ? : Un tri à moi.")
     before = len(world.sessions.get("card-1").messages)
     batch = tmp_path / "a.json"
@@ -546,10 +531,10 @@ def test_answers_go_in_a_batch_or_free_and_the_handler_is_told_once(world, tmp_p
     )
     batch.write_text(json.dumps({"answers": [{"artifact": a, "question": "tri", "option": "c"}], "closing": "Dans le fichier."}))
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 0
-    assert cli("card", "answer", "--id", "1", "--batch", str(batch), "--closing", "En option.").exit_code == 0  # the option wins
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch), "--closing", "En option.").exit_code == 0
     assert closing() == ["Merci.", "Dans le fichier.", "En option."]
     batch.write_text(json.dumps([{"artifact": a, "question": "tri", "option": "z"}]))
-    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2  # all or none
+    assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2
     batch.write_text("{pas une liste")
     assert cli("card", "answer", "--id", "1", "--batch", str(batch)).exit_code == 2
     assert cli("card", "answer", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
@@ -567,8 +552,8 @@ def test_a_group_whose_repository_left_the_file_is_refused_when_read(world, cli)
     assert cli("board", "group", "--id", "p", "--group", "back", "--repository", "api", "--assignee", "").exit_code == 0
     world.define("p", ISSUES + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
     r = cli("card", "issues", "--board", "p", "--group", "back")
-    assert r.exit_code == 3 and "REPOSITORY" in r.output and "n'est plus dans le board" in r.output  # well formed, the file changed
-    assert cli("board", "group", "--id", "p", "--group", "x", "--repository", "web").exit_code == 2  # a repository it lacks: malformed
+    assert r.exit_code == 3 and "REPOSITORY" in r.output and "n'est plus dans le board" in r.output
+    assert cli("board", "group", "--id", "p", "--group", "x", "--repository", "web").exit_code == 2
 
 
 def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
@@ -584,9 +569,9 @@ def test_issues_lists_a_groups_issues_and_arm_makes_a_card_of_one(world, cli):
     shown = cli("card", "show", "--id", "1").output
     assert "type fix" in shown and "armed from acme/produit#12  https://github.com/acme/produit/issues/12" in shown
     assert json.loads(cli("card", "issues", "--board", "p", "--json").output)["issues"][0]["card"] == 1
-    assert cli("card", "arm", "--board", "p", "--issue", "12").exit_code == 3  # it has its card
-    assert cli("card", "arm", "--board", "p").exit_code == 2  # no issue
-    assert cli("card", "issues").exit_code == 2  # no board
+    assert cli("card", "arm", "--board", "p", "--issue", "12").exit_code == 3
+    assert cli("card", "arm", "--board", "p").exit_code == 2
+    assert cli("card", "issues").exit_code == 2
     assert cli("card", "issues", "--board", "zz").exit_code == 1
 
 
@@ -614,7 +599,7 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
         ),
     )
     cli("card", "create", "--title", "T", "--board", "auto")
-    a = first(world) + 2  # the deposit's place: where card 1's journal begins, a board's lines share its sequence (ADR 0065, D7)
+    a = first(world) + 2
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
     plan.write_text(
         "commit = 'abc1234'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'after'\nref = 'card-16'\n"
@@ -623,27 +608,27 @@ def test_captures_are_deposited_as_one_version_and_commented(world, tmp_path, cl
     deposit = lambda: cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))  # noqa: E731
     r = deposit()
     assert r.exit_code == 0 and r.output.split("\n")[:1] == [f"deposited {a} screens « a.png »"]
-    assert deposit().exit_code == 0  # the same commit: the same version
+    assert deposit().exit_code == 0
     assert [v["n"] for v in json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"]] == [1]
-    assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2  # no manifest
+    assert cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(png)).exit_code == 2
     r = cli("card", "comment", "--id", "1", "--artifact", str(a), "Le bandeau", "déborde.")
     assert r.exit_code == 0 and r.output.strip() == "commented home (abc1234) : « Le bandeau déborde. »  told to the handler (queued)"
-    assert cli("card", "comment", "--id", "1", "--artifact", "99", "x").exit_code == 1  # no such capture
-    assert cli("card", "comment", "--id", "1", "--artifact", str(a)).exit_code == 2  # nothing to say
-    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--mark", "conform")  # the console's caller is the Director
+    assert cli("card", "comment", "--id", "1", "--artifact", "99", "x").exit_code == 1
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a)).exit_code == 2
+    r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--mark", "conform")
     assert r.exit_code == 0 and ": conforme" in r.output
-    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--mark", "foo").exit_code == 2  # no such mark
-    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--validate").exit_code == 2  # gone, no alias
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--mark", "foo").exit_code == 2
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--validate").exit_code == 2
     assert "--validate" not in cli("card", "comment", "--help").output and "--mark" in cli("card", "comment", "--help").output
     batch = tmp_path / "batch.json"
     batch.write_text(f'[{{"artifact": {a}, "mark": "adjust"}}, {{"artifact": {a}, "text": "Encore"}}]')
     r = cli("card", "comment", "--id", "1", "--batch", str(batch))
     assert r.exit_code == 0 and r.output.startswith("commented 2:")
     batch.write_text(f'[{{"artifact": {a}}}]')
-    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2  # neither a text nor a mark
+    assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2
     batch.write_text(f'[{{"artifact": {a}, "validated": true}}]')
     r = cli("card", "comment", "--id", "1", "--batch", str(batch))
-    assert r.exit_code == 2 and "mark" in r.output  # the old key points to its replacement
+    assert r.exit_code == 2 and "mark" in r.output
     batch.write_text("nope")
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).exit_code == 2
     shown = json.loads(cli("card", "show", "--id", "1", "--json").output)["groups"][-1]["types"][0]["versions"][0]
@@ -658,14 +643,14 @@ def test_a_line_of_a_file_is_commented(world, tmp_path, cli):
     n = str(world.cards.deposits.deposit("1", "demo", [f])[0].id)
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "Pourquoi", "?")
     assert r.exit_code == 0 and r.output.startswith("commented notes.md ligne 2 (« deux ») : « Pourquoi ? »")
-    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "3", "x").exit_code == 2  # past the file
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "3", "x").exit_code == 2
     batch = tmp_path / "batch.json"
     batch.write_text(f'[{{"artifact": {n}, "line": 1, "text": "a"}}, {{"artifact": {n}, "line": 2, "text": "b"}}]')
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "2", "Tout", "ça")
     assert r.exit_code == 0 and "lignes 1-2" in r.output
-    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "--end-line", "1", "x").exit_code == 2  # before the start
-    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "3", "x").exit_code == 2  # past the file
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "2", "--end-line", "1", "x").exit_code == 2
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--line", "1", "--end-line", "3", "x").exit_code == 2
     batch.write_text(f'[{{"artifact": {n}, "line": 1, "end_line": 2, "text": "a"}}]')
     assert "lignes 1-2" in cli("card", "comment", "--id", "1", "--batch", str(batch)).output
 
@@ -740,7 +725,7 @@ def test_cost_tells_what_a_card_cost_by_who_worked_by_model_and_by_phase(world, 
     world.sessions.sweep()
     out = cli("card", "cost", "--id", "1").output.splitlines()
     assert out[0] == "card 1  $0.25" and "by who worked:" in out and "  direct  $0.25" in out
-    assert any(x.startswith("  ") and x.endswith("$0.25  (estimated)") for x in out)  # no model said what served it
+    assert any(x.startswith("  ") and x.endswith("$0.25  (estimated)") for x in out)
     assert out[out.index("by phase:") + 1].startswith("  draft  $")
     got = json.loads(cli("card", "cost", "--id", "1", "--json").output)
     assert (got["card"], got["total_usd"], [p["part"] for p in got["parts"]]) == (1, 0.25, ["direct"])
@@ -763,7 +748,7 @@ def test_a_job_is_a_line_with_its_ending_its_wait_and_its_run_and_a_bang_for_fri
     failed = TimelineRow(at=at, kind="job", job=12, text="pytest…", status="failed", code=1, queued_s=180, seconds=240, friction=True)
     assert row_text(failed) == f"{at}  job 12 pytest… failed (1)  queued 3m  ran 4m  !"
     live = TimelineRow(at=at, kind="job", job=13, text="make", status="queued", queued_s=45, open=True, long_queue=True)
-    assert row_text(live) == f"{at}  job 13 make queued  queued 45s  !"  # a long wait in line is a bang too
+    assert row_text(live) == f"{at}  job 13 make queued  queued 45s  !"
     ok = TimelineRow(at=at, kind="job", job=14, text="make", status="ok", code=0, queued_s=0, seconds=30)
     assert row_text(ok) == f"{at}  job 14 make ok  queued 0s  ran 30s"
 
@@ -771,14 +756,14 @@ def test_a_job_is_a_line_with_its_ending_its_wait_and_its_run_and_a_bang_for_fri
 def test_a_demand_is_asked_at_creation_alone_or_with_a_decision(world, tmp_path, cli):
     world.define("auto", AUTO)
     r = cli("card", "create", "--title", "T", "--board", "auto", "--ask", "demo", "--ask", "pr:optional")
-    assert r.exit_code == 0 and r.output.strip() == "created 1 « T »"  # aimed at the next step: delivered
+    assert r.exit_code == 0 and r.output.strip() == "created 1 « T »"
     assert "demand delivered: La démo required, missing" in cli("card", "show", "--id", "1").output
     assert "demand   pour « delivered » : « La démo » (obligatoire), « La PR » (facultatif)" in cli("card", "show", "--id", "1").output
     assert "demand delivered: La PR optional, missing" in cli("card", "show", "--id", "1").output
     r = cli("card", "demand", "--id", "1", "--ask", "pr", "--for", "delivered")
     assert r.exit_code == 0 and r.output.startswith("demanded ") and "pour « delivered » : « La PR » (obligatoire)" in r.output
     shown = cli("card", "show", "--id", "1").output
-    assert "demand delivered: La PR required, missing" in shown and "La démo required" not in shown  # the last of a step replaces
+    assert "demand delivered: La PR required, missing" in shown and "La démo required" not in shown
     f = tmp_path / "demo.gif"
     f.write_text("gif")
     cli("card", "artifact", "--id", "1", "--type", "demo", "--file", str(f))
@@ -797,7 +782,7 @@ def test_a_described_artifact_type_is_read_on_the_card_and_in_the_board_s_card_t
     shown = cli("card", "show", "--id", "1").output
     assert "shelf demo  La démo: Un GIF de dix secondes." in shown and "shelf pr" not in shown
     assert "demand delivered: La démo required, missing\n  Un GIF de dix secondes.\n" in shown
-    assert "« La démo » : Un GIF de dix secondes." in shown  # the journal's line keeps it
+    assert "« La démo » : Un GIF de dix secondes." in shown
     typed = cli("board", "show", "--id", "auto", "--card-type", "").output
     assert "`demo` La démo\n  Un GIF de dix secondes.\n- `pr` La PR" in typed
 
@@ -806,15 +791,15 @@ def test_a_demand_refused_is_an_exit_code(world, tmp_path, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
     handler = {"DEBUSSY_SESSION_ID": world.cards.get("1").handler.id}
-    assert cli("card", "demand", "--id", "1").exit_code == 2  # nothing asked
-    assert cli("card", "demand", "--id", "1", "--ask", "plan").exit_code == 2  # a type the card does not carry
-    assert cli("card", "demand", "--id", "1", "--ask", "demo:required").exit_code == 2  # only `:optional` is a suffix
-    assert cli("card", "demand", "--id", "1", "--ask", "demo", "--for", "review").exit_code == 2  # not a step ahead
-    assert cli("card", "demand", "--id", "1", "--for", "delivered").exit_code == 2  # --for goes with --ask
-    assert cli("card", "demand", "--id", "1", "--ask", "demo", env=handler).exit_code == 3  # the Director alone
+    assert cli("card", "demand", "--id", "1").exit_code == 2
+    assert cli("card", "demand", "--id", "1", "--ask", "plan").exit_code == 2
+    assert cli("card", "demand", "--id", "1", "--ask", "demo:required").exit_code == 2
+    assert cli("card", "demand", "--id", "1", "--ask", "demo", "--for", "review").exit_code == 2
+    assert cli("card", "demand", "--id", "1", "--for", "delivered").exit_code == 2
+    assert cli("card", "demand", "--id", "1", "--ask", "demo", env=handler).exit_code == 3
     assert cli("card", "demand", "--id", "9", "--ask", "demo").exit_code == 1
     assert cli("card", "create", "--title", "U", "--board", "auto", "--ask", "plan").exit_code == 2
-    assert "U" not in cli("card", "list").output  # no card was born
+    assert "U" not in cli("card", "list").output
 
 
 def test_interactive_flags_a_deposit_the_board_allows_to_be_interactive(world, tmp_path, cli):
@@ -829,7 +814,7 @@ def test_interactive_flags_a_deposit_the_board_allows_to_be_interactive(world, t
     page.write_text("<!doctype html><title>x</title>")
     note = tmp_path / "n.md"
     note.write_text("x")
-    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(note), "--interactive").exit_code == 2  # never
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(note), "--interactive").exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "maquette", "--file", str(page), "--interactive").exit_code == 0
     shown = cli("board", "show", "--id", "flux", "--card-type", "c").output
     assert "`maquette` Maquette (un prototype) (interactif si tu le déposes avec l'indicateur « interactive » du dépôt" in shown
@@ -845,15 +830,15 @@ def test_a_review_comments_lines_of_the_diff_alone_or_in_a_batch_and_the_handler
     batch = tmp_path / "r.json"
     batch.write_text(json.dumps([{"path": "a.py", "line": 2, "text": "Ici"}, {"path": "a.py", "line": 2, "side": "old", "text": "Là"}]))
     assert json.loads(cli("card", "review", "--id", "1", "--batch", str(batch), "--json").output)["count"] == 2
-    assert len(world.sessions.get("card-1").messages) == before + 2  # one message for the one comment, one for the batch
+    assert len(world.sessions.get("card-1").messages) == before + 2
     assert "a.py:2 : Pourquoi deux ?" in cli("card", "show", "--id", "1").output
     batch.write_text(json.dumps([{"path": "a.py", "line": 2, "text": "Ici"}, {"path": "a.py", "line": 9, "text": "Hors diff"}]))
-    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2  # a line outside the diff: all or none
+    assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2
     batch.write_text("{pas une liste")
     assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 2
     assert cli("card", "review", "--id", "1", "--batch", str(batch), "--path", "a.py").exit_code == 2
     assert cli("card", "review", "--id", "1", "--batch", str(tmp_path / "absent.json")).exit_code == 1
-    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2").exit_code == 2  # no text
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2").exit_code == 2
     assert cli("card", "review", "--id", "7", "--path", "a.py", "--line", "2", "x").exit_code == 1
 
 
@@ -870,8 +855,8 @@ def test_a_review_comments_a_range_with_end_line_and_a_batch_may_carry_it_but_no
     batch.write_text(json.dumps([{"path": "a.py", "line": 2, "end_line": 3, "text": "Deux"}]))
     assert cli("card", "review", "--id", "1", "--batch", str(batch)).exit_code == 0
     assert cli("card", "review", "--id", "1", "--batch", str(batch), "--end-line", "3").exit_code == 2
-    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "--end-line", "9", "x").exit_code == 2  # not in the diff
-    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "3", "--end-line", "2", "x").exit_code == 2  # backward
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "2", "--end-line", "9", "x").exit_code == 2
+    assert cli("card", "review", "--id", "1", "--path", "a.py", "--line", "3", "--end-line", "2", "x").exit_code == 2
 
 
 @pytest.mark.proves("332:C3")
@@ -902,7 +887,7 @@ def test_pause_puts_a_card_aside_and_resume_takes_it_back(cli):
     r = cli("card", "pause", "--id", "1", "--reason", "to think")
     assert r.exit_code == 0 and r.output.strip() == "paused 1 « Le tableau »"
     shown = cli("card", "show", "--id", "1").output
-    assert "activity paused since 2026-" in shown and "to think" in shown  # the word, then when and why
+    assert "activity paused since 2026-" in shown and "to think" in shown
     assert json.loads(cli("card", "show", "--id", "1", "--json").output)["activity"]["paused_reason"] == "to think"
     r = cli("card", "resume", "--id", "1")
     assert r.exit_code == 0 and r.output.strip() == "resumed 1 « Le tableau »"
@@ -929,7 +914,7 @@ def test_talk_to_an_agent_about_a_card(world, cli):
     [talk] = world.assignments.agent("reviewer").conversations
     body = world.sessions.get(talk.current.id).messages[0].body
     assert "debussy card show --id 1" in body and body.endswith("Alors ?")
-    assert cli("card", "talk", "--id", "1", "x").exit_code == 2  # no --with
+    assert cli("card", "talk", "--id", "1", "x").exit_code == 2
 
 
 def test_a_card_shows_the_sessions_at_work_below_its_handler_s_assignments(world, cli):
@@ -948,8 +933,8 @@ def test_a_declared_session_the_ledger_does_not_know_is_refused(world, cli):
     cli("card", "create", "--title", "T", "--board", "auto")
     r = cli("card", "tell", "--id", "1", "Encore.", env={"DEBUSSY_SESSION_ID": "inconnue"})
     assert r.exit_code == 1 and "UNKNOWN_SESSION" in r.output and "inconnue" in r.output
-    assert [m.sender for m in world.sessions.get("card-1").messages if m.body == "Encore."] == []  # nothing was done as anyone
-    assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output  # none declared: the Director, as before
+    assert [m.sender for m in world.sessions.get("card-1").messages if m.body == "Encore."] == []
+    assert "warning" not in cli("card", "tell", "--id", "1", "Et là.").output
 
 
 def test_list_by_agent_shows_the_cards_it_serves_and_asks_for_a_board(world, cli):
@@ -1073,7 +1058,7 @@ def test_card_show_says_that_the_handler_is_to_deposit_the_framing_again_once_th
     r = cli("card", "artifact", "--id", "1", "--type", "questions", "--file", str(q), env=handler)
     assert r.exit_code == 0, r.output
     assert cli("card", "answer", "--id", "1", "--artifact", str(base + 3), "--question", "tri", "--option", "a").exit_code == 0
-    while (run := world.sessions.get("card-1").runs[-1]).status != "done":  # the answer woke the handler, which stops at once
+    while (run := world.sessions.get("card-1").runs[-1]).status != "done":
         world.agent.finish(run.id)
         world.sessions.sweep()
     assert "waiting for handler : redéposer « Le cadrage » (antérieur aux réponses)" in cli("card", "show", "--id", "1").output
@@ -1115,7 +1100,7 @@ def test_a_card_artifact_show_reads_what_was_deposited_for_every_form(world, tmp
     plan.write_text("# Le plan\n\nDeux étapes.\n")
     deposit("--type", "plan", "--file", str(plan))
     shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")
-    assert shown.exit_code == 0 and shown.output == "# Le plan\n\nDeux étapes.\n"  # one file: its text as it is
+    assert shown.exit_code == 0 and shown.output == "# Le plan\n\nDeux étapes.\n"
     one, two = tmp_path / "a.md", tmp_path / "b.md"
     one.write_text("un\n")
     two.write_text("deux\n")
@@ -1128,7 +1113,7 @@ def test_a_card_artifact_show_reads_what_was_deposited_for_every_form(world, tmp
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
     deposit("--type", "screens", "--file", str(manifest), "--file", str(png))
     kept = cli("card", "artifact", "--id", "1", "--type", "screens", "--show").output.strip()
-    assert kept.endswith("a.png") and "/" in kept  # a capture: where it is kept
+    assert kept.endswith("a.png") and "/" in kept
     assert json.loads(cli("card", "artifact", "--id", "1", "--type", "plan", "--show", "--json").output)["files"][0]["name"] == "plan.md"
 
 
@@ -1150,7 +1135,7 @@ def test_a_card_artifact_show_reads_a_version_by_its_number(world, tmp_path, cli
     assert show("--show", "--version", "1").output == "premier\n"
     assert show("--show").output == "second\n"
     assert show("--show", "--version", "9").exit_code == 1
-    assert show("--version", "1").exit_code == 2  # without --show
+    assert show("--version", "1").exit_code == 2
 
 
 def test_a_card_artifact_show_is_refused_with_a_file_a_link_or_nothing_to_read(world, tmp_path, cli):
@@ -1160,8 +1145,8 @@ def test_a_card_artifact_show_is_refused_with_a_file_a_link_or_nothing_to_read(w
     f.write_text("x")
     assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show", "--file", str(f)).exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "pr", "--show", "--url", "https://github.com/acme/p/pull/3").exit_code == 2
-    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").exit_code == 1  # nothing deposited
-    assert cli("card", "artifact", "--id", "1", "--show").exit_code == 2  # no type
+    assert cli("card", "artifact", "--id", "1", "--type", "notes", "--show").exit_code == 1
+    assert cli("card", "artifact", "--id", "1", "--show").exit_code == 2
 
 
 DAG = """
@@ -1216,8 +1201,8 @@ def test_show_gives_a_dag_box_by_box_with_its_state_its_needs_and_its_questions(
         "    question q2  Quel stockage ?  [x, y]  open",
         "  box c « API »  dashed  needs a, b",
     ]
-    assert not any(line.startswith("  box") for line in out[first:second])  # the older version keeps its line alone
-    shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")  # a dag is read back as it was deposited
+    assert not any(line.startswith("  box") for line in out[first:second])
+    shown = cli("card", "artifact", "--id", "1", "--type", "plan", "--show")
     assert shown.exit_code == 0 and shown.output.rstrip("\n") == PLAN.replace("Périmètre", "Cadre").rstrip("\n")
 
 
@@ -1230,7 +1215,7 @@ def test_a_box_of_a_dag_is_commented_with_box(world, tmp_path, cli):
     n = str(world.cards.deposits.deposit("1", "plan", [f], Caller("session", handler["DEBUSSY_SESSION_ID"]))[0].id)
     r = cli("card", "comment", "--id", "1", "--artifact", n, "--box", "b", "Pense", "au", "cache.")
     assert r.exit_code == 0 and "boîte `b` « Données »" in r.output and "Pense au cache." in r.output
-    assert cli("card", "comment", "--id", "1", "--artifact", n, "--box", "zz", "x").exit_code == 2  # no such box
+    assert cli("card", "comment", "--id", "1", "--artifact", n, "--box", "zz", "x").exit_code == 2
     batch = tmp_path / "batch.json"
     batch.write_text(f'[{{"artifact": {n}, "box": "a", "text": "un"}}, {{"artifact": {n}, "box": "b", "text": "deux"}}]')
     assert cli("card", "comment", "--id", "1", "--batch", str(batch)).output.startswith("commented 2:")
@@ -1293,8 +1278,8 @@ def test_show_heads_each_metric_with_its_figure_or_absent_unchanged_or_zero(worl
     _, block = measure_block(cli("card", "show", "--id", "1").output)
     head = {line.split()[0]: line.split(" card:")[0].split(None, 1)[1].strip() for line in block}
     assert head == {
-        "lines": "2",  # a figure, raw
-        "concentration": "0",  # a counted zero
+        "lines": "2",
+        "concentration": "0",
         "hotspots": "absent (no reference)",
         "coverage": "absent (no patch line)",
         "tests": "absent (no reference)",
@@ -1329,13 +1314,13 @@ def test_show_and_awaiting_say_why_an_handler_was_stopped_for_a_missing_tool(wor
 def test_relieve_hands_a_card_to_a_new_handler_and_says_so_in_the_journal(world, cli):
     world.define("auto", AUTO)
     cli("card", "create", "--title", "T", "--board", "auto")
-    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3  # its handler is at work: stop it first
+    assert cli("card", "relieve", "--id", "1", "--reason", "new agent").exit_code == 3
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     r = cli("card", "relieve", "--id", "1", "--reason", "new agent")
     assert r.exit_code == 0 and r.output.strip().startswith("relieved card-1")
     assert "relieved" in cli("card", "show", "--id", "1").output and "new agent" in cli("card", "show", "--id", "1").output
-    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1  # no --id; no such card
+    assert cli("card", "relieve").exit_code == 2 and cli("card", "relieve", "--id", "9").exit_code == 1
 
 
 def test_merge_runs_the_recipe_of_the_pull_request_and_says_what_the_forge_says(world, cli, tmp_path):
@@ -1343,14 +1328,14 @@ def test_merge_runs_the_recipe_of_the_pull_request_and_says_what_the_forge_says(
     r = cli("card", "merge", "--id", c, "--pull", str(a))
     assert r.exit_code == 0 and r.output.strip() == "merged #18 (exit 0)"
     assert "fusionnée" in cli("card", "show", "--id", c).output
-    assert cli("card", "merge", "--id", c, "--pull", str(a)).exit_code == 3  # the pull request is merged already: refused
+    assert cli("card", "merge", "--id", c, "--pull", str(a)).exit_code == 3
 
 
 def test_merge_that_leaves_the_pull_request_open_says_why_on_stderr_and_exits_1(world, cli, tmp_path):
     c, a = card_to_merge(world, tmp_path, "echo conflict >&2; exit 3")
     r = cli("card", "merge", "--id", c, "--pull", str(a))
     assert r.exit_code == 1 and "MERGE: #18 not merged (failed, exit 3, forge: open)" in r.output and "conflict" in r.output
-    assert cli("card", "merge", "--id", c).exit_code == 2  # no --pull
+    assert cli("card", "merge", "--id", c).exit_code == 2
 
 
 TARGETED = """
@@ -1396,7 +1381,7 @@ def test_stats_tells_each_type_with_a_target_its_medians_beside_them(world, cli)
     world.define("cibles", TARGETED)
     world.at = "2026-11-20T10:00:00Z"
     cli("card", "create", "--title", "Le tableau", "--board", "cibles")
-    assert "type work" in cli("card", "stats", "--board", "cibles").output  # nothing ended yet
+    assert "type work" in cli("card", "stats", "--board", "cibles").output
     world.agent.finish(world.sessions.get("card-1").runs[0].id, cost=3.0)
     world.sessions.sweep()
     world.at = "2026-11-20T10:30:00Z"
@@ -1518,17 +1503,17 @@ def test_instruments_tell_a_stewards_tools_and_its_shared_runs_on_the_board(worl
     steward = post.current.id
     first = world.sessions.get(steward).runs[-1].id
     world.at = "2026-11-08T10:01:00Z"
-    world.sessions.tell(Tell(name="card-1", text="Prêt ?"), Caller("session", steward))  # run 1: the card's alone
+    world.sessions.tell(Tell(name="card-1", text="Prêt ?"), Caller("session", steward))
     world.agent.call(first, "Bash", "git status")
     world.at = "2026-11-08T10:02:00Z"
     world.agent.finish(first)
     world.sessions.sweep()
     world.at = "2026-11-08T10:03:00Z"
-    world.sessions.tell(Tell(name=post.name, text="Oui."), Caller("session", handler))  # run 2: read the card, ...
+    world.sessions.tell(Tell(name=post.name, text="Oui."), Caller("session", handler))
     world.agent.call(world.sessions.get(steward).runs[-1].id, "Bash", "ls")
     world.at = "2026-11-08T10:04:00Z"
     other = world.sessions.tell(Tell(name="ailleurs", text="x", start=Start(cwd="/w")), Caller("director", "")).session
-    world.sessions.tell(Tell(name=other, text="Salut."), Caller("session", steward))  # ... and wrote elsewhere: shared
+    world.sessions.tell(Tell(name=other, text="Salut."), Caller("session", steward))
     out = cli("card", "instruments", "--id", "1", "--party", "lander").output.splitlines()
     assert out == ["card 1  lander", "Bash 1 : git 1", "no skill", "(+ 1 run(s) on the board)"]
     got = json.loads(cli("card", "instruments", "--id", "1", "--party", "lander", "--json").output)
@@ -1572,10 +1557,10 @@ def test_a_server_is_deposited_with_a_commit_and_a_path_and_no_file_or_address(w
     assert json.loads(deposit("--commit", "0123abd", "--json").output)["path"] == ""
     f = tmp_path / "x.html"
     f.write_text("x")
-    assert deposit("--commit", "0123abc", "--file", str(f)).exit_code == 2  # a server has no file...
-    assert deposit("--commit", "0123abc", "--url", "https://x.org").exit_code == 2  # ...nor address
+    assert deposit("--commit", "0123abc", "--file", str(f)).exit_code == 2
+    assert deposit("--commit", "0123abc", "--url", "https://x.org").exit_code == 2
     assert deposit("--file", str(f)).exit_code == 2
-    assert deposit("--path", "/x").exit_code == 2  # a path is told with a commit
+    assert deposit("--path", "/x").exit_code == 2
     assert deposit("--commit", "a b").exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "notes", "--file", str(f), "--commit", "abc1234").exit_code == 2
     assert cli("card", "artifact", "--id", "1", "--type", "app", "--show", "--commit", "abc1234").exit_code == 2
@@ -1597,8 +1582,8 @@ def test_card_comment_takes_a_zone_and_refuses_a_malformed_one(world, tmp_path, 
     cli("card", "artifact", "--id", "1", "--type", "screens", "--file", str(plan), "--file", str(png))
     r = cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.34,0.12,0.24,0.08", "Le", "bouton", "déborde.")
     assert r.exit_code == 0 and "zone 34–58 % × 12–20 %" in r.output  # noqa: RUF001
-    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.5,0.5,0.6,0.1", "x").exit_code == 2  # off the image
-    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "a,b", "x").exit_code == 2  # malformed
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.5,0.5,0.6,0.1", "x").exit_code == 2
+    assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "a,b", "x").exit_code == 2
     assert cli("card", "comment", "--id", "1", "--artifact", str(a), "--zone", "0.1,0.1,0,0", "--mark", "conform", "x").exit_code == 2
     batch = tmp_path / "batch.json"
     batch.write_text(
@@ -1651,7 +1636,7 @@ def test_card_branch_refuses_an_unknown_repository_a_bad_name_or_no_id(world, cl
     cli("card", "create", "--title", "T", "--board", "ask")
     assert cli("card", "branch", "--id", "1", "--repository", "nope", "--head", "x").exit_code == 2
     assert cli("card", "branch", "--id", "1", "--head", "a b").exit_code == 2
-    assert cli("card", "branch", "--head", "x").exit_code == 2  # no --id
+    assert cli("card", "branch", "--head", "x").exit_code == 2
 
 
 OWN = '[board]\nname = "Auto-amélioration"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n'
@@ -1660,17 +1645,17 @@ OWN = '[board]\nname = "Auto-amélioration"\nself = true\n[[types]]\nid = "work"
 def test_a_request_prints_its_number_and_refuses_without_an_own_board_or_with_a_bad_origin(world, cli):
     world.add_board("garden", "todo")
     r = cli("card", "request", "Un filtre sur la liste", "--from", "board:garden")
-    assert r.exit_code == 3 and "NO_SELF_BOARD" in r.output + (r.stderr or "")  # refused: the instance has no board `self`
+    assert r.exit_code == 3 and "NO_SELF_BOARD" in r.output + (r.stderr or "")
     world.define("own", OWN)
     r = cli("card", "request", "Un filtre sur la liste", "--from", "board:garden")
     assert r.exit_code == 0 and r.output.strip() == "requested 1 « Un filtre sur la liste » on own"
     card = world.cards.get("1").card
     assert (card.board, card.asked_from, card.brief) == ("own", "board:garden", "Un filtre sur la liste")
-    assert cli("card", "request", "Sans origine").exit_code == 0 and world.cards.get("2").card.asked_from == "instance"  # the default
-    assert "asked from board:garden" in cli("card", "show", "--id", "1").output  # `show` says where a request came from
-    assert cli("card", "request", "Mal placée", "--from", "nowhere").exit_code == 2  # invalid
-    assert cli("card", "request", "Inconnue", "--from", "board:ghost").exit_code == 1  # not found
-    assert cli("card", "request").exit_code == 2  # no text
+    assert cli("card", "request", "Sans origine").exit_code == 0 and world.cards.get("2").card.asked_from == "instance"
+    assert "asked from board:garden" in cli("card", "show", "--id", "1").output
+    assert cli("card", "request", "Mal placée", "--from", "nowhere").exit_code == 2
+    assert cli("card", "request", "Inconnue", "--from", "board:ghost").exit_code == 1
+    assert cli("card", "request").exit_code == 2
     assert json.loads(cli("card", "request", "En json", "--from", "instance", "--json").output)["card"]["id"] == 3
 
 
@@ -1694,8 +1679,8 @@ def steward_party(**kw):
 
 
 def test_a_steward_s_cost_follows_the_console_s_rule_whatever_its_amount():
-    assert party_cost(steward_party(cost_usd=0.0, board_runs=1)) == "$0.00 + board"  # a free run alone, one shared: not « board » alone
-    assert party_cost(steward_party(cost_usd=0.0, board_runs=2)) == "board"  # every run is on the board
+    assert party_cost(steward_party(cost_usd=0.0, board_runs=1)) == "$0.00 + board"
+    assert party_cost(steward_party(cost_usd=0.0, board_runs=2)) == "board"
     assert party_cost(steward_party(cost_usd=0.41, board_runs=1)) == "$0.41 + board"
     assert party_cost(steward_party(cost_usd=0.41)) == "$0.41"
     assert party_cost(steward_party(kind="assignment", cost_usd=0.0, board_runs=1)) == "$0.00"
@@ -1703,7 +1688,7 @@ def test_a_steward_s_cost_follows_the_console_s_rule_whatever_its_amount():
 
 def test_a_steward_s_post_is_named_by_its_state_s_label_as_the_console_does():
     assert party_post(steward_party()) == "steward · Atterrissage"
-    assert party_post(steward_party(post_name="")) == "steward · landing"  # the board no longer names it
+    assert party_post(steward_party(post_name="")) == "steward · landing"
     assert party_post(steward_party(post="watch", post_name="")) == "steward · task"
     assert party_post(steward_party(kind="assignment")) == ""
 
@@ -1711,7 +1696,7 @@ def test_a_steward_s_post_is_named_by_its_state_s_label_as_the_console_does():
 def test_with_several_logins_the_terminal_signs_no_one_of_them(world, cli, tmp_path):
     directors = Directors(tmp_path / "runtime")
     directors.found("alice", "Alice", "un mot de passe")
-    directors.invite("bob")  # invited, not yet active: alice is still the only one
+    directors.invite("bob")
     cli("card", "create", "--title", "Une")
     directors.welcome(directors.invite("bob"), "un autre mot de passe")
     cli("card", "create", "--title", "Deux")
@@ -1727,7 +1712,7 @@ def test_show_heads_the_measure_with_when_the_commit_the_suite_and_the_reference
     head, block = measure_block(cli("card", "show", "--id", "1").output)
     assert head == f"measure: measured 2026-11-30T13:06:12Z \u00b7 {tree.commit[:7]} \u00b7 fast suite \u00b7 no reference"
     assert len(block) == 8
-    (repo / "a.py").write_text("one\n")  # the tree now holds more than its commit
+    (repo / "a.py").write_text("one\n")
     world.cards.write("1", Measure(tree_of(repo), suite="fast"))
     assert f"{tree.commit[:7]}, uncommitted \u00b7 fast suite" in measure_block(cli("card", "show", "--id", "1").output)[0]
 
@@ -1737,7 +1722,7 @@ def test_show_says_reference_and_suite_not_recorded_for_an_older_measure(world, 
     tree = tree_of(card_branch(world, 1))
     world.cards.write("1", Measure(tree))
     [e] = [x for x in Journal(world.ledger).of("card:1") if x.kind == "measured"]
-    old = {k: v for k, v in e.data.items() if k not in ("suite", "reference")}  # as a line written before card 259 has it
+    old = {k: v for k, v in e.data.items() if k not in ("suite", "reference")}
     with world.ledger.lock, world.ledger.transaction():
         Journal(world.ledger).write(Entry("card:1", "2026-11-30T13:06:12Z", DIRECTOR, "measured", e.text, data=old, state=e.state))
     head, block = measure_block(cli("card", "show", "--id", "1").output)
@@ -1771,7 +1756,7 @@ def test_show_says_the_usual_range_frozen_in_the_measure_and_how_much_history_is
     measured_with(world, {"coverage": [78.2, 91.0, 14], "lines": [None, None, 5]})
     _, block = measure_block(cli("card", "show", "--id", "1").output)
     [line] = [b for b in block if b.startswith("  usual range")]
-    assert line == "  usual range   lines: insufficient history (5/8) \u00b7 coverage 78.2\u201391.0 (n 14)"  # in the order of the metrics
+    assert line == "  usual range   lines: insufficient history (5/8) \u00b7 coverage 78.2\u201391.0 (n 14)"
 
 
 def test_show_says_no_usual_range_for_a_measure_written_before_them_or_a_board_tracking_nothing(world, cli):
@@ -1865,7 +1850,7 @@ def test_card_show_prints_the_contract_count_at_each_state(world, tmp_path, cli)
 @pytest.mark.proves("309:C5")
 def test_card_show_prints_the_contract_tally(world, tmp_path, cli):
     framed(world, cli, tmp_path)
-    assert "contract: 2 criteria · 4 proofs promised" in cli("card", "show", "--id", "1").output.splitlines()  # nothing judged: no tally
+    assert "contract: 2 criteria · 4 proofs promised" in cli("card", "show", "--id", "1").output.splitlines()
     assert cli("card", "state", "--id", "1", "--to", "done").exit_code == 0
     assert "contract: 2 criteria · 4 proofs promised · rows: 2 without proof" in cli("card", "show", "--id", "1").output.splitlines()
 
@@ -1903,7 +1888,7 @@ def test_card_show_json_carries_the_grid_get_computes(world, tmp_path, cli):
     assert shown["promised"] == 4 and [r["id"] for r in shown["rows"]] == ["C1", "C2"]
 
 
-def test_a_plan_that_leaves_a_criterion_with_no_ticket_exits_2_and_names_it(world, tmp_path, cli):  # 311:C11
+def test_a_plan_that_leaves_a_criterion_with_no_ticket_exits_2_and_names_it(world, tmp_path, cli):
     world.define(
         "auto",
         CONTRACT_BOARD.replace(
@@ -1922,7 +1907,7 @@ def test_a_plan_that_leaves_a_criterion_with_no_ticket_exits_2_and_names_it(worl
     assert "CONTRACT" in r.output and "C2 n'est porté par aucun ticket" in r.output
 
 
-def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):  # 311:C12
+def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):
     world.define(
         "auto",
         CONTRACT_BOARD.replace(
@@ -1946,7 +1931,7 @@ def test_card_show_counts_the_tickets_and_the_promise(world, tmp_path, cli):  # 
     assert [r["tickets"] for r in shown["rows"]] == [["T1"], ["T1", "T2"]]
 
 
-def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_path, cli):  # 311:C12
+def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_path, cli):
     from debussy.card import journal as j
     from debussy.card import measure as ms
     from debussy.journal import Journal
@@ -1964,7 +1949,7 @@ def test_card_show_counts_the_structure_cells_by_state_once_measured(world, tmp_
     cli("card", "artifact", "--id", "1", "--type", "framing", "--file", str(tmp_path / "cadrage.md"))
     (tmp_path / "plan.md").write_text('```toml contract\n[[tickets]]\nid = "T1"\ncriteria = ["C1", "C2"]\nbricks = ["card"]\n```\n')
     cli("card", "artifact", "--id", "1", "--type", "build-plan", "--file", str(tmp_path / "plan.md"))
-    assert "structure:" not in cli("card", "show", "--id", "1").output  # nothing measured: nothing judged
+    assert "structure:" not in cli("card", "show", "--id", "1").output
     zeros = dict.fromkeys(ms.KINDS, 0)
     structure = ms.Structure(unmeasured={}, bricks={"card": ("a.py",)}, edges=ms.Moved(), names=ms.Moved())
     m = ms.Measure(commit="abc", dirty=False, base="main", files=(), lines=zeros, added=zeros, removed=zeros, structure=structure)
@@ -1996,7 +1981,7 @@ def test_the_flags_of_a_tuning_make_a_card_that_says_it_and_a_type_that_does_not
     assert made.exit_code == 0
     assert "tuning model sonnet  effort low" in cli("card", "show", "--id", "1").output
     assert cli("card", "create", "--title", "Libre", "--board", "ms").exit_code == 0
-    assert "tuning agent defaults" in cli("card", "show", "--id", "2").output  # the type offers it, the card chose nothing
+    assert "tuning agent defaults" in cli("card", "show", "--id", "2").output
     assert "tuning" not in cli("card", "show", "--id", "1").output.replace("tuning model sonnet  effort low", "")
     refused = cli("card", "create", "--title", "Non", "--board", "ms", "--type", "plain", "--model", "opus")
     assert refused.exit_code == 2 and "NOT_TUNABLE" in refused.output + str(refused.stderr)
@@ -2010,7 +1995,6 @@ def test_the_help_of_the_tuning_flags_names_no_harness(cli):
     assert "claude" not in text.lower() and "vibe" not in text.lower()
 
 
-# Card 442, T1: a card armed from a pull request that exists.
 PULL = "https://github.com/acme/produit/pull/42"
 
 
@@ -2065,7 +2049,7 @@ def test_card_arm_pull_refusals_exit_with_their_kind(world, cli, typed, state, e
     world.on_pulls[PULL] = pull(**state)
     r = cli("card", "arm", "--board", "p", "--pull", typed)
     assert r.exit_code == exit_code and code in r.output
-    if code == "FORK":  # nothing was born
+    if code == "FORK":
         assert cli("card", "show", "--id", "1").exit_code == 1
 
 
@@ -2083,10 +2067,9 @@ def test_card_pulls_lists_a_pull_group_with_its_cards(world, cli):
     assert "#7     card 1     ARMED  PR 7" in out and "#8     -          FORK   PR 8" in out and "-- 2 pull request(s)" in out
     assert json.loads(cli("card", "pulls", "--board", "p", "--json").output)["pulls"][1]["refusal"] == "FORK"
     assert cli("card", "pulls", "--board", "p", "--group", "nope").exit_code == 2
-    assert cli("card", "pulls").exit_code == 2  # no board
+    assert cli("card", "pulls").exit_code == 2
 
 
-# Card 473, T3a: the state a pull request is taken up at.
 ENTERED = '[board]\nname = "P"\n[[types]]\nid = "work"\n[[states]]\nid = "framing"\n[[states]]\nid = "review"\n[[states]]\nid = "delivered"\nend = "success"\n'
 
 
@@ -2173,8 +2156,8 @@ def test_follow_off_and_show_say_both_ends(world, cli):
     assert "follows 1" in cli("card", "show", "--id", "2").output
     assert "followed by 2" in cli("card", "show", "--id", "1").output
     assert json.loads(cli("card", "show", "--id", "1", "--json").output)["followed_by"] == [2]
-    assert json.loads(cli("card", "follow", "--id", "2", "--on", "1", "--json").output)["id"] == 2  # twice: no second line
-    assert cli("card", "follow", "--id", "2", "--on", "2").exit_code == 2  # itself
+    assert json.loads(cli("card", "follow", "--id", "2", "--on", "1", "--json").output)["id"] == 2
+    assert cli("card", "follow", "--id", "2", "--on", "2").exit_code == 2
     r = cli("card", "follow", "--id", "2", "--on", "1", "--off")
     assert r.exit_code == 0 and r.output.strip() == "2 no longer follows 1"
     assert "follows" not in cli("card", "show", "--id", "2").output
@@ -2186,8 +2169,8 @@ def test_536_card_demand_anytime_reads_each_ask_optional_and_writes_the_note(wor
     r = cli("card", "demand", "--id", "1", "--anytime", "--ask", "demo", "--ask", "pr:optional", "--note", "  côte à côte\n svp ")
     assert r.exit_code == 0 and r.output.startswith("demanded ")
     assert "sans étape : « La démo » (facultatif), « La PR » (facultatif)\nNote : côte à côte svp" in r.output
-    assert cli("card", "demand", "--id", "1", "--note", "x", "--ask", "demo").exit_code == 0  # a note on a demand for a step is kept too
-    assert cli("card", "demand", "--id", "1", "--anytime", "--note", "seule").exit_code == 2  # a note goes with an --ask
+    assert cli("card", "demand", "--id", "1", "--note", "x", "--ask", "demo").exit_code == 0
+    assert cli("card", "demand", "--id", "1", "--anytime", "--note", "seule").exit_code == 2
 
 
 @pytest.mark.proves("536:C7")
@@ -2212,13 +2195,13 @@ def test_lot_carries_a_card_and_show_list_and_the_board_say_it(world, cli):
     world.board("build", "self")
     world.cards.create(NewCard(title="Une", board="self"))
     cli("board", "lot", "--id", "self", "--name", "1.9.0", "--goal", "Met en avant les exercices")
-    assert "lot " not in cli("card", "show", "--id", "1").output  # no lot, no line
+    assert "lot " not in cli("card", "show", "--id", "1").output
     assert cli("card", "lot", "--id", "1", "--to", "1.9.0").output.strip() == "lot 1 1.9.0"
     assert "lot 1.9.0 (open): Met en avant les exercices\n" in cli("card", "show", "--id", "1").output
     assert json.loads(cli("card", "show", "--id", "1", "--json").output)["lot"]["name"] == "1.9.0"
     assert [c["lot"] for c in json.loads(cli("card", "list", "--board", "self", "--json").output)["cards"]] == ["1.9.0"]
     assert "lot 1.9.0 (open): Met en avant les exercices, 1 card" in cli("board", "show", "--id", "self").output
-    assert cli("board", "unlot", "--id", "self", "--name", "1.9.0").exit_code == 3  # it carries a card
+    assert cli("board", "unlot", "--id", "self", "--name", "1.9.0").exit_code == 3
     assert cli("card", "lot", "--id", "1", "--to", "").output.strip() == "lot 1 -"
 
 

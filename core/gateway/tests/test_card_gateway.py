@@ -62,7 +62,7 @@ def test_a_request_is_a_card_of_the_own_board_asked_from_a_place_and_refused_as_
     world.add_board("garden", "todo")
     body = {"text": "Un filtre\n\nSur la liste.", "asked_from": "board:garden"}
     r = client.post("/cards/requests", json=body)
-    assert r.status_code == 409 and r.json()["code"] == "NO_SELF_BOARD"  # the instance has no board `self`
+    assert r.status_code == 409 and r.json()["code"] == "NO_SELF_BOARD"
     world.define("own", OWN)
     r = client.post("/cards/requests", json=body)
     assert r.status_code == 201
@@ -77,7 +77,7 @@ def test_a_request_is_a_card_of_the_own_board_asked_from_a_place_and_refused_as_
     assert client.post("/cards/requests", json={**body, "asked_from": "nowhere"}).status_code == 422
     assert client.post("/cards/requests", json={**body, "asked_from": "board:ghost"}).status_code == 404
     assert client.post("/cards/requests", json={"text": " "}).status_code == 422
-    assert client.post("/cards/requests", json={"text": "Du neuf"}).json()["card"]["asked_from"] == "instance"  # the default origin
+    assert client.post("/cards/requests", json={"text": "Du neuf"}).json()["card"]["asked_from"] == "instance"
 
 
 def test_the_listing_filters_the_requests_of_a_place_and_the_open_ones(client, world):
@@ -96,12 +96,12 @@ def test_a_card_is_created_archived_and_unarchived_as_the_director(client, world
     world.add_board("self", "todo", "draft")
     r = client.post("/cards", json={"title": "Le tableau", "brief": "Une page.", "board": "self"})
     assert r.status_code == 201 and (r.json()["id"], r.json()["state"]) == (1, "todo")
-    world.cards.set("1", Change.to_state("draft"))  # its handler moves it: no route for the Director (ADR 0065)
+    world.cards.set("1", Change.to_state("draft"))
     archived = client.post("/cards/1/archive", json={"reason": "en double"}).json()
     assert archived["id"] == 1 and archived["archived_at"]
     back = client.post("/cards/1/unarchive", json={"reason": "pas en double"}).json()
     assert back["id"] == 1 and back["archived_at"] is None
-    assert client.post("/cards/1/archive").status_code == 200  # a reason is optional
+    assert client.post("/cards/1/archive").status_code == 200
     assert {line["actor"] for line in client.get("/cards/1").json()["journal"]} == {"director"}
 
 
@@ -115,7 +115,7 @@ def test_the_listing_passes_its_filters_and_the_archive_flags_to_the_brick(clien
     assert titles() == ["Deux", "Un"] and titles(archived=True) == ["Trois"] and sorted(titles(all=True)) == ["Deux", "Trois", "Un"]
     assert titles(board="self") == ["Un"] and titles(q="deu") == ["Deux"] and titles(state="todo", limit=1, offset=1) == ["Un"]
     assert client.get("/cards", params={"limit": 200}).status_code == 200
-    assert client.get("/cards", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
+    assert client.get("/cards", params={"limit": 201}).status_code == 422
 
 
 def test_the_search_is_served_before_the_card_route_and_bounds_its_limit(client, world):
@@ -139,7 +139,7 @@ def test_the_listing_carries_what_each_card_is_doing(client, world):
     client.post("/cards", json={"title": "Deux", "board": "self"})
     client.post("/cards/2/archive")
     listing = client.get("/cards", params={"all": True}).json()
-    assert list(listing["activity"]) == ["1"] and listing["activity"]["1"]["word"]  # the archived one has none
+    assert list(listing["activity"]) == ["1"] and listing["activity"]["1"]["word"]
 
 
 def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world, tmp_path):
@@ -155,7 +155,7 @@ def test_the_cards_awaiting_the_director_are_listed_across_boards(client, world,
     ]
     tally = {"board": "auto", "total": 1, "asks": 0, "awaits": 1, "failed": 0, "verdict": 1}
     assert client.get("/cards/awaiting").json()["boards"] == {"auto": tally}
-    assert client.get("/cards/awaiting", params={"board": "auto"}).json()["boards"] == {"auto": tally}  # one board's, the same figure
+    assert client.get("/cards/awaiting", params={"board": "auto"}).json()["boards"] == {"auto": tally}
     assert client.get("/cards/awaiting", params={"board": "ailleurs"}).json() == {"cards": [], "boards": {}, "answered": []}
 
 
@@ -172,7 +172,7 @@ def test_the_handler_the_journal_and_the_relaunch_are_told_as_the_director(clien
 def test_the_former_route_to_the_handler_is_gone_and_leaves_no_session_behind(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.post("/cards/1/orchestrator", json={"text": "Merci."}).status_code in (404, 405)  # no alias (ADR 0073)
+    assert client.post("/cards/1/orchestrator", json={"text": "Merci."}).status_code in (404, 405)
     assert client.post("/cards/1/handler", json={"text": "Merci."}).status_code == 200
 
 
@@ -188,13 +188,13 @@ def test_a_line_that_waits_is_answered_by_naming_it_as_the_director(client, worl
     assert [k["id"] for k in waiting["answerable"]] == ["answer"] and d["activity"]["word"] == "asks"
     assert client.get("/cards/board/auto").json()["columns"][0]["states"][0]["cards"][0]["activity"]["word"] == "asks"
     post = lambda **body: client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", **body})  # noqa: E731
-    assert post().status_code == 422  # it names no line
-    assert post(to=-1).status_code == 422  # not a place
-    assert post(to=d["journal"][0]["id"]).status_code == 422  # a line (its first), but not a question
-    assert post(to=99).status_code == 404  # no such line
+    assert post().status_code == 422
+    assert post(to=-1).status_code == 422
+    assert post(to=d["journal"][0]["id"]).status_code == 422
+    assert post(to=99).status_code == 404
     answered = post(to=asked.id)
     assert answered.status_code == 200 and (answered.json()["entry"]["to"], answered.json()["entry"]["actor"]) == (asked.id, "director")
-    assert post(to=asked.id).status_code == 409  # one answer to a line
+    assert post(to=asked.id).status_code == 409
     assert client.get("/cards/1").json()["waiting"] == [] and client.get("/cards/1").json()["activity"]["word"] == "running"
 
 
@@ -208,14 +208,14 @@ def test_a_decision_and_an_answer_are_taken_as_the_director(client, world, tmp_p
     questions = world.cards.deposits.deposit("1", "questions", [q])[0]
     answered = client.post("/cards/1/answers", json={"artifact": questions.id, "question": "tri", "option": "c"})
     assert answered.status_code == 200 and answered.json()["text"] == "Quel tri ? : Création"
-    deposit = world.cards.deposits.deposit("1", "demo", [f])[0]  # after the answers: the verdict is receivable
+    deposit = world.cards.deposits.deposit("1", "demo", [f])[0]
     d = client.get("/cards/1").json()
-    assert d["seen"] == d["journal"][-1]["id"] and 0 < d["gate"] <= d["seen"]  # what the page reads, to decide on it
+    assert d["seen"] == d["journal"][-1]["id"] and 0 < d["gate"] <= d["seen"]
     body = {"decision": "validation", "option": "ok"}
-    assert client.post("/cards/1/decisions", json=body).status_code == 422  # no seen: a decision is taken on a reading
+    assert client.post("/cards/1/decisions", json=body).status_code == 422
     decided = client.post("/cards/1/decisions", json={**body, "seen": d["seen"]}).json()
     assert decided["taken"]["actor"] == "director" and decided["taken"]["green"] is True
-    late = client.post("/cards/1/decisions", json={**body, "seen": d["seen"]})  # the same reading again: a line passed since
+    late = client.post("/cards/1/decisions", json={**body, "seen": d["seen"]})
     assert late.status_code == 409 and late.json()["code"] == "STALE"
     assert deposit.id != questions.id
 
@@ -249,7 +249,7 @@ def test_answers_come_in_a_batch_or_free_all_or_none(client, world, tmp_path):
     mine = {"artifact": asked.id, "question": "tri", "option": "c"}
     sent = client.post("/cards/1/answers", json=[mine, {"artifact": asked.id, "question": "tri", "note": "Finalement."}])
     assert sent.status_code == 200 and sent.json()["count"] == 2 and sent.json()["text"].count("\n") == 1
-    assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422  # one is wrong: none is written
+    assert client.post("/cards/1/answers", json=[mine, {**mine, "option": "z"}]).status_code == 422
     assert client.post("/cards/1/answers", json=[]).status_code == 422
     assert len([e for e in client.get("/cards/1").json()["journal"] if e["kind"] == "reply"]) == 3
     closed = client.post("/cards/1/answers", json={"answers": [mine], "closing": "Voilà."})
@@ -270,7 +270,7 @@ def test_a_send_carries_its_files_in_base64_and_the_journal_serves_them(client, 
     [closing] = [e for e in client.get("/journal", params={"scope": "card:1"}).json()["lines"] if e["kind"] == "closing"]
     [f] = closing["files"]
     served = client.get(f"/cards/1/files/{f['name']}")
-    assert served.status_code == 200 and served.content == b"\x89PNG\r\n"  # the bytes it was sent
+    assert served.status_code == 200 and served.content == b"\x89PNG\r\n"
     bad = client.post("/cards/1/answers", json={"answers": [mine], "files": [{"name": "x", "data": ""}]})
     assert bad.status_code == 422 and bad.json()["code"] == "FILES"
 
@@ -325,7 +325,7 @@ def test_a_prototype_runs_scripts_but_in_an_opaque_origin(client, world, tmp_pat
     policy = proto.headers["content-security-policy"]
     assert policy.split("; ")[0] == "sandbox allow-scripts" and "allow-same-origin" not in policy and "connect-src 'none'" in policy
     assert "default-src 'none'" in policy and proto.headers["x-content-type-options"] == "nosniff"
-    assert "allow-scripts" not in plain.headers["content-security-policy"]  # another form still runs nothing
+    assert "allow-scripts" not in plain.headers["content-security-policy"]
 
 
 def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console_carries_no_state(client, world):
@@ -339,14 +339,14 @@ def test_the_links_of_a_card_are_read_on_demand_and_the_card_read_by_the_console
     client.get("/cards/1/links", params={"fresh": 1})
     assert world.fresh_asked == [url]
     assert client.get("/cards/1").json()["artifacts"][-1]["url"] == url and "state" not in client.get("/cards/1").json()["artifacts"][-1]
-    assert client.get(f"/cards/1/artifacts/{a.id}").status_code == 404  # a link is no file
+    assert client.get(f"/cards/1/artifacts/{a.id}").status_code == 404
     assert client.get("/cards/9/links").status_code == 404
 
 
 def test_each_kind_of_refusal_has_its_status_and_its_code(client, world):
     world.add_board("self", "todo", "draft")
     client.post("/cards", json={"title": "T", "board": "self"})
-    assert client.get("/cards/7").status_code == 404 and client.get("/cards/abc").status_code == 404  # not found
+    assert client.get("/cards/7").status_code == 404 and client.get("/cards/abc").status_code == 404
     assert client.post("/cards/7/archive").status_code == 404 and client.post("/cards/9/relaunch").status_code == 404
     assert client.post("/cards/1/answers", json={"artifact": 99, "question": "q", "option": "a"}).status_code == 404
     assert client.post("/cards", json={"title": ""}).status_code == 422
@@ -369,7 +369,7 @@ def test_a_group_whose_repository_left_the_file_is_a_conflict_when_read(client, 
     world.define("p", ISSUES + '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n')
     r = client.get("/cards/board/p/issues", params={"group": "back"})
     assert r.status_code == 409 and r.json()["code"] == "REPOSITORY"
-    assert client.put("/boards/p/groups", json={"id": "x", "repository": "web"}).status_code == 422  # setting one it lacks: malformed
+    assert client.put("/boards/p/groups", json={"id": "x", "repository": "web"}).status_code == 422
 
 
 def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
@@ -393,8 +393,8 @@ def test_a_groups_issues_are_read_and_one_arms_a_card(client, world):
     )
     assert r.json()["issue_url"] == "https://github.com/acme/produit/issues/12"
     assert client.get("/cards/board/p/issues", params={"group": "backlog"}).json()["issues"][0]["card"] == 1
-    assert client.post("/cards/arm", json={"board": "p", "issue": 12}).status_code == 409  # it has its card
-    assert client.post("/cards/arm", json={"board": "p", "issue": 99}).status_code == 409  # not in the group
+    assert client.post("/cards/arm", json={"board": "p", "issue": 12}).status_code == 409
+    assert client.post("/cards/arm", json={"board": "p", "issue": 99}).status_code == 409
     assert client.post("/cards/arm", json={"board": "p", "issue": 0}).status_code == 422
     assert client.get("/cards/board/p/issues", params={"group": "nope"}).status_code == 422
     assert client.get("/cards/board/zz/issues").status_code == 404
@@ -428,7 +428,7 @@ def test_a_line_comment_and_the_source_it_counts_on(client, world, tmp_path):
     assert client.get("/cards/1/artifacts/99/source").status_code == 404
     whole = client.post("/cards/1/comments", json={"artifact": n, "line": 0, "text": "Dans l'ensemble."})
     assert whole.status_code == 200 and whole.json()["count"] == 1
-    assert client.post("/cards/1/comments", json={"artifact": n, "mark": "conform"}).status_code == 422  # a mark is a capture's
+    assert client.post("/cards/1/comments", json={"artifact": n, "mark": "conform"}).status_code == 422
     ok = client.post("/cards/1/comments", json={"artifact": n, "line": 2, "text": "Pourquoi ?"})
     assert ok.status_code == 200 and "ligne 2" in ok.json()["text"]
     [demo] = [a for a in client.get("/cards/1").json()["artifacts"] if a["id"] == n]
@@ -496,7 +496,7 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     )
     client.post("/cards", json={"title": "T", "board": "auto"})
     plan, png = tmp_path / "plan.toml", tmp_path / "a.png"
-    head = "abc1234"  # the commit the manifest declares
+    head = "abc1234"
     plan.write_text(f"commit = '{head}'\n[[shots]]\nfile = 'a.png'\nkey = 'home'\ndescription = 'Accueil'\nside = 'before'\nref = 'v5'\n")
     png.write_bytes(b"\x89PNG\r\n\x1a\n")
     [shot] = world.cards.deposits.deposit("1", "screens", [plan, png])
@@ -518,9 +518,9 @@ def test_a_comment_on_a_capture_is_written_as_the_director_and_a_missing_capture
     assert (
         client.post("/cards/1/comments", json=[{"artifact": shot.id, "mark": "conform"}, {"artifact": 99, "text": "x"}]).status_code == 404
     )
-    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422  # neither a text nor a mark
+    assert client.post("/cards/1/comments", json=[{"artifact": shot.id}]).status_code == 422
     old = client.post("/cards/1/comments", json={"artifact": shot.id, "validated": True})
-    assert old.status_code == 422 and "mark" in old.text  # the old key points to its replacement
+    assert old.status_code == 422 and "mark" in old.text
     assert client.post("/cards/1/comments", json={"artifact": shot.id, "mark": "foo"}).status_code == 422
     [version] = next(t for g in client.get("/cards/1").json()["groups"] for t in g["types"] if t["type"] == "screens")["versions"]
     assert (
@@ -699,7 +699,7 @@ def test_the_director_talks_to_an_agent_with_the_card_in_its_context(client, wor
     [talk] = world.assignments.agent("reviewer").conversations
     assert "debussy card show --id 1" in world.sessions.get(talk.current.id).messages[0].body
     assert client.post("/cards/9/agents/reviewer/conversations", json={"text": "x"}).status_code == 404
-    files = {"files": [{"name": "n.txt", "data": "bm90ZXM="}]}  # base64, files alone make a message
+    files = {"files": [{"name": "n.txt", "data": "bm90ZXM="}]}
     assert client.post("/cards/1/agents/reviewer/conversations", json=files).status_code == 201
     assert (
         world.sessions.attachment(talk.current.id, world.sessions.get(talk.current.id).messages[-1].files[0].name).read_bytes() == b"notes"
@@ -765,9 +765,9 @@ def test_a_dag_box_is_sent_by_the_gateway_a_blocked_one_answers_409_and_a_partia
     assert handler is not None
     place = world.cards.deposits.deposit("1", "plan", [f], Caller("session", handler.id))[0].id
     answer = lambda *qs: client.post("/cards/1/answers", json=[{"artifact": place, "question": q, "option": "x"} for q in qs])  # noqa: E731
-    assert answer("q3").status_code == 409  # `b` needs `a`
-    assert answer("q1").status_code == 422  # `a` asks two questions
-    assert answer("q1", "q3").status_code == 422  # two boxes
+    assert answer("q3").status_code == 409
+    assert answer("q1").status_code == 422
+    assert answer("q1", "q3").status_code == 422
     sent = answer("q1", "q2")
     assert sent.status_code == 200 and sent.json()["count"] == 2
     assert client.post("/cards/1/comments", json={"artifact": place, "box": "b", "text": "Et le cache ?"}).status_code == 200
@@ -928,12 +928,12 @@ def test_an_answer_not_received_is_told_again_by_its_line_and_a_line_that_is_non
     answer = client.post("/cards/1/journal", json={"kind": "answer", "text": "Une seule.", "to": asked.id}).json()["entry"]
     again = client.post(f"/cards/1/journal/{answer['id']}/retell", json={})
     assert again.status_code == 200 and (again.json()["session"], again.json()["name"]) == (lander.ref, "stage-sw-landing")
-    assert client.post(f"/cards/1/journal/{asked.id}/retell").status_code == 422  # a question, not an answer told to whom asked
+    assert client.post(f"/cards/1/journal/{asked.id}/retell").status_code == 422
     handled = world.cards.get("1").handler
     assert handled is not None
     own = world.cards.write("1", Write(kind="question", text="Et le reste ?"), Caller("session", handled.id)).entry
     mine = client.post("/cards/1/journal", json={"kind": "answer", "text": "Rien.", "to": own.id}).json()["entry"]
-    assert client.post(f"/cards/1/journal/{mine['id']}/retell", json={}).status_code == 422  # the handler's own
+    assert client.post(f"/cards/1/journal/{mine['id']}/retell", json={}).status_code == 422
 
 
 TUNABLE = """
@@ -1016,7 +1016,7 @@ def test_a_boards_clone_is_read_by_repository_and_an_unknown_board_or_repository
     for r in ("acme/app", "acme/api"):
         world.remote(r)
     world.define("cloned", CLONED)
-    assert client.get("/cards/board/cloned/clone").json()["state"] == "missing"  # not cloned yet: said, not raised
+    assert client.get("/cards/board/cloned/clone").json()["state"] == "missing"
     world.clone("cloned"), world.clone("cloned", repository="api")
     got = client.get("/cards/board/cloned/clone")
     assert got.status_code == 200
@@ -1024,7 +1024,7 @@ def test_a_boards_clone_is_read_by_repository_and_an_unknown_board_or_repository
     assert (body["state"], body["board_name"], body["repository"], body["repositories"]) == ("read", "Cloned", "app", ["app", "api"])
     assert client.get("/cards/board/cloned/clone", params={"repository": "api"}).json()["repository"] == "api"
     assert client.get("/cards/board/cloned/clone", params={"repository": "nope"}).status_code == 404
-    assert client.get("/cards/board/nobody/clone").status_code == 404  # and `clone` is not taken for a card's id
+    assert client.get("/cards/board/nobody/clone").status_code == 404
 
 
 def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, world):
@@ -1042,7 +1042,7 @@ def test_a_partys_instruments_accept_the_key_of_any_of_its_missions(client, worl
 def test_an_handler_is_relieved_as_the_director_and_refused_while_it_works(client, world):
     world.define("auto", AUTO)
     client.post("/cards", json={"title": "T", "board": "auto"})
-    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409  # at work: refused
+    assert client.post("/cards/1/relieve", json={"reason": "x"}).status_code == 409
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     assert client.post("/cards/1/relieve", json={"reason": "une version plus claire"}).status_code == 200
@@ -1055,8 +1055,8 @@ def test_a_pull_request_is_merged_over_http_as_the_director_and_refused_when_it_
     done = client.post(f"/cards/{c}/pulls/{a}/merge")
     assert done.status_code == 200
     assert (done.json()["outcome"], done.json()["number"], done.json()["code"], done.json()["state"]) == ("merged", 18, 0, "merged")
-    assert client.post(f"/cards/{c}/pulls/{a}/merge").status_code == 409  # MERGED
-    assert client.post(f"/cards/{c}/pulls/999/merge").status_code == 409  # PR
+    assert client.post(f"/cards/{c}/pulls/{a}/merge").status_code == 409
+    assert client.post(f"/cards/{c}/pulls/999/merge").status_code == 409
 
 
 def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):
@@ -1065,13 +1065,12 @@ def test_a_card_is_put_aside_and_resumed_as_the_director(client, world):
     assert client.post("/cards/1/pause", json={"reason": "le temps de réfléchir"}).status_code == 200
     activity = client.get("/cards/1").json()["activity"]
     assert (activity["word"], activity["paused_reason"]) == ("paused", "le temps de réfléchir") and activity["paused_since"]
-    assert client.post("/cards/1/pause").status_code == 200  # a reason is optional, a second pause changes nothing
+    assert client.post("/cards/1/pause").status_code == 200
     assert client.post("/cards/1/resume").status_code == 200
     assert client.get("/cards/1").json()["activity"]["paused_since"] == ""
     assert [x["kind"] for x in client.get("/cards/1").json()["journal"][-2:]] == ["paused", "resumed"]
 
 
-# Card 442, T1
 @pytest.mark.proves("442:C5")
 def test_post_cards_arm_with_a_pull_creates_its_card(client, world):
     world.define("p", ISSUES)
@@ -1083,7 +1082,7 @@ def test_post_cards_arm_with_a_pull_creates_its_card(client, world):
         "acme/produit#42",
         url,
     )
-    assert client.post("/cards/arm", json={"board": "p", "pull": "#42"}).status_code == 409  # it has its card
+    assert client.post("/cards/arm", json={"board": "p", "pull": "#42"}).status_code == 409
 
 
 @pytest.mark.proves("442:C5")
@@ -1119,7 +1118,7 @@ def test_the_search_forgives_a_small_typo_after_the_exact_matches(client, world)
     assert ids("EVOLUTION") == [1, 2]  # accents and case ignored; the title that starts with it first
     assert ids("evolutoin") == [2, 1]  # a transposition, past 7 letters: forgiven; both approached, the latest first
     assert ids("auter") == [3] and ids("autr") == [3]  # 4 to 7 letters: one typo (swapped, missing)
-    assert ids("revolution") == [2, 1]  # exact before approached: card 2 has it, card 1 is one letter off
+    assert ids("revolution") == [2, 1]  # exact before approached: id 2 has it, id 1 is one letter off
     assert ids("dux") == [] and ids("dix") == [4]  # 3 letters or less: exact
 
 
@@ -1161,7 +1160,7 @@ def test_a_boards_clone_is_tidied_by_the_names_it_was_shown(client, world):
     }
     tidy = world.cards.tidy
 
-    def under_way(*args, **kwargs):  # a tidy is already running in that clone
+    def under_way(*args, **kwargs):
         raise DomainError(Kind.REFUSED, "TIDYING", "un nettoyage est déjà en cours dans ce clone")
 
     world.cards.tidy = under_way

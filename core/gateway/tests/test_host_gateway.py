@@ -5,7 +5,7 @@ def test_the_machine_now_with_its_measures_and_its_level(client, world):
     v = client.get("/host").json()
     assert (v["cores"], v["load"], v["level"]) == (4, 1.0, "ok")
     assert v["measures"] == [{"key": "cpu", "pct": 25.0, "level": "ok", "warn": 50.0, "bad": 80.0}]
-    assert v["mem_total"] is None  # not read: there, as null
+    assert v["mem_total"] is None
 
 
 def test_the_history_of_a_period_and_an_unknown_one(client, world):

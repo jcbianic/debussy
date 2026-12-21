@@ -32,10 +32,10 @@ def test_git_describes_the_tag_of_the_commit_and_says_nothing_without_one(tmp_pa
     def git(*args: str) -> None:
         subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
 
-    assert vt.described(tmp_path) == ""  # no repository
+    assert vt.described(tmp_path) == ""
     git("init", "-q")
     git("-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "--allow-empty", "-m", "one")
-    assert vt.described(tmp_path) == ""  # no tag
+    assert vt.described(tmp_path) == ""
     git("tag", "v0.2.0-nightly.8")
     assert vt.from_described(vt.described(tmp_path)) == "0.2.0.dev8"
     git("-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "--allow-empty", "-m", "two")

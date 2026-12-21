@@ -101,9 +101,6 @@ def test_compare_describes_every_json_field_and_the_rule_in_its_help(cli):
     assert [f for f in fields if f not in help_] == []
 
 
-# --- the commands themselves, timed by `main()` (card 162, T3) ---
-
-
 @pytest.fixture
 def served(world, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """`run(*argv)` is `main()` as the shell calls it, on the world's bricks and a runtime of its own: its exit code, its output and its error."""
@@ -149,11 +146,11 @@ def test_a_command_is_recorded_under_its_resolved_name_with_where_its_code_is_an
     assert found["card show"]["wait_share"] is None and found["card show"]["statements_per_call"] is None
     files = "".join(p.read_text() for p in (served.runtime / "timings").glob("*.jsonl"))
     assert "Secret" not in files and '"1"' not in files and "--id" not in files
-    assert "Secret title" in out.out and out.err == ""  # the command's own output is untouched
+    assert "Secret title" in out.out and out.err == ""
 
 
 def test_a_command_that_exits_with_3_counts_an_error(served, world):
-    assert served("card", "state", "--id", "99", "--to", "draft")[0] == 1  # not found
+    assert served("card", "state", "--id", "99", "--to", "draft")[0] == 1
     world.add_board("self", "draft", "on-hold")
     served("card", "create", "--title", "X", "--board", "self", "--state", "draft")
     served("card", "archive", "--id", "1")

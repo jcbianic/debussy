@@ -78,7 +78,7 @@ class Launcher:
         settings = Settings(home=None, runtime=tmp_path / "runtime", instance=None, env={"DEBUSSY_GATEWAY_PORT": str(port)})
         self.work = Work.of(settings, tmp=tmp_path / "tmp")
         self.path = self.work.bin / "debussy"
-        self.work.env({})  # written
+        self.work.env({})
 
     def popen(self, *argv, token: str | None, cwd=None, path=None, env=None, **kw) -> subprocess.Popen[str]:
         env = {"PATH": path or os.environ["PATH"], "HOME": os.environ["HOME"], **({"DEBUSSY_TOKEN": token} if token else {}), **(env or {})}
@@ -131,9 +131,9 @@ def test_the_launcher_reads_a_file_from_stdin_and_one_relative_to_its_cwd(gate, 
     _, _, token = a_run(world)
     (tmp_path / "here.md").write_text("relative to the cwd")
     assert launcher.run("file", "here.md", token=token, cwd=tmp_path)[1] == "relative to the cwd"
-    assert launcher.run("file", "/dev/stdin", token=token, input="piped in")[1] == "piped in"  # a pipe: read
+    assert launcher.run("file", "/dev/stdin", token=token, input="piped in")[1] == "piped in"
     with (tmp_path / "here.md").open() as f:
-        assert launcher.run("file", "/dev/stdin", token=token, stdin=f)[1] == "relative to the cwd"  # a file: read
+        assert launcher.run("file", "/dev/stdin", token=token, stdin=f)[1] == "relative to the cwd"
     # a terminal or /dev/null is never waited for: the run ends, the command reads nothing
     code, out, _ = launcher.run("file", "/dev/stdin", token=token, stdin=subprocess.DEVNULL, timeout=15)
     assert (code, out) == (0, "")
@@ -156,7 +156,7 @@ def test_the_launcher_of_an_ended_run_exits_3(gate, tmp_path):
     world.sessions.sweep()
     marker = tmp_path / "marker"
     code, out, err = launcher.run("marker", str(marker), token=token)
-    assert code == 3 and not out and "token" in err and not marker.exists()  # refused at the door: nothing ran
+    assert code == 3 and not out and "token" in err and not marker.exists()
 
 
 def test_without_a_token_the_launcher_exits_3(gate, tmp_path):
@@ -168,10 +168,10 @@ def test_without_a_token_the_launcher_exits_3(gate, tmp_path):
 
 def test_with_the_gateway_down_the_launcher_exits_1_and_falls_back_on_nothing(tmp_path):
     marker = tmp_path / "marker"
-    launcher = Launcher(tmp_path, free_port())  # nothing listens there
+    launcher = Launcher(tmp_path, free_port())
     code, out, err = launcher.run("marker", str(marker), token="tok")
     assert code == 1 and not out and launcher.work.url in err and "not reached" in err
-    assert not marker.exists()  # no ledger opened, no command run beside the gateway
+    assert not marker.exists()
 
 
 def test_a_stream_cut_before_the_exit_is_exit_1_with_its_reason(tmp_path):
@@ -180,7 +180,7 @@ def test_a_stream_cut_before_the_exit_is_exit_1_with_its_reason(tmp_path):
             self.rfile.read(int(self.headers["content-length"]))
             self.send_response(200)
             self.send_header("content-type", "application/x-ndjson")
-            self.send_header("content-length", "40")  # promises more than it sends
+            self.send_header("content-length", "40")
             self.end_headers()
             self.wfile.write(b'{"out": "c29tZQ=="}\n')
 
@@ -193,7 +193,7 @@ def test_a_stream_cut_before_the_exit_is_exit_1_with_its_reason(tmp_path):
         code, out, err = Launcher(tmp_path, server.server_address[1]).run("x", token="tok")
     finally:
         server.shutdown()
-    assert code == 1 and out == "some" and "before the command's code" in err  # what came is kept, the cut is said
+    assert code == 1 and out == "some" and "before the command's code" in err
 
 
 def test_without_python3_on_the_path_the_message_says_python3(gate):
@@ -325,7 +325,7 @@ def runner_launcher(tmp_path, url, fingerprint) -> Launcher:
     launcher = Launcher.__new__(Launcher)
     launcher.work = Work.pinned(url, fingerprint, tmp=tmp_path / "tmp")
     launcher.path = launcher.work.bin / "debussy"
-    launcher.work.env({})  # written
+    launcher.work.env({})
     return launcher
 
 
@@ -339,7 +339,7 @@ def test_the_launcher_refuses_a_hub_whose_fingerprint_changed(tmp_path):
         code, out, err = wrong.run("card", "show", "brief.md", token="secret", cwd=tmp_path)
     finally:
         server.shutdown()
-    assert code == 1 and not out and "fingerprint" in err  # refused, and said why
+    assert code == 1 and not out and "fingerprint" in err
     assert len(server.RequestHandlerClass.seen) == 1  # only the pinned one reached the door: the token never left for the other
 
 
@@ -356,7 +356,7 @@ def test_a_runner_launcher_sends_the_files_its_words_name_and_nothing_else(tmp_p
         server.shutdown()
     ((headers, body),) = server.RequestHandlerClass.seen
     assert headers["Authorization"] == "Bearer secret"
-    assert body["files"] == {"brief.md": base64.b64encode(b"from the runner").decode()}  # a regular file, relative, under the cwd
+    assert body["files"] == {"brief.md": base64.b64encode(b"from the runner").decode()}
 
 
 def test_a_run_at_the_hub_sends_no_files(tmp_path):
@@ -369,4 +369,4 @@ def test_a_run_at_the_hub_sends_no_files(tmp_path):
     finally:
         server.shutdown()
     ((_, body),) = server.RequestHandlerClass.seen
-    assert "files" not in body and body["cwd"] == str(tmp_path)  # the Hub's launcher is as it was
+    assert "files" not in body and body["cwd"] == str(tmp_path)

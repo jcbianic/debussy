@@ -33,7 +33,7 @@ import urllib.request
 from collections.abc import Callable, Sequence
 from typing import Any
 
-THRESHOLD = 1.2  # the card's bar: a short read under a slow one stays within this ratio of its time alone
+THRESHOLD = 1.2  # the bar: a short read under a slow one stays within this ratio of its time alone
 SHELL = (  # the seven reads of the console's shell; each is a composable of its own, so they leave together
     "/boards?q&limit=200",
     "/instance/upkeep",
@@ -44,9 +44,6 @@ SHELL = (  # the seven reads of the console's shell; each is a composable of its
     "/host",
 )
 SQLITE_METHODS = ("execute", "executemany", "executescript", "fetchone", "fetchmany", "fetchall")
-
-
-# ── pure ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
 def percentile(durations: Sequence[float], q: float) -> float:
@@ -93,9 +90,6 @@ def sql_share(entries: Sequence[tuple[str, float]], total: float) -> dict[str, f
         raise ValueError("an empty profile has no share")
     sql = sum(t for name, t in entries if "sqlite3." in name and any(f"'{m}'" in name for m in SQLITE_METHODS))
     return {"sql": sql, "python": total - sql, "share": sql / total, "total": total}
-
-
-# ── http ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
 def free_port() -> int:
@@ -178,7 +172,7 @@ def http(a: argparse.Namespace) -> dict[str, Any]:
     a.port = a.port or free_port()
     serve(a.port)
     get(a.port, "/health")
-    get(a.port, a.slow)  # warm: the app's state is built once
+    get(a.port, a.slow)
     targets = ["/cards/counts", "shell"]
     alone = {t: measure(a.port, t, a.reps) for t in targets}
     slow_alone = [get(a.port, a.slow)[1] for _ in range(3)]
@@ -205,9 +199,6 @@ def _summ(times: list[float], waits: list[float]) -> dict[str, float]:
         "lock_wait_p50": percentile(waits, 50),
         "lock_wait_p95": percentile(waits, 95),
     }
-
-
-# ── inproc ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
 def slow_call(debussy: Any, spec: str) -> Callable[[], object]:
@@ -304,15 +295,12 @@ def _p(ts: list[float]) -> dict[str, float]:
     return {"p50": percentile(ts, 50), "p95": percentile(ts, 95)}
 
 
-# ── profile ─────────────────────────────────────────────────────────────────────────────────────────────────────
-
-
 def profile(a: argparse.Namespace) -> dict[str, Any]:
     from debussy.build import build
 
     d = build()
     call = slow_call(d, a.slow)
-    call()  # warm
+    call()
     pr = cProfile.Profile()
     pr.enable()
     for _ in range(a.reps):
@@ -323,9 +311,6 @@ def profile(a: argparse.Namespace) -> dict[str, Any]:
     share = sql_share(entries, st.total_tt)  # type: ignore[attr-defined]
     top = sorted(entries, key=lambda e: -e[1])[: a.top]
     return {"calls": a.reps, **share, "top": top}
-
-
-# ── main ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
 def main() -> None:

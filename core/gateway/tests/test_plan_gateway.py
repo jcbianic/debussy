@@ -126,4 +126,4 @@ def test_the_plan_is_read_limited_to_boards_and_an_unknown_board_is_a_cut_refuse
     refused = client.get("/plan", params={"board": "zz"})
     assert (refused.status_code, refused.json()["code"]) == (422, "CUT")
     assert client.post("/plan/ideas", json={"title": "B", "board": "zz"}).status_code == 422
-    assert client.get("/plan/issues", params={"board": "q"}).json()["issues"] == []  # the scope is read here too
+    assert client.get("/plan/issues", params={"board": "q"}).json()["issues"] == []

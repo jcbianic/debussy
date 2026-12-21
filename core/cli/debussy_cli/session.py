@@ -287,7 +287,7 @@ def list_(
 
     def text(listing: Listing) -> str:
         c = listing.capacity
-        budget = (  # what the runs of its period cost against it, when one is set
+        budget = (
             f", budget ${c.spent:.2f}/${c.budget_usd:.2f} ({c.period})" + (" HELD" if c.budget_held else "")
             if c.budget_usd is not None
             else ""
@@ -412,7 +412,7 @@ def _guides(depths: list[int]) -> list[str]:
             out.append("")
             continue
         prefix = ""
-        for level in range(1, d):  # does the ancestor at this level have a later sibling?
+        for level in range(1, d):
             later = next((x for x in depths[i + 1 :] if x <= level), None)
             prefix += "│  " if later == level else "   "
         last = next((x for x in depths[i + 1 :] if x <= d), None) != d

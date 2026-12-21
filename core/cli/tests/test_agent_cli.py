@@ -117,7 +117,7 @@ def test_agent_list_prints_each_declared_agent_with_who_declares_it_and_a_file_t
     assert (first["id"], first["title"]) == ("lead", "Product Owner")
 
 
-def test_agent_list_says_the_title_of_an_agent_without_a_persona_name(world, monkeypatch):  # 393:C9
+def test_agent_list_says_the_title_of_an_agent_without_a_persona_name(world, monkeypatch):
     assignments = Assignments(world.ledger, world.sessions, ids=world.registry, agents=world.folder.parent / "agents")
     (world.folder.parent / "agents").mkdir(exist_ok=True)
     write_agent(world.folder.parent / "agents", "lead", 'title = "Product Owner"\n')
@@ -304,9 +304,6 @@ def test_agent_delegate_asks_any_agent_declared_and_one_already_in_the_chain_is_
     ]
 
 
-# ---- an agent learns from its assignments (ADR 0042, D8)
-
-
 def test_agent_show_prints_the_twenty_latest_delegations_with_their_total_and_agent_assignments_pages_them(world, cli):
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
@@ -366,7 +363,7 @@ def test_learn_opens_a_card_of_the_own_board_on_the_assignments_the_director_cho
     assert "ses 1 dernières affectations" in world.cards.get("1").card.brief
     shown = cli("card", "show", "--id", "1").output
     assert "learns lead (lead)" in shown
-    assert cli("agent", "learn", "--name", "lead", "--among", "all").exit_code == 3  # one is open
+    assert cli("agent", "learn", "--name", "lead", "--among", "all").exit_code == 3
     assert cli("agent", "learn", "--name", "lead", "--among", "some").exit_code == 2
     assert cli("agent", "learn").exit_code == 2
 
@@ -385,9 +382,6 @@ def test_learn_is_refused_without_an_own_board_and_inside_a_session(world, cli):
 def test_propose_accept_and_refuse_are_gone_as_commands(world, cli):
     for verb in ("propose", "accept", "refuse"):
         assert cli("agent", verb).exit_code == 2
-
-
-# ---- the Director talks with an agent (ADR 0049)
 
 
 def test_talk_opens_a_conversation_then_speaks_in_it_or_in_a_new_one(world, cli):
@@ -460,13 +454,8 @@ def test_agent_documents_lists_what_an_agent_keeps_prints_one_and_says_who_keeps
         == "a.md"
     )
     assert "keeps instance:notes, repo:docs (strict)" in agent(world, monkeypatch, "list", noun="agent").output
-    assert (
-        agent(world, monkeypatch, "documents", "--name", "ghost", noun="agent").output.strip() == "this agent keeps no document"
-    )  # 420:C6
+    assert agent(world, monkeypatch, "documents", "--name", "ghost", noun="agent").output.strip() == "this agent keeps no document"
     assert agent(world, monkeypatch, "documents", noun="agent").exit_code != 0
-
-
-# ---- the documents a team keeps: `agent documents` with no --name (card 420)
 
 
 def team_of(world, monkeypatch):
@@ -488,11 +477,9 @@ def documents(world, monkeypatch, *args, env=None):
     return run.invoke(debussy.app, ["agent", "documents", *args], env=env)
 
 
-def test_documents_without_a_name_print_the_team_s_keepers_by_name_strict_marked_and_the_delegate_line_last(
-    world, monkeypatch
-):  # 420:C2 C3 C7
+def test_documents_without_a_name_print_the_team_s_keepers_by_name_strict_marked_and_the_delegate_line_last(world, monkeypatch):
     team_of(world, monkeypatch)
-    world.assignments._places = lambda owners: {"ticket:7": "Debussy"}  # the name a brick above gives its owner
+    world.assignments._places = lambda owners: {"ticket:7": "Debussy"}
     r = documents(world, monkeypatch, "--owner", "ticket:7")
     assert r.exit_code == 0
     assert r.output.splitlines() == [
@@ -506,19 +493,19 @@ def test_documents_without_a_name_print_the_team_s_keepers_by_name_strict_marked
     ]
 
 
-def test_documents_without_an_owner_take_the_team_of_the_session_that_asks(world, monkeypatch):  # 420:C2
+def test_documents_without_an_owner_take_the_team_of_the_session_that_asks(world, monkeypatch):
     mine = team_of(world, monkeypatch)
     r = documents(world, monkeypatch, env={"DEBUSSY_SESSION_ID": mine.session})
     assert r.exit_code == 0 and "Alpha (satie)" in r.output and "Zeta (ravel)" in r.output
 
 
-def test_documents_of_a_team_that_keeps_nothing_say_so_and_exit_0(world, monkeypatch):  # 420:C4
+def test_documents_of_a_team_that_keeps_nothing_say_so_and_exit_0(world, monkeypatch):
     team_of(world, monkeypatch)
     r = documents(world, monkeypatch, "--owner", "ticket:9")
     assert r.exit_code == 0 and r.output.strip() == "no document kept by the team of ticket:9"
 
 
-def test_documents_with_no_team_exit_2_naming_owner_and_an_unknown_owner_exits_1(world, monkeypatch):  # 420:C5
+def test_documents_with_no_team_exit_2_naming_owner_and_an_unknown_owner_exits_1(world, monkeypatch):
     team_of(world, monkeypatch)
     r = documents(world, monkeypatch)
     assert r.exit_code == 2 and "--owner" in r.output
@@ -530,9 +517,6 @@ def test_documents_as_json_give_the_view_and_a_name_with_an_owner_exits_2(world,
     got = json.loads(documents(world, monkeypatch, "--owner", "ticket:7", "--json").output)
     assert got["owner"] == "ticket:7" and [k["agent"] for k in got["keepers"]] == ["satie", "ravel"]
     assert documents(world, monkeypatch, "--name", "ravel", "--owner", "ticket:7").exit_code == 2
-
-
-# ---- the Director talks about an agent with the instance's steward: `agent talk --steward` (card 118)
 
 
 def steward_of(world, monkeypatch, tmp_path):
@@ -576,13 +560,11 @@ def test_create_prints_the_emitted_id_and_the_agent_is_listed_by_its_name(world,
     assert r.exit_code == 0
     id = r.output.split()[1]
     assert len(id) == 6 and r.output.strip() == f"created {id} « Farrenc »"
-    assert (
-        json.loads(agent(world, monkeypatch, "create", "--name", "Farrenc", "--json", noun="agent").output)["id"] != id
-    )  # a second one coexists
+    assert json.loads(agent(world, monkeypatch, "create", "--name", "Farrenc", "--json", noun="agent").output)["id"] != id
     listed = agent(world, monkeypatch, "list", noun="agent").output
     assert listed.count("as Farrenc") == 2 and id in listed
     assert agent(world, monkeypatch, "create", "--name", " ", noun="agent").exit_code == 2
-    assert agent(world, monkeypatch, "create", "--id", "farrenc", "--name", "F", noun="agent").exit_code != 0  # no id is typed
+    assert agent(world, monkeypatch, "create", "--id", "farrenc", "--name", "F", noun="agent").exit_code != 0
 
 
 def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_tools_of_its_agent(world, monkeypatch):
@@ -593,8 +575,8 @@ def test_session_tell_by_name_launches_a_run_of_an_assignment_that_expects_the_t
     world.agent.finish(first, result="Fait.")
     world.sessions.sweep()
 
-    agent(world, monkeypatch, "list")  # the CLI is wired to this world
-    r = agent(world, monkeypatch, "tell", "--name", "lead-7", "encore", noun="session")  # the direct path, no owner given
+    agent(world, monkeypatch, "list")
+    r = agent(world, monkeypatch, "tell", "--name", "lead-7", "encore", noun="session")
     assert r.exit_code == 0, r.output
     assert world.sessions.get("lead-7").runs[-1].expects == ["Bash", "Read"]
 
@@ -618,7 +600,7 @@ def test_edit_has_a_persona_play_an_agent_and_personas_lists_who_holds_what(worl
     assert r.exit_code == 0 and {p["word"]: p["agent"] for p in json.loads(r.output)} == {"alpha": a, "beta": ""}
     assert "played by Alpha" in agent(world, monkeypatch, "personas", noun="agent").output
     held = agent(world, monkeypatch, "edit", "--id", b, "--persona", "alpha", noun="agent")
-    assert held.exit_code == 3  # HELD
+    assert held.exit_code == 3
     ok = agent(world, monkeypatch, "edit", "--id", b, "--persona", "beta", "--json", noun="agent")
     assert ok.exit_code == 0, ok.output[:200]
     assert json.loads(ok.output)["agent"]["persona"] == "beta"

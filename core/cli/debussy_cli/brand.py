@@ -18,7 +18,7 @@ import typer
 from debussy_cli import stack
 
 WORD = "debussy"
-WIDTH = 72  # the drawing's widest row; narrower than this, the word alone
+WIDTH = 72
 CHECKOUT = Path(__file__).parents[2] / "console"  # the console in a checkout; in a wheel it is `stack.SHIPPED`
 DRAWING = Path("app/assets/brand/clair-de-lune.72.txt")
 
@@ -45,5 +45,5 @@ def _still() -> list[str] | None:
         except OSError, ValueError:
             continue
         _, _, after = text.partition("@still\n")
-        return after.split("\n@")[0].split("\n")[:-1] or None  # up to the next image; the last line break leaves an empty row
+        return after.split("\n@")[0].split("\n")[:-1] or None
     return None

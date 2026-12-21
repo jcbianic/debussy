@@ -50,7 +50,7 @@ def create_door(debussy: Debussy | None = None, *, directors: Directors | None =
     return app
 
 
-def main() -> None:  # `python -m debussy_gateway.door`
+def main() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO)

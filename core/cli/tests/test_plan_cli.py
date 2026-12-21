@@ -21,7 +21,7 @@ def test_an_idea_is_typed_in_raw_and_shown_in_the_list_to_triage(world, cli):
     assert shown.exit_code == 0
     assert shown.output.splitlines() == ["to triage (1)", "  1  raw  Un tri des idées"]
     assert json.loads(cli("plan", "idea", "--title", "Autre", "--json").output)["key"] == "intake:2"
-    assert world.cards.list().cards == []  # no card is born
+    assert world.cards.list().cards == []
 
 
 def test_triage_puts_an_idea_ready_or_unclear_and_ready_needs_a_board_a_type_and_a_brief(world, cli):
@@ -30,7 +30,7 @@ def test_triage_puts_an_idea_ready_or_unclear_and_ready_needs_a_board_a_type_and
     assert ok.exit_code == 0 and ok.output.strip() == "1 is ready"
     assert cli("plan", "show").output.splitlines() == ["to triage (0)"]
     assert cli("plan", "triage", "--id", "1", "--to", "unclear").exit_code == 0
-    assert cli("plan", "triage", "--id", "1", "--to", "dropped").exit_code == 2  # a word of triage, not a decision
+    assert cli("plan", "triage", "--id", "1", "--to", "dropped").exit_code == 2
 
 
 def test_drop_needs_a_reason_and_merge_is_refused_into_itself_or_a_dropped_idea(world, cli):
@@ -86,7 +86,7 @@ def test_an_intake_is_blocked_by_others_and_a_cycle_or_an_armed_intake_is_refuse
     idea(cli), idea(cli, "B"), idea(cli, "C")
     ok = cli("plan", "block", "--id", "1", "--by", "2", "--by", "3")
     assert ok.exit_code == 0 and ok.output.strip() == "1 blocked by 2, 3"
-    cleared = cli("plan", "block", "--id", "1")  # no --by: blocked by nothing
+    cleared = cli("plan", "block", "--id", "1")
     assert cleared.exit_code == 0 and cleared.output.strip() == "1 blocked by nothing"
 
 
@@ -116,7 +116,7 @@ def test_346_c4_talk_answers_for_a_recruit_and_an_agent_outside_the_team_exits_3
     said = cli("plan", "talk", "--agent", "satie", "Où", "en", "est", "le", "plan", "?")
     assert said.exit_code == 0 and said.output.startswith("started talk-plan-satie")
     assert json.loads(cli("plan", "talk", "--agent", "satie", "Encore", "--json").output)["name"] == "talk-plan-satie"
-    assert cli("plan", "talk", "x").exit_code == 2  # no --agent
+    assert cli("plan", "talk", "x").exit_code == 2
 
 
 def test_346_c5_a_session_cannot_arm_but_sorts(world, cli):
@@ -128,7 +128,7 @@ def test_346_c5_a_session_cannot_arm_but_sorts(world, cli):
     armed = cli("plan", "arm", "--id", "1", env={"DEBUSSY_SESSION_ID": me})
     assert armed.exit_code == 3 and "DIRECTOR" in armed.output
     assert world.cards.list().cards == []
-    assert cli("plan", "arm", "--id", "1").exit_code == 0  # the Director's
+    assert cli("plan", "arm", "--id", "1").exit_code == 0
 
 
 def test_address_names_the_director_an_intake_is_born_for_and_an_unknown_login_is_invalid(world, cli):

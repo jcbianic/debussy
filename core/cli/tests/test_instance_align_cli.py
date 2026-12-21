@@ -74,7 +74,7 @@ def test_align_with_nothing_running_follows_the_pin_by_a_sync_after_the_ledger_i
     assert fake.calls == [("run, to the terminal", ["sync"])]
     assert r.world.debussy_for(r.settings).runtime.about().pinned == "0.0.2"
     assert (r.state / "backups" / f"debussy-{debussy_version()}.sqlite").is_file() and r.head() == r.origin()
-    assert (r.root / "pyproject.toml").read_text() == PYPROJECT.format(pin="0.0.2")  # not written again: it is the merged file
+    assert (r.root / "pyproject.toml").read_text() == PYPROJECT.format(pin="0.0.2")
 
 
 @pytest.mark.proves("331:C5")
@@ -85,7 +85,7 @@ def test_align_with_a_debussy_that_runs_asks_the_update_and_follows_it_to_the_sw
     cycle = Cycle(r.state, clock=lambda: "now")
     seen = []
 
-    def sleep(seconds):  # the `debussy start` that runs: it takes the request, then reaches the switch
+    def sleep(seconds):
         seen.append(cycle.phase().state)
         if cycle.phase().state == "asked":
             cycle.take()
@@ -126,14 +126,14 @@ def test_update_apply_refuses_a_root_behind_its_remote_and_runs_nothing(align, i
     assert out.exit_code == 3 and "ROOT_BEHIND" in out.output and "debussy instance align" in out.output
     assert fake.calls == [] and not (r.state / "backups").exists()
     assert (r.root / "pyproject.toml").read_text() == PYPROJECT.format(pin="0.0.1")
-    out = align(FakeStack(), "update", "apply", up=4242)  # asked of the debussy start that runs: the same refusal
+    out = align(FakeStack(), "update", "apply", up=4242)
     assert out.exit_code == 3 and "ROOT_BEHIND" in out.output and not (r.state / "UPDATE").exists()
 
 
 @pytest.mark.proves("331:C17")
 def test_a_pin_merged_whose_sync_fails_exits_1_keeps_debussy_on_its_version_and_says_the_way_out(align, instance_repo, FakeStack):
     r = instance_repo
-    r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "Pin Debussy 0.0.2")  # the pull request of the pin, merged
+    r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "Pin Debussy 0.0.2")
     fake = FakeStack()
     run = fake.run
 
@@ -145,7 +145,7 @@ def test_a_pin_merged_whose_sync_fails_exits_1_keeps_debussy_on_its_version_and_
     out = align(fake, "instance", "align")
     assert out.exit_code == 1, out.output
     v = debussy_version()
-    assert f"update apply --version {v}" in out.output and "pins it again" in out.output  # a way out: a pull request that pins what runs
-    assert r.head() == r.origin()  # the root is the remote's: nothing was rewritten
+    assert f"update apply --version {v}" in out.output and "pins it again" in out.output
+    assert r.head() == r.origin()
     shown = align(FakeStack(), "instance", "show")
-    assert f"debussy {r.world.running}" in shown.output  # `about()`: the version the runtime runs (in production, `debussy_version()`)
+    assert f"debussy {r.world.running}" in shown.output

@@ -30,7 +30,7 @@ def test_a_login_from_the_console_address_then_code(client, world):
     started = c.post("/account/login").json()
     assert started["url"] == "https://claude.example/oauth/authorize?state=x"
     assert c.get("/account").json()["login"] == started
-    assert c.post("/account/login/code", json={"code": ""}).status_code == 422  # awaited, not given
+    assert c.post("/account/login/code", json={"code": ""}).status_code == 422
     done = c.post("/account/login/code", json={"code": "bon"}).json()
     assert done["logged_in"] and done["email"] == "marie@example.org" and done["login"] is None
 
@@ -53,7 +53,7 @@ def test_the_quota_is_read_cheaply_then_probed_and_force_probes_again(client, wo
 
 def test_a_refused_window_closes_the_quota_and_the_view_says_until_when(client, world):
     assert client.get("/account/quota").json()["closed"] is None
-    world.claude(quota={"status": "rejected", "rateLimitType": "seven_day", "utilization": 1.0, "resetsAt": 4102444800})  # 2100-01-01
+    world.claude(quota={"status": "rejected", "rateLimitType": "seven_day", "utilization": 1.0, "resetsAt": 4102444800})
     q = client.post("/account/quota/probe", json={"force": True}).json()
     assert q["closed"] == {"kind": "seven_day", "until": "2100-01-01T00:00:00Z"}
     assert client.get("/account/quota").json()["closed"] == q["closed"]
@@ -93,7 +93,7 @@ def test_an_mcp_server_s_login_from_the_console_address_then_redirect_url(client
     c = client
     started = c.post("/account/mcp/notion/login").json()
     assert started["url"] == "https://mcp.example/authorize?state=x" and started["wants"] == "redirect"
-    assert c.post("/account/mcp/notion/login/code", json={"code": ""}).status_code == 422  # awaited, not given
+    assert c.post("/account/mcp/notion/login/code", json={"code": ""}).status_code == 422
     assert c.post("/account/mcp/notion/login/code", json={"code": "http://localhost:3118/callback?code=abc"}).status_code == 200
 
 

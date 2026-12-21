@@ -105,7 +105,7 @@ def translate(app: FastAPI) -> None:
         return JSONResponse({"detail": str(e), "code": e.code}, status_code=STATUS[e.kind])
 
     @app.exception_handler(pydantic.ValidationError)
-    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:  # a request a brick built itself, refused there
+    async def malformed(_: Request, e: pydantic.ValidationError) -> JSONResponse:
         why = "; ".join(f"{'.'.join(map(str, x['loc'])) or 'request'}: {x['msg']}" for x in e.errors())
         return JSONResponse({"detail": why, "code": "INVALID"}, status_code=STATUS[Kind.INVALID])
 
@@ -136,12 +136,12 @@ def create_app(
             await asyncio.sleep(sweep_every)
             try:
                 swept = await asyncio.to_thread(bricks().sweep)
-                for n, t in cast(dict[str, timing.Took], swept["lock"]).items():  # each step's time, shares included (card 162)
+                for n, t in cast(dict[str, timing.Took], swept["lock"]).items():
                     recorder.record("step", n, t.elapsed, t)
             except Exception:  # a pass that fails is logged, and the next one tries again
                 logging.getLogger("debussy.gateway").exception("the engine's pass failed")
 
-    async def update_loop() -> None:  # Debussy's published versions, checked at start and then every `update_every` seconds
+    async def update_loop() -> None:
         while True:
             try:
                 await asyncio.to_thread(bricks().runtime.updates, True)
@@ -149,14 +149,14 @@ def create_app(
                 logging.getLogger("debussy.gateway").warning("the update check failed", exc_info=True)
             await asyncio.sleep(update_every)
 
-    async def repository_loop() -> None:  # the instance's folder against its followed branch: a fetch after a delay, then every period
+    async def repository_loop() -> None:
         await asyncio.sleep(
             repository_delay
         )  # the pin's push, made by `debussy start`, may be running: the repository's lock does the rest
         while True:
             try:
                 await asyncio.to_thread(bricks().instance.repository, True)
-            except Exception:  # offline or unreadable: the last figures stay, the next try goes again
+            except Exception:
                 logging.getLogger("debussy.gateway").warning("the repository check failed", exc_info=True)
             await asyncio.sleep(repository_every)
 
@@ -194,7 +194,7 @@ def create_app(
         `/changes` is a stream: left alone."""
         if request.url.path == "/changes":
             return await call_next(request)
-        took, error = None, True  # a route that raises is an error, counted before it goes on
+        took, error = None, True
         try:
             with contextlib.ExitStack() as scope:
                 took = scope.enter_context(bricks().metered())
@@ -230,7 +230,7 @@ def create_app(
     return app
 
 
-def main() -> None:  # `python -m debussy_gateway.app`
+def main() -> None:
     import uvicorn
 
     directors = Settings.from_env().directors

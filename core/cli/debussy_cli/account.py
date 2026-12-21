@@ -179,7 +179,7 @@ def pace(
         typer.echo(pacing_said(d.account.quota().pacing or Pacing()))
         return
     caller = caller_of(d)
-    now = d.account.quota().pacing or Pacing()  # Claude's has one
+    now = d.account.quota().pacing or Pacing()
     typer.echo(pacing_said(d.account.set_pace(mode or now.mode, kind or now.kind, caller).pacing or Pacing()))
 
 

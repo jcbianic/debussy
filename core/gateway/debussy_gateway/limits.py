@@ -21,7 +21,7 @@ from debussy_gateway.extension import Edges
 class Limits(View):
     session: SessionLimits = Field(default_factory=SessionLimits)
     board: BoardLimits = Field(default_factory=BoardLimits)
-    extensions: dict[str, dict[str, int]] = Field(default_factory=dict)  # each loaded extension's own, by its name
+    extensions: dict[str, dict[str, int]] = Field(default_factory=dict)
 
 
 def router(bricks: Callable[[], Debussy], edges: Edges) -> APIRouter:

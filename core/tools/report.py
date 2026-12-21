@@ -87,9 +87,6 @@ def run(argv: Sequence[str], cwd: Path) -> str:
     return subprocess.run(list(argv), cwd=cwd, capture_output=True, text=True, check=False).stdout
 
 
-# ------------------------------------------------------------------------------------------------------------------------ coverage
-
-
 def coverage_data(runner: Runner, core: Path) -> dict[str, object]:
     """The coverage the pytest step left, as `coverage json` says it."""
     return dict(json.loads(runner([sys.executable, "-m", "coverage", "json", "--data-file", ".venv/.coverage", "-o", "-"], core)))
@@ -129,15 +126,10 @@ def patch_figures(runner: Runner, core: Path, data: dict[str, object]) -> dict[s
     assert isinstance(files, dict)
     covered = total = 0
     for name, f in files.items():
-        mine = added.get(
-            name[len(str(core)) + 1 :] if name.startswith(f"{core}/") else name, set()
-        )  # a path of the data is absolute or not
+        mine = added.get(name[len(str(core)) + 1 :] if name.startswith(f"{core}/") else name, set())
         ran, missed = mine & set(f["executed_lines"]), mine & set(f["missing_lines"])
         covered, total = covered + len(ran), total + len(ran) + len(missed)
     return {"coverage.patch_covered": covered, "coverage.patch_total": total}
-
-
-# ---------------------------------------------------------------------------------------------------------------------- complexity
 
 
 def complexity_python(runner: Runner, core: Path) -> dict[str, int]:
@@ -166,12 +158,9 @@ def complexity_console(runner: Runner, console: Path) -> dict[str, int]:
     return {"complexity.console": sum(1 for f in json.loads(out) for m in f["messages"] if m.get("ruleId") == "complexity")}
 
 
-# ------------------------------------------------------------------------------------------------------------------------------ debts
-
-
 def entries(node: ast.expr) -> int:
     """The entries of a literal list, set, tuple or dict (of such literals, the entries of its values); `set()` and the like hold none."""
-    if isinstance(node, ast.Call):  # frozenset({...}), set()
+    if isinstance(node, ast.Call):
         return sum(entries(a) for a in node.args)
     if isinstance(node, ast.Dict):
         if node.values and all(isinstance(v, ast.Dict | ast.Set | ast.List | ast.Tuple | ast.Call) for v in node.values):
@@ -210,9 +199,6 @@ def debts_escapes(runner: Runner, core: Path) -> dict[str, int]:
     return {"debts.escapes": count}
 
 
-# ------------------------------------------------------------------------------------------------------------------------------ tests
-
-
 def junit_cases(text: str) -> list[float]:
     """The seconds of each test a JUnit file ran, a parametrized test being one each; a skipped test is no run."""
     return [float(c.get("time") or 0) for c in ET.fromstring(text).iter("testcase") if c.find("skipped") is None]
@@ -234,11 +220,9 @@ def junit_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
     return {**found, **({"tests.slow": slow} if any_file else {})}
 
 
-# --------------------------------------------------------------------------------------------------------------------------- proofs
-
 CRITERION = r"(\d+):C(\d+)"
 SOURCES = {  # the test sources of each suite, from `core/` (a glob each; the tool folders left out)
-    "pytest": ("tests/**/test_*.py", "*/tests/**/test_*.py", "../extensions/*/tests/**/test_*.py"),  # `pyproject.toml`'s testpaths
+    "pytest": ("tests/**/test_*.py", "*/tests/**/test_*.py", "../extensions/*/tests/**/test_*.py"),
     "console": ("console/**/*.test.ts",),
     "e2e": ("console/e2e/*.e2e.test.mjs",),
 }
@@ -318,9 +302,7 @@ def proof_figures(core: Path, say: Callable[[str], None], suites: Sequence[str] 
     return found
 
 
-# -------------------------------------------------------------------------------------------------------------------------- structure
-
-ARCH_FUNCTIONS = ("interfaces", "exported", "verbs")  # what the script loads from each tree's architecture test
+ARCH_FUNCTIONS = ("interfaces", "exported", "verbs")
 # Run once per tree, in a process of its own that puts the tree's packages first and refuses another's `debussy`: the edges between bricks
 # (grimp) and the interface names (`brick`, `Name`), each family in its own `try`, a failure kept as its cause and the family `null`.
 SHAPE = """
@@ -402,7 +384,7 @@ def edge_count(runner: Runner, root: Path) -> int:
     return len(edges)
 
 
-Shapes = tuple[dict[str, Any], dict[str, Any]]  # the shape of the tree measured, then of its base
+Shapes = tuple[dict[str, Any], dict[str, Any]]
 
 
 def structure_move(runner: Runner, new: Path, old: Path, say: Callable[[str], None], shapes: Shapes | None = None) -> dict[str, int]:
@@ -529,14 +511,11 @@ def loc_figures(runner: Runner, core: Path) -> dict[str, int]:
     found = {f"loc.{z}.{kind}": 0 for z in LOC_ZONES for kind in ("prod", "tests")}
     for line in runner(["git", "diff", "--numstat", empty, "HEAD", "--", "."], core).splitlines():
         added, _, path = line.split("\t", 2)
-        if added == "-" or path.rsplit("/", 1)[-1] in LOC_LEFT_OUT:  # a binary file has no lines
+        if added == "-" or path.rsplit("/", 1)[-1] in LOC_LEFT_OUT:
             continue
         zone, is_test = zone_of(path)
         found[f"loc.{zone}.{'tests' if is_test else 'prod'}"] += int(added)
     return found
-
-
-# ----------------------------------------------------------------------------------------------------------------------------- report
 
 
 def report(
@@ -562,7 +541,7 @@ def report(
         take("coverage", coverage)
         if "data" in holder:
             take("patch coverage", lambda: patch_figures(runner, core, holder["data"]))
-    found.update(junit_figures(core, say, ("pytest", "console") if fast else None))  # one file missing leaves its own suite out
+    found.update(junit_figures(core, say, ("pytest", "console") if fast else None))
     found.update(proof_figures(core, say, ("pytest", "console") if fast else None))
     take("python complexity", lambda: complexity_python(runner, core))
     if not fast:

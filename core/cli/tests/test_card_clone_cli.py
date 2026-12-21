@@ -51,7 +51,7 @@ def test_the_clone_is_told_by_side_with_each_branch_on_a_line(world, cli):
         lines[6],
     ]
     assert lines[4].startswith("    busy  ↑1 ↓0  no upstream  ") and lines[4].endswith("  work on busy  ✓")
-    assert lines[6].startswith("    quiet  ↑1 ↓0  no upstream  ") and lines[6].endswith("  work on quiet")  # no worktree: no state
+    assert lines[6].startswith("    quiet  ↑1 ↓0  no upstream  ") and lines[6].endswith("  work on quiet")
 
 
 def test_the_state_of_each_worktree_is_a_glyph(world, cli):
@@ -116,12 +116,12 @@ def test_the_branches_off_circuit_are_a_block_between_work_and_rest_with_the_act
     off_circuit(world)
     lines = cli("card", "clone", "--board", "act").output.splitlines()
     head = lines.index("off circuit  2")
-    assert lines[head - 1].startswith("    ") is False and lines[head + 3] == "at rest  0"  # before `at rest`, after `at work`
+    assert lines[head - 1].startswith("    ") is False and lines[head + 3] == "at rest  0"
     assert lines.index("at work  0") < head
     quiet = next(x for x in lines if "quiet" in x)
     busy = next(x for x in lines if "busy" in x)
     assert quiet.startswith("    quiet  ↑1 ↓0  origin/quiet  ") and quiet.endswith("  ✓  no PR: push it, open a draft PR, then arm it")
-    assert busy.startswith("    busy  ↑1 ↓0  ◌ origin/main  ") and "to push" not in busy  # not its own: nothing to push to a PR
+    assert busy.startswith("    busy  ↑1 ↓0  ◌ origin/main  ") and "to push" not in busy
 
 
 @pytest.mark.proves("472:C3")

@@ -40,8 +40,8 @@ def test_pull_copies_the_template_once_and_the_diff_follows_the_file(world, monk
     ]
     assert agents(world, monkeypatch, "diff", "--template", "archivist").output.strip() == "the agent from archivist is the template"
     again = agents(world, monkeypatch, "pull", "--template", "archivist")
-    assert again.exit_code == 3 and "existe déjà" in again.output and id in again.output  # refused, naming the agent
-    assert agents(world, monkeypatch, "diff", "--template", "board-steward").exit_code == 1  # no file to compare
+    assert again.exit_code == 3 and "existe déjà" in again.output and id in again.output
+    assert agents(world, monkeypatch, "diff", "--template", "board-steward").exit_code == 1
     path = world.folder.parent / "agents" / f"{id}.toml"
     path.write_text(path.read_text() + "\n# à moi\n")
     assert "-# à moi" in agents(world, monkeypatch, "diff", "--template", "archivist").output.replace("\n\n", "\n")
@@ -69,7 +69,7 @@ def test_check_names_the_command_that_no_longer_exists_and_the_option_it_no_long
 
 
 def test_pull_and_diff_take_a_template_not_an_id(world, monkeypatch):
-    assert agents(world, monkeypatch, "pull", "--id", "archivist").exit_code == 2  # no such option: typer's usage error
+    assert agents(world, monkeypatch, "pull", "--id", "archivist").exit_code == 2
     assert agents(world, monkeypatch, "diff", "--id", "archivist").exit_code == 2
 
 
@@ -82,8 +82,6 @@ def test_the_diff_of_a_template_reads_the_file_that_names_it(world, monkeypatch)
     r = agents(world, monkeypatch, "diff", "--template", "board-steward")
     assert r.exit_code == 0 and r.output.startswith("--- agents/beethoven.toml")
 
-
-# ---------------------------------------------------------------------------------------------------------------- from a source (ADR 0088)
 
 import subprocess  # noqa: E402
 
@@ -114,7 +112,7 @@ def remote(world, tmp_path):
     (root / "agents" / "ravel.toml").write_text(RAVEL)
     (root / "personas").mkdir()
     (root / "personas" / "chopin.toml").write_text('name = "Chopin"\nface = "avatars/ravel.png"\n')
-    (root / "cast.toml").write_text('ravel = "chopin"\n')  # the source says who plays its template
+    (root / "cast.toml").write_text('ravel = "chopin"\n')
     (root / "avatars").mkdir()
     (root / "avatars" / "ravel.png").write_bytes(b"png")
     (root / "skills" / "tdd").mkdir(parents=True)
@@ -142,19 +140,19 @@ def remote(world, tmp_path):
 
 def test_a_pull_from_a_source_shows_the_screen_then_writes_the_text_shown_with_yes(world, monkeypatch, remote):
     r = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates")
-    assert r.exit_code == 2 and "--yes" in r.output  # no terminal to ask: the screen is shown, nothing is written
+    assert r.exit_code == 2 and "--yes" in r.output
     for shown in ("model: opus", "refused tools: webfetch", "skills: tdd", "debussy card show", "avatars/ravel.png", "tu es ravel"):
         assert shown in r.output.lower()
     assert "instance avatars pull --avatar ravel.png" in r.output
-    assert "skills: tdd (to pin @" in r.output  # the skill a plugged source offers: its state and the version a pull pins
+    assert "skills: tdd (to pin @" in r.output
     assert not list((world.folder.parent / "agents").glob("*.toml"))
     done = agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes")
     assert done.exit_code == 0 and "pulled ravel as " in done.output
     id = done.output.splitlines()[-1].split()[3]
     assert (world.folder.parent / "agents" / f"{id}.toml").read_text() == RAVEL
     lock = tomllib.loads((world.folder.parent / "library.toml").read_text())
-    assert [s["name"] for s in lock["skill"]] == ["tdd"]  # pinned at the version shown
-    assert len(lock["source"]) == 1  # and no source added
+    assert [s["name"] for s in lock["skill"]] == ["tdd"]
+    assert len(lock["source"]) == 1
     assert agents(world, monkeypatch, "pull", "--template", "ravel", "--source", "acme/templates", "--yes").exit_code == 3
     assert [x.split() for x in agents(world, monkeypatch, "list").output.splitlines() if x.startswith("ravel ")] == [
         ["ravel", "pulled", id, "[acme/templates]"]
@@ -189,7 +187,7 @@ def test_commands_walks_a_group_that_serves_its_commands_by_get_command(monkeypa
     @one.command("show")
     def show(id: str = typer.Option("", "--id")): ...
 
-    leaf = typer.main.get_command(one)  # a command alone: typer builds it as itself
+    leaf = typer.main.get_command(one)
 
     class Serving(TyperGroup):
         def list_commands(self, ctx):
@@ -199,7 +197,7 @@ def test_commands_walks_a_group_that_serves_its_commands_by_get_command(monkeypa
             return leaf
 
     toy = Serving(name="toy")
-    assert not toy.commands  # nothing in `.commands`
+    assert not toy.commands
     root = TyperGroup(name="root")
     root.add_command(toy)
     monkeypatch.setattr(root_module, "app", object())

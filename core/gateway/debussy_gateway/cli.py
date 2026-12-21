@@ -53,7 +53,7 @@ class Command(BaseModel):
     argv: list[str]
     cwd: str
     env: dict[str, str] = {}
-    stdin: str | None = None  # base64
+    stdin: str | None = None
     files: dict[str, str] | None = (
         None  # relative path -> base64: sent by a runner's launcher only (None: the Hub's, which runs where it was)
     )
@@ -128,7 +128,7 @@ async def stream(proc: asyncio.subprocess.Process, stdin: bytes | None, folder: 
             task = asyncio.create_task(asyncio.to_thread(shutil.rmtree, folder, True))
             _reaping.add(task)
             task.add_done_callback(_reaping.discard)
-        if proc.returncode is None:  # the client is gone: the group goes with it
+        if proc.returncode is None:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(proc.pid, signal.SIGTERM)
             task = asyncio.create_task(reap(proc))  # not awaited here: this generator is cancelled, and a wait would be too

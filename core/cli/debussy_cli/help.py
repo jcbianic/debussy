@@ -24,7 +24,7 @@ from debussy_cli import wiring
 from debussy_cli.common import declared, guarded
 
 WIDTH = 80
-SHIPPED = Path(__file__).with_name("GLOSSARY.md")  # the wheel's copy (`force-include`)
+SHIPPED = Path(__file__).with_name("GLOSSARY.md")
 CHECKOUT = Path(__file__).resolve().parents[3] / "docs" / "GLOSSARY.md"
 ENTRY_HEAD = re.compile(r"^\*\*([^*]+)\*\*.*:$")
 INLINE_AVOID = re.compile(r"\s*_Avoid_:(.*)$")
@@ -33,8 +33,8 @@ FIRST_SENTENCE = re.compile(r"(?:`[^`]*`|[^.!?`]|[.!?](?!\s|$))+[.!?]?")
 
 class Gesture(NamedTuple):
     name: str
-    does: str  # one sentence, never citing the command
-    run: str  # the template: `{card}` and `{board}` are filled by `fill`
+    does: str
+    run: str
 
 
 class Topic(NamedTuple):
@@ -148,7 +148,7 @@ def command_at(words: list[str]) -> tuple[_click.Command, _click.Context] | None
     command = typer.main.get_command(app)
     ctx = _click.Context(command, info_name="debussy", **command.context_settings)
     for word in words:
-        get = getattr(command, "get_command", None)  # only a group has one
+        get = getattr(command, "get_command", None)
         if get is None or (sub := get(ctx, word)) is None:
             return None
         command = sub
@@ -352,7 +352,7 @@ def help_command(
         if json_:
             typer.echo(json.dumps(command_json(command, ctx), indent=2))
         elif is_terminal():
-            command.format_help(ctx, ctx.make_formatter())  # rich draws it, to the terminal, as -h does
+            command.format_help(ctx, ctx.make_formatter())
             typer.echo()
         else:
             typer.echo(plain_help(command, ctx))

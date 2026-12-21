@@ -27,7 +27,7 @@ from debussy.build import Debussy
 from debussy.queue import JobView, OutputView, QueueCeilings, SetQueueCeilings
 from debussy_gateway.director import Who
 
-OUTPUT_WINDOW = 1 << 20  # the most a read of an output gives: 1 MiB
+OUTPUT_WINDOW = 1 << 20
 RAW_CHUNK = 64 << 10
 
 

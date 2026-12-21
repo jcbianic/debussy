@@ -135,7 +135,7 @@ class Talk(BaseModel):
     files: list[Attachment] = []
     conversation: str = ""
     new: bool = False
-    document: str = ""  # a document the agent keeps, which the question is about (ADR 0068)
+    document: str = ""
 
 
 class Closing(BaseModel):
@@ -162,13 +162,13 @@ class AvatarNames(BaseModel):
 
 class PersonaPull(BaseModel):
     words: list[str]
-    version: str = ""  # the short id of the version the screen showed
+    version: str = ""
 
 
 class TemplatePull(BaseModel):
     source: str
     version: str = ""
-    pins: dict[str, str] = {}  # the skills the preview showed to pin, with the version it showed
+    pins: dict[str, str] = {}
 
 
 class SourceRef(BaseModel):

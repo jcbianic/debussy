@@ -171,8 +171,6 @@ def test_the_script_of_a_page_carries_only_the_keys_it_uses(tmp_path):
     assert "<\\/script>" in escaped
 
 
-# ============ T2: the Concepts page and the doc guards ============
-
 REPO_ROOT = SRC.parents[1]
 CONCEPTS = "docs/concepts/index.html"
 AVOIDED = "orches" + "trator"  # a word the glossary retires, built by concatenation so that the core's greps do not find it here
@@ -485,8 +483,6 @@ def test_each_key_card_384_wrote_on_concepts_is_traced_held_with_its_source(tmp_
         assert cells[3] == "tenue", key
 
 
-# ============ T3: Get started, and the home page's way to it ============
-
 GET_STARTED = "docs/get-started/index.html"
 
 
@@ -519,7 +515,7 @@ def test_the_two_doc_pages_lead_to_each_other_and_home(tmp_path):
     assert 'href="../get-started/index.html"' in pages[CONCEPTS]
     assert 'href="../concepts/index.html"' in pages[GET_STARTED]
     assert 'href="../../index.html"' in pages[GET_STARTED]
-    assert 'href="../../index.html#needs"' in pages[GET_STARTED]  # step 1 points to the requirements, it does not copy them
+    assert 'href="../../index.html#needs"' in pages[GET_STARTED]
 
 
 def test_each_concept_reference_of_get_started_aims_at_a_concept_that_exists(tmp_path):
@@ -563,7 +559,7 @@ def test_an_existing_instance_is_cloned_from_its_own_repository_never_the_produc
     """The instance lives in its own repository (debussy.toml, boards, agents); the product's repository is what Debussy develops."""
     product = build.REPO.removeprefix("https://")
     clones = re.findall(r"git clone ([^\n]*)", unescape(re.sub(r"<[^>]+>", "", built(tmp_path)["index.html"])))
-    assert len(clones) == 2  # the prompt's branch, and the step by hand
+    assert len(clones) == 2
     assert all(product not in line for line in clones)
 
 
@@ -603,9 +599,6 @@ def test_the_doc_header_sits_above_the_doc_bar_instead_of_over_it(tmp_path):
     """The home page's header floats over its sky; on a doc page it would cover the doc bar's first tab at 360 px."""
     html = built(tmp_path)[GET_STARTED]
     assert re.search(r"\.top\s*\{[^}]*position:\s*relative", html.split("/* The doc pages")[1])
-
-
-# ============ Card 327: the film of the console, on the home page ============
 
 
 def film(body: str) -> Any:
@@ -838,7 +831,7 @@ def test_the_review_page_tells_what_the_console_shows_of_a_stale_verdict_not_a_c
     assert "STALE" in html and "exit code" not in html and "--seen" not in html and "card show" not in html
 
 
-# Card 528 (T1): the Artifacts page. It pins the seven forms by name on purpose: reading FORMS would be the drift guard the card left out.
+# the Artifacts page pins the seven forms by name on purpose: reading FORMS would be the drift guard left out
 ARTIFACTS = "docs/artifacts/index.html"
 SEVEN_FORMS = ["file", "link", "questionnaire", "captures", "prototype", "dag", "server"]
 
@@ -894,7 +887,6 @@ def test_each_sentence_of_the_artifacts_page_is_traced_to_its_source(tmp_path):
             assert re.search(r"\.py:|ADR|Gloss\.|debussy-product", rows[key]), key
 
 
-# Card 528 (T2): the two pages that spoke of forms now lead to the Artifacts page, in both languages.
 @pytest.mark.proves("528:C5")
 def test_concepts_and_your_boards_file_lead_to_the_artifacts_page_in_both_languages(tmp_path):
     pages = built(tmp_path)
@@ -915,8 +907,6 @@ def test_the_artifacts_example_says_which_artifact_types_each_card_type_of_debus
         item = next(li for li in re.findall(r"<li>.*?</li>", example, re.S) if f"<code>{card_type}</code>:" in li)
         assert re.findall(r"<code>(\w+)</code>", item)[1:] == kept
 
-
-# ============ Card 519: Try the demo ============
 
 TRY = "docs/try-the-demo/index.html"
 AGENT = "Claude" + " Code"
@@ -947,10 +937,9 @@ def test_try_the_demo_may_name_the_agent_in_its_main_and_in_the_french_of_its_ke
 @pytest.mark.parametrize(
     "html",
     [
-        f'<main><p data-t="a">Run it.</p></main><p data-t="b">{AGENT}</p>',  # outside <main>
-        f'<main><p data-t="a">Ask {"Claude"}.</p></main>',  # the first word alone is still banned
+        f'<main><p data-t="a">Run it.</p></main><p data-t="b">{AGENT}</p>',
+        f'<main><p data-t="a">Ask {"Claude"}.</p></main>',
         f'<main><p data-t="a">Run it.</p></main><p data-t="b">B</p><script>\nconst FR = {{\n "a": "x",\n "b": "{AGENT}"\n}};</script>',
-        # the French of a key that <main> does not use
     ],
 )
 def test_try_the_demo_names_the_agent_nowhere_else(html):

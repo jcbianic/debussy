@@ -198,12 +198,12 @@ class CardText(BaseModel):
 
 
 class CardSay(BaseModel):
-    text: str = ""  # may be empty when files go with it
+    text: str = ""
     files: list[Attachment] = []
 
 
 class CardTalk(BaseModel):
-    text: str = ""  # may be empty when files go with it
+    text: str = ""
     files: list[Attachment] = []
     conversation: str = ""
     new: bool = False

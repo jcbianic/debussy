@@ -47,7 +47,7 @@ def test_without_a_runner_token_every_route_but_join_answers_401(door):
     token, runner = joined.json()["token"], joined.json()["id"]
     assert door.get(f"/runners/{runner}/orders", headers={"authorization": f"Bearer {token}"}).json() == []
     assert door.get(f"/runners/{runner}/orders", headers={"authorization": "Bearer un-autre"}).status_code == 401
-    assert door.get("/runners/autre/orders", headers={"authorization": f"Bearer {token}"}).status_code == 401  # the token of another runner
+    assert door.get("/runners/autre/orders", headers={"authorization": f"Bearer {token}"}).status_code == 401
 
 
 def joined(door, name="m", **more):
@@ -59,8 +59,8 @@ def joined(door, name="m", **more):
 
 def test_orders_wait_and_answer_as_soon_as_an_order_is_written(gateway, directors, world, monkeypatch):
     monkeypatch.setattr(director, "PAUSE", 0)
-    door = gateway(directors=directors, watch_every=0.02)  # the watch of the ledger, which wakes the wait
-    with door:  # its lifespan starts the watch
+    door = gateway(directors=directors, watch_every=0.02)
+    with door:
         runner, headers = joined(door)
         assert door.get(f"/runners/{runner}/orders?wait=0", headers=headers).json() == []
         started = time.monotonic()
@@ -116,7 +116,7 @@ def test_the_door_serves_no_file_outside_its_runner_s_sessions_and_the_skills(ga
     folder = get("runtime:skills/kit")
     assert folder.status_code == 200 and b"SKILL.md" in folder.content
     for key in (
-        f"runtime:media/sessions/{there.session}/b.txt",  # a session of another runner
+        f"runtime:media/sessions/{there.session}/b.txt",
         f"runtime:media/sessions/{here.session}/../{there.session}/b.txt",
         "runtime:skills/../secret.txt",
         "runtime:secret.txt",
@@ -141,7 +141,7 @@ def test_a_join_with_a_wrong_password_answers_401(door, world):
     assert (
         door.post("/runners/join", json={"login": "inconnu", "password": "un-mot-de-passe", "name": "m", "protocol": 1}).status_code == 401
     )
-    assert [x.director for x in world.runners.list()] == [""]  # no runner was made
+    assert [x.director for x in world.runners.list()] == [""]
 
 
 def test_a_join_from_its_own_folder_renews_the_runner_and_the_directors_list_shows_it(door):
@@ -151,7 +151,7 @@ def test_a_join_from_its_own_folder_renews_the_runner_and_the_directors_list_sho
         "/runners/join", json={"login": "jc", "password": "un-mot-de-passe", "name": "m2", "protocol": 1, "id": runner, "token": token}
     )
     assert again.json()["id"] == runner and again.json()["token"] != token
-    assert door.get(f"/runners/{runner}/orders", headers=headers).status_code == 401  # the former token proves nothing now
-    door.post("/director", json={"login": "jc", "password": "un-mot-de-passe"})  # the Director's badge, in the client's cookies
+    assert door.get(f"/runners/{runner}/orders", headers=headers).status_code == 401
+    door.post("/director", json={"login": "jc", "password": "un-mot-de-passe"})
     listed = door.get("/runners").json()
     assert [(x["director"], x["name"]) for x in listed] == [("", ""), ("jc", "m2")]

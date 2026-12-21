@@ -181,7 +181,7 @@ def board_text(b: BoardView) -> str:
     ]
     if not b.repositories:
         lines.append("repository none")
-    for r in b.recipes:  # ADR 0099: its command, where it runs, its delay for a server, and the artifacts that cite it
+    for r in b.recipes:
         where = f" ({r.repository + ':' if r.repository else ''}{r.cwd})" if r.cwd or r.repository else ""
         ready = f", ready {every_text(r.ready // 60)}" if r.ready else ""
         lines.append(

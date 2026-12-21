@@ -12,7 +12,7 @@ from debussy.kernel.instance import debussy_version
 from debussy.runtime import Cycle
 from debussy_cli import checkout, stack, wiring
 
-NEXT = "0.9.0"  # the version the update reaches
+NEXT = "0.9.0"
 
 
 class Runtime:
@@ -90,7 +90,6 @@ def test_an_installed_update_follows_the_pin_syncs_and_builds_the_next_console_a
     fake = FakeStack(waits=[asked(tmp_path)])
     r = installed_verb(fake, "start")
     assert isinstance(r.exception, Reexec), r.output
-    # while it is up: the pin followed, the packages synced, the console's dependencies and build; then it stops and runs the new code
     assert [c[0] for c in fake.calls] == ["run", "up", "wait", "run, to the terminal", "run, to the terminal", "down"]
     assert fake.calls[3][1] == ["sync"] and runtime.log == ["follow"]
     going = Cycle(tmp_path / "state").phase()
@@ -110,7 +109,7 @@ def test_the_new_sources_are_laid_out_beside_the_console_that_serves_it(wheel, r
     installed_verb(FakeStack(waits=[new_sources_shipped]), "start")
     c = tmp_path / "state" / "console"
     assert (c / "package.json").read_text() == '{"v": "new"}' and (c / stack.STAGED).read_text() == NEXT
-    assert (served / "server" / "index.mjs").read_text() == "the console that serves"  # what serves is not touched
+    assert (served / "server" / "index.mjs").read_text() == "the console that serves"
 
 
 def test_other_sources_under_the_same_version_are_staged_again_and_built(wheel, tmp_path):
@@ -122,7 +121,7 @@ def test_other_sources_under_the_same_version_are_staged_again_and_built(wheel, 
     (c / ".output" / "server").mkdir(parents=True)
     (c / ".output" / "server" / "index.mjs").write_text("the console that serves")
     (c / ".output" / stack.MARKER).write_text(stack.built_for(s))
-    assert not stack.stage_console(s, version="1.0.0.dev1") and stack.prepare_steps(s) == []  # same version, same sources
+    assert not stack.stage_console(s, version="1.0.0.dev1") and stack.prepare_steps(s) == []
     (wheel / "package.json").write_text('{"v": "new"}')  # `uv sync` shipped other sources under the same version
     assert stack.stage_console(s, version="1.0.0.dev1")
     assert (c / "package.json").read_text() == '{"v": "new"}'
@@ -141,9 +140,9 @@ def test_a_step_that_fails_keeps_debussy_running_and_says_the_way_out_is_an_upda
         f"an update to {debussy_version()} (`debussy update apply --version {debussy_version()}`: a pull request that pins it again)"
         in r.output
     )
-    assert runtime.log == ["follow"]  # nothing is written back: the pin is the merge's
+    assert runtime.log == ["follow"]
     assert [c[1] for c in fake.calls if c[0] == "run, to the terminal"] == [["sync"]]
-    assert r.output.count("debussy is up") == 1  # never stopped
+    assert r.output.count("debussy is up") == 1
     done = Cycle(tmp_path / "state").phase()
     assert (done.state, done.target, done.why, done.stage) == ("failed", NEXT, "sync failed (exit 1)", "")
 
@@ -152,7 +151,7 @@ def test_a_console_that_does_not_build_is_a_step_that_failed_and_its_former_sour
     wheel, runtime, tmp_path, installed_verb, FakeStack
 ):
     fake = FakeStack(waits=[asked(tmp_path), lambda until: None])
-    failing(fake, at="build")  # the console's sources are laid out aside by then
+    failing(fake, at="build")
 
     def new_sources(until):
         (wheel / "package.json").write_text('{"v": "new"}')
@@ -162,7 +161,7 @@ def test_a_console_that_does_not_build_is_a_step_that_failed_and_its_former_sour
     r = installed_verb(fake, "start")
     assert "UPDATE: build failed" in r.output and runtime.log == ["follow"]
     c = tmp_path / "state" / "console"
-    assert (c / stack.STAGED).read_text() == debussy_version()  # the sources of the version that still runs
+    assert (c / stack.STAGED).read_text() == debussy_version()
     assert Cycle(tmp_path / "state").phase().state == "failed"
 
 
@@ -171,7 +170,7 @@ def test_a_pin_that_cannot_be_followed_leaves_everything_as_it_was(wheel, runtim
     fake = FakeStack(waits=[asked(tmp_path), lambda until: None])
     r = installed_verb(fake, "start")
     assert "UPDATE: NO_PIN: pyproject.toml n'épingle" in r.output and runtime.log == []
-    assert [c for c in fake.calls if c[0] == "run, to the terminal"] == []  # nothing synced
+    assert [c for c in fake.calls if c[0] == "run, to the terminal"] == []
     assert Cycle(tmp_path / "state").phase().state == "failed"
 
 
@@ -183,9 +182,9 @@ def test_update_apply_while_an_installed_debussy_runs_asks_a_version(world, monk
     monkeypatch.setattr(wiring, "debussy", lambda s=None: world.debussy_for(s or wiring.settings()))
     r = installed_verb(FakeStack(), "update", "apply", "--version", "0.1.0", up=4242)
     assert r.exit_code == 0, r.output
-    assert "no pull request" in r.output  # no draft in this folder: the pin is written in place, the update asked
+    assert "no pull request" in r.output
     assert Cycle(tmp_path / "state").phase().target == "0.1.0"
-    r = installed_verb(FakeStack(), "update", "apply", up=4242)  # no version: the last of the channel
+    r = installed_verb(FakeStack(), "update", "apply", up=4242)
     assert Cycle(tmp_path / "state").phase().target == "0.2.0"
     r = installed_verb(FakeStack(), "update", "apply", "--version", "9.9.9", up=4242)
     assert r.exit_code == 2 and "BAD_VERSION" in r.output
@@ -204,8 +203,8 @@ def test_update_apply_of_an_installed_debussy_that_does_not_run_moves_the_pin_in
     r = installed_verb(fake, "update", "apply", "--version", "0.1.0")
     assert r.exit_code == 0, r.output
     assert 'tag = "v0.1.0"' in pin.read_text() and fake.calls == [("run, to the terminal", ["sync"])]
-    assert "no pull request" in r.output  # the folder is in no repository: nothing to publish
-    assert not (tmp_path / "state" / "UPDATE").exists()  # nothing runs to take an update: it was done here
+    assert "no pull request" in r.output
+    assert not (tmp_path / "state" / "UPDATE").exists()
 
 
 def test_update_apply_of_a_checkout_names_no_version(verb, FakeStack):
@@ -222,7 +221,7 @@ def test_a_publication_the_director_asked_is_done_by_the_loop_and_debussy_runs_o
 
     def publish_asked(follow):
         (tmp_path / "state" / "PUBLISH").unlink()
-        published.append(follow("0.9.0"))  # an alignment that finds the pin moved asks the update, it does not wait for it
+        published.append(follow("0.9.0"))
         return SimpleNamespace(state="published", title="board edit x")
 
     def asks(until):

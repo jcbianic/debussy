@@ -41,9 +41,6 @@ def shown(monkeypatch):
     return show
 
 
-# ---- the drawings
-
-
 def test_the_terminal_drawing_is_one_still_of_fifteen_rows_in_ascii_within_72_columns():
     path = ASSETS / "clair-de-lune.72.txt"
     assert all(b == 10 or 0x20 <= b <= 0x7E for b in path.read_bytes())
@@ -52,9 +49,6 @@ def test_the_terminal_drawing_is_one_still_of_fifteen_rows_in_ascii_within_72_co
     assert len(still["still"]) == 15
     assert max(map(len, still["still"])) <= 72
     assert all(row == row.rstrip() for row in still["still"])
-
-
-# ---- the banner
 
 
 def test_stdout_redirected_writes_nothing(shown):

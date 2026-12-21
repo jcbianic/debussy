@@ -104,10 +104,10 @@ def test_without_a_token_or_with_the_director_s_session_cli_answers_401(served, 
     with TestClient(app) as door:
         assert (
             door.post("/director/found", json={"key": "la-cle", "login": "jc", "password": "un mot de passe assez long"}).status_code == 204
-        )  # the Director's first login, the cookie the client keeps
-        assert door.get("/sessions").status_code == 200  # it opens every other route
+        )
+        assert door.get("/sessions").status_code == 200
         status, body, *_ = call(door, None, "whoami")
-        assert status == 401 and body["code"] == "NO_RUN"  # and never this one
+        assert status == 401 and body["code"] == "NO_RUN"
 
 
 def test_the_stream_carries_out_and_err_apart_and_the_exact_exit(served):
@@ -115,13 +115,13 @@ def test_the_stream_carries_out_and_err_apart_and_the_exact_exit(served):
     _, _, token = a_run(world)
     world.define("recaps", BOARD)
     _, lines, out, err, code = call(client, token, "whoami")
-    assert code == [0] and out and not err and list(lines[-1]) == ["exit"]  # the exit ends the stream
+    assert code == [0] and out and not err and list(lines[-1]) == ["exit"]
     assert call(client, token, "card", "create", "--title", "T", "--board", "recaps")[4] == [0]
     assert call(client, token, "card", "state", "--id", "1", "--to", "done")[4] == [0]
     _, _, out, err, code = call(client, token, "card", "show", "--id", "999")
-    assert code == [1] and not out and err  # not found: on stderr alone
-    assert call(client, token, "card", "show", "--no-such-option")[4] == [2]  # a request the CLI rejects
-    assert call(client, token, "card", "prune", "--id", "1")[4] == [3]  # refused: no recap yet
+    assert code == [1] and not out and err
+    assert call(client, token, "card", "show", "--no-such-option")[4] == [2]
+    assert call(client, token, "card", "prune", "--id", "1")[4] == [3]
 
 
 @pytest.fixture
@@ -157,9 +157,9 @@ def test_a_client_gone_kills_the_command_s_group(live):
     while not pidfile.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     pid = int(pidfile.read_text())
-    os.kill(pid, 0)  # alive while the client is there
+    os.kill(pid, 0)
     conn.sock.shutdown(socket.SHUT_RDWR)
-    conn.close()  # the client is gone
+    conn.close()
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline:
         try:
@@ -185,15 +185,13 @@ def test_a_file_sent_by_a_runner_run_is_read_by_the_cli_at_the_hub(served, tmp_p
         lines = [json.loads(x) for x in r.iter_lines() if x]
     out = b"".join(base64.b64decode(x["out"]) for x in lines if "out" in x).decode()
     assert [x["exit"] for x in lines if "exit" in x] == [0]
-    assert out.startswith("from the runner\n")  # the file is where its relative path says, in a folder of the Hub's
+    assert out.startswith("from the runner\n")
     assert "/on/the/runners/machine" not in out and out.strip().splitlines()[-1] != "/"
 
 
 def a_runner_run(world, name="alpha"):
     """A live run of a session at a runner whose order the runner took: (the session, the secret of the take, which is the run's token)."""
-    world.sessions._runner = Harnesses(
-        [world.agent], remote=Remote(world.runners, {"claude": READER})
-    )  # the world's router reaches runners
+    world.sessions._runner = Harnesses([world.agent], remote=Remote(world.runners, {"claude": READER}))
     runner = world.runners.join("jc", "laptop").id
     told = world.sessions.tell(
         Tell(owner=f"ticket:{name}", role="lead", name=name, text="go", start=Start(cwd="runtime:work/1", instructions="x", runner=runner))
@@ -216,7 +214,7 @@ def test_a_verb_of_the_machine_from_a_runner_run_is_refused(served):
     _, secret = a_runner_run(world)
     for argv in (("run", "--", "true"), ("test",), ("card", "artifact", "--id", "1", "--run", "x")):
         status, _, out, err, code = call(client, secret, *argv, files={})
-        assert (status, code, out) == (200, [3], b""), argv  # refused: the stream says it, exit 3
+        assert (status, code, out) == (200, [3], b""), argv
         assert "atelier" in err.decode() and "T5" in err.decode()
     _, _, _, _, code = call(client, secret, "whoami", files={})
-    assert code == [0]  # what is not of the machine still runs
+    assert code == [0]

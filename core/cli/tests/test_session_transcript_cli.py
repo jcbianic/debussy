@@ -54,4 +54,4 @@ def test_a_stream_that_was_not_read_is_written(world, cli):
 
 
 def test_a_transcript_asks_a_session(cli):
-    assert cli("session", "transcript").exit_code == 2  # no session named, none declared
+    assert cli("session", "transcript").exit_code == 2

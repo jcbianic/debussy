@@ -34,7 +34,7 @@ app = typer.Typer(help="This machine as a runner of a Hub: join it, serve its or
 Folder = Annotated[Path, typer.Option("--folder", help="Where this runner keeps its token and its work (default: ./.debussy-runner).")]
 FOLDER = Path(".debussy-runner")
 FILE = "runner.toml"
-PAUSE = 1.0  # seconds between two turns of `serve`
+PAUSE = 1.0
 
 
 def _read(folder: Path, *, needed: bool = True) -> dict[str, Any]:
@@ -106,8 +106,8 @@ def serve_(
 
     kept = _read(folder)
     hub = HubHttp(str(kept["url"]), str(kept["fingerprint"]), str(kept["id"]), str(kept["token"]))
-    work = Work.pinned(str(kept["url"]), str(kept["fingerprint"]))  # its runs reach the Hub's door by a launcher that pins it
-    runtime = folder / "runs"  # the root `runtime:` of the keys, for the runs and the chantier alike
+    work = Work.pinned(str(kept["url"]), str(kept["fingerprint"]))
+    runtime = folder / "runs"
     performers: dict[str, Performer] = {
         "run": debussy.session.performer(runtime, os.environ, work),
         "site": debussy.worksite.SitePerformer(runtime),

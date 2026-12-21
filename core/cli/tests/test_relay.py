@@ -43,9 +43,9 @@ class Site:
 
 
 def test_a_checkout_s_command_runs_its_own_code_whatever_the_ledger_holds(site):
-    site.handover("start")  # no ledger yet
+    site.handover("start")
     build(site.s).runtime.serve()
-    site.handover("start")  # a ledger, a checkout: the pin is not asked for
+    site.handover("start")
     assert site.ran == []
 
 
@@ -62,7 +62,7 @@ def test_uv_missing_is_said_and_the_command_runs_here(site, capsys):
 def test_nothing_is_relayed_without_an_instance_or_while_its_definition_does_not_read(site, monkeypatch):
     (site.s.instance.folder / FILE).write_text("[instance]\n")
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env}))
-    site.handover("instance", "show")  # it says why the definition does not read
+    site.handover("instance", "show")
     monkeypatch.setattr(wiring, "settings", lambda: Settings(home=site.src, runtime=site.s.runtime))
     site.handover("session", "list")
     assert site.ran == []
@@ -79,23 +79,23 @@ def test_the_debussy_command_hands_over_before_it_parses(monkeypatch):
 
 def test_an_installed_debussy_hands_the_command_to_the_version_the_instance_pins(site):
     folder = site.s.instance.folder
-    site.handover("start", installed=True)  # no pin: it runs here
+    site.handover("start", installed=True)
     (folder / "pyproject.toml").write_text('[project]\nname = "acme"\n')
     site.handover("start", "--build", installed=True)
     [(file, args, env)] = site.ran
     assert (file, args) == ("uv", ["uv", "run", "--project", str(folder), "debussy", "start", "--build"])
     assert (env["DEBUSSY_INSTANCE"], env["DEBUSSY_RUNTIME"]) == (str(folder), str(site.s.runtime))
-    assert "DEBUSSY_HOME" not in env  # the pinned Debussy is installed: no checkout
+    assert "DEBUSSY_HOME" not in env
 
 
 def test_the_pinned_debussy_runs_the_command_itself_and_a_checkout_runs_its_own_code(site, monkeypatch):
     folder = site.s.instance.folder
     (folder / "pyproject.toml").write_text('[project]\nname = "acme"\n')
-    site.handover("start", installed=True, prefix=folder / ".venv")  # already the instance's environment
-    site.handover("start")  # a checkout of Debussy, a production instance: the checkout's code
+    site.handover("start", installed=True, prefix=folder / ".venv")
+    site.handover("start")
     elsewhere = site.tagged / "env"
     monkeypatch.setattr(wiring, "settings", lambda: Settings.from_env({**site.s.env, "UV_PROJECT_ENVIRONMENT": str(elsewhere)}))
-    site.handover("start", installed=True, prefix=elsewhere)  # the environment uv was told to use
+    site.handover("start", installed=True, prefix=elsewhere)
     assert site.ran == []
 
 

@@ -21,10 +21,10 @@ def test_a_session_is_created_told_stopped_and_archived_as_the_director(client, 
     assert r.status_code == 201 and r.json()["outcome"] == "started" and r.json()["name"] == "alpha"
     assert world.sessions.get("alpha").session.requester == "director"
     assert client.post("/sessions/alpha/messages", json={"text": "encore"}).json()["outcome"] == "queued"
-    assert world.sessions.get("alpha").messages[-1].sender == "director"  # the Director, the route's caller
+    assert world.sessions.get("alpha").messages[-1].sender == "director"
     stopped = client.post("/sessions/alpha/stop", json={"reason": "fin"}).json()
     assert stopped["killed"] and client.get("/sessions/alpha").json()["runs"][-1]["stop_reason"] == "fin"
-    assert client.post("/sessions/alpha/stop").status_code == 200  # a reason is optional
+    assert client.post("/sessions/alpha/stop").status_code == 200
     archived = client.post("/sessions/alpha/archive", json={"reason": "rangée"}).json()
     assert archived["name"] == "alpha" and archived["archived_at"]
     assert client.post("/sessions/alpha/archive").status_code == 200
@@ -61,11 +61,11 @@ def test_a_session_is_served_with_the_text_in_force_and_a_resume_with_another_te
 
 
 def test_a_session_is_created_without_a_start_a_name_or_an_effort_and_is_told_by_name_or_id(client):
-    r = client.post("/sessions", json={"text": "salut"})  # no `start`: the route gives the default one
+    r = client.post("/sessions", json={"text": "salut"})
     assert r.status_code == 201 and r.json()["name"].startswith("session-")
     assert client.post("/sessions", json={"text": "x", "start": {"effort": "high"}}).status_code == 201
     assert client.get(f"/sessions/{r.json()['session']}").json()["session"]["name"] == r.json()["name"]
-    filed = client.post("/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]})  # base64, and files alone are a first message
+    filed = client.post("/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]})
     assert filed.status_code == 201
     assert client.get(f"/sessions/{filed.json()['session']}").json()["messages"][-1]["files"][0]["name"].endswith("n.txt")
 
@@ -110,7 +110,7 @@ def test_the_listing_passes_its_filters_to_the_brick_and_hides_the_archived_unle
 
 def test_the_listing_is_a_page_of_at_most_200_and_a_bad_filter_is_a_422(client):
     assert client.get("/sessions", params={"limit": 200}).status_code == 200
-    assert client.get("/sessions", params={"limit": 201}).status_code == 422  # a page is never the whole ledger
+    assert client.get("/sessions", params={"limit": 201}).status_code == 422
     assert client.get("/sessions", params={"limit": -1}).status_code == 422
     assert client.get("/sessions", params={"offset": -1}).status_code == 422
     for bad in ({"status": "sleeping"}, {"owner": "engine:x"}, {"sort": "size"}):
@@ -145,7 +145,7 @@ def test_the_trace_the_tree_and_the_annotation_are_their_own_routes(client):
     assert [s["name"] for s in t["sessions"]] == ["alpha"] and t["focus"] == t["root"]
     r = client.post("/sessions/alpha/annotate", json={"title": "Un titre"})
     assert r.status_code == 200 and r.json()["title"] == "Un titre"
-    assert client.post("/sessions/alpha/annotate", json={}).json()["title"] == ""  # no title clears it
+    assert client.post("/sessions/alpha/annotate", json={}).json()["title"] == ""
 
 
 def test_the_verbatim_of_a_step_is_served_whole_and_a_step_without_its_run_is_a_422(client, world):
@@ -217,7 +217,7 @@ def test_main_serves_on_the_gateway_port_asks_the_director_s_session_and_waits_a
     assert seen["timeout_graceful_shutdown"] == 1, "a console's /changes never ends: the stop does not wait for it"
     c = TestClient(seen["app"])  # type: ignore[arg-type]
     assert c.get("/limits").status_code == 401
-    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors.key()  # the one it read, made at its first need
+    key = Settings.from_env({"DEBUSSY_RUNTIME": str(tmp_path)}).directors.key()
     assert (
         c.post("/director/found", json={"key": key, "login": "jc", "password": "un mot de passe assez long"}).status_code == 204
         and c.get("/limits").status_code == 200
@@ -228,20 +228,20 @@ def test_instance_says_which_debussy_runs_and_for_which_instance(client, gateway
     bare = client.get("/instance").json()
     assert (bare["debussy"], bare["instance"], bare["updatable"]) == (world.running, None, False)
     i = Instance(folder=tmp_path, id="acme", name="Acme", version="0.1.0")
-    src = world.remote("jcbianic/debussy")  # Debussy's checkout: a repository with a commit
+    src = world.remote("jcbianic/debussy")
     d = world.debussy_for(Settings(home=src, runtime=tmp_path / "state", instance=i))
     j = gateway(d).get("/instance").json()
-    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), False)  # never updated
+    assert (j["checkout"], j["runtime"], j["updatable"]) == (str(src), str(tmp_path / "state"), False)
     assert re.fullmatch(r"[0-9a-f]{7,}", j["commit"]) and j["instance"]["id"] == "acme" and "dev" not in j["instance"]
-    assert j["instance"]["ports"] == {"gateway": 3151, "console": 3150}  # where it listens, for the console's definition panel
+    assert j["instance"]["ports"] == {"gateway": 3151, "console": 3150}
     assert "dev" not in j
 
 
 def test_update_check_serves_the_last_check_or_a_fresh_one_and_an_unreachable_upstream_is_404(client, world):
     world.published[:] = ["0.1.0"]
-    assert client.get("/instance/update").json()["behind"] == ["0.1.0"]  # nothing known yet: checked now
+    assert client.get("/instance/update").json()["behind"] == ["0.1.0"]
     world.published[:] = ["0.1.0", "0.2.0"]
-    assert client.get("/instance/update").json()["behind"] == ["0.1.0"]  # the last check, as the gateway keeps it
+    assert client.get("/instance/update").json()["behind"] == ["0.1.0"]
     assert client.get("/instance/update", params={"fresh": True}).json()["behind"] == ["0.1.0", "0.2.0"]
     world.upstream_down = True
     r = client.get("/instance/update", params={"fresh": True})
@@ -263,7 +263,7 @@ def test_the_console_starts_sessions_of_the_instance_and_reads_what_its_upkeep_s
     first = demo.post("/instance/sessions", json={})
     assert first.status_code == 200 and first.json()["outcome"] == "started"
     second = demo.post("/instance/sessions", json={"text": "Et le README ?"}).json()
-    sent = demo.post("/instance/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).json()  # base64
+    sent = demo.post("/instance/sessions", json={"files": [{"name": "n.txt", "data": "bm90ZXM="}]}).json()
     assert demo.get(f"/sessions/{sent['session']}").json()["messages"][-1]["files"][0]["name"].endswith("n.txt")
     assert [s["id"] for s in demo.get("/instance/upkeep").json()["sessions"]] == [
         sent["session"],
@@ -298,12 +298,12 @@ def test_the_console_reads_writes_and_has_a_session_edit_the_instance_s_shortcut
     assert demo.get("/instance/shortcuts").json() == {"chosen": {}, "problem": ""}
     r = demo.put("/instance/shortcuts", json={"chosen": {"go.instance": ["G D"], "palette": []}})
     assert r.status_code == 200 and r.json() == {"chosen": {"go.instance": ["g d"], "palette": []}, "problem": ""}
-    assert demo.get("/instance/shortcuts").json()["chosen"] == {"go.instance": ["g d"], "palette": []}  # at once, no restart
+    assert demo.get("/instance/shortcuts").json()["chosen"] == {"go.instance": ["g d"], "palette": []}
     assert demo.put("/instance/shortcuts", json={"chosen": {"palette": ["cmd+k"]}}).status_code == 422
     assert demo.put("/instance/shortcuts", json={"chosen": {"a": ["g s"], "b": ["g s"]}}).status_code == 422
-    assert demo.put("/instance/shortcuts", json={"chosen": {}}).json()["chosen"] == {}  # no table left
+    assert demo.put("/instance/shortcuts", json={"chosen": {}}).json()["chosen"] == {}
     (demo_folder / "debussy.toml").write_text('shortcuts.palette = "?"\n' + (demo_folder / "debussy.toml").read_text())
-    assert demo.put("/instance/shortcuts", json={"chosen": {}}).status_code == 409  # chosen elsewhere than in a table
+    assert demo.put("/instance/shortcuts", json={"chosen": {}}).status_code == 409
     commands = [{"id": "go.sessions", "label": "Sessions", "keys": ["g s"]}, {"id": "session.tree", "label": "Arbre", "page": "Session"}]
     told = demo.post("/instance/shortcuts/sessions", json={"text": "g p pour le produit", "commands": commands})
     assert told.status_code == 200 and told.json()["outcome"] == "started"
@@ -321,7 +321,7 @@ def test_the_instance_s_icon_is_served_with_a_policy_that_runs_nothing_and_sent_
     assert sent.status_code == 200 and sent.json()["icon"] == "icon.svg" and (demo_folder / "icon.svg").read_bytes() == svg
     bad = demo.put("/instance/icon", content=b"plain", headers={"content-type": "image/png"})
     assert bad.status_code == 422 and bad.json()["code"] == "BAD_ICON"
-    restarted = instance_of('icon = "icon.svg"\n')  # the definition names it
+    restarted = instance_of('icon = "icon.svg"\n')
     icon = restarted.get("/instance/icon")
     assert icon.status_code == 200 and icon.headers["content-type"].startswith("image/svg")
     assert "sandbox" in icon.headers["content-security-policy"]
@@ -367,7 +367,7 @@ def test_every_view_the_gateway_answers_with_says_every_field_is_there(contract)
     partial = sorted(n for n in answered(doc) if set(schemas[n].get("required", [])) != set(schemas[n].get("properties", {})))
     assert not partial, f"answered with a model that is no View (some fields optional in the console's types): {partial}"
     assert {"SessionView", "Tree", "CardView", "UpkeepState", "Instance"} <= answered(doc)
-    assert "owner" not in schemas["Start"].get("required", [])  # a request's defaults stay optional
+    assert "owner" not in schemas["Start"].get("required", [])
 
 
 def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway, world, caplog):
@@ -387,7 +387,7 @@ def test_the_gateway_checks_the_updates_at_start_and_logs_a_failed_check(gateway
                 break
             time.sleep(0.02)
     last = world.debussy.runtime.last()
-    assert "the update check failed" in caplog.text and last is not None and last.latest == "0.3.0"  # the last check stays
+    assert "the update check failed" in caplog.text and last is not None and last.latest == "0.3.0"
 
 
 def test_the_console_cannot_update_a_checkout(instance_of, demo_folder, gateway, world, tmp_path):
@@ -404,7 +404,7 @@ def test_the_console_cannot_update_a_checkout(instance_of, demo_folder, gateway,
 def test_the_console_asks_an_installed_debussy_to_reach_a_version_its_channel_offers(
     instance_of, demo_folder, gateway, world, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr("debussy_gateway.instance.locked", lambda folder: None)  # `uv lock` is the network's
+    monkeypatch.setattr("debussy_gateway.instance.locked", lambda folder: None)
     instance_of()
     (demo_folder / "pyproject.toml").write_text('[tool.uv.sources]\ndebussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     world.published = ["0.1.0", "0.2.0"]
@@ -417,7 +417,7 @@ def test_the_console_asks_an_installed_debussy_to_reach_a_version_its_channel_of
     assert r.status_code == 202
     phase = installed.get("/instance/upkeep").json()["phase"]
     assert (phase["state"], phase["kind"], phase["target"], phase["stage"]) == ("asked", "update", "0.1.0", "")
-    assert installed.post("/instance/update").status_code == 202  # no body: the last the channel offers
+    assert installed.post("/instance/update").status_code == 202
     assert installed.get("/instance/upkeep").json()["phase"]["target"] == "0.2.0"
 
 
@@ -426,7 +426,7 @@ def test_an_installed_debussy_with_no_pin_to_move_or_up_to_date_is_refused(insta
     installed = gateway(world.debussy_for(Settings(home=None, runtime=tmp_path / "state2", instance=read_instance(demo_folder))))
     world.published = ["0.1.0"]
     r = installed.post("/instance/update")
-    assert r.status_code == 409 and r.json()["code"] == "NO_PIN"  # its instance pins no tag: nothing to move
+    assert r.status_code == 409 and r.json()["code"] == "NO_PIN"
     (demo_folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     world.published = []
     r = installed.post("/instance/update")
@@ -435,7 +435,7 @@ def test_an_installed_debussy_with_no_pin_to_move_or_up_to_date_is_refused(insta
 
 def test_a_message_carries_files_and_each_is_served_by_its_name(client, world):
     client.post("/sessions", json={"name": "alpha", "text": "un", "start": {"cwd": "/w"}})
-    body = {"files": [{"name": "photo.png", "data": "iVBORw0K"}]}  # no text: the file alone is the message
+    body = {"files": [{"name": "photo.png", "data": "iVBORw0K"}]}
     assert client.post("/sessions/alpha/messages", json=body).status_code == 200
     [f] = client.get("/sessions/alpha").json()["messages"][-1]["files"]
     served = client.get(f"/sessions/alpha/files/{f['name']}")
@@ -475,7 +475,7 @@ def test_every_response_says_its_lock_time(client):
         holds.append(float(timing["lock-hold"]))
         if holds[-1] > 0:
             break
-    if os.environ.get("DEBUSSY_TEST_LEDGER") != "file":  # on a file a GET reads apart and takes no lock
+    if os.environ.get("DEBUSSY_TEST_LEDGER") != "file":
         # the header says tenths of a millisecond: a read that holds the lock under 50 µs says 0.0, so about one read in thirty did; twenty in a row do not
         assert max(holds) > 0
 
@@ -561,7 +561,7 @@ def test_the_console_reads_the_scene_of_the_waiting_screen_and_the_reason_it_is_
         '<svg class="curtain__layer" viewBox="0 0 4 4" style="--sk-x:0;--sk-y:0;--sk-w:4;--sk-h:4" aria-hidden="true">'
         '<path class="curtain__ink" d="M0 0h4v1h-4z"/></svg>\n'
     )
-    assert demo.get("/instance/curtain").json() == {"file": None, "scene": None, "layers": 0, "bytes": 0}  # none declared: the lake
+    assert demo.get("/instance/curtain").json() == {"file": None, "scene": None, "layers": 0, "bytes": 0}
     toml = (demo_folder / "debussy.toml").read_text()
     (demo_folder / "debussy.toml").write_text(toml.replace("[instance]\n", '[instance]\ncurtain = "curtain.svg"\n', 1))
     (demo_folder / "curtain.svg").write_text(layer)
@@ -603,7 +603,7 @@ def cloned(tmp_path):
 def test_a_merge_not_pulled_shows_behind_after_a_fresh_check_and_leaves_once_pulled(cloned, demo_folder, instance_of):
     demo = instance_of()
     cloned("Card 1: merged")
-    assert demo.get("/instance/repository").json()["gap"] == ""  # nothing fetched: nothing known
+    assert demo.get("/instance/repository").json()["gap"] == ""
     r = demo.get("/instance/repository", params={"fresh": True}).json()
     assert (r["state"], r["gap"], r["behind"], r["incoming"][0]["subject"]) == ("tracked", "behind", 1, "Card 1: merged")
     [a] = [a for a in demo.get("/instance/upkeep").json()["attention"] if a["kind"] == "repo_behind"]
@@ -613,7 +613,7 @@ def test_a_merge_not_pulled_shows_behind_after_a_fresh_check_and_leaves_once_pul
     r = demo.get("/instance/repository").json()
     assert (r["gap"], r["behind"], r["commit"] != "") == ("", 0, True)
     assert demo.get("/instance/repository").json()["failed"] is False
-    demo.get("/instance/repository")  # the attention follows the last reading
+    demo.get("/instance/repository")
     assert "repo_behind" not in [a["kind"] for a in demo.get("/instance/upkeep").json()["attention"]]
 
 
@@ -621,7 +621,7 @@ def test_the_repository_loop_fetches_after_its_delay_then_on_its_period(world, t
     asked = []
     s = Settings(home=None, runtime=tmp_path / "state", instance=Instance(folder=tmp_path, id="a", name="A", version="0.1.0"))
     d = world.debussy_for(s)
-    d.instance.repository = lambda fresh=False: asked.append((fresh, time.monotonic()))  # the verb the loop asks, noted
+    d.instance.repository = lambda fresh=False: asked.append((fresh, time.monotonic()))
     t0 = time.monotonic()
     with TestClient(create_app(d, sweep_every=0, update_every=0, repository_every=0.05, repository_delay=0.15, watch_every=0)):
         deadline = time.monotonic() + 10

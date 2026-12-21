@@ -182,7 +182,7 @@ class Bare:
         monkeypatch, tmp_path = self.monkeypatch, self.tmp_path
         home, here = tmp_path / "home", here or tmp_path / "work"
         (home / "core").mkdir(parents=True, exist_ok=True)
-        (home / "core" / "pyproject.toml").touch()  # a checkout of Debussy: its workspace
+        (home / "core" / "pyproject.toml").touch()
         here.mkdir(parents=True, exist_ok=True)
         monkeypatch.chdir(here)
         env = {"DEBUSSY_HOME": str(home), "XDG_STATE_HOME": str(tmp_path / "state"), "DEBUSSY_UPSTREAM": "https://example.org/d.git"}
