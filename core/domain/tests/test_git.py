@@ -321,7 +321,7 @@ def test_a_folder_git_does_not_answer_in_is_not_reached_and_raises_nothing(tmp_p
 def test_a_commit_is_its_short_id_and_none_when_git_cannot_say(tmp_path):
     clone, g = a_clone(tmp_path)
     assert head(clone) == g("rev-parse", "--short", "HEAD") and head(clone, "main") == head(clone)
-    assert head(clone, "no-such-ref") is None and head(tmp_path / "nowhere") is None  # None, where it used to be an empty string
+    assert head(clone, "no-such-ref") is None and head(tmp_path / "nowhere") is None  # None, never an empty string
 
 
 def test_git_that_cannot_run_is_no_commit_and_no_branch_and_raises_nothing(tmp_path, monkeypatch):
