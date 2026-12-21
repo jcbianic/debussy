@@ -75,8 +75,8 @@ def test_the_climb_of_ten_sessions_reads_no_more_than_the_climb_of_one(world):
 
 
 def test_a_climb_says_the_thread_of_the_last_assignment_on_the_way(world):
-    born(world, "talk", "board:b", thread="lot:1.9.0")
-    born(world, "aside", "board:b")
+    born(world, "talk", "ticket:7", thread="held:1.9.0")
+    born(world, "aside", "ticket:7")
     helper = below(world, "helper", "talk")
     got = world.assignments.roots([helper, sid(world, "aside")])
-    assert (got[helper][2], got[sid(world, "aside")][2]) == ("lot:1.9.0", "")
+    assert (got[helper][2], got[sid(world, "aside")][2]) == ("held:1.9.0", "")
