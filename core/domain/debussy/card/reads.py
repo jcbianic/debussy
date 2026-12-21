@@ -202,7 +202,7 @@ class BoardReads:
         self._sessions, self._agents, self._boards, self._pass = sessions, agents, boards, pass_
         self._worksite, self._ledger = worksite, ledger
         self._cycle_for, self._clock, self._awaiting_age_s = cycle_for, clock, awaiting_age_s
-        self._awaited: dict[tuple[str, Caller], tuple[str, str, AwaitingCards]] = {}  # what `awaiting` last said, by board and caller
+        self._awaited: dict[tuple[str, Caller], tuple[str, str, AwaitingCards]] = {}
         self._in_progress_at: tuple[str, str, dict[str, Future[_InProgress]]] = ("", "", {})  # one mark's readings (`_in_progress`)
         self._keeping = threading.Lock()  # the gateway's threads take and replace them one at a time
 
@@ -225,9 +225,9 @@ class BoardReads:
             every = self._store.listed(board=board, archived=None)
             mothers = set(self._store.children(c.id for c in every))  # a parent card counts for none of its sub-cards' work (ADR 0069)
             recent = [c for c in every if (c.state_at or c.created_at) >= shifted(now, -2 * st.MONTH) and c.id not in mothers]
-            standing = Counter(c.state for c in every if c.archived_at is None and c.id not in mothers)  # whatever its age
+            standing = Counter(c.state for c in every if c.archived_at is None and c.id not in mothers)
             owners = [d.owner(c.id) for c in recent]
-            journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)  # every card's at once, not one by one
+            journals, deposits = self._journals.of_each(owners), self._artifacts.of_each(owners)
             read = [(c, journals[d.owner(c.id)], deposits[d.owner(c.id)]) for c in recent]
         phases = [
             [st.Span(p.state, p.start, p.end, p.split.net, p.split.wait) for p in self._reading.phases(c, journal, held, cycles, now)]
@@ -278,7 +278,7 @@ class BoardReads:
         with self._lock:
             found = self._store.listed(board=board, archived=None)
             owners = [f"card:{c.id}" for c in found]
-            states = self._journals.of_each(owners, ["state"])  # where each card entered the end it rests in (`ended_at`)
+            states = self._journals.of_each(owners, ["state"])
         reached = self._agents.session_ids(owners, MAX_DELEGATION_DEPTH)  # the ids alone: stats reads the runs, not the sessions' states
         kept: builtins.list[tuple[CardEntry, str]] = []
         runs: builtins.list[tuple[str, float]] = []
@@ -376,9 +376,7 @@ class BoardReads:
 
         def release(card: int) -> str:
             urls = [a.deposit.url for _, a in sorted(deposits.get(owners[card], {}).items()) if is_pull(a.deposit.url)]
-            tags = [
-                found.pulls[n] for n in bs.numbers_in(urls, chosen.repository) if n in found.pulls
-            ]  # a merged pull request's tag, empty: none yet
+            tags = [found.pulls[n] for n in bs.numbers_in(urls, chosen.repository) if n in found.pulls]
             if not tags:
                 return ""
             return (
@@ -430,7 +428,7 @@ class BoardReads:
         `awaiting` (`_in_progress`), is said again while the ledger has not moved, for at most `AWAITING_AGE_S`."""
         with (
             self._agents.naming(),
-            self._boards.surveying(),  # `working` reads each board's pause
+            self._boards.surveying(),
         ):  # every board's reading names the agents on one `stat` of their files
             return BoardLines(boards=self._lines(caller, self._clock()))
 
@@ -536,7 +534,7 @@ class BoardReads:
         targets = self._cycle_for(board).cards.targets
         with self._lock:
             ended = self._reading.final_measures(board)
-            suite = str(ended[0][1].data.get("suite") or "") if ended else ""  # the suite the next measure is likely taken by
+            suite = str(ended[0][1].data.get("suite") or "") if ended else ""
             same = self._reading.final_measures(board, suite=suite) if suite else []  # a line with no suite is in no history
             every = self._journals.of_each([d.owner(x.id) for x in self._store.listed(board=board, archived=None)], ["measured"])
         now_ = self._clock()
@@ -596,7 +594,7 @@ class BoardReads:
         ends = [s.id for s in cycles.cards.states if s.end]
         with self._lock:
             live = self._store.listed(board=board, outside=ends)
-        read = self._reading.activity(board, cycles, live)  # the line is `live`: nothing more to read
+        read = self._reading.activity(board, cycles, live)
         return live, {c.id: read.activity[c.id] for c in live}, read.spoke, read.facts
 
     def _signalled(

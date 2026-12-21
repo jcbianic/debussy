@@ -29,8 +29,8 @@ from debussy.git import Branched, Ref, Topology, WorktreeState, claimed
 from debussy.session import SessionView
 
 LIMIT = 15
-TIDY_BUDGET = 120.0  # card 554: no removal starts after this many seconds of one gesture (a hypothesis, to measure at the first real one)
-ALIVE = ("held", "starting", "running")  # the statuses of a session that is alive: the ones `model._working` counts
+TIDY_BUDGET = 120.0  # no removal starts after this many seconds of one gesture (a hypothesis, to measure at the first real one)
+ALIVE = ("held", "starting", "running")
 
 
 @dataclass(frozen=True)
@@ -84,9 +84,9 @@ def own(t: Topology, cards: Sequence[Tied]) -> dict[str, Tied]:
                     housed.setdefault(b.name, c)
     owned: dict[str, Tied] = {}
     for name in names:
-        said = headed.get(name) or named.get(name)  # the head, then the name
+        said = headed.get(name) or named.get(name)
         held = housed.get(name)
-        # but an open card that holds the folder keeps the branch a finished card's head or name would take from it (card 554, criterion 7)
+        # but an open card that holds the folder keeps the branch a finished card's head or name would take from it
         won = held if held and held.open and not (said and said.open) else said or held
         if won:
             owned[name] = won
@@ -138,9 +138,7 @@ def _seen(b: Branched, current: str, c: Tied | None, head: bool) -> CloneBranch:
     card = {"card": c.card, "card_title": c.title} if c else {}
     if c and head:
         card |= {"pull_url": c.pull_url, "sessions": list(c.sessions)}
-    kept: Literal["", "undelivered"] = (
-        "undelivered" if c and side(b, c, b.name == current) == "spent" and stays(c) else ""
-    )  # read: the card alone speaks
+    kept: Literal["", "undelivered"] = "undelivered" if c and side(b, c, b.name == current) == "spent" and stays(c) else ""
     return CloneBranch(
         side=side(b, c, b.name == current), current=b.name == current, stays=kept, **{**vars(b), "state": _worktree(b.state), **card}
     )

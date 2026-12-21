@@ -40,20 +40,20 @@ from debussy.journal import Entry
 from debussy.kernel.clock import instant, stamp
 
 LONG_WAIT_S = 20 * 60  # a Director's wait over this is friction
-FAILED = ("failed", "lost")  # a run that ended so is friction
+FAILED = ("failed", "lost")
 
 JOB_FAILED = ("failed", "expired", "memory", "lost")  # a job that ended so is friction (a cancelled one is not)
 
 type FrictionKind = Literal["failed", "long_wait", "not_green", "job_failed", "long_queue"]
-type Span = tuple[int, int]  # [start, end) in seconds since the epoch
+type Span = tuple[int, int]
 
 
 @dataclass(frozen=True)
 class Run:
     """A run of a session the card owns (or of one of their sub-sessions), as the Session brick reports it."""
 
-    session: str  # its session's id
-    name: str  # its session's label, what a person reads (its name is its address)
+    session: str
+    name: str
     n: int
     status: str
     start: str
@@ -108,22 +108,22 @@ class Row:
     run: Run | None = None
     wait: Wait | None = None
     job: Job | None = None
-    seconds: int = 0  # a run's or a wait's length, a job's execution
-    queued: int = 0  # a job's wait in line
+    seconds: int = 0
+    queued: int = 0
     friction: bool = False
-    long_queue: bool = False  # a job that waited in line over LONG_WAIT_S
+    long_queue: bool = False
 
 
 @dataclass(frozen=True)
 class Phase:
-    state: str  # empty: before the card's first state
+    state: str
     start: str
     end: str
     split: Split
     cost: float = 0.0
-    moved: Entry | None = None  # the `state` line that opened it: who moved the card there
+    moved: Entry | None = None
     rows: tuple[Row, ...] = ()
-    open: bool = False  # the card is in it now
+    open: bool = False
     after: bool = False  # it opened at or after the card's entry into its end: its time is the time after the end
 
 
@@ -131,15 +131,15 @@ class Phase:
 class Timeline:
     start: str
     end: str
-    live: bool  # the card goes on: its end is now
-    split: Split  # from birth to the card's entry into its end (`end` for a card under way)
+    live: bool
+    split: Split
     cost: float
     phases: tuple[Phase, ...]
-    waiting: int = 0  # how long the Director has been awaited, when he is now (seconds)
+    waiting: int = 0
     friction: dict[FrictionKind, int] = field(default_factory=dict)
-    runs: int = 0  # the runs of its sessions, and how many sessions they were of
+    runs: int = 0
     sessions: int = 0
-    interventions: int = 0  # the Director's lines of its journal on its work (`model.interventions`)
+    interventions: int = 0
     lead: Split | None = None  # the same measure as `split` (the total stops at the end); None says "no delay": the card failed
     after: int = 0  # the seconds from its entry into its end to `end` (post-mortem, clean-up): outside `split`
 
@@ -214,7 +214,7 @@ def timeline(
             split=split(a, b),
             cost=round(sum(_share(r, a, b, t0, t1) for r in runs), 6),
             moved=moved,
-            rows=tuple(sorted(found, key=lambda x: _s(x.at))),  # stable: the journal's order within a second
+            rows=tuple(sorted(found, key=lambda x: _s(x.at))),
             open=live and k == len(bounds) - 1,
             after=bool(ended) and a >= fin,
         )
@@ -259,10 +259,6 @@ def _last_state(entries: Sequence[Entry]) -> str:
     return next((e.text for e in reversed(entries) if e.kind == "state"), "")
 
 
-# --------------------------------------------------------------------------------------------------------------- internals
-
-
-# A phase: its start, its end, its state, the line that opened it, and the place in the journal from which its lines are its own.
 type _Bound = tuple[int, int, str, Entry | None, int]
 
 

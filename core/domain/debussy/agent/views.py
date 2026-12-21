@@ -55,7 +55,7 @@ class Birth(BaseModel):
     brief: str = ""
     threshold: int = Field(default=0, ge=0, le=100)  # its post's threshold, in percent of the window (ADR 0042, D6); 0: its post says none
     relief: bool = False  # its post relieves it at its threshold (a steward's: ADR 0042, D5), rather than it starting a new session
-    thread: str = ""  # what its owner gives it to hold (ADR 0076, H6), kept at its birth: `steward`, `stage:<state>`, `task:<n>`, `talk`, `about:<agent>`
+    thread: str = ""
     runner: str = ""  # the runner its sessions work at (ADR 0106), for good; empty: the Hub's. A delegation and a relief keep their giver's
     read_only: bool = False  # it is launched without the tools that write or delegate (a conversation held at a brick above: ADR 0079)
 
@@ -87,7 +87,7 @@ class AssignmentTell(BaseModel):
     name: str = ""
     text: str = ""
     birth: Birth | None = None
-    files: list[Attachment] = []  # attached to the message, as `Tell.files`
+    files: list[Attachment] = []
 
 
 class Delegation(BaseModel):
@@ -143,7 +143,7 @@ class Learning(BaseModel):
     """What the Director asks an agent to learn from (ADR 0042, D8): the assignments born of its version now, its `last` newest, or all."""
 
     among: Among = "version"
-    last: int = Field(default=5, ge=1, le=100)  # how many, when it is the last ones
+    last: int = Field(default=5, ge=1, le=100)
 
     model_config = ConfigDict(extra="forbid")
 
@@ -162,8 +162,8 @@ class AssignmentView(View):
     key: str  # `assignment:<id>`: what a link follows and an owner names
     name: str
     label: str = ""  # what a person reads of it, its owner `assignment:<id>`'s label (its sessions'), else its name
-    role: str  # the agent it plays, by its id
-    role_name: str = ""  # that agent's name, what a person reads (its persona's, else its id)
+    role: str
+    role_name: str = ""
     owner: str
     owner_name: str
     requester: str
@@ -173,11 +173,11 @@ class AssignmentView(View):
     effort: str = ""
     cwd: str = ""
     born_at: str
-    current: SessionView | None = None  # its current session (`Sessions.held`), None while it has none
+    current: SessionView | None = None
     sessions: int = 0
-    cost_usd: float = 0.0  # what all its sessions cost
-    archived: bool = False  # all its sessions are
-    thread: str = ""  # what its owner gave it to hold, as it was born with it (`Birth.thread`)
+    cost_usd: float = 0.0
+    archived: bool = False
+    thread: str = ""
     due: bool = False  # its current session, at rest, reached its threshold: it starts a new one, or is relieved, at its next run
     read_only: bool = False  # it was born read-only (`Birth.read_only`): what a brick above reads to hold its sessions off what writes
 
@@ -210,7 +210,7 @@ class AssignmentView(View):
             role=a.role,
             role_name=role_name or a.role,
             owner=key(a.owner),
-            owner_name=x.owner_name or key(a.owner),  # an agent owner by its name
+            owner_name=x.owner_name or key(a.owner),
             requester=key(a.requester),
             requester_name=shown(a.requester, names),
             title=a.title,
@@ -232,7 +232,7 @@ class AssignmentView(View):
 
 class AssignmentDetail(View):
     assignment: AssignmentView
-    sessions: list[SessionView] = []  # all its sessions, newest first
+    sessions: list[SessionView] = []
 
 
 class Owned(View):
@@ -267,7 +267,7 @@ class Reached:
     born_at: str
     parent: str
     sessions: tuple[SessionState, ...]
-    thread: str = ""  # what its owner gave it to hold at its birth (`steward`, `stage:<state>`, `task:<n>`, `talk`)
+    thread: str = ""
 
     @property
     def current(self) -> SessionState | None:
@@ -324,7 +324,7 @@ class AgentPersona(AgentLink):
     writes none)."""
 
     has_face: bool
-    department: str = ""  # where its file sits it in the organisation: empty when it writes none
+    department: str = ""
 
 
 class AgentOwn(View):
@@ -367,7 +367,7 @@ class AgentView(View):
 
     id: str
     declared_by: list[str]  # `instance` when its file declares it, none otherwise
-    name: str = ""  # the name of its persona of the day
+    name: str = ""
     persona: str = ""  # the word of the persona `cast.toml` gives it, '' when it has no line (the former block has no word)
     shown: str = ""  # what a person reads of it: its name, else its template's word, never its id (`Assignments.agent_names`)
     face: str = (
@@ -375,9 +375,9 @@ class AgentView(View):
     )
     personality: str = ""
     title: str = ""  # its short line, "" when it writes none: nothing is made up
-    description: str = ""  # its few lines, "" when it writes none
+    description: str = ""
     instructions: str = ""
-    brief: str = ""  # what its session is told first, before the data of its birth
+    brief: str = ""
     harness: str = ""  # what its sessions run on (ADR 0090, D5); its file saying none is the default one (`Sessions.harnesses`)
     model: str = ""
     effort: str = ""
@@ -387,17 +387,17 @@ class AgentView(View):
     ] = []  # those of `skills` the instance does not hold: neither its own nor pinned, left out of a session at launch
     mcp: list[str] | None = None  # its MCP servers by name; None: it names none, its sessions get the account's connectors (ADR 0097)
     mcp_problem: str = ""  # why `mcp.toml` defines nothing, when the agent names servers and the file is unreadable
-    mcp_mode: str = "account"  # what its key makes of its connectors (`model.mode`)
+    mcp_mode: str = "account"
     hooks: list[AgentHook] = []  # the hooks it names, in order; `event` empty for a name `hooks.toml` does not define (ADR 0118)
-    hooks_problem: str = ""  # why a launch of it is refused for its hooks: the same words as the refusal (`Hooks.resolve`)
-    hooks_unheld: bool = False  # it names hooks and its harness holds none
+    hooks_problem: str = ""
+    hooks_unheld: bool = False
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
     error: str = ""  # why the instance's file does not read: the role is then shown bare
     department: str = ""
-    owns: list[AgentOwn] = []  # the paths it keeps, alone to write them (ADR 0068)
-    assignments: int = 0  # the assignments that have this role, archived ones too
-    cost_usd: float = 0.0  # what all their sessions cost
+    owns: list[AgentOwn] = []
+    assignments: int = 0
+    cost_usd: float = 0.0
 
     @classmethod
     def of(
@@ -458,7 +458,7 @@ class AgentView(View):
 class DepartmentView(View):
     """A department and its agents' ids, by shown name then by id."""
 
-    department: str  # empty: the agents that bear none
+    department: str
     agents: list[str]
 
 
@@ -511,14 +511,14 @@ class AgentListing(View):
     """Every agent, by id, and the organisation they make (ADR 0042, D7; ADR 0091): the agents by department, and what each holds in each place."""
 
     agents: list[AgentView]
-    departments: list[DepartmentView] = []  # by name, the agents without one last
+    departments: list[DepartmentView] = []
     places: list[Place] = []  # the instance, then each of the others: what each agent holds there, a post or the team
 
 
 class AgentAssignment(AssignmentView):
     """An assignment as its agent's page shows it: with the version of the agent it was born of."""
 
-    version: int  # its `AgentVersion.number`
+    version: int
 
 
 class AgentAssignments(View):
@@ -533,11 +533,11 @@ class DelegationPartner(View):
 
     agent: str
     agent_name: str
-    given: int  # the delegations it gave this partner
-    received: int  # the delegations it received from this partner
-    title: str = ""  # what its file writes of its role and of it: empty when it writes none
+    given: int
+    received: int
+    title: str = ""
     description: str = ""
-    has_face: bool = False  # its persona has a face to fetch (`AgentPersona.has_face`)
+    has_face: bool = False
 
 
 class AgentDelegations(View):
@@ -553,9 +553,9 @@ class AgentVersion(View):
     """A version of an agent (ADR 0042, D2): its instructions and its permissions when an assignment was born (`model.fingerprint`), with
     how many assignments were born of it and what they cost, always shown together (D9)."""
 
-    number: int  # 1: the first it was born of
+    number: int
     fingerprint: str
-    since: str  # when the first assignment of it was born
+    since: str
     declared: bool  # the agent as the instance declares it now: an assignment born now, that no brick above completes, is of it
     assignments: int
     cost_usd: float
@@ -633,7 +633,7 @@ class OwnerWork(BaseModel):
     """What a brick above says of an owner's work, the work of its assignments: how it ended (`outcome`, a word of that brick, ""
     until it ended) and how many times the Director stepped in."""
 
-    owner: str  # <kind>:<ref> of the brick above
+    owner: str
     outcome: str = ""
     interventions: int = 0
 
@@ -776,7 +776,7 @@ class AgentCounts(View):
 
     missions: int = 0  # its assignments, archived ones too: `Assignments.agent_assignments(among="own")` pages them
     versions: int = 0
-    given: int = 0  # the delegations its assignments own: `Assignments.agent_assignments(among="given")` pages them
+    given: int = 0
     received: int = 0  # its assignments that are delegations (a part of its assignments): `among="received"`
 
 
@@ -805,7 +805,7 @@ class StrictKeep(View):
     ko: int = 0
     called: bool = False
     absent: list[str] = []
-    kept: bool = False  # named by the key the plan was drawn for
+    kept: bool = False
 
 
 class StrictLoss(View):
@@ -826,7 +826,7 @@ class StrictPlan(View):
     loses: list[StrictLoss] = []
     never_called: int = 0
     lost: int = 0  # of the account's, those the key takes away (`model.StrictPlan.lost`)
-    used: int = 0  # of those lost, how many served in the window
+    used: int = 0
 
 
 class AgentConnectors(View):
@@ -838,7 +838,7 @@ class AgentConnectors(View):
 
     declared: list[str] | None = None
     harness: str = ""
-    unread: bool = False  # its harness reads nothing of the connectors
+    unread: bool = False
     lines: list[ConnectorLine] = []
     leaks: list[ConnectorLine] = []
     seen: int = 0
@@ -848,8 +848,8 @@ class AgentConnectors(View):
     problems: int = 0
     unreadable: str = ""
     strict: StrictPlan | None = None
-    detached: list[ConnectorLine] = []  # dropped from the key, still given to the last run
-    attachable: list[str] = []  # the servers `mcp.toml` defines that the key does not name (`model.attachable`)
+    detached: list[ConnectorLine] = []
+    attachable: list[str] = []
     mode: str = "account"  # what the key makes of them: `strict`, `none` (`mcp = []`), `account` or `unread` (`model.mode`)
 
     @classmethod
@@ -909,7 +909,7 @@ class ConnectorEntry(View):
     session_name: str = ""
     n: int = 0
     at: str = ""
-    fix: bool = False  # failed, undefined or lacking a variable (`model.needs_fix`)
+    fix: bool = False
     kind: str = ""  # `local` or `remote`, from its definition in `mcp.toml`; empty when it is not defined
     connectable: bool = False  # a login to make: remote, and a run said `needs-auth` (`model.can_connect`)
 
@@ -942,9 +942,9 @@ class ConnectorCatalogue(View):
     seen: list[ConnectorSeen] = []
     to_fix: int = 0
     unreadable: str = ""
-    tally: list[ConnectorTally] = []  # the servers per state, worst first
-    using: int = 0  # the distinct agents that use one
-    absent: int = 0  # the variables `.env.local` does not give, over all the servers
+    tally: list[ConnectorTally] = []
+    using: int = 0
+    absent: int = 0
 
 
 class ConnectorDay(View):
@@ -999,7 +999,7 @@ class ConnectorTrouble(View):
     server: str
     status: str
     kind: str = ""
-    connectable: bool = False  # a login to make: remote, and `needs-auth` (`model.can_connect`)
+    connectable: bool = False
     agents: list[AgentLink] = []
 
 
@@ -1025,18 +1025,18 @@ class AgentEdit(BaseModel):
     effort: str | None = None
     title: str | None = None  # what it is shown by under its persona, and what it does: "" removes the key
     description: str | None = None
-    persona: str | None = None  # the word of the persona that plays it (one line of `cast.toml`), "" for none
-    instructions: str | None = None  # its instructions' text, written if the file is still the one `fingerprint` names
+    persona: str | None = None
+    instructions: str | None = None
     fingerprint: str = ""  # the file's, as `Assignments.instructions` gave it: a file changed since is refused (CHANGED)
     message: str = ""  # the commit's message of the instructions; empty: `agent(<id>) : instructions`
-    install: list[str] = []  # skills installed on it; one a library offers is pulled first
-    uninstall: list[str] = []  # skills uninstalled from it
+    install: list[str] = []
+    uninstall: list[str] = []
     connect: list[str] = []  # MCP servers attached to it (`mcp.toml` defines them); on an agent with no key, only with `strict`
-    disconnect: list[str] = []  # MCP servers detached from it (they are in its key)
+    disconnect: list[str] = []
     strict: bool = False  # confirms the passage of an agent with no key to strict: its sessions no longer get the account's connectors; alone, it writes `mcp = []`
     account: bool = False  # removes its key `mcp`: its sessions get the account's connectors again (alone: no connect, no disconnect)
-    hook: list[str] = []  # hooks named on it (`hooks.toml` defines them)
-    unhook: list[str] = []  # hooks removed from it (they are in its key `hooks`)
+    hook: list[str] = []
+    unhook: list[str] = []
 
 
 class AgentKey(View):
@@ -1123,7 +1123,7 @@ class AgentEdited(View):
     agent: AgentView
     dropped: list[AgentKey] = []
     instructions: Instructions | None = None
-    skills: list[str] | None = None  # the skills installed on it after the edit, in its file's order
+    skills: list[str] | None = None
     uncallable: dict[str, Literal["no_tool", "human_only"]] = {}
 
 
@@ -1133,21 +1133,19 @@ class AgentDetail(View):
     assignments."""
 
     agent: AgentView
-    posts: list[AgentPost] = []  # where it holds a post, as the bricks above give them
+    posts: list[AgentPost] = []
     versions: list[AgentVersion] = []
     counts: AgentCounts = AgentCounts()  # what its tabs count that this page does not carry
     # the Director's conversations with it, newest first, each at its place: its `owner` (the instance's, ADR 0050, or a brick above's, ADR 0079)
     conversations: list[AssignmentView] = []
-    conversation: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
-    places: dict[
-        str, str
-    ] = {}  # what the owners of the conversations held elsewhere than the instance are called, by owner (an unknown one is left out)
-    discussions: list[AssignmentView] = []  # the Director's threads with the instance's steward about it, newest first
-    discussion: AssignmentView | None = None  # the one a message reaches by default: the newest not archived
-    file: str = ""  # its file in the instance's `agents/`, as written; empty when the instance writes none
-    connectors: AgentConnectors = AgentConnectors()  # the state of its MCP servers, from what its ended runs said of them (ADR 0098)
+    conversation: AssignmentView | None = None
+    places: dict[str, str] = {}
+    discussions: list[AssignmentView] = []
+    discussion: AssignmentView | None = None
+    file: str = ""
+    connectors: AgentConnectors = AgentConnectors()
     harnesses: list[AgentHarness] = []  # each harness it may run on: why it cannot launch, what a switch to it drops and it does not hold
-    settings: AgentSettings = AgentSettings()  # the model and the effort its sessions run on, each with where it comes from
+    settings: AgentSettings = AgentSettings()
 
 
 class NewAgent(BaseModel):
@@ -1199,8 +1197,8 @@ class TemplateView(View):
 
     id: str
     state: Literal["to_pull", "pulled"]
-    agent: str = ""  # the agent that comes from it, by its id (ADR 0076): empty while none does
-    source: str = ""  # the library it is offered by (ADR 0088); empty: the package's
+    agent: str = ""
+    source: str = ""
     update: str = (
         ""  # the short id of the version its source holds when its file differs there from the one pulled (information only, ADR 0088, D4)
     )
@@ -1225,7 +1223,7 @@ class AgentPreview(View):
 
     word: str
     source: str
-    version: str  # the short id of the commit the file is read at
+    version: str
     text: str
     allowed_tools: list[str] = []
     disallowed_tools: list[str] = []
@@ -1237,7 +1235,7 @@ class AgentPreview(View):
     commands: list[Citation] = []
     face: str = ""
     face_missing: bool = False
-    face_offer: str = ""  # the name of the avatar a library offers for a face the instance lacks; empty otherwise
+    face_offer: str = ""
 
 
 class AgentAnswer(View):

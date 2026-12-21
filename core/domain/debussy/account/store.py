@@ -26,8 +26,7 @@ from contextlib import AbstractContextManager
 from debussy.account.model import Expected, Pacing, Sample, expected_of
 from debussy.kernel.sqlite import Ledger
 
-# The account's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one.
+# one entry of `schema.MIGRATIONS` each: a change of this table is a new constant here and a new entry at the end of that tuple, never an edit of an old one
 SCHEMA_V1 = """
     CREATE TABLE quota_samples (
       at TEXT NOT NULL, kind TEXT NOT NULL, used REAL NOT NULL, resets_at TEXT NOT NULL DEFAULT '', PRIMARY KEY (at, kind));
@@ -41,13 +40,12 @@ SCHEMA_V3 = """
     CREATE TABLE quota_probe (
       id INTEGER PRIMARY KEY CHECK (id = 1), reading TEXT, probed_at TEXT NOT NULL, problem TEXT NOT NULL DEFAULT '');
 """
-# The pace the Director asks of the quota: one row, none until set (burn on the seven-day window).
 SCHEMA_V4 = """
     CREATE TABLE quota_pace (
       id INTEGER PRIMARY KEY CHECK (id = 1), mode TEXT NOT NULL CHECK (mode IN ('burn', 'target')),
       kind TEXT NOT NULL CHECK (kind IN ('five_hour', 'seven_day')), set_at TEXT NOT NULL);
 """
-# A harness of its own for each reading (card 286): both tables rebuilt, the rows they held are Claude's. `quota_probe.id` stays, a mere
+# a harness of its own for each reading: both tables rebuilt, the rows they held are Claude's. `quota_probe.id` stays, a mere
 # alias of the rowid, for the rows that name it; `harness` is what is unique now.
 SCHEMA_V5 = """
     CREATE TABLE quota_probe_v5 (
@@ -63,7 +61,7 @@ SCHEMA_V5 = """
     DROP TABLE quota_samples;
     ALTER TABLE quota_samples_v5 RENAME TO quota_samples;
 """
-# The providers an instance has added (card 463): one row each. `account_seed` is the mark of a ledger that had served before this table
+# the providers an instance has added: one row each. `account_seed` is the mark of a ledger that had served before this table
 # (a row in `account`, `quota_probe` or `quota_samples`): while it is there every provider counts as added, until the first pass adds
 # those that are connected and takes it off. A new ledger is empty here: no mark, no provider.
 SCHEMA_V6 = """

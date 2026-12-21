@@ -203,29 +203,21 @@ class Assignments:
         self._works, self._labels, self._denied = works, dict(labels or {}), tuple(denied)
         self._reads = tuple(reads)  # what Bash reads as in a read-only launch, given by the bricks above
         self._places = places
-        self._busy = threading.local()  # whether this thread is working out labels (`labels`)
-        self._one_read: contextvars.ContextVar[list[_Personas] | None] = contextvars.ContextVar(
-            f"named-{id(self)}", default=None
-        )  # `naming`
-        self._threads = {**(threads or {}), **d.OWN_THREADS}  # what each kind of thread says: the owners' and Agent's own
+        self._busy = threading.local()
+        self._one_read: contextvars.ContextVar[list[_Personas] | None] = contextvars.ContextVar(f"named-{id(self)}", default=None)
+        self._threads = {**(threads or {}), **d.OWN_THREADS}
         self._worked: tuple[_Stamp, _Stamp, _Personas] = (
             (),
             (),
             _Personas(),
-        )  # the personas worked out, and the stamps of the files they come from
-        self._w = Gestures(
-            draft, agents.parent if agents is not None else None
-        )  # where the verbs write, and the gesture each is (ADR 0063, D3)
-        self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
-        self._members = (
-            members  # the whole team of an owner, as (its key, its agents), None for one with no team, given by the bricks above
         )
-        self._guidance = guidance  # what the root of a chain of owners tells an agent (its root, its agent): a text, given by the bricks above (ADR 0121)
-        self._team = team  # the team a root owner bounds a delegation's birth to (None: not bounded), given by the bricks above
-        self._connectors = Connectors(agents.parent if agents is not None else None)  # `mcp.toml`, read when it changes
-        self._hooks = Hooks(
-            agents.parent if agents is not None else None
-        )  # `hooks.toml`, read when it changes, and only for an agent that names a hook
+        self._w = Gestures(draft, agents.parent if agents is not None else None)
+        self._paused = paused  # whether the owner of an assignment is put aside (a work the Director paused), given by the bricks above, asked of the root of a chain of owners
+        self._members = members
+        self._guidance = guidance
+        self._team = team
+        self._connectors = Connectors(agents.parent if agents is not None else None)
+        self._hooks = Hooks(agents.parent if agents is not None else None)
         self._isolated = (
             isolated  # a session of an agent runs on its own skills alone (ADR 0066), the instance's; without one, as Claude Code does
         )
@@ -241,15 +233,13 @@ class Assignments:
                 holders=lambda: inverted(self.installs()),
             )
         )  # one for every kind; the ports the fonds asks of the agents (`names`, `files`, `holders`), `build.py` gives them to the instance's
-        self._upstream = (
-            upstream  # the fonds: the avatars, the personas and the cast, the catalogue of skills (`upstream.skills`, ADR 0116)
-        )
-        self._home = home  # the runtime: where the Director's edits of the documents kept are traced (`documents.edits`)
+        self._upstream = upstream
+        self._home = home
         self._ids = ids or Ids(ledger)
-        self._journal = journal or Journal(ledger)  # where a merge is written
-        self._folder = Folder(agents, home, self._w.at)  # the instance's files, read again only when they change
-        self._skills = Installed(agents, self._folder, self._w, upstream)  # the skills an agent has, and the session that runs on them
-        self._harnesses = tuple(sessions.harnesses())  # what Session's harnesses are, read once, at the wiring (`_runs_on`)
+        self._journal = journal or Journal(ledger)
+        self._folder = Folder(agents, home, self._w.at)
+        self._skills = Installed(agents, self._folder, self._w, upstream)
+        self._harnesses = tuple(sessions.harnesses())
         self._templates = Templates(
             agents,
             self._ids,
@@ -259,10 +249,8 @@ class Assignments:
             skills=upstream.skills,
             draft=draft,
             faces=lambda: {a.name for a in upstream.avatars.list() if a.state == "offered"},
-        )  # the templates the package carries and the libraries offer: list, preview, pull, diff, cited (ADR 0032, D6 bis; ADR 0088)
+        )
         self._lock = ledger.lock
-
-    # ------------------------------------------------------------------------------------------------------------------ writes
 
     def _referred(self, birth: Birth | None) -> Birth | None:
         """`birth` with its role, a reference, resolved to the agent it names."""
@@ -312,10 +300,10 @@ class Assignments:
         if req.birth is None:
             raise invalid("BIRTH", "une relève naît : donnez sa naissance")
         birth = self._referred(req.birth)
-        assert birth is not None  # checked above
+        assert birth is not None
         req = req.model_copy(update={"birth": birth})
         role = self._declared(birth)
-        assert role is not None  # a birth was given
+        assert role is not None
         if self._sessions.capacity().paused:
             raise refused("PAUSED", "Debussy est en pause : la relève attend sa reprise")
         launch, kept = self._launch(role, birth), self._keeping(role)
@@ -547,7 +535,7 @@ class Assignments:
         lots = thread.startswith(
             "lot:"
         )  # a lot's own conversation: its name is free among those of the owner's lots, whatever their threads
-        subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
+        subject = thread.removeprefix("about:") if thread.startswith("about:") else ""
         prefix, place = (
             ("steward", ref)
             if thread == "steward"
@@ -558,7 +546,7 @@ class Assignments:
             else ("lot", ref)
             if lots
             else ("talk", f"{ref}-{id}" if ref else id)
-        )  # what the name composed says (a name is made, never read)
+        )
         if director_only:
             if mine is None and not error and not self.list(role=id, archived=None).total:
                 raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
@@ -699,8 +687,6 @@ class Assignments:
         has_file = self._agents is not None and (self._agents / f"{source}.toml").is_file()
         if not has_file and not self._store.listed(role=source):
             raise not_found("UNKNOWN", f"{source} n'a ni fichier ni affectation : il n'y a rien à fusionner")
-
-    # ------------------------------------------------------------------------------------------------------------------- reads
 
     def known(self, id: str) -> bool:
         """Whether the instance knows the agent `id`: it declares it (a file), or an assignment plays it (the rule of `learning_brief`)."""
@@ -844,7 +830,7 @@ class Assignments:
             folder.mkdir(parents=True, exist_ok=True)
             (folder / f"{id}.toml").write_text("")
             touched(f"{AGENTS}/{id}.toml")
-            persona = self._upstream.personas.write("", name, "", "", DIRECTOR)  # part of the birth, whoever asks
+            persona = self._upstream.personas.write("", name, "", "", DIRECTOR)
             self._upstream.personas.cast(id, persona.word, DIRECTOR)
         return AgentCreated(id=id, name=name)
 
@@ -937,7 +923,7 @@ class Assignments:
         keys.update(self._hooks_key(id, raw, req))
         instructions = None
         skills, uncallable = None, {}
-        with self._w.gesture(req.message.strip() or f"agent edit {id}", caller) as touched:  # one gesture, whatever the parts
+        with self._w.gesture(req.message.strip() or f"agent edit {id}", caller) as touched:
             if req.instructions is not None:
                 instructions = self._write_instructions(id, path, raw, req.instructions, touched)
             if keys:
@@ -952,7 +938,7 @@ class Assignments:
             if req.persona is not None:
                 self._upstream.personas.cast(id, req.persona, caller)
         if instructions is not None and (keys or skills is not None):
-            instructions = self.instructions(id)  # the file moved after them: its fingerprint now
+            instructions = self.instructions(id)
         return AgentEdited(
             agent=next(a for a in self.agents().agents if a.id == id),
             dropped=dropped,
@@ -1066,7 +1052,7 @@ class Assignments:
         try:
             mine = self._folder.read(id, lambda p, text: identity.parse(id, tomllib.loads(text), str(p)))
         except DomainError, tomllib.TOMLDecodeError:
-            mine = None  # a file the grammar refuses: `Folder.write` says so, BAD_AGENT
+            mine = None
         held = self._runs_on()
         current = self._on(mine).harness
         target = current
@@ -1128,7 +1114,7 @@ class Assignments:
         personas = self.agent_names({id})
         shown = {a.entry.id: self._shown(a, names, d.held(of.get(_own(a), []), id), personas) for a in (*mine_, *elsewhere)}
         talks = [shown[a.entry.id] for a in mine_]  # « Converser » is the ADR 0050's: the Director's, at the instance
-        every = [shown[a.entry.id] for a in talked if a.entry.id in shown]  # the page lists them all, newest first, each at its owner
+        every = [shown[a.entry.id] for a in talked if a.entry.id in shown]
         owners = self._owner_names({key(a.entry.owner) for a in talked})  # one ask of the port for the page, the lock released
         every = self._named(every, owners)
         places = {k: owners[k] for k in {c.owner for c in every} if k in owners} if elsewhere else {}
@@ -1432,7 +1418,7 @@ class Assignments:
             if among == "own":
                 raise invalid("PARTNER", "un partenaire ne filtre que les délégations : given ou received, pas own")
         where: dict[str, Any] = {"given_by": id} if among == "given" else {"role": id, "delegation": among == "received"}
-        if partner:  # the filter is two terms `_where` already has: the other side's role, and the owner's
+        if partner:
             where = {"given_by": id, "role": partner} if among == "given" else {"role": id, "given_by": partner}
         with self._lock:
             probe = self._store.listed(role=id, archived=None, limit=1)
@@ -1788,7 +1774,7 @@ class Assignments:
         the climb through its owners, a sub-session to the session above it, a session to the assignment that plays it, a delegation to
         the assignment that gave it, up to the first owner that is neither. A level of all the climbs per read, so the reads grow with
         the depth, never with the sessions; a session the ledger does not know, or whose chain is broken, is left out."""
-        at = {s: s for s in dict.fromkeys(sessions)}  # where each climb stands: its session first, then an owner above
+        at = {s: s for s in dict.fromkeys(sessions)}
         seen = {s: {s} for s in at}
         talk = dict.fromkeys(at, False)
         held = dict.fromkeys(at, "")
@@ -1861,8 +1847,6 @@ class Assignments:
             result[root] = Reach(direct=tuple(held[root].get(None, ())), assignments=tuple(reached))
         return result
 
-    # --------------------------------------------------------------------------------------------------------------- internals
-
     def _file(self, id: str) -> str:
         """The instance's file of the agent `id`, as it is written; empty when there is none."""
         path = self._agents / f"{id}.toml" if self._agents is not None else None
@@ -1922,7 +1906,7 @@ class Assignments:
         """The name of each of these agents, by id, as a person reads it (`identity.shown_names`): worked out once for the instance, from
         its files, and again only when `agents/` or one of its files changed (a `stat`, nothing opened); the lock is not held."""
         asked = set(ids)
-        if not asked:  # nothing to name: no `stat`
+        if not asked:
             return {}
         shown = self._personas().names
         return {id: shown[id] if id in shown else self._unfiled(id) for id in asked}
@@ -1932,7 +1916,7 @@ class Assignments:
         the file of today): the same cache, a `stat` each while no file changed, the lock not held and no assignment read. An id with no
         file stays bare."""
         asked = set(ids)
-        if not asked:  # nothing to read: no `stat`
+        if not asked:
             return {}
         w = self._personas()
         names = self.agent_names(asked)
@@ -1958,7 +1942,7 @@ class Assignments:
             return
         token = self._one_read.set([])
         try:
-            with self._templates.referents.reading():  # the agents' origins too, which a reference's resolution reads
+            with self._templates.referents.reading():
                 yield
         finally:
             self._one_read.reset(token)
@@ -2001,13 +1985,13 @@ class Assignments:
             self._upstream.personas.stamp(),
         )  # taken before the files are read: a change during the read is seen at the next call
         agents: dict[str, Agent] = {}
-        origins = self._templates.referents.origins()  # the `template` line, else the file a source pulled it from: read once
+        origins = self._templates.referents.origins()
         for id in files:
             try:
                 agents[id] = self._read(id) or Agent(id)
             except DomainError, tomllib.TOMLDecodeError:
                 agents[id] = Agent(id)
-        day = self._upstream.personas.of(agents)  # the persona of the day of each agent: the only rule
+        day = self._upstream.personas.of(agents)
         shown = {id: self._unfiled(id) if n == identity.UNNAMED else n for id, n in identity.shown_names(agents, day, origins).items()}
         worked = _Personas(
             shown,
@@ -2055,7 +2039,7 @@ class Assignments:
         d.checked_role(role)
         file = self._read(role)
         agent = file or Agent(role)
-        laid = self._tuned(agent, asked)  # INVALID for a harness the instance does not run
+        laid = self._tuned(agent, asked)
         views = self._sessions.harnesses()
         on = next(h for h in views if h.harness == self._on(laid).harness)
         if check and asked and asked.harness and on.why:
@@ -2355,15 +2339,15 @@ class _Organisation:
         unread: Callable[[Agent | None], bool] = lambda a: False,
         hooks: Callable[[Agent | None], tuple[Sequence[AgentHook], str, bool]] = lambda a: ([], "", False),
     ):
-        self.hooks = hooks  # what an agent's hooks are: the hooks it names, why a launch is refused, whether its harness holds none
-        self.unread = unread  # whether the harness an agent runs on reads none of the connectors
+        self.hooks = hooks
+        self.unread = unread
         self.declared = declared
-        self.harness = harness  # the one of an agent whose file names none
-        self.mcp_problem = mcp_problem  # why `mcp.toml` defines nothing, shown on the agents that name servers
+        self.harness = harness
+        self.mcp_problem = mcp_problem
         self.personas = personas or _Personas()
         agents = {id: mine or Agent(id) for id, (mine, _) in declared.items()}
         self.department = {id: a.department or "" for id, a in agents.items()}
-        self.names = dict(names)  # what a person reads of each, `Assignments.agent_names`
+        self.names = dict(names)
 
     def title(self, id: str) -> str:
         """What the file of the agent `id` writes of its role: empty when it writes none, or the agent is no file."""
@@ -2400,7 +2384,7 @@ def _own(a: Listed) -> str:
     return f"assignment:{a.entry.id}"
 
 
-_Stamp = tuple[tuple[str, tuple[int, int] | None], ...]  # `agents/` then each file: its modification time and size, None if absent
+_Stamp = tuple[tuple[str, tuple[int, int] | None], ...]
 
 
 @dataclass(frozen=True)
@@ -2409,13 +2393,13 @@ class _Personas:
 
     names: dict[str, str] = field(default_factory=dict)
     faced: frozenset[str] = frozenset()
-    titles: dict[str, str] = field(default_factory=dict)  # the role of those that write one (`title`)
+    titles: dict[str, str] = field(default_factory=dict)
     descriptions: dict[str, str] = field(default_factory=dict)
-    persona: dict[str, Persona] = field(default_factory=dict)  # the persona of the day of each agent that has one (`Personas.of`)
-    persona_names: dict[str, str] = field(default_factory=dict)  # its name, for those whose persona has one
-    cast: dict[str, str] = field(default_factory=dict)  # the word `cast.toml` gives each agent it has a line for
+    persona: dict[str, Persona] = field(default_factory=dict)
+    persona_names: dict[str, str] = field(default_factory=dict)
+    cast: dict[str, str] = field(default_factory=dict)
     miscast: Miscast = field(default_factory=Miscast)
-    departments: dict[str, str] = field(default_factory=dict)  # where each agent that writes one sits (`department`)
+    departments: dict[str, str] = field(default_factory=dict)
 
 
 def _stat(path: Path) -> tuple[int, int] | None:

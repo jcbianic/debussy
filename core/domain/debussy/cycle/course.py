@@ -35,7 +35,7 @@ def shape(cycle: judge.Cycle, t: CardType) -> list[StageShape]:
     if not path:
         return []
     opens = {x.id: i for x in t.decisions if (i := _opener(path, x)) is not None}
-    placed = sorted((x for x in t.decisions if x.id in opens), key=lambda x: opens[x.id])  # the sort is stable: declared order on a tie
+    placed = sorted((x for x in t.decisions if x.id in opens), key=lambda x: opens[x.id])
     starts = {0, *opens.values()} if placed else set(range(len(path)))
     if placed:
         last = placed[-1]

@@ -52,7 +52,7 @@ class CycleRules:
         None: the default weighing); `watch`: its board's watch (ADR 0046; None: none); `targets`: its board's (ADR 0078; None: none)."""
         self._cycle, self._activity, self._watch = cycle, activity or d.Activity(), watch
         self._targets = targets if targets is not None else d.Targets()  # not `or`: `usual` alone is a falsy `Targets` to keep
-        self._courses: dict[str, list[StageShape]] = {}  # the shape of each type's course, drawn once
+        self._courses: dict[str, list[StageShape]] = {}
 
     @property
     def targets(self) -> d.Targets:
@@ -238,7 +238,7 @@ class CycleRules:
         if word == "running":
             return (wait.who, wait.what, "") if wait else ("", "", "")
         if word == "queued":
-            if wait and wait.who == "queue":  # a wait that is known (the barrier that holds it) comes before the session's name
+            if wait and wait.who == "queue":
                 return "queue", wait.what, wait.since
             if works.turn or not (wait or works.sub_waiting):
                 return "queue", f"session {session}", ""
@@ -251,7 +251,7 @@ class CycleRules:
                 ", ".join(x.words for x in owed),
                 "",
             )
-        if word == "idle" and (back := self._cycle._returned(facts)):  # sent back with no piece to deposit again: still the handler's
+        if word == "idle" and (back := self._cycle._returned(facts)):
             return "handler", back, ""
         return "", "", ""
 

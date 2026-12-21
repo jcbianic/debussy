@@ -30,8 +30,8 @@ class Expected(View):
 
     email: str = ""  # the expected account's email; "" none is expected
     seen: str = ""  # the email Claude Code was last seen logged in to; "" logged out, or never asked
-    seen_at: str | None = None  # when Claude Code was last asked
-    differs: bool = False  # an account is expected, and Claude Code is logged in to another
+    seen_at: str | None = None
+    differs: bool = False
 
 
 def expected_of(email: str, seen: str, seen_at: str | None) -> Expected:
@@ -73,8 +73,8 @@ class Account(View):
     organization: str = ""
     plan: str = ""  # the subscription (`subscriptionType`: pro, max, team…)
     expires_at: str = ""  # when the login ends (`loginExpiresAt`), when it does
-    login: Login | None = None  # a login under way, waiting for its code
-    expected: Expected = Expected()  # the account the instance expects, against this one
+    login: Login | None = None
+    expected: Expected = Expected()
     setup: bool = False  # its CLI has a sign-in screen of its own, run in a terminal (`Accounts.setup`)
 
 
@@ -84,7 +84,7 @@ class KeyAccount(Account):
 
     harness: str = ""
     hint: str = ""  # the last four characters of the key (never more; "" for a key too short to be hinted at)
-    source: str = ""  # where the key is read from (`.env`)
+    source: str = ""
 
 
 class AccountCheck(View):
@@ -97,14 +97,12 @@ class AccountCheck(View):
     at: str
 
 
-# ------------------------------------------------------------------------------------------------------------------------- quota
-
 STALE_S = 30 * 60  # a reading older than this is stale: a person looking at it may have the probe read it again, once per STALE_S
 
 
 type Level = Literal["ok", "warn", "bad", "neutral"]  # `neutral`: not known (a window that started again, no window at all)
 
-LEVELS: tuple[Level, ...] = ("neutral", "ok", "warn", "bad")  # from the least to the worst
+LEVELS: tuple[Level, ...] = ("neutral", "ok", "warn", "bad")
 WARN_AT, BAD_AT = 0.75, 0.9  # the share used from which a window is to watch, then bad
 
 type Pace = Literal["below", "on", "above", "unknown"]  # the share used against the target; `unknown`: no target
@@ -142,7 +140,7 @@ class QuotaWindow(View):
 def window_level(w: QuotaWindow) -> Level:
     if w.reset:
         return "neutral"
-    if w.beyond == "billed":  # nothing is cut off: orange from WARN_AT, never red (card 286)
+    if w.beyond == "billed":  # nothing is cut off: orange from WARN_AT, never red
         return "warn" if w.used >= WARN_AT else "ok"
     if w.status == "rejected" or w.used >= BAD_AT:
         return "bad"
@@ -201,12 +199,12 @@ class Quota(View):
     stale the reading (a refused window stays refused until its reset)."""
 
     reading: Reading | None = None
-    level: Level = "neutral"  # the worst of the reading's windows (neutral: none)
+    level: Level = "neutral"
     fresh: bool = False
     closed: Closed | None = None
-    probed_at: str | None = None  # when the probe last tried
+    probed_at: str | None = None
     problem: str = ""  # why it failed then; "" it read the quota
-    expected: Expected = Expected()  # the account the instance expects, against the one Claude Code was last seen logged in to
+    expected: Expected = Expected()
     pacing: Pacing | None = Pacing()  # the pace the Director asked of the quota; None for a harness with no pace (Mistral Vibe)
 
 
@@ -279,8 +277,6 @@ def seconds(since: str, now: str) -> float:
     return clock.seconds(since, now)
 
 
-# ----------------------------------------------------------------------------------------------------------------------- history
-
 # The periods, the slots and the buckets are the kernel's (`kernel.period`), shared with every history of samples: the pass keeps one
 # reading per slot of STEP seconds, the newest of the slot, and a point of the history is a bucket of BUCKET_S[period].
 
@@ -338,7 +334,7 @@ def history(samples: Sequence[Sample], period: Period, now: str) -> QuotaHistory
     BUCKET_S[period] seconds, oldest first."""
     width, start = BUCKET_S[period], before(now, SPAN_S[period])
     kept = sorted((s for s in samples if start <= s.at <= now), key=lambda s: s.at)
-    newest = {(s.kind, slot(s.at, width)): s for s in kept}  # the newest of a bucket wins
+    newest = {(s.kind, slot(s.at, width)): s for s in kept}
     series = []
     for kind in sorted({k for k, _ in newest}):
         points, prior = [], None

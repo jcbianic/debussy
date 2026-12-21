@@ -53,7 +53,7 @@ from debussy.kernel.caller import Caller, is_director
 from debussy.kernel.errors import DomainError, invalid, not_found, refused
 from debussy.session import Attachment
 
-DIRECTORS: Mapping[type, str] = {  # the kinds only the Director writes, and what a session that tries is told
+DIRECTORS: Mapping[type, str] = {
     Decide: "une décision est prise par le Directeur seul : une session la demande",
     Ask: "une demande d'artefacts se pose par le Directeur seul",
     Walk: "une étape de visite se valide par le Directeur seul",
@@ -163,9 +163,6 @@ def decision_told(
     return text + (f"\n{demand_told(asked)}" if asked else "")
 
 
-# ------------------------------------------------------------------------------------------------ comments on artifacts
-
-
 def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
     """A send of comments as it may be written, whatever the card holds: its size, then each comment's shape (a text, a mark or
     both; a mark is the Director's, on a capture or a line; a zone and a box take a text alone; a range goes forward), one mark at
@@ -195,7 +192,7 @@ def _checked_comments(batch: Sequence[Comment], caller: Caller) -> None:
             raise invalid("COMMENT_EXCERPT", "le rang d'une occurrence va avec les mots d'un commentaire : sans eux, il ne dit rien")
         if (r.end_line is not None and r.end_line < r.line) or (r.end_line is not None and not r.line):
             raise invalid("COMMENT_LINE", "une plage va d'une ligne de départ (à partir de 1) à une ligne de fin qui ne la précède pas")
-    marked = [(r.artifact, r.line) for r in batch if r.mark]  # line 0: the capture, one key and config at one commit
+    marked = [(r.artifact, r.line) for r in batch if r.mark]
     if len(marked) != len(set(marked)):
         raise invalid("COMMENT", "un envoi porte une appréciation au plus pour un même emplacement : une capture, une ligne")
 
@@ -218,7 +215,7 @@ class Remark:
     said: str
     on: Literal["box", "line", "whole", "zone", "mark"]
     mark: Mark | None = None
-    path_as: str = ""  # the word the file's path is told under, when it is told: `capture` or `prototype`
+    path_as: str = ""
 
 
 def remark(
@@ -252,7 +249,7 @@ def remark(
             "COMMENT_FORM",
             f"carte {s.card} : l'artefact {r.artifact} est une capture : sa zone est en proportions de l'image, sans taille de cadre",
         )
-    where = (shot.key, shot.config, a.deposit.commit)  # the capture of one place: its key and config at a commit
+    where = (shot.key, shot.config, a.deposit.commit)
     return _on_zone(r, where, shot.side, r.zone, line) if r.zone else _on_mark(r, where, shot.expect, line)
 
 
@@ -325,9 +322,6 @@ def comments_told(spoken: Sequence[str], made: Sequence[Remark], decided: bool =
     return "Retour :\n" + "\n".join(f"- {t}" for t in spoken) + (f"\n\n{j.ADJUST_NOTE if decided else j.ADJUST_TOLD}" if adjusted else "")
 
 
-# ------------------------------------------------------------------------------------- comments on lines of the diff
-
-
 @dataclass(frozen=True)
 class Spotted:
     """A comment of a review with its place in the diff: where it stands in the diff's order, the lines it is made on, its text
@@ -395,9 +389,6 @@ def spotted(
     return found
 
 
-# ------------------------------------------------------------------------------------- answers to a questionnaire
-
-
 def answered(card: int, req: Answer, chosen: Mapping[str, str], held: Mapping[int, Artifact]) -> tuple[str, str]:
     """An answer checked against its questionnaire: what it says in words, and its note when an option came with it (else empty).
     A question whose condition is not met, given the answers `chosen` (the send's with the earlier ones), is refused."""
@@ -430,9 +421,6 @@ def answers_told(said: Sequence[tuple[str, str]], word: str, due: str, box: str 
         body = "Réponses :\n" + "\n".join(f"- {t}" + (f"\n  Note : {n}" if n else "") for t, n in said)
     body += f"\n{due}" if due else ""
     return body + (f"\nMessage du Directeur : {word}" if word and not box else "")
-
-
-# ------------------------------------------------------------------------------------------ a walkthrough's anchors
 
 
 def told(card: int, steps: Sequence[Step], branch: str, files: Sequence[FilePatch], gap: str) -> tuple[Step, ...]:

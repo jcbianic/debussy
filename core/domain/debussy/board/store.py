@@ -24,8 +24,7 @@ from debussy.board.records import BoardEntry
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one.
+# One entry of `schema.MIGRATIONS` each: a change of this table is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
 SCHEMA_V1 = """
     CREATE TABLE boards (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, definition TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -37,25 +36,25 @@ SCHEMA_V2 = """
     CREATE TABLE board_clones (board TEXT PRIMARY KEY, path TEXT NOT NULL);
 """
 
-# A board's issue groups: what a card may be armed from, by their filters; the machine's, not the versioned file's (ADR 0029).
+# An issue group is the machine's, not the versioned file's (ADR 0029).
 SCHEMA_V3 = """
     CREATE TABLE board_issue_groups (
       board TEXT NOT NULL, id TEXT NOT NULL, label TEXT NOT NULL, state TEXT NOT NULL, assignee TEXT NOT NULL DEFAULT '',
       milestone TEXT NOT NULL DEFAULT '', PRIMARY KEY (board, id));
 """
 
-# A board's capacity: how many cards work at once, set on this machine too; a board with no row has none (no limit).
+# Set on this machine; a board with no row has no limit.
 SCHEMA_V4 = """
     CREATE TABLE board_capacity (board TEXT PRIMARY KEY, capacity INTEGER NOT NULL CHECK (capacity > 0));
 """
 
-# A board's capacity for one of its states: how many cards may be at it at once, set on this machine too; a state with no row has none.
+# A state with no row has no limit.
 SCHEMA_V6 = """
     CREATE TABLE board_state_capacity (
       board TEXT NOT NULL, state TEXT NOT NULL, capacity INTEGER NOT NULL CHECK (capacity > 0), PRIMARY KEY (board, state));
 """
 
-# A state's pause: since when no card is placed at it that was not there already, set on this machine too; a state with no row is not paused.
+# A state with no row is not paused.
 SCHEMA_V8 = """
     ALTER TABLE board_issue_groups ADD COLUMN status TEXT NOT NULL DEFAULT '';
 """
@@ -64,40 +63,34 @@ SCHEMA_V7 = """
     CREATE TABLE board_state_pause (board TEXT NOT NULL, state TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, state));
 """
 
-# A board's share of the queue (ADR 0052): how many of the jobs its sessions ask to run may run at once, set on this machine too, as its capacity
-# is; a board with no row has no share (only the instance's cap holds its jobs).
+# A board's share of the queue (ADR 0052); a board with no row has none: only the instance's cap holds its jobs.
 SCHEMA_V10 = """
     CREATE TABLE board_queue_share (board TEXT PRIMARY KEY, share INTEGER NOT NULL CHECK (share > 0));
 """
 
-# A board's pause (ADR 0048): since when it starts no card nor routine, set on this machine too, beside its capacity, which it leaves as it is; a
-# board with no row is not paused.
+# A board's pause (ADR 0048): it starts no card nor routine, beside its capacity, which it leaves as it is; no row: not paused.
 SCHEMA_V9 = """
     CREATE TABLE board_pause (board TEXT PRIMARY KEY, since TEXT NOT NULL);
 """
 
-# The last preset applied to a board (ADR 0054), by its id in the file, set on this machine too; a board with no row has had none.
+# The last preset applied (ADR 0054), by its id in the file; no row: none.
 SCHEMA_V11 = """
     CREATE TABLE board_preset (board TEXT PRIMARY KEY, preset TEXT NOT NULL);
 """
 
-# The path designated for a repository's clone of a board (ADR 0056), set on this machine too: `repository` is '' for the board's default
-# repository (a role, not an id: the file may rename or change it), else the id of a connected one. The paths designated before it were the
-# default repository's: they are taken over. `board_clones` stays as it was, no longer read nor written.
+# `repository` is '' for the board's default repository (a role, not an id: the file may rename it), else the id of a connected one. The paths designated before this table were the default repository's: taken over. `board_clones` stays, no longer read nor written.
 SCHEMA_V12 = """
     CREATE TABLE board_repository_clones (
       board TEXT NOT NULL, repository TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (board, repository));
     INSERT OR IGNORE INTO board_repository_clones (board, repository, path) SELECT board, '', path FROM board_clones;
 """
 
-# The repository an issue group reads (ADR 0056), by its id in the board, set on this machine too: '' is the board's default repository, a role and
-# not an id, as in `board_repository_clones`, so that a group follows the default one if its file renames it. The groups there were are the default's.
+# '' is the board's default repository, a role and not an id, so that a group follows it if its file renames it. The groups there were are the default's.
 SCHEMA_V13 = """
     ALTER TABLE board_issue_groups ADD COLUMN repository TEXT NOT NULL DEFAULT '';
 """
 
-# A board's journal: what happened to it, each line signed by who declared it. Its first line is the board registered: the boards there
-# before it are given theirs, signed by who registered them, when they did.
+# Its first line is the board registered: the boards there before it are given theirs, signed by who registered them.
 SCHEMA_V5 = """
     CREATE TABLE board_journal (
       id INTEGER PRIMARY KEY AUTOINCREMENT, board TEXT NOT NULL REFERENCES boards(id), at TEXT NOT NULL,
@@ -108,22 +101,16 @@ SCHEMA_V5 = """
       SELECT id, created_at, requester_kind, requester_ref, 'created', name FROM boards ORDER BY created_at, id;
 """
 
-# The boards' journals handed to the module Journal's table (ADR 0065, D7): each line copied in its order, owned by its board (`board`, its
-# id), its state empty (a board has none); no place of `board_journal` is named anywhere, so each line takes a new one, after every line
-# written so far. Then the table dropped.
+# The boards' journals handed to the module Journal's table (ADR 0065, D7): lines copied in order, owned by `board`, state empty; each takes a new place after every line written so far. Then the table dropped.
 SCHEMA_V14 = """
     INSERT INTO journal (owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text)
     SELECT 'board', board, at, actor_kind, actor_ref, kind, text FROM board_journal ORDER BY id;
     DROP TABLE board_journal;
 """
 
-# The masters are stewards (ADR 0074): the roles of the four posts (`board-master`, `stage-master`, `task-master`, `instance-master`) and
-# the names the core composed, `master-<board>` and `master-<board>.N` for the conversations of a board's steward (owner `board`),
-# `instance-master` and `.N` for the instance's (owner `instance`), in the assignments and in the sessions they own, so that a steward's
-# conversation is found again by its name and an agent keeps its history by version. A session is renamed by its assignment (its name
-# is the assignment's): before it, while the assignment still has the old one. The one time Board writes the Agent's and Session's
-# tables, as Card's SCHEMA_V20 does: it composed those names, and Agent may not name a brick above it. Neither the journal's lines, nor
-# the titles, nor `agent_proposals.agent` (the file the instance still has) are rewritten, and the id of a post's board stays.
+# The masters are stewards (ADR 0074): the roles of the four posts and the names the core composed (`master-<board>`, `instance-master`, and their `.N`) are renamed in the assignments and the sessions they own, so a steward's conversation is found by its name and an agent keeps its history by version.
+# A session is renamed by its assignment, before it, while the assignment still has the old name. The one time Board writes the Agent's and Session's tables, as Card's SCHEMA_V20 does: it composed those names, and Agent may not name a brick above it.
+# Journal lines, titles and `agent_proposals.agent` are not rewritten, and the id of a post's board stays.
 SCHEMA_V15 = """
     UPDATE sessions SET name = 'steward-' || substr(name, 8)
       WHERE name LIKE 'master-%' AND owner_kind = 'assignment'
@@ -142,33 +129,25 @@ SCHEMA_V15 = """
       WHERE role IN ('board-master', 'stage-master', 'task-master', 'instance-master');
 """
 
-# The routines a board has switched off on this machine, since when (ADR 0041, D5): a routine with no row is on. Board runs its routines
-# (ADR 0065, D5), so the switch is its own: the rows Card kept in `card_off` (`routine:<id>`) are taken over, and leave it. The
-# stewards' switches stay Card's until their pass moves up too.
+# The routines a board has switched off on this machine (ADR 0041, D5); no row: on. Board runs its routines (ADR 0065, D5), so the rows Card kept in `card_off` (`routine:<id>`) are taken over; the stewards' switches stay Card's until their pass moves up too.
 SCHEMA_V16 = """
     CREATE TABLE board_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
     INSERT INTO board_routine_off (board, routine, since) SELECT board, substr(what, 9), since FROM card_off WHERE what LIKE 'routine:%';
     DELETE FROM card_off WHERE what LIKE 'routine:%';
 """
 
-# The boards a Director hid from their own sidebar, and since when (card 287): by login, as `cards.director`, so the choice follows them from
-# machine to machine. A board with no row is shown: only the hidden ones are kept.
+# The boards a Director hid from their own sidebar, by login so the choice follows them from machine to machine; only the hidden ones are kept.
 SCHEMA_V17 = """
     CREATE TABLE board_hidden (board TEXT NOT NULL, director TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, director));
 """
 
-# The stewards' posts a board has switched off on this machine (`watch`, `stage:<state>`), since when (card 410, T1): a post with no row is on.
-# Board runs its stewards, so the switch is its own, as `board_routine_off` is: the rows Card kept in `card_off` that no routine owns are
-# taken over, and Card drops its table. No foreign key: a card's number is never reused, a board's rows leave with it.
+# The stewards' posts a board has switched off on this machine (`watch`, `stage:<state>`); no row: on. The rows Card kept in `card_off` that no routine owns are taken over. No foreign key: a card's number is never reused.
 SCHEMA_V18 = """
     CREATE TABLE board_post_off (board TEXT NOT NULL, post TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, post));
     INSERT INTO board_post_off (board, post, since) SELECT board, what, since FROM card_off WHERE what NOT LIKE 'routine:%';
 """
 
-# What Board told its stewards about a card, once per entry (card 410, T2), as `card_told` keeps what the pass of Card tells: `kind` says what (`stage`:
-# the entry told to the state's stage steward), `key` the entry, a JSON list (the state and its `state_at`). One row per card and kind. The `board` is
-# kept so that a board's proofs are read in one query and leave with it; no foreign key, a card's number is never reused. The `stage` rows of
-# `card_told` are taken over with the board of their card, and Card drops them.
+# What Board told its stewards about a card, once per entry: `kind` says what (`stage`: the entry told to the state's stage steward), `key` the entry, a JSON list (the state and its `state_at`). `board` is kept so that a board's proofs are read in one query and leave with it; no foreign key. The `stage` rows of `card_told` are taken over.
 SCHEMA_V19 = """
     CREATE TABLE board_told (board TEXT NOT NULL, card_id INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (card_id, kind));
     CREATE INDEX board_told_board ON board_told (board, kind);
@@ -176,9 +155,7 @@ SCHEMA_V19 = """
         SELECT c.board, t.card_id, t.kind, t.key FROM card_told t JOIN cards c ON c.id = t.card_id WHERE t.kind = 'stage' AND c.board != '';
 """
 
-# What Board told its task stewards and judged over its targets (card 410, T3): the proofs `watch` (the stop told, its try) and `target-cost`,
-# `target-lead`, `target-stay` join `stage` in `board_told`, and who keeps which card (`card_watch`) becomes `board_watch`, with the board of its card.
-# Card drops what it kept: the activity of a card reads them back by `Boards.holding`.
+# What Board told its task stewards and judged over its targets: the proofs `watch`, `target-cost`, `target-lead`, `target-stay` join `stage` in `board_told`, and `card_watch` becomes `board_watch`, with the board of its card.
 SCHEMA_V20 = """
     CREATE TABLE board_watch (board TEXT NOT NULL, card_id INTEGER PRIMARY KEY, watcher TEXT NOT NULL);
     CREATE INDEX board_watch_board ON board_watch (board);
@@ -189,22 +166,19 @@ SCHEMA_V20 = """
         WHERE t.kind IN ('watch', 'target-cost', 'target-lead', 'target-stay') AND c.board != '';
 """
 
-# A group reads pull requests as well as issues (card 442, T4): its `kind` says which (`issues` for the groups there were), and `labels`, which
-# a pull request group reads by (joined by a newline), say what it keeps.
+# A group reads pull requests as well as issues: `kind` says which (`issues` for the groups there were), and `labels` (joined by a newline) is what a pull request group reads by.
 SCHEMA_V21 = """
     ALTER TABLE board_issue_groups ADD COLUMN kind TEXT NOT NULL DEFAULT 'issues';
     ALTER TABLE board_issue_groups ADD COLUMN labels TEXT NOT NULL DEFAULT '';
 """
 
-# A board's lots (card 568): the release targets it declares, by their name folded (what makes two spellings one lot), the first spelling kept; the
-# machine's, not the versioned file's, in the order they were first set.
+# A board's lots: the release targets it declares, by their name folded (what makes two spellings one lot), the first spelling kept; the machine's, not the versioned file's.
 SCHEMA_V22 = """
     CREATE TABLE board_lots (
       board TEXT NOT NULL, folded TEXT NOT NULL, name TEXT NOT NULL, goal TEXT NOT NULL DEFAULT '',
       state TEXT NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'landed')), PRIMARY KEY (board, folded));
 """
 
-# What a search looks into: the id and the name.
 _SEARCHED = ("id", "name")
 
 

@@ -24,8 +24,8 @@ from debussy.agent.catalogue import Catalogue
 from debussy.agent.identity import SERVER
 from debussy.session import Hook
 
-FILE = "hooks.toml"  # at the root of the instance
-ROOT = "instance"  # the root of place a hook's command is under
+FILE = "hooks.toml"
+ROOT = "instance"
 EVENTS = ("PreToolUse", "PostToolUse")
 KEYS = ("event", "matcher", "command")
 

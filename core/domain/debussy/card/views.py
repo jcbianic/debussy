@@ -51,7 +51,7 @@ class IssueGroupView(View):
     criteria: str = ""
     repository: str = ""  # the id of the repository it reads, the default one's when the group names none (`repositories`: the board's)
     connected: bool = False  # it reads a connected repository, not the default one
-    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels` (card 442)
+    kind: str = "issues"  # `issues`, or `pulls`: the open pull requests that carry all its `labels`
     labels: list[str] = []
 
 
@@ -87,7 +87,7 @@ class NewCard(BaseModel, Born["CardView"]):
     no board, its state may be given (a word), or left for later, and it has no type."""
 
     title: str = ""  # empty: the card is titled with the first line of its brief, provisionally (a title or a brief is required)
-    brief: str = ""  # what is asked, in free text
+    brief: str = ""
     board: str = ""  # the board it sits on, by id: it must exist
     state: str = ""  # its first state, a word; on a board, its first state (the default)
     type: str = ""  # its card type, one its board declares; default: the board's first
@@ -96,7 +96,7 @@ class NewCard(BaseModel, Born["CardView"]):
     tuning: Tuning | None = (
         None  # the harness, the model and the effort its handler's agent works with, for this card (ADR 0115); only a type that exposes it takes one
     )
-    director: str = ""  # the login the card is born in the name of (card 424); empty: the caller's rule; a session may not fix it
+    director: str = ""  # the login the card is born in the name of; empty: the caller's rule; a session may not fix it
 
 
 class NewRequest(BaseModel, Born["Requested"]):
@@ -104,7 +104,7 @@ class NewRequest(BaseModel, Born["Requested"]):
     it, and where it was asked from, a key: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`."""
 
     text: str = ""
-    files: list[Attachment] = []  # kept with the brief and told to its handler at their paths (ADR 0080)
+    files: list[Attachment] = []
     asked_from: str = "instance"
 
 
@@ -134,7 +134,7 @@ class Arm(BaseModel, Born["CardView"]):
     issue: int = Field(ge=1)
     type: str = ""
     director: str = ""
-    brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives, card 424)
+    brief: str = ""  # written after the issue's text: what the one who arms adds (the handoffs it receives)
 
 
 class Pulled(BaseModel, Born["CardView"]):
@@ -147,7 +147,7 @@ class Pulled(BaseModel, Born["CardView"]):
     board: str = Field(min_length=1)
     pull: str
     type: str = ""
-    state: str = ""  # the state it is taken up at, one of its type's path that is no end (empty: the one its type is born at); card 473
+    state: str = ""  # the state it is taken up at, one of its type's path that is no end (empty: the one its type is born at)
     director: str = ""
     brief: str = ""
 
@@ -165,21 +165,21 @@ class CardView(View):
     requester: str = "director"
     requester_name: str = "director"
     archived_at: str | None = None  # set: archived, out of the default lists and off its board; its journal says by whom and why
-    type: str = ""  # its card type on its board; empty on no board
-    issue: str = ""  # the issue it was armed from, owner/name#12; empty: none
-    issue_url: str = ""  # where that issue is read on GitHub
-    pull: str = ""  # the pull request it takes up, owner/name#42; empty: none
-    pull_url: str = ""  # where that pull request is read on GitHub
-    routine: str = ""  # the routine of its board it was opened by (ADR 0041); empty: none
+    type: str = ""
+    issue: str = ""
+    issue_url: str = ""
+    pull: str = ""
+    pull_url: str = ""
+    routine: str = ""
     parent: int = 0  # the card whose split it was born of (ADR 0069), fixed at birth; 0: none
-    brief_files: list[FileRef] = []  # the files it was created with (ADR 0080), served by `Cards.attachment`
-    learns: str = ""  # the agent it makes learn (ADR 0042, D8), its id; empty: none
-    learns_name: str = ""  # that agent's name, what a person reads (its id when it has none)
+    brief_files: list[FileRef] = []
+    learns: str = ""
+    learns_name: str = ""
     asked_from: str = ""  # where a request for an evolution was asked from (ADR 0101), a key; empty: not a request
-    asked_from_name: str = ""  # that place's name, what a person reads (its key when it is gone)
+    asked_from_name: str = ""
     director: str = ""  # the login of the card's Director (ADR 0102); empty: a shared card
-    theme: str = ""  # the subject of the product it moved forward (ADR 0111); empty: none
-    lot: str = ""  # the lot of its board that carries it (card 568), a name; empty: none
+    theme: str = ""
+    lot: str = ""
     tuning: Tuning | None = None  # what it asked of its handler's agent at its creation (ADR 0115), the values chosen alone; None: nothing
 
     @classmethod
@@ -436,7 +436,7 @@ class ArmableIssues(View):
     board: str
     group: IssueGroupView
     repository: str
-    statuses: list[str]  # the statuses the issues have on their projects, each once: what the dialog may filter on
+    statuses: list[str]
     issues: list[ArmableIssue]
 
 
@@ -453,7 +453,7 @@ class JournalLine(View):
     at: str
     actor: str
     actor_name: str
-    kind: str  # one of the core's kinds, or a kind the card's type declares
+    kind: str
     text: str = ""
     card: int
     card_title: str
@@ -533,11 +533,11 @@ class Comment(BaseModel, Writes["Commented"]):
     line: int = Field(default=0, ge=0)
     box: str = ""
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
-    end_line: int | None = Field(default=None, ge=1)  # the last line of a range that starts at `line`
-    zone: Zone | None = None  # the place of a capture or of a prototype's frame the comment is made on
-    frame: Frame | None = None  # the size of the prototype's frame the zone was drawn on, when known (card 460)
-    excerpt: str = ""  # the words of the line's text the comment is on, as the console showed them (card 524); a line comment, no mark
-    nth: int | None = Field(default=None, ge=1)  # the rank of the excerpt's occurrence in the lines' text (card 524); none: the first
+    end_line: int | None = Field(default=None, ge=1)
+    zone: Zone | None = None
+    frame: Frame | None = None
+    excerpt: str = ""  # the words of the line's text the comment is on, as the console showed them; a line comment, no mark
+    nth: int | None = Field(default=None, ge=1)  # the rank of the excerpt's occurrence in the lines' text; none: the first
 
     @model_validator(mode="before")
     @classmethod
@@ -574,7 +574,7 @@ class ReviewComment(BaseModel, Writes["Reviewed"]):
     text: str = Field(min_length=1)
     files: list[Attachment] = []  # kept by the card, named by the comment's line and told under it (ADR 0080)
     end_line: int | None = Field(default=None, ge=1)
-    pull: int = 0  # the read it was written on, as `CardChange.pull` says it (card 319); 0: the default read
+    pull: int = 0  # the read it was written on, as `CardChange.pull` says it; 0: the default read
 
 
 class Review(BaseModel, Writes["Reviewed"]):
@@ -610,12 +610,10 @@ class Decide(BaseModel, Writes["Decided"]):
     seen: int = Field(
         ge=1
     )  # the place of the last line of the card's journal the Director read (`CardDetail.seen`): a line that changed the gate since refuses it, STALE (ADR 0102)
-    ask: Ask | None = None  # what the Director asks for the next step, written with the decision, or neither (the Director alone)
+    ask: Ask | None = None
     files: list[Attachment] = []  # kept by the card, named by the decision's line and told with its note (ADR 0080)
-    comments: list[Comment] = []  # a send of comments written with the decision, before it, in its transaction (card 349)
-    review: list[
-        ReviewComment
-    ] = []  # the comments on lines of the card's diff, written with the decision after those, in its transaction (card 560)
+    comments: list[Comment] = []  # a send of comments written with the decision, before it, in its transaction
+    review: list[ReviewComment] = []  # the comments on lines of the card's diff, written with the decision after those, in its transaction
 
 
 class Pruned(View):
@@ -651,11 +649,9 @@ class VersionView(View):
     decision: DecisionTaken | None = None
     commit: str = ""  # captures: the commit the version is (full hash) and its date; empty on a version from before
     commit_at: str = ""
-    conform: int = 0  # captures: how many of its keys and configs the Director last marked `conform` at this commit
-    adjust: int = 0  # … and `adjust`
-    proofs: list[
-        ProofView
-    ] = []  # captures: what the version proves, key by key and config by config, each with its two sides (a missing side is None)
+    conform: int = 0
+    adjust: int = 0
+    proofs: list[ProofView] = []
 
 
 class ArtifactsOfType(View):
@@ -665,7 +661,7 @@ class ArtifactsOfType(View):
     type: str
     label: str
     form: str = "file"
-    description: str = ""  # what its board says it must hold
+    description: str = ""
     cite: bool = True  # false: its words do not cite it in the thread, its address does (`cite = false`)
     count: int = 0
     awaited: bool = False
@@ -684,7 +680,7 @@ class ArtifactGroup(View):
 
 class Visit(View):
     entered: str
-    left: str | None = None  # None: the card is there now
+    left: str | None = None
 
 
 class CourseStep(View):
@@ -747,7 +743,7 @@ class WaitingLine(WaitingView):
     actor: str
     actor_name: str = ""
     agent: str = ""  # the agent that plays the session which wrote it, empty when none does (`actor` is a session's id, not an agent's)
-    has_face: bool = False  # that agent's persona has a face to fetch
+    has_face: bool = False
 
 
 class Answer(BaseModel, Writes["Answered"]):
@@ -843,9 +839,7 @@ class LinkState(View):
     kind: str = "link"
     state: str = ""
     title: str = ""
-    merge: MergeView | None = (
-        None  # what the Director may merge on it (card 471), the same view as the diff's; None: no recipe, or no longer open
-    )
+    merge: MergeView | None = None  # what the Director may merge on it, the same view as the diff's; None: no recipe, or no longer open
 
 
 class CardLinks(View):
@@ -878,11 +872,11 @@ class CardJob(View):
     runs) and `long_at`, when its wait in line turns long (the domain's threshold, for a console that moves the clock on)."""
 
     id: int
-    command: str  # cut by the domain
+    command: str
     running: bool
     place: int = 0
     requested_at: str
-    started_at: str = ""  # empty while it waits its place
+    started_at: str = ""
     long_at: str
 
 
@@ -897,8 +891,8 @@ class CardActivity(View):
     word: ActivityWord
     since: str = ""
     late: bool = False
-    stalled: bool = False  # its handler stopped without a word for longer than its board's watch allows (ADR 0046)
-    kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to (card 56); empty: none
+    stalled: bool = False
+    kept_by: str = ""  # the steward that holds the card now (its assignment's name): the stage steward of `handed`, or the task steward its stop under way was told to; empty: none
     waits_for: str = ""  # who it waits for (`director`, `handler`, `queue`, `stage`), and what (`waits_on`), read from its states, decisions, artifacts and journal; empty: nothing is identified
     waits_on: str = ""
     waits_at: str = (
@@ -906,10 +900,10 @@ class CardActivity(View):
     )
     handler: str = ""
     handler_name: str = ""
-    handler_agent: str = ""  # the agent that plays it (its id, as the board's team says it); empty: none
+    handler_agent: str = ""
     active: int = 0
-    at_work: list[AgentAtWork] = []  # the agents at work on it now besides its handler, the first to come first; empty: none
-    participants: list[AgentAtWork] = []  # every agent that took part besides its handler, at rest or at work
+    at_work: list[AgentAtWork] = []
+    participants: list[AgentAtWork] = []
     cost_usd: float = 0.0
     deposited: list[DepositCount] = []
     progress: str = ""
@@ -917,7 +911,7 @@ class CardActivity(View):
     paused: bool = False  # it waits in line at a state that is paused (`turn`: its place), for the pause to be lifted
     turn: int = 0  # its place in its board's queue, from 1 (the next to start); 0: it does not wait for a place
     paused_since: str = ""  # the Director put it aside at this stamp (word `paused`, ADR 0059); empty: it is not
-    paused_reason: str = ""  # why, in his words (empty: none given, or it is not)
+    paused_reason: str = ""
     failure: str = ""  # word `failed`: why the engine stopped its handler's run, a tool missing at launch; empty for any other failure
     quota_cut_at: str = (
         ""  # its handler's last run was cut by the quota at this stamp: it waits for it, read `queued` (ADR 0094); empty: it was not
@@ -925,9 +919,7 @@ class CardActivity(View):
     missed: list[
         Literal["cost", "lead", "stay"]
     ] = []  # the figures the pass judged over their target (ADR 0078), read from what it kept, never recomputed
-    jobs: list[
-        CardJob
-    ] = []  # its live jobs, whatever its handler does: those that run (the oldest asked first), then those in line, by place
+    jobs: list[CardJob] = []
 
 
 class CardAgent(View):
@@ -991,21 +983,21 @@ class MeasureRow(View):
     metric: Metric
     card: list[MeasureFigure] | None = None
     repo: list[MeasureFigure] | None = None
-    files: list[str] = []  # the files the card's reading names (the concentration's: above their p95 and growing), by path
+    files: list[str] = []
     head: int | float | None = None  # the headline figure of what the card changed (`measure.heads`); None: absent, never 0
     reads: Literal["value", "zero", "unchanged", "absent"] = "absent"
-    why: Literal["", "fast", "unreadable", "baseless", "no_patch"] = ""  # why it is absent, when the measure knows
+    why: Literal["", "fast", "unreadable", "baseless", "no_patch"] = ""
     usual: UsualRangeView | None = (
-        None  # the usual range of this figure frozen when the line was written; None: none was (before card 261, or untracked)
+        None  # the usual range of this figure frozen when the line was written; None: none was (from before it was kept, or untracked)
     )
-    # The figure read against its range when its board tracks it (card 262), decided by Cycle alone: `out`, a bound crossed on the side the
+    # The figure read against its range when its board tracks it, decided by Cycle alone: `out`, a bound crossed on the side the
     # board watches (false with no range, no value, or beyond a bound nobody watches); `delta`, the signed gap to the bound crossed (0 inside);
     # the `side` that worries (None: not tracked) and the `source` of the bounds, the `usual` range or a fixed `target` ("": not tracked).
     out: bool = False
     delta: float = 0
     side: Literal["high", "low", "both"] | None = None
     source: Literal["", "usual", "target"] = ""
-    # The state of the reading in one word, decided once (card 263), so that no screen deduces it from a value and a bound: `out`, `in` its
+    # The state of the reading in one word, decided once, so that no screen deduces it from a value and a bound: `out`, `in` its
     # range or its target, `short` (tracked, no range yet: too little history), `absent` (no value, `why` says why when it knows), `plain` (not tracked).
     state: Literal["in", "out", "short", "absent", "plain"] = "plain"
 
@@ -1033,10 +1025,8 @@ class ContractCell(View):
     found: list[str] = []
     missing: list[str] = []
     why: Literal["", "console", "tool", "fast"] = ""
-    shots: list[
-        ContractShot
-    ] = []  # the `capture` cell, `to_see`: the proofs of the last version whose `expect` cites the criterion (card 309)
-    tests: list[str] = []  # the `test` cell: the tests that declared the criterion and ran, each `suite:name` (card 309)
+    shots: list[ContractShot] = []
+    tests: list[str] = []
 
 
 class ContractFinding(View):
@@ -1062,11 +1052,11 @@ class ContractRow(View):
         str
     ] = []  # the plan's tickets that carry it, in the plan's order; none before the plan, or for a criterion framed after it
     state: Literal["verified", "to_see", "promised", "unmeasured", "unproven", "contested"] = (
-        "promised"  # its worst box, a finding on it making it contested first (card 309): the order is contract.WORST
+        "promised"  # its worst box, a finding on it making it contested first: the order is contract.WORST
     )
     findings: list[
         ContractFinding
-    ] = []  # the findings of the review's last deposit that name it: the row is contested (card 309); its boxes keep their state
+    ] = []  # the findings of the review's last deposit that name it: the row is contested; its boxes keep their state
 
 
 class ContractPromise(View):
@@ -1095,17 +1085,15 @@ class ContractView(View):
     criteria: int
     promised: int
     rows: list[ContractRow]
-    tickets: int = 0  # the tickets of the plan deposited; 0 before it
-    promise: ContractPromise | None = None  # the size of the plan's promise; None before the plan
+    tickets: int = 0
+    promise: ContractPromise | None = None
     commit: str = ""  # the commit the last measure was taken at (short): what a verified test box was verified on; empty before a measure
     tally: dict[
         str, int
-    ] = {}  # the rows by state (`verified`, `to_see`, `contested`, `unproven`, `unmeasured`, `promised`) and the findings `off` contract, a zero left out (card 309)
-    judged: bool = (
-        False  # the card is at its validation: a promise nothing proved is `unproven` and the console shows the tally (card 309, D6)
-    )
-    off: list[ContractFinding] = []  # the findings of the review that name no criterion of the contract (« Hors contrat »)
-    outside: list[ContractOutside] = []  # the structure measured that no ticket promises (« Hors contrat »); none before a measure
+    ] = {}  # the rows by state (`verified`, `to_see`, `contested`, `unproven`, `unmeasured`, `promised`) and the findings `off` contract, a zero left out
+    judged: bool = False  # the card is at its validation: a promise nothing proved is `unproven` and the console shows the tally
+    off: list[ContractFinding] = []
+    outside: list[ContractOutside] = []
     structure: dict[
         str, int
     ] = {}  # the structure cells by state (`verified`, `promised`, `unproven`, `unmeasured`); empty while all are `promised` and none was judged
@@ -1114,15 +1102,13 @@ class ContractView(View):
 class CardMeasure(View):
     """A card's last measure (ADR 0072): where it comes from, then its eight metrics in their fixed order."""
 
-    at: str  # when its line was written (UTC)
-    commit: str  # short
+    at: str
+    commit: str
     dirty: bool  # the tree held more than its commit
-    suite: Literal["fast", "full", ""]  # "": a line written before card 259, its suite and its reference not recorded
+    suite: Literal["fast", "full", ""]  # "": a line written before it was kept: its suite and its reference not recorded
     reference: int | None  # the card compared with; None: none (the first measured of its board), or not recorded
-    based: bool = True  # a base was found (without one the card's own reading says nothing)
-    report: Literal["given", "unreadable", "none"] = (
-        "none"  # its repository's report: given, unreadable, or none when the board's steps write none
-    )
+    based: bool = True
+    report: Literal["given", "unreadable", "none"] = "none"
     rows: list[MeasureRow]
 
 
@@ -1196,8 +1182,8 @@ class GapView(View):
     value: float
     target: float
     over: bool
-    delta: float  # the signed gap to the bound crossed: 0 inside the target (the same for every figure read against a range)
-    # The whole contract of a figure read against its range, as a `MeasureRow` gives it (card 263), decided once by Cycle (`Gap.reading`): the
+    delta: float
+    # The whole contract of a figure read against its range, as a `MeasureRow` gives it, decided once by Cycle (`Gap.reading`): the
     # `kind` of its bounds (`target`, a ceiling the board fixed; `usual` is for a learned range), `status` (`out`, `within`, `unranged`), its
     # `low` and `high` bounds (None: none), the `n` values behind a learned range (0 for a target), the `side` that worries, `out`, and the
     # `source`, the same word as `kind`.
@@ -1266,7 +1252,7 @@ class CardMark(View):
     kind: Literal["deposit", "cite"]
     where: Literal["lead", "during", "message", "reply"]
     run: int = 0  # the handler's run (its number); 0 with `lead`
-    message: int = 0  # `message`: the place of the message that cites
+    message: int = 0
     type: str
     label: str
     form: str
@@ -1296,51 +1282,47 @@ class CardDetail(View):
     long the Director took over the decisions taken (`waited`, seconds); and what it is doing now (its activity)."""
 
     card: CardView
-    lot: CardLot | None = None  # the lot that carries it, as its board keeps it; None: none
-    lots: list[str] = []  # the open lots of its board, what the rail offers (empty: none, or on no board, or archived)
+    lot: CardLot | None = None
+    lots: list[str] = []
     title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
-    board_name: str = ""  # its board's name, what a person reads (empty on no board)
-    board_icon: str = ""  # its board's icon, a name of Lucide's (empty on no board)
+    board_name: str = ""
+    board_icon: str = ""
     activity: CardActivity
     journal: list[JournalLine]
     sessions: list[SessionView]
     handler: SessionView | None = None
-    type: CardTypeView | None = None  # what it carries, as its board declares its type; None on no board
+    type: CardTypeView | None = None
     outcome: str = ""  # at an end state: "success" or "failure", its board's judgement; "": in progress (or on no board)
     stray: bool = False  # off its type's path (or its type no longer declared): its board's steward puts it back
     retypes: list[RetypeView] = []  # each other type of its board, and why it may not take it now (empty: it may)
-    writable: list[JournalKindView] = []  # the kinds of line the Director may write to its journal on his own (not an answer: `waiting`)
+    writable: list[JournalKindView] = []
     artifacts: list[ArtifactView] = []
     decisions: list[DecisionTaken] = []
     moves: list[MoveView] = []
-    gates: list[GateView] = []  # the gate of each state ahead of it: open, or who holds it and what is missing (`cycle.rules.gates`)
+    gates: list[GateView] = []
     awaited: list[AwaitedView] = []
-    artifacts_first: list[
-        str
-    ] = []  # the artifact types its board has its cards read first in each step (card 556); empty: the course's order
-    held: list[HeldView] = []  # the decisions asked and not receivable yet, each with why (`cycle.rules.held`)
+    artifacts_first: list[str] = []
+    held: list[HeldView] = []
     waiting: list[WaitingLine] = []
     course: list[CourseStage] = []
     since: str = ""
     groups: list[ArtifactGroup] = []
     waited: int = 0
-    ask_steps: list[StepView] = []  # the steps a demand may aim at (ahead on its type's path, applying demands): what the console offers
-    demands: list[DemandedView] = []  # the artifacts the Director demanded, step by step: required, deposited, missing (its board's rule)
-    agents: list[CardAgent] = []  # the agents that intervened on it, the first to come first (the Director may talk to each)
+    ask_steps: list[StepView] = []
+    demands: list[DemandedView] = []
+    agents: list[CardAgent] = []
     recapped_at: str = ""  # when its last recap was written; "": none (the text is `Cards.recap_of`'s: a file, read apart)
-    split: CardSplit | None = None  # its split, as the parent card or as a sub-card (ADR 0069); None: it is in none
+    split: CardSplit | None = None
     measure: CardMeasure | None = None  # its last measure (ADR 0072); None: never measured, no row at all
-    follows: list[int]  # the cards it follows (card 531), by number
-    followed_by: list[int]  # the cards that follow it, by number
-    contract: ContractView | None = None  # what its framing promises (card 308); None: its type declares no contract, or no framing yet
-    targets: list[GapView] = []  # each target of its board that applies to it, read now (ADR 0078); empty: none applies
-    signal: RangeSignal = RangeSignal()  # how many of its figures are out of their range (card 262), counted once for the rail and the tab
-    tuned: Tuned | None = (
-        None  # the tuning its handler runs with, each value with its origin (`Tuned`, worked out by Agent): None when its type offers none
-    )
+    follows: list[int]
+    followed_by: list[int]
+    contract: ContractView | None = None  # what its framing promises; None: its type declares no contract, or no framing yet
+    targets: list[GapView] = []
+    signal: RangeSignal = RangeSignal()
+    tuned: Tuned | None = None
     seen: int = 0  # the place of the last line of its journal: what a decision is taken on (`Decide.seen`, ADR 0102)
     gate: int = 0  # the place of the last line that changes the gate of a decision (`journal.GATE`); a decision passes when `gate <= seen`
-    marks: list[CardMark] = []  # its deposits placed in its handler's thread (`card.marks`): what the conversation tab draws
+    marks: list[CardMark] = []
     walked: list[
         str
     ] = []  # the prints of the walkthrough steps the Director validated (`Step.print`): the last line `walk` of each says so
@@ -1384,22 +1366,20 @@ class CardChange(View):
     rows: list[DiffRow]
     truncated: bool
     comments: list[DiffComment] = []
-    repository: str = ""  # the id of the repository it is in, empty for a board that declares none (the instance's)
-    nature: Literal["source", "test", "config", "docs", "generated"] = (
-        "source"  # what it is for a reader, by its path (`measure.nature_of`)
-    )
-    pull: int = 0  # the artifact of the pull request chosen for its repository (card 319); 0 on the default read
+    repository: str = ""
+    nature: Literal["source", "test", "config", "docs", "generated"] = "source"
+    pull: int = 0  # the artifact of the pull request chosen for its repository; 0 on the default read
 
 
 class DiffPull(View):
     """A pull request deposited on the card for one repository (card 319): an option of the Diff tab's selector."""
 
-    artifact: int  # its deposit's place in the card's journal (the last deposit of its address): what `pull` names
-    number: int  # GitHub's, what a person reads
+    artifact: int
+    number: int
     url: str
-    state: str  # open | merged | closed; empty: GitHub said nothing
+    state: str
     title: str
-    read: bool  # the one its repository was read on: the one chosen, else the last
+    read: bool
 
 
 class MergeView(View):
@@ -1452,7 +1432,7 @@ class DiffSource(View):
     `removed` are the header's counts."""
 
     repository: str
-    repository_name: str  # the repository's GitHub name, owner/name, what a person reads; empty when the instance has none
+    repository_name: str
     clone: str
     head: str
     base: str
@@ -1463,18 +1443,20 @@ class DiffSource(View):
     files: int
     added: int
     removed: int
-    pull: int  # the pull request deposited for the repository: its number (0: none), its address, and its state (empty: GitHub said none)
+    pull: int
     pull_url: str
-    pull_state: str  # open | merged | closed
+    pull_state: str
     stale: bool  # the base was declared or read in the pull request, found on `origin/…`, and the fetch of this read did not work: as fresh as the last one that did
-    fetched_at: str  # that last fetch of the clone, a UTC stamp; empty: unknown
-    copied: bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name` (card 226): never `stale`, `fetched_at` says its age
+    fetched_at: str
+    copied: (
+        bool  # read on the seat's copy of the repository, shown in `clone` as its `owner/name`: never `stale`, `fetched_at` says its age
+    )
     runner_name: str = ""  # the runner the card works at, as a person reads it (ADR 0106, D10); empty: the Hub's
-    pulls: list[DiffPull] = []  # every pull request of the repository, in deposit order, when it has two or more; else empty, as before
+    pulls: list[DiffPull] = []
     chosen: bool = False  # read on the pull request the Director chose, not on the default: the card's warning does not count it
-    artifact: int = 0  # the deposit of the pull request read, 0 when none: what `merge` and the selector name (card 471)
-    merge: MergeView | None = None  # what the Director may merge here; None: no recipe is cited, or the pull request is no longer open
-    publish: PublishView | None = None  # what the Director may publish here (card 545); None: the pull request is not open
+    artifact: int = 0  # the deposit of the pull request read, 0 when none: what `merge` and the selector name
+    merge: MergeView | None = None
+    publish: PublishView | None = None
 
 
 class OutdatedAnchor(View):
@@ -1494,8 +1476,8 @@ class CardDiff(View):
     card: int
     branch: str = ""
     files: list[CardChange] = []
-    sources: list[DiffSource] = []  # one per repository read: what it was read on and what, if anything, is missing
-    outdated: list[OutdatedAnchor] = []  # the anchors of the card's walkthroughs the diff no longer says as they were deposited
+    sources: list[DiffSource] = []
+    outdated: list[OutdatedAnchor] = []
 
 
 class Branched(View):
@@ -1516,11 +1498,11 @@ class SessionHome(View):
 
 
 class CardListing(View):
-    cards: list[CardView]  # the page asked for, newest first
-    total: int = 0  # how many cards match, whatever the page
-    board_name: str = ""  # the board's name when the list is of one board (its id if it does not read), else empty
-    state_label: str = ""  # the state as its board words it when the list is of one state of a board, else empty
-    activity: dict[int, CardActivity] = {}  # what each card of the page is doing, when asked for (`Cards.list(activity=True)`)
+    cards: list[CardView]
+    total: int = 0
+    board_name: str = ""
+    state_label: str = ""
+    activity: dict[int, CardActivity] = {}
     outs: dict[
         int, int
     ] = {}  # with `activity`: of each card of the page that has figures out of their range, how many (`PlacedCard.out`, one rule); the others are not named
@@ -1571,14 +1553,14 @@ class FoundCard(View):
     id: int
     title: str
     board: str = ""
-    board_name: str = ""  # its board's name (its id when the board does not read; empty on no board)
+    board_name: str = ""
     state: str = ""
-    state_label: str = ""  # its state as its board words it (the id when the board does not declare it)
+    state_label: str = ""
     archived: bool = False
 
 
 class FoundCards(View):
-    cards: list[FoundCard]  # best first: the exact number, the cards not archived, the title that starts with the text…
+    cards: list[FoundCard]
 
 
 class AnswerReceipt(View):
@@ -1607,14 +1589,14 @@ class PlacedCard(View):
     opening the card)."""
 
     card: CardView
-    title_provisional: bool = False  # its title is the first line of its brief, until the first `renamed` line
+    title_provisional: bool = False
     activity: CardActivity
     awaited: list[DecisionView] = []
-    held: list[HeldView] = []  # the decisions asked and not receivable, with why: what `CardDetail.held` says of the same card
+    held: list[HeldView] = []
     waiting: list[WaitingLine] = []
     answered: list[AnswerReceipt] = []  # the answers told to whoever asked, not yet shown for long enough after their resumption
-    outcome: str = ""  # at an end state: "success" or "failure"; "": in progress
-    out: int = 0  # how many of its figures are out of their range: `CardDetail.signal.out`, counted by the same function
+    outcome: str = ""
+    out: int = 0
 
 
 class AwaitingCard(View):
@@ -1626,7 +1608,7 @@ class AwaitingCard(View):
     since: str
     late: bool = False
     why: str = ""
-    waiting: list[WaitingLine] = []  # what the Director may answer on it (`PlacedCard.waiting`), with its author and its whole text
+    waiting: list[WaitingLine] = []
 
 
 class AnsweredCard(View):
@@ -1656,9 +1638,7 @@ class AwaitingCards(View):
 
     cards: list[AwaitingCard]
     boards: dict[str, AwaitingBoard] = {}
-    answered: list[
-        AnsweredCard
-    ] = []  # the answers he gave that are not yet taken up, or only just (`PlacedCard.answered`), the latest first
+    answered: list[AnsweredCard] = []
 
 
 WaitReason = Literal["asks", "awaits", "capacity", "start", "state", "paused", "barrier"]
@@ -1713,8 +1693,8 @@ class TypeFigure(View):
     n: int = 0
     kind: Literal["usual", "target", ""] = ""
     short: bool = False  # a tracked figure with too little history for a range (`kind` usual, no bound): a screen says « histoire insuffisante (n/need) »
-    need: int = USUAL_MIN  # the values a usual range asks
-    count: int = 0  # the points of the history
+    need: int = USUAL_MIN
+    count: int = 0
     points: list[TypePoint] = []
 
 
@@ -1800,7 +1780,7 @@ class BoardStays(View):
     since: str
     until: str
     states: list[StateStays]
-    drains: list[ColumnDrain] = []  # one per column that declares `drain`, in the board's order
+    drains: list[ColumnDrain] = []
 
 
 class BoardStats(View):
@@ -1953,8 +1933,8 @@ class CardsAtState(View):
     state: str
     label: str
     start: bool = False
-    fold: bool = False  # its board shows its cards folded to a line by default
-    cards: list[PlacedCard]  # the cards at it that are not grouped (`SplitGroup`)
+    fold: bool = False
+    cards: list[PlacedCard]
     grouped: int = 0  # the sub-cards at it drawn in a group of their column, all the split's, whatever is searched or read
     end: str = ""  # how a card finishes there ("success" or "failure"), empty if it is not an end state: its `cards` are then the first of its order
     total: int = (
@@ -1977,9 +1957,9 @@ class CardColumn(View):
     id: str
     label: str
     states: list[CardsAtState]
-    count: int = 0  # the cards at its states (the `total` of each), grouped or not, the parent cards standing here among them
-    groups: list[SplitGroup] = []  # the splits drawn here, by parent card's number
-    drain: bool = False  # its board asks for its drain (`BoardStays.drains`, card 175)
+    count: int = 0
+    groups: list[SplitGroup] = []
+    drain: bool = False
 
 
 class TurnsView(View):
@@ -2025,8 +2005,8 @@ class SignalCard(View):
     state: str = ""
     state_at: str = ""
     type: str = ""
-    archived: bool = False  # only among the cards asked with `archived`
-    clamped: bool = False  # it stands at this entry because her sub-cards brought it back there (card 573): no stage steward is told of it
+    archived: bool = False
+    clamped: bool = False  # it stands at this entry because her sub-cards brought it back there: no stage steward is told of it
 
 
 class Stop(View):
@@ -2063,7 +2043,7 @@ class BoardSignals(View):
     aside: list[int] = []
     entered: dict[int, list[str]] = {}
     stops: list[Stop] = []
-    asking: list[int] = []  # with `stops`: the live cards whose activity is `asks`, a question of the Director's open on them
+    asking: list[int] = []
     gaps: list[SignalGap] = []
 
 
@@ -2079,8 +2059,8 @@ class CardsOnBoard(View):
     splits: list[CardSplit] = []
     total: int = 0
     open: int = 0  # the cards not archived at a state that is not an end of the board, whatever is searched (`total` follows the search)
-    turns: TurnsView = TurnsView()  # its capacity held against its cards: who works, who waits
-    state_lines: dict[str, StateLineView] = {}  # its states' capacities held against the cards at them, for the states with a limit
+    turns: TurnsView = TurnsView()
+    state_lines: dict[str, StateLineView] = {}
 
 
 class StateLineView(View):
@@ -2195,7 +2175,7 @@ class TimelinePhase(View):
     start: str
     end: str
     open: bool = False
-    after: bool = False  # it began at or after the card's entry into its end: its time is counted in `after_s`
+    after: bool = False
     by: str = ""
     by_name: str = ""
     total_s: int
@@ -2220,17 +2200,17 @@ class Timeline(View):
     start: str
     end: str
     live: bool
-    total_s: int  # to its entry into its end (to now under way)
+    total_s: int
     after_s: int = 0  # what follows that entry (post-mortem, clean-up), outside `total_s`
     split: TimeSplit
-    lead: TimeLead | None = None  # the delay, from its birth to its entry into its end (to now under way); none when it failed
+    lead: TimeLead | None = None
     lead_why: Literal["", "failed"] = ""  # why there is no `lead`, when the timeline knows: the card failed, it has no delay
     cost_usd: float = 0.0
     waiting_s: int = 0
     friction: list[TimelineFriction] = []
-    runs: int = 0  # the runs of the sessions that worked for it, and how many sessions they were of
+    runs: int = 0
     sessions: int = 0
-    interventions: int = 0  # the Director's lines of its journal on its work
+    interventions: int = 0
     phases: list[TimelinePhase] = []
 
     @classmethod
@@ -2427,7 +2407,7 @@ class RelationExchange(View):
     up: int
     first_at: str
     last_at: str
-    lateral: int = 0  # how many of its messages are `lateral`
+    lateral: int = 0
 
 
 class DelegationStep(View):
@@ -2595,11 +2575,11 @@ class CloneBranch(View):
     gone: bool = False
     unpushed: int = 0
     worktree: str = ""
-    state: CloneWorktree | None = None  # what is read of that worktree; None when it has none or the branch is not drawn
-    card: int = 0  # the card tied to the branch (its declared head, else the prefix `card-<n>`), 0 for none
+    state: CloneWorktree | None = None
+    card: int = 0
     card_title: str = ""
-    pull_url: str = ""  # the pull request deposited on that card, empty for none
-    sessions: list[SessionView] = []  # the live sessions of an open card: its handler's and its delegations' (held, starting, running)
+    pull_url: str = ""
+    sessions: list[SessionView] = []
     own: bool = False  # its upstream is the branch of its own name on origin: `unpushed` is then read against its pull request, else it means nothing
     armable: ArmablePull | None = None  # off circuit only: the open pull request whose head is this branch, with what arming it would meet
 
@@ -2628,13 +2608,13 @@ class CloneTree(View):
     branches: list[CloneBranch] = []
     others: list[CloneBranch] = []
     off: list[CloneBranch] = []
-    spent: list[CloneBranch] = []  # the branches *à nettoyer*, newest first: a worktree of a finished card, none of them read nor drawn
+    spent: list[CloneBranch] = []
     pulls_why: str = ""
     at_work: int = 0
     at_spent: int = 0
     at_rest: int = 0
-    root: CloneWorktree | None = None  # the clone's root, read
-    detached: list[CloneDetached] = []  # the worktrees on no branch
+    root: CloneWorktree | None = None
+    detached: list[CloneDetached] = []
 
 
 class CloneKept(View):

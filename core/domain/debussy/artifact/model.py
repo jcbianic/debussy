@@ -26,10 +26,10 @@ from debussy.kernel.caller import Caller
 from debussy.kernel.errors import DomainError, invalid, refused
 from debussy.kernel.text import TITLE_MAX, checked_title
 
-INTERACTIVES = ("never", "optional", "always")  # an artifact type's `interactive`: whether a deposit of it may suspend the verdict
-AXES_MAX = 4  # the most axes a captures artifact declares
-AXIS_VALUES_MAX = 12  # the most values an axis has
-URL_MAX = 2000  # the longest address of a link
+INTERACTIVES = ("never", "optional", "always")
+AXES_MAX = 4
+AXIS_VALUES_MAX = 12
+URL_MAX = 2000
 PROOFS = (
     "test",
     "capture",
@@ -51,10 +51,10 @@ class Form:
     boxes: bool = False  # boxes answered one by one: deposited again, it is checked against the version before (reopen, dropped)
     commented: bool = True  # its whole takes a comment (a questionnaire is answered, never commented)
     handed: bool = False  # a version of it may be what its owner hands on (handoff)
-    interactives: tuple[str, ...] = INTERACTIVES  # the interactives a type of it may declare, its default first
+    interactives: tuple[str, ...] = INTERACTIVES
 
 
-FORMS: Mapping[str, Form] = {  # an artifact type's `form`, by name, and what each allows: the one place a form's rule is written
+FORMS: Mapping[str, Form] = {
     "file": Form(recipe="produces", text=True, handed=True),
     "questionnaire": Form(commented=False, interactives=("always", "never", "optional")),
     "link": Form(recipe="merges", deposit="address", handed=True),
@@ -76,31 +76,29 @@ class ArtifactType:
 
     id: str
     label: str
-    group: str = ""  # the category it is filed under, with the others of the same group; empty: none
-    form: str = "file"  # FORMS: a file shown as it is, a questionnaire answered question by question, a link, captures (screenshots), or a prototype (one HTML page, played apart)
+    group: str = ""
+    form: str = "file"
     optional: bool = False  # its owner may never carry it: it is shown from its first deposit, and nothing may require it
     interactive: str = "never"  # INTERACTIVES: "always" suspends the verdict at each deposit, "optional" when deposited with the flag
-    description: str = ""  # what it must hold, in a few lines of free text: told to whoever deposits it when it is asked for
-    axes: tuple[tuple[str, tuple[str, ...]], ...] = ()  # captures only: the axes a capture's config gives a value on, each with its values
+    description: str = ""
+    axes: tuple[tuple[str, tuple[str, ...]], ...] = ()
     default: tuple[
         tuple[str, str], ...
     ] = ()  # captures only: the value of each axis a capture takes when it names none; empty: the first of each axis
-    skill: str = (
-        ""  # the recipe (ADR 0067): the name of the skill that knows how to produce and deposit this type; told to whoever deposits it
-    )
+    skill: str = ""
     run: tuple[
         str, ...
     ] = ()  # server, captures or file, from its recipe: the command the Director's launch runs, already split; `{port}` is the port asked of the OS
-    cwd: str = ""  # server, or its recipe: a folder of the repository, relative to its root; empty: the root
-    repository: str = ""  # server, or its recipe: the id of one of the repositories its declarant gives; empty: the default one
-    recipe: str = ""  # server, captures or file: the id of the recipe (ADR 0099) it takes its command from; empty: none
+    cwd: str = ""
+    repository: str = ""
+    recipe: str = ""
     publish: str = ""  # link: the id of the recipe (ADR 0099) that publishes the Director's review on the pull request; empty: none
-    publish_run: tuple[str, ...] = ()  # link, from that recipe: the command, already split; `{review}` is the file of the review
+    publish_run: tuple[str, ...] = ()
     ready: int = 0  # server: the seconds its launch has to answer, from its recipe; 0: the Chantier's default
-    contract: str = ""  # file: the title of the section where its markdown writes the criteria of a contract (ADR 0072); empty: none
-    plan: bool = False  # file: its markdown holds the `toml contract` block, the tickets that carry the contract's criteria (ADR 0072)
-    findings: bool = False  # file: its markdown is a review whose `[Rn: Cn]` bullets and headings are findings, read at the deposit
-    walkthrough: bool = False  # file: its markdown is the walkthrough, read at the deposit as a preamble and steps (`walkthrough`), each anchored to lines of the diff
+    contract: str = ""
+    plan: bool = False
+    findings: bool = False
+    walkthrough: bool = False
     cite: bool = True  # false: a thread that says its id or its label does not cite it (its address still does): a word of the language that it spells
     handoff: bool = False  # file, link or captures: what its owner hands to the team that follows it; the one cited by its last green version (ADR 0119)
 
@@ -290,8 +288,8 @@ class Deposit:
     interactive: bool = False
     commit: str = ""
     commit_at: str = ""
-    nodes: tuple[Node, ...] = ()  # a dag: its boxes, in the order of its file (its questions are theirs, not `questions`)
-    dropped: tuple[str, ...] = ()  # a dag: the boxes its writer drops
+    nodes: tuple[Node, ...] = ()
+    dropped: tuple[str, ...] = ()
     path: str = ""  # a server: the page the Director's tab opens on (starts with `/`), kept in `content`; `commit` is its version
     proposals: tuple[Proposal, ...] = ()  # a markdown file: its bullets that open with `[Pn]`, read at the deposit and kept in `content`
     criteria: tuple[
@@ -346,7 +344,7 @@ def versions(held: Iterable[Artifact], seals: Mapping[int, Collection[str]]) -> 
     version closes it again, at its own place. The one rule the owner's page and its recap both count by."""
     found: dict[str, list[tuple[list[Artifact], int]]] = {}
     closed: dict[str, bool] = {}
-    last: dict[str, tuple[str, str]] = {}  # the token and the commit of a type's last deposit
+    last: dict[str, tuple[str, str]] = {}
     open_link: dict[tuple[str, str], int] = {}  # the version a link's address is deposited into, while it is open
     events: list[tuple[int, Artifact | Collection[str]]] = [(a.place, a) for a in held] + list(seals.items())
     for place, x in sorted(events, key=lambda e: e[0]):
@@ -577,7 +575,7 @@ def findings(text: str) -> tuple[Finding, ...]:
     return tuple(found.values())
 
 
-WALKTHROUGH_MAX = 64 * 1024  # bytes: the size of a walkthrough's file
+WALKTHROUGH_MAX = 64 * 1024
 STEPS_MAX = 40
 _STEP = re.compile(r"##[ \t]+(.*\S)\s*")
 _OPEN = re.compile(r"(```+|~~~+)(.*)")
@@ -830,15 +828,13 @@ def _question_of(x: dict[str, Any]) -> Question:
     )
 
 
-# ---------------------------------------------------------------------------------------------------------------- the forms' rules
-
-TEXT_MAX = 300  # a question's text, a capture's `expect`: one line
+TEXT_MAX = 300
 QUESTIONS_MAX = 20
-CONTEXT_MAX = 600  # a question's context: its description, always shown under its title, 2 to 3 lines
-BACKGROUND_MAX = 4000  # a question's background: the wider context, Markdown, folded under its description
+CONTEXT_MAX = 600
+BACKGROUND_MAX = 4000
 SIDES = ("before", "after")
 _REF = re.compile(r"[A-Za-z0-9._/@+-]{1,100}")
-_IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")  # what an image starts with (WebP: RIFF…WEBP, below)
+_IMAGES = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a")
 _NUMBERED = re.compile(
     r"\s*[A-Za-z]{0,2}\d{1,2}\s*[.):\u2013-]"
 )  # « Q1. », « 2) », « S1 - » (and its en dash): a title that reads only next to another
@@ -964,12 +960,10 @@ def _question(q: dict[str, Any], at: str, code: str = "QUESTIONNAIRE") -> Questi
     )
 
 
-# ---------------------------------------------------------------------------------------------------------------- the dag
-
-NODES_MAX = 16  # the most boxes a dag has
-NODE_QUESTIONS_MAX = 6  # the most questions a box asks
-CONTEXT_MAX = 600  # what a box's `context` may hold (characters), as short as a question's
-NODE_STATES = ("dashed", "blocked", "ready", "done", "reopened")  # a box's state, by `dag_states`
+NODES_MAX = 16
+NODE_QUESTIONS_MAX = 6
+CONTEXT_MAX = 600
+NODE_STATES = ("dashed", "blocked", "ready", "done", "reopened")
 
 
 def dag(text: str) -> tuple[tuple[Node, ...], tuple[str, ...]]:
@@ -1139,7 +1133,7 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
     current = history[-1][1]
     levels = graph([(n.id, n.needs) for n in current])
     boxes = {place: {n.id: n for n in nodes} for place, nodes in history}
-    homes: dict[str, set[str]] = {}  # the boxes each question was ever asked in
+    homes: dict[str, set[str]] = {}
     for _, nodes in history:
         for n in nodes:
             for q in n.questions:
@@ -1174,7 +1168,7 @@ def dag_states(history: Sequence[tuple[int, Sequence[Node]]], replies: Mapping[s
 PROTOTYPE_MAX = 200_000  # bytes: a page with everything inline, no library
 
 
-PATH_MAX = 200  # the longest path of a server's deposit
+PATH_MAX = 200
 
 
 def served(commit: str, path: str) -> tuple[str, str]:
@@ -1201,8 +1195,8 @@ def prototype(name: str, data: bytes) -> None:
         raise invalid("PROTOTYPE", f"{name} : un prototype est en UTF-8") from None
 
 
-MERMAID_MAX = 50_000  # bytes: a diagram's source, read as text
-SVG_MAX = 1_000_000  # bytes: a diagram drawn, shown as an image
+MERMAID_MAX = 50_000
+SVG_MAX = 1_000_000
 
 
 def diagram(name: str, size: int) -> None:
@@ -1214,7 +1208,7 @@ def diagram(name: str, size: int) -> None:
         raise invalid("DIAGRAM", f"{name} : un SVG fait {SVG_MAX // 1_000_000} Mo au plus")
 
 
-VIDEO_MAX = 50_000_000  # bytes: a video, a capture's clip or a file the console plays
+VIDEO_MAX = 50_000_000
 _VIDEOS = (".mp4", ".webm", ".mov", ".m4v", ".ogv")  # what the console reads as a video by its name (`cardArtifactIsVideo`)
 
 

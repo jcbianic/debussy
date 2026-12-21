@@ -59,7 +59,7 @@ class QuestionView(View):
     answer: AnswerView | None = None
 
 
-Mark = Literal["conform", "adjust"]  # the Director's appreciation of a capture's key and config at a commit: the one definition
+Mark = Literal["conform", "adjust"]
 
 
 class Zone(View):
@@ -219,17 +219,17 @@ class ArtifactView(View):
     expect: str = ""
     commit: str = ""
     commit_at: str = ""
-    path: str = ""  # a server: the page its tab opens on
+    path: str = ""
     comments: list[CommentView] = []
-    proposals: list[ProposalView] = []  # a markdown text: its `[Pn]` bullets, each with the mark made on its line; empty with none
-    preamble: str = ""  # a walkthrough: what it says before its first step, markdown
-    steps: list[StepView] = []  # a walkthrough: its steps, in the order of its file
-    nodes: list[NodeView] = []  # a dag's boxes, by level then in the file's order; those of its last version only
-    tally: dict[str, int] = {}  # a dag's boxes by state, every state counted; empty for the other forms
+    proposals: list[ProposalView] = []
+    preamble: str = ""
+    steps: list[StepView] = []
+    nodes: list[NodeView] = []
+    tally: dict[str, int] = {}
     pruned: bool = False  # its file was dropped by pruning (`Artifacts.prune`): its line stays, there is nothing to open
-    recipe: str = ""  # the recipe that produced it (ADR 0099), its id; empty for a deposit by hand
-    recipe_label: str = ""  # that recipe's label as its owner names it now, its id when it is gone
-    job: int = 0  # the job of the queue that ran the recipe; 0: none
+    recipe: str = ""
+    recipe_label: str = ""
+    job: int = 0
 
     @classmethod
     def of(
@@ -412,7 +412,7 @@ class RevisedLine(View):
     old: int | None
     new: int | None
     text: str
-    words: list[tuple[int, int]] = []  # the changed spans of a removed/added pair, [start, end) in `text`
+    words: list[tuple[int, int]] = []
 
 
 class Revision(View):

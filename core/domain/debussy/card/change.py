@@ -28,7 +28,7 @@ from debussy.kernel.errors import invalid
 from debussy.kernel.text import checked_title
 
 Field = Literal["state", "type", "title", "theme", "lot", "archived", "aside", "following"]
-THEME_MAX = 40  # a theme is a name, not a sentence
+THEME_MAX = 40
 LOT_MAX = 40  # a lot's name, on its board and on a card: written here once (Board's `checked_lot` reads it)
 
 

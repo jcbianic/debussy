@@ -19,7 +19,7 @@ def _words(gone: str, came: str) -> tuple[list[tuple[int, int]], list[tuple[int,
     m = SequenceMatcher(None, a, b, autojunk=False)
     kept = sum(len(a[i]) for t in m.get_matching_blocks() for i in range(t.a, t.a + t.size) if not a[i].isspace())
     total = sum(len(x) for x in a + b if not x.isspace())
-    if total == 0 or 2 * kept / total < _LEAST:  # the share of the non-blank text the two lines keep
+    if total == 0 or 2 * kept / total < _LEAST:
         return [], []
     out: tuple[list[tuple[int, int]], list[tuple[int, int]]] = ([], [])
     for tag, i1, i2, j1, j2 in m.get_opcodes():

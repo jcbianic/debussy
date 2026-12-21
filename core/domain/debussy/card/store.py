@@ -22,8 +22,7 @@ from debussy.card.model import CardEntry, fold
 from debussy.kernel.caller import Caller
 from debussy.kernel.sqlite import Ledger
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of these tables is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one. A card's journal goes with the card.
+# One entry of `schema.MIGRATIONS` each: a change of these tables is a new constant here and a new entry at the end of that tuple, never an edit of an old one. A card's journal goes with the card.
 SCHEMA_V1 = """
     CREATE TABLE cards (
       id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, brief TEXT NOT NULL DEFAULT '',
@@ -38,7 +37,7 @@ SCHEMA_V1 = """
     CREATE INDEX card_journal_card ON card_journal(card_id, id);
 """
 
-# A card is archived, never deleted: set, `archived_at` takes it out of the default lists and off its board.
+# A card is archived, never deleted: `archived_at` takes it out of the default lists and off its board.
 SCHEMA_V2 = """
     ALTER TABLE cards ADD COLUMN archived_at TEXT;
 """
@@ -53,15 +52,14 @@ SCHEMA_V4 = """
     ALTER TABLE cards ADD COLUMN type TEXT NOT NULL DEFAULT '';
 """
 
-# When a card entered its state (ADR 0023): `updated_at` moves with archiving too. Filled from the journal's last `state` line.
+# The entry into the state has its own column (ADR 0023), since `updated_at` moves with archiving too; filled from the journal's last `state` line.
 SCHEMA_V5 = """
     ALTER TABLE cards ADD COLUMN state_at TEXT NOT NULL DEFAULT '';
     UPDATE cards SET state_at = COALESCE(
       (SELECT at FROM card_journal j WHERE j.card_id = cards.id AND j.kind = 'state' ORDER BY j.id DESC LIMIT 1), '');
 """
 
-# Each line keeps the state the card was at once it was written (the one a `state` line enters), so a journal is read at any scope,
-# a state's among them; the lines already written get the state of the last `state` line up to them.
+# Each line keeps the state the card was at once it was written, so a journal is read at any scope; the lines already written get the state of the last `state` line up to them.
 SCHEMA_V6 = """
     ALTER TABLE card_journal ADD COLUMN state TEXT NOT NULL DEFAULT '';
     UPDATE card_journal SET state = COALESCE((
@@ -70,51 +68,45 @@ SCHEMA_V6 = """
     CREATE INDEX card_journal_state ON card_journal(state, id);
 """
 
-# The issue a card was armed from (`owner/name#12`), fixed at creation; empty for any other. What finds the card an issue armed.
+# The issue a card was armed from, fixed at creation; empty for any other.
 SCHEMA_V7 = """
     ALTER TABLE cards ADD COLUMN issue TEXT NOT NULL DEFAULT '';
     CREATE INDEX cards_issue ON cards(issue) WHERE issue != '';
 """
 
-# A card told it waits in line at a state (its board's capacity for that state), for the state entry it was told at (`state_at`): the
-# row stays until it is told its turn, so each is told once.
+# A card told it waits in line at a state, for the entry it was told at (`state_at`); the row stays until it is told its turn, so each is told once.
 SCHEMA_V8 = """
     CREATE TABLE card_in_line (
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
-# A card told to the stage steward of the state it entered, for the entry it was told at (`state_at`): one row per card, each entry told once.
+# A card told to the stage steward of the state it entered, once per entry.
 SCHEMA_V9 = """
     CREATE TABLE card_stage_told (
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, state TEXT NOT NULL, state_at TEXT NOT NULL);
 """
 
-# The routine of its board a card was opened by (ADR 0041), fixed at creation; and the routines switched off on this machine, since when:
-# a routine with no row is on. What a routine last did is read from its cards, not kept beside them.
+# The routine of its board a card was opened by (ADR 0041), fixed at creation; and the routines switched off on this machine, since when: a routine with no row is on.
 SCHEMA_V10 = """
     ALTER TABLE cards ADD COLUMN routine TEXT NOT NULL DEFAULT '';
     CREATE INDEX cards_routine ON cards(board, routine) WHERE routine != '';
     CREATE TABLE card_routine_off (board TEXT NOT NULL, routine TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, routine));
 """
 
-# The task steward that keeps a card stalled once (ADR 0046): the agent's name, until the card ends, which frees its place in the pool; and
-# the stop it was last told of, the stamp its activity says it since: one row per card, replaced by the stop that follows.
+# The task steward that keeps a card stalled once (ADR 0046): the agent's name, until the card ends, which frees its place in the pool; and the stop it was last told of. One row per card.
 SCHEMA_V11 = """
     CREATE TABLE card_watch (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, watcher TEXT NOT NULL);
     CREATE TABLE card_watch_told (card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL);
 """
 
-# A card put aside by the Director (ADR 0059): since when, why, and what was said to its handler meanwhile (a JSON list of texts, told
-# in one message when it resumes). A row is a card in pause; resuming deletes it.
+# A card put aside by the Director (ADR 0059): since when, why, and what was said to its handler meanwhile (a JSON list of texts, told in one message when it resumes). A row is a card in pause; resuming deletes it.
 SCHEMA_V12 = """
     CREATE TABLE card_pause (
       card_id INTEGER PRIMARY KEY REFERENCES cards(id) ON DELETE CASCADE, since TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '',
       held TEXT NOT NULL DEFAULT '[]');
 """
 
-# The deposits already written, handed to the module Artefact's table (ADR 0060, D9): one row per `artifact` line, owned by its card
-# (`card`, its number), at the line's place; the pruned ones marked with the place of the `pruned` line that named them. The lines keep
-# their data, frozen: a line of the journal is never rewritten.
+# The deposits already written, handed to the module Artefact's table (ADR 0060, D9): one row per `artifact` line, the pruned ones marked with the place of the `pruned` line that named them. The lines keep their data, frozen: a line of the journal is never rewritten.
 SCHEMA_V13 = """
     INSERT INTO artifacts (owner_kind, owner_ref, place, at, actor_kind, actor_ref, type, name, file, url, token, interactive, content,
       commit_sha, commit_at)
@@ -137,9 +129,7 @@ SCHEMA_V13 = """
     WHERE owner_kind = 'card';
 """
 
-# The cards' journals handed to the module Journal's table (ADR 0062): every line copied at its place (`id`), owned by its card (`card`,
-# its number), its data and state as they were; the sequence carried over, so the next place follows the last one ever given; then the
-# table dropped. No line is rewritten: each keeps its place, which artifacts, answers, comments and prunings name.
+# The cards' journals handed to the module Journal's table (ADR 0062): every line copied at its place (`id`), the sequence carried over so the next place follows the last one ever given; then the table dropped. No line is rewritten: each keeps its place, which artifacts, answers, comments and prunings name.
 SCHEMA_V14 = """
     INSERT INTO journal (id, owner_kind, owner_ref, at, actor_kind, actor_ref, kind, text, data, state)
     SELECT id, 'card', CAST(card_id AS TEXT), at, actor_kind, actor_ref, kind, text, data, state FROM card_journal ORDER BY id;
@@ -149,12 +139,8 @@ SCHEMA_V14 = """
     DROP TABLE card_journal;
 """
 
-# What the pass told about a card, once per entry, in one table whatever it told (ADR 0065, tranche 3): `kind` says what (`line`: it waits
-# in line at a state; `stage`: its entry told to the state's stage steward; `wake`: told to whom its state wakes; `watch`: the stop told to
-# a task steward; `children`: the parent card told a gate that reads its sub-cards opened, ADR 0069), `key` the entry it was told at, a JSON list (the state and its `state_at`; the stop's stamp; for `children`, the `state_at` then the states of the open gates). One row per card and kind:
-# a state that names a stage steward and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are
-# copied (a stage row stands for a wake too: it could have been either, and neither is told again for an entry already told), and those
-# tables are left as they are, no longer read; a later migration drops them.
+# What the pass told about a card, once per entry, in one table (ADR 0065): `kind` says what (`line`: waits in line at a state; `stage`: the entry told to the state's stage steward; `wake`: told to whom its state wakes; `watch`: the stop told to a task steward; `children`: the parent told a gate that reads its sub-cards opened, ADR 0069), `key` the entry it was told at, a JSON list. One row per card and kind.
+# A state that names a stage steward and wakes a post tells both. The rows of `card_in_line`, `card_stage_told` and `card_watch_told` are copied (a stage row stands for a wake too: neither is told again for an entry already told); those tables are left, no longer read, and a later migration drops them.
 SCHEMA_V15 = """
     CREATE TABLE card_told (
       card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE, kind TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (card_id, kind));
@@ -164,38 +150,31 @@ SCHEMA_V15 = """
     INSERT INTO card_told (card_id, kind, key) SELECT card_id, 'watch', json_array(since) FROM card_watch_told;
 """
 
-# The tables SCHEMA_V15 copied into `card_told`, dropped: nothing reads or writes them any more.
+# The tables SCHEMA_V15 copied into `card_told`, dropped.
 SCHEMA_V16 = """
     DROP TABLE card_in_line;
     DROP TABLE card_stage_told;
     DROP TABLE card_watch_told;
 """
 
-# The card a card was born of by a split (ADR 0069), fixed at birth and never changed; 0: none. No list of sub-cards is kept: they are
-# read by this column, in the order of their numbers.
+# The card a card was born of by a split (ADR 0069), fixed at birth; 0: none. No list of sub-cards is kept: they are read by this column.
 SCHEMA_V17 = """
     ALTER TABLE cards ADD COLUMN parent INTEGER NOT NULL DEFAULT 0;
     CREATE INDEX cards_parent ON cards(parent) WHERE parent != 0;
 """
 
-# What this machine switched off, one row per board and what (card 56, ADR 0041 D5, ADR 0046 and 0040 amended): `what` is a routine
-# (`routine:<id>`), the guard's task stewards (`watch`) or a state's stage steward (`stage:<state>`, the archivist's among them); `since` the
-# instant it was switched off. The routines already off are copied; `card_routine_off` is left as it is, no longer read, a later migration
-# drops it.
+# What this machine switched off, one row per board and what: a routine (`routine:<id>`), the guard's task stewards (`watch`) or a state's stage steward (`stage:<state>`); `since` the instant. The routines already off are copied; `card_routine_off` is left, no longer read, and a later migration drops it.
 SCHEMA_V18 = """
     CREATE TABLE card_off (board TEXT NOT NULL, what TEXT NOT NULL, since TEXT NOT NULL, PRIMARY KEY (board, what));
     INSERT INTO card_off (board, what, since) SELECT board, 'routine:' || routine, since FROM card_routine_off;
 """
 
-# The table SCHEMA_V18 copied into `card_off`, dropped: nothing reads or writes it any more.
+# The table SCHEMA_V18 copied into `card_off`, dropped.
 SCHEMA_V19 = """
     DROP TABLE card_routine_off;
 """
 
-# The card's orchestrator is its handler (ADR 0073): the role the core gives it (`HANDLER_ROLE`) takes the new word in the assignments
-# and the sessions it was written on, so that a card's assignment and an agent's history by version are found again. The one time Card
-# writes the Agent's and Session's tables, as Agent's first migration did: neither the journal's lines nor `agent_proposals.agent` (the
-# file the instance still has) are rewritten.
+# The card's orchestrator is its handler (ADR 0073): the role the core gives it (`HANDLER_ROLE`) takes the new word in the assignments and the sessions it was written on, so that a card's assignment and an agent's history by version are found again. The one time Card writes the Agent's and Session's tables, as Agent's first migration did: neither the journal's lines nor `agent_proposals.agent` are rewritten.
 SCHEMA_V20 = """
     UPDATE assignments SET role = 'card-handler' WHERE role = 'card-orchestrator';
     UPDATE sessions SET role = 'card-handler' WHERE role = 'card-orchestrator';
@@ -207,14 +186,13 @@ SCHEMA_V21 = """
     ALTER TABLE cards ADD COLUMN brief_files TEXT NOT NULL DEFAULT '';
 """
 
-# The agent a card makes learn (ADR 0042, D8; card 168), fixed at creation; empty for any other. What finds the learning of an agent.
+# The agent a card makes learn (ADR 0042, D8), fixed at creation; empty for any other.
 SCHEMA_V22 = """
     ALTER TABLE cards ADD COLUMN learns TEXT NOT NULL DEFAULT '';
     CREATE INDEX cards_learns ON cards(learns) WHERE learns != '';
 """
 
-# Where a request for an evolution was asked from (ADR 0101), a key (`board:<id>`, `agent:<id>`, `card:<n>`, `instance`), fixed at birth;
-# empty for any other card. What lists the requests of a place. The cards that make an agent learn were requests from that agent.
+# Where a request for an evolution was asked from (ADR 0101), a key (`board:<id>`, `agent:<id>`, `card:<n>`, `instance`), fixed at birth; empty for any other card. The cards that make an agent learn were requests from that agent.
 SCHEMA_V23 = """
     ALTER TABLE cards ADD COLUMN asked_from TEXT NOT NULL DEFAULT '';
     CREATE INDEX cards_asked_from ON cards(asked_from) WHERE asked_from != '';
@@ -231,38 +209,34 @@ SCHEMA_V25 = """
     ALTER TABLE cards ADD COLUMN theme TEXT NOT NULL DEFAULT '';
 """
 
-# The card's tuning (ADR 0115): the harness, the model and the effort it asked of its handler's agent, the JSON of the values chosen alone, fixed
-# at creation; empty: nothing chosen. The cards before it chose nothing.
+# The card's tuning (ADR 0115): the harness, the model and the effort it asked of its handler's agent, as JSON of the values chosen alone, fixed at creation; empty: nothing chosen.
 SCHEMA_V26 = """
     ALTER TABLE cards ADD COLUMN tuning TEXT NOT NULL DEFAULT '';
 """
 
-# The stewards' switches are Board's (card 410, T1): `board_post_off` took the rows of `card_off` that were no routine's (the routines' went to
-# `board_routine_off`), so Card's table goes.
+# The stewards' switches are Board's: `board_post_off` took the rows of `card_off` that were no routine's (the routines' went to `board_routine_off`), so Card's table goes.
 SCHEMA_V27 = """
     DROP TABLE card_off;
 """
 
-# The stage stewards' proofs are Board's (card 410, T2): `board_told` took the `stage` rows of `card_told`, so Card drops them.
+# The stage stewards' proofs are Board's: `board_told` took the `stage` rows of `card_told`, so Card drops them.
 SCHEMA_V28 = """
     DELETE FROM card_told WHERE kind = 'stage';
 """
 
-# The task stewards' proofs and keepers are Board's (card 410, T3): `board_told` took the `watch` and `target-*` rows of `card_told`, and
-# `board_watch` the rows of `card_watch`, so Card drops them.
+# The task stewards' proofs and keepers are Board's: `board_told` took the `watch` and `target-*` rows of `card_told`, and `board_watch` the rows of `card_watch`, so Card drops them.
 SCHEMA_V29 = """
     DELETE FROM card_told WHERE kind IN ('watch', 'target-cost', 'target-lead', 'target-stay');
     DROP TABLE card_watch;
 """
 
-# The pull request a card takes up (`owner/name#42`, card 442), fixed at creation; empty for any other. What finds the card a pull request armed.
+# The pull request a card takes up (`owner/name#42`), fixed at creation; empty for any other.
 SCHEMA_V30 = """
     ALTER TABLE cards ADD COLUMN pull TEXT NOT NULL DEFAULT '';
     CREATE INDEX cards_pull ON cards(pull) WHERE pull != '';
 """
 
-# Who follows whom (card 531): `told` is the position of the followed card at the last message, or at the subscription (its state, when it
-# entered it, when it was archived), the proof a message was told.
+# Who follows whom: `told` is the position of the followed card at the last message, or at the subscription (its state, when it entered it, when it was archived), the proof a message was told.
 SCHEMA_V31 = """
     CREATE TABLE card_follow (
       follower INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
@@ -272,12 +246,11 @@ SCHEMA_V31 = """
     CREATE INDEX card_follow_followed ON card_follow(followed);
 """
 
-# The card's lot (card 568): the name of the lot of its board that carries it; empty: none. The cards before it have none.
+# The card's lot: the name of the lot of its board that carries it; empty: none.
 SCHEMA_V32 = """
     ALTER TABLE cards ADD COLUMN lot TEXT NOT NULL DEFAULT '';
 """
 
-# What a search looks into: the title and the brief.
 _SEARCHED = ("title", "brief")
 
 
@@ -341,7 +314,7 @@ def _where(
     if routine:  # `routine != ''` is the WHERE of the partial index `cards_routine(board, routine)`, word for word
         terms.append("routine != '' AND routine=?")
         args.append(routine)
-    if isinstance(outside, Mapping):  # each board's own end states
+    if isinstance(outside, Mapping):
         if any(outside.values()):
             test, pairs = _outside(outside)
             terms.append(test)
@@ -353,7 +326,7 @@ def _where(
         matches = [f"instr(card_fold({c}), ?) > 0" for c in _SEARCHED]
         args += [fold(query)] * len(_SEARCHED)
         number = query.removeprefix("#")
-        if number.isascii() and number.isdigit():  # a card is also found by its number, `31` or `#31`
+        if number.isascii() and number.isdigit():
             matches.append("id=?")
             args.append(int(number))
         terms.append("(" + " OR ".join(matches) + ")")

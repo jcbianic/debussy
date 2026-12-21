@@ -20,12 +20,8 @@ from debussy.agent.model import AssignmentEntry, Beneath, Listed
 from debussy.kernel.caller import Caller, CallerKind, Owner
 from debussy.kernel.sqlite import PAIRS, Ledger, pairs
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a new
-# constant here and a new entry at the end of that tuple, never an edit of an old one.
-#
-# 1. The agents, and the adoption of what was there (ADR 0028): each session that something of a brick above owned (neither a session,
-# nor the Director, nor `external`) is given an agent born with its name, role, owner, model, effort, folder, title and date, and is then
-# owned by it. The one time a brick writes another's table: a line of the ledger's history, never a verb.
+# one entry of `schema.MIGRATIONS` each: a change of this table is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
+# The adoption of what was there (ADR 0028): each session owned by something of a brick above is given an agent born with its name, and owned by it. The one time a brick writes another's table: a line of the ledger's history, never a verb.
 SCHEMA_V1 = """
     CREATE TABLE agents (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, born_at TEXT NOT NULL, role TEXT NOT NULL,
@@ -49,13 +45,11 @@ SCHEMA_V1 = """
     DROP TABLE agents_adopted;
 """
 
-# 2. An agent's role as a harness's words, as it was declared at its birth (ADR 0032): given to each session it starts.
 SCHEMA_V2 = """
     ALTER TABLE agents ADD COLUMN args TEXT NOT NULL DEFAULT '';
 """
 
-# 3. An agent is an assignment (ADR 0042): the table and the kind of its owner take the new word, in the table itself and in the
-# sessions it owns. The only place the old word is still written.
+# An agent is an assignment (ADR 0042): the table and the kind of its owner take the new word. The only place the old word is still written.
 SCHEMA_V3 = """
     ALTER TABLE agents RENAME TO assignments;
     DROP INDEX agents_name;
@@ -66,26 +60,20 @@ SCHEMA_V3 = """
     UPDATE assignments SET owner_kind = 'assignment' WHERE owner_kind = 'agent';
 """
 
-# 4. The agent an assignment was born of, resolved (ADR 0042, D2): its identity whole, as JSON (`identity.Agent.kept`), from which its
-# version is read (`model.fingerprint`) and what it was can be read again. An assignment born before has none (''): its version is read
-# from its words for Claude Code (`args`).
+# The agent an assignment was born of, resolved (ADR 0042, D2), as JSON (`identity.Agent.kept`); '' for one born before: its version is read from its `args`.
 SCHEMA_V4 = """
     ALTER TABLE assignments ADD COLUMN agent TEXT NOT NULL DEFAULT '';
 """
 
-# 5. The threshold of the post an assignment was born at (ADR 0042, D6), in percent of its sessions' window; 0: its post says none,
-# its model's or the instance's holds.
+# The threshold of the post an assignment was born at (ADR 0042, D6), in percent of its sessions' window; 0: its post says none.
 SCHEMA_V5 = """
     ALTER TABLE assignments ADD COLUMN threshold INTEGER NOT NULL DEFAULT 0;
 """
 
-# 6. Whether an assignment is a relief (ADR 0042, D5): its post relieves it at its threshold, rather than it starting a new session.
 SCHEMA_V6 = """
     ALTER TABLE assignments ADD COLUMN relief INTEGER NOT NULL DEFAULT 0;
 """
 
-# 7. What a learning proposes (ADR 0042, D8): an agent's file whole, as it would be, and why, for the Director to accept or refuse; and
-# the file it was proposed over (`base`, '' when there was none), which an acceptance must still find.
 SCHEMA_V7 = """
     CREATE TABLE agent_proposals (
       id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, assignment INTEGER NOT NULL REFERENCES assignments(id),
@@ -94,15 +82,11 @@ SCHEMA_V7 = """
     CREATE INDEX agent_proposals_agent ON agent_proposals(agent);
 """
 
-# 8. Where the pass read the runs that ended up to (`Sessions.ended`): the cursor it keeps, one row, none before its first pass.
 SCHEMA_V8 = """
     CREATE TABLE assignment_ended (id INTEGER PRIMARY KEY CHECK (id = 1), cursor INTEGER NOT NULL);
 """
 
-# 9. The thread an assignment was born with (ADR 0076, H6): what its owner gave it to hold (`steward`, `stage:<state>`, `task:<n>`,
-# `talk`, `about:<agent>`), opaque to the brick but for its own words. A name `<word>-<owner's ref>…` is read only of an owner that is
-# neither the Director nor an assignment: the brick names no other. An assignment born before has the one its name said: the last
-# time a name is read, frozen here. A name that says none (a subject, an handler) leaves '' .
+# The thread an assignment was born with (ADR 0076, H6), opaque to the brick but for its own words. One born before has the one its name said, the last time a name is read, frozen here.
 SCHEMA_V9 = """
     ALTER TABLE assignments ADD COLUMN thread TEXT NOT NULL DEFAULT '';
     UPDATE assignments SET thread = 'steward'
@@ -122,35 +106,28 @@ SCHEMA_V9 = """
         OR (instr(name, '.') > 7 AND substr(name, instr(name, '.') + 1) != '' AND substr(name, instr(name, '.') + 1) NOT GLOB '*[^0-9]*'));
 """
 
-# 10. Whether an assignment is read-only (ADR 0079): the mark of its birth, kept, so that each launch (which works its arguments and the
-# tools it expects out from the agent it keeps) goes on without the tools that write; 0 for every assignment born before.
+# Whether an assignment is read-only (ADR 0079), kept so that each launch goes on without the tools that write; 0 for every assignment born before.
 SCHEMA_V10 = """
     ALTER TABLE assignments ADD COLUMN read_only INTEGER NOT NULL DEFAULT 0;
 """
 
-# 11. What an assignment was given to run on at its birth (`Kit`, ADR 0090), as JSON, in no harness's words: it takes the place of `args`,
-# which stay read for the assignments of before and are no longer written.
+# What an assignment was given to run on at its birth (`Kit`, ADR 0090), as JSON, in no harness's words: it replaces `args`, which stay read for the assignments of before.
 SCHEMA_V11 = """
     ALTER TABLE assignments ADD COLUMN kit TEXT NOT NULL DEFAULT '';
 """
 
-# 12. How a conversation was closed (ADR 0092): '' (not closed), `done` or `dropped`, kept on the assignment, read only while it is archived.
 SCHEMA_V12 = """
     ALTER TABLE assignments ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
 """
 
-# 13. A learning's proposal has no table any more: what an agent learns lands in its file through a pull request (ADR 0042, D8, amended).
-# Earlier migrations that cite the table apply before this one.
+# A learning's proposal has no table any more (ADR 0042, D8, amended): earlier migrations that cite it apply before this one.
 SCHEMA_V13 = "DROP TABLE agent_proposals;"
 
-# 14. An agent's assignments found by its role: the delegations it gave and received are counted by partner, which scanned the table.
 SCHEMA_V14 = "CREATE INDEX assignments_role ON assignments(role);"
 
-# 15. The runner an agent is born at, kept for its sessions and for its delegations: `''` the Hub's (ADR 0106).
 SCHEMA_V15 = "ALTER TABLE assignments ADD COLUMN runner TEXT NOT NULL DEFAULT '';"
 
-# An agent's sessions, counted and summed, and what an agent owner is called. The owner is found by its primary key (`CAST(.. AS INTEGER)`
-# reads a numeric prefix, so the text equality keeps only the canonical references).
+# The owner is found by its primary key: `CAST(.. AS INTEGER)` reads a numeric prefix, so the text equality keeps only the canonical references.
 _OWN = "s.owner_kind = 'assignment' AND s.owner_ref = CAST(a.id AS TEXT)"
 
 
@@ -171,10 +148,7 @@ def _listed(source: str) -> str:
 _LISTED = _listed("assignments")
 
 _ARCHIVED = "(x.n_sessions > 0 AND x.n_live = 0)"
-# The tree of each assignment given (a JSON list of ids): its delegations at any depth (`d`), then their sessions and every sub-session
-# below them (`t`), each row keeping the assignment it was reached from (`root`). `d` is MATERIALIZED and carries its reference already as
-# text (`ref`), and each recursive step puts the table on the left of a CROSS JOIN: SQLite then computes `d` once and reads
-# `assignments` and `sessions` through `(owner_kind, owner_ref)`, instead of re-evaluating `d` for every row it scans.
+# The tree of each assignment given: `d` is MATERIALIZED and each recursive step puts the table on the left of a CROSS JOIN, so SQLite computes `d` once and reads through `(owner_kind, owner_ref)` instead of re-evaluating it for every row.
 _TREE = """
     WITH RECURSIVE
       d(root, id, ref, depth) AS MATERIALIZED (SELECT value, value, CAST(value AS TEXT), 0 FROM json_each(?)
@@ -185,9 +159,7 @@ _TREE = """
         UNION SELECT t.root, s.id, t.depth + 1 FROM t CROSS JOIN sessions s ON s.owner_kind = 'session' AND s.owner_ref = t.id WHERE t.depth < 64)"""
 
 
-# What an owner reaches (`reach`): its assignments (`d`, depth 0) and the delegations below them, down to a depth given, each row keeping
-# the owner it was reached from (`root`, as the caller wrote it) and its parent; `d` is materialized and each step reads through the
-# owner indexes, as `_TREE`. `p`: the owners, a JSON list of [root, kind, ref].
+# The same shape as `_TREE`, from owners given as a JSON list of [root, kind, ref].
 _REACH = """
     WITH RECURSIVE
       p(root, kind, ref) AS (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)),
@@ -539,9 +511,7 @@ class AssignmentStore:
             terms.append("x.owner_kind = 'assignment' AND x.owner_ref IN (SELECT CAST(g.id AS TEXT) FROM assignments g WHERE g.role = ?)")
             args.append(given_by)
         if born_of:
-            terms.append(
-                f"(x.agent, x.args) IN {PAIRS}"
-            )  # the `(agent, args)` a version is made of (one version may have several spellings)
+            terms.append(f"(x.agent, x.args) IN {PAIRS}")
             args.append(json.dumps([list(pair) for pair in born_of]))
         if archived is not None:
             terms.append(_ARCHIVED if archived else f"NOT {_ARCHIVED}")
