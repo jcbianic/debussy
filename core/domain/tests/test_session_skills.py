@@ -45,7 +45,7 @@ def test_the_skills_called_add_up_over_every_session_archived_ones_too(world):
     end(world, two)
     found = read(world)
     assert {n: c for n, (c, _) in found.items()} == {"debussy:tdd": 3, "verify": 1}  # the names as Claude Code writes them
-    assert found["debussy:tdd"][1] == world.sessions.get("two").runs[0].started_at  # the start of the run of its last call
+    assert found["debussy:tdd"][1] == world.sessions.get("two").runs[0].started_at
 
 
 def test_an_ended_run_s_stream_is_read_once(world):
@@ -82,7 +82,7 @@ def test_a_role_reads_and_counts_its_own_runs_alone(world):
     asked = seen(world)
     assert read(world, role="lead") == {"tdd": (1, world.sessions.get("mine").runs[0].started_at)}
     assert asked == [mine]
-    assert set(read(world)) == {"tdd", "verify"}  # the others are read when the scope is wider
+    assert set(read(world)) == {"tdd", "verify"}
 
 
 def test_a_run_with_no_stream_is_kept_as_calling_nothing(world):

@@ -56,16 +56,16 @@ def refused(fn):
 @pytest.fixture
 def landing(world):
     world.define("livraison", BOARD)
-    world.cards.create(NewCard(title="La PR", board="livraison"))  # its handler, id-0001
+    world.cards.create(NewCard(title="La PR", board="livraison"))
     return world
 
 
 def test_a_link_is_deposited_with_its_address_and_its_title_in_the_journal(landing):
     a = landing.cards.deposits.deposit("1", "pr", caller=HANDLER, url=f" {PR} ", title=" Le tableau ")[0]
     assert (a.type, a.label, a.name, a.url, a.actor) == ("pr", "La PR", "Le tableau", PR, "id-0001")
-    assert landing.cards.deposits.deposit("1", "ticket", caller=HANDLER, url=PR)[0].name == PR  # no title: the address
+    assert landing.cards.deposits.deposit("1", "ticket", caller=HANDLER, url=PR)[0].name == PR
     assert [(x.id, x.url) for x in landing.cards.get("1").artifacts] == [(a.id, PR), (a.id + 1, PR)]
-    assert not (landing.media / "1").exists()  # a link keeps no file
+    assert not (landing.media / "1").exists()
 
 
 def test_a_pull_request_is_asked_anew_only_when_the_director_asks(landing):
@@ -135,10 +135,10 @@ def test_every_link_says_its_source_and_a_pull_request_its_state_read_on_demand_
     landing.on_pulls[PR] = Pull("merged", "Le tableau")
     landing.on_pulls[other] = Pull("open", "Ancienne")
     assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
-        (first.id, "pull", "open", "Ancienne"),  # an older pull request has its state too
+        (first.id, "pull", "open", "Ancienne"),
         (last.id, "pull", "merged", "Le tableau"),
         (ticket.id, "link", "", ""),
-        (issue.id, "link", "", ""),  # GitHub, but no pull request: a link
+        (issue.id, "link", "", ""),
     ]
     assert "state" not in landing.cards.get("1").artifacts[0].model_dump()  # `get`, which the console polls, never asks GitHub
 
@@ -186,7 +186,5 @@ def test_the_tile_counts_the_addresses_of_a_link_not_its_deposits(landing):
 def test_a_link_that_github_cannot_say_comes_without_a_state_and_without_an_error(landing):
     a = landing.cards.deposits.deposit("1", "pr", caller=HANDLER, url=PR)[0]
     landing.github_down = "gh auth login"
-    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [
-        (a.id, "pull", "", "")
-    ]  # still known as a pull request
+    assert [(x.id, x.kind, x.state, x.title) for x in landing.cards.links("1").links] == [(a.id, "pull", "", "")]
     assert refused(lambda: landing.cards.links("9")) == (Kind.NOT_FOUND, "UNKNOWN")

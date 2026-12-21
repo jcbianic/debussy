@@ -56,7 +56,7 @@ def synthetic_day(recorder: timing.Recorder, clock: Clock, day: datetime.datetim
             recorder.flush()
     recorder.flush()
     with (folder / f"{day.date().isoformat()}.jsonl").open("a") as f:
-        f.write('{"t": 12, "k": "route", "x": "GET /r0", "v"')  # torn
+        f.write('{"t": 12, "k": "route", "x": "GET /r0", "v"')
 
 
 FIGURES = ("calls", "total_s", "max_ms", "p95_ms", "wait_share", "held_share", "outside_share", "statements_per_call")
@@ -81,7 +81,7 @@ def test_compaction_keeps_the_figures_of_every_hour_aligned_window(tmp_path):
         assert figures(after) == figures(doc), (a, b)
         for r in after["rows"]:
             # The relevé's own `timing` row is measured by the real clock (a loaded machine may take 200 ms); it has no slow path.
-            if r["kind"] != "timing" and r["slowest"] is None:  # only a slow path may go, and only under 200 ms
+            if r["kind"] != "timing" and r["slowest"] is None:
                 assert r["max_ms"] < 200
 
 
@@ -191,7 +191,7 @@ def test_the_time_of_a_compaction_counts_under_timing(tmp_path):
     synthetic_day(recorder, clock, DAY, folder)
     noon = datetime.datetime(2026, 11, 24, 12, tzinfo=datetime.UTC)
     clock.at = noon.timestamp()
-    recorder.maintain()  # the only thing counted in this minute
+    recorder.maintain()
     recorder.flush()
     row = next(r for r in timing.top(folder, start=noon, end=noon + datetime.timedelta(minutes=1))["rows"] if r["kind"] == "timing")
     assert row["calls"] == 1 and row["total_s"] > 0
@@ -206,7 +206,7 @@ def test_the_day_in_progress_is_cut_at_its_cap_and_the_output_says_when(tmp_path
         recorder.record("route", f"GET /r{i}", 0.01)
         recorder.flush()
     written = (folder / "2026-11-24.jsonl").stat().st_size
-    assert 600 <= written < 1200  # one batch over, then nothing more
+    assert 600 <= written < 1200
     doc = timing.top(folder, start=now, end=now + datetime.timedelta(minutes=40))
     assert doc["truncated"] is not None and doc["truncated"].endswith("Z")
     clock.at = (now + datetime.timedelta(minutes=50)).timestamp()

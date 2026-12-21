@@ -120,7 +120,7 @@ def test_a_director_asked_makes_the_notice_raised(world):
     world.agent.finish(world.sessions.get("card-1").runs[-1].id)
     world.sessions.sweep()
     tick(world, 1)
-    world.sweep()  # the last try: the core asks the Director
+    world.sweep()
     (h,) = post(world, "watch").handled
     assert (h.n, h.outcome) == (2, "raised")
 

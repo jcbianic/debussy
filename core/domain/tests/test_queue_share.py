@@ -41,14 +41,14 @@ def test_a_group_at_its_share_holds_its_next_job_and_says_so_while_another_group
     assert (first.state, second.state, other.state, free.state) == ("running", "queued", "running", "running")
     held = q.get(second.id)
     assert (held.place, held.held_by) == (1, "1 job du groupe « alpha » en cours sur 1 : en attente d'une place")
-    assert q.list()[1].held_by == held.held_by  # the console's list says it too
+    assert q.list()[1].held_by == held.held_by
 
 
 def test_a_job_held_by_its_share_does_not_hold_up_the_jobs_behind_it(world):
     q = queue(world, of(a=Terms("alpha", 1), b=Terms("beta", 1)))
     q.submit(["a1"], "/w", A)
     held = q.submit(["a2"], "/w", A)
-    behind = q.submit(["b1"], "/w", B)  # asked after a2, which waits: it goes
+    behind = q.submit(["b1"], "/w", B)
     assert (q.get(held.id).state, q.get(behind.id).state) == ("queued", "running")
     assert q.get(held.id).place == 1
 
@@ -94,9 +94,6 @@ def test_a_queue_with_no_terms_gives_every_job_none(world):
     assert world.queue.submit(["x"], "/w", A).group_key == ""
 
 
-# --- the composition: Session's owner, Card's home, Board's share
-
-
 def test_the_terms_of_an_owner_are_its_boards_id_and_share_through_the_home_of_its_session(world):
     world.add_board("alpha", "todo", "shipped")
     world.add_board("beta", "todo", "shipped")
@@ -108,11 +105,11 @@ def test_the_terms_of_an_owner_are_its_boards_id_and_share_through_the_home_of_i
     other = world.sessions.tell(Tell(name="other", text="x", start=Start(owner="board:beta", cwd="/w"))).session
     free = world.sessions.tell(Tell(name="free", text="x", start=Start(cwd="/w"))).session
     assert terms(steward) == Terms("alpha", 2)
-    assert terms(other) == Terms("beta", 0)  # a board with no share: the group is known, the share none
+    assert terms(other) == Terms("beta", 0)
     assert terms(free) == Terms()
     assert terms("director") == Terms()
     assert terms("engine:sweep") == Terms()
-    assert terms("nobody") == Terms()  # an unknown session: no group, not an error
+    assert terms("nobody") == Terms()
 
 
 def test_a_world_whose_queue_reads_the_boards_holds_a_second_job_of_a_board_at_its_share(world):

@@ -62,14 +62,14 @@ def test_cards_that_arrive_at_a_paused_state_wait_in_line_and_the_ones_there_kee
     line = land.cards.reads.on_board("land").state_lines["landing"]
     assert (line.paused, line.placed, line.queue) == (True, [a], [b, c])
     assert "en pause" in said(land, b)[-1] and "n° 1" in said(land, b)[-1]
-    assert not any("n°" in m for m in said(land, a))  # the one that was there is told nothing
+    assert not any("n°" in m for m in said(land, a))
 
 
 def test_lifting_the_pause_places_the_waiting_cards_in_order_and_tells_each_its_turn_once(land):
     pause(land)
     a, b = new(land), new(land)
     land.cards.sweep()
-    assert not any("À toi" in m for m in said(land, b))  # still paused
+    assert not any("À toi" in m for m in said(land, b))
     pause(land, False)
     land.cards.sweep()
     assert [activity(land, x) for x in (a, b)] == [("running", 0, False)] * 2

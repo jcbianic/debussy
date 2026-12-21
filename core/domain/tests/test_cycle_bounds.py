@@ -111,7 +111,7 @@ def test_a_mother_between_her_bounds_stays_where_she_is():
 @pytest.mark.proves("573:C4")
 def test_a_finished_sub_card_does_not_bring_the_mother_back():
     assert rules.clamp(mother("validation", (1, "closed"), (2, "plan"))) == "plan"
-    assert rules.clamp(mother("go", (1, "delivered"))) == ""  # no sub-card at work: no bounds
+    assert rules.clamp(mother("go", (1, "delivered"))) == ""
 
 
 def test_a_mother_whose_bound_is_off_her_path_is_not_brought_back():

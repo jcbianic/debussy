@@ -36,7 +36,7 @@ def test_a_machine_at_bad_holds_the_job_and_show_says_why_and_a_running_job_is_u
     waiting = q.submit(["b"], "/w", DIRECTOR)
     assert (waiting.state, waiting.place, waiting.held_by) == ("queued", 1, "machine saturée : cpu 91 % : en attente")
     assert q.sweep().started == 0
-    assert (q.get(running.id).state, world.executor.stopped) == ("running", [])  # what runs is never interrupted
+    assert (q.get(running.id).state, world.executor.stopped) == ("running", [])
     machine.now = OK
     assert q.sweep().started == 1
     assert q.get(waiting.id).state == "running"
@@ -99,20 +99,20 @@ def test_the_console_polls_the_list_without_reading_the_machine(world):
     ] == "machine saturée : cpu 91 % : en attente"  # list: the ledger and what the pass saw, no reading
     assert machine.reads == reads
     machine.now = Pressure("bad", "cpu 95 %")
-    assert q.get(2).held_by == "machine saturée : cpu 95 % : en attente"  # show reads it now
+    assert q.get(2).held_by == "machine saturée : cpu 95 % : en attente"
 
 
 def test_the_machine_is_read_from_host_the_worst_of_the_cpu_and_the_memory_and_nothing_else(world):
     pressure = queue_pressure(world.host)
     GIB = 2**30
-    world.machine = Reading(at="", cores=4, load=3.6, mem_total=10 * GIB, mem_available=9 * GIB)  # cpu 90 %, memory 10 %
+    world.machine = Reading(at="", cores=4, load=3.6, mem_total=10 * GIB, mem_available=9 * GIB)
     assert pressure() == Pressure("bad", "cpu 90 %")
-    world.machine = Reading(at="", cores=4, load=1.0, mem_total=10 * GIB, mem_available=GIB)  # cpu 25 %, memory 90 %
+    world.machine = Reading(at="", cores=4, load=1.0, mem_total=10 * GIB, mem_available=GIB)
     assert pressure() == Pressure("warn", "mémoire 90 %")
     world.machine = Reading(at="", cores=4, load=1.0, swap_total=10 * GIB, swap_used=9 * GIB, disk_used=95, disk_free=5)
     assert pressure() == Pressure("ok", "")  # the swap at warn and a full disk alone hold nothing: waiting frees neither
     world.machine = Reading(at="", cores=4)
-    assert pressure() == Pressure("ok", "")  # nothing could be read
+    assert pressure() == Pressure("ok", "")
 
 
 def test_a_world_whose_queue_reads_the_hosts_measures_holds_a_job_while_the_cpu_is_bad(world):
@@ -128,19 +128,19 @@ def test_the_polled_list_says_what_the_last_pass_saw_of_the_machine_without_read
     machine = Machine()
     q = queue(world, machine)
     machine.now = BAD
-    q.submit(["a"], "/w", DIRECTOR)  # the pass read the machine, bad: the job waits
+    q.submit(["a"], "/w", DIRECTOR)
     reads = machine.reads
     assert q.list()[0].held_by == "machine saturée : cpu 91 % : en attente"  # the pass's reading, kept: the console polls this
     assert machine.reads == reads
     machine.now = OK
-    q.sweep()  # the next pass sees it ok: the job starts, and nothing says the machine holds it any more
+    q.sweep()
     assert q.list()[0].state == "running" and q.list()[0].held_by == ""
 
 
 def test_the_line_says_when_the_machine_holds_it_from_the_last_pass_and_only_while_a_job_waits(world):
     machine = Machine()
     q = queue(world, machine)
-    assert q.held() == ""  # nothing waits
+    assert q.held() == ""
     machine.now = BAD
     q.submit(["a"], "/w", DIRECTOR)
     assert q.held() == "machine saturée : cpu 91 % : en attente"

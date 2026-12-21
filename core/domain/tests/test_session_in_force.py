@@ -101,7 +101,7 @@ def test_the_kept_text_is_never_read_to_launch(world):
     world.ledger.db.execute("UPDATE instructions SET text = 'Altéré.', persona = 'Altérée.'")
     again(world)
     assert world.agent.launches[-1][0].kit == ALMA
-    assert force(world).instructions.text == "Altéré."  # what is shown is what was kept
+    assert force(world).instructions.text == "Altéré."
 
 
 def test_a_ledger_at_v20_migrates_and_its_old_runs_stay_null(tmp_path):

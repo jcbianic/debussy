@@ -37,7 +37,7 @@ def test_read_gives_the_definition(tmp_path):
 
 
 def test_the_language_is_french_unless_the_definition_says_english_and_nothing_else_reads(tmp_path):
-    assert read(define(tmp_path)).language == "fr"  # a definition without the field
+    assert read(define(tmp_path)).language == "fr"
     assert read(define(tmp_path, TOML.replace('version = "0.1.0"', 'version = "0.1.0"\nlanguage = "en"'))).language == "en"
     with pytest.raises(DomainError) as e:
         read(define(tmp_path, TOML.replace('version = "0.1.0"', 'version = "0.1.0"\nlanguage = "de"')))
@@ -88,9 +88,9 @@ def test_the_four_packages_take_their_version_from_the_tag_alone():
     }
     for file, source in files.items():
         toml = tomllib.loads(file.read_text())
-        assert "version" not in toml["project"] and toml["project"]["dynamic"] == ["version"], file  # no file says a version (C3)
+        assert "version" not in toml["project"] and toml["project"]["dynamic"] == ["version"], file  # no file says a version
         assert toml["tool"]["hatch"]["version"] == {"source": "code", "path": source}, file
-    assert re.fullmatch(r"\d+\.\d+\.\d+(-nightly\.\d+)?(\+(\d+\.g[0-9a-f]+|untagged))?", debussy_version())  # D4, C2
+    assert re.fullmatch(r"\d+\.\d+\.\d+(-nightly\.\d+)?(\+(\d+\.g[0-9a-f]+|untagged))?", debussy_version())
 
 
 def test_about_says_which_debussy_runs_and_for_which_instance(world, tmp_path):
@@ -119,9 +119,6 @@ def test_settings_take_the_instance_the_environment_names_over_the_working_folde
 def test_without_an_instance_debussy_runs_bare_its_state_under_its_home(tmp_path):
     s = Settings.from_env({"DEBUSSY_HOME": "/h"}, cwd=tmp_path)
     assert s.instance is None and s.runtime == Path("/h/runtime")
-
-
-# ---- the Product, and creating an instance
 
 
 def test_the_product_is_the_repository_the_instance_moves_forward(tmp_path):
@@ -161,7 +158,7 @@ def test_init_declares_the_default_library_without_copying_it_and_keeps_a_librar
     made = init(tmp_path / "a", "Acme", "acme/shop", debussy="0.3.0", upstream=up)
     assert tomllib.loads((tmp_path / "a" / "library.toml").read_text()) == {"source": [{"source": "jcbianic/debussy-templates"}]}
     assert "library.toml" in made.files
-    read_back = Upstream(tmp_path / "a" / "library.toml", tmp_path / "runtime").skills.sources()  # read with no copy of it here
+    read_back = Upstream(tmp_path / "a" / "library.toml", tmp_path / "runtime").skills.sources()
     assert [(s.source, s.available) for s in read_back] == [("jcbianic/debussy-templates", None)]
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "library.toml").write_text("# mine\n")
@@ -266,9 +263,6 @@ def test_the_instance_is_files_only_making_its_folder_a_repository_is_not_debuss
 def test_about_says_when_debussy_runs_from_a_checkout(world, tmp_path):
     assert world.keeper(Settings(home=Path("/src/debussy"), runtime=tmp_path)).about().checkout == Path("/src/debussy")
     assert world.instance.about().checkout is None
-
-
-# ---- what runs, read from the ledger
 
 
 def test_what_runs_says_the_ledger_s_version_as_it_is_now_and_the_one_its_code_reads_up_to(tmp_path):
@@ -377,7 +371,7 @@ def test_the_ports_are_a_field_of_the_instance_the_console_is_given(tmp_path):
         ("[ports]\ngateway = '3251'", "ports.gateway"),
         ("[ports]\ngateway = true", "ports.gateway"),
         ("[ports]\ngateway = 3000\nconsole = 3000", "ports"),
-        ("[ports]\ngateway = 3150", "ports"),  # the console's default
+        ("[ports]\ngateway = 3150", "ports"),
     ],
 )
 def test_a_bad_ports_table_is_invalid_and_names_the_key(tmp_path, table, named):
@@ -401,7 +395,7 @@ def test_one_port_that_meets_the_other_s_default_says_so_and_asks_for_the_other_
 def test_the_instance_knows_which_ports_its_file_wrote_even_at_their_default(tmp_path):
     assert read(define(tmp_path)).ports_written == frozenset()
     assert read(define(tmp_path, TOML + "[ports]\ngateway = 3151\n")).ports_written == {"gateway"}
-    assert "ports_written" not in read(define(tmp_path)).model_dump()  # the console is not told
+    assert "ports_written" not in read(define(tmp_path)).model_dump()
 
 
 def test_the_relief_threshold_is_70_percent_by_default_a_model_s_over_it_a_post_s_over_both(tmp_path):
@@ -451,7 +445,7 @@ def test_the_archive_table_names_the_archivist_and_how_long_a_finished_card_wait
     "table",
     [
         "archive = 3",
-        "[archive]\nafter = '7d'",  # no agent
+        "[archive]\nafter = '7d'",
         "[archive]\nagent = ''",
         "[archive]\nagent = 'Nadia Z'",
         "[archive]\nagent = 4",
@@ -461,7 +455,7 @@ def test_the_archive_table_names_the_archivist_and_how_long_a_finished_card_wait
         "[archive]\nagent = 'nadia'\nafter = '7 days'",
         "[archive]\nagent = 'nadia'\nprune = 'yes'",
         "[archive]\nagent = 'nadia'\nprune = 1",
-        "[archive]\nagent = 'nadia'\nkeep = true",  # an unknown key
+        "[archive]\nagent = 'nadia'\nkeep = true",
     ],
 )
 def test_a_bad_archive_is_invalid_and_says_where(tmp_path, table):
@@ -547,7 +541,7 @@ def test_the_console_listens_on_loopback_unless_the_file_says_an_address(tmp_pat
     assert (read(define(tmp_path)).listen, read(define(tmp_path)).listen_written) == ("127.0.0.1", False)
     i = read(define(tmp_path, TOML + '[listen]\naddress = "192.168.1.20"\n'))
     assert (i.listen, i.listen_written) == ("192.168.1.20", True)
-    assert "listen" not in i.model_dump()  # the console is not told
+    assert "listen" not in i.model_dump()
 
 
 @pytest.mark.parametrize(
@@ -566,7 +560,7 @@ def test_the_door_of_the_runners_is_closed_unless_the_file_says_where_it_listens
     i = read(define(tmp_path, TOML + '[runners]\nlisten = "192.168.1.20"\nport = 4152\n'))
     assert (i.runners_listen, i.runners_port) == ("192.168.1.20", 4152)
     assert read(define(tmp_path, TOML + '[runners]\nlisten = "10.0.0.5"\n')).runners_port == 3152
-    assert "runners_listen" not in i.model_dump()  # the console is not told
+    assert "runners_listen" not in i.model_dump()
 
 
 @pytest.mark.parametrize(
@@ -589,9 +583,6 @@ def test_the_listen_address_is_read_in_the_instance_s_local_settings(tmp_path):
     folder = define(tmp_path)
     (folder / ".env.local").write_text("DEBUSSY_LISTEN_ADDRESS=10.0.0.5\n")
     assert read_local(folder) == {"DEBUSSY_LISTEN_ADDRESS": "10.0.0.5"}
-
-
-# --- the repository of the instance's folder (card 343) ---
 
 
 class Repo:
@@ -629,12 +620,12 @@ def repo(tmp_path):
 
 def test_the_instance_reads_its_repository_now_and_fetches_at_most_once_a_minute(world, repo, tmp_path):
     k = repo.keeper(world, tmp_path)
-    assert k.repository().behind == 1 and repo.fetches == 0  # a plain read fetches nothing
+    assert k.repository().behind == 1 and repo.fetches == 0
     k.repository(fresh=True)
     assert repo.fetches == 1
     repo.at = shifted(repo.at, 30)
     k.repository(fresh=True)
-    assert repo.fetches == 1  # within the minute: the local reading alone
+    assert repo.fetches == 1
     repo.at = shifted(repo.at, 31)
     k.repository(fresh=True)
     assert repo.fetches == 2
@@ -672,7 +663,7 @@ def test_a_detached_untracked_or_gone_repository_shows_no_gap(world, repo, tmp_p
     k = repo.keeper(world, tmp_path)
     v = k.repository(fresh=True)
     assert (v.state, v.gap) == (state, "")
-    assert repo.fetches == (1 if state in ("gone",) else 0)  # nothing to fetch unless a branch is followed
+    assert repo.fetches == (1 if state in ("gone",) else 0)
 
 
 def test_modified_files_never_make_a_gap(world, repo, tmp_path):
@@ -684,9 +675,6 @@ def test_modified_files_never_make_a_gap(world, repo, tmp_path):
 def test_without_an_instance_the_repository_is_none(world, tmp_path):
     k = world.keeper(Settings(home=None, runtime=tmp_path / "state"))
     assert k.repository(fresh=True).state == "none"
-
-
-# ---------------------------------------------------------------------------------------------------------------- the setup (ADR 0117)
 
 
 def test_a_new_instance_has_its_product_and_nothing_else_set_up(world, tmp_path):
@@ -703,7 +691,7 @@ def test_the_setup_of_debussy_running_bare_is_refused(world):
 
 def test_the_instance_s_own_agent_for_its_steward_and_a_born_steward_on_the_core_template_leave_the_step_to_do(world, tmp_path):
     k = world.keeper(Settings(home=None, runtime=tmp_path / "st", instance=read(define(tmp_path, TOML + 'product = "acme/app"\n'))))
-    k.start("Bonjour")  # the steward is born, played by the core's template
+    k.start("Bonjour")
     assert "steward" not in [x.id for x in k.setup().steps if x.done]
 
 
@@ -725,7 +713,7 @@ def test_start_setup_opens_a_subject_on_the_thread_setup_told_the_product_and_th
     assert "acme/app" in launch.prompt and "onboard-instance" in launch.prompt
     for step in ("product", "library", "steward", "proposal", "board", "agents", "card"):
         assert f"`{step}`" in launch.prompt
-    assert "debussy " not in launch.prompt.split("\n\n---\n\n", 2)[1].replace("`debussy help`", "")  # the subject tells no command
+    assert "debussy " not in launch.prompt.split("\n\n---\n\n", 2)[1].replace("`debussy help`", "")
     done = next(x for x in k.setup().steps if x.id == "proposal")
     assert done.done and done.session == told.session
     assert world.sessions.get(k.start_setup("Analyse-le").session).session.title == "Analyse-le"

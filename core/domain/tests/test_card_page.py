@@ -98,7 +98,7 @@ def kind_of(fn):
 @pytest.fixture
 def auto(world):
     world.define("self", SELF)
-    world.cards.create(NewCard(title="Le tri", board="self"))  # its handler, id-0001
+    world.cards.create(NewCard(title="Le tri", board="self"))
     return world
 
 
@@ -123,9 +123,6 @@ def shelves(w):
     return {s.type: s for g in w.cards.get("1").groups for s in g.types}
 
 
-# ---- the course, cut by the decisions of its board's type
-
-
 def walk(w, tmp_path):
     deposit(w, "framing", tmp_path, "cadrage.md")
     decide(w, "framing", "go")
@@ -137,18 +134,18 @@ def walk(w, tmp_path):
 
 
 def test_a_card_carries_the_icon_of_its_board_the_default_one_or_the_one_it_declares(auto, world):
-    assert auto.cards.get("1").board_icon == "kanban"  # the board's default look
+    assert auto.cards.get("1").board_icon == "kanban"
     world.define("loud", SELF.replace('name = "Auto"', 'name = "Loud"\nicon = "rocket"'))
     world.cards.create(NewCard(title="Le bruit", board="loud"))
     assert world.cards.get("2").board_icon == "rocket"
     world.cards.create(NewCard(title="Hors board"))
-    assert world.cards.get("3").board_icon == ""  # on no board: none, as for its name
+    assert world.cards.get("3").board_icon == ""
 
 
 def test_the_course_is_a_stage_per_decision_of_its_type_with_the_cards_visits(auto, tmp_path):
     walk(auto, tmp_path)
     c = auto.cards.get("1")
-    assert c.board_name == "Auto"  # its board's name, for the header's crumbs
+    assert c.board_name == "Auto"
     assert [(g.stage, g.label, g.status, g.result, [(s.state, s.label, s.status, len(s.visits)) for s in g.steps]) for g in c.course] == [
         ("framing", "Cadrage", "visited", False, [("framing", "Cadrage", "visited", 1)]),
         ("build", "Construction", "current", False, [("build", "Construction", "current", 2)]),
@@ -176,7 +173,7 @@ def test_a_decision_is_to_come_awaited_or_taken_with_its_option_and_names_the_st
     (build,) = [g for g in auto.cards.get("1").course if g.stage == "build"]
     (x,) = build.decisions
     assert (x.label, x.option_label, x.before) == ("Verdict de cadrage", "Go", "build")
-    assert [(p.type, p.role) for p in x.pieces] == [("framing", "judged")]  # nothing deposited and the Go is green: questions is spared
+    assert [(p.type, p.role) for p in x.pieces] == [("framing", "judged")]
 
 
 def test_a_piece_to_answer_comes_back_when_the_director_demands_it_after_the_go(world, tmp_path):
@@ -211,7 +208,7 @@ def test_a_free_piece_stands_in_the_stage_where_the_card_deposited_it_and_in_the
     deposit(world, "plan", tmp_path, "plan.md")
     assert where() == ["build"]  # filed under the state the card was at, as its journal says
     deposit(world, "plan", tmp_path, "plan.md", "v2")
-    assert where() == ["build"]  # its first deposit counts
+    assert where() == ["build"]
     framing = world.cards.get("1").course[0]
     assert [(p.type, p.role) for p in framing.pieces] == []
 
@@ -229,10 +226,10 @@ def test_a_stage_lasts_the_sum_of_its_states_and_stays_visited_once_the_card_is_
     world.at = "2026-11-08T14:00:00Z"
     framing, build, result = world.cards.get("1").course
     assert (framing.status, framing.seconds) == ("visited", 3600)
-    assert [s.seconds for s in build.steps] == [7200 + 1800]  # build, twice, the second to now
+    assert [s.seconds for s in build.steps] == [7200 + 1800]
     assert (build.status, build.seconds) == ("current", 9000)
     assert [s.seconds for s in result.steps] == [1800, 0]
-    assert (result.status, result.seconds) == ("visited", 1800)  # the card left it and came back to the stage before: visited
+    assert (result.status, result.seconds) == ("visited", 1800)
 
 
 def test_a_state_the_board_no_longer_declares_comes_in_a_last_stage(world):
@@ -255,9 +252,6 @@ def test_a_card_that_went_to_a_state_since_gone_has_it_after_the_stages(world, t
         ("build", "current", ["build"]),
         ("off-board", "visited", ["validation"]),
     ]
-
-
-# ---- the artifacts, by category and type, with their versions
 
 
 def test_the_artifacts_are_filed_by_category_then_type_every_type_its_board_declares(auto, tmp_path):
@@ -335,8 +329,8 @@ def test_a_decision_closes_a_version_and_the_next_deposit_opens_the_next(auto, t
         (1, ["cadrage.md"], "Verdict de cadrage : Réviser"),
         (2, ["cadrage.md", "annexe.md"], None),
     ]
-    assert framing.versions[0].decision.note == "Garde le tri actuel." and framing.awaited  # its decision is awaited again
-    assert framing.versions[1].deposits[0].actor_name == "card-handler · Le tri"  # a session by its label
+    assert framing.versions[0].decision.note == "Garde le tri actuel." and framing.awaited
+    assert framing.versions[1].deposits[0].actor_name == "card-handler · Le tri"
 
 
 def test_each_deposit_is_a_version_with_or_without_a_decision_between_and_its_files_stay_together(auto, tmp_path):
@@ -363,10 +357,7 @@ def test_what_a_card_awaits_says_since_when_and_on_which_deposits(auto, tmp_path
     assert x.waiting > 0 and [o.id for o in x.options] == ["go", "revise"]
     decide(auto, "framing", "go")
     c = auto.cards.get("1")
-    assert c.awaited == [] and c.waited > 0  # the Director took that long
-
-
-# ---- questionnaires
+    assert c.awaited == [] and c.waited > 0
 
 
 def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(auto, tmp_path):
@@ -376,7 +367,7 @@ def test_a_questionnaire_is_read_at_its_deposit_and_its_questions_are_answered(a
     told = auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop", note="Trop large."), DIRECTOR)
     assert (told.text, told.told) == ("Sur mobile, garder la colonne Activité ? : La retirer", "queued")
     assert auto.sessions.get("card-1").messages[-1].body.startswith("Réponse, Sur mobile")
-    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # the last answer counts
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     auto.cards.write("1", Answer(artifact=q.id, question="default", note="Celui de la page d'avant."), DIRECTOR)
     shelf = shelves(auto)["questions"]
     mobile, default = shelf.versions[-1].deposits[0].questions
@@ -438,17 +429,17 @@ def rest(w):
 def test_a_questionnaire_with_open_questions_makes_the_card_ask_until_all_are_answered(auto, tmp_path):
     assert auto.cards.get("1").activity.word != "asks"
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
-    assert auto.cards.get("1").activity.word == "asks"  # a reply is due even while its handler works
+    assert auto.cards.get("1").activity.word == "asks"
     rest(auto)
-    for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):  # the card's page and its board's
+    for read in (lambda: auto.cards.get("1").activity, lambda: placed_card(auto).activity):
         assert (read().word, read().since, read().late) == ("asks", q.at, False)
     assert [a.card.id for a in auto.cards.reads.awaiting().cards] == [
         1
     ]  # the Director owes an answer: the card is in his queue (ADR 0023, D16)
-    assert auto.cards.reads.counts().awaiting == {"self": 1}  # and on its board's badge
+    assert auto.cards.reads.counts().awaiting == {"self": 1}
     auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
-    assert placed_card(auto).activity.word == "asks"  # one question is still open
+    assert placed_card(auto).activity.word == "asks"
     auto.cards.write("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     rest(auto)
     assert auto.cards.get("1").activity.word == "idle" and placed_card(auto).activity.word == "idle"
@@ -460,11 +451,11 @@ def test_open_questions_come_before_the_verdict_and_the_verdict_is_awaited_once_
     q = deposit(auto, "questions", tmp_path, "questions.toml", QUESTIONS)
     deposit(auto, "framing", tmp_path, "framing.md")
     rest(auto)
-    assert placed_card(auto).activity.word == "asks"  # the answers come first, the verdict waits for the last
+    assert placed_card(auto).activity.word == "asks"
     auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     auto.cards.write("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     rest(auto)
-    assert placed_card(auto).activity.word == "idle"  # the answers make the framing stale: no verdict yet
+    assert placed_card(auto).activity.word == "idle"
     deposit(auto, "framing", tmp_path, "framing-v2.md")
     rest(auto)
     assert placed_card(auto).activity.word == "awaits"
@@ -477,7 +468,7 @@ def test_only_the_current_version_of_a_questionnaire_makes_the_card_ask(auto, tm
     assert placed_card(auto).activity.word == "asks"
     auto.cards.write("1", Answer(artifact=second.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
-    assert placed_card(auto).activity.word == "idle"  # the first version's open questions are no longer asked
+    assert placed_card(auto).activity.word == "idle"
     assert first.id != second.id
 
 
@@ -504,7 +495,7 @@ def test_answers_in_a_batch_write_a_line_each_and_tell_the_handler_once(auto, tm
     assert told.told == "queued" and told.count == 2
     assert told.text == "Sur mobile, garder la colonne Activité ? : La retirer\nQuel tri par défaut ? : Autre."
     messages = auto.sessions.get("card-1").messages
-    assert len(messages) == before + 1  # one message for the batch
+    assert len(messages) == before + 1
     assert messages[-1].body.startswith("Réponses :\n- Sur mobile") and "Note : Trop large." in messages[-1].body
     replies = [e for e in auto.cards.get("1").journal if e.kind == "reply"]
     assert [e.text for e in replies] == told.text.split("\n")
@@ -524,7 +515,7 @@ def test_a_batch_is_written_whole_or_not_at_all(auto, tmp_path):
         assert kind_of(lambda bad=bad: auto.cards.write("1", Answers(answers=[good, bad]), DIRECTOR)) == (Kind.INVALID, code)
     assert kind_of(lambda: auto.cards.write("1", Answers(answers=[]), DIRECTOR)) == (Kind.INVALID, "ANSWER")
     assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []
-    assert len(auto.sessions.get("card-1").messages) == 1  # only its brief: nothing was told
+    assert len(auto.sessions.get("card-1").messages) == 1
 
 
 def test_a_free_answer_is_valid_for_any_question_with_options_or_without(auto, tmp_path):
@@ -546,8 +537,6 @@ def test_a_malformed_questionnaire_is_refused_and_nothing_is_kept(auto, tmp_path
     assert auto.cards.get("1").artifacts == [] and not auto.media.exists()
 
 
-# ---- questionnaires: a question that follows an option (ADR 0025, D2 bis)
-
 BRANCH = (
     QUESTIONS
     + """
@@ -564,12 +553,12 @@ after = { question = "mobile", option = "drop" }
 def test_the_branch_of_a_question_is_in_its_view_and_only_asked_questions_are_open(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
     assert [x.after and (x.after.question, x.after.option) for x in q.questions] == [None, None, ("mobile", "drop")]
-    assert shelves(auto)["questions"].open == 2  # « why » is not asked yet
+    assert shelves(auto)["questions"].open == 2
     auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
-    assert shelves(auto)["questions"].open == 2  # « default » and now « why »
+    assert shelves(auto)["questions"].open == 2
     auto.cards.write("1", Answer(artifact=q.id, question="default", note="Libre."), DIRECTOR)
     rest(auto)
-    assert placed_card(auto).activity.word == "asks"  # « why » is asked, and open
+    assert placed_card(auto).activity.word == "asks"
     auto.cards.write("1", Answer(artifact=q.id, question="why", option="wide"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
@@ -597,10 +586,10 @@ def test_an_answer_that_changes_a_branch_closes_the_question_it_hides(auto, tmp_
     )
     rest(auto)
     assert placed_card(auto).activity.word != "asks"
-    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)  # « why » is no longer asked
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     rest(auto)
     assert placed_card(auto).activity.word != "asks" and shelves(auto)["questions"].open == 0
-    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)  # asked again: its answer stands
+    auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
     assert shelves(auto)["questions"].open == 0
 
 
@@ -610,12 +599,10 @@ def test_an_answer_to_a_question_that_is_not_asked_is_refused_and_a_batch_counts
     assert kind_of(lambda: auto.cards.write("1", refused, DIRECTOR)) == (Kind.INVALID, "QUESTION")
     keep = Answer(artifact=q.id, question="mobile", option="keep")
     assert kind_of(lambda: auto.cards.write("1", Answers(answers=[keep, refused]), DIRECTOR)) == (Kind.INVALID, "QUESTION")
-    assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []  # whole or nothing
+    assert [e for e in auto.cards.get("1").journal if e.kind == "reply"] == []
     drop = Answer(artifact=q.id, question="mobile", option="drop")
-    assert auto.cards.write("1", Answers(answers=[refused, drop]), DIRECTOR).count == 2  # the batch itself says « drop »
+    assert auto.cards.write("1", Answers(answers=[refused, drop]), DIRECTOR).count == 2
 
-
-# ---- captures
 
 SHOTS = (
     SELF.replace(
@@ -629,7 +616,7 @@ SHOTS = (
         1,
     )
     + '\n[[states]]\nid = "shown"\nlabel = "Montrée"\nwhen = [{ decision = "screens" }, { decision = "validation" }]\n'
-)  # asks both verdicts
+)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
 
@@ -699,11 +686,11 @@ def test_a_before_capture_without_ref_comes_from_the_default_branch_and_the_last
 
 def test_the_recap_counts_the_versions_the_page_shows(shots, tmp_path):
     put(shots, tmp_path, shot("a.png"), commit="un")
-    put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"], commit="un")  # a second deposit at the same commit
+    put(shots, tmp_path, shot("b.png", key="empty", description="Vide"), ["b.png"], commit="un")
     put(shots, tmp_path, shot("a.png"), commit="deux")
     assert len(versions(shots)) == 2
     shots.cards.set("1", Change.archived())
-    assert "- artefacts déposés : screens (2)\n" in shots.cards.recap("1", "Fini.").text  # one rule, Artefact's, for both
+    assert "- artefacts déposés : screens (2)\n" in shots.cards.recap("1", "Fini.").text
 
 
 def test_a_new_commit_opens_a_new_version_that_asks_nothing_of_the_last(shots, tmp_path):
@@ -724,7 +711,7 @@ def test_a_decision_on_the_type_closes_the_version_even_at_the_same_commit(shots
 
 
 def test_a_deposit_that_declares_no_commit_is_its_own_version_and_a_bad_commit_is_refused(shots, tmp_path):
-    [a] = put(shots, tmp_path, shot("a.png"))  # no repository, no branch: nothing is asked of either
+    [a] = put(shots, tmp_path, shot("a.png"))
     put(shots, tmp_path, shot("a.png"))
     assert (a.commit, a.ref, len(versions(shots))) == ("", "", 2)
     assert kind_of(lambda: put(shots, tmp_path, shot("a.png"), commit="un commit")) == (Kind.INVALID, "COMMIT")
@@ -745,15 +732,15 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     assert refuse(shot("a.png").replace('side = "after"\n', "")) == (Kind.INVALID, "SIDE")
     assert refuse(shot("a.png", side="avant")) == (Kind.INVALID, "SIDE")
     assert refuse(shot("a.png", config="device")) == (Kind.INVALID, "CONFIG")
-    assert refuse(shot("a.png", config="device=mobile")) == (Kind.INVALID, "CONFIG")  # every axis gets a value
+    assert refuse(shot("a.png", config="device=mobile")) == (Kind.INVALID, "CONFIG")
     assert refuse(shot("a.png", config="device=tablet,theme=dark")) == (Kind.INVALID, "CONFIG")
     assert refuse(shot("a.png", config="device=mobile,theme=dark,size=big")) == (Kind.INVALID, "CONFIG")
     assert refuse(shot("a.png", ref="une branche")) == (Kind.INVALID, "REF")
     assert refuse(shot("absent.png")) == (Kind.INVALID, "SHOT")
     assert refuse(shot("a.png"), body=b"pas une image") == (Kind.INVALID, "IMAGE")
-    assert refuse("") == (Kind.INVALID, "SHOT")  # a manifest with no capture means nothing
+    assert refuse("") == (Kind.INVALID, "SHOT")
     assert refuse(shot("a.png") + shot("a.png")) == (Kind.INVALID, "PLAN")
-    assert refuse(shot("a.png") + shot("b.png", key="b"), ["a.png", "b.png", "c.png"]) == (Kind.INVALID, "PLAN")  # c.png: no shot
+    assert refuse(shot("a.png") + shot("b.png", key="b"), ["a.png", "b.png", "c.png"]) == (Kind.INVALID, "PLAN")
     assert refuse(shot("a.png") + '\n[[shots]]\nfile = "a.png"\nfoo = 1\n') == (Kind.INVALID, "PLAN")
     assert refuse(shot("a.png") + "shots = 3") == (Kind.INVALID, "PLAN")
     assert refuse("pas du toml = =", ()) == (Kind.INVALID, "PLAN")
@@ -769,7 +756,7 @@ def test_a_captures_deposit_is_refused_with_why_and_nothing_is_kept(shots, tmp_p
     (h / "a.png").write_bytes(PNG)
     deposit = lambda files: kind_of(lambda: shots.cards.deposits.deposit("1", "screens", files, HANDLER))  # noqa: E731
     assert deposit([f]) == (Kind.INVALID, "MANIFEST") and deposit([g, g.with_name("c.toml")]) == (Kind.INVALID, "MANIFEST")
-    assert deposit([g, f, h / "a.png"]) == (Kind.INVALID, "SHOT")  # two files of one name
+    assert deposit([g, f, h / "a.png"]) == (Kind.INVALID, "SHOT")
     g.write_text(shot("absent.png"))
     assert deposit([g, tmp_path / "absent.png"]) == (Kind.NOT_FOUND, "FILE")
     assert shots.cards.get("1").artifacts == [] and not shots.media.exists()
@@ -796,7 +783,7 @@ def test_a_comment_is_refused_with_why(shots, tmp_path):
     comment = lambda **kw: shots.cards.write("1", Comment(**{"artifact": capture.id, "text": "ok", **kw}), DIRECTOR)  # noqa: E731
     assert kind_of(lambda: comment(artifact=999)) == (Kind.NOT_FOUND, "CAPTURE")
     assert kind_of(lambda: comment(text="x" * 1001)) == (Kind.INVALID, "TEXT")
-    assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")  # neither a text nor a mark
+    assert kind_of(lambda: comment(text="  ")) == (Kind.INVALID, "COMMENT")
     assert kind_of(lambda: shots.cards.write("1", Comments(comments=[]), DIRECTOR)) == (Kind.INVALID, "COMMENT")
     shots.cards.set("1", Change.archived(reason="fini"), DIRECTOR)
     assert kind_of(lambda: comment()) == (Kind.REFUSED, "ARCHIVED")
@@ -820,7 +807,7 @@ def feedback_put(w, tmp_path):
 
 def test_a_batch_of_marks_and_comments_is_written_whole_and_told_once(shots, tmp_path):
     a, b, c = feedback_put(shots, tmp_path)
-    shots.sessions.get("card-1")  # the handler exists: the deposit woke it
+    shots.sessions.get("card-1")
     sent = len(shots.sessions.get("card-1").messages)
     out = shots.cards.write(
         "1",
@@ -835,10 +822,10 @@ def test_a_batch_of_marks_and_comments_is_written_whole_and_told_once(shots, tmp
     )
     assert out.count == 3 and out.told == "queued"
     messages = shots.sessions.get("card-1").messages
-    assert len(messages) == sent + 1  # one message for the batch
+    assert len(messages) == sent + 1
     body = messages[-1].body
     assert "home · device=mobile,theme=dark (aaaaaaa) : conforme\n" in body and "« Trop bas. »" in body and "conforme, « Vu »" in body
-    assert "À ajuster" not in body  # no adjust, no closing line
+    assert "À ajuster" not in body
     assert [x.kind for x in shots.cards.get("1").journal[-3:]] == ["comment"] * 3
     proofs = {(p.key, p.config): p for p in versions(shots)[-1].proofs}
     assert [p.mark for p in proofs.values()] == ["conform", None, "conform"]
@@ -861,7 +848,7 @@ def test_an_adjust_tells_what_was_expected_and_ends_the_message_once_with_what_t
     )
     lines = shots.sessions.get("card-1").messages[-1].body.split("\n")
     assert "- home · device=mobile,theme=dark (aaaaaaa) : à ajuster — attendu : « Le bandeau tient. »" in lines
-    [empty] = [x for x in lines if x.startswith("- empty")]  # no expect: no « attendu »
+    [empty] = [x for x in lines if x.startswith("- empty")]
     assert empty.endswith("(aaaaaaa) : à ajuster, « Rien à voir. »") and "attendu" not in empty
     ending = (
         "À ajuster : ces écrans ne tiennent pas l'attendu ou la note. Redéposer au nouveau commit ouvre une nouvelle version ; "
@@ -896,7 +883,7 @@ def test_a_mark_is_written_as_mark_and_a_bare_text_writes_none(shots, tmp_path):
     shots.cards.write("1", Comments(comments=[Comment(artifact=a, mark="adjust"), Comment(artifact=b, text="Un mot")]), DIRECTOR)
     first, second = [e for e in shots.journal.of("card:1") if e.kind == "comment"][-2:]
     assert (first.data["mark"], "validated" not in first.data) == ("adjust", True)
-    assert "mark" not in second.data and "validated" not in second.data  # none: the key is absent, never ""
+    assert "mark" not in second.data and "validated" not in second.data
 
 
 def test_a_line_written_before_marks_reads_conform_and_is_not_rewritten(shots, tmp_path):
@@ -907,7 +894,7 @@ def test_a_line_written_before_marks_reads_conform_and_is_not_rewritten(shots, t
     [p] = [p for p in versions(shots)[-1].proofs if (p.key, p.config) == ("home", "device=mobile,theme=dark")]
     assert p.mark == "conform" and versions(shots)[-1].conform == 1
     assert [c.mark for c in p.after.comments] == ["conform"]
-    assert written.data == {"artifact": str(a), "validated": "1"}  # read as conform, written as it was
+    assert written.data == {"artifact": str(a), "validated": "1"}
 
 
 def test_two_marks_of_one_config_in_a_batch_are_refused_and_write_nothing(shots, tmp_path):
@@ -982,7 +969,7 @@ def test_a_mark_is_the_directors_alone_and_a_refusal_leaves_the_journal(shots, t
     )
     assert refusal == (Kind.REFUSED, "NOT_YOURS")
     assert shots.journal.page("card:1").model_dump() == before
-    assert shots.cards.write("1", Comment(artifact=a, text="Un mot"), HANDLER).count == 1  # a text stays open to it
+    assert shots.cards.write("1", Comment(artifact=a, text="Un mot"), HANDLER).count == 1
 
 
 def test_the_messages_of_a_refused_comment_say_appreciation_never_verdict_or_validate(shots, tmp_path):
@@ -1021,19 +1008,16 @@ def test_the_last_mark_counts_whichever_side_it_was_given_on(shots, tmp_path):
     assert p.mark == "conform" and versions(shots)[-1].conform == 1
 
 
-# ---- questionnaires: the count of a type's questions, and the closing word of a batch of answers
-
-
 def test_a_type_counts_the_questions_asked_and_those_answered_a_free_answer_included(auto, tmp_path):
     q = deposit(auto, "questions", tmp_path, "questions.toml", BRANCH)
     count = lambda: (shelves(auto)["questions"].questions, shelves(auto)["questions"].answered)  # noqa: E731
-    assert count() == (2, 0)  # `why` follows `drop`: not asked yet
+    assert count() == (2, 0)
     auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="keep"), DIRECTOR)
     assert count() == (2, 1)
     auto.cards.write("1", Answer(artifact=q.id, question="default", note="Le mien."), DIRECTOR)
     assert count() == (2, 2)
     auto.cards.write("1", Answer(artifact=q.id, question="mobile", option="drop"), DIRECTOR)
-    assert count() == (3, 2)  # `why` is asked now, and open
+    assert count() == (3, 2)
 
 
 def test_a_closing_word_is_a_line_of_its_own_and_ends_the_one_message_to_the_handler(auto, tmp_path):
@@ -1073,7 +1057,7 @@ def test_a_config_is_refused_whole_with_what_is_allowed_and_whole_or_nothing(sho
     assert "tablet" in why(shot("a.png", config="device=tablet,theme=dark") + shot("b.png", key="b"))
     assert "size" in why(shot("a.png", config="device=mobile,theme=dark,size=big") + shot("b.png", key="b"))
     ok, other = shot("a.png", config="theme=dark,device=mobile"), shot("b.png", key="b", config="device=mobile")
-    assert "theme" in why(ok + other)  # one good, one short: nothing is kept
+    assert "theme" in why(ok + other)
     assert shots.cards.get("1").artifacts == []
 
 
@@ -1095,15 +1079,13 @@ def test_an_artifact_says_whether_its_author_is_a_session_the_director_or_the_en
     assert [(a.actor, a.actor_kind) for a in made] == [("id-0001", "session"), ("director", "director"), ("engine", "engine")]
 
 
-# ---- the measure (ADR 0072)
-
 METRICS = ["lines", "concentration", "hotspots", "coverage", "tests", "complexity", "debts", "structure"]
 
 
 def test_a_card_never_measured_has_no_measure_rather_than_eight_absent_rows(world):
     world.define("auto", SELF)
     n = world.cards.create(NewCard(title="Une", board="auto")).id
-    assert world.cards.get(str(n)).measure is None  # « pas encore mesurée »: no row at all
+    assert world.cards.get(str(n)).measure is None
 
 
 def test_a_measured_card_fills_the_lines_and_concentration_metrics_and_leaves_the_six_others_absent(world):
@@ -1135,7 +1117,7 @@ def test_the_page_says_when_on_which_commit_by_which_suite_and_against_which_car
     repo = card_branch(world, n)
     world.cards.write(str(n), Measure(tree_of(repo)))
     (repo / "c_test.py").write_text("t\nt\n")
-    git(repo, "add", "-A")  # a file not tracked is not counted
+    git(repo, "add", "-A")
     world.at = "2026-11-02T08:30:00Z"
     tree = tree_of(repo)
     world.cards.write(str(n), Measure(tree, suite="fast"))

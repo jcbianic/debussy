@@ -72,7 +72,7 @@ def test_a_phases_rows_are_its_lines_its_runs_and_its_waits_in_time():
         ("10:45", 2),
         ("10:50", "question"),
     ]
-    assert build.rows[0].seconds == 900  # a run still going runs to the end
+    assert build.rows[0].seconds == 900
 
 
 def test_friction_is_counted_and_an_open_wait_says_how_long_the_director_has_been_awaited():
@@ -85,7 +85,7 @@ def test_friction_is_counted_and_an_open_wait_says_how_long_the_director_has_bee
     [phase] = t.phases
     wait = next(r.wait for r in phase.rows if r.wait)
     assert wait.open and wait.end == at("10:45") and phase.open
-    assert next(r for r in phase.rows if r.entry and r.entry.kind == "decision").friction  # not green
+    assert next(r for r in phase.rows if r.entry and r.entry.kind == "decision").friction
 
 
 def test_an_archived_card_ends_when_it_was_archived_and_nothing_is_open():
@@ -115,9 +115,6 @@ def test_a_runs_cost_is_spread_over_the_phases_by_its_time_in_each():
     a, b = timeline(entries, runs, [(), (), ()], end=at("11:00"), live=True).phases
     assert (a.cost, b.cost) == (1.0, 1.3)  # a run that lasted no time costs wholly where it began
     assert [r.seconds for r in b.rows] == [0]  # the run that started in `a` is a row of `a`
-
-
-# ---- through the interface
 
 
 AUTO = """
@@ -157,7 +154,7 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
     world.define("auto", AUTO)
     c = str(world.cards.create(NewCard(title="Un tableau", board="auto")).id)
     run = world.sessions.get("card-1").runs[0].id
-    sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start(owner="session:card-1")), DIRECTOR)  # owned by the handler
+    sub = world.sessions.tell(Tell(name="sub", text="Lis le code.", start=Start(owner="session:card-1")), DIRECTOR)
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     world.cards.deposits.deposit(c, "framing", [f], HANDLER)
@@ -174,11 +171,8 @@ def test_a_cards_timeline_reads_its_journal_its_sessions_runs_and_the_directors_
         "framing", "Cadrage", "director", "Construction", "card-handler · Un tableau", True,
     )  # fmt: skip
     kinds = [(r.kind, r.session_name or r.text) for r in framing.rows]
-    assert (
-        ("run", "card-handler · Un tableau") in kinds and ("run", "sub") in kinds and ("wait", "Verdict de cadrage") in kinds
-    )  # its sub-session's too
-    assert [(r.status, r.open) for r in framing.rows if r.kind == "run"] == [("done", False), ("failed", False), ("starting", True)]  # the
-    # decision, told to the handler, woke it
+    assert ("run", "card-handler · Un tableau") in kinds and ("run", "sub") in kinds and ("wait", "Verdict de cadrage") in kinds
+    assert [(r.status, r.open) for r in framing.rows if r.kind == "run"] == [("done", False), ("failed", False), ("starting", True)]
     assert next(r for r in framing.rows if r.kind == "artifact").actor_name == "card-handler · Un tableau"
     assert [(f.kind, f.count) for f in t.friction] == [("failed", 1)]
     assert (t.runs, t.sessions, t.interventions) == (3, 2, 1)
@@ -206,10 +200,10 @@ def test_aside_time_is_the_directors_wait_and_nothing_else_moves():
         *FRAMED[:2],
         line(3, "10:10", "paused", "le temps de réfléchir"),
         line(4, "10:40", "resumed"),
-        line(5, "10:50", "resumed"),  # a resumption nothing paused changes nothing
+        line(5, "10:50", "resumed"),
     ]
     t = timeline(journal, [], [()] * 5, end=at("11:00"), live=True)
-    assert t.split == Split(work=0, wait=1800, system=1800) and t.waiting == 0  # the Director is not awaited for a verdict
+    assert t.split == Split(work=0, wait=1800, system=1800) and t.waiting == 0
     assert t.friction == {}  # an aside stretch is a choice, not a long wait to blame
 
 
@@ -242,7 +236,7 @@ def test_a_job_is_a_row_of_the_phase_it_was_asked_in_with_its_wait_its_run_and_i
     done = job(13, "10:42", "10:42:30", "10:50", "ok", 0)
     (row,) = jobs_of(timeline(FRAMED, RUNS, AWAITED, jobs=[done], end=at("11:00"), live=True).phases[1])
     assert (row.queued, row.seconds, row.friction) == (30, 450, False)
-    cancelled = job(14, "10:45", "", "10:48", "cancelled")  # asked, then cancelled in line: no run
+    cancelled = job(14, "10:45", "", "10:48", "cancelled")
     (row,) = jobs_of(timeline(FRAMED, RUNS, AWAITED, jobs=[cancelled], end=at("11:00"), live=True).phases[1])
     assert (row.queued, row.seconds, row.friction) == (180, 0, False)
 
@@ -279,8 +273,8 @@ def test_over_twenty_minutes_in_line_is_a_long_queue():
 
 
 def test_a_live_job_lasts_to_the_end_of_the_timeline():
-    running = job(1, "10:44", "10:50")  # runs
-    queued = job(2, "10:45")  # still in line
+    running = job(1, "10:44", "10:50")
+    queued = job(2, "10:45")
     t = timeline(FRAMED, RUNS, AWAITED, jobs=[running, queued], end=at("11:00"), live=True)
     by = {r.job.id: r for r in jobs_of(t.phases[1])}
     assert (by[1].queued, by[1].seconds) == (360, 600)
@@ -289,7 +283,7 @@ def test_a_live_job_lasts_to_the_end_of_the_timeline():
     assert not by[1].friction and not by[2].friction
 
 
-BUILD = [line(1, "10:00", "created", "Un tableau"), line(2, "10:00", "state", "build")]  # a card in one state from 10:00
+BUILD = [line(1, "10:00", "created", "Un tableau"), line(2, "10:00", "state", "build")]
 
 
 def five(t):
@@ -363,8 +357,6 @@ def test_a_card_waiting_for_a_place_on_its_board_stays_system():
     assert five(t) == (10, 0, 0, 0, 50)  # nothing runs, no job waits: the board's capacity is `system`, never `job_queued`
 
 
-# ---- the lead: the time of the delay, from birth to success (T4 of card 263)
-
 ENDS = """
 [board]
 name = "Fins"
@@ -401,7 +393,7 @@ def test_the_total_of_a_succeeded_card_stops_at_its_success_when_it_is_left_in_p
     c = _started(world)
     world.at = "2026-11-20T10:40:00Z"
     world.cards.set(c, Change.to_state("done"))
-    world.at = "2026-11-20T14:20:00Z"  # left in place, not archived: the timeline runs on to now
+    world.at = "2026-11-20T14:20:00Z"
     t = world.cards.timeline(c)
     state_at = world.cards.get(c).card.state_at
     assert t.lead is not None and t.lead.total_s == 2400 == (instant(state_at) - instant("2026-11-20T10:00:00Z")).seconds

@@ -45,7 +45,7 @@ def test_a_file_is_put_back_in_mode_0600(tmp_path):
     f.chmod(0o644)
     dotenv.secure(f)
     assert stat.S_IMODE(f.stat().st_mode) == 0o600
-    dotenv.secure(tmp_path / "none")  # no file: nothing to do
+    dotenv.secure(tmp_path / "none")
 
 
 def test_present_names_the_variables_that_have_a_value_and_never_a_value(tmp_path):

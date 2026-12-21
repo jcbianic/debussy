@@ -74,10 +74,10 @@ def test_a_delegation_resumed_by_its_session_name_is_a_resume_without_the_brief(
 def test_the_pass_after_a_wait_launches_with_the_terms_of_the_day_not_the_kept_kit(world):
     world.sessions.set_ceilings(SetCeilings(cap=1))
     busy = tell(world, name="lead-8", birth=Birth(role="lead", owner="ticket:8", cwd="/w", brief="Autre."))
-    held = tell(world)  # no place: its message waits for the pass
+    held = tell(world)
     assert held.outcome == "held" and len(world.agent.launches) == 1
     cast(world, "b")
-    end(world, busy)  # the place is free again, the pass launches the held birth
+    end(world, busy)
     launch, resumes = world.agent.launches[-1]
     assert resumes is None and launch.prompt.startswith(BRIEF)
     assert given(launch).startswith("Tu t'appelles Bruno.") and "Alma" not in given(launch)
@@ -98,7 +98,7 @@ def test_a_failed_launch_retried_by_the_pass_is_a_birth_again_with_the_day_s_tex
 
 def test_a_relief_starts_a_new_session_born_of_the_day_with_its_brief_first(world):
     first = tell(world)
-    end(world, first, used=150_000, window=200_000)  # past the threshold of an instance that says none
+    end(world, first, used=150_000, window=200_000)
     cast(world, "b")
     second = tell(world, "Continue.")
     launch, resumes = world.agent.launches[-1]

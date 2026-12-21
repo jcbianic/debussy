@@ -74,8 +74,8 @@ def test_each_conversation_says_where_it_is_held_and_what_it_is_about(world, kee
 def test_a_conversation_closed_for_less_than_seven_days_stays_and_an_older_one_goes(world, keeper):
     recent = world.assignments.tell(Conversation(agent="lead", text="Récent"), DIRECTOR)
     old = world.assignments.tell(Conversation(agent="lead", text="Ancien", new=True), DIRECTOR)
-    closed_at(world, recent, "2026-11-21T12:00:00Z")  # 6 days
-    closed_at(world, old, "2026-11-19T11:00:00Z")  # 8 days
+    closed_at(world, recent, "2026-11-21T12:00:00Z")
+    closed_at(world, old, "2026-11-19T11:00:00Z")
     assert kinds(keeper) == [("talk", "talk-lead")]
 
 

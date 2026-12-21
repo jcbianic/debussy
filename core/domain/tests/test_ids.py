@@ -29,7 +29,7 @@ def test_an_id_emitted_is_six_characters_of_crockfords_base32_the_first_a_letter
     ids = {Ids(ledger).emit("thing") for _ in range(500)}
     assert all(len(i) == 6 and i[0] in LETTERS and set(i[1:]) <= set(SYMBOLS) for i in ids)
     assert all(FORMAT.fullmatch(i) and is_issued(i) for i in ids)
-    assert len(ids) == 500  # drawn at random, none twice
+    assert len(ids) == 500
 
 
 def test_the_format_tells_an_id_from_a_word_a_number_or_a_longer_one():
@@ -43,7 +43,7 @@ def test_an_id_emitted_is_in_the_registry_from_its_birth(ledger):
     ids = Ids(ledger)
     one = ids.emit("thing")
     assert is_issued(one) and ids.known(one, "thing")
-    assert not ids.known(one, "other")  # an id of another kind is not found: no more than an unknown one
+    assert not ids.known(one, "other")
     assert not ids.known("k7m2qx", "thing")
 
 
@@ -128,5 +128,5 @@ def test_admits_inscribes_inside_the_caller_s_transaction(ledger):
     with pytest.raises(RuntimeError), ledger.transaction():
         assert ids.admits("k7m2qx", "thing")
         raise RuntimeError("the caller's transaction goes back")
-    assert not ids.known("k7m2qx", "thing")  # inscribed with it, gone with it
+    assert not ids.known("k7m2qx", "thing")
     assert ids.admits("k7m2qx", "thing") and ids.known("k7m2qx", "thing")

@@ -27,7 +27,7 @@ def test_the_kit_a_session_starts_with_is_given_to_each_of_its_runs(world):
     world.agent.finish(first.run)
     world.sessions.sweep()
     again(world)
-    assert world.agent.launches[-1][0].kit == KIT and world.agent.launches[-1][1] is not None  # a resume, the same kit
+    assert world.agent.launches[-1][0].kit == KIT and world.agent.launches[-1][1] is not None
 
 
 def test_a_session_started_with_no_kit_is_launched_with_none(world):

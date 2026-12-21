@@ -31,9 +31,6 @@ def refusal(fn):
     return e.value
 
 
-# ---- create
-
-
 def test_a_new_card_has_a_number_and_no_state_and_the_journal_says_who_created_it(world):
     c = card(world, brief="Une page qui liste les sessions.")
     assert (c.id, c.title, c.board, c.state, c.requester) == (1, "Le tableau des sessions", "", "", "director")
@@ -68,7 +65,7 @@ def test_a_session_that_creates_and_moves_a_card_is_keyed_by_its_id_and_read_by_
     assert {(e.actor, e.actor_name) for e in world.cards.get(str(c.id)).journal} == {(lead.ref, "lead")}
     assert [x.requester_name for x in world.cards.list().cards] == ["lead"]
     assert world.cards.reads.on_board("self").columns[1].states[0].cards[0].card.requester_name == "lead"
-    assert card(world, caller=Caller("session", "id-gone")).requester_name == "id-gone"  # no such session: shown as it is
+    assert card(world, caller=Caller("session", "id-gone")).requester_name == "id-gone"
     assert card(world).requester_name == "director"
 
 
@@ -114,7 +111,7 @@ def test_a_card_names_its_board_by_the_form_of_an_id(world):
     mine = refusal(lambda: card(world, board=too_long))
     assert (mine.kind, mine.code) == (Kind.INVALID, "ID")
     assert kind_of(lambda: card(world, board="Mon Board")) == (Kind.INVALID, "ID")
-    assert world.cards.list().total == 0  # nothing was written
+    assert world.cards.list().total == 0
 
 
 def test_a_state_is_a_boards_word_on_no_board_too(world):
@@ -124,9 +121,6 @@ def test_a_state_is_a_boards_word_on_no_board_too(world):
         assert refusal(lambda b=bad: card(world, state=b)).why == refusal(lambda b=bad: world.cards.set(str(c.id), Change.to_state(b))).why
     assert card(world, state="x" * 40).state == "x" * 40
     assert world.cards.list().total == 2
-
-
-# ---- get
 
 
 def test_a_card_is_found_by_its_number_only(world):
@@ -142,9 +136,6 @@ def test_a_card_shows_the_sessions_it_owns_archived_ones_too(world):
     world.sessions.tell(Tell(name="old", text="x", start=Start(owner=f"card:{c.id}")))
     world.sessions.archive("old")
     assert {s.name for s in world.cards.get(str(c.id)).sessions} == {"orch", "old"}
-
-
-# ---- list
 
 
 def test_every_board_s_cards_are_counted_by_state_from_the_ledger_alone(world):
@@ -169,7 +160,7 @@ def test_the_list_is_newest_first_narrowed_and_paged(world):
     assert [c.title for c in world.cards.list().cards] == ["Troisième", "Deuxième", "Première"]
     assert [c.title for c in world.cards.list(board="self").cards] == ["Troisième", "Première"]
     assert [c.title for c in world.cards.list(state="draft").cards] == ["Deuxième", "Première"]
-    assert [c.title for c in world.cards.list(query="TABLEAU").cards] == ["Deuxième"]  # the brief too, whatever the case
+    assert [c.title for c in world.cards.list(query="TABLEAU").cards] == ["Deuxième"]
     page = world.cards.list(limit=1, offset=1)
     assert [c.title for c in page.cards] == ["Deuxième"] and page.total == 3
     assert [c.title for c in world.cards.list(offset=2).cards] == ["Première"]
@@ -186,9 +177,9 @@ def test_a_board_search_keeps_the_cards_whose_title_brief_or_number_match(world)
         return sorted(c.card.title for col in on.columns for s in col.states for c in s.cards)
 
     assert titles() == ["Deuxième", "Première"]
-    assert titles(query="TABLEAU") == ["Deuxième"]  # the brief, whatever the case
+    assert titles(query="TABLEAU") == ["Deuxième"]
     assert titles(query="prem") == ["Première"]
-    assert titles(query=f"#{first.id}") == ["Première"] and titles(query=str(first.id)) == ["Première"]  # its number
+    assert titles(query=f"#{first.id}") == ["Première"] and titles(query=str(first.id)) == ["Première"]
     assert world.cards.reads.on_board("self", query="tableau").total == 1
     assert titles(query="rien") == [] and world.cards.reads.on_board("self", query="rien").total == 0
 
@@ -198,10 +189,10 @@ def test_the_list_may_be_narrowed_to_the_cards_named(world):
     a, b, c = (card(world, t, board="self") for t in ("A", "B", "C"))
     assert [x.title for x in world.cards.list(ids=[a.id, c.id]).cards] == ["C", "A"]
     assert world.cards.list(ids=[a.id, c.id]).total == 2
-    assert world.cards.list(ids=[a.id, 999]).total == 1  # a number that is no card is left out
-    assert world.cards.list(ids=[]).cards == [] and world.cards.list(ids=[]).total == 0  # none named: none
+    assert world.cards.list(ids=[a.id, 999]).total == 1
+    assert world.cards.list(ids=[]).cards == [] and world.cards.list(ids=[]).total == 0
     world.cards.set(str(b.id), Change.archived())
-    assert [x.title for x in world.cards.list(ids=[a.id, b.id]).cards] == ["A"]  # the archived ones stay out, as by default
+    assert [x.title for x in world.cards.list(ids=[a.id, b.id]).cards] == ["A"]
     assert world.cards.list(ids=[a.id, b.id], archived=None).total == 2
     assert [x.title for x in world.cards.list(ids=[a.id, c.id], limit=1).cards] == ["C"]
 
@@ -217,9 +208,9 @@ def test_a_board_shows_only_the_cards_named_and_past_the_default_cap(world):
         return sorted(c.card.title for col in on.columns for s in col.states for c in s.cards), on.total
 
     assert titles(only=[b.id]) == (["B"], 1)
-    assert titles(only=[a.id, b.id, other.id]) == (["A", "B"], 2)  # a card of another board is not on this one
+    assert titles(only=[a.id, b.id, other.id]) == (["A", "B"], 2)
     assert titles(only=[]) == ([], 0)
-    assert titles(only=[a.id], query="B") == ([], 0)  # the search narrows it further
+    assert titles(only=[a.id], query="B") == ([], 0)
     assert titles() == (["A", "B"], 2)
 
 
@@ -228,10 +219,7 @@ def test_a_board_page_of_named_cards_has_no_cap(world):
     made = [card(world, f"C{i}", board="self").id for i in range(503)]
     on = world.cards.reads.on_board("self", only=made)
     assert sum(col.count for col in on.columns) == 503 and on.total == 503
-    assert sum(col.count for col in world.cards.reads.on_board("self").columns) == 503  # all in progress: none is cut
-
-
-# ---- set: its state
+    assert sum(col.count for col in world.cards.reads.on_board("self").columns) == 503
 
 
 def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
@@ -245,7 +233,7 @@ def test_the_state_becomes_any_word_and_the_journal_says_who_and_when(world):
 def test_a_card_keeps_when_it_entered_its_state_and_archiving_does_not_move_it(world):
     world.add_board("self", "draft", "shipped")
     c = card(world, board="self")
-    assert c.state_at == c.created_at and card(world).state_at == ""  # on no board, no state: no moment
+    assert c.state_at == c.created_at and card(world).state_at == ""
     moved = world.cards.set(str(c.id), Change.to_state("shipped"))
     assert moved.state_at == moved.updated_at and moved.state_at > c.state_at
     assert world.cards.set(str(c.id), Change.archived()).state_at == moved.state_at
@@ -327,7 +315,7 @@ def test_a_boards_cards_are_placed_in_its_columns_with_the_states_they_may_be_mo
         p.card.id for p in on.columns[0].states[0].cards
     ]
     assert world.cards.set(str(b.id), Change.to_state("done")).state == "done"
-    on = world.cards.reads.on_board("flux")  # back on a state of the board: its `from` holds again
+    on = world.cards.reads.on_board("flux")
     assert on.strays == [] and offered(on.columns[2].states[0].cards[0]) == (["todo"], ["review"])
     assert kind_of(lambda: world.cards.reads.on_board("absent")) == (Kind.NOT_FOUND, "UNKNOWN")
 
@@ -407,9 +395,6 @@ def test_a_state_is_a_word_and_a_card_must_exist(world):
     assert kind_of(lambda: world.cards.set("9", Change.to_state("x"))) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
-# ---- archive
-
-
 def test_an_archived_card_keeps_its_journal_which_says_who_archived_it_and_why(world):
     c = card(world, state="draft")
     a = world.cards.set(str(c.id), Change.archived(reason="  en double  "), Caller("session", "id-0007"))
@@ -421,7 +406,7 @@ def test_an_archived_card_keeps_its_journal_which_says_who_archived_it_and_why(w
         ("state", "director", "draft"),
         ("archived", "id-0007", "en double"),
     ]
-    assert card(world).id == 2  # a number is never given twice
+    assert card(world).id == 2
 
 
 def test_an_archived_card_leaves_the_default_lists_and_its_board(world):
@@ -448,7 +433,7 @@ def test_an_archived_card_no_longer_changes_state(world):
     c = str(card(world, state="draft").id)
     world.cards.set(c, Change.archived())
     assert kind_of(lambda: world.cards.set(c, Change.to_state("shipped"))) == (Kind.REFUSED, "ARCHIVED")
-    assert kind_of(lambda: world.cards.set(c, Change.to_state("draft"))) == (Kind.REFUSED, "ARCHIVED")  # the same word too: nothing moves
+    assert kind_of(lambda: world.cards.set(c, Change.to_state("draft"))) == (Kind.REFUSED, "ARCHIVED")
     assert world.cards.get(c).card.state == "draft" and len(world.cards.get(c).journal) == 3
 
 
@@ -458,9 +443,6 @@ def test_a_card_that_owns_sessions_is_archived_and_still_shows_them(world):
     world.cards.set(str(c.id), Change.archived())  # nothing is destroyed: `card:1` still answers, and nothing is stopped
     assert [s.name for s in world.cards.get(str(c.id)).sessions] == ["orch"] and not world.agent.stopped
     assert kind_of(lambda: world.cards.set("9", Change.archived())) == (Kind.NOT_FOUND, "UNKNOWN")
-
-
-# ---- set: archived, back
 
 
 def test_an_unarchived_card_is_back_and_its_journal_says_who_brought_it_back_and_why(world):
@@ -535,8 +517,6 @@ def test_the_migration_that_brings_state_at_reads_it_from_the_journal(tmp_path):
     assert {c.title: c.state_at for c in CardStore(open_ledger(path, migrate=True)).listed(archived=None)} == {"Avec": "t2", "Sans": ""}
 
 
-# ---- its type, which framing may change (ADR 0030)
-
 TYPED = (
     '[board]\nname = "Flux"\n[[states]]\nid = "todo"\n[[states]]\nid = "doing"\nfrom = ["todo"]\n[[states]]\nid = "done"\n'
     'end = "success"\n[[states]]\nid = "dropped"\nend = "failure"\n'
@@ -549,8 +529,8 @@ def test_a_card_is_born_where_its_type_is_and_moves_along_its_path(world):
     world.define("flux", TYPED + '[[types]]\nid = "suite"\nstates = ["doing", "done"]\n')
     assert card(world, board="flux", type="suite").state == "doing"  # todo is off its path: its path's first
     e, v = str(card(world, board="flux").id), str(card(world, board="flux", type="vite").id)
-    assert kind_of(lambda: world.cards.set(e, Change.to_state("done"))) == (Kind.REFUSED, "FROM")  # an evolution goes through doing
-    assert world.cards.set(v, Change.to_state("done")).state == "done"  # a vite does not
+    assert kind_of(lambda: world.cards.set(e, Change.to_state("done"))) == (Kind.REFUSED, "FROM")
+    assert world.cards.set(v, Change.to_state("done")).state == "done"
     assert kind_of(lambda: world.cards.set(v, Change.to_state("doing"))) == (Kind.REFUSED, "PATH")
     world.define("nu", '[board]\nname = "Nu"\n[[states]]\nid = "todo"\n')
     assert kind_of(lambda: card(world, board="nu")) == (Kind.REFUSED, "NO_TYPE")
@@ -561,7 +541,7 @@ def test_a_cards_type_changes_while_its_state_is_on_the_new_path_and_the_journal
     c = str(card(world, board="flux").id)
     assert [(t.type, t.refused) for t in world.cards.get(c).retypes] == [("vite", "")]
     assert world.cards.set(c, Change.to_type("vite"), Caller("session", "id-0001")).type == "vite"
-    assert world.cards.set(c, Change.to_type("vite")).type == "vite"  # the same again changes nothing
+    assert world.cards.set(c, Change.to_type("vite")).type == "vite"
     assert [(e.kind, e.text, e.actor) for e in world.cards.get(c).journal if e.kind == "type"] == [("type", "vite", "id-0001")]
     world.cards.set(c, Change.to_type("evolution"))
     world.cards.set(c, Change.to_state("doing"))
@@ -577,7 +557,7 @@ def test_a_cards_type_changes_while_its_state_is_on_the_new_path_and_the_journal
 
 
 def test_a_card_is_renamed_and_the_journal_says_who_from_what_and_to_what(world):
-    c = str(card(world, "Idée vague", caller=Caller("session", "id-0001")).id)  # a title the Director did not give
+    c = str(card(world, "Idée vague", caller=Caller("session", "id-0001")).id)
     before = world.cards.get(c).card.updated_at
     assert world.cards.set(c, Change.titled("  Un titre précis "), Caller("session", "id-0001")).title == "Un titre précis"
     d = world.cards.get(c)
@@ -636,12 +616,9 @@ def test_a_card_off_its_path_or_its_type_is_a_stray_which_the_steward_puts_back(
     on = world.cards.reads.on_board("flux")
     assert [p.card.id for p in on.strays] == [c.id] and world.cards.get(str(c.id)).stray
     assert world.cards.set(str(c.id), Change.to_type("vite")).type == "vite"  # off its type: any, though doing is off the path of a vite
-    assert [p.card.id for p in world.cards.reads.on_board("flux").strays] == [c.id]  # a vite at doing: off its path
-    assert world.cards.set(str(c.id), Change.to_state("dropped")).state == "dropped"  # a stray goes anywhere on its path
+    assert [p.card.id for p in world.cards.reads.on_board("flux").strays] == [c.id]
+    assert world.cards.set(str(c.id), Change.to_state("dropped")).state == "dropped"
     assert world.cards.reads.on_board("flux").strays == [] and not world.cards.get(str(c.id)).stray
-
-
-# ---- its handler changes session at its post's threshold (ADR 0042, D5, D6)
 
 
 def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_at_it_staying_one_agent(world):
@@ -658,6 +635,6 @@ def test_a_card_s_handler_is_born_with_its_post_s_threshold_and_changes_session_
     world.cards.tell(str(c.id), "Et la suite ?")
     d = world.cards.get(str(c.id))
     assert d.handler.id != first.id and d.handler.name == first.name
-    assert len(world.assignments.owned_by([f"card:{c.id}"])[f"card:{c.id}"].assignments) == 1  # the card stays one agent's
+    assert len(world.assignments.owned_by([f"card:{c.id}"])[f"card:{c.id}"].assignments) == 1
     assert world.assignments.terms(d.handler.owner, d.handler.role).at == 0.5
     assert "Cadrage écrit." in world.agent.launches[-1][0].prompt

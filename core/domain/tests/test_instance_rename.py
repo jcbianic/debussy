@@ -24,9 +24,9 @@ def keeper(world, folder, tmp_path):
 
 
 def test_the_name_line_is_given_its_new_value_and_the_rest_kept():
-    assert with_name(TOML, 'Le "Démo"') == TOML.replace('"Démo"', '"Le \\"Démo\\""')  # the comment, the other table, kept
+    assert with_name(TOML, 'Le "Démo"') == TOML.replace('"Démo"', '"Le \\"Démo\\""')
     assert with_name("[instance]\nname = 'x'\n", "y") == '[instance]\nname = "y"\n'
-    for text in ('instance.id = "x"\n', '[instance]\nid = "x"\n[tools]\nname = "t"\n'):  # no table, or no name in it
+    for text in ('instance.id = "x"\n', '[instance]\nid = "x"\n[tools]\nname = "t"\n'):
         with pytest.raises(DomainError) as e:
             with_name(text, "y")
         assert e.value.kind is Kind.INVALID

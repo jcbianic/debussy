@@ -45,8 +45,6 @@ def test_a_state_that_declares_no_sort_keeps_its_cards_newest_first(world):
     assert numbers(world, "doing") == [cards[3], cards[1]]
 
 
-# ---- the rule, pure
-
 T1, T2, T3 = "2026-11-20T10:00:00Z", "2026-11-20T11:00:00Z", "2026-11-20T12:00:00Z"
 ALL: tuple[ActivityWord, ...] = ("asks", "awaits", "running", "idle")
 
@@ -96,9 +94,6 @@ def test_the_order_does_not_depend_on_the_order_the_cards_come_in():
     for seed in range(5):
         shuffled = random.Random(seed).sample(cards, len(cards))
         assert ordered(sort, shuffled) == want
-
-
-# ---- the board's page
 
 
 WORK = """
@@ -162,7 +157,7 @@ def test_the_sort_changes_with_the_file_and_without_a_restart(world):
     tick(world, 1)
     world.cards.set(str(c1), Change.to_state("done"))
     assert numbers(world, "done", "work") == [c1, c2]
-    work(world)  # the file rewritten with no sort: the order as before
+    work(world)
     assert numbers(world, "done", "work") == [c2, c1]
 
 

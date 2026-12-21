@@ -44,7 +44,7 @@ def test_an_installed_debussy_asks_its_update_for_the_newest_version_of_its_chan
 
 def test_it_may_be_asked_for_another_version_above_the_running_one(world, folder, tmp_path):
     here = installed(world, folder, tmp_path)
-    here.update("v0.1.0")  # as a tag says it
+    here.update("v0.1.0")
     assert here.phase().target == "0.1.0"
     here.update("0.2.0")
     assert here.phase().target == "0.2.0"
@@ -78,7 +78,7 @@ def test_debussy_running_bare_has_no_instance_to_repin(world, tmp_path):
     with pytest.raises(DomainError) as e:
         here.repin(tmp_path, lambda f: None)
     assert e.value.code == "NO_INSTANCE"
-    here.update()  # as it always did: nothing to check
+    here.update()
     assert here.phase().state == "asked"
 
 
@@ -87,7 +87,7 @@ def test_following_a_pin_copies_the_ledger_then_syncs(world, folder, tmp_path):
     here = installed(world, folder, tmp_path)
     assert here.follow(lambda: seen.append("sync")) == "0.0.0" and seen == ["sync"]
     saved = tmp_path / "state" / "backups" / f"debussy-{debussy_version()}.sqlite"  # named by the version the ledger was kept at
-    with sqlite3.connect(saved) as db:  # a copy that opens: the ledger as it was
+    with sqlite3.connect(saved) as db:
         assert db.execute("SELECT count(*) FROM sqlite_master WHERE name = 'sessions'").fetchone() == (1,)
 
 

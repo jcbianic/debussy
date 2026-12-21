@@ -112,7 +112,7 @@ def test_a_decision_without_seen_is_not_a_decision():
 def test_the_card_says_what_was_seen_and_where_the_gate_stands(stale):
     d = stale.cards.get("1")
     assert d.seen == d.journal[-1].id and d.gate <= d.seen
-    assert d.gate == next(x.id for x in reversed(d.journal) if x.kind == "artifact")  # the deposit changed the gate
+    assert d.gate == next(x.id for x in reversed(d.journal) if x.kind == "artifact")
 
 
 def test_a_decision_on_a_fresh_reading_is_taken_and_keeps_what_it_saw(stale):
@@ -210,7 +210,7 @@ def said_phase(w, tmp_path):
 
 
 def said_free(w, tmp_path):
-    put(w, tmp_path, "free:note", "n.md")  # a free deposit belongs to no gate (card 340)
+    put(w, tmp_path, "free:note", "n.md")  # a free deposit belongs to no gate
 
 
 @pytest.mark.parametrize(
@@ -219,7 +219,7 @@ def said_free(w, tmp_path):
         pytest.param(said_free, marks=pytest.mark.proves("340:C7")),
         said_progress,
         said_phase,
-    ],  # a question that waits shuts the gate (544): not a line that changes none
+    ],  # a question that waits shuts the gate: not a line that changes none
 )
 def test_a_line_that_does_not_change_the_gate_lets_the_decision_through(stale, tmp_path, said):
     seen = seen_of(stale.cards, 1)

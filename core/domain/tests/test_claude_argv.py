@@ -116,9 +116,6 @@ def agents_of(argv: list[str]) -> dict[str, Any]:
     return agents
 
 
-# ---- no agent
-
-
 def test_a_session_with_no_agent_is_given_the_bare_command(wired):
     wired.sessions.tell(Tell(name="solo", text="hi", start=Start(cwd=str(wired.tmp))), DIRECTOR)
     wired.settle(1)
@@ -131,9 +128,6 @@ def test_a_session_with_no_agent_is_given_the_bare_command(wired):
         "--session-id",
         "sid-0001",
     ]
-
-
-# ---- what an agent's file says
 
 
 def test_an_agent_that_names_no_restriction_is_given_nothing_but_its_instructions(wired):
@@ -198,9 +192,6 @@ def test_the_skills_of_an_agent_are_its_definition_s_when_the_instance_has_no_li
     argv = wired.born()
     assert agents_of(argv)["lead"]["skills"] == ["tdd", "review"]
     assert "--setting-sources" not in argv and "--plugin-dir" not in argv
-
-
-# ---- an isolated session (ADR 0066): its own skills, the repository's settings out, its CLAUDE.md given back
 
 
 def isolated(world, tmp_path, hooks=False, context=False) -> Wired:
@@ -323,9 +314,6 @@ def test_a_script_whose_path_needs_quotes_is_given_quoted_and_under_its_event():
     assert joined({}, (), str) == {}
 
 
-# ---- a launch and a send
-
-
 def test_the_first_run_launches_a_session_and_the_next_resumes_it_with_the_same_words(wired):
     wired.agent('instructions = "Tu mènes."\nmodel = "opus"\nallowed_tools = ["Read"]\n')
     first = wired.born()
@@ -334,9 +322,6 @@ def test_the_first_run_launches_a_session_and_the_next_resumes_it_with_the_same_
     second = wired.normal(wired.seen()[1])
     assert first[-2:] == ["--session-id", "sid-0001"] and second[-2:] == ["--resume", "sid-0001"]
     assert first[:-2] == second[:-2]
-
-
-# ---- rows of before the kit: the words their starter gave, or the agent they keep, translated now
 
 
 def legacy(w: Wired, args: list[str], kept: bool) -> None:
@@ -373,9 +358,6 @@ def test_a_session_of_before_the_kit_with_no_owner_s_word_is_launched_with_the_a
     assert wired.normal(wired.seen()[0])[8:] == ["--append-system-prompt", "Ancien.", "--session-id", "sid-0001"]
 
 
-# ---- the translation itself, with no process
-
-
 @pytest.mark.parametrize("content", [None, "{}", '{"model": "x"}', "not json", '{"hooks": {}}', "[1]"])
 def test_an_isolated_kit_in_an_instance_without_hooks_in_its_settings_gets_no_settings_option(wired, content):
     claude = wired.tmp / "claude-dir"
@@ -389,9 +371,6 @@ def test_a_kit_that_is_not_isolated_is_given_none_of_the_isolation(wired):
     (wired.tmp / "claude-dir" / "settings.json").write_text(json.dumps({"hooks": HOOKS}))
     runner = ClaudeLocal(wired.logs, work=None, claude_dir=wired.tmp / "claude-dir")  # type: ignore[arg-type]
     assert runner.translate(Kit(agent="lead", context="x", folders={"a": PlaceKey("local:a")})) == []
-
-
-# ---- whole plugins (card 427): a `--plugin-dir` each, the pinned folder itself
 
 
 def plugin_dirs(args: list[str]) -> list[str]:

@@ -105,7 +105,7 @@ def test_a_tell_by_name_alone_launches_a_run_that_expects_what_the_owner_says(wo
 def test_the_pass_launches_a_waiting_message_with_the_owner_s_word(world):
     owner_expects(world, "Bash")
     first = tell(world)
-    tell(world, "et ensuite")  # waits: the run goes
+    tell(world, "et ensuite")
     world.agent.finish(first.run, result="Fait.")
     world.sessions.sweep()
     assert world.sessions.get(first.session).runs[-1].expects == ["Bash"]

@@ -58,7 +58,7 @@ def lives(w):
 
 def test_a_steward_relieve_after_reads_as_a_whole_number_from_one():
     assert grammar.parse(board("steward_relieve_after = 5\n")).cards.states[1].steward_relieve_after == 5
-    assert grammar.parse(board()).cards.states[1].steward_relieve_after == 0  # absent: no relief by the count
+    assert grammar.parse(board()).cards.states[1].steward_relieve_after == 0
 
 
 @pytest.mark.parametrize("value", ["0", "-1", '"5"', "true", "2.5"])
@@ -96,10 +96,10 @@ def serve(w, said="Fait."):
 def test_a_steward_is_relieved_at_the_nth_card_that_entered_its_state(two):
     serve(two)
     two.debussy.sweep()
-    assert lives(two) == [False]  # one card of two: it goes on
+    assert lives(two) == [False]
     serve(two, "La carte deux est posée.")
     two.debussy.sweep()
-    assert lives(two) == [False, True]  # the second: relieved (newest first)
+    assert lives(two) == [False, True]
     assert "La carte deux est posée." in two.agent.launches[-1][0].prompt
     lines = [x.text for x in two.journal.page("board:tempo").lines if x.kind == "handover"]
     assert lines == ["stage-tempo-landing : La carte deux est posée."]
@@ -111,12 +111,12 @@ def test_the_relief_starts_again_from_zero(two):
     tick(two)  # the pass comes after the cards entered
     two.debussy.sweep()
     assert lives(two) == [False, True]
-    finish(two)  # the relief answers its handover
+    finish(two)
     tick(two)
     land(two)
     finish(two)
     two.debussy.sweep()
-    assert lives(two) == [False, True]  # one card of its own: not yet
+    assert lives(two) == [False, True]
     serve(two)
     two.debussy.sweep()
     assert lives(two) == [False, True, True]
@@ -125,7 +125,7 @@ def test_the_relief_starts_again_from_zero(two):
 def test_a_steward_working_is_not_relieved_before_it_rests(two):
     serve(two)
     tick(two)
-    land(two)  # the second card, the steward still on it
+    land(two)
     two.debussy.sweep()
     assert lives(two) == [False]
 

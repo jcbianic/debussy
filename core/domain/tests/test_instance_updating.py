@@ -108,7 +108,7 @@ def test_a_newer_cycle_over_ours_before_the_target_is_a_cycle_failure(drafted_re
     keeper.publish_asked(following(r))
     cycle = Cycle(r.state)
     cycle.take()
-    cycle.settle("0.0.0")  # a restart took the slot meanwhile
+    cycle.settle("0.0.0")
     r.world.runtime_for(r.settings).restart()
     cycle.take()
     assert keeper.state().update.reason == "cycle"
@@ -182,7 +182,7 @@ def test_an_alignment_after_the_merge_whose_follow_up_raises_is_a_cycle_failure_
     keeper = r.world.keeper(named(r))
     r.world.published = ["0.0.2"]
     keeper.update(DIRECTOR, "0.0.2", lock=lock, follow=lambda version: "asked")
-    git(r.root, "checkout", "--", ".")  # what the gesture wrote in the root: the merged pull request carries it
+    git(r.root, "checkout", "--", ".")
     r.land({"pyproject.toml": PYPROJECT.format(pin="0.0.2")}, "pin")
 
     def follow(version):

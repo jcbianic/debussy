@@ -184,13 +184,13 @@ def test_a_citation_of_a_type_the_same_run_deposited_is_dropped_and_a_queued_mes
     assert cites("framing", V1, bubbles=[said(0, "framing", 7)]) == []
 
 
-def test_a_word_inside_a_name_of_a_session_a_file_or_a_path_is_not_a_citation():  # noise of the measure, card 555
+def test_a_word_inside_a_name_of_a_session_a_file_or_a_path_is_not_a_citation():  # noise of the measure
     text = "voir cadrage-546, `cadrage.md`, /tmp/card-12/framing/x.png et framing-12"
     assert cites(text, V1) == []
     assert [m.type for m in cites("le cadrage, puis (framing).", V1)] == ["framing"]
 
 
-def test_a_type_that_asks_not_to_be_named_is_cited_by_its_address_only():  # measure of the labels, card 555
+def test_a_type_that_asks_not_to_be_named_is_cited_by_its_address_only():  # measure of the labels
     quiet = shelves(Bare(types=[Bare(type="framing", label="Cadrage", form="file", cite=False, versions=[Bare(n=1, deposits=V1)])]))
     assert mk.marks(quiet, TWO_RUNS, NOW, 12, [said(2, "le cadrage, framing")]) == mk.marks(quiet, TWO_RUNS, NOW, 12, [])
     [m] = [x for x in mk.marks(quiet, TWO_RUNS, NOW, 12, [said(2, "/cards/12/artifacts/framing/1")]) if x.kind == "cite"]

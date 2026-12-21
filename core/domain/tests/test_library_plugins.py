@@ -81,7 +81,7 @@ def by_name(library):
     return {s.name: s for s in library.catalogue()}
 
 
-def test_pinning_a_folder_of_a_source_writes_a_plugin_line_at_the_commit_its_copy_holds(world, library, remote):  # 427:C1
+def test_pinning_a_folder_of_a_source_writes_a_plugin_line_at_the_commit_its_copy_holds(world, library, remote):
     head = git.revision(library._up.copy("acme/impeccable"))
     shown = library.pin_plugin("acme/impeccable", "plugin", DIRECTOR)
     assert (shown.name, shown.form, shown.state, shown.version) == ("impeccable", "plugin", "pulled", (head or "")[:7])
@@ -89,7 +89,7 @@ def test_pinning_a_folder_of_a_source_writes_a_plugin_line_at_the_commit_its_cop
     assert "skill" not in toml(world)
 
 
-def test_a_folder_without_a_manifest_is_refused_and_the_refusal_names_the_missing_file(world, library):  # 427:C1
+def test_a_folder_without_a_manifest_is_refused_and_the_refusal_names_the_missing_file(world, library):
     with pytest.raises(DomainError) as e:
         library.pin_plugin("acme/impeccable", "bare", DIRECTOR)
     assert (e.value.kind, e.value.code) == ("invalid", "NO_PLUGIN")
@@ -97,7 +97,7 @@ def test_a_folder_without_a_manifest_is_refused_and_the_refusal_names_the_missin
     assert "plugin" not in toml(world)
 
 
-def test_the_catalogue_says_what_a_pinned_plugin_brings(library):  # 427:C2
+def test_the_catalogue_says_what_a_pinned_plugin_brings(library):
     library.pin_plugin("acme/impeccable", "plugin", DIRECTOR)
     found = by_name(library)["impeccable"]
     assert found.brings == {"skills": 1, "hooks": 3, "agents": 5}
@@ -123,7 +123,7 @@ def test_a_plugin_is_named_by_its_manifest_and_a_name_the_catalogue_holds_is_ref
     remote.commit("other")
     library.update("", DIRECTOR)
     assert library.pin_plugin("acme/impeccable", "other", DIRECTOR).name == "renamed"
-    library.pull(["x"], DIRECTOR)  # a skill pulled: the name is held
+    library.pull(["x"], DIRECTOR)
     lay(remote, "again", "x")
     remote.commit("again")
     library.update("", DIRECTOR)

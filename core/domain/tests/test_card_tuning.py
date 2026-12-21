@@ -140,7 +140,7 @@ def test_a_harness_without_models_clears_the_model_and_the_effort_and_the_journa
     h = handler(world, card)
     assert (h.model, h.effort) == ("", "")
     assert (launch_kit(world, card).model, launch_kit(world, card).effort) == ("", "")
-    assert world.cards.get(str(card)).card.tuning == Tuning(harness="vibe")  # what is kept is what holds
+    assert world.cards.get(str(card)).card.tuning == Tuning(harness="vibe")
     line = next(e.text for e in world.cards.get(str(card)).journal if "non tenu" in e.text)
     assert line.startswith("⚠ non tenu par Mistral Vibe :") and "Bash(rm *)" in line and "github" in line
 

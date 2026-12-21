@@ -76,7 +76,7 @@ def row(got, n):
 def test_a_pull_group_lists_its_open_pull_requests_each_with_the_card_that_arms_or_holds_it(listed):
     for n in (1, 2, 3, 4):
         put(listed, n)
-    put(listed, 5, labels=("autre",))  # not this group's label
+    put(listed, 5, labels=("autre",))
     listed.define("r", HOLDER)
     armed = listed.cards.create(Pulled(board="p", pull="1"))
     holder = listed.cards.create(NewCard(board="r", title="Relecture", type="work"))
@@ -145,7 +145,7 @@ def test_last_type_is_the_type_of_the_last_card_armed_from_a_pull_request_on_the
         put(listed, n)
     assert listed.cards.pullables("p").last_type == "" and listed.cards.pullable("p", "#3").last_type == ""
     listed.cards.create(Pulled(board="p", pull="1", type="reprise"))
-    listed.cards.create(NewCard(board="p", title="Une idée", type="idea"))  # not armed from a pull request
+    listed.cards.create(NewCard(board="p", title="Une idée", type="idea"))
     assert listed.cards.pullables("p").last_type == "reprise" and listed.cards.pullable("p", "#3").last_type == "reprise"
-    listed.cards.set(str(listed.cards.list().cards[0].id), Change.archived(reason="x"), DIRECTOR)  # the register keeps archived cards too
+    listed.cards.set(str(listed.cards.list().cards[0].id), Change.archived(reason="x"), DIRECTOR)
     assert listed.cards.pullable("p", "#3").last_type == "reprise"

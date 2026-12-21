@@ -205,7 +205,7 @@ def test_the_root_of_a_tree_is_the_nearest_folder_that_holds_git_s_folder_or_fil
     (tmp_path / "repo" / "a" / "b").mkdir(parents=True)
     (tmp_path / "repo" / ".git").mkdir()
     (tmp_path / "wt").mkdir()
-    (tmp_path / "wt" / ".git").write_text("gitdir: elsewhere\n")  # a linked worktree
+    (tmp_path / "wt" / ".git").write_text("gitdir: elsewhere\n")
     assert root(tmp_path / "repo" / "a" / "b") == tmp_path / "repo" and root(tmp_path / "wt") == tmp_path / "wt"
     assert root(tmp_path / "nowhere") is None or root(tmp_path / "nowhere") != tmp_path / "repo"
     assert is_repository(tmp_path / "repo") and is_repository(tmp_path / "wt")  # a repository of its own: a folder or a file
@@ -240,7 +240,7 @@ def test_a_branch_is_found_by_its_name_and_what_it_changed_read_against_origin_h
     assert isinstance(found, BranchChanges) and found.branch == "card-7-work" and found.base.name == "origin/HEAD"
     assert [f.path for f in found.files] == ["a.py"] and found.commit == g("rev-parse", "--short", "card-7-work")
     assert branch_changes(clone, Ref("card-70", prefix=True)).head.name == ""  # `card-7` is not `card-70`'s
-    assert branch_changes(tmp_path / "nowhere", CARD).answered is False  # git that says nothing: not reached, and nothing raised
+    assert branch_changes(tmp_path / "nowhere", CARD).answered is False
 
 
 def test_the_most_recent_branch_of_a_name_is_the_one_found(tmp_path, monkeypatch):
@@ -284,7 +284,7 @@ def test_a_default_head_looked_for_says_the_four_places_in_order(tmp_path):
         "refs/remotes/origin/card-7",
         "refs/remotes/origin/card-7-*",
     )
-    assert found.base.name == "origin/HEAD" and found.files == () and found.commit == ""  # the base is looked for anyway
+    assert found.base.name == "origin/HEAD" and found.files == () and found.commit == ""
 
 
 def test_a_declared_name_is_exact_local_then_origin_and_never_a_prefix(tmp_path):
@@ -297,7 +297,7 @@ def test_a_declared_name_is_exact_local_then_origin_and_never_a_prefix(tmp_path)
     assert branch_changes(clone, Ref("fix/1-x")).head.name == "fix/1-x"
     g("checkout", "-q", "main")
     g("branch", "-q", "-D", "fix/1-x")
-    assert branch_changes(clone, Ref("fix/1-x")).head.name == "origin/fix/1-x"  # only on the remote
+    assert branch_changes(clone, Ref("fix/1-x")).head.name == "origin/fix/1-x"
 
 
 def test_a_declared_base_is_exact_origin_then_local_and_never_a_prefix(tmp_path):
@@ -306,7 +306,7 @@ def test_a_declared_base_is_exact_origin_then_local_and_never_a_prefix(tmp_path)
     g("commit", "-q", "--allow-empty", "-m", "x")
     g("push", "-q", "origin", "fix/1-x")
     found = branch_changes(clone, CARD, Ref("fix/1")).base
-    assert found.name == "" and found.looked == ("refs/remotes/origin/fix/1", "refs/heads/fix/1")  # `fix/1` is not `fix/1-x`
+    assert found.name == "" and found.looked == ("refs/remotes/origin/fix/1", "refs/heads/fix/1")
     found = branch_changes(clone, CARD, Ref("fix/1-x")).base
     assert found.name == "origin/fix/1-x" and found.remote  # the same name local and on origin: origin wins
     g("branch", "-q", "local-only")
@@ -346,9 +346,6 @@ def test_an_address_is_a_pull_request_s_by_the_one_rule():
     assert is_pull("https://github.com/acme/app/pull/12") and not is_pull("https://github.com/acme/app/issues/12")
 
 
-# --- the drift of a folder from the commit deposited
-
-
 def test_a_folder_at_the_commit_deposited_has_no_drift_and_one_ahead_or_modified_says_by_how_much(tmp_path):
     clone, g = a_clone(tmp_path)
     deposited = g("rev-parse", "HEAD")
@@ -356,7 +353,7 @@ def test_a_folder_at_the_commit_deposited_has_no_drift_and_one_ahead_or_modified
     assert d is not None and (d.head, d.ahead, d.modified) == (g("rev-parse", "--short", "HEAD"), 0, 0)
     g("commit", "-q", "--allow-empty", "-m", "one")
     g("commit", "-q", "--allow-empty", "-m", "two")
-    (clone / "a.py").write_text("x\n")  # not tracked
+    (clone / "a.py").write_text("x\n")
     (clone / "README").write_text("y\n")
     d = drift(clone, deposited)
     assert d is not None and (d.head, d.ahead, d.modified) == (g("rev-parse", "--short", "HEAD"), 2, 2)
@@ -366,11 +363,11 @@ def test_a_commit_that_is_no_longer_in_the_history_of_the_folder_is_ahead_of_not
     clone, g = a_clone(tmp_path)
     g("commit", "-q", "--allow-empty", "-m", "deposited")
     deposited = g("rev-parse", "HEAD")
-    g("reset", "-q", "--hard", "HEAD~1")  # a rebase that drops it
+    g("reset", "-q", "--hard", "HEAD~1")
     g("commit", "-q", "--allow-empty", "-m", "other")
     d = drift(clone, deposited)
     assert d is not None and d.ahead is None and d.modified == 0
-    d = drift(clone, "0123456789abcdef0123456789abcdef01234567")  # a commit git has never heard of
+    d = drift(clone, "0123456789abcdef0123456789abcdef01234567")
     assert d is not None and d.ahead is None
 
 
@@ -382,9 +379,6 @@ def test_a_folder_that_is_no_worktree_has_no_drift_even_inside_another_repositor
     assert drift(tmp_path / "nowhere", "abc") is None
     monkeypatch.setenv("PATH", "")
     assert drift(clone, "abc") is None
-
-
-# --- the tree `debussy test` measures
 
 
 def a_tree(tmp_path):
@@ -412,8 +406,8 @@ def test_what_a_tree_changed_against_its_base_counts_the_commits_and_the_working
     clone, g = a_tree(tmp_path)
     (clone / "a.py").write_text("1\n2\n3\n4\n5\n")
     g("commit", "-q", "-am", "grow")
-    (clone / "b.py").write_text("x\n")  # not committed: removes a line
-    (clone / "logo.png").write_bytes(b"\x89PNG\0\0\0")  # binary: no count
+    (clone / "b.py").write_text("x\n")
+    (clone / "logo.png").write_bytes(b"\x89PNG\0\0\0")
     t = tree(clone)
     assert t is not None and t.dirty and (t.commit, t.base) == (g("rev-parse", "--short", "HEAD"), g("rev-parse", "--short", "origin/main"))
     assert t.base != t.commit
@@ -460,12 +454,9 @@ def test_outside_a_repository_or_with_no_commit_or_with_no_git_a_tree_is_none_an
     clone, _ = a_tree(tmp_path)
     (tmp_path / "empty").mkdir()
     subprocess.run(["git", "init", "-q", str(tmp_path / "empty")], check=True)
-    assert tree(tmp_path / "nowhere") is None and tree(tmp_path / "empty") is None  # no folder; a repository with no commit
+    assert tree(tmp_path / "nowhere") is None and tree(tmp_path / "empty") is None
     monkeypatch.setenv("PATH", "")
     assert tree(clone) is None
-
-
-# ---- a library of skills: a folder at a version (ADR 0077)
 
 
 def a_library(tmp_path):
@@ -654,8 +645,8 @@ def test_a_file_is_read_as_it_is_at_a_commit_its_size_known_before_its_content(t
     fetch(copy, first)
     assert blob(copy, first, "skills/tdd/SKILL.md", 1000) == b"---\nname: tdd\n---\nTest first.\n"
     assert blob(copy, second, "skills/tdd/notes.md", 1000) == b"More.\n"
-    assert blob(copy, first, "skills/tdd/notes.md", 1000) is None  # not there at that commit
-    assert blob(copy, second, "skills/tdd", 1000) is None  # a folder is no file
+    assert blob(copy, first, "skills/tdd/notes.md", 1000) is None
+    assert blob(copy, second, "skills/tdd", 1000) is None
     with pytest.raises(DomainError) as e:
         blob(copy, second, "README.md", 5)
     assert e.value.kind == Kind.INVALID and e.value.code == "TOO_BIG"
@@ -741,10 +732,8 @@ def test_a_pull_request_says_its_head_and_base_in_the_same_call_and_cache(tmp_pa
         -1
     ] == "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid"
     (tmp_path / "args").unlink()
-    assert (
-        (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()
-    )  # kept: the second look asks nothing
-    assert Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(PR_URL) == Pull("open", "", "", "")  # a field it omits is empty
+    assert (p := gh.pull(PR_URL)) is not None and p.head == "fix/4575-y" and not (tmp_path / "args").exists()
+    assert Gh(fake_gh(tmp_path, '{"state": "OPEN"}')).pull(PR_URL) == Pull("open", "", "", "")
 
 
 def test_a_pull_address_gives_its_repository_and_number():
@@ -758,13 +747,13 @@ def test_a_base_found_only_on_the_remote_is_said_remote_with_the_last_fetch(tmp_
     clone, g = a_clone(tmp_path)
     g("update-ref", "refs/remotes/origin/epic", "HEAD")
     found = branch_changes(clone, Ref("epic"), Ref("epic"))
-    assert found.head.remote and found.base.remote and found.fetched_at == ""  # never fetched: unknown
+    assert found.head.remote and found.base.remote and found.fetched_at == ""
     (clone / ".git" / "FETCH_HEAD").write_text("")
     os.utime(clone / ".git" / "FETCH_HEAD", (86400, 86400))
     found = branch_changes(clone, Ref("epic"), Ref())
-    assert found.fetched_at == "1970-01-02T00:00:00Z" and found.base.remote  # origin/HEAD is on the remote too
+    assert found.fetched_at == "1970-01-02T00:00:00Z" and found.base.remote
     g("branch", "epic")
-    assert branch_changes(clone, Ref("epic")).head.remote is False  # a local branch is found first
+    assert branch_changes(clone, Ref("epic")).head.remote is False
 
 
 def test_a_default_head_pushed_only_is_found_on_origin_by_prefix(tmp_path):
@@ -775,7 +764,7 @@ def test_a_default_head_pushed_only_is_found_on_origin_by_prefix(tmp_path):
     g("commit", "-q", "-m", "work")
     g("push", "-q", "origin", "card-7-work")
     g("checkout", "-q", "main")
-    g("branch", "-q", "-D", "card-7-work")  # as a copy: only what was pushed
+    g("branch", "-q", "-D", "card-7-work")
     found = branch_changes(clone, CARD)
     assert found.head.name == "origin/card-7-work" and found.head.remote and [f.path for f in found.files] == ["a.py"]
     assert found.commit == g("rev-parse", "--short", "origin/card-7-work")
@@ -825,7 +814,7 @@ def test_a_whole_copy_holds_every_branch_and_no_working_tree(tmp_path):
     assert not (copy / "a.txt").exists() and not list(copy.parent.glob(".*.tmp"))  # no checkout, and the temporary renamed away
     shallow = tmp_path / "shallow"
     clone(f"file://{origin}", shallow)
-    assert (shallow / "a.txt").exists()  # the library's copy is as it was
+    assert (shallow / "a.txt").exists()
 
 
 def test_a_copy_keeps_no_local_branch_so_a_moved_base_is_read_as_it_is_on_origin(tmp_path):
@@ -887,7 +876,7 @@ def test_gh_lists_open_pull_requests_by_all_their_labels_and_their_assignee(tmp_
         *("--assignee", "octocat", "--limit", "100"),
         *("--json", "state,title,headRefName,baseRefName,number,url,body,author,isDraft,isCrossRepository,headRefOid"),
     ]
-    gh.pulls("acme/app", ("remise:backend",), "octocat")  # another question: another key, asked anew
+    gh.pulls("acme/app", ("remise:backend",), "octocat")
     assert "equipe" not in (tmp_path / "args").read_text()
 
 
@@ -922,9 +911,9 @@ def a_tagged_remote(tmp_path):
 
 def test_a_file_is_read_at_a_tag_of_a_remote_through_a_cached_partial_copy(tmp_path):
     url, cache = a_tagged_remote(tmp_path), tmp_path / "cache"
-    assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"  # the tag's file, not the branch's
-    assert file_at_tag(url, "v1", "nowhere.toml", cache, 1000) is None  # no such file at that tag
-    assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"  # the copy kept answers again
+    assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"
+    assert file_at_tag(url, "v1", "nowhere.toml", cache, 1000) is None
+    assert file_at_tag(url, "v1", "notes.toml", cache, 1000) == b"at-tag\n"
 
 
 def test_a_file_at_a_tag_is_not_found_for_an_unknown_tag_or_a_dead_url_and_too_big_over_its_limit(tmp_path):
@@ -945,7 +934,7 @@ def test_claimed_is_every_local_branch_a_ref_finds_a_prefix_finding_all_of_them_
 
     names = ["card-7-t2", "card-7", "card-70", "card-7-t1", "fix/x", "other"]
     assert claimed([Ref("card-7", prefix=True)], names) == {"card-7", "card-7-t1", "card-7-t2"}  # not card-70, not only the newest
-    assert claimed([Ref("fix/x")], names) == {"fix/x"}  # an exact name finds itself alone
+    assert claimed([Ref("fix/x")], names) == {"fix/x"}
     assert claimed([Ref("card-7", prefix=True), Ref("other")], names) == {"card-7", "card-7-t1", "card-7-t2", "other"}
     assert claimed([Ref("nope"), Ref()], names) == frozenset()  # a name nobody has, and the remote's default branch, tie no local one
     assert claimed([], names) == frozenset() and claimed([Ref("card-7", prefix=True)], []) == frozenset()

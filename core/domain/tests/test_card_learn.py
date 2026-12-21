@@ -79,12 +79,12 @@ def test_a_second_learning_of_the_same_agent_is_refused_while_the_first_is_open_
     first = w.cards.create(Learn("lead", Learning(among="all")))
     e = refusal(lambda: w.cards.create(Learn("lead", Learning(among="all"))))
     assert (e.kind, e.code) == (Kind.REFUSED, "LEARNING") and f"la carte {first.id}" in e.why
-    assert [c.id for c in w.cards.list(board="own").cards] == [first.id]  # nothing was born
+    assert [c.id for c in w.cards.list(board="own").cards] == [first.id]
     w.cards.set(str(first.id), Change.to_state("done"))
-    second = w.cards.create(Learn("lead", Learning(among="all")))  # the first ended
+    second = w.cards.create(Learn("lead", Learning(among="all")))
     assert second.id == first.id + 1
     w.cards.set(str(second.id), Change.archived())
-    assert w.cards.create(Learn("lead", Learning(among="all"))).id == second.id + 1  # the second archived
+    assert w.cards.create(Learn("lead", Learning(among="all"))).id == second.id + 1
 
 
 def test_a_learning_of_another_agent_is_not_held_by_the_first(learnable):

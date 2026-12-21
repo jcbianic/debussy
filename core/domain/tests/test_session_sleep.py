@@ -60,7 +60,7 @@ def test_a_run_claude_code_says_the_sleep_cut_holds_its_session_and_tells_no_one
     w.end(run, said)
     got = w.sessions.get("sub")
     assert (got.session.status, got.session.ended_at) == ("held", None)
-    assert got.runs[0].status == "failed"  # the fact stays on the run
+    assert got.runs[0].status == "failed"
     assert settle_detail(w, "sub") == ["coupé par la veille : retenu"]
     assert w.told("boss") == [] and w.sessions.ended(0).runs == []
 
@@ -76,9 +76,9 @@ def test_the_pass_resumes_a_sleep_cut_session_with_the_note_a_minute_after(w):
     w.sessions.sweep()
     got = w.sessions.get("a")
     assert (got.session.status, len(got.runs), w.notes("a")) == ("starting", 2, [SLEEP_NOTE])
-    assert w.agent.launches[-1][1]  # a resume of the native session, not a birth
+    assert w.agent.launches[-1][1]
     w.sessions.sweep()
-    assert w.notes("a") == [SLEEP_NOTE]  # once
+    assert w.notes("a") == [SLEEP_NOTE]
 
 
 def cut_again(w: World, name: str, times: int) -> None:
@@ -124,7 +124,7 @@ def test_a_sleep_cut_recorded_before_the_column_stays_a_failure(w):
     w.end(run, WENT)
     with w.ledger.lock:
         w.ledger.db.execute("UPDATE runs SET sleep_cut=0")
-        w.ledger.db.execute("UPDATE sessions SET status='failed', ended_at=? WHERE name='a'", (w.at,))  # as it was recorded
+        w.ledger.db.execute("UPDATE sessions SET status='failed', ended_at=? WHERE name='a'", (w.at,))
     w.later(120)
     w.sessions.sweep()
     got = w.sessions.get("a")

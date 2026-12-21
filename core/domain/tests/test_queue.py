@@ -53,7 +53,7 @@ def test_with_a_cap_of_one_the_second_job_waits_its_turn_and_starts_when_the_fir
     assert (swept.ended, swept.started) == (1, 1)
     assert [world.queue.get(i).state for i in (1, 2, 3)] == ["done", "running", "queued"]
     assert world.queue.get(3).place == 1
-    assert world.executor.started == [1, 2]  # in the order they were asked
+    assert world.executor.started == [1, 2]
 
 
 def test_with_a_cap_of_two_two_run_and_the_third_waits(world):
@@ -78,7 +78,7 @@ def test_a_command_that_cannot_be_started_ends_with_127_and_does_not_hold_the_li
     first = world.queue.submit(["nope"], "/w", DIRECTOR)
     assert (first.state, first.returncode) == ("done", 127)
     world.executor.refuse = ""
-    ok = world.queue.submit(["ok"], "/w", DIRECTOR)  # the line is free: it starts
+    ok = world.queue.submit(["ok"], "/w", DIRECTOR)
     assert ok.state == "running"
 
 
@@ -101,7 +101,7 @@ def test_wait_runs_the_pass_until_the_job_ends_or_the_time_is_up(world):
     world.executor.stay = True
     first = world.queue.submit(["a"], "/w", DIRECTOR)
     second = world.queue.submit(["b"], "/w", DIRECTOR)
-    assert world.queue.wait(second.id, timeout=0).state == "queued"  # time is up at once
+    assert world.queue.wait(second.id, timeout=0).state == "queued"
     queue = Queue(world.ledger, world.executor, clock=world.clock, sleep=lambda s: world.executor.finish(world.queue.get(1).id, 0))
     queue.wait(first.id)
     assert world.queue.get(first.id).state == "done"
@@ -159,9 +159,6 @@ def test_a_state_the_model_does_not_name_is_refused_by_the_table():
         )
 
 
-# --- cancelling, the timeout, and a start that never ended (ADR 0052, D6)
-
-
 def test_a_job_that_waits_and_is_cancelled_never_starts(world):
     world.executor.stay = True
     first = world.queue.submit(["a"], "/w", DIRECTOR)
@@ -171,7 +168,7 @@ def test_a_job_that_waits_and_is_cancelled_never_starts(world):
     assert cancelled.ended_at
     world.executor.finish(first.id, 0)
     world.queue.sweep()
-    assert world.executor.started == [first.id] and world.executor.stopped == []  # no process was ever touched
+    assert world.executor.started == [first.id] and world.executor.stopped == []
 
 
 def test_a_running_job_that_is_cancelled_has_its_process_group_stopped(world):
@@ -181,8 +178,8 @@ def test_a_running_job_that_is_cancelled_has_its_process_group_stopped(world):
     cancelled = world.queue.cancel(job.id)
     assert (cancelled.state, cancelled.returncode, cancelled.lost) == ("cancelled", None, False)
     assert world.executor.stopped == [pid]
-    assert world.queue.sweep().ended == 0  # a cancelled job is not reaped as a lost one
-    assert world.queue.submit(["b"], "/w", DIRECTOR).state == "running"  # its place is free
+    assert world.queue.sweep().ended == 0
+    assert world.queue.submit(["b"], "/w", DIRECTOR).state == "running"
 
 
 def test_a_group_that_survives_the_stop_is_said_and_the_job_stays_cancelled(world):
@@ -276,9 +273,6 @@ def test_a_job_cancelled_while_it_starts_is_stopped_the_moment_its_process_exist
     assert queue.get(job.id).state == "cancelled" and racing.stopped == [5001]
 
 
-# --- the environment a job runs in is its caller's, not the process that sweeps (ADR 0052)
-
-
 def test_a_job_started_by_the_pass_of_another_process_runs_in_the_environment_of_its_caller(world):
     world.executor.stay = True
     world.queue.submit(["first"], "/w", DIRECTOR)
@@ -303,9 +297,6 @@ def test_a_job_asked_with_an_empty_environment_runs_in_the_executors(world):
     assert world.executor.envs[job.id] is None
 
 
-# --- who may cancel a job: its owner, or the Director (declared, never proven: ADR 0018)
-
-
 def test_a_job_is_cancelled_by_its_owner_or_the_director_and_by_no_other_session(world):
     world.executor.stay = True
     mine = Caller("session", "ab12")
@@ -313,17 +304,17 @@ def test_a_job_is_cancelled_by_its_owner_or_the_director_and_by_no_other_session
     with pytest.raises(DomainError) as e:
         world.queue.cancel(job.id, Caller("session", "other"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_YOURS")
-    assert world.queue.get(job.id).state == "running"  # nothing was stopped
+    assert world.queue.get(job.id).state == "running"
     assert world.queue.cancel(job.id, mine).state == "cancelled"
     second = world.queue.submit(["b"], "/w", mine)
-    assert world.queue.cancel(second.id, DIRECTOR).state == "cancelled"  # the Director's, whoever owns it
+    assert world.queue.cancel(second.id, DIRECTOR).state == "cancelled"
     third = world.queue.submit(["c"], "/w", DIRECTOR)
-    assert world.queue.cancel(third.id, Caller("engine", "sweep")).state == "cancelled"  # the engine is no session
+    assert world.queue.cancel(third.id, Caller("engine", "sweep")).state == "cancelled"
 
 
 def test_the_list_keeps_the_jobs_that_wait_or_run_and_the_last_few_that_ended(world):
     for _ in range(4):
-        world.queue.submit(["x"], "/w", DIRECTOR)  # each ends at once: four done
+        world.queue.submit(["x"], "/w", DIRECTOR)
         world.queue.sweep()
     world.executor.stay = True
     running = world.queue.submit(["r"], "/w", DIRECTOR)
@@ -350,7 +341,7 @@ def test_a_detached_job_that_ended_is_told_once(world):
     world.queue.sweep()
     count, said = _reported(world)
     assert (count, ids(said), said[0].returncode) == (1, [job.id], 3)
-    assert _reported(world) == (0, [])  # idempotent: a second pass says nothing
+    assert _reported(world) == (0, [])
 
 
 def test_a_job_that_runs_in_line_is_never_told(world):
@@ -397,18 +388,15 @@ def test_an_expired_and_a_lost_detached_job_are_told_and_a_cancelled_one_is_not(
     assert sorted(said) == [(lost.id, "done", True), (expired.id, "expired", False)]
 
 
-# --- the memory limit, the peak and the cause (ADR 0052, D9)
-
-
 def test_a_job_is_born_with_the_memory_limit_of_its_submit(world):
     world.executor.stay = True
     ram = 16 << 30
     first = Queue(world.ledger, world.executor, ram=ram).submit(["a"], "/w", DIRECTOR)
-    assert (first.mem_limit_mib, world.executor.limits[first.id]) == (4096, 4096)  # a quarter of the RAM
+    assert (first.mem_limit_mib, world.executor.limits[first.id]) == (4096, 4096)
     queue = Queue(world.ledger, world.executor, env={"DEBUSSY_QUEUE_MEM": "8G", "DEBUSSY_QUEUE_CAP": "2"}, ram=ram)
     second = queue.submit(["b"], "/w", DIRECTOR)
     assert (second.mem_limit_mib, world.executor.limits[second.id]) == (8192, 8192)
-    assert queue.get(first.id).mem_limit_mib == 4096  # a job keeps the limit it was born with
+    assert queue.get(first.id).mem_limit_mib == 4096
 
 
 def test_a_job_killed_for_memory_is_done_with_its_peak_and_its_cause(world):
@@ -456,7 +444,7 @@ def test_reading_the_end_of_an_output_says_where_it_starts_and_how_big_the_file_
     end = world.queue.output(job.id, None, 4)
     assert (end.text, end.start, end.offset, end.size) == ("6789", 6, 10, 10)
     whole = world.queue.output(job.id)
-    assert (whole.text, whole.start, whole.offset, whole.size) == ("0123456789", 0, 10, 10)  # no limit: all of it, as before
+    assert (whole.text, whole.start, whole.offset, whole.size) == ("0123456789", 0, 10, 10)
     assert world.queue.output(job.id, None).text == "0123456789"
 
 
@@ -497,10 +485,10 @@ def test_the_output_of_a_job_is_read_without_reading_the_machine(world):
 def test_of_gives_every_job_of_these_owners_live_or_ended_in_the_order_asked(world):
     world.executor.stay = True
     mine, yours, other = Caller("session", "ab12"), Caller("session", "cd34"), Caller("session", "ef56")
-    first = world.queue.submit(["a"], "/w", mine)  # runs, then ends
-    second = world.queue.submit(["b"], "/w", yours)  # waits
-    world.queue.submit(["c"], "/w", other)  # not asked for
-    third = world.queue.submit(["d"], "/w", mine)  # waits
+    first = world.queue.submit(["a"], "/w", mine)
+    second = world.queue.submit(["b"], "/w", yours)
+    world.queue.submit(["c"], "/w", other)
+    third = world.queue.submit(["d"], "/w", mine)
     world.executor.finish(first.id, 0)
     world.queue.sweep()
     jobs = world.queue.of(["ab12", "cd34"])

@@ -63,7 +63,7 @@ def test_no_message_the_handler_gets_of_the_director_carries_the_relay(world, tm
     before = len(mails())
 
     world.cards.write("1", Answer(artifact=plan.id, question="q1", option="x"), DIRECTOR)
-    deposit("framing", "cadrage-v2.md", "un\ndeux\ntrois\n")  # after the answers: the verdict is receivable
+    deposit("framing", "cadrage-v2.md", "un\ndeux\ntrois\n")
     world.cards.write("1", Decide(seen=seen_of(world.cards, "1"), decision="framing", option="revise", note="Encore."), DIRECTOR)
     world.cards.write("1", Ask(required=["framing"]), DIRECTOR)
     world.cards.write("1", Write(kind="line", text="Une ligne."), DIRECTOR)

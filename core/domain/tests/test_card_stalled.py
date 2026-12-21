@@ -34,7 +34,7 @@ id = "done"
 end = "success"
 """
 
-HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def stalled(w, c, board="veille"):
 def test_an_idle_card_is_stalled_once_it_stood_still_longer_than_its_board_says_and_nothing_explains_it(watched):
     c = new(watched)
     end_run(watched)
-    assert watched.cards.get(c).activity.word == "idle" and not stalled(watched, c)  # not yet
+    assert watched.cards.get(c).activity.word == "idle" and not stalled(watched, c)
     tick(watched, 1)
     assert stalled(watched, c)
 
@@ -121,7 +121,7 @@ def test_a_card_that_goes_on_and_stops_again_is_stalled_again_from_its_new_stop(
     watched.cards.relaunch(c)
     assert watched.cards.get(c).activity.word == "running" and not stalled(watched, c)
     end_run(watched)
-    assert not stalled(watched, c)  # its new stop is a minute from old
+    assert not stalled(watched, c)
     tick(watched, 1)
     assert stalled(watched, c)
 
@@ -141,7 +141,7 @@ def test_a_card_that_works_awaits_waits_its_turn_is_done_or_is_manual_is_never_s
 
 
 def test_a_card_whose_handler_waits_for_a_place_is_never_stalled(watched):
-    for name in "abcd":  # the capacity of sessions is full
+    for name in "abcd":
         watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     c = new(watched)
     tick(watched, 5)
@@ -151,10 +151,10 @@ def test_a_card_whose_handler_waits_for_a_place_is_never_stalled(watched):
 def test_a_card_whose_resting_handler_has_a_message_waiting_a_place_is_never_stalled(watched):
     c = new(watched)
     end_run(watched)
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     watched.cards.tell(c, "reprends")
-    tick(watched, 5)  # well beyond the minute the board allows
+    tick(watched, 5)
     assert watched.cards.get(c).activity.word == "queued" and not stalled(watched, c)
 
 
@@ -172,9 +172,9 @@ def test_a_relieved_handler_dates_its_stop_from_its_new_session_s_last_run(watch
     first = watched.cards.get(c).handler
     assert first is not None
     run = watched.sessions.get("card-1").runs[-1].id
-    watched.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
+    watched.agent.usage(run, used=150_000, window=200_000)
     end_run(watched)
-    watched.cards.relaunch(c)  # the same assignment, a new session
+    watched.cards.relaunch(c)
     d = watched.cards.get(c)
     assert d.activity.word == "running" and d.handler is not None
     second = d.handler.id
@@ -193,9 +193,6 @@ def test_the_kinds_that_explain_a_stop_are_those_of_the_cards_own_type(watched):
     watched.define("deux", WATCHED + '\n[[types]]\nid = "plain"\nhandler = "card-handler"\n')
     cards = watched.boards.cycles("deux").cards
     assert (cards.kinds(Facts(type="idea")), cards.kinds(Facts(type="plain"))) == (("note",), ())
-
-
-# ---- what explains a stop without a word: a run, a delegation, a message waiting for a place, a job (ADR 0046, D2)
 
 
 def delegate(w, c, name="relecture"):
@@ -232,7 +229,7 @@ def test_a_lost_handler_whose_delegation_waits_for_a_place_is_not_stalled(watche
     c = new(watched)
     watched.agent.vanish(watched.sessions.get("card-1").runs[-1].id)
     watched.sessions.sweep()
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     delegate(watched, c)
     tick(watched, 1)
@@ -242,7 +239,7 @@ def test_a_lost_handler_whose_delegation_waits_for_a_place_is_not_stalled(watche
 def test_a_done_handler_with_a_message_waiting_for_a_place_is_queued_not_stalled(watched):
     c = new(watched)
     end_run(watched)
-    for name in "abcd":  # the capacity is full
+    for name in "abcd":
         watched.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     assert watched.cards.relaunch(c).outcome == "held"
     tick(watched, 1)
@@ -253,7 +250,7 @@ def test_a_detached_job_of_one_of_the_card_s_sessions_keeps_it_from_being_stalle
     c = new(watched)
     submit(watched, "id-0001")  # the handler's: it ends its run, the job goes on
     at_rest_for_a_minute(watched, c)
-    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running
 
 
 def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
@@ -264,7 +261,7 @@ def test_a_job_of_a_delegation_keeps_it_from_being_stalled_too(watched):
     watched.sessions.sweep()
     submit(watched, watched.sessions.get("relecture").session.id)
     tick(watched, 1)
-    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running (card 50)
+    assert watched.cards.get(c).activity.word == "running" and stalled(watched, c) is False  # a live job is a wait: running
 
 
 def test_a_test_run_waiting_in_line_counts_as_well(watched):
@@ -289,7 +286,7 @@ def test_a_job_that_ended_no_longer_counts_and_the_card_is_stalled_again(watched
 
 def test_another_card_s_job_explains_nothing(watched):
     c, other = new(watched), new(watched)
-    submit(watched, "id-0002")  # the second card's handler
+    submit(watched, "id-0002")
     end_run(watched, name="card-1")
     tick(watched, 1)
     assert stalled(watched, c) and stalled(watched, other) is False

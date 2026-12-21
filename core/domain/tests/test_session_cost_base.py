@@ -30,8 +30,8 @@ def costs(w, name):
 
 def test_the_two_results_of_a_resumed_session_say_the_cumulative_and_the_stream_reads_it_as_given():
     first, second = (parse_stream([line])[0] for line in FIXTURE.read_text().splitlines())
-    assert first.cost == pytest.approx(0.1022331) and second.cost == pytest.approx(0.1926662)  # the second run's total holds the first's
-    assert (first.models[0].input_tokens, second.models[0].input_tokens) == (6, 16)  # and so do its tokens
+    assert first.cost == pytest.approx(0.1022331) and second.cost == pytest.approx(0.1926662)
+    assert (first.models[0].input_tokens, second.models[0].input_tokens) == (6, 16)
 
 
 def test_the_fake_writes_the_cumulative_a_run_costing_less_would_not_say(world):
@@ -52,7 +52,7 @@ def test_a_run_costs_what_the_cumulative_rose_by(world):
         run(world, "alpha", cost)
     assert costs(world, "alpha") == pytest.approx([0.23, 0.27, 0.30])
     s = world.sessions.get("alpha").session
-    assert s.cost_usd == pytest.approx(0.80)  # the sum of the runs is the last cumulative
+    assert s.cost_usd == pytest.approx(0.80)
     assert world.store.session("alpha").cost_base_usd == pytest.approx(0.80)
 
 
@@ -64,7 +64,7 @@ def test_a_session_with_one_run_costs_its_total(world):
 def test_a_run_lost_between_two_costs_nothing_and_leaves_the_base(world):
     run(world, "alpha", 0.23)
     lost = world.sessions.tell(Tell(name="alpha", text="x"), DIRECTOR)
-    world.agent.vanish(lost.run)  # no `result`: nothing was read
+    world.agent.vanish(lost.run)
     world.sessions.sweep()
     run(world, "alpha", 0.30)
     assert costs(world, "alpha")[1] is None  # it said nothing: it counts for nothing
@@ -76,7 +76,7 @@ def test_a_run_going_is_costed_the_same_every_time_and_moves_the_base_only_when_
     run(world, "alpha", 0.23)
     t = world.sessions.tell(Tell(name="alpha", text="x"), DIRECTOR)
     world.agent.spend(t.run, 0.27)
-    for _ in range(3):  # a run settled again and again while it goes
+    for _ in range(3):
         world.sessions.sweep()
         assert costs(world, "alpha") == pytest.approx([0.23, 0.27])
         assert world.store.session("alpha").cost_base_usd == pytest.approx(0.23)
@@ -88,13 +88,13 @@ def test_a_run_going_is_costed_the_same_every_time_and_moves_the_base_only_when_
 
 def test_a_cumulative_that_goes_down_is_a_new_one_and_the_trail_says_so(world):
     run(world, "alpha", 0.50)
-    world.agent.forget_cumulative(world.sessions.get("alpha").session.id)  # another account
+    world.agent.forget_cumulative(world.sessions.get("alpha").session.id)
     run(world, "alpha", 0.20)
     assert costs(world, "alpha") == pytest.approx([0.50, 0.20])
     assert world.store.session("alpha").cost_base_usd == pytest.approx(0.20)
     [settle] = [e for e in world.sessions.trail("alpha") if e.detail.startswith("cumul en baisse")]
     assert settle.verb == "settle" and "0.2" in settle.detail and "0.5" in settle.detail
-    t = world.sessions.tell(Tell(name="alpha", text="x"), DIRECTOR)  # and the next one subtracts the new base
+    t = world.sessions.tell(Tell(name="alpha", text="x"), DIRECTOR)
     world.agent.spend(t.run, 0.05)
     world.sessions.sweep()
     assert costs(world, "alpha")[-1] == pytest.approx(0.05)
@@ -112,7 +112,7 @@ def test_a_total_read_as_given_that_goes_down_is_a_new_cumulative(world):
 
 def test_a_run_costs_by_model_what_each_model_rose_by(world):
     run(world, "alpha", 0.7, claude_opus_5_5=(0.6, 10), claude_haiku_5_5=(0.1, 5))
-    run(world, "alpha", 0.5, claude_opus_5_5=(0.4, 20))  # haiku is not named: it adds nothing
+    run(world, "alpha", 0.5, claude_opus_5_5=(0.4, 20))
     first, second = world.sessions.get("alpha").runs
     assert [(m.model, m.cost_usd, m.input_tokens, m.output_tokens) for m in first.models] == [
         ("claude-opus-5-5", 0.6, 10, 20),
@@ -145,7 +145,7 @@ def test_a_session_whose_earlier_runs_kept_no_model_scales_the_first_reading_to_
     t = world.sessions.tell(Tell(name="alpha", text="x"), DIRECTOR)
     world.agent.served(t.run, "claude-opus-5-5", 0.6)  # it reads the 0.4 of the past in with the run's own
     world.agent.served(t.run, "claude-haiku-5-5", 0.2)
-    world.agent.finish(t.run, cost=0.2)  # the session has cost 0.6; the run, 0.2
+    world.agent.finish(t.run, cost=0.2)
     world.sessions.sweep()
     second = world.sessions.get("alpha").runs[1]
     assert second.cost_usd == pytest.approx(0.2)
@@ -161,5 +161,5 @@ def test_the_budget_counts_what_the_runs_cost_and_the_gate_holds_at_it_not_under
     run(world, "alpha", 1.0)  # three runs: the cumulative is 1 / 2 / 3, the spent 3 and not 6
     assert world.sessions.ceilings().spent == pytest.approx(3.0)
     assert world.sessions.tell(Tell(name="beta", text="x", start=START), DIRECTOR).outcome == "started"
-    run(world, "gamma", 2.0)  # 5 in all
+    run(world, "gamma", 2.0)
     assert world.sessions.tell(Tell(name="delta", text="x", start=START), DIRECTOR).outcome == "held"

@@ -91,7 +91,7 @@ def test_a_line_from_anyone_resets_the_silence_and_a_new_silence_is_told_again(s
     silent.cards.write(c, Progress(text="Je travaille."), HANDLER)
     tick(silent, 5)
     silent.sweep()
-    assert len(told(silent)) == 1  # the line explained the silence
+    assert len(told(silent)) == 1
     tick(silent, 6)
     silent.sweep()
     assert len(told(silent)) == 2
@@ -107,7 +107,7 @@ def test_a_board_without_silent_has_no_silence(silent):
 
 def test_a_delegation_at_work_makes_its_card_running_and_so_silent(silent):
     c = new(silent)
-    silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)  # the handler rests
+    silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)
     silent.sessions.sweep()
     key = silent.assignments.owned_by([f"card:{c}"])[f"card:{c}"].assignments[0].key
     silent.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
@@ -129,7 +129,7 @@ def test_a_card_whose_handler_stopped_is_told_as_stalled_alone(silent):
     c = new(silent)
     silent.agent.finish(silent.sessions.get("card-1").runs[-1].id)
     silent.sessions.sweep()
-    tick(silent, 30)  # past stalled and past silent
+    tick(silent, 30)
     silent.sweep()
     silent.sweep()
     (said,) = told(silent)

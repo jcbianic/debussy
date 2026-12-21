@@ -41,7 +41,7 @@ def test_a_session_on_the_extensions_in_general_is_told_how_they_are_declared_an
     assert "[extensions.<nom>]" in subject and "enabled = false" in subject and "redémarrage" in subject
     assert "La console n'écrit jamais `debussy.toml`" in subject
     assert "- `alpha` : chargée\n- `beta` : en faute (ne se charge pas : boom)\n- `gamma` : éteinte" in subject
-    assert "`manage-instance`" in subject and "committe" not in subject and "Ne décide pas" not in subject  # the method is the skill's
+    assert "`manage-instance`" in subject and "committe" not in subject and "Ne décide pas" not in subject
     assert "La conversation porte sur" not in subject and text == "Lesquelles existent ?"
     assert world.sessions.get(keeper.start_extensions("").session).session.title == "Les extensions"
 

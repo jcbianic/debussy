@@ -5,7 +5,7 @@ from debussy import board as board_brick
 from debussy.kernel.sqlite import Ledger
 from debussy.schema import MIGRATIONS
 
-ASSIGNMENTS = (  # id, name, role, owner_kind, owner_ref
+ASSIGNMENTS = (
     (1, "master-b", "board-master", "board", "b"),
     (2, "master-b.2", "board-master", "board", "b"),
     (3, "instance-master", "instance-master", "instance", "i"),

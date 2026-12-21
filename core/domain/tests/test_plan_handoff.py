@@ -98,7 +98,7 @@ def test_the_frontier_s_blockers_carry_their_handoff_and_a_blocked_intake_reads_
     assert seen[waiting].blockers[0].handoff_type == ""
 
 
-# -- « à armer pour vous » (card 424, T6): the frontier's intakes addressed to the caller, computed by the brick
+# « à armer pour vous »: the frontier's intakes addressed to the caller, computed by the brick
 
 BORIS = Caller("director", "boris")
 ALMA = Caller("director", "alma")
@@ -117,7 +117,7 @@ def test_an_addressed_intake_is_yours_once_its_blockers_are_finished_and_only_fo
     card = str(w.plans.arm(working, DIRECTOR).id)
     key = ready(w, "Le paiement", "p", "work", [working])
     addressed(w, key)
-    assert w.plans.read(Cut(), BORIS).yours == []  # still blocked by a card at work
+    assert w.plans.read(Cut(), BORIS).yours == []
     w.cards.set(card, Change.to_state("done"))
     assert [v.key for v in w.plans.read(Cut(), BORIS).yours] == [key]
     assert w.plans.read(Cut(), ALMA).yours == []
@@ -131,7 +131,7 @@ def test_an_addressed_intake_of_a_feature_is_yours_though_the_default_view_draws
     w.plans.set(key, PlanChange.attached(feature), DIRECTOR)
     addressed(w, key)
     view = w.plans.read(Cut(), BORIS)
-    assert [t.kind for c in view.columns for t in c.tiles if t.kind == "intake"] == []  # the feature is the tile, its intake is inside it
+    assert [t.kind for c in view.columns for t in c.tiles if t.kind == "intake"] == []
     assert [(v.key, v.feature) for v in view.yours] == [(key, feature)]
 
 

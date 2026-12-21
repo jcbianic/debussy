@@ -30,7 +30,7 @@ def test_a_new_run_is_summed_up_with_its_cost_and_its_native_id():
 
 def test_a_resumed_run_costs_what_it_cost_alone():
     r = read(DERIVED / "resume")
-    assert r.native == read(DERIVED / "new-run").native  # the same session
+    assert r.native == read(DERIVED / "new-run").native
     assert r.summary.cost == 0.0041 and r.summary.per_run is True
 
 
@@ -47,7 +47,7 @@ def test_a_run_ended_by_sigterm_is_not_an_error():
 
 
 def test_a_refused_key_is_an_error_with_its_message_and_still_gives_the_id():
-    r = read(FIXTURES / "refused-key")  # observed, not derived
+    r = read(FIXTURES / "refused-key")
     assert r.summary.error is True
     assert "Invalid API key" in r.summary.result
     assert r.native == "eee9c594-2e06-21b5-9529-3b5d3e08cc22"

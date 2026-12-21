@@ -15,12 +15,12 @@ PARCOURS = ["env", "E2E_SHOTS={out}", "pnpm", "e2e"]
         (PARCOURS, "env E2E_SHOTS=/r/412 pnpm e2e", "/r/412"),
         (["tool", "--to={out}/shots"], "tool --to=/r/1/shots", "/r/1"),
         (["tool", "{out}"], "tool '/a dir/x'", "/a dir/x"),
-        (PARCOURS, "env E2E_SHOTS=/r/412 pnpm test", None),  # a word changed
-        (PARCOURS, "env E2E_SHOTS=/r/412 pnpm e2e --all", None),  # a word added
-        (PARCOURS, "env E2E_SHOTS= pnpm e2e", None),  # an empty value
-        (["tool", "{out}", "{out}"], "tool /a /b", None),  # two values
+        (PARCOURS, "env E2E_SHOTS=/r/412 pnpm test", None),
+        (PARCOURS, "env E2E_SHOTS=/r/412 pnpm e2e --all", None),
+        (PARCOURS, "env E2E_SHOTS= pnpm e2e", None),
+        (["tool", "{out}", "{out}"], "tool /a /b", None),
         (["tool", "{out}", "{out}"], "tool /a /a", "/a"),
-        (["tool"], "tool", None),  # a recipe with no {out} gives none
+        (["tool"], "tool", None),
         (["tool", "{out}"], "tool 'unclosed", None),
     ],
 )

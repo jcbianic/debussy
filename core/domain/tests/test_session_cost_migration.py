@@ -48,7 +48,7 @@ def test_a_session_of_cumulative_runs_is_rewritten_as_what_each_cost(tmp_path):
     cumulative = [0.23 + i * (4.19 - 0.23) / 25 for i in range(26)]  # 26 runs, 0.23 to 4.19, the sum they showed being 45.67-ish
     for n, c in enumerate(cumulative, 1):
         add_run(old.db, "long", n, c, models=[("claude-sonnet-5-5", c * 0.9, n * 10, n * 100), ("claude-haiku-5-5", c * 0.1, n, n)])
-    assert sum(cumulative) > 45  # what the ledger said it cost
+    assert sum(cumulative) > 45
     ledger = migrated(tmp_path, old)
     assert ledger.version == len(MIGRATIONS)
     assert sum(costs(ledger, "long")) == pytest.approx(4.19)
@@ -60,7 +60,7 @@ def test_a_session_of_cumulative_runs_is_rewritten_as_what_each_cost(tmp_path):
             "SELECT model, SUM(cost_usd), SUM(input_tokens), SUM(output_tokens) FROM run_models GROUP BY model"
         )
     }
-    assert by_model["claude-sonnet-5-5"] == (pytest.approx(4.19 * 0.9), 260, 2600)  # the last cumulative of each model, tokens too
+    assert by_model["claude-sonnet-5-5"] == (pytest.approx(4.19 * 0.9), 260, 2600)
     base = {m: (c, i, o) for m, c, i, o in ledger.db.execute("SELECT model, cost_usd, input_tokens, output_tokens FROM session_model_base")}
     assert base["claude-haiku-5-5"] == (pytest.approx(0.419), 26, 26)
 
@@ -97,7 +97,7 @@ def test_a_run_going_does_not_move_the_base(tmp_path):
 def test_the_first_models_of_a_session_whose_earlier_runs_have_none_are_scaled_to_the_run(tmp_path):
     old = old_ledger(tmp_path)
     add_session(old.db, "s")
-    add_run(old.db, "s", 1, 0.4)  # before the models were kept
+    add_run(old.db, "s", 1, 0.4)
     add_run(old.db, "s", 2, 0.6, models=[("claude-opus-5-5", 0.45, 9, 90), ("claude-haiku-5-5", 0.15, 3, 30)])
     ledger = migrated(tmp_path, old)
     rows = dict(ledger.db.execute("SELECT model, cost_usd FROM run_models"))
@@ -112,7 +112,7 @@ def test_a_ledger_with_costs_says_they_were_recomputed_and_a_new_one_does_not(tm
     ledger = migrated(tmp_path, old)
     assert ledger.db.execute("SELECT recomputed, recomputed_at FROM session_ceilings WHERE runner=''").fetchone()[:] == (1, None)
     fresh = open_ledger(tmp_path / "fresh.sqlite", migrate=True)
-    assert fresh.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 0  # nothing to recompute: nothing to say
+    assert fresh.db.execute("SELECT COUNT(*) FROM session_ceilings").fetchone()[0] == 0
 
 
 def test_the_cap_a_ledger_had_stays_when_the_costs_are_recomputed(tmp_path):
@@ -134,5 +134,5 @@ def test_the_marker_is_stamped_by_the_first_read(tmp_path):
     assert s.capacity().budget_recomputed is True
     row = ledger.db.execute("SELECT recomputed_at FROM session_ceilings WHERE runner=''").fetchone()
     assert row[0] == "2026-11-10T09:00:00Z"
-    later = Sessions(ledger, FakeAgent(), media=tmp_path, clock=lambda: "2026-11-11T09:01:00Z")  # a day and a minute after: a day's budget
+    later = Sessions(ledger, FakeAgent(), media=tmp_path, clock=lambda: "2026-11-11T09:01:00Z")
     assert later.capacity().budget_recomputed is False

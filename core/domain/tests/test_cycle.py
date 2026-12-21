@@ -18,7 +18,7 @@ class Clock:
 
 @pytest.fixture
 def cycle(tmp_path: Path) -> Cycle:
-    return Cycle(tmp_path / "state", clock=Clock())  # the folder does not exist yet: the cycle makes it
+    return Cycle(tmp_path / "state", clock=Clock())
 
 
 def test_nothing_asked_nothing_taken(cycle):
@@ -35,7 +35,7 @@ def test_a_restart_goes_asked_going_done(cycle):
     assert cycle.phase() == Phase(state="going", kind="restart", asked_at="t1")
     cycle.settle("0.2.0")
     assert cycle.phase() == Phase(state="done", kind="restart", asked_at="t1", done_at="t2", debussy="0.2.0")
-    cycle.settle("9.9.9")  # a start that comes up again later does not rewrite it
+    cycle.settle("9.9.9")
     assert cycle.phase().debussy == "0.2.0"
 
 
@@ -44,7 +44,7 @@ def test_take_opens_the_record_and_removes_the_request_together(cycle, tmp_path)
     assert (tmp_path / "state" / "UPDATE").read_text() == "t1"
     cycle.take()
     assert not (tmp_path / "state" / "UPDATE").exists() and (tmp_path / "state" / "RESTARTED").is_file()
-    assert cycle.take() is None  # nothing left to take
+    assert cycle.take() is None
 
 
 def test_an_update_stays_going_until_it_is_settled(cycle):
@@ -60,18 +60,18 @@ def test_a_step_that_failed_is_failed_once_settled(cycle):
     cycle._ask("update")
     cycle.take()
     cycle.fail("git pull --ff-only: not a fast-forward")
-    assert cycle.phase().state == "going" and cycle.phase().why  # until everything is up again
+    assert cycle.phase().state == "going" and cycle.phase().why
     cycle.settle("0.1.0")
     p = cycle.phase()
     assert (p.state, p.kind, p.why) == ("failed", "update", "git pull --ff-only: not a fast-forward")
-    cycle.fail("too late")  # once settled, nothing changes it
+    cycle.fail("too late")
     assert cycle.phase() == p
 
 
 def test_a_restart_asked_of_a_start_that_is_not_running_stays_asked(cycle, tmp_path):
     cycle._ask("restart")
     assert cycle.phase().state == "asked"
-    assert Cycle(tmp_path / "state").phase().state == "asked"  # a start that comes later finds it
+    assert Cycle(tmp_path / "state").phase().state == "asked"
 
 
 def test_a_start_that_comes_up_drops_a_restart_asked_of_one_that_was_gone(cycle):
@@ -105,17 +105,14 @@ def test_the_record_of_the_former_code_is_read_as_it_was_written(cycle, tmp_path
 
 
 def test_settle_says_which_cycle_went_through(cycle):
-    assert cycle.settle("0.1.0") is None  # nothing taken
+    assert cycle.settle("0.1.0") is None
     cycle._ask("update")
     cycle.take()
     assert cycle.settle("0.2.0") == "update"
     cycle._ask("restart")
     cycle.take()
     cycle.fail("BAD_INSTANCE")
-    assert cycle.settle("0.2.0") is None  # a step failed: it did not go through
-
-
-# ---- an update's target and its stages (card 12): what the console follows
+    assert cycle.settle("0.2.0") is None
 
 
 def test_an_update_asked_with_a_version_keeps_it_through_the_record(cycle, tmp_path):
@@ -149,10 +146,10 @@ def test_a_failed_step_ends_the_stages_and_a_settled_cycle_keeps_its_last(cycle)
     cycle.take()
     cycle.fail("uv sync: no such tag")
     assert cycle.phase().stage == ""
-    cycle.advance("ready")  # a failed cycle goes no further
+    cycle.advance("ready")
     assert cycle.phase().stage == ""
     cycle.settle("0.3.0")
-    cycle.advance("switching")  # nor one that is settled
+    cycle.advance("switching")
     assert (cycle.phase().state, cycle.phase().stage) == ("failed", "")
 
 
@@ -171,7 +168,7 @@ def test_the_record_of_the_former_code_has_no_target_stage_nor_pin(cycle, tmp_pa
     (tmp_path / "state").mkdir()
     (tmp_path / "state" / "RESTARTED").write_text('{"kind":"update","asked_at":"a","done_at":null,"ok":null,"why":"","debussy":""}')
     assert cycle.phase() == Phase(state="going", kind="update", asked_at="a")
-    (tmp_path / "state" / "UPDATE").write_text("t0")  # a request of the former code: the time alone
+    (tmp_path / "state" / "UPDATE").write_text("t0")
     assert cycle.phase() == Phase(state="asked", kind="update", asked_at="t0")
     # and the former code reads what this one writes: the fields it does not know are ignored
     cycle.take()

@@ -72,7 +72,7 @@ def test_purging_a_board_removes_its_cards_with_all_they_kept_and_no_other_card(
         assert count(w, table, f"card_id IN {marks}") == 0
     assert [e.kind for e in w.cards.get(str(kept)).journal if e.kind in ("artifact", "progress")] == ["artifact", "progress"]
     assert list(Artifacts(w.ledger, media=w.media).of(f"card:{kept}")) and (w.media / str(kept)).is_dir()
-    assert not any((w.media / str(c)).exists() for c in gone)  # their files went too
+    assert not any((w.media / str(c)).exists() for c in gone)
     assert w.cards.purge("doomed") == []
 
 

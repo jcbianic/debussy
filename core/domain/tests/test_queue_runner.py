@@ -62,7 +62,7 @@ def test_a_job_is_a_process_group_of_its_own_and_one_killed_with_no_return_code_
 def test_a_job_started_by_another_queue_runs_in_the_environment_its_caller_had(tmp_path):
     ledger = open_ledger(":memory:")
     q = wire(ledger, Settings(home=None, runtime=tmp_path))
-    blocker = q.submit(["sleep", "30"], str(tmp_path), DIRECTOR)  # holds the only place
+    blocker = q.submit(["sleep", "30"], str(tmp_path), DIRECTOR)
     env = {"PATH": os.environ["PATH"], "FROM_THE_CALLER": "yes"}
     job = q.submit(
         [sys.executable, "-c", "import os; print(os.environ['FROM_THE_CALLER'], os.environ['DEBUSSY_JOB_ID'])"],
@@ -96,10 +96,8 @@ def test_a_job_carries_its_token_and_its_job_and_nothing_else_of_debussy_and_fin
     assert not set(CONTEXT) & seen.keys()
     assert {k: v for k, v in seen.items() if k.startswith("DEBUSSY_")} == {"DEBUSSY_TOKEN": "tok", "DEBUSSY_JOB_ID": str(job.id)}
     assert seen["PATH"].split(os.pathsep)[0] == str(Work.of(Settings(home=None, runtime=tmp_path)).bin)
-    assert "/the/instance/.venv/bin" not in seen["PATH"].split(os.pathsep)  # nor the instance's virtualenv
+    assert "/the/instance/.venv/bin" not in seen["PATH"].split(os.pathsep)
 
-
-# --- a real tree: a parent, a child that ignores SIGTERM, and a grandchild, all in the job's group
 
 TREE = """
 import signal, subprocess, sys, time
@@ -214,7 +212,7 @@ time.sleep(60)
     assert (ended.state, left) == ("cancelled", [])
 
 
-# --- the memory of a job's tree (ADR 0052, D9): weighed by its supervisor, killed whole past the limit. Sober: 256 MiB at most, under a 64 MiB limit
+# the memory of a job's tree (ADR 0052, D9): weighed by its supervisor, killed whole past the limit. Sober: 256 MiB at most, under a 64 MiB limit
 
 # It says its pid before it grows: the supervisor may kill it at 64 MiB, before it is done touching its 256.
 HEAVY = "print('heavy', os.getpid(), flush=True)\nb = bytearray(256 << 20)\nfor i in range(0, len(b), 4096): b[i] = 1\ntime.sleep(60)\n"
@@ -362,7 +360,7 @@ def test_the_end_of_a_big_output_is_read_alone_with_where_it_starts_and_how_big_
     local = Local(jobs, work=Work.of(Settings(home=None, runtime=tmp_path)))
     data, start, size = local.output(1, None, MIB)
     assert (data, start, size) == (b"c" * MIB, 2 * MIB, 3 * MIB)
-    assert local.output(1, None, None)[1:] == (0, 3 * MIB)  # no limit from the end: all of it
+    assert local.output(1, None, None)[1:] == (0, 3 * MIB)
 
 
 def test_an_output_is_read_from_an_offset_by_at_most_a_limit(tmp_path):
@@ -372,7 +370,7 @@ def test_an_output_is_read_from_an_offset_by_at_most_a_limit(tmp_path):
     local = Local(jobs, work=Work.of(Settings(home=None, runtime=tmp_path)))
     assert local.output(1, 4, 3) == (b"456", 4, 10)
     assert local.output(1, 4, None) == (b"456789", 4, 10)
-    assert local.output(1, 12, 3) == (b"", 12, 10)  # past the end
+    assert local.output(1, 12, 3) == (b"", 12, 10)
 
 
 def test_an_output_that_is_not_there_is_empty(tmp_path):

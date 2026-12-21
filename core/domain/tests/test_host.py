@@ -77,9 +77,6 @@ def sampled(readings: dict[float, Reading], now: float) -> Host:
     return host
 
 
-# ------------------------------------------------------------------------------------------------------------------ the measures
-
-
 def test_now_reads_the_machine_and_judges_each_measure():
     v = host_on(Clock())[0].now()
     assert (v.at, v.cores, v.load) == (at(0), 8, 2.0)
@@ -138,10 +135,7 @@ def test_the_strain_is_the_worst_of_the_cpu_and_the_memory_and_says_what_is_load
         "ok",
         "",
     )  # the swap and a full disk: no strain, waiting frees neither
-    assert judged(Reading(at="", cores=4)).strain.model_dump() == {"level": "ok", "said": ""}  # nothing could be read
-
-
-# ------------------------------------------------------------------------------------------------------------------ the pass
+    assert judged(Reading(at="", cores=4)).strain.model_dump() == {"level": "ok", "said": ""}
 
 
 def test_the_pass_records_one_sample_in_each_slot_of_five_minutes():
@@ -169,9 +163,6 @@ def test_the_pass_drops_the_samples_older_than_31_days():
 def test_the_pass_of_every_brick_samples_the_host(world):
     assert world.debussy.sweep()["host"].at != ""
     assert world.debussy.sweep()["host"].at == ""  # the same slot of the world's clock
-
-
-# ------------------------------------------------------------------------------------------------------------------ the history
 
 
 def test_the_history_gathers_the_samples_in_buckets_and_marks_a_silence():
@@ -216,9 +207,6 @@ def test_an_unknown_period_is_invalid():
     with pytest.raises(DomainError) as e:
         host_on(Clock())[0].history("1y")
     assert (e.value.kind, e.value.code) == (Kind.INVALID, "PERIOD")
-
-
-# ------------------------------------------------------------------------------------------------------------------ the probe
 
 
 def proc(
@@ -324,9 +312,6 @@ def test_two_passes_in_the_same_slot_record_it_once():
     host._probe = racing
     assert host.sample().at == ""
     assert len(host.history("24h").points) == 1
-
-
-# ------------------------------------------------------------------------------------------------------------------ the temperature
 
 
 def hwmon(sys: Path, chip: str, temps: dict[int, tuple[str | None, str]]) -> None:
@@ -451,9 +436,6 @@ def test_a_pressure_that_could_not_be_read_is_no_thermal():
 
 def test_linux_reads_no_pressure(tmp_path):
     assert read(tmp_path, at(0), proc=proc(tmp_path / "proc"), run=lambda argv: "").pressure is None
-
-
-# ------------------------------------------------------------------------------------------------------------------ the temperatures' history
 
 
 def warm(cpu: float | None = None, nvme: float | None = None, pressure: int | None = None) -> Reading:

@@ -109,7 +109,7 @@ def test_a_return_counts_even_when_the_first_entry_is_before_the_window(world):
     world.define("stays", BOARD)
     n = born(world, at(1, 10, month=10))
     move(world, n, "build", at(1, 11, month=10))
-    move(world, n, "landing", at(1, 12, month=10))  # the first entry in build: long before the window
+    move(world, n, "landing", at(1, 12, month=10))
     move(world, n, "build", at(10, 11))
     move(world, n, "landing", at(10, 12))
     move(world, n, "done", at(10, 13))
@@ -123,9 +123,9 @@ def test_an_entry_counts_in_the_window_where_it_ends_and_an_open_one_not_at_all(
         n = born(world, start)
         move(world, n, "build", start)
         move(world, n, "landing", end)
-    born(world, at(20, 10))  # in framing, still: an entry that no move has closed
+    born(world, at(20, 10))
     n = born(world, at(20, 10))
-    move(world, n, "build", at(20, 11))  # open in build
+    move(world, n, "build", at(20, 11))
     row = stays(world)["build"]
     assert (row.entries, row.net_median_s) == (1, 3600)  # only the one that ended on 30 November
     assert row.net_median_before_s == 3600  # the one that ended on 31 October is the earlier window's

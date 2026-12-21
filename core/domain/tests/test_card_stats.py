@@ -90,9 +90,9 @@ def test_a_board_counts_its_cards_by_outcome_and_averages_what_a_finished_card_c
 
 def test_the_median_delivery_is_the_odd_ones_middle_and_the_even_ones_mean_creation_to_the_end_state(world):
     world.define("stats", STATS)
-    card(world, at(10, 10), at(10, 12))  # 2 h
-    card(world, at(11, 10), at(11, 16))  # 6 h
-    card(world, at(12, 10), at(12, 11))  # 1 h, the Director's wait is part of it
+    card(world, at(10, 10), at(10, 12))
+    card(world, at(11, 10), at(11, 16))
+    card(world, at(12, 10), at(12, 11))
     assert stats(world).delivery_median_s == 2 * 3600
     card(world, at(13, 10), at(13, 20))  # 10 h: 1, 2, 6, 10 h
     assert stats(world).delivery_median_s == 4 * 3600
@@ -105,7 +105,7 @@ def test_the_delivery_and_the_failure_rate_look_at_the_last_30_days_only(world):
     card(world, at(1), at(2), "dropped")  # ended 18 days before: inside
     card(world, at(1), at(2), "done")
     world.at = "2026-12-20T12:00:00Z"
-    s = world.cards.reads.stats("stats")  # 48 days after: nothing ended within 30 d
+    s = world.cards.reads.stats("stats")
     assert (s.delivery_median_s, s.failure_rate, s.delivered, s.failed) == (None, None, 1, 1)
 
 
@@ -166,14 +166,12 @@ def test_the_queries_of_stats_do_not_depend_on_the_sessions_nor_on_their_depth(w
     few = queries()
     for n, c in enumerate(cards):
         above = f"card-{c}"
-        for d in range(5):  # a chain of five sub-sessions below each handler, and as many by hand beside it
+        for d in range(5):
             sub(world, f"s{n}-{d}", above, 1.0)
             above = f"s{n}-{d}"
             sub(world, f"m{n}-{d}", f"card-{c}", 1.0)
     assert queries() == few
 
-
-# ---- every working board on one line (card 205, T2)
 
 LINES = STATS.replace(
     "[[states]]",
@@ -193,7 +191,7 @@ answers = "question"
 ).replace('"Chiffres"', '"Lignes"')
 SELF = '[board]\nname = "Soi"\nself = true\n[[types]]\nid = "work"\nhandler = "card-handler"\n[[states]]\nid = "framing"\n[[states]]\nid = "done"\nend = "success"\n'
 POSTE = '[board]\nmodel = "poste"\nname = "Courrier"\n'
-FREE = Caller("session", "id-0099")  # a session no card owns
+FREE = Caller("session", "id-0099")
 
 
 def lines(w, now=NOW) -> dict[str, Any]:
@@ -220,7 +218,7 @@ def test_a_board_with_no_card_has_a_line_of_zeros_and_each_card_is_counted_by_wh
         "paused": False,
         "problem": "",
     }
-    running = make(world)  # its handler works
+    running = make(world)
     asks = make(world)
     world.cards.write(str(asks), Write(kind="question", text="Une page ou deux ?"), FREE)
     failed = make(world)
@@ -281,11 +279,11 @@ def test_history_is_the_last_30_finished_cards_of_the_type_oldest_first():
     cards = [
         seen(3, "success", "2026-11-03T00:00:00Z", cost=3.0),
         seen(1, "failure", "2026-11-01T12:00:00Z", cost=1.0),
-        seen(2, "", "2026-11-02T00:00:00Z"),  # under way
+        seen(2, "", "2026-11-02T00:00:00Z"),
         seen(4, "success", "2026-11-04T00:00:00Z", type="other"),
     ]
     got = history(cards, "work")
-    assert [(p.card, p.value) for p in got.cost] == [(1, 1.0), (3, 3.0)]  # a failure counts for the cost
+    assert [(p.card, p.value) for p in got.cost] == [(1, 1.0), (3, 3.0)]
     assert [(p.card, p.value) for p in got.lead] == [(3, 172_800)]  # successes alone, seconds from birth to the end
     many = [seen(i, "success", f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z") for i in range(40)]
     assert [p.card for p in history(many, "work").cost] == list(range(10, 40))
@@ -320,6 +318,6 @@ def test_the_median_delivery_stops_at_the_entry_into_the_end_not_at_a_later_end_
     n = world.cards.create(NewCard(title="Une carte", board="stats")).id
     world.at = at(10, 12)
     world.cards.set(str(n), Change.to_state("done"))
-    world.at = at(12, 12)  # published two days after its delivery
+    world.at = at(12, 12)
     world.cards.set(str(n), Change.to_state("shipped"))
     assert stats(world, at(13)).delivery_median_s == 2 * 3600

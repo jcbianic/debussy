@@ -84,7 +84,7 @@ def test_motions_combine_as_the_lake_does(scene, refused):
     frame = LAYER.replace('curtain__layer"', 'curtain__layer curtain__layer--frame curtain__layer--fade"')
     frame = frame.replace("--sk-h:4", "--sk-h:4;--sk-period:2.8s;--sk-at:0.7s")
     assert scene(frame).scene == frame
-    refused(frame.replace("--fade", "--rise"))  # frame takes no other entry than fade
+    refused(frame.replace("--fade", "--rise"))
 
 
 def test_the_declared_line_is_read_from_the_instance_table(scene):
@@ -117,7 +117,7 @@ def test_the_keeper_serves_the_scene_read_again_at_each_ask(world, demo, tmp_pat
     view = k.curtain()
     assert (view.file, view.scene, view.layers, view.bytes) == ("curtain.svg", LAYER, 1, len(LAYER))
     (demo / "curtain.svg").write_text(LAYER * 2)
-    assert k.curtain().layers == 2  # no restart
+    assert k.curtain().layers == 2
     (demo / "curtain.svg").write_text("<script/>\n")
     with pytest.raises(DomainError) as e:
         k.curtain()

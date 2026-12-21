@@ -95,7 +95,7 @@ def test_a_composed_token_given_as_a_colour_is_kept_in_its_mode_only_and_a_palet
         (made(float="rgb(0 0 0 / 0)"), "float", "light"),  # what floats hides what it covers
         (made(float="#12345680"), "float", "light"),
         (made().replace("[dark]\n", '[dark]\nfloat = "#00000000"\n', 1), "float", "dark"),
-        (made().replace('\nink = "#112233"', "", 1), "ink", "dark"),  # a token absent
+        (made().replace('\nink = "#112233"', "", 1), "ink", "dark"),
     ],
 )
 def test_a_value_that_is_no_colour_a_composed_token_that_is_not_one_or_a_translucent_docked_is_refused_by_key_and_mode(text, key, mode):
@@ -121,7 +121,7 @@ def remote(tmp_path):
     (root / "palettes").mkdir(parents=True)
     (root / "palettes" / "aurore.toml").write_text(made())
     (root / "palettes" / "bad.toml").write_text(made(ink="url(x.png)"))
-    (root / "palettes" / "aurore.css").write_text("html { color: red }")  # CSS is not offered
+    (root / "palettes" / "aurore.css").write_text("html { color: red }")
     (root / "palettes" / "Not A Word.toml").write_text(made())
     commit_all(root)
     return root
@@ -185,12 +185,12 @@ def test_a_pulled_palette_says_its_update_only_when_its_file_moved_in_the_source
     (lab.remote / "palettes" / "bad.toml").write_text(made(ink="#000000"))
     commit_all(lab.remote)
     lab.up.declare("palette", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
-    assert [p.update for p in lab.palettes() if p.word == "aurore"] == [""]  # another file moved, not this one
+    assert [p.update for p in lab.palettes() if p.word == "aurore"] == [""]
     (lab.remote / "palettes" / "aurore.toml").write_text(made(ink="#010101"))
     commit_all(lab.remote)
     lab.up.declare("palette", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
     (moved,) = [p for p in lab.palettes() if p.word == "aurore"]
-    assert len(moved.update) == 7 and moved.light["ink"] == "#336699"  # what the instance has stays as it is
+    assert len(moved.update) == 7 and moved.light["ink"] == "#336699"
 
 
 def test_a_palette_file_that_no_longer_reads_is_listed_with_its_problem(lab):

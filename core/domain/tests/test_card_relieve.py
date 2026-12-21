@@ -28,7 +28,7 @@ id = "done"
 end = "success"
 """
 
-HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
+HANDLER = Caller("session", "id-0001")
 V1, V2 = 'instructions = "Tu mènes la carte."\n', 'instructions = "Tu mènes la carte, autrement."\n'
 
 
@@ -87,7 +87,7 @@ def test_the_director_relieves_the_handler_by_the_agent_s_file_as_it_is_now(reli
     line = relief.cards.get(c).journal[-1]
     assert (line.kind, line.text, line.actor) == ("relieved", "une version plus claire", "director")
     prompt = relief.agent.launches[-1][0].prompt
-    assert "relève" in prompt and f"card show --id {c}" in prompt and "Tu mènes la carte, autrement." not in prompt  # data and a pointer
+    assert "relève" in prompt and f"card show --id {c}" in prompt and "Tu mènes la carte, autrement." not in prompt
 
 
 def test_what_waited_for_the_former_handler_is_delivered_to_the_new_one(relief):
@@ -123,7 +123,7 @@ def test_only_the_director_relieves_a_session_even_the_card_s_own_is_refused(rel
 
 
 def test_a_relief_is_refused_while_the_handler_works_and_nothing_is_born(relief):
-    c = new(relief)  # its first run is going
+    c = new(relief)
     n = len(relief.cards.get(c).journal)
     assert refused_with(lambda: relief.cards.relieve(c, "x")) == (Kind.REFUSED, "WORKING")
     assert (born(relief), len(relief.cards.get(c).journal)) == (1, n)

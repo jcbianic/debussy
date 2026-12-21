@@ -65,9 +65,6 @@ def profile(tmp_path: Path, args: list[str]) -> dict[str, Any]:
     return tomllib.loads((tmp_path / "vibe-home" / "agents" / f"{name}.toml").read_text())
 
 
-# ------------------------------------------------------------------ the Kit in Vibe's words
-
-
 def test_a_session_with_no_kit_adds_only_the_run_flags_and_trusts_the_folder(tmp_path):
     args = words(tmp_path)
     assert args[:7] == [
@@ -173,7 +170,7 @@ def test_the_skills_of_an_agent_that_is_not_isolated_are_the_only_ones_enabled(t
 
 def test_an_agent_with_no_skill_enables_one_that_no_skill_has_since_an_empty_list_enables_all(tmp_path):
     (name,) = {tuple(profile(tmp_path, words(tmp_path, Kit(agent="a", skills=()))).get("enabled_skills", ()))}
-    assert len(name) == 1 and name[0] not in ("", "*")  # a pattern that matches nothing
+    assert len(name) == 1 and name[0] not in ("", "*")
 
 
 def test_an_isolated_agent_is_given_its_skills_alone_and_the_repository_is_not_trusted(tmp_path):
@@ -192,9 +189,6 @@ def test_an_isolated_agent_is_given_its_skills_alone_and_the_repository_is_not_t
 def test_an_isolated_agent_with_no_skill_installed_has_none(tmp_path):
     p = profile(tmp_path, words(tmp_path, Kit(agent="a", isolated=True, instructions="x")))
     assert "skill_paths" not in p and len(p["enabled_skills"]) == 1
-
-
-# ------------------------------------------------------------------ the launch's guards and environment
 
 
 NO_KEY = "Mistral Vibe n'est pas connecté : sa clé manque."
@@ -242,10 +236,7 @@ def test_the_environment_of_a_run_has_the_instance_s_vibe_home_and_not_the_shell
     assert "MISTRAL_API_KEY" not in seen and SHELL_KEY not in json.dumps(seen)
     assert seen["VIBE_HOME"] == str(tmp_path / "vibe-home")
     assert sorted(k for k in seen if k.startswith("DEBUSSY_")) == ["DEBUSSY_TOKEN"]  # the work knows its token and nothing else
-    assert seen["PATH"].split(os.pathsep)[0] == str(a_work(tmp_path).bin)  # the launcher first
-
-
-# ------------------------------------------------------------------ a whole run, through the supervisor, on a stand-in vibe
+    assert seen["PATH"].split(os.pathsep)[0] == str(a_work(tmp_path).bin)
 
 
 def _stub(tmp_path: Path, body: str) -> Path:
@@ -320,7 +311,7 @@ time.sleep(30)
         if (tmp_path / "up").exists():
             break
         time.sleep(0.01)
-    assert r.observe(ref).alive and r.observe(ref).native == NATIVE  # the id is known before the run ends
+    assert r.observe(ref).alive and r.observe(ref).native == NATIVE
     r.kill(ref)  # the signal reaches the supervisor too, as with Claude: no exit code is written, and the ledger already says `stopped`
     for _ in range(500):
         ev = r.observe(ref)

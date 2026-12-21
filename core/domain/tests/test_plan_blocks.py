@@ -100,7 +100,7 @@ def test_a_block_that_closes_a_cycle_is_refused_and_writes_nothing(w):
 def test_a_merge_that_would_close_a_cycle_is_refused(w):
     a, b, c = idea(w, "A"), idea(w, "B"), idea(w, "C")
     block(w, a, c)
-    block(w, c, b)  # A waits for C, which waits for B
+    block(w, c, b)
     before = tables(w)
     refused(w, "CYCLE", lambda: w.plans.set(a, PlanChange.merged(b), DIRECTOR))
     assert tables(w) == before
@@ -123,9 +123,9 @@ def test_an_intake_blocked_by_a_merged_one_waits_for_the_one_that_stays(w):
 def test_undoing_the_merge_then_the_drop_brings_back_a_graph_without_cycle(w):
     a, b, c = idea(w, "A"), idea(w, "B"), idea(w, "C")
     block(w, a, c)
-    merged = w.plans.set(b, PlanChange.merged(a), DIRECTOR)  # B joins A: fine
+    merged = w.plans.set(b, PlanChange.merged(a), DIRECTOR)
     dropped = w.plans.set(c, PlanChange.dropped("non"), DIRECTOR)
-    assert seen(w, a).blocked is False  # a dropped blocker blocks no more
+    assert seen(w, a).blocked is False
     w.plans.set(c, dropped.before, DIRECTOR)
     w.plans.set(b, merged.before, DIRECTOR)
     assert [x.key for x in seen(w, a).blockers] == [c] and seen(w, b).blockers == []
@@ -147,9 +147,9 @@ def test_the_frontier_is_the_ready_intakes_whose_every_blocker_is_finished(w):
     for key in (free, waits, raw, done):
         w.plans.set(key, PlanChange.attached(f), DIRECTOR)
     block(w, waits, done)
-    assert set(frontier(w, f)) == {free, done}  # `waits` waits for `done`, `raw` is not ready
+    assert set(frontier(w, f)) == {free, done}
     finish(w, done)
-    assert set(frontier(w, f)) == {free, waits}  # the finished one is armed: no longer to arm
+    assert set(frontier(w, f)) == {free, waits}
 
 
 def test_arming_a_blocked_intake_is_refused_with_its_blockers_named(w):

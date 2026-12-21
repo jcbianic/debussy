@@ -76,14 +76,14 @@ def test_a_watch_switched_off_tells_no_one_and_tells_once_back_on(world):
     world.at = moved(T0, 16 * 60)
     world.sweep()
     w = post(world, "watch")
-    assert not any(n.startswith("task-") for n in names(world))  # no session was born
+    assert not any(n.startswith("task-") for n in names(world))
     assert (w.status, w.off_since) == ("off", T0) and w.cards[0].card == int(c) and not w.cards[0].told  # still stalled, still due
     world.boards.switch_steward("veille", "watch", True)
     world.sweep()
     assert post(world, "watch").cards[0].told and "task-veille-1" in names(world)
     sessions = world.sessions.list().total
     world.sweep()
-    assert world.sessions.list().total == sessions and post(world, "watch").in_charge == 1  # once
+    assert world.sessions.list().total == sessions and post(world, "watch").in_charge == 1
 
 
 def test_a_stage_steward_switched_off_is_told_once_back_on(world):
@@ -92,7 +92,7 @@ def test_a_stage_steward_switched_off_is_told_once_back_on(world):
     world.cards.set(str(c), Change.to_state("landing"))
     world.sweep()
     assert "stage-veille-landing" not in names(world) and post(world, "stage:landing").status == "off"
-    assert post(world, "watch").status == "unborn"  # the other posts are not concerned
+    assert post(world, "watch").status == "unborn"
     world.boards.switch_steward("veille", "stage:landing", True)
     world.sweep()
     assert "stage-veille-landing" in names(world) and post(world, "stage:landing").cards[0].told

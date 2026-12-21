@@ -122,14 +122,14 @@ def test_the_delta_of_each_named_number_is_against_the_last_card_that_ended_in_s
     assert named(rows["complexity"].card) == {"python_delta": -1}  # 24 against 25, not against the mean
     assert named(rows["coverage"].card)["total_delta"] == 0.2  # 98.5 against 98.3, rounded: no float noise
     assert named(rows["debts"].card) == {"lists_delta": -2}  # a figure the report gave once is compared only with the one both have
-    assert named(rows["tests"].card) == {"time.total_delta": 20}  # the durations are named numbers like the others
+    assert named(rows["tests"].card) == {"time.total_delta": 20}
     assert "made.up_delta" not in {f.name for r in rows.values() for f in r.card or []}
 
 
 def test_the_reference_gives_nothing_when_it_has_not_the_figure_and_the_card_is_the_first(board, repo):
     first = card(board)
     take(board, repo, first, report(20))
-    assert rows_of(board, first)["complexity"].card is None  # no reference: absent, never 0
+    assert rows_of(board, first)["complexity"].card is None
     finish(board, first, "2026-11-01T12:00:00Z")
     second = card(board)
     take(board, repo, second, '{"debts.lists": 5}')
@@ -147,7 +147,7 @@ def test_a_card_under_way_or_failed_is_not_a_reference(board, repo):
     take(board, repo, under_way, report(98))
     current = card(board)
     take(board, repo, current, report(21))
-    assert named(rows_of(board, current)["complexity"].card) == {"python_delta": 1}  # against the card that ended in success
+    assert named(rows_of(board, current)["complexity"].card) == {"python_delta": 1}
 
 
 def test_the_reference_is_the_last_measure_of_a_card_and_never_the_card_measured(board, repo):
@@ -157,8 +157,8 @@ def test_the_reference_is_the_last_measure_of_a_card_and_never_the_card_measured
         take(board, repo, n, report(python + 1))  # its last measure is the one that counts
         finish(board, n, f"2026-11-0{day}T12:00:00Z")
     take(board, repo, two, report(35))  # measured again once it has ended: against the card before it
-    assert named(rows_of(board, two)["complexity"].card) == {"python_delta": 24}  # 35 against 11
-    assert rows_of(board, one)["complexity"].card is None  # the first to end had none
+    assert named(rows_of(board, two)["complexity"].card) == {"python_delta": 24}
+    assert rows_of(board, one)["complexity"].card is None
 
 
 def test_a_card_of_another_board_is_not_a_reference(board, repo):
@@ -178,13 +178,13 @@ def test_a_delta_is_frozen_in_the_line_whatever_card_ends_after(board, repo):
     current = card(board)
     take(board, repo, current, report(23))
     before = last(board, current).data
-    finish(board, current, "2026-11-02T12:00:00Z")  # it ends, and becomes the reference of the next
+    finish(board, current, "2026-11-02T12:00:00Z")
     later = card(board)
     take(board, repo, later, report(50))
     finish(board, later, "2026-11-03T12:00:00Z")
     assert named(rows_of(board, current)["complexity"].card) == {"python_delta": 3}
     assert last(board, current).data == before
-    assert named(rows_of(board, later)["complexity"].card) == {"python_delta": 27}  # the next card reads the new reference
+    assert named(rows_of(board, later)["complexity"].card) == {"python_delta": 27}
 
 
 def test_the_hot_spots_weigh_the_cards_that_touched_a_file_by_its_lines_and_the_card_gets_those_it_touches(board, repo):
@@ -234,14 +234,14 @@ def measured_at(w, repo, n, at, rep=None, *touching):
 def test_the_trend_is_the_final_measures_of_the_cards_ended_in_success_in_the_order_of_their_end(board, repo):
     late, early, failed, no_measure, under_way = (card(board) for _ in range(5))
     measured_at(board, repo, late, "2026-11-03T08:00:00Z", report(30, **{"debts.lists": 90}), "a")
-    measured_at(board, repo, late, "2026-11-03T09:00:00Z", report(31, **{"debts.lists": 91}), "a")  # its last measure is the point
+    measured_at(board, repo, late, "2026-11-03T09:00:00Z", report(31, **{"debts.lists": 91}), "a")
     measured_at(board, repo, early, "2026-11-01T08:00:00Z", report(20), "b")
     measured_at(board, repo, failed, "2026-11-02T08:00:00Z", report(99), "c")
     measured_at(board, repo, under_way, "2026-11-04T08:00:00Z", report(98), "d")
     finish(board, late, "2026-11-03T12:00:00Z")  # ends after `early`, though it was measured first
     finish(board, early, "2026-11-02T12:00:00Z")
     finish(board, failed, "2026-11-02T13:00:00Z", "dropped")
-    finish(board, no_measure, "2026-11-02T14:00:00Z")  # ended in success with no measure: no point
+    finish(board, no_measure, "2026-11-02T14:00:00Z")
     t = board.cards.reads.trend("reference")
     assert [p.card for p in t.points] == [int(early), int(late)] and [p.at for p in t.points] == [
         "2026-11-02T12:00:00Z",
@@ -267,7 +267,7 @@ def test_the_trend_gives_the_five_hot_spots_of_its_last_point_and_their_share(bo
         "src/b.py",
         "src/d.py",
         "src/e.py",
-    ]  # the two cards before it: c, f and g were not touched then
+    ]
 
 
 def test_the_trend_of_a_board_with_no_measure_is_empty_and_a_ghost_board_is_not_found(board):
@@ -297,13 +297,13 @@ def test_the_median_duration_reads_every_measure_of_the_board_of_the_last_seven_
         strict=True,
     ):
         measured_at(board, repo, n, at, json.dumps({"time.total": total}), "a")
-    measured_at(board, repo, cards[4], "2026-11-19T09:00:00Z", json.dumps({}), "a")  # no duration: counts for none
+    measured_at(board, repo, cards[4], "2026-11-19T09:00:00Z", json.dumps({}), "a")
     finish(board, cards[1], "2026-11-16T12:00:00Z")  # one ended, the others under way: the median reads them all
     board.at = "2026-11-20T10:00:00Z"
     # seven days before now is 11-13T10:00: the measure of 11-01 is out
-    assert board.cards.reads.trend("reference").time_median_s == 250  # 100, 200, 300, 400
+    assert board.cards.reads.trend("reference").time_median_s == 250
     board.at = "2026-11-27T10:00:00Z"
-    assert board.cards.reads.trend("reference").time_median_s is None  # all older than a week
+    assert board.cards.reads.trend("reference").time_median_s is None
 
 
 def test_the_trend_keeps_the_last_fifty_points(board, repo):
@@ -322,10 +322,10 @@ def test_a_measure_keeps_the_card_it_is_compared_with(board, repo):
         finish(board, n, f"2026-11-0{day}T12:00:00Z")
     failed = card(board)
     take(board, repo, failed, report(10))
-    finish(board, failed, "2026-11-03T12:00:00Z", "dropped")  # a failure ended last: not a reference
+    finish(board, failed, "2026-11-03T12:00:00Z", "dropped")
     current = card(board)
     take(board, repo, current, report(11))
-    assert board.cards.get(current).measure.reference == int(two)  # the last card ended in success with a measure, not another
+    assert board.cards.get(current).measure.reference == int(two)
     assert j.measurement(last(board, current)).reference == int(two)
 
 
@@ -347,7 +347,7 @@ def history(w, repo, fast=0, full=0, bare=0, size=2, other=3):
         c = card(w)
         w.cards.write(c, Measure(touched_tree(repo, *"abcdefg"[:files]), suite=suite))
         finish(w, c, f"2026-11-{1 + i // 24:02d}T{i % 24:02d}:00:00Z")
-    tree = tree_of(repo)  # as the last card left it
+    tree = tree_of(repo)
     for i in range(bare):  # a line written before suites were kept: no `suite` key
         c = card(w)
         w.cards.write(c, Measure(tree, suite="fast"))
@@ -432,9 +432,9 @@ def test_the_trend_bands_a_tracked_figure_with_what_learn_gives_on_its_suite_and
     finish(board, last_fast, "2026-12-01T00:00:00Z")  # the last to end is a fast one: the suite of the band
     t = tracked_of(board)
     assert t.suite == "fast"
-    assert (t.range.low, t.range.high, t.range.n) == (2, 2, 11)  # the eleven fast cards of 2 files
+    assert (t.range.low, t.range.high, t.range.n) == (2, 2, 11)
     assert len(t.points) == 13 and [p.counted for p in t.points].count(False) == 2
-    assert [p.value for p in t.points if not p.counted] == [3, 3]  # the two full ones
+    assert [p.value for p in t.points if not p.counted] == [3, 3]
 
 
 def test_the_points_of_a_tracked_figure_run_oldest_first_with_their_card_their_end_and_their_value(board, repo):
@@ -443,7 +443,7 @@ def test_the_points_of_a_tracked_figure_run_oldest_first_with_their_card_their_e
     t = tracked_of(board)
     assert [p.value for p in t.points] == [2, 2, 2, 3]
     assert [p.at for p in t.points] == [f"2026-11-01T0{i}:00:00Z" for i in range(4)]
-    assert [p.counted for p in t.points] == [False, False, False, True]  # the board's suite is the last card's, the full one
+    assert [p.counted for p in t.points] == [False, False, False, True]
     assert t.suite == "full"
 
 
@@ -459,7 +459,7 @@ def test_a_line_with_no_suite_is_never_counted_and_a_range_short_of_eight_is_emp
         take_fast(board, repo, c, "a", "b")
         finish(board, c, f"2026-12-10T0{i}:00:00Z")
     t = tracked_of(board)
-    assert t.suite == "fast" and (t.range.low, t.range.high, t.range.n) == (None, None, 5)  # five fast cards: short of eight
+    assert t.suite == "fast" and (t.range.low, t.range.high, t.range.n) == (None, None, 5)
 
 
 def test_a_fixed_target_is_the_band_with_no_history_behind_it(board, repo):
@@ -467,12 +467,12 @@ def test_a_fixed_target_is_the_band_with_no_history_behind_it(board, repo):
     history(board, repo, fast=10)
     t = tracked_of(board)
     assert (t.range.low, t.range.high, t.range.n) == (None, 5, 0)
-    assert len(t.points) == 10 and all(p.counted for p in t.points)  # the suite's points are drawn full under a fixed target
+    assert len(t.points) == 10 and all(p.counted for p in t.points)
     c = card(board)
     touch(repo, "a")
     board.cards.write(c, Measure(tree_of(repo), suite="full"))
     finish(board, c, "2026-12-05T00:00:00Z")
-    assert [p.counted for p in tracked_of(board).points].count(False) == 10  # the board's suite is now the full one: the fast ones are out
+    assert [p.counted for p in tracked_of(board).points].count(False) == 10
 
 
 def test_a_board_with_no_measure_keeps_its_tracked_figures_without_points_and_with_no_history(world):
@@ -507,7 +507,7 @@ def out_of(w, n, metric="lines"):
 
 def test_a_figure_above_its_usual_range_on_a_watched_side_is_out_with_its_gap_and_its_source(board, repo):
     board.define("reference", TRACKED)
-    history(board, repo, fast=9)  # a usual range of one point: two files
+    history(board, repo, fast=9)
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
     assert out_of(board, current) == (True, 2, "high", "usual")
@@ -519,7 +519,7 @@ def test_a_figure_inside_its_range_or_of_a_board_that_tracks_nothing_is_not_out(
     current = card(board)
     take_fast(board, repo, current, "a", "b")
     assert out_of(board, current) == (False, 0, "high", "usual")
-    assert out_of(board, current, "coverage") == (False, 0, None, "")  # untracked: nothing read
+    assert out_of(board, current, "coverage") == (False, 0, None, "")
 
 
 def test_a_figure_with_no_range_yet_is_not_out(board, repo):
@@ -549,7 +549,7 @@ def test_each_reading_says_its_state_so_that_no_reader_deduces_it_from_the_bound
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
     assert state_of(board, current) == "out"
-    assert state_of(board, current, "coverage") == "absent"  # untracked and no value: absent, never 0
+    assert state_of(board, current, "coverage") == "absent"
     take_fast(board, repo, current, "a", "b")
     assert state_of(board, current) == "in"
 
@@ -584,10 +584,10 @@ def test_the_signal_counts_the_figures_out_of_the_last_measure_once(board, repo)
     history(board, repo, fast=9)
     current = card(board)
     take_fast(board, repo, current, "a", "b", "c", "d")
-    assert sig(board, current) == (1, 1, 0, 0, USUAL_MIN)  # one tracked figure read, and it is out
+    assert sig(board, current) == (1, 1, 0, 0, USUAL_MIN)
     s = board.cards.get(current).signal
     assert (s.outside, s.others) == (True, 0)  # the brick says the card is out and how many others are not: the console counts nothing
-    take_fast(board, repo, current, "a", "b")  # a newer line: the signal follows the last measure
+    take_fast(board, repo, current, "a", "b")
     assert sig(board, current) == (0, 1, 0, 0, USUAL_MIN)
     s = board.cards.get(current).signal
     assert (s.outside, s.others) == (False, 1)
@@ -597,11 +597,11 @@ def test_the_signal_says_when_every_figure_read_is_within_its_range_and_only_the
     board.define("reference", TRACKED)
     history(board, repo, fast=9)
     current = card(board)
-    assert board.cards.get(current).signal.within is False  # nothing read: not « all in range »
+    assert board.cards.get(current).signal.within is False
     take_fast(board, repo, current, "a", "b")
     assert board.cards.get(current).signal.within is True
     take_fast(board, repo, current, "a", "b", "c", "d")
-    assert board.cards.get(current).signal.within is False  # one is out
+    assert board.cards.get(current).signal.within is False
 
 
 def test_a_figure_with_no_range_yet_is_not_within_a_range_either(board, repo):
@@ -707,10 +707,10 @@ def test_the_list_counts_the_cards_marked_on_every_page_and_marks_each_as_its_ti
         assert (
             all(whole.outs.values()) and whole.has_out
         )  # only the cards that are out are named, whatever their activity; the brick says if any is
-        for offset in range(0, whole.total):  # one card a page: the count is the same on each
+        for offset in range(0, whole.total):
             page = listed(board, limit=1, offset=offset)
             assert page.out == whole.out and len(page.cards) == 1
-    assert [whole.outs[int(n)] for n in (inside, above, never)] == [1, 2, 1]  # the tiles' counts, on every page
+    assert [whole.outs[int(n)] for n in (inside, above, never)] == [1, 2, 1]
 
 
 def test_a_list_with_nothing_out_counts_zero_and_marks_none(board, repo):
@@ -720,7 +720,7 @@ def test_a_list_with_nothing_out_counts_zero_and_marks_none(board, repo):
     take_fast(board, repo, current, "a", "b")
     shown = listed(board)
     assert shown.out == 0 and not any(shown.outs.values())
-    bare = board.cards.list(board="reference")  # no activity asked: nothing read, nothing marked
+    bare = board.cards.list(board="reference")
     assert bare.out == 0 and not bare.outs
 
 
@@ -740,4 +740,4 @@ def test_the_list_reads_the_measured_lines_once_whatever_the_number_of_cards(boa
         return sum(1 for s in sent if "FROM journal" in s and "MAX(id)" in s and '["measured"]' in s)
 
     assert reads() == 1
-    assert listed(board, limit=5).out == 12  # and the twelve cards past the measures of the history are out
+    assert listed(board, limit=5).out == 12

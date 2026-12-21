@@ -68,6 +68,6 @@ def test_seen_is_the_drafts_folder_when_it_exists_and_the_instances_when_it_does
     spy = Spy()
     spy.folder = draft
     gestures = Gestures(spy, instance)
-    assert gestures.seen(instance / "agents") == instance / "agents"  # no draft yet
+    assert gestures.seen(instance / "agents") == instance / "agents"
     draft.mkdir()
     assert gestures.seen(instance / "agents") == draft / "agents"

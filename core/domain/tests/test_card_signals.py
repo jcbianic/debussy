@@ -30,9 +30,9 @@ def test_the_signals_carry_the_cards_alive_the_ones_put_aside_and_the_states_ask
     world.cards.set(str(gone), Change.archived())
     world.cards.set(str(b), Change.aside())
     seen = world.cards.reads.signals("tempo", entered=[a])
-    assert sorted((c.id, c.state) for c in seen.cards) == [(a, "staging"), (b, "build")]  # an archived card is not alive
+    assert sorted((c.id, c.state) for c in seen.cards) == [(a, "staging"), (b, "build")]
     assert seen.aside == [b]
-    assert seen.entered == {a: ["build", "staging"]}  # only the cards asked for
+    assert seen.entered == {a: ["build", "staging"]}
     assert world.cards.reads.signals("tempo").entered == {}
 
 
@@ -81,9 +81,9 @@ def test_the_stops_are_read_when_asked_for_and_say_since_when_and_whether_the_ca
     n = world.cards.create(NewCard(title="Une carte", board="veille")).id
     world.agent.finish(world.sessions.get(f"card-{n}").runs[-1].id)
     world.sessions.sweep()
-    for _ in range(120):  # two minutes at a second a reading: past `stalled = "1m"`
+    for _ in range(120):
         world.clock()
-    assert world.cards.reads.signals("veille").stops == []  # asked for, never by default
+    assert world.cards.reads.signals("veille").stops == []
     [stop] = world.cards.reads.signals("veille", stops=True).stops
     assert (stop.card, stop.silent) == (n, False)
     assert stop.since and stop.at >= stop.since

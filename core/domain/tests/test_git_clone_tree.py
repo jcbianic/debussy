@@ -38,7 +38,7 @@ def clone(tmp_path):
     run(root, "checkout", "-q", "-b", "a")
     commits(root, 2, "a")
     run(root, "push", "-q", "-u", "origin", "a")
-    commits(root, 1, "u")  # not pushed
+    commits(root, 1, "u")
     run(root, "checkout", "-q", "main")
     commits(root, 2, "n")
     run(root, "push", "-q", "-u", "origin", "main")
@@ -65,7 +65,7 @@ def test_the_trunk_is_the_default_branch_of_the_remote_and_has_its_head(clone):
 
 def test_each_branch_says_its_commits_ahead_of_and_behind_the_trunk(clone):
     t = clone_tree(clone)
-    assert {b.name for b in t.branches} == {"a", "b", "c"}  # the trunk is not one of its branches
+    assert {b.name for b in t.branches} == {"a", "b", "c"}
     for b in t.branches:
         assert (b.ahead, b.behind) == counts(clone, b.name)
     a = next(b for b in t.branches if b.name == "a")
@@ -116,9 +116,6 @@ def test_a_clone_never_fetched_has_no_date_and_one_fetched_has_one(clone, tmp_pa
 def test_a_folder_that_is_no_repository_does_not_answer(tmp_path):
     assert clone_tree(tmp_path).answered is False
     assert clone_tree(tmp_path / "gone").answered is False
-
-
-# ---- the worktrees (card 254, T1b): the root's and the drawn branches' state, at a bounded cost, with no lock and no fetch ----
 
 
 def shim(tmp_path, monkeypatch, slow=""):
@@ -190,7 +187,7 @@ def test_reading_takes_no_lock_and_touches_no_index(clone, tmp_path):
 def test_the_cost_is_three_reads_and_one_per_worktree_read_with_no_lock_and_no_fetch(clone, tmp_path, monkeypatch):
     for i in range(30):
         run(clone, "branch", f"b{i:02d}", "main")
-    for i in range(20):  # a worktree on the first twenty
+    for i in range(20):
         run(clone, "worktree", "add", "-q", str(tmp_path / f"w{i:02d}"), f"b{i:02d}")
     log = shim(tmp_path, monkeypatch)
     drawn = [f"b{i:02d}" for i in range(10, 25)]  # fifteen drawn, ten of them with a worktree (b10..b19)
@@ -230,7 +227,7 @@ def test_a_conflict_is_told_with_the_merge_under_way(clone, tmp_path):
     (wt / "same.txt").write_text("a\n")
     run(wt, "add", "-A")
     run(wt, "commit", "-qm", "a side")
-    subprocess.run(["git", "-C", str(wt), "merge", "main"], capture_output=True)  # conflicts: add/add on same.txt
+    subprocess.run(["git", "-C", str(wt), "merge", "main"], capture_output=True)
     s = state(clone_tree(clone, names("a")), "a")
     assert (s.conflict, s.operation) == (True, "merge")
 
@@ -261,9 +258,6 @@ def test_a_branch_owns_its_upstream_when_it_is_the_branch_of_its_name_on_origin(
     assert (by["a"].own, by["b"].own, by["c"].own, by["d"].own) == (True, False, True, False)  # c's upstream is gone, but it was its own
 
 
-# ---- card 554: retire, the one write into the Product ----
-
-
 def listed(root):
     return [
         line.removeprefix("worktree ") for line in run(root, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")
@@ -280,7 +274,7 @@ def test_retire_removes_a_clean_worktree_and_keeps_its_branch(clone, tmp_path):
 
     assert retire(clone, wt, keep) == ("", "")
     assert str(wt.resolve()) not in [str(Path(p).resolve()) for p in listed(clone)] and not wt.exists()
-    assert run(clone, "branch", "--list", "a") != ""  # the branch and its commits stay
+    assert run(clone, "branch", "--list", "a") != ""
     assert seen and seen[0].modified == 0
 
 
@@ -295,7 +289,7 @@ def test_retire_never_forces_git_has_the_last_word(clone, tmp_path):
     wt = tmp_path / "wt-a"
     (wt / "late.txt").write_text("untracked\n")
     why, said = retire(clone, wt, lambda s: "")  # keep was wrong: git refuses all the same
-    assert why == "refused" and said and wt.exists()  # git's own words
+    assert why == "refused" and said and wt.exists()
 
 
 def test_retire_is_refused_for_a_locked_worktree(clone, tmp_path):

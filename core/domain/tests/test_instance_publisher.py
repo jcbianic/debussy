@@ -31,7 +31,7 @@ def test_a_board_the_director_edits_is_published_aligned_and_shown_with_no_other
     assert r.world.boards.get("x").board.name == "Deux"
     assert keeper.draft().outcome == done
     assert done.at and done.url and (done.invalid, done.blockers, done.restart, done.following) == ([], [], [], "")
-    assert keeper.publish_asked(follows) is None  # the request was taken: nothing more to do
+    assert keeper.publish_asked(follows) is None
 
 
 def test_a_gesture_of_a_session_asks_nothing_of_the_publisher(drafted_repo):
@@ -58,7 +58,7 @@ def test_a_draft_that_conflicts_is_said_as_the_outcome(drafted_repo):
     r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
     done = r.world.keeper(r.settings).publish_asked(follows)
     assert done.state == "conflict" and r.drafted() == ["board edit x"]
-    assert done.url.startswith("http") and done.at  # the pull request that stays open: the Director follows it
+    assert done.url.startswith("http") and done.at
 
 
 def test_an_alignment_launched_by_hand_rewrites_the_outcome(drafted_repo):
@@ -71,7 +71,7 @@ def test_an_alignment_launched_by_hand_rewrites_the_outcome(drafted_repo):
     git(r.root, "checkout", "--", "pyproject.toml")
     keeper.align(DIRECTOR, follows)
     done = keeper.draft().outcome
-    assert (done.state, done.blockers) == ("published", []) and done.url == refused.url  # the merged pull request it was waiting on
+    assert (done.state, done.blockers) == ("published", []) and done.url == refused.url
     (r.root / "pyproject.toml").write_text("# dirtied again\n")
     with pytest.raises(DomainError):
         keeper.align(DIRECTOR, follows)

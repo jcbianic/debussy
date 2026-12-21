@@ -21,9 +21,9 @@ def test_a_gap_is_over_only_above_its_target():
 
 
 def test_a_measure_with_no_target_or_no_value_is_not_read():
-    assert gaps(type="s", cost=99.0, lead_s=1e9) == ()  # no target for the type `s`
-    assert gaps(state="build", stay_s=1e9) == ()  # none for the state `build`
-    assert gaps() == ()  # nothing was read
+    assert gaps(type="s", cost=99.0, lead_s=1e9) == ()
+    assert gaps(state="build", stay_s=1e9) == ()
+    assert gaps() == ()
 
 
 def test_each_target_that_applies_gives_a_gap_in_the_order_cost_lead_stay():
@@ -40,7 +40,7 @@ def test_the_cycles_of_a_board_carry_its_targets():
     cycle = Cycle("a", (State("a", "A"),), "")
     assert Cycles.of(cycle).cards.targets == Targets()
     assert Cycles.of(cycle, targets=TARGETS).cards.targets == TARGETS
-    assert c.Gap("cost", "", 1.0, 2.0).delta == 0  # inside its target: no gap, as for any reading
+    assert c.Gap("cost", "", 1.0, 2.0).delta == 0
 
 
 def test_usual_alone_is_no_target():
@@ -89,9 +89,6 @@ def test_learning_leaves_the_gaps_as_they_were():
     assert gaps(TARGETS, cost=11.2) == gaps(Targets(**{**TARGETS.__dict__, "usual": LEARNS.usual}), cost=11.2)
 
 
-# ---------------------------------------------------------------------------------------------------- a figure read against its range
-
-
 READS = Targets(usual=(Usual("coverage", "low"), Usual("lines", "high"), Usual("tests", "both"), Usual("debts", "high", high=10.0)))
 BAND = UsualRange(40.0, 2600.0, 12)
 
@@ -134,7 +131,7 @@ def test_an_absent_figure_or_an_untracked_one_reads_nothing():
 
 
 def test_a_fixed_target_wins_over_the_range_and_says_so():
-    r = READS.read("debts", 12.0, UsualRange(0.0, 100.0, 20))  # the learned range would let 12 pass
+    r = READS.read("debts", 12.0, UsualRange(0.0, 100.0, 20))
     assert r is not None and (r.out, r.delta, r.source, r.low, r.high, r.n) == (True, 2.0, "target", None, 10.0, 0)
 
 
@@ -150,7 +147,7 @@ def test_a_gap_is_a_reading_against_its_fixed_target_with_the_whole_contract():
         assert (r.low, r.high, r.n, r.side, r.source) == (None, g.target, 0, "high", "target")
     assert (over.reading.out, over.over, over.reading.status, over.delta) == (True, True, "out", 1.2)
     assert (under.reading.out, under.reading.status, under.delta) == (False, "within", 0)
-    assert (met.reading.out, met.reading.status, met.delta) == (False, "within", 0)  # a target met exactly is met
+    assert (met.reading.out, met.reading.status, met.delta) == (False, "within", 0)
 
 
 def test_a_reading_says_its_status_in_one_word():

@@ -65,7 +65,7 @@ def test_the_journal_of_an_owner_that_goes_goes_whole_and_no_other(ledger):
     assert Journal(ledger).of("ticket:12") == [] and [e.kind for e in Journal(ledger).of("ticket:13")] == ["opened"]
     [again] = written(ledger, Entry("ticket:13", AT, DIRECTOR, "y"))
     assert again.id is not None and again.id > 3  # a place is never given twice, a purged one included
-    with pytest.raises(sqlite3.IntegrityError, match="never"), ledger.lock, ledger.transaction():  # nothing else may remove a line
+    with pytest.raises(sqlite3.IntegrityError, match="never"), ledger.lock, ledger.transaction():
         ledger.db.execute("DELETE FROM journal WHERE id = ?", (again.id,))
 
 
@@ -76,7 +76,7 @@ def test_a_journal_is_purged_in_its_owners_transaction_alone(ledger):
     with pytest.raises(ZeroDivisionError), ledger.lock, ledger.transaction():
         Journal(ledger).purge(["ticket:12"])
         _ = 1 / 0
-    assert len(Journal(ledger).of("ticket:12")) == 1  # rolled back with the rest
+    assert len(Journal(ledger).of("ticket:12")) == 1
 
 
 def test_each_owners_lines_are_read_at_once_of_some_kinds_and_the_last_of_them(ledger):
@@ -85,7 +85,7 @@ def test_each_owners_lines_are_read_at_once_of_some_kinds_and_the_last_of_them(l
         Entry("ticket:12", AT, DIRECTOR, "opened"),
         Entry("ticket:13", AT, DIRECTOR, "said", "a"),
         Entry("ticket:12", AT, DIRECTOR, "said", "b"),
-        Entry("note:12", AT, DIRECTOR, "said", "c"),  # another kind of owner, the same ref
+        Entry("note:12", AT, DIRECTOR, "said", "c"),
         Entry("ticket:12", AT, DIRECTOR, "said", "d"),
     )
     j = Journal(ledger)
@@ -105,11 +105,11 @@ def test_a_page_of_the_last_lines_at_a_scope_and_whether_older_ones_remain(ledge
         Entry("ticket:1", AT, BOT, "d", state="done"),
     )
     j = Journal(ledger)
-    assert j.lines(limit=10) == (lines, False)  # every journal
-    assert j.lines(limit=2) == (lines[2:], True)  # the last ones, in their order
+    assert j.lines(limit=10) == (lines, False)
+    assert j.lines(limit=2) == (lines[2:], True)
     assert j.lines(before=lines[2].id or 0, limit=10) == (lines[:2], False)
     assert j.lines(owners=["ticket:1"], limit=10) == ([lines[0], lines[3]], False)
-    assert j.lines(owners=[], limit=10) == ([], False)  # none named is none, not all
+    assert j.lines(owners=[], limit=10) == ([], False)
     assert j.lines(owner_kinds=["ticket"], limit=10) == ([lines[0], lines[1], lines[3]], False)
     assert j.lines(owner_kinds=["ticket"], state="new", actor=BOT, limit=10) == ([lines[1]], False)
 
@@ -133,7 +133,7 @@ def test_lines_are_cut_to_some_kinds_with_the_other_terms_of_the_scope(ledger):
     j = Journal(ledger)
     assert j.lines(kinds=["told"], limit=10) == ([lines[0], lines[2]], False)
     assert j.lines(kinds=["told", "note"], limit=10) == (lines[:3], False)
-    assert j.lines(kinds=[], limit=10) == (lines, False)  # none named is every kind
+    assert j.lines(kinds=[], limit=10) == (lines, False)
     assert j.lines(kinds=["told"], owners=["ticket:1"], limit=10) == ([lines[0]], False)
     assert j.lines(kinds=["told", "opened"], owner_kinds=["ticket"], state="done", actor=BOT, limit=10) == ([lines[3]], False)
 

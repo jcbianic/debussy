@@ -28,7 +28,7 @@ def kept(world, tmp_path):
     folder = tmp_path / "demo"
     folder.mkdir()
     (folder / FILE).write_text(TOML)
-    (folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')  # pinned: it may be updated
+    (folder / "pyproject.toml").write_text('debussy-cli = { git = "https://x/d.git", tag = "v0.0.0" }\n')
     return upkept(world, folder, tmp_path, clock=lambda: "2026-11-08T12:00:00Z")
 
 
@@ -77,7 +77,7 @@ def test_bare_there_is_nothing_to_keep(world):
         "quota_queued": 0,
         "ledger": len(MIGRATIONS),
         "reads": len(MIGRATIONS),
-        "attention": [],  # bare, nothing waits
+        "attention": [],
     }
     for act in (lambda: world.instance.start("x"), world.instance.restart):
         with pytest.raises(DomainError) as e:
@@ -106,9 +106,7 @@ def test_a_subject_is_a_conversation_of_the_instance_s_steward_played_by_its_age
     assert "--append-system-prompt" not in args  # no file, no template pulled: a generic agent, the brief alone (ADR 0032, D7 bis)
     assert "acme/app" in first and str(tmp_path / "state") in first
     assert "manage-instance" in first and "debussy instance show" in first
-    assert (
-        all(f"`{k}`" in first for k in INSTANCE_KEYS) and "{ ravel = 2, satie = 1 }" in first
-    )  # the grammar of `[instance]`, drawn from the code
+    assert all(f"`{k}`" in first for k in INSTANCE_KEYS) and "{ ravel = 2, satie = 1 }" in first
     assert ID.pattern in first and "`fr` ou `en`" in first and "registre" in first
     assert "debussy instance restart" not in first and "N'y touche" not in first and "1. Lis" not in first
 
@@ -123,19 +121,19 @@ def test_the_instance_s_session_title_is_cut_to_the_title_s_limit_whatever_its_n
 
 
 def test_each_start_opens_a_new_conversation_of_the_steward(world, kept, tmp_path):
-    first = kept.start("")  # the brief alone
+    first = kept.start("")
     assert prompts(world) == [brief(read(tmp_path / "demo"), tmp_path / "state")]
     second = kept.start("x" * 200)
-    assert second.session != first.session and (first.name, second.name) == ("steward-1", "steward-1.2")  # named by Agent
+    assert second.session != first.session and (first.name, second.name) == ("steward-1", "steward-1.2")
     assert [a.name for a in world.assignments.list(owner="assignment:1").assignments] == [
         "steward-1.2",
         "steward-1",
-    ]  # one steward, born once
+    ]
     sessions = kept.state().sessions
     assert [s.id for s in sessions] == [second.session, first.session]
     assert sessions[1].title == "L'instance Démo" and len(sessions[0].title) == 120 and sessions[0].title.endswith("…")
     world.sessions.archive(first.session)
-    assert [s.id for s in kept.state().sessions] == [second.session]  # an archived one is no longer the instance's
+    assert [s.id for s in kept.state().sessions] == [second.session]
 
 
 def old_subject(world, kept, name="instance-1", thread="", role="instance"):
@@ -147,19 +145,19 @@ def old_subject(world, kept, name="instance-1", thread="", role="instance"):
 
 def test_a_subject_born_before_is_still_listed_resumed_and_may_restart(world, kept):
     old = old_subject(world, kept)
-    assert [s.id for s in kept.state().sessions] == [old.session]  # of role `instance`, the steward's all the same
+    assert [s.id for s in kept.state().sessions] == [old.session]
     assert kept.restart(Caller("session", old.session)).asked_at
     told = kept.start("Un autre.")
-    assert told.name == "steward-1"  # a new conversation, beside the old subject
+    assert told.name == "steward-1"
     assert {s.id for s in kept.state().sessions} == {old.session, told.session}
-    world.sessions.tell(Tell(name="instance-1", text="Suite."))  # resumed through its name, as before
+    world.sessions.tell(Tell(name="instance-1", text="Suite."))
     assert world.assignments.get("instance-1").assignment.current.id == old.session
 
 
 def test_a_discussion_born_before_is_found_by_its_thread_and_resumed_by_its_name(world, lead):
     old_subject(world, lead, name="agent-lead", thread="about:lead")
     told = lead.discuss("lead", "Suite.", DIRECTOR)
-    assert told.name == "agent-lead" and told.outcome != "started"  # found by its thread, whoever plays it
+    assert told.name == "agent-lead" and told.outcome != "started"
     assert lead.discuss("lead", "Encore.", DIRECTOR, conversation="agent-lead").name == "agent-lead"
     assert lead.discuss("lead", "Autre.", DIRECTOR, new=True).name == "agent-lead.2"
 
@@ -178,7 +176,7 @@ def test_the_catalogue_has_no_instance_template_and_a_file_pulled_from_it_still_
     assert "instance" not in {x.id for x in t.list()} and "instance-steward" in {x.id for x in t.list()}
     folder = world.folder.parent / "agents"
     folder.mkdir(exist_ok=True)
-    (folder / "old.toml").write_text('template = "instance"\ninstructions = "Tu es une session de l\'instance."\n')  # pulled before
+    (folder / "old.toml").write_text('template = "instance"\ninstructions = "Tu es une session de l\'instance."\n')
     old = world.assignments.agent("old").agent
     assert old.declared_by == ["instance"] and not old.error and old.instructions == "Tu es une session de l'instance."
 
@@ -187,7 +185,7 @@ def test_a_name_held_by_a_session_of_no_agent_lets_session_name_the_subject_s(wo
     world.sessions.tell(Tell(name="steward-1", text="autre chose", start=Start()))
     told = kept.start("x")
     assert told.outcome == "started" and told.name != "steward-1" and world.sessions.get("steward-1").session.role == ""
-    assert world.assignments.get("steward-1").assignment.current.id == told.session  # the subject keeps its name; its session another
+    assert world.assignments.get("steward-1").assignment.current.id == told.session
 
 
 def test_the_state_says_when_the_file_differs_from_the_running_definition_or_does_not_read(kept, tmp_path):
@@ -211,7 +209,7 @@ def test_the_language_applies_at_once_on_a_reload_without_a_restart(kept, tmp_pa
     (tmp_path / "demo" / FILE).write_text(TOML.replace('product = "acme/app"', 'product = "acme/app"\nlanguage = "en"'))
     r = kept.reload()
     assert [(c.field, c.running, c.defined) for c in r.applied] == [("language", "fr", "en")] and not r.restart
-    assert not kept.state().changed  # the held instance now says it, as the file does
+    assert not kept.state().changed
 
 
 def test_a_restart_stays_asked_until_debussy_start_takes_it(kept, tmp_path):
@@ -232,7 +230,7 @@ def test_a_restart_is_refused_to_another_session_and_while_the_definition_does_n
     (tmp_path / "demo" / FILE).write_text("[instance]\n")
     with pytest.raises(DomainError) as e:
         kept.restart()
-    assert e.value.kind is Kind.INVALID and kept.state().phase.state == "going"  # nothing new was asked
+    assert e.value.kind is Kind.INVALID and kept.state().phase.state == "going"
 
 
 def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path):
@@ -240,9 +238,6 @@ def test_wire_takes_the_instance_and_its_state_from_the_settings(world, tmp_path
     s = Settings.from_env({"DEBUSSY_INSTANCE": str(tmp_path), "DEBUSSY_RUNTIME": str(tmp_path / "st")})
     u = instance.wire(s, world.sessions, world.assignments, world.runtime_for(s))
     assert u.restart().asked_at and Cycle(tmp_path / "st").phase().state == "asked"
-
-
-# ---- the update, asked of the `debussy start` that runs
 
 
 def test_an_update_is_asked_by_the_director_alone(world, kept, tmp_path):
@@ -266,16 +261,13 @@ def test_an_installed_debussy_is_updated_by_its_pin_to_a_version_of_its_channel_
     assert installed.about().updatable
     installed.update(version="0.1.0")
     assert installed.state().phase.target == "0.1.0"
-    (folder / "pyproject.toml").write_text("[project]\n")  # its instance pins no tag any more: nothing to move
+    (folder / "pyproject.toml").write_text("[project]\n")
     with pytest.raises(DomainError) as e:
         installed.update()
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NO_PIN")
     with pytest.raises(DomainError) as e:
         world.instance.update()
     assert e.value.code == "NO_INSTANCE"
-
-
-# ---- the pause
 
 
 def test_the_state_says_when_debussy_is_paused(world, tmp_path):
@@ -296,13 +288,8 @@ def test_verify_is_a_subject_of_the_steward_told_the_version_and_the_skill_that_
     subject = prompt.split("\n\n---\n\n")[-1]
     assert prompt.startswith(brief(kept._instance, kept._folder))
     assert f"redémarré en version {kept._runtime.about().debussy}" in subject and "`fix-instance`" in subject
-    assert (
-        "n'est pas gardée" in subject
-    )  # only the running version is known: the one before an update is stored nowhere (card 456, decision)
+    assert "n'est pas gardée" in subject  # only the running version is known: the one before an update is stored nowhere
     assert "debussy " not in subject and "\n1." not in subject
-
-
-# ---- its Instance Steward's post (ADR 0042)
 
 
 def defined(world, tmp_path, steward):
@@ -321,20 +308,20 @@ def defined(world, tmp_path, steward):
 def test_the_steward_is_the_agent_of_the_instance_s_post_and_keeps_it(world, tmp_path):
     kept = defined(world, tmp_path, '"ravel"')
     kept.start("Un sujet.")
-    kept.start("Un autre.")  # the steward already born keeps its agent
+    kept.start("Un autre.")
     steward = world.assignments.get(STEWARD).assignment
     assert (steward.name, steward.role, steward.owner) == (STEWARD, "ravel", "instance:demo")
     assert [(a.name, a.role) for a in world.assignments.list(owner="assignment:1", archived=None).assignments] == [
         ("steward-1.2", "ravel"),
         ("steward-1", "ravel"),
-    ]  # each subject played by the steward's agent
+    ]
     assert [(p.agent, p.scope, p.scope_name, p.post, p.function, p.on_duty) for p in kept.posts()] == [
-        ("ravel", "instance:demo", "Démo", "Instance Steward", "instance-steward", True),  # its steward, born of ravel
+        ("ravel", "instance:demo", "Démo", "Instance Steward", "instance-steward", True),
     ]
 
 
 def test_without_a_post_the_steward_is_the_cores_agent_and_holds_it_whole(world, kept):
-    assert [p.on_duty for p in kept.posts()] == [False]  # no steward born yet: nobody on duty
+    assert [p.on_duty for p in kept.posts()] == [False]
     kept.start("x")
     assert world.assignments.get(STEWARD).assignment.role == STEWARD
     assert [(p.agent, p.post) for p in kept.posts()] == [(STEWARD, "Instance Steward")]
@@ -348,7 +335,7 @@ def test_a_post_that_takes_an_agent_nobody_declares_does_not_read_and_says_why(w
         with pytest.raises(DomainError) as e:
             act()
         assert (e.value.kind, e.value.code) == (Kind.INVALID, "BAD_INSTANCE") and "instance.steward" in e.value.why
-    assert kept.posts() == []  # what runs does not read: it shows no post
+    assert kept.posts() == []
 
 
 @pytest.mark.parametrize(
@@ -401,7 +388,7 @@ def test_a_reload_syncs_the_boards_says_which_do_not_read_and_never_replaces_the
     assert "deux" in first.synced.registered and [(b.id, b.state) for b in first.boards] == [("casse", "unloaded")]
     (world.folder / "deux.toml").write_text("[board]\nname = 'cassé'\n")
     again = kept.reload()
-    assert again.synced.adopted == [] and world.boards.get("deux").board.name == "Deux"  # the active definition stays
+    assert again.synced.adopted == [] and world.boards.get("deux").board.name == "Deux"
     assert {(b.id, b.state) for b in again.boards} == {("casse", "unloaded"), ("deux", "invalid")}
     (world.folder / "deux.toml").write_text(TWO.replace("Deux", "Deux bis"))
     assert kept.reload().synced.adopted == ["deux"] and world.boards.get("deux").board.name == "Deux bis"
@@ -425,7 +412,7 @@ def test_a_reload_says_what_only_a_restart_applies_and_when_the_definition_does_
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II"))
     r = kept.reload()
     assert [(c.field, c.defined) for c in r.applied] == [("name", "Démo II")] and r.restart == []
-    assert kept.state().changed is False and kept.reload().applied == []  # the running definition now says it
+    assert kept.state().changed is False and kept.reload().applied == []
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II").replace('"0.1.0"', '"0.2.0"'))
     assert [c.field for c in kept.reload().applied] == ["version"]
     (tmp_path / "demo" / FILE).write_text(TOML.replace("Démo", "Démo II").replace('"0.1.0"', '"0.2.0"').replace("acme/app", "acme/autre"))
@@ -436,13 +423,10 @@ def test_a_reload_says_what_only_a_restart_applies_and_when_the_definition_does_
     assert "BAD_INSTANCE" in r.problem and r.restart == []
 
 
-# ---- a discussion about an agent, with the instance's steward (card 34)
-
-
 @pytest.fixture
 def lead(world, kept, tmp_path):
     """`kept`, an agent `lead` declared in the instance's `agents/`, played once."""
-    for folder in (tmp_path / "demo" / "agents", world.folder.parent / "agents"):  # the same folder in a real instance
+    for folder in (tmp_path / "demo" / "agents", world.folder.parent / "agents"):
         folder.mkdir(exist_ok=True)
         write_agent(folder, "lead", 'instructions = "Tu mènes."\n', persona='name = "Léa"\n')
     world.assignments.tell(AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1")))
@@ -472,11 +456,9 @@ def test_the_next_message_goes_to_the_same_thread_new_opens_another_and_one_is_n
     other = lead.discuss("lead", "trois", DIRECTOR, new=True)
     assert other.name == "agent-lead.2"
     world.sessions.archive(world.assignments.get("agent-lead").assignment.current.id)
-    assert lead.discuss("lead", "quatre", DIRECTOR).name == "agent-lead.2"  # the newest not archived
-    assert lead.discuss("lead", "cinq", DIRECTOR, conversation="agent-lead").name == "agent-lead"  # named, woken though archived
-    assert [a.name for a in world.assignments.list(role=STEWARD, archived=None).assignments].count(
-        "agent-lead"
-    ) == 1  # one assignment per thread
+    assert lead.discuss("lead", "quatre", DIRECTOR).name == "agent-lead.2"
+    assert lead.discuss("lead", "cinq", DIRECTOR, conversation="agent-lead").name == "agent-lead"
+    assert [a.name for a in world.assignments.list(role=STEWARD, archived=None).assignments].count("agent-lead") == 1
     assert heard(world, "agent-lead.2")[-1].endswith("quatre")
 
 
@@ -495,7 +477,7 @@ def test_a_discussion_is_refused_to_a_session_while_paused_for_an_unknown_agent_
         with pytest.raises(DomainError) as e:
             call()
         assert e.value.code == code
-    assert not world.sessions.find(role=STEWARD)  # none born by a refusal
+    assert not world.sessions.find(role=STEWARD)
     world.paused = True
     with pytest.raises(DomainError) as e:
         lead.discuss("lead", "x", DIRECTOR)
@@ -520,7 +502,7 @@ def test_the_discussion_is_told_the_agent_the_own_board_and_the_skill(world, lea
     assert "« lead »" in told and "`manage-agent`" in told
     assert "Tu ne modifies rien" not in told and "diff voulu" not in told
     assert "debussy " not in told  # the core names no command to an agent: it says what, not how
-    assert first.index(told) < first.index("« Léa » (lead)")  # the brief of the thread, then the fiche
+    assert first.index(told) < first.index("« Léa » (lead)")
 
 
 def test_a_discussion_is_found_by_its_thread_about_the_agent_not_by_its_name(world, lead):
@@ -551,7 +533,7 @@ def test_the_discussion_gives_the_origin_of_a_request_as_data_not_as_a_command(w
     first = prompts(world)[-1]
     told = first[first.index("Le Directeur discute avec toi") :].split("\n\n---\n\n")[0]
     assert "`agent:lead`" in told and "card request" not in first
-    assert "l'origine `instance`" not in first  # one origin, the discussion's
+    assert "l'origine `instance`" not in first
 
 
 def test_the_instance_steward_is_told_the_own_board_and_where_to_ask_from_when_there_is_one(world, lead):
@@ -593,15 +575,12 @@ def test_the_state_stats_the_agents_files_once_whatever_the_number_of_boards(wor
                 f"b{b}",
                 f'[board]\nname = "B{b}"\nsteward = "messiaen"\n[[states]]\nid = "todo"\n[[states]]\nid = "done"\nfrom = ["todo"]\n',
             )
-        w.instance.state()  # the cache of the names is warm
+        w.instance.state()
         with statted(w.folder.parent / "agents") as stats:
             w.instance.state()
         return len(stats)
 
-    assert statted_by(1) == statted_by(5)  # what the attention says of the agents is read on one look at their files
-
-
-# ---- the upkeep reads the definition and never the draft's git (card 577, T1.3)
+    assert statted_by(1) == statted_by(5)
 
 
 def no_git(monkeypatch):
@@ -618,9 +597,9 @@ def test_the_upkeep_runs_no_git(drafted_repo, monkeypatch):
     r = drafted_repo
     keeper = r.world.keeper(r.settings)
     no_git(monkeypatch)
-    keeper.state()  # no draft yet
+    keeper.state()
     monkeypatch.undo()
-    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)  # a gesture waits in the draft
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
     assert r.drafted() == ["board edit x"]
     no_git(monkeypatch)
     keeper.state()
@@ -646,9 +625,9 @@ def test_the_upkeep_answers_while_the_draft_is_resolved(drafted_repo):
 @pytest.mark.proves("577:T1.3")
 def test_the_upkeep_counts_the_agent_file_the_draft_holds(drafted_repo):
     r = drafted_repo
-    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)  # the draft exists
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
     (r.draft / "agents").mkdir(exist_ok=True)
-    (r.draft / "agents" / "ravel.toml").write_text('title = "Ravel"\n')  # written by a gesture, not yet published
+    (r.draft / "agents" / "ravel.toml").write_text('title = "Ravel"\n')
     assert "ravel" in r.world.assignments.installs()
     assert not (r.root / "agents" / "ravel.toml").exists()
 
@@ -657,13 +636,13 @@ def test_the_upkeep_counts_the_agent_file_the_draft_holds(drafted_repo):
 def test_the_upkeep_does_not_put_a_lagging_draft_back_on_origin_and_still_counts_what_the_instance_gained(drafted_repo):
     """The price of `Gestures.seen` (ADR 0095, a read writes nothing): a draft where nothing waits lags behind `origin` until the next gesture."""
     r = drafted_repo
-    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)  # the draft exists
-    git(r.draft, "reset", "-q", "--hard", "origin/main")  # nothing waits in it
+    r.world.boards.edit("x", BOARD.format(name="Deux"), DIRECTOR)
+    git(r.draft, "reset", "-q", "--hard", "origin/main")
     r.land({"agents/ravel.toml": 'title = "Ravel"\n'}, "an agent upstream")
-    git(r.root, "pull", "-q", "--ff-only", "origin", "main")  # the instance has it, the draft does not
+    git(r.root, "pull", "-q", "--ff-only", "origin", "main")
     lagging = git(r.draft, "rev-parse", "HEAD")
     r.world.keeper(r.settings).state()
     assert git(r.draft, "rev-parse", "HEAD") == lagging and not (r.draft / "agents" / "ravel.toml").exists()
-    assert "ravel" in r.world.assignments.installs()  # counted: read from the instance's folder as well
-    r.world.boards.edit("x", BOARD.format(name="Trois"), DIRECTOR)  # the next gesture puts the draft back
+    assert "ravel" in r.world.assignments.installs()
+    r.world.boards.edit("x", BOARD.format(name="Trois"), DIRECTOR)
     assert (r.draft / "agents" / "ravel.toml").exists()

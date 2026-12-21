@@ -36,7 +36,7 @@ def test_observe_and_kill_go_by_the_harness_the_ref_carries():
     claude, vibe = only("claude"), only("vibe")
     h = Harnesses([claude, vibe])
     ref = h.launch(launch("vibe"))
-    assert ref.harness == "vibe"  # the router says which harness took it
+    assert ref.harness == "vibe"
     vibe.native("r1", "v-1")
     assert h.observe(Ref("r1", ref.pid, "s1", None, "vibe")).native == "v-1"
     h.kill(Ref("r1", ref.pid, "s1", None, "vibe"))

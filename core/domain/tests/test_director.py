@@ -47,12 +47,12 @@ def refusal(kind, code, call, *args, **kw):
 def test_the_key_is_made_once_readable_by_its_user_alone(tmp_path):
     d = Directors(tmp_path / "state")
     key = d.key()
-    assert len(key) >= 40 and d.key() == key  # made at first need, then read
+    assert len(key) >= 40 and d.key() == key
     path = tmp_path / "state" / "director.key"
     assert path.read_text().strip() == key and path.stat().st_mode & 0o777 == 0o600
-    path.write_text("ma-cle-a-moi\n")  # the Director may choose it
+    path.write_text("ma-cle-a-moi\n")
     assert d.key() == "ma-cle-a-moi"
-    path.write_text("  \n")  # an empty key opens nothing: a new one is made
+    path.write_text("  \n")
     assert d.key().strip() and d.key() != "ma-cle-a-moi"
 
 
@@ -71,10 +71,10 @@ def test_a_forged_badge_opens_nothing(d, clock, tmp_path):
     d.invite("bob")
     login, generation, end, signature = d.opens("jc", PASSWORD).split(".")
     forged = [
-        f"bob.{generation}.{end}.{signature}",  # another login
-        f"{login}.{int(generation) + 1}.{end}.{signature}",  # another generation
-        f"{login}.{generation}.{int(end) + 3600}.{signature}",  # a longer life
-        f"{login}.{generation}.{end}.{'0' * len(signature)}",  # no signature
+        f"bob.{generation}.{end}.{signature}",
+        f"{login}.{int(generation) + 1}.{end}.{signature}",
+        f"{login}.{generation}.{int(end) + 3600}.{signature}",
+        f"{login}.{generation}.{end}.{'0' * len(signature)}",
         f"{login}.{generation}.{end}",
         "",
         "jc",
@@ -105,9 +105,9 @@ def test_the_last_active_login_is_never_revoked(d):
     d.invite("alice")  # invited, not active: does not count
     refusal(Kind.REFUSED, "LAST_LOGIN", d.revoke, "jc")
     assert d.reads(d.opens("jc", PASSWORD)) == "jc"
-    d.revoke("alice")  # an invited login may fall
+    d.revoke("alice")
     d.welcome(d.invite("bob"), PASSWORD)
-    d.revoke("jc")  # bob is active
+    d.revoke("jc")
     refusal(Kind.REFUSED, "LAST_LOGIN", d.revoke, "bob")
     assert [(x.login, x.state) for x in d.logins()] == [("jc", "revoked"), ("alice", "revoked"), ("bob", "active")]
 
@@ -118,7 +118,7 @@ def test_the_list_says_which_login_is_the_last_active_one(d):
     d.invite("alice")
     assert [(x.login, x.last) for x in d.logins()] == [("jc", True), ("alice", False)]  # an invited login is no active one
     d.welcome(d.invite("bob"), PASSWORD)
-    assert [x.last for x in d.logins()] == [False, False, False]  # two are active: none is the last
+    assert [x.last for x in d.logins()] == [False, False, False]
     d.revoke("jc")
     assert [(x.login, x.last) for x in d.logins()] == [("jc", False), ("alice", False), ("bob", True)]
 
@@ -162,12 +162,12 @@ def test_an_invitation_serves_once_and_for_a_day(d, clock):
     assert secret not in (d.runtime / "directors.json").read_text()  # kept hashed
     badge = d.welcome(secret, PASSWORD)
     assert d.reads(badge) == "bob"
-    refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # served
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)
     late = d.invite("alice")
     clock.now += module.INVITATION_AGE + 1
-    refusal(Kind.REFUSED, "INVITATION", d.welcome, late, PASSWORD)  # over
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, late, PASSWORD)
     refusal(Kind.REFUSED, "INVITATION", d.welcome, "pas-une-invitation", PASSWORD)
-    first, second = d.invite("carl"), d.invite("carl")  # one at a time per login
+    first, second = d.invite("carl"), d.invite("carl")
     refusal(Kind.REFUSED, "INVITATION", d.welcome, first, PASSWORD)
     assert d.reads(d.welcome(second, PASSWORD)) == "carl"
 
@@ -180,7 +180,7 @@ def test_a_revoked_login_is_never_given_again(d):
     assert [x.state for x in d.logins()] == ["revoked", "active"]
     secret = d.invite("alice")
     d.revoke("alice")
-    refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)  # its invitation fell with it
+    refusal(Kind.REFUSED, "INVITATION", d.welcome, secret, PASSWORD)
 
 
 def test_an_unreadable_file_is_refused_not_rewritten(d, tmp_path):
@@ -208,14 +208,14 @@ def test_a_right_password_under_twelve_no_longer_opens(tmp_path, clock):
     )
     d = Directors(tmp_path, clock)
     err = refusal(Kind.REFUSED, "PASSWORD_SHORT", d.opens, "jc", "court")
-    assert "invite jc" in err.why  # it says to reset
+    assert "invite jc" in err.why
 
 
 @pytest.mark.parametrize("login", ["", "1abc", "-a", "A", "a b", "a_b", "é", "a" * 33, "a\n"])
 def test_a_login_is_a_letter_then_letters_digits_and_dashes(d, login):
     refusal(Kind.INVALID, "LOGIN", d.invite, login)
     refusal(Kind.INVALID, "LOGIN", d.found, login, "x", PASSWORD)
-    d.invite("a" + "b1-" * 10 + "z")  # a letter, then 31 at most
+    d.invite("a" + "b1-" * 10 + "z")
 
 
 def test_a_name_is_one_line_of_sixty_characters(d):
@@ -224,12 +224,12 @@ def test_a_name_is_one_line_of_sixty_characters(d):
     d.invite("bob", "  Bob  ")
     assert d.logins()[0].name == "Bob"
     d.invite("alice")
-    assert {x.login: x.name for x in d.logins()} == {"bob": "Bob", "alice": "alice"}  # no name: the login shows
+    assert {x.login: x.name for x in d.logins()} == {"bob": "Bob", "alice": "alice"}
 
 
 def test_an_unknown_login_costs_one_scrypt_as_a_known_one(d, monkeypatch):
     d.found("jc", "JC", PASSWORD)
-    d.invite("bob")  # invited: no password yet
+    d.invite("bob")
     calls: list[tuple[object, ...]] = []
     real = module._scrypt
 
@@ -248,7 +248,7 @@ def test_found_makes_the_first_login_and_no_other(d):
     d.found("jc", "Jean-Claude", PASSWORD)
     assert d.reads(d.opens("jc", PASSWORD)) == "jc" and d.opens("jc", "autre mot de passe") is None
     refusal(Kind.REFUSED, "EXISTS", d.found, "bob", "Bob", PASSWORD)
-    d.invite("jc")  # reset, then revoked: nothing is active, and a revoked login still counts
+    d.invite("jc")
     d.revoke("jc")
     assert [x.state for x in d.logins()] == ["revoked"]
     refusal(Kind.REFUSED, "EXISTS", d.found, "alice", "Alice", PASSWORD)
@@ -309,16 +309,16 @@ def test_directors_json_is_readable_by_its_user_alone(d):
 def test_the_key_founds_while_no_login_exists_and_never_after(d):
     assert d.asks() == "found"
     d.invite("bob")
-    assert d.asks() == "login"  # an invited login counts
+    assert d.asks() == "login"
     d2 = Directors(d.runtime / "elsewhere")
     only_revoked(d2)
-    assert d2.asks() == "login"  # revoked ones too: not a single login is active
+    assert d2.asks() == "login"
 
 
 def test_an_exposed_seat_never_asks_to_found(tmp_path):
     exposed = Directors(tmp_path, exposed=True)
     assert Directors(tmp_path).asks() == "found"
-    assert exposed.asks() == "login"  # no login yet, and still not the key
+    assert exposed.asks() == "login"
     exposed.found("jc", "JC", PASSWORD)
     assert exposed.asks() == "login"
 
@@ -369,7 +369,7 @@ def test_the_avatar_is_kept_per_login_replaced_and_cleared_readable_by_its_user_
     assert d.avatar("jc") == (WEBP, "image/webp") and [x.has_avatar for x in d.logins()] == [True, False]
     d.clear_avatar("jc")
     assert d.avatar("jc") is None
-    d.clear_avatar("jc")  # nothing to remove: no error
+    d.clear_avatar("jc")
     refusal(Kind.NOT_FOUND, "LOGIN", d.set_avatar, "inconnu", PNG, "image/png")
 
 
@@ -394,10 +394,10 @@ def test_an_invitation_that_does_not_reset_refuses_an_active_login_and_renews_an
     d.found("jc", "Jean-Claude", PASSWORD)
     err = refusal(Kind.REFUSED, "ACTIVE", d.invite, "jc", reset=False)
     assert "jc" in err.why
-    assert [(x.login, x.state) for x in d.logins()] == [("jc", "active")]  # untouched: the password still opens
+    assert [(x.login, x.state) for x in d.logins()] == [("jc", "active")]
     assert d.opens("jc", PASSWORD)
-    first = d.invite("bob", "Bob", reset=False)  # a new login
-    second = d.invite("bob", reset=False)  # an invited one: its link is made again
+    first = d.invite("bob", "Bob", reset=False)
+    second = d.invite("bob", reset=False)
     refusal(Kind.REFUSED, "INVITATION", d.welcome, first, PASSWORD)
     assert d.welcome(second, PASSWORD)
     assert d.invite("jc") and [x.state for x in d.logins() if x.login == "jc"] == ["invited"]  # the terminal still resets

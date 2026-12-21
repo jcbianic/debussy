@@ -37,7 +37,7 @@ def test_the_instructions_alone_start_a_session(world):
 def test_the_view_shows_the_instructions_apart_from_the_text_and_the_body_is_what_the_agent_read(world):
     tell(world, "où en es-tu ?", name="review-12", start=Start(cwd="/w", instructions="Tu relis.\n\n---\n\nEt tu dis."))
     [m] = world.sessions.get("review-12").messages
-    assert m.body == world.agent.launches[0][0].prompt  # unchanged: one body, the instructions, the separator, the text
+    assert m.body == world.agent.launches[0][0].prompt
     assert (m.preamble, m.text) == ("Tu relis.\n\n---\n\nEt tu dis.", "où en es-tu ?")  # a `---` in the instructions cuts nothing
     tell(world, "deux", name="review-12")
     assert [(m.preamble, m.text) for m in world.sessions.get("review-12").messages[1:]] == [("", "deux")]
@@ -46,7 +46,7 @@ def test_the_view_shows_the_instructions_apart_from_the_text_and_the_body_is_wha
 def test_the_instructions_alone_are_the_text_with_no_preamble(world):
     tell(world, "", name="review-12", start=Start(cwd="/w", instructions="Tu relis."))
     [m] = world.sessions.get("review-12").messages
-    assert (m.preamble, m.text) == ("Tu relis.", "")  # the brief is always the preamble (199-3): no text, no bubble
+    assert (m.preamble, m.text) == ("Tu relis.", "")  # the brief is always the preamble: no text, no bubble
 
 
 def test_a_second_tell_goes_to_the_holder_and_its_start_options_are_ignored(world):
@@ -76,7 +76,7 @@ def test_an_archived_holder_is_woken_not_replaced(world):
 def test_the_holder_not_archived_comes_first_then_the_newest(world):
     old = tell(world, "un", name="old", start=Start(cwd="/w"))
     world.sessions.archive(old.session)
-    assert world.sessions.held(OWNER, ROLE).name == "old"  # only an archived one
+    assert world.sessions.held(OWNER, ROLE).name == "old"
     world.sessions.tell(Tell(name="new", text="x", start=Start(owner=OWNER, role=ROLE)))
     world.sessions.tell(Tell(name="newer", text="x", start=Start(owner=OWNER, role=ROLE)))
     assert world.sessions.held(OWNER, ROLE).name == "newer"
@@ -113,7 +113,7 @@ def test_an_owner_without_a_role_or_a_role_without_an_owner_is_invalid(world):
 def test_start_options_that_contradict_the_address_are_invalid(world):
     assert kind_of(lambda: tell(world, "x", start=Start(owner="ticket:13"))) == (Kind.INVALID, "ADDRESS")
     assert kind_of(lambda: tell(world, "x", start=Start(role="other"))) == (Kind.INVALID, "ADDRESS")
-    t = tell(world, "x", start=Start(owner=OWNER, role=ROLE))  # agreeing is fine
+    t = tell(world, "x", start=Start(owner=OWNER, role=ROLE))
     assert world.sessions.get(t.session).session.role == ROLE
 
 
@@ -130,4 +130,4 @@ def test_a_name_of_hex_digits_that_is_a_unique_uuid_prefix_can_be_created(world)
     prefix = first.session[:6]
     t = world.sessions.tell(Tell(name=prefix, text="y", start=Start()))
     assert (t.outcome, t.name) == ("started", prefix) and t.session != first.session
-    assert world.sessions.tell(Tell(name=first.session[:8], text="z")).session == first.session  # a tell by prefix still finds it
+    assert world.sessions.tell(Tell(name=first.session[:8], text="z")).session == first.session

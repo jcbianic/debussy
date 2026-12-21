@@ -46,7 +46,7 @@ def test_at_warn_with_the_line_holding_at_bad_one_job_starts_per_pass():
     warn = Pressure("warn", "cpu 60 %")
     assert admit(Facts(cap=4, machine=warn, started=0)) == Go()
     assert admit(Facts(cap=4, machine=warn, started=1)) == Held("MACHINE_STEP", "machine chargée : cpu 60 % : un job par passe")
-    assert admit(Facts(cap=4, machine=Pressure("ok"), started=3)) == Go()  # nothing limits the starts of an unloaded machine
+    assert admit(Facts(cap=4, machine=Pressure("ok"), started=3)) == Go()
 
 
 def test_the_capacity_and_the_pause_come_before_the_machine():
@@ -68,7 +68,7 @@ def test_the_baseline_is_the_environments_within_the_bounds_or_the_code_defaults
     )
     assert (said.cap, said.timeout_s, said.hold_at, said.mem_mib) == (3, 2700, "warn", 8192)
     assert {said.source(n) for n in ("cap", "timeout", "hold_at", "mem")} == {"env"}
-    assert baseline({"DEBUSSY_QUEUE_MEM": "0"}, GIB * 16).mem_mib == 0  # no limit
+    assert baseline({"DEBUSSY_QUEUE_MEM": "0"}, GIB * 16).mem_mib == 0
     for var, bad in (
         ("DEBUSSY_QUEUE_CAP", "0"),
         ("DEBUSSY_QUEUE_CAP", "9"),
@@ -136,11 +136,11 @@ def test_a_window_cut_inside_a_character_loses_the_broken_part_at_the_end_and_at
     for kept in range(1, n):  # the window stops after `kept` bytes of the character
         window = raw[: 1 + kept]
         assert utf8_cut(window, head=False, tail=True) == (b"a", 0, kept)
-        assert utf8_cut(window, head=False, tail=False) == (window, 0, 0)  # reads to the end: nothing to wait for
+        assert utf8_cut(window, head=False, tail=False) == (window, 0, 0)
     for lost in range(1, n):  # the window starts `lost` bytes into the character
         window = raw[1 + lost :]
         assert utf8_cut(window, head=True, tail=False) == (b"b", n - lost, 0)
-        assert utf8_cut(window, head=False, tail=False) == (window, 0, 0)  # from the start of the file: kept as it is
+        assert utf8_cut(window, head=False, tail=False) == (window, 0, 0)
 
 
 def test_a_whole_character_at_either_end_is_kept():

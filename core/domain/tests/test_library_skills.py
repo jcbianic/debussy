@@ -65,9 +65,6 @@ def by_name(library, id=""):
     return {s.name: s for s in library.catalogue(id)}
 
 
-# ---- libraries
-
-
 def test_a_library_is_plugged_in_and_offers_its_skills_without_giving_them(world, library):
     s = library.add("acme/skills", DIRECTOR)
     assert (s.source, s.available, len(s.commit), s.problem) == ("acme/skills", 2, 7, "")
@@ -83,7 +80,7 @@ def test_a_library_is_plugged_in_and_offers_its_skills_without_giving_them(world
 
 
 def test_a_skill_says_the_folder_that_holds_it_in_its_library_in_skills_and_once_unplugged(world, library, remote, tmp_path):
-    remote.skill("root", "At the root", folder=".")  # a skill at the root of the repository
+    remote.skill("root", "At the root", folder=".")
     remote.skill("deep", "Nested", folder="skills/engineering/backend/deep")
     remote.skill("lint", "Lint the code", folder="other/lint")
     remote.commit()
@@ -113,9 +110,6 @@ def test_a_skill_says_the_folder_that_holds_it_in_its_library_in_skills_and_once
     (own / "group" / "nested").mkdir(parents=True)
     (own / "group" / "nested" / "SKILL.md").write_text("---\nname: nested\ndescription: y\n---\n")
     assert {n: s.folder for n, s in by_name(library).items() if s.state == "own"} == {"mine": "", "nested": "group"}
-
-
-# ---- the funnel of a library: offered, pulled, installed
 
 
 def funnel(library):
@@ -152,7 +146,7 @@ def test_a_skill_made_own_counts_in_its_library_until_it_is_unplugged(world, lib
     assert funnel(library) == {"acme/skills": (2, 1, 1)}
     world.assignments._skills.uninstall("lead", ["tdd"], DIRECTOR)
     library.remove("acme/skills", DIRECTOR)
-    assert funnel(library) == {}  # its pin stays in library.toml, its line is gone
+    assert funnel(library) == {}
     assert toml(world)["skill"][0]["own"] is True
 
 
@@ -188,7 +182,7 @@ def test_used_counts_the_adopted_skills_a_session_called_once_whatever_the_agent
     world.assignments._skills.install("lead", ["tdd"], DIRECTOR)
     world.assignments._skills.install("other", ["tdd"], DIRECTOR)
     assert funnel(library) == {"acme/skills": (2, 2, 1)}
-    assert [s.used for s in library.sources()] == [None]  # not read in this answer
+    assert [s.used for s in library.sources()] == [None]
     assert used(library, "tdd") == {"acme/skills": (2, 2, 1, 1)}
     assert used(library) == {"acme/skills": (2, 2, 1, 0)}
 
@@ -246,10 +240,10 @@ def test_a_library_limited_to_a_folder_offers_the_skills_under_it_alone(world, l
     assert {x.name: x.path for x in library.catalogue()} == {"pr": "skills/pr", "tdd": "skills/tdd"}
     assert library.pull(["tdd"], DIRECTOR) == ["tdd"]
     (pin,) = toml(world)["skill"]
-    assert (pin["source"], pin["path"]) == ("acme/skills/skills", "skills/tdd")  # a pin's path is the repository's
+    assert (pin["source"], pin["path"]) == ("acme/skills/skills", "skills/tdd")
     assert "Body of tdd" in library.show("tdd").text
-    assert refusal(lambda: library.add("acme/skills/skills", DIRECTOR)) == (Kind.REFUSED, "EXISTS")  # the same folder, written short
-    assert library.add("https://github.com/acme/skills/tree/main", DIRECTOR).source == "acme/skills"  # the whole repository
+    assert refusal(lambda: library.add("acme/skills/skills", DIRECTOR)) == (Kind.REFUSED, "EXISTS")
+    assert library.add("https://github.com/acme/skills/tree/main", DIRECTOR).source == "acme/skills"
     assert by_name(library)["lint"].source == "acme/skills"
 
 
@@ -314,7 +308,7 @@ def test_a_folder_left_in_library_toml_is_said_and_unplugged(world, library, tmp
     (world.folder.parent / "library.toml").write_text(f'[[source]]\nsource = "{tmp_path}"\n')
     (shown,) = library.sources()
     assert shown.available is None and "dossier" in shown.problem and library.catalogue() == []
-    library.update("", DIRECTOR)  # a folder is not read again
+    library.update("", DIRECTOR)
     library.remove(str(tmp_path), DIRECTOR)
     assert library.sources() == []
 
@@ -341,18 +335,12 @@ def test_a_malformed_lockfile_names_the_file_it_read(world, library):
     assert "library.toml" in str(e.value)
 
 
-# ---- skills.toml is no longer read
-
-
 def test_an_instance_with_only_skills_toml_has_no_source_and_a_write_leaves_the_file(world, library, remote):
     folder = world.folder.parent
     (folder / "skills.toml").write_text('[[source]]\nsource = "acme/skills"\n')
     assert library.sources() == []
     library.add("acme/templates", DIRECTOR)
     assert (folder / "skills.toml").exists() and [s.source for s in library.sources()] == ["acme/templates"]
-
-
-# ---- pulled
 
 
 def test_a_skill_pulled_is_pinned_at_its_version_and_downloaded_where_no_agent_reads(world, library, remote, tmp_path):
@@ -378,10 +366,10 @@ def test_an_update_is_read_from_the_checked_copy_shown_as_a_diff_and_applied_by_
     first = toml(world)["skill"][1]["version"]
     remote.skill("tdd", "Test first", folder="skills/tdd", body="Test first, always.")
     second = remote.commit("tdd moves")
-    assert by_name(library)["tdd"].update == ""  # not checked yet: the copy holds the first version
+    assert by_name(library)["tdd"].update == ""
     library.update("", DIRECTOR)
     found = by_name(library)
-    assert (found["tdd"].update, found["pr"].update) == (second[:7], "")  # pr's folder did not change
+    assert (found["tdd"].update, found["pr"].update) == (second[:7], "")
     detail = library.show("tdd")
     assert "-Body of tdd" in detail.diff and "+Test first, always." in detail.diff
     assert detail.text.endswith("Body of tdd\n")  # what agents have stays the version pinned
@@ -400,7 +388,7 @@ def test_a_pulled_skill_is_downloaded_again_on_a_machine_that_lacks_it(world, li
     remote.skill("tdd", body="Moved on.", folder="skills/tdd")
     remote.commit("later")
     shutil.rmtree(tmp_path / "rt")  # another machine: library.toml alone came with the instance's repository
-    assert library.show("tdd").text.endswith("Body of tdd\n")  # the pinned version, fetched by its commit
+    assert library.show("tdd").text.endswith("Body of tdd\n")
     assert (tmp_path / "rt" / "library" / "pulled" / f"tdd@{old[:12]}").is_dir()
 
 
@@ -417,14 +405,11 @@ def test_a_skill_pinned_at_a_commit_its_library_no_longer_holds_is_not_downloade
     for gc in (("reflog", "expire", "--expire=now", "--all"), ("gc", "--prune=now", "-q")):
         subprocess.run(["git", "-C", str(remote.root), *gc], check=True)  # the old commit is gone from the remote, not just unreachable
     shutil.rmtree(tmp_path / "rt")  # another machine: its copy is cloned again, and never had the old commit
-    library.update("acme/skills", DIRECTOR)  # does not raise
+    library.update("acme/skills", DIRECTOR)
     assert not (tmp_path / "rt" / "library" / "pulled" / f"tdd@{old[:12]}").exists()
-    library.catalogue()  # does not raise
-    assert library.show("tdd").text.endswith("Rewritten.\n")  # observed, not fixed: it falls back on what the source holds now (285 R3)
+    library.catalogue()
+    assert library.show("tdd").text.endswith("Rewritten.\n")  # observed, not fixed: it falls back on what the source holds now
     assert by_name(library)["tdd"].update == ""
-
-
-# ---- the instance's own
 
 
 def test_a_skill_made_the_instances_own_is_copied_into_skills_edited_and_says_what_its_library_did_since(world, library, remote):
@@ -447,7 +432,7 @@ def test_a_skill_made_the_instances_own_is_copied_into_skills_edited_and_says_wh
     library.update("", DIRECTOR)
     assert by_name(library)["tdd"].update != ""
     assert "+Upstream moved." in library.show("tdd").diff
-    assert library.upgrade([], DIRECTOR) == []  # a skill of the instance follows its library no more
+    assert library.upgrade([], DIRECTOR) == []
     (own / "SKILL.md").unlink()
     shutil.rmtree(own)
     library.pull(["pr"], DIRECTOR)
@@ -466,14 +451,14 @@ def test_a_skill_is_written_from_nothing_in_skills_and_dropped(world, library):
     review = by_name(library)["review"]
     assert (review.state, review.origin, next(iter(by_name(library)))) == ("own", "", "review")
     assert library.show("review").skill.state == "own"
-    assert refusal(lambda: library.drop(["pr"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_SKILL")  # offered, not pulled
+    assert refusal(lambda: library.drop(["pr"], DIRECTOR)) == (Kind.NOT_FOUND, "NO_SKILL")
     assert library.drop(["review"], DIRECTOR) == ["review"]
     assert not (world.folder.parent / "skills" / "review").exists()
 
 
 def test_a_skill_an_agent_installs_is_neither_dropped_nor_its_library_unplugged(world, library):
     agent_file(world, 'skills = ["tdd"]\n')
-    agent_file(world, "oops = [", id="broken")  # a file that does not read holds nothing
+    agent_file(world, "oops = [", id="broken")
     library.add("acme/skills", DIRECTOR)
     library.pull(["tdd", "pr"], DIRECTOR)
     assert by_name(library)["tdd"].agents == ["lead"]
@@ -517,5 +502,5 @@ def test_a_skill_an_agent_installs_is_refused_its_drop_through_the_port(world, t
     assert [s.name for s in fonds.catalogue("lead") if s.installed] == ["tdd"]
     assert refusal(lambda: fonds.drop(["tdd"], DIRECTOR)) == (Kind.REFUSED, "INSTALLED")
     assert refusal(lambda: fonds.remove("acme/skills", DIRECTOR)) == (Kind.REFUSED, "IN_USE")
-    holders.clear()  # no agent installs it any more: the drop goes through
+    holders.clear()
     assert fonds.drop(["tdd"], DIRECTOR) == ["tdd"]

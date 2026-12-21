@@ -52,7 +52,7 @@ def test_an_unknown_harness_is_refused_and_nothing_is_written(world):
 def test_the_native_id_is_kept_at_the_first_observation_that_carries_it(world):
     first = tell(world, harness="vibe")
     world.sessions.sweep()
-    assert world.store.session("s").native == ""  # not given yet
+    assert world.store.session("s").native == ""
     world.agent.native(first.run, "vibe-1")
     world.sessions.sweep()
     world.agent.native(first.run, "vibe-other")
@@ -80,10 +80,10 @@ def test_a_run_of_a_claude_session_still_resumes_by_the_ledgers_id(world):
 
 def test_without_a_native_id_the_next_run_opens_a_new_session_of_the_harness_and_the_trail_says_why(world):
     first = tell(world, harness="vibe")
-    world.agent.finish(first.run, rc=1)  # lost before it gave its id
+    world.agent.finish(first.run, rc=1)
     world.sessions.sweep()
     second = again(world)
-    assert world.agent.launches[-1][1] is None  # a launch, not a resume
+    assert world.agent.launches[-1][1] is None
     line = next(t for t in world.sessions.trail("s") if t.verb == "launch" and t.run == second.run)
     assert "id natif" in line.detail
 
@@ -108,7 +108,7 @@ def test_a_vibe_run_costs_what_it_says_not_the_difference_of_a_cumulative(world)
     world.sessions.sweep()
     second = again(world)
     world.agent.alone(second.run)
-    world.agent.finish(second.run, cost=0.3)  # less than the first: not a cumulative that went down
+    world.agent.finish(second.run, cost=0.3)
     world.sessions.sweep()
     assert [r.cost_usd for r in world.sessions.get("s").runs] == [0.5, 0.3]
     assert view(world).cost_usd == pytest.approx(0.8)
@@ -126,7 +126,6 @@ def test_a_session_of_before_the_harness_migrates_to_claude(tmp_path):
     assert tuple(ledger.db.execute("SELECT harness, native FROM sessions").fetchone()) == ("claude", "")
 
 
-# --------------------------------------------------------------- a harness the brick never heard of
 # The rules above ask a harness's traits, never its name: one that no code names goes through them all.
 
 ZED = Traits("zed", "Zed", own_id=True, models=False, holds_birth=False, unheld=("pattern",))

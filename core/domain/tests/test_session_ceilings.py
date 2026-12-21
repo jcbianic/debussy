@@ -45,7 +45,7 @@ def test_a_cap_set_applies_to_the_next_decision_without_a_restart(world):
     set_ = small.sessions.set_ceilings(SetCeilings(cap=2), DIRECTOR)
     assert (set_.cap, set_.cap_source) == (2, "ledger") and small.sessions.capacity().cap == 2
     small.sessions.sweep()
-    assert small.sessions.get("b").session.status == "starting"  # the pass delivered it: the barrier read the ledger's cap
+    assert small.sessions.get("b").session.status == "starting"
 
 
 def test_the_pass_reads_an_owner_s_word_only_for_the_sessions_the_cap_lets_through(world):
@@ -69,7 +69,7 @@ def test_the_pass_reads_what_holds_a_runner_once_however_many_of_its_sessions_wa
     def swept(n: int) -> int:
         for i in range(n):
             tell(small, f"w{n}-{i}")
-        small.sessions.sweep()  # writes what holds each: the pass after it only reads
+        small.sessions.sweep()
         with small.ledger.metered() as took:
             small.sessions.sweep()
         return int(took.statements)
@@ -86,7 +86,7 @@ def test_a_place_the_pass_fills_is_counted_for_the_next_session_that_waits(world
     tell(small, "d")
     small.agent.finish(small.agent.launches[0][0].run)
     small.sessions.sweep()
-    assert [small.sessions.get(n).session.status for n in ("c", "d")] == ["starting", "held"]  # one place freed, one filled
+    assert [small.sessions.get(n).session.status for n in ("c", "d")] == ["starting", "held"]
     assert small.sessions.capacity().running == 2
 
 
@@ -94,7 +94,7 @@ def test_lowering_the_cap_stops_nobody_but_holds_the_next(world):
     tell(world, "a")
     tell(world, "b")
     world.sessions.set_ceilings(SetCeilings(cap=1), DIRECTOR)
-    assert world.sessions.capacity().running == 2  # what runs keeps running
+    assert world.sessions.capacity().running == 2
     assert tell(world, "c").outcome == "held"
 
 
@@ -110,7 +110,7 @@ def test_resetting_the_cap_hands_back_to_the_environment(tmp_path):
 @pytest.mark.parametrize("cap", [0, 100, -1])
 def test_a_cap_out_of_bounds_is_invalid(world, cap):
     assert kind_of(lambda: world.sessions.set_ceilings(SetCeilings(cap=cap), DIRECTOR)) == (Kind.INVALID, "CAP")
-    assert world.sessions.ceilings().cap_source == "default"  # nothing was written
+    assert world.sessions.ceilings().cap_source == "default"
 
 
 def test_a_request_that_sets_nothing_or_both_is_invalid(world):
@@ -122,15 +122,15 @@ def test_a_session_cannot_set_a_ceiling_but_reads_it(world):
     asker = Caller("session", "some-session")
     assert kind_of(lambda: world.sessions.set_ceilings(SetCeilings(cap=2), asker)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     assert world.sessions.ceilings().cap_source == "default"
-    assert world.sessions.ceilings().cap == 4  # reading is open to all: there is no caller to give
+    assert world.sessions.ceilings().cap == 4
 
 
 def test_a_ceiling_is_read_and_written_in_one_transaction(tmp_path):
     path = tmp_path / "debussy.sqlite"
     one = Brick(open_ledger(path, migrate=True), FakeAgent(), media=tmp_path)
-    other = Brick(open_ledger(path, migrate=True), FakeAgent(), media=tmp_path)  # a second process on the same file
+    other = Brick(open_ledger(path, migrate=True), FakeAgent(), media=tmp_path)
     one.set_ceilings(SetCeilings(cap=3), DIRECTOR)
-    assert other.ceilings().cap == 3  # no stale read: the file is the truth
+    assert other.ceilings().cap == 3
     other.set_ceilings(SetCeilings(cap=5), DIRECTOR)
     assert one.capacity().cap == 5
 

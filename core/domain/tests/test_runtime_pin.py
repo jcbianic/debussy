@@ -38,8 +38,8 @@ def code(call):
 def test_the_runtime_says_the_version_the_instance_pins(world, tmp_path):
     here, _ = installed(world, tmp_path, tag="0.2.0-nightly.3")
     assert here.about().pinned == "0.2.0-nightly.3"
-    assert installed(world, tmp_path, pyproject="[project]\n")[0].about().pinned is None  # no tag
-    assert world.debussy.runtime.about().pinned is None  # bare: no instance
+    assert installed(world, tmp_path, pyproject="[project]\n")[0].about().pinned is None
+    assert world.debussy.runtime.about().pinned is None
 
 
 def test_repin_moves_the_pin_to_the_newest_version_in_the_folder_it_is_given_then_locks_and_leaves_the_rest_of_the_file(world, tmp_path):
@@ -47,8 +47,8 @@ def test_repin_moves_the_pin_to_the_newest_version_in_the_folder_it_is_given_the
     locked: list[str] = []
     moved = here.repin(file.parent, lambda folder: locked.append((folder / "pyproject.toml").read_text()))
     assert (moved.before, moved.after) == ("0.1.0", "0.2.0")
-    assert file.read_text() == PYPROJECT.format(tag="0.2.0") and locked == [PYPROJECT.format(tag="0.2.0")]  # locked on the new pin
-    assert here.pin() == "0.2.0"  # what it says of the pin follows it
+    assert file.read_text() == PYPROJECT.format(tag="0.2.0") and locked == [PYPROJECT.format(tag="0.2.0")]
+    assert here.pin() == "0.2.0"
 
 
 def test_the_draft_s_file_is_moved_and_the_root_s_is_not(world, tmp_path):
@@ -83,7 +83,7 @@ def test_a_nightly_instance_moves_to_the_newest_nightly(world, tmp_path):
 def test_nothing_is_moved_without_a_pin_nor_above_the_newest_version(world, tmp_path):
     path = '[tool.uv.sources]\ndebussy-cli = { path = "/src/debussy/core/cli", editable = true }\n'
     here, file = installed(world, tmp_path, pyproject=path)
-    assert code(lambda: here.repin(file.parent, pytest.fail)) == (Kind.REFUSED, "NO_PIN") and file.read_text() == path  # nothing synced
+    assert code(lambda: here.repin(file.parent, pytest.fail)) == (Kind.REFUSED, "NO_PIN") and file.read_text() == path
     here, file = installed(world, tmp_path, published=("0.1.0",))
     assert code(lambda: here.repin(file.parent, pytest.fail)) == (Kind.REFUSED, "UP_TO_DATE") and file.read_text() == PYPROJECT.format(
         tag="0.1.0"
@@ -104,8 +104,6 @@ def test_a_pinned_instance_may_be_updated_from_the_console(world, tmp_path):
     about = world.keeper(s).about()
     assert (about.pinned, about.checkout, about.updatable) == ("0.1.0", None, True)
 
-
-# ---- every `debussy-*` source of the instance moves with the pin (card 331)
 
 ALL = """[tool.uv.sources]
 debussy-cli = {{ git = "https://github.com/jcbianic/debussy.git", tag = "v{cli}", subdirectory = "core/cli" }}

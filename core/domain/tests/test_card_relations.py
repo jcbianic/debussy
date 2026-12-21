@@ -91,7 +91,7 @@ def test_the_delegations_enter_in_the_order_of_their_first_exchange_and_the_othe
     delegate(world, card, "archi-1", "architect")
     got = world.cards.relations(str(card))
     assert [(p.name, p.entered, p.first_at) for p in got.parties] == [
-        ("Directeur", 0, "2026-11-08T10:00:00Z"),  # it told the card's handler what the card is
+        ("Directeur", 0, "2026-11-08T10:00:00Z"),
         ("card-handler · Une carte", 0, "2026-11-08T10:00:00Z"),
         ("developer · pour card-handler", 1, "2026-11-08T10:01:00Z"),
         ("architect · pour card-handler", 2, "2026-11-08T10:02:00Z"),
@@ -109,7 +109,7 @@ def test_what_is_told_goes_down_with_its_brief_apart_and_the_report_comes_back_u
     at(world, "10:02:00")
     say(world, f"card-{card}", "Voici le plan.", told.session)
     got = world.cards.relations(str(card))
-    [_, down, up] = got.messages  # the first is the Director's, at the card's birth
+    [_, down, up] = got.messages
     assert (down.kind, down.sender_name, down.to_name, down.preamble, down.text) == (
         "message",
         "card-handler · Une carte",
@@ -306,9 +306,6 @@ def test_a_run_still_open_is_running_now(world, card):
     assert [(r.n, r.ended_at) for p in got.parties for r in p.runs if p.name == "architect · pour card-handler"] == [(1, None)]
 
 
-# The pure rules, on their edges.
-
-
 def member(key, name, depth=1, owner="assignment:1", sessions=None, runs=(), received=(), **kw):
     return rel.Member(key, name, owner, "boss", depth, sessions=sessions or [f"s-{key}"], runs=runs, received=received, **kw)
 
@@ -352,9 +349,6 @@ def test_a_message_of_an_ignored_session_belongs_to_no_party():
     assert got.messages == [] and [p.kind for p in got.parties] == ["director", "assignment"]
 
 
-# A deposit: a line of the journal that says what was deposited, and a ring of artifacts on its party.
-
-
 def deposit_line(id, at, session, type, version, label="", name="f.md"):
     return rel.Line(id, at, session, "artifact", name, label or type.title(), artifact=type, version=version)
 
@@ -387,8 +381,6 @@ def test_a_deposit_of_a_session_given_by_hand_stays_ignored():
     got = rel.relations(1, "a", "b", True, [boss], [deposit_line(5, "t", "hand", "spec", 1)], ignored={"hand"})
     assert got.messages == [] and got.parties[1].artifacts == []
 
-
-# Through the service: the version of a deposit is the one the card's tab shows.
 
 DEPOSITS = (
     BOARD.replace("Relations", "Deposits")
@@ -639,7 +631,7 @@ def test_a_steward_run_is_the_card_s_when_it_read_a_message_of_the_card_or_wrote
         sent=[
             rel.Sent(2, "t3", "s-card", "card", "x", session="s-steward"),
             rel.Sent(3, "t4", "s-card", "card", "x", session="s-steward"),  # the end of r2: it is no longer running
-            rel.Sent(4, "t8", "s-card", "card", "x", session="s-steward"),  # r4 has no end
+            rel.Sent(4, "t8", "s-card", "card", "x", session="s-steward"),
         ],
     )
     assert rel.steward_runs(lander, {"s-card"}) == {"r1": False, "r2": False, "r4": False}
@@ -826,9 +818,7 @@ def test_a_party_costs_its_sessions_and_their_sub_sessions_and_the_parties_add_u
     world.sessions.sweep()
     got = world.cards.relations(str(card))
     assert [p.cost_usd for p in got.parties if p.kind == "assignment"] == [3.0, 4.0]
-    assert (
-        sum(p.cost_usd for p in got.parties if p.kind == "assignment") == world.cards.cost(str(card)).total_usd == 7.0
-    )  # the missions add up to it
+    assert sum(p.cost_usd for p in got.parties if p.kind == "assignment") == world.cards.cost(str(card)).total_usd == 7.0
 
 
 def test_a_card_of_before_opens_and_its_sub_sessions_are_the_last_entry_of_its_agents_without_agent(world, card):
@@ -907,11 +897,11 @@ def test_a_steward_s_run_shared_with_another_card_out_of_the_window_stays_shared
     world.cards.sweep()
     mine = lander(world)
     at(world, "09:02:00")
-    say(world, f"card-{first}", "Prêt pour la première ?", mine)  # before the second card exists
+    say(world, f"card-{first}", "Prêt pour la première ?", mine)
     at(world, "10:00:00")
     second = world.cards.create(NewCard(title="Après", board="stewarded")).id
     at(world, "10:02:00")
-    say(world, f"card-{second}", "Prêt pour la seconde ?", mine)  # the same run, still going
+    say(world, f"card-{second}", "Prêt pour la seconde ?", mine)
     at(world, "10:03:00")
     world.agent.finish(world.sessions.get(mine).runs[-1].id, cost=0.3)
     world.sessions.sweep()
@@ -952,7 +942,7 @@ def test_a_steward_s_instruments_are_those_of_its_unshared_card_runs_and_its_sha
     me, other = world.sessions.get(boss).session.id, elsewhere(world)
     first = world.sessions.get(mine).runs[-1].id
     at(world, "10:02:00")
-    say(world, boss, "Prêt ?", mine)  # run 1 writes to the card alone
+    say(world, boss, "Prêt ?", mine)
     world.agent.call(first, "Skill", "land", skill="land")
     world.agent.call(first, "Skill", "land", skill="land")
     world.agent.call(first, "Read", "/w/a")
@@ -960,7 +950,7 @@ def test_a_steward_s_instruments_are_those_of_its_unshared_card_runs_and_its_sha
     world.agent.finish(first)
     world.sessions.sweep()
     at(world, "10:05:00")
-    say(world, POST, "Encore ?", me)  # run 2
+    say(world, POST, "Encore ?", me)
     second = world.sessions.get(mine).runs[-1].id
     at(world, "10:06:00")
     say(world, boss, "Voilà", mine)
@@ -996,7 +986,7 @@ def test_a_steward_answers_by_its_key_or_its_name_and_its_servers_are_said_of_th
     by_key, by_name = world.cards.instruments(str(landing), party=p.key), world.cards.instruments(str(landing), party=p.name)
     assert by_key == by_name and (by_key.party, by_key.party_name) == (p.key, p.name)
     assert by_key.servers_of_board and [c.name for c in by_key.connectors] == ["github"]
-    assert not world.cards.instruments(str(landing)).servers_of_board  # the handler's are the card's
+    assert not world.cards.instruments(str(landing)).servers_of_board
 
 
 def test_a_steward_that_exchanged_with_no_session_of_the_card_is_no_party_of_its_instruments(world, landing):

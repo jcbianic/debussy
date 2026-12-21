@@ -28,7 +28,7 @@ def test_the_stream_s_last_rate_limit_event_gives_its_windows():
             "unifiedWindows": {
                 "seven_day": {"utilization": 0.76, "resetsAt": 1794236400, "status": "allowed_warning"},
                 "five_hour": {"utilization": 0.2, "status": "allowed"},
-                "seven_day_opus": {"status": "allowed"},  # no share used: left out
+                "seven_day_opus": {"status": "allowed"},
             },
         }
     )
@@ -55,7 +55,7 @@ def test_the_pass_keeps_on_the_run_what_it_saw_and_when(world):
     assert seen is not None and seen.session_name == "alpha" and seen.run == run
     assert [(w.kind, w.used, w.status) for w in seen.windows] == [("five_hour", 0.2, "allowed"), ("seven_day", 0.76, "allowed_warning")]
     at = seen.seen_at
-    world.sessions.sweep()  # the same reading: not read again
+    world.sessions.sweep()
     assert world.sessions.rate_limits().seen_at == at
     world.agent.finish(run, result="fait")
     world.sessions.sweep()

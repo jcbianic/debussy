@@ -62,7 +62,7 @@ def test_a_reached_budget_holds_the_message(world):
 def test_a_budget_is_kept_to_the_cent(world):
     set_(world, budget_usd=10.004)
     assert world.sessions.ceilings().budget_usd == 10.0
-    assert kind_of(lambda: set_(world, budget_usd=0.004)) == (Kind.INVALID, "BUDGET")  # a cent is the least, after rounding
+    assert kind_of(lambda: set_(world, budget_usd=0.004)) == (Kind.INVALID, "BUDGET")
 
 
 def test_the_why_of_a_held_budget_says_the_amount_the_ceiling_and_the_period(world):
@@ -71,7 +71,7 @@ def test_the_why_of_a_held_budget_says_the_amount_the_ceiling_and_the_period(wor
     set_(world, budget_usd=10, period="day")
     assert tell(world, "b").why == "budget atteint : 12,40 $ dépensés sur 24 h pour 10 $ : en attente"
     set_(world, budget_usd=12.5, period="week")
-    spend(world, "c", 0.1)  # 12,50 over 7 d: reached
+    spend(world, "c", 0.1)
     assert tell(world, "d").why == "budget atteint : 12,50 $ dépensés sur 7 j pour 12,50 $ : en attente"
 
 
@@ -87,7 +87,7 @@ def test_the_capacity_comes_before_the_budget(world):
     small = type(world)(cap=1)
     small.at = T0
     spend(small, "a", 10.0)
-    tell(small, "run")  # the only place is taken
+    tell(small, "run")
     set_(small, budget_usd=10)
     assert "sessions en cours" in tell(small, "b").why  # the capacity objects first
 
@@ -99,7 +99,7 @@ def test_the_sweep_delivers_when_the_budget_is_raised_lifted_or_the_window_empti
     set_(world, budget_usd=10)
     assert tell(world, "b").outcome == "held"
     world.sessions.sweep()
-    assert world.sessions.get("b").session.status == "held"  # still held: the barrier is shut
+    assert world.sessions.get("b").session.status == "held"
     if lift == "raise":
         set_(world, budget_usd=10.01)
     elif lift == "lift":
@@ -118,7 +118,7 @@ def test_a_running_run_is_not_stopped_by_the_budget(world):
     assert world.sessions.get("a").session.status in ("starting", "running")
     world.agent.finish(t.run, cost=1.0)
     world.sessions.sweep()
-    assert world.sessions.get("a").session.status == "done"  # it ran to its end
+    assert world.sessions.get("a").session.status == "done"
 
 
 def test_spent_sums_every_sessions_runs_and_ignores_a_run_without_cost(world):
@@ -149,7 +149,7 @@ def test_the_pass_sums_the_runs_once(world):
     spend(world, "a", 10.0)
     set_(world, budget_usd=10)
     for name in "bcd":
-        tell(world, name)  # three messages wait
+        tell(world, name)
     sums = []
     world.ledger.db.set_trace_callback(lambda q: sums.append(q) if "SUM(r.cost_usd)" in q else None)
     world.sessions.sweep()
@@ -184,7 +184,7 @@ def test_a_budget_is_kept_when_the_cap_is_set_and_the_cap_when_the_budget_is(wor
 @pytest.mark.parametrize("usd", [0.0, 0.001, -1.0, float("nan"), float("inf")])
 def test_a_budget_needs_a_positive_amount(world, usd):
     assert kind_of(lambda: set_(world, budget_usd=usd)) == (Kind.INVALID, "BUDGET")
-    assert world.sessions.ceilings().budget_usd is None  # nothing was written
+    assert world.sessions.ceilings().budget_usd is None
 
 
 def test_a_budget_needs_a_known_period(world):
@@ -208,7 +208,7 @@ def test_a_session_cannot_set_a_budget_but_reads_it(world):
 
 def test_a_ledger_migrated_from_v8_has_no_budget(tmp_path):
     old = Ledger(tmp_path / "old.sqlite", MIGRATIONS[: MIGRATIONS.index(session.SCHEMA_V9)], migrate=True)  # as it was before the budget
-    old.db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, 3)")  # a cap was set: it stays
+    old.db.execute("INSERT INTO session_ceilings (id, cap) VALUES (1, 3)")
     old.db.commit()
     old.db.close()
     migrated = open_ledger(tmp_path / "old.sqlite", migrate=True)

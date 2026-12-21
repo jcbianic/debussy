@@ -27,7 +27,7 @@ def test_a_state_says_what_find_says_of_a_session_and_of_its_tree(world):
     top = make(world, "top", "ticket:1")
     sub = world.sessions.tell(Tell(name="sub", text="y", owner=f"session:{top.name}", role="sub", start=Start(cwd="/w")), DIRECTOR)
     assert sub.run
-    world.sessions.tell(Tell(owner=f"session:{top.name}", role="sub", text="encore"), DIRECTOR)  # waits behind the run
+    world.sessions.tell(Tell(owner=f"session:{top.name}", role="sub", text="encore"), DIRECTOR)
     [seen] = world.sessions.find(owner="ticket:1")
     got = world.sessions.states([top.id])[top.id]
     assert isinstance(got, SessionState)
@@ -57,14 +57,14 @@ def test_a_state_says_what_find_says_of_a_session_and_of_its_tree(world):
 
 def test_a_session_is_busy_while_it_goes_or_its_tree_works_and_rests_otherwise(world):
     top = world.sessions.tell(Tell(name="top", text="x", owner="ticket:1", role="lead", start=Start(cwd="/w")), DIRECTOR)
-    assert world.sessions.get("top").session.busy  # its own run goes
+    assert world.sessions.get("top").session.busy
     sub = world.sessions.tell(Tell(name="sub", text="y", owner="session:top", role="sub", start=Start(cwd="/w")), DIRECTOR)
     world.agent.finish(top.run)
     world.sessions.sweep()
     resting = world.sessions.get("top").session
-    assert (resting.live, resting.busy, world.sessions.states([top.session])[top.session].busy) == (False, True, True)  # its tree runs
+    assert (resting.live, resting.busy, world.sessions.states([top.session])[top.session].busy) == (False, True, True)
     assert sub.run
-    assert not make(world, "alone", "ticket:2", cost=1.0).busy  # its run over, nothing below it: it rests
+    assert not make(world, "alone", "ticket:2", cost=1.0).busy
 
 
 def test_an_unknown_id_is_left_out_and_no_id_reads_nothing(world):
@@ -125,13 +125,10 @@ def test_a_message_that_waits_is_not_yet_heard(world):
     world.agent.finish(told.run)
     world.sessions.sweep()
     other = Caller("session", make(world, "other", "ticket:2").id)
-    for name in "abcd":  # no place for a run: the message waits
+    for name in "abcd":
         world.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     world.sessions.tell(Tell(name="s", text="en attente"), other)
     assert world.sessions.states([told.session])[told.session].heard == "director"
-
-
-# ---- why a session waits (T7a-1): the last verdict of the barriers, kept on its row
 
 
 def waiting_behind_a_full_house(world):
@@ -152,7 +149,7 @@ def test_a_session_held_by_the_capacity_says_which_gate_holds_it_and_why(world):
         assert (waits.held, waits.held_why) == ("CAPACITY", "1 sessions en cours sur 1 : en attente d'une place")
         assert waits.held_at  # dated by the clock when the verdict was written
         full.sessions.sweep()
-        assert full.sessions.states([second.session])[second.session].held_at == waits.held_at  # the same verdict keeps its date
+        assert full.sessions.states([second.session])[second.session].held_at == waits.held_at
     finally:
         full.close()
 
@@ -161,7 +158,7 @@ def test_the_reason_is_gone_once_the_session_launches(world):
     full, first, second = waiting_behind_a_full_house(world)
     try:
         full.agent.finish(first.run)
-        full.sessions.sweep()  # the place is free: `second` runs
+        full.sessions.sweep()
         launched = full.sessions.states([second.session])[second.session]
         assert (launched.live, launched.held, launched.held_why, launched.held_at) == (True, "", "", "")
     finally:
@@ -173,7 +170,7 @@ def test_the_reason_changes_with_the_gate_that_holds(world):
     try:
         full.sessions.set_ceilings(SetCeilings(budget_usd=0.01), DIRECTOR)
         full.agent.finish(first.run, cost=1.0)
-        full.sessions.sweep()  # the place is free, the budget is not
+        full.sessions.sweep()
         waits = full.sessions.states([second.session])[second.session]
         assert (waits.status, waits.held) == ("held", "BUDGET")
         assert "budget atteint" in waits.held_why
