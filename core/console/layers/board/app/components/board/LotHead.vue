@@ -1,0 +1,47 @@
+<script setup lang="ts">
+// The head of a lot's page (card 598): its name, its state, how many cards it carries, its goal, and the Director's gestures: Atterrir (after a confirmation on the spot), Rouvrir, Objectif
+// (the field opens in place). A lot the board does not know is a notice, not an error. Presenter: the region acts; what is being confirmed or edited is only this screen's.
+import type { BoardLot } from "../../utils/boardLots";
+
+const props = defineProps<{ board: string; name: string; lot: BoardLot | undefined; busy: boolean; failure: string }>();
+const emit = defineEmits<{ land: [name: string]; reopen: [name: string]; goal: [name: string, goal: string] }>();
+const { t } = useI18n();
+const landing = ref(false);
+const editing = ref(false);
+const draft = ref("");
+const edit = () => { draft.value = props.lot?.goal ?? ""; editing.value = true; };
+const save = () => { if (props.lot) emit("goal", props.lot.name, draft.value); editing.value = false; };
+const land = () => { if (props.lot) emit("land", props.lot.name); landing.value = false; };
+const open = computed(() => props.lot?.state === "open");
+</script>
+
+<template>
+  <header v-if="lot" class="board-lothead" data-test="board-lothead">
+    <div class="board-lothead__row">
+      <h2 class="board-lothead__title" data-test="lot-name">{{ lot.name }}</h2>
+      <BasePill :tone="open ? 'ok' : 'mute'" outline data-test="lot-state">{{ open ? t('board.lots.state.open') : t('board.lots.state.landed') }}</BasePill>
+      <span class="num board-lothead__cards" data-test="lot-count">{{ t('board.lotStrip.cards', { n: lot.cards }, lot.cards) }}</span>
+      <span class="board-lothead__acts">
+        <UButton v-if="open" size="sm" color="neutral" variant="outline" :label="t('board.lotPage.goal')" icon="i-lucide-target" :disabled="busy || editing" data-test="lot-goal-edit" @click="edit" />
+        <UButton v-if="open" size="sm" :label="t('board.lots.land')" icon="i-lucide-flag" :disabled="busy || landing" data-test="lot-land" @click="landing = true" />
+        <UButton v-else size="sm" :label="t('board.lotPage.reopen')" icon="i-lucide-rotate-ccw" :loading="busy" data-test="lot-reopen" @click="emit('reopen', lot.name)" />
+      </span>
+    </div>
+    <form v-if="editing" class="board-lothead__edit" data-test="lot-goal-form" @submit.prevent="save">
+      <textarea v-model="draft" class="board-lothead__field" rows="3" :aria-label="t('board.lots.goalLabel')" :placeholder="t('board.lots.goalPlaceholder')" data-test="lot-goal-field" />
+      <span><UButton type="submit" size="sm" :label="t('board.lotPage.save')" :loading="busy" data-test="lot-goal-save" /> <UButton size="sm" color="neutral" variant="ghost" :label="t('board.lotPage.cancel')" data-test="lot-goal-cancel" @click="editing = false" /></span>
+    </form>
+    <p v-else-if="lot.goal" class="board-lothead__goal" data-test="lot-goal">{{ lot.goal }}</p>
+    <p v-else class="board-lothead__goal board-none" data-test="lot-goal-none">{{ t('board.lotPage.goalNone') }}</p>
+    <BaseNotice v-if="landing" tone="info" icon="i-lucide-flag" data-test="lot-land-ask">
+      {{ t('board.lotPage.landAsk', { name: lot.name }) }}
+      <UButton size="sm" :label="t('board.lotPage.landConfirm')" :loading="busy" data-test="lot-land-confirm" @click="land" />
+      <UButton size="sm" color="neutral" variant="ghost" :label="t('board.lotPage.cancel')" data-test="lot-land-cancel" @click="landing = false" />
+    </BaseNotice>
+    <BaseNotice v-if="failure" tone="bad" icon="i-lucide-circle-alert" data-test="lot-error">{{ failure }}</BaseNotice>
+  </header>
+  <BaseNotice v-else tone="info" icon="i-lucide-package" data-test="lot-unknown">
+    {{ t('board.lotPage.unknown', { name }) }}
+    <NuxtLink :to="boardPath(board)" data-test="lot-unknown-back">{{ t('board.lotPage.backToBoard') }}</NuxtLink>
+  </BaseNotice>
+</template>

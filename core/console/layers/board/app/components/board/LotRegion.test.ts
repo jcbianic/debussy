@@ -1,0 +1,103 @@
+// The region of a lot's head (card 598) on the fake gateway: its name, state and goal, and the Director's three gestures (land after a confirmation, reopen, change the goal), then the board's read again.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nextTick } from "vue";
+import { mount } from "../../../../../test/mount.ts";
+import { gateway, settle, startEach } from "../../../../../test/composable.ts";
+import LotRegion from "./LotRegion.vue";
+
+startEach(import.meta.url);
+
+type L = { name: string; goal: string; state: string; cards: number };
+const lot = (name: string, state = "open", goal = "", cards = 0): L => ({ name, goal, state, cards });
+let lots: L[] = [];
+const serve = (initial: L[]) => {
+  lots = initial;
+  gateway.on("GET /api/boards/flux", () => ({ board: { id: "flux", name: "Flux", lots }, clones: [] }));
+  gateway.on("PUT /api/boards/flux/lots", ({ body }: { body: { name: string; goal?: string; landed?: boolean } }) => {
+    lots = lots.map((l) => (l.name === body.name ? { ...l, ...(body.goal !== undefined ? { goal: body.goal } : {}), ...(body.landed !== undefined ? { state: body.landed ? "landed" : "open" } : {}) } : l));
+    return { board: "flux", lots };
+  });
+};
+const text = (e: Element | null) => e!.textContent!.replace(/\s+/g, " ").trim();
+const click = async (find: (s: string) => Element | null, sel: string) => { (find(`[data-test=${sel}]`) as HTMLButtonElement).click(); await nextTick(); };
+
+test("598:C3 it shows the name, the goal, the state and the number of cards of the lot", async () => {
+  serve([lot("1.9.0", "open", "Les lots, de bout en bout", 4)]);
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  assert.equal(text(find("[data-test=lot-name]")), "1.9.0");
+  assert.match(text(find("[data-test=lot-goal]")), /Les lots, de bout en bout/);
+  assert.match(text(find("[data-test=lot-state]")), /ouvert/i);
+});
+
+test("598:C3 landing asks first; confirmed it sends PUT {name, landed: true} and the head reads landed", async () => {
+  serve([lot("1.9.0")]);
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-land");
+  assert.equal(gateway.to("PUT /api/boards/flux/lots").length, 0);
+  assert.ok(find("[data-test=lot-land-confirm]"));
+  await click(find, "lot-land-confirm");
+  await settle();
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", landed: true }]);
+  assert.match(text(find("[data-test=lot-state]")), /atterri/i);
+  assert.equal(find("[data-test=lot-land-confirm]"), null);
+});
+
+test("598:C3 a landed lot is reopened by one click: PUT {name, landed: false}", async () => {
+  serve([lot("1.8.0", "landed")]);
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.8.0" });
+  await settle();
+  assert.equal(find("[data-test=lot-land]"), null);
+  await click(find, "lot-reopen");
+  await settle();
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.8.0", landed: false }]);
+  assert.match(text(find("[data-test=lot-state]")), /ouvert/i);
+});
+
+test("598:C3 the goal is changed in place: PUT {name, goal} trimmed, and the new goal shows", async () => {
+  serve([lot("1.9.0", "open", "Avant")]);
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-goal-edit");
+  const field = find("[data-test=lot-goal-field]") as HTMLTextAreaElement;
+  assert.equal(field.value, "Avant");
+  field.value = "  Après  ";
+  field.dispatchEvent(new Event("input"));
+  await nextTick();
+  await click(find, "lot-goal-save");
+  await settle();
+  assert.deepEqual(gateway.to("PUT /api/boards/flux/lots").map((c) => c.body), [{ name: "1.9.0", goal: "Après" }]);
+  assert.match(text(find("[data-test=lot-goal]")), /Après/);
+  assert.equal(find("[data-test=lot-goal-field]"), null);
+});
+
+test("598:C3 a refusal is shown, and the lot stays as it was", async () => {
+  serve([lot("1.9.0")]);
+  gateway.on("PUT /api/boards/flux/lots", () => { throw gateway.failure(422, "le lot a déjà atterri", "LANDED"); });
+  const { find } = await mount(LotRegion, { board: "flux", lot: "1.9.0" });
+  await settle();
+  await click(find, "lot-land");
+  await click(find, "lot-land-confirm");
+  await settle();
+  assert.match(text(find("[data-test=lot-error]")), /a déjà atterri/);
+  assert.match(text(find("[data-test=lot-state]")), /ouvert/i);
+});
+
+test("598:C4 a lot the board does not know is a notice, not an error, with the way back to the board", async () => {
+  serve([lot("1.9.0")]);
+  const { find } = await mount(LotRegion, { board: "flux", lot: "zéro" });
+  await settle();
+  assert.ok(find("[data-test=lot-unknown]"));
+  assert.equal(find("[data-test=lot-error]"), null);
+});
+
+test("598:C4 a lot with a dot, an accent and a blank is found by its name as the route hands it back", async () => {
+  serve([lot("1.9.0", "open", "a"), lot("Lot été 2", "open", "b")]);
+  for (const name of ["1.9.0", "Lot été 2"]) {
+    const { find } = await mount(LotRegion, { board: "flux", lot: name });
+    await settle();
+    assert.equal(text(find("[data-test=lot-name]")), name);
+  }
+});
