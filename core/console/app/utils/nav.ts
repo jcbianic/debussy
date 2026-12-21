@@ -1,7 +1,7 @@
 import type { Tongue } from "./format.ts";
 import type { MessageKey } from "./i18n.ts";
 
-export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; tint?: string; hint?: string; badge?: number; badgeLabel?: string; badgeTone?: "warn"; tag?: string; match: string; pipeline?: PipelineSegment[]; keys?: readonly string[]; command?: string; paused?: boolean; heading?: string; divider?: boolean }
+export interface NavItem { id: string; to: string; label: string; icon: string; image?: string; tint?: string; hint?: string; framed?: boolean; room?: boolean; badge?: number; badgeLabel?: string; badgeTone?: "warn"; tag?: string; match: string; pipeline?: PipelineSegment[]; keys?: readonly string[]; command?: string; paused?: boolean; heading?: string; divider?: boolean }
 
 export interface NavSection { id: string; label?: string; items: NavItem[] }
 

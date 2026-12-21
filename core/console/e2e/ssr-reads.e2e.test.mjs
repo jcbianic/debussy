@@ -182,12 +182,32 @@ test("596:B1 from the board, the card shows before its column", { timeout: 120_0
   const started = Date.now();
   await link.click();
   const title = page.locator("[data-test=card-title]");
-  await title.waitFor({ timeout: 1000 });
+  await title.waitFor({ timeout: 4000 });
   const took = Date.now() - started;
+  // The criterion says 300 ms, which a CI runner does not hold: the bound here is 1 s, far under the 3 s the column is held back, and the 300 ms are measured on medicis.
+  assert.ok(took < 1000, `the title shows after ${took} ms, the column is held back 3000 ms`);
   const box = await title.boundingBox();
   const place = page.locator("[data-test=card-column-place]");
   assert.equal(await place.count(), 0, "the column is not read yet");
   await place.waitFor({ timeout: 8000 });
   assert.deepEqual(await title.boundingBox(), box, `the title moved when the column came (the card showed after ${took} ms)`);
+  await context.close();
+});
+
+test("596:N5 the sidebar's entries keep their box when the counts come", { timeout: 120_000 }, async () => {
+  const context = await browser.newContext();
+  const [name, ...value] = cookie.split("=");
+  await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
+  await context.route("**/api/cards/counts*", async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.continue(); });
+  const page = await context.newPage();
+  await page.goto(`${instance.url}/boards/${BOARD}`);
+  const entry = page.locator(`[data-test=nav-board-${BOARD}]`);
+  const below = page.locator("[data-test=nav-boards]");
+  await entry.waitFor();
+  const before = { entry: await entry.boundingBox(), below: await below.boundingBox() };
+  assert.equal(await page.locator(`[data-test=nav-board-${BOARD}-hint]`).count(), 0, "the counts are not there yet");
+  await page.locator(`[data-test=nav-board-${BOARD}-hint]`).waitFor({ timeout: 8000 });
+  const after = { entry: await entry.boundingBox(), below: await below.boundingBox() };
+  assert.deepEqual(after, before, "the entry or the one below it moved when the counts came");
   await context.close();
 });

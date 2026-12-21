@@ -94,3 +94,8 @@ test("596:N1 the badge and the board's states are drawn only in the browser", as
   for (const part of ["tag"]) assert.equal(find(`[data-test=nav-instance-${part}]`)!.closest("[data-client-only]"), null, `${part} is the server's`);
   assert.equal(find("b")!.closest("[data-client-only]"), null);
 });
+
+test("596:N4 a hint of the frame is drawn by the server, one of the counts is not", async () => {
+  const { find } = await mount(RailLink, { item: { ...item, hint: "définition illisible", framed: true }, path: "/", collapsed: false });
+  assert.equal(find("[data-test=nav-instance-hint]")!.closest("[data-client-only]"), null);
+});

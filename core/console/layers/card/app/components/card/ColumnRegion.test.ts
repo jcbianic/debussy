@@ -111,3 +111,11 @@ test("596:C1 the region does not hold its page: before its read answers it draws
   assert.equal(text(find("[data-test=card-column-place]")), "2 / 3 · En revue", "it fills in place");
   unmount();
 });
+
+test("596:C2 a card the board puts in no column frees its reserved room once the board is read", async () => {
+  serve(9);   // the board's column holds 6, 7 and 8
+  const { find, unmount } = await mount(ColumnRegion, { card: "9" });
+  await settle();
+  assert.equal(find("[data-test=card-column]"), null);
+  unmount();
+});
