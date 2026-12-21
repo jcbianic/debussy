@@ -68,7 +68,7 @@ def test_a_declared_test_that_passed_verifies_its_test_box_with_its_name_and_the
 
 @pytest.mark.proves("309:C1")
 def test_a_test_declared_for_another_card_does_not_count(framed):
-    measured(framed, {"proof:2:C1:pytest:t.test_b": 1})  # the measure of another card is not this one's
+    measured(framed, {"proof:2:C1:pytest:t.test_b": 1})  # a proof of another card in this card's measure
     assert cell(framed, 0).state == "promised"
 
 
