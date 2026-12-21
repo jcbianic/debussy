@@ -199,6 +199,14 @@ test("596:N5 the sidebar's entries keep their box when the counts come", { timeo
   const [name, ...value] = cookie.split("=");
   await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
   await context.route("**/api/cards/counts*", async (route) => { await new Promise((done) => setTimeout(done, 3000)); await route.continue(); });
+  // What the server draws, with no script: the shift of a mount shows only against it.
+  const still = await browser.newContext({ javaScriptEnabled: false });
+  await still.addCookies([{ name, value: value.join("="), url: instance.url }]);
+  const server = await still.newPage();
+  await server.goto(`${instance.url}/boards/${BOARD}`);
+  const foot = (p) => p.locator("[data-test=nav-instance]").boundingBox();
+  const drawn = await foot(server);
+  await still.close();
   const page = await context.newPage();
   await page.goto(`${instance.url}/boards/${BOARD}`);
   const entry = page.locator(`[data-test=nav-board-${BOARD}]`);
@@ -209,5 +217,10 @@ test("596:N5 the sidebar's entries keep their box when the counts come", { timeo
   await page.locator(`[data-test=nav-board-${BOARD}-hint]`).waitFor({ timeout: 8000 });
   const after = { entry: await entry.boundingBox(), below: await below.boundingBox() };
   assert.deepEqual(after, before, "the entry or the one below it moved when the counts came");
+  assert.deepEqual(await foot(page), drawn, "the instance's entry is not the size the server drew");
+  const home = page.locator("[data-test=nav-home]");   // a one-line entry: a badge that comes must not make it grow
+  const bare = (await home.boundingBox()).height;
+  await home.evaluate((link) => link.insertAdjacentHTML("beforeend", '<span class="rail__badge">3</span>'));
+  assert.equal((await home.boundingBox()).height, bare, "a badge makes the entry grow");
   await context.close();
 });

@@ -16,7 +16,8 @@ export function useCardColumn(id: Ref<string>) {
   }));
   const owed = computed(() => awaiting.cards.value.map((a) => a.card.id));
   const number = computed(() => Number(id.value));
-  const live = computed(() => (column.data.value ? cardColumnSuite(column.data.value, owed.value, number.value) : null));
+  const known = computed(() => !!awaiting.data.value || !!awaiting.error.value);   // what awaits comes first in the column: no rank before it is known
+  const live = computed(() => (column.data.value && known.value ? cardColumnSuite(column.data.value, owed.value, number.value) : null));
   const frozen = useCardColumnSuite();
   const suite = computed(() => cardColumnShown(frozen.value, live.value, number.value));
   const place = computed(() => (suite.value ? cardColumnPlace(suite.value, number.value) : null));
@@ -28,7 +29,7 @@ export function useCardColumn(id: Ref<string>) {
   };
   useCommands(() => cardColumnActs({ previous: place.value?.prev ? () => open(-1) : undefined, next: place.value?.next ? () => open(1) : undefined }));
   /** The column is still being read: the region keeps its room, empty. */
-  const reading = computed(() => !!board.value && !column.data.value && !column.error.value);
+  const reading = computed(() => !!board.value && !column.error.value && (!column.data.value || !known.value));
   const rows = () => (suite.value?.rows ?? []).map((r) => r.id);
   return { place, reading, open, rows };
 }

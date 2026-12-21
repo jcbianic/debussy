@@ -119,3 +119,18 @@ test("596:C2 a card the board puts in no column frees its reserved room once the
   assert.equal(find("[data-test=card-column]"), null);
   unmount();
 });
+
+test("596:C3 no place is drawn before what awaits is known: its order comes first in the column", async () => {
+  serve(7);
+  let answer!: (b: unknown) => void;
+  gateway.on("GET /api/cards/awaiting", () => new Promise((r) => { answer = r; }));
+  const { find, unmount } = await mount(ColumnRegion, { card: "7" });
+  await settle();
+  const early = find("[data-test=card-column-place]");
+  answer({ cards: [{ card: { id: 8, board: "debussy", title: "Carte 8" }, word: "awaits", since: "2026-11-11T10:00:00Z", late: false, why: "" }], boards: {} });
+  await settle();
+  const late = text(find("[data-test=card-column-place]"));
+  unmount();   // before the asserts: a failure must not leave the polls running
+  assert.ok(!early, "the column alone would give a rank that then moves");
+  assert.equal(late, "3 / 3 · En revue");
+});
