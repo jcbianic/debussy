@@ -31,7 +31,7 @@ def test_connect_declares_the_server_as_mcp_toml_defines_it_then_gives_the_addre
     defined(world, f"[notion]\n{NOTION}")
     login = world.accounts.connect("notion")
     assert login.url == "https://mcp.example/authorize?state=x" and login.wants == "redirect"
-    (_, removed), (add_cwd, add), (login_cwd, login_argv) = calls(world)  # a former one of that name goes first
+    (_, removed), (add_cwd, add), (login_cwd, login_argv) = calls(world)
     assert removed == ["mcp", "remove", "notion", "--scope", "local"]
     assert add == [
         "mcp",
@@ -74,7 +74,7 @@ def test_a_login_cancelled_is_stopped_and_forgotten(world):
     with pytest.raises(DomainError) as e:
         world.accounts.code(REDIRECT, mcp="notion")
     assert e.value.code == "NO_LOGIN"
-    world.accounts.cancel("notion")  # none under way: nothing to do
+    world.accounts.cancel("notion")
     with pytest.raises(DomainError) as e:
         world.accounts.cancel("notion", Caller("session", "s1"))
     assert e.value.kind is Kind.REFUSED

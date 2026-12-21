@@ -67,7 +67,7 @@ def test_vibe_is_found_by_its_hint_source_and_plan_never_its_key(world, fresh):
     found = fresh.found("vibe")
     assert (found.logged_in, found.hint, found.source, found.plan) == (True, "abcd", "~/.vibe/.env", "chat")
     assert KEY not in found.model_dump_json()
-    assert not fresh.show("vibe").logged_in  # nothing was kept for the instance
+    assert not fresh.show("vibe").logged_in
 
 
 @pytest.mark.proves("463:C13")

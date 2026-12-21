@@ -56,7 +56,7 @@ def kind_of(fn):
 @pytest.fixture
 def card(world, tmp_path):
     world.board("work", "self", extra=ARTIFACTS)
-    world.cards.create(NewCard(title="Le tri", board="self"))  # its handler, id-0001
+    world.cards.create(NewCard(title="Le tri", board="self"))
     f = tmp_path / "notes.md"
     f.write_text(TEXT)
     world.notes = world.cards.deposits.deposit("1", "notes", [f], HANDLER)[0].id
@@ -113,7 +113,7 @@ def test_a_line_past_the_file_is_refused(card):
         Kind.INVALID,
         "COMMENT_LINE",
     )
-    assert card.cards.write("1", Comment(artifact=card.notes, line=4, text="x"), DIRECTOR).count == 1  # the last line is there
+    assert card.cards.write("1", Comment(artifact=card.notes, line=4, text="x"), DIRECTOR).count == 1
 
 
 def test_a_line_takes_a_mark_with_or_without_a_text(card):

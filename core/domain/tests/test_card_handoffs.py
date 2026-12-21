@@ -18,7 +18,7 @@ HANDLER = Caller("session", "id-0001")
 def design(world):
     world.define("design", (EXAMPLES / "handoff-design.toml").read_text())
     world.cards.create(NewCard(title="Maquette paiement", board="design"))
-    world.cards.set("1", Change.to_state("design"))  # where the verdict of the handoff is asked
+    world.cards.set("1", Change.to_state("design"))
     return world
 
 

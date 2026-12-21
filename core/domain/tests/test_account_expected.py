@@ -36,12 +36,12 @@ def test_none_is_expected_at_first_and_who_was_seen_is_kept(accounts, clock):
 
 def test_an_expected_account_differs_when_claude_code_is_logged_in_to_another(world, accounts):
     a = accounts.expect("  Jean.Dupont@Example.org ")
-    assert a.expected.email == "Jean.Dupont@Example.org" and not a.expected.differs  # an email is read without its case
+    assert a.expected.email == "Jean.Dupont@Example.org" and not a.expected.differs
     world.claude(account=MARIE)
     a = accounts.show()
     assert a.expected.differs and a.expected.seen == "marie@example.org" and a.email == "marie@example.org"
     assert accounts.quota().expected.differs
-    assert not accounts.expect("").expected.differs  # none expected: no warning
+    assert not accounts.expect("").expected.differs
 
 
 def test_logged_out_is_not_another_account(world, accounts):
@@ -59,17 +59,17 @@ def test_the_pass_asks_claude_code_again_only_when_an_account_is_expected_and_it
     world.claude(account=MARIE)
     clock.at = "2026-11-09T12:00:00Z"
     accounts.sample()
-    assert accounts.quota().expected == Expected()  # none expected: Claude Code is not asked
+    assert accounts.quota().expected == Expected()
     clock.at = "2026-11-09T09:00:00Z"
     world.claude(account={**MARIE, "email": JEAN})
     accounts.expect(JEAN)
-    world.claude(account=MARIE)  # logged in to another, in a terminal
+    world.claude(account=MARIE)
     clock.at = "2026-11-09T09:20:00Z"
     accounts.sample()
     e = accounts.quota().expected
-    assert (e.seen, e.seen_at, e.differs) == (JEAN, "2026-11-09T09:00:00Z", False)  # seen 20 min ago: not asked again
+    assert (e.seen, e.seen_at, e.differs) == (JEAN, "2026-11-09T09:00:00Z", False)
     clock.at = "2026-11-09T09:30:00Z"
-    assert accounts.quota().expected.seen == JEAN  # reading the quota asks no one
+    assert accounts.quota().expected.seen == JEAN
     accounts.sample()
     e = accounts.quota().expected
     assert (e.seen, e.seen_at, e.differs) == ("marie@example.org", "2026-11-09T09:30:00Z", True)
@@ -88,7 +88,7 @@ def test_a_claude_code_that_does_not_answer_keeps_the_last_one_seen(world, accou
     world.claude(broken=True)
     clock.at = "2026-11-09T10:00:00Z"
     accounts.sample()
-    assert accounts.quota().expected == Expected(email=JEAN, seen=JEAN, seen_at="2026-11-09T10:00:00Z")  # asked again in 30 min
+    assert accounts.quota().expected == Expected(email=JEAN, seen=JEAN, seen_at="2026-11-09T10:00:00Z")
 
 
 @pytest.mark.parametrize("bad", ["jean", "a@b@c", "@example.org", "jean@", "jean dupont@example.org", "j" * 200 + "@example.org"])

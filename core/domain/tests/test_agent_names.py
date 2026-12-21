@@ -76,7 +76,7 @@ def test_a_name_changed_during_a_read_is_read_at_the_next(world):
     with world.assignments.naming():
         assert world.assignments.agent_names([one]) == {one: "Verdi"}
         write(world, one, persona='name = "Satie"\n')
-        assert world.assignments.agent_names([one]) == {one: "Verdi"}  # the read sees its agents as its first name found them
+        assert world.assignments.agent_names([one]) == {one: "Verdi"}
     assert world.assignments.agent_names([one]) == {one: "Satie"}
 
 
@@ -92,9 +92,6 @@ def test_the_listing_gives_each_agent_its_shown_name_and_its_post_holders_too(wo
     verdi = born(world, persona='name = "Verdi"\n')
     listed = {a.id: a for a in world.assignments.agents().agents}
     assert (listed[hr].shown, listed[hr].name, listed[verdi].shown) == ("hr", "", "Verdi")
-
-
-# ------------------------------------------------------------------------------------------------------------ from a source (ADR 0088)
 
 
 @pytest.fixture

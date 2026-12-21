@@ -59,7 +59,7 @@ def test_an_assignment_born_before_resumes_with_the_agent_it_keeps_translated_no
 
     assert last(world).kit.denied == (DECIDE,) and last(world).kit.tools == ("Bash", "Read")
     assert last(world).args == ()  # the words a former translation wrote are not given: the kit says it all
-    assert world.agent.launches[-1][1] is not None  # a resume, not a new session
+    assert world.agent.launches[-1][1] is not None
     assert world.sessions.get(first.session).runs[-1].expects == ["Bash", "Read"]
 
 
@@ -77,7 +77,7 @@ def test_the_resume_does_not_read_the_agent_s_file_again(world):
     write(world, 'allowed_tools = ["Bash", "Read"]\n')
     a = assignments(world)
     ends(world, tell(a, "Commence."))
-    write(world, "this is = not [valid")  # the file is broken after the birth
+    write(world, "this is = not [valid")
 
     tell(a)
 
@@ -105,7 +105,7 @@ def test_the_same_translation_comes_after_a_renewal_an_archive_and_a_tell_by_nam
     ends(world, first)
     born_with(world, nightly_5())
 
-    renewed = tell(a)  # past the threshold: a new session of the assignment
+    renewed = tell(a)
     assert renewed.session != first.session
     assert last(world).kit.denied == (DECIDE,) and last(world).args == ()
 
@@ -117,7 +117,7 @@ def test_the_same_translation_comes_after_a_renewal_an_archive_and_a_tell_by_nam
     ends(world, _told(world))
     world.sessions.archive(renewed.session)
     born_with(world, nightly_5())
-    tell(a, "Après l'archivage.")  # a tell after `session archive`: a new session
+    tell(a, "Après l'archivage.")
     assert last(world).kit.denied == (DECIDE,) and last(world).args == ()
 
 

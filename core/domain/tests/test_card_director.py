@@ -68,9 +68,6 @@ def awaiting(w, caller: Caller) -> list[int]:
     return sorted(a.card.id for a in w.cards.reads.awaiting(caller=caller).cards)
 
 
-# ---- its birth
-
-
 def test_a_card_a_named_director_creates_is_his(act):
     assert director_of(act, born(act, ALICE)) == "alice"
 
@@ -111,16 +108,13 @@ def test_a_session_that_names_a_director_is_refused_and_no_card_is_born(act):
     with pytest.raises(DomainError) as refused:
         act.cards.create(NewCard(title="Détournée", board="act", director="alice"), session_of(act, mother))
     assert refused.value.code == "DIRECTOR"
-    assert born(act, DIRECTOR) == mother + 1  # the next number: nothing was written
+    assert born(act, DIRECTOR) == mother + 1
     assert act.cards.get(str(mother)).journal == before
 
 
 @pytest.mark.proves("424:C6")
 def test_a_card_that_names_no_director_is_born_as_before(act):
     assert director_of(act, act.cards.create(NewCard(title="Comme avant", board="act"), ALICE).id) == "alice"
-
-
-# ---- what awaits
 
 
 @pytest.fixture
@@ -162,9 +156,6 @@ def test_the_tally_counts_the_cards_that_are_listed(three):
 
 def test_the_cards_view_says_its_director(three):
     assert [c.director for c in three.cards.list().cards if c.id == three.ids["alice"]] == ["alice"]
-
-
-# ---- the migration
 
 
 def test_the_cards_of_a_ledger_before_it_are_shared(tmp_path):

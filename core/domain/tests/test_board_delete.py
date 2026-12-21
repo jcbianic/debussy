@@ -61,7 +61,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
     assert refusal(lambda: world.boards.get("flux")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert not (world.folder / "flux.toml").exists() and (world.folder / "other.toml").exists()
     world.boards.sync()
-    assert "flux" not in [b.id for b in world.boards.list().boards]  # the pass does not register it again
+    assert "flux" not in [b.id for b in world.boards.list().boards]
     assert world.cards.held("flux") == 0 and world.cards.held("other") == 1
     for table in (
         "boards",
@@ -81,9 +81,7 @@ def test_deleting_a_board_removes_its_cards_file_and_every_row_it_kept_and_no_ot
     ):
         column = "id" if table == "boards" else "board"
         assert db(world, f"SELECT 1 FROM {table} WHERE {column} = 'flux'") == [], table
-    assert (
-        db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'flux'") == []
-    )  # its journal is the module's, gone with it
+    assert db(world, "SELECT 1 FROM journal WHERE owner_kind = 'board' AND owner_ref = 'flux'") == []
     assert db(world, "SELECT 1 FROM board_routine_off WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM board_watch WHERE board = 'other'") and db(world, "SELECT 1 FROM board_told WHERE board = 'other'")
     assert db(world, "SELECT 1 FROM board_hidden WHERE board = 'other'")
@@ -114,10 +112,10 @@ def test_a_run_that_cannot_be_stopped_refuses_before_its_cards_go_and_asking_aga
     world.agent.kill = stuck
     with pytest.raises(OSError, match="ne s'arrête pas"):
         world.boards.delete("flux", DIRECTOR)
-    assert world.boards.get("flux").board.id == "flux" and (world.folder / "flux.toml").exists()  # the board, its file and its cards stay
+    assert world.boards.get("flux").board.id == "flux" and (world.folder / "flux.toml").exists()
     assert world.cards.held("flux") == 2 and not any(v.archived for v in world.sessions.list(archived=None).sessions)
     world.agent.kill = kill
-    assert world.boards.delete("flux", DIRECTOR).cards == 2  # nothing else is left over
+    assert world.boards.delete("flux", DIRECTOR).cards == 2
     assert refusal(lambda: world.boards.get("flux")) == (Kind.NOT_FOUND, "UNKNOWN")
 
 
@@ -141,10 +139,10 @@ def test_a_posts_board_is_refused_and_a_board_stewards_goes_with_its_board(world
         assert (world.folder / f"{post}.toml").exists()
     world.boards.delete("brd", DIRECTOR)
     ids = [b.id for b in world.boards.list().boards]
-    assert requests not in ids and not (world.folder / f"{requests}.toml").exists()  # its Board Steward's requests go with it
+    assert requests not in ids and not (world.folder / f"{requests}.toml").exists()
     assert instance in ids
     world.boards.sync()
-    assert requests not in [b.id for b in world.boards.list().boards]  # and the pass does not write them again
+    assert requests not in [b.id for b in world.boards.list().boards]
 
 
 def test_deleting_a_board_says_the_work_folders_it_kept_for_work_not_pushed(flux, tmp_path):
@@ -153,7 +151,7 @@ def test_deleting_a_board_says_the_work_folders_it_kept_for_work_not_pushed(flux
     assert place is not None
     work = Path(place.works[0])
     (work / "a.py").write_text("one\n")
-    git(work, "init", "-q", "-b", "main")  # never pushed
+    git(work, "init", "-q", "-b", "main")
     git(work, "add", "."), git(work, "commit", "-qm", "work")
     gone = flux.boards.delete("flux", DIRECTOR)
     assert gone.kept == [str(work)] and (work / "a.py").is_file()

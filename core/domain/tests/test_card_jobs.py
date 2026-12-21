@@ -40,7 +40,7 @@ def jobs(world):
 def card(w, handled=False):
     c = w.cards.create(NewCard(title="Un tableau", board="jobs"))
     if not handled:
-        w.agent.finish(w.sessions.get("card-1").runs[-1].id, cost=0.1)  # its handler is done
+        w.agent.finish(w.sessions.get("card-1").runs[-1].id, cost=0.1)
         w.sessions.sweep()
     return str(c.id)
 
@@ -58,13 +58,13 @@ def seen(w, c):
 def test_a_job_of_the_card_waits_in_line_then_runs_then_ends_and_the_card_follows_it(jobs):
     c = card(jobs)
     mine = Caller("session", jobs.sessions.get("card-1").session.id)
-    ahead = jobs.queue.submit(["sleep"], "/w", DIRECTOR)  # another party's job takes the one place
+    ahead = jobs.queue.submit(["sleep"], "/w", DIRECTOR)
     asked = jobs.queue.submit(["debussy", "test"], "/w", mine)
     a = seen(jobs, c)
     assert (a.word, a.waits_for, a.waits_on, a.since) == ("queued", "job", f"{asked.id} « debussy test », en file n° 1", asked.requested_at)
     assert not a.stalled
     jobs.executor.finish(ahead.id, 0)
-    jobs.queue.sweep()  # a place frees up: the card's job goes
+    jobs.queue.sweep()
     started = jobs.queue.get(asked.id)
     a = seen(jobs, c)
     assert (a.word, a.waits_for, a.waits_on, a.since) == ("running", "job", f"{asked.id} « debussy test », en cours", started.started_at)
@@ -93,7 +93,7 @@ def test_a_long_command_is_cut_and_a_job_of_no_card_is_no_card_s_wait(jobs):
     jobs.executor.finish(long.id, 0)
     jobs.queue.sweep()
     jobs.queue.submit(["sleep"], "/w", DIRECTOR)
-    jobs.queue.submit(["sleep"], "/w", Caller("session", "id-0099"))  # a session the ledger does not know
+    jobs.queue.submit(["sleep"], "/w", Caller("session", "id-0099"))
     assert seen(jobs, c).word == "idle"
 
 
@@ -102,7 +102,7 @@ def mine_of(w, name="card-1"):
 
 
 def test_a_live_job_is_on_the_card_s_activity_even_while_its_handler_runs(jobs):
-    c = card(jobs, handled=True)  # the handler's run goes on
+    c = card(jobs, handled=True)
     ahead = jobs.queue.submit(["sleep"], "/w", DIRECTOR)
     asked = jobs.queue.submit(["debussy", "test"], "/w", mine_of(jobs))
     a = seen(jobs, c)
@@ -150,7 +150,7 @@ def test_the_live_jobs_are_ordered_running_first_then_by_place(jobs):
         (fourth.id, False, 2),
     ]
     jobs.executor.finish(first.id, 0)
-    jobs.queue.sweep()  # the third goes: running first, the oldest asked first
+    jobs.queue.sweep()
     assert [(j.id, j.running, j.place) for j in seen(jobs, c).jobs] == [(second.id, True, 0), (third.id, True, 0), (fourth.id, False, 1)]
 
 
@@ -189,8 +189,8 @@ def test_the_timeline_keeps_a_job_that_ended(jobs):
     assert (row.job, row.text, row.status, row.code, row.open, row.friction) == (asked.id, "debussy test", "running", None, True, False)
     jobs.executor.finish(asked.id, 1)
     jobs.queue.sweep()
-    assert seen(jobs, c).jobs == []  # gone from the activity
-    (row,) = job_rows(jobs, c)  # and still on the timeline
+    assert seen(jobs, c).jobs == []
+    (row,) = job_rows(jobs, c)
     assert (row.job, row.status, row.code, row.open, row.friction, row.long_queue) == (asked.id, "failed", 1, False, True, False)
     assert row.at == asked.requested_at
     assert jobs.cards.timeline(c).friction[0].kind == "job_failed"
@@ -216,7 +216,7 @@ def test_a_delegation_s_jobs_are_on_its_card_s_timeline_and_another_card_s_are_n
     mine = jobs.queue.submit(["debussy", "test"], "/w", mine_of(jobs, "relecture"))
     theirs = jobs.queue.submit(["sleep"], "/w", mine_of(jobs, f"card-{other.id}"))
     jobs.executor.finish(mine.id, 0)
-    jobs.queue.sweep()  # the other card's job goes, in its turn
+    jobs.queue.sweep()
     jobs.executor.finish(theirs.id, 0)
     jobs.queue.sweep()
     assert [r.job for r in job_rows(jobs, c)] == [mine.id]

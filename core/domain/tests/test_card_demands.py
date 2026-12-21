@@ -137,7 +137,7 @@ def test_the_last_demand_of_a_step_replaces_the_one_before_and_those_of_other_st
         (Ask(to="framing", required=["shots"]), (Kind.INVALID, "STEP")),
         (Ask(to="mars", required=["shots"]), (Kind.INVALID, "STATE")),
         (Ask(required=["shots"], optional=["shots"]), (Kind.INVALID, "DEMAND")),
-        (Ask(to="review", required=["framing"]), (Kind.INVALID, "DEMAND")),  # declared by the type, not demandable for `review`
+        (Ask(to="review", required=["framing"]), (Kind.INVALID, "DEMAND")),
     ],
 )
 def test_a_demand_is_refused_when_the_board_cannot_serve_it(world_, ask, expected):
@@ -169,7 +169,7 @@ def test_a_step_is_entered_once_what_was_demanded_for_it_is_deposited_after_the_
     deposit(world_, c, "framing", tmp_path)
     world_.cards.write(c, Decide(seen=seen_of(world_.cards, c), decision="framing", option="go"))
     world_.cards.set(c, Change.to_state("build"))
-    deposit(world_, c, "shots", tmp_path)  # before the demand: it does not answer it
+    deposit(world_, c, "shots", tmp_path)
     deposit(world_, c, "demo", tmp_path)
     world_.cards.write(c, Ask(required=["shots"], optional=["proto"]))
     with pytest.raises(DomainError) as e:
@@ -177,7 +177,7 @@ def test_a_step_is_entered_once_what_was_demanded_for_it_is_deposited_after_the_
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "CONDITION")
     assert e.value.why == "pour entrer dans review, il faut les artefacts demandés : « Les captures »"
     assert [m.refused for m in world_.cards.get(c).moves if m.state == "review"] == [e.value.why]
-    deposit(world_, c, "shots", tmp_path)  # after it: the optional prototype is still missing, and does not matter
+    deposit(world_, c, "shots", tmp_path)
     assert world_.cards.set(c, Change.to_state("review")).state == "review"
     d = world_.cards.get(c)
     assert [(x.type, x.deposited, x.missing) for x in d.demands] == [("shots", True, False), ("proto", False, False)]
@@ -189,10 +189,10 @@ def test_a_decision_and_a_demand_are_one_gesture_and_neither_is_written_when_one
     before = kinds(world_, c)
     bad = Decide(seen=seen_of(world_.cards, c), decision="framing", option="go", ask=Ask(required=["plan"]))
     assert code(lambda: world_.cards.write(c, bad)) == (Kind.INVALID, "ARTIFACT")
-    assert kinds(world_, c) == before and world_.cards.get(c).decisions == []  # an invalid demand: no decision either
+    assert kinds(world_, c) == before and world_.cards.get(c).decisions == []
     refused = Decide(seen=seen_of(world_.cards, c), decision="framing", option="revise", ask=Ask(required=["shots"]))
     assert code(lambda: world_.cards.write(c, refused)) == (Kind.INVALID, "NOTE")
-    assert kinds(world_, c) == before  # a decision refused by its board: no demand
+    assert kinds(world_, c) == before
     ok = world_.cards.write(
         c, Decide(seen=seen_of(world_.cards, c), decision="framing", option="go", ask=Ask(required=["shots"], to="review"))
     )
@@ -214,10 +214,10 @@ def test_a_card_says_which_steps_a_demand_may_aim_at(world_):
     assert [s.demandable for s in world_.cards.get(c).ask_steps] == [
         ["framing", "shots", "proto"],
         ["shots", "proto"],
-    ]  # what each step offers
+    ]
     states = {s.id: s.demandable for s in world_.boards.get("dem").board.states}
     assert states == {"framing": [], "build": ["framing", "shots", "proto"], "review": ["shots", "proto"], "delivered": []}
-    assert world_.cards.get(new(world_, board="")).ask_steps == []  # a card on no board offers none
+    assert world_.cards.get(new(world_, board="")).ask_steps == []
 
 
 def tile(w, c):
@@ -235,8 +235,8 @@ def test_a_tile_shows_only_what_is_deposited_and_what_the_director_asked_for_and
     deposit(world_, c, "framing", tmp_path)
     assert tile(world_, c) == [("framing", 1, "")]
     world_.cards.write(c, Ask(required=["proto"]))
-    assert tile(world_, c) == [("framing", 1, ""), ("proto", 0, "required")]  # asked, in the order the type declares
-    deposit(world_, c, "proto", tmp_path)  # after the demand: an ordinary deposit again
+    assert tile(world_, c) == [("framing", 1, ""), ("proto", 0, "required")]
+    deposit(world_, c, "proto", tmp_path)
     assert tile(world_, c) == [("framing", 1, ""), ("proto", 1, "")]
 
 
@@ -246,7 +246,7 @@ def test_an_optional_demand_says_so_and_a_deposit_made_before_the_demand_keeps_i
     assert tile(world_, c) == [("proto", 0, "optional")]
     deposit(world_, c, "framing", tmp_path)
     deposit(world_, c, "shots", tmp_path)
-    world_.cards.write(c, Ask(required=["shots"]))  # the last demand of a step replaces the one before
+    world_.cards.write(c, Ask(required=["shots"]))
     assert tile(world_, c) == [("framing", 1, ""), ("shots", 1, "required")]
 
 
@@ -260,9 +260,6 @@ def test_an_optional_demand_never_served_is_forgotten_once_the_card_is_past_its_
     assert ("proto", 0, "optional") in tile(world_, c)
     world_.cards.set(c, Change.to_state("review"))
     assert all(t != "proto" for t, _, _ in tile(world_, c))
-
-
-# ---- the wish: a demand with no step, never in the way (card 536, ADR 0044 D1 bis)
 
 
 def wish(*types, note=""):
@@ -290,7 +287,7 @@ def test_536_c4_a_card_at_landing_may_still_be_given_a_wish(world_, tmp_path):
     deposit(world_, c, "demo", tmp_path)
     world_.cards.set(c, Change.to_state("review"))
     world_.cards.set(c, Change.to_state("delivered"))
-    assert code(lambda: world_.cards.write(c, Ask(optional=["shots"]))) == (Kind.INVALID, "STEP")  # a demand has no step left to aim at
+    assert code(lambda: world_.cards.write(c, Ask(optional=["shots"]))) == (Kind.INVALID, "STEP")
     world_.cards.write(c, wish("shots"))
     assert [x.type for x in world_.cards.get(c).demands] == ["shots"]
 
@@ -333,7 +330,7 @@ def test_536_wishes_add_up_a_second_wish_does_not_replace_the_first(world_):
     c = new(world_)
     world_.cards.write(c, wish("demo"))
     world_.cards.write(c, wish("framing"))
-    world_.cards.write(c, Ask(to="review", required=["shots"]))  # a demand for a step, beside the wishes
+    world_.cards.write(c, Ask(to="review", required=["shots"]))
     got = {(x.state, x.type) for x in world_.cards.get(c).demands}
     assert got == {("", "demo"), ("", "framing"), ("review", "shots")}
     assert {x.id: x.asked for x in world_.cards.get(c).activity.deposited} == {

@@ -65,7 +65,7 @@ def test_an_agent_declared_nowhere_is_refused_saying_which_are_known(line):
 
 
 def test_an_agent_a_template_alone_gives_is_delegated_to(line):
-    told = line.assignments.tell(Delegation(to="archivist", text="x"), playing(line, "ravel"))  # no file for it: the package's template
+    told = line.assignments.tell(Delegation(to="archivist", text="x"), playing(line, "ravel"))
     assert told.outcome == "started" and line.assignments.get(told.name).assignment.role == "archivist"
 
 
@@ -80,7 +80,7 @@ def test_an_agent_already_in_the_chain_is_refused_showing_the_chain_itself_inclu
     for agent in ("ravel", "satie", "poulenc"):
         kind, code, why = kind_of(lambda a=agent: line.assignments.tell(Delegation(to=a, text="x"), poulenc))
         assert (kind, code) == (Kind.REFUSED, "IN_CHAIN") and "ravel → satie → poulenc" in why
-    assert line.assignments.tell(Delegation(to="faure", text="x"), poulenc).outcome == "started"  # a chain of four, no loop
+    assert line.assignments.tell(Delegation(to="faure", text="x"), poulenc).outcome == "started"
 
 
 def test_a_birth_outside_the_team_of_the_root_owner_is_refused_naming_the_agents_allowed_and_no_command(line):
@@ -88,10 +88,8 @@ def test_a_birth_outside_the_team_of_the_root_owner_is_refused_naming_the_agents
     ravel = playing(line, "ravel")
     kind, code, why = kind_of(lambda: line.assignments.tell(Delegation(to="faure", text="x"), ravel))
     assert (kind, code) == (Kind.REFUSED, "OUT_OF_TEAM")
-    assert (
-        "faure" in why and "ticket:7" in why and "satie, poulenc" in why and "Directeur" in why
-    )  # the allowed ones: the team less the chain
-    assert "debussy" not in why and "--kind" not in why  # no command: the instance's template carries it
+    assert "faure" in why and "ticket:7" in why and "satie, poulenc" in why and "Directeur" in why
+    assert "debussy" not in why and "--kind" not in why
     assert line.assignments.list(owner=line.assignments.get("ravel-7").assignment.key).total == 0
     assert line.assignments.tell(Delegation(to="satie", text="x"), ravel).outcome == "started"
 
@@ -99,7 +97,7 @@ def test_a_birth_outside_the_team_of_the_root_owner_is_refused_naming_the_agents
 def test_a_delegation_already_born_goes_on_when_its_agent_leaves_the_team_but_an_archived_name_is_a_new_birth_bounded_again(line):
     ravel = playing(line, "ravel")
     first = line.assignments.tell(Delegation(to="faure", name="relecture", text="Relis."), ravel)
-    line.team = lambda owner: ["ravel", "satie"]  # faure was sent away
+    line.team = lambda owner: ["ravel", "satie"]
     again = line.assignments.tell(Delegation(to="faure", name="relecture", text="Et la suite ?"), ravel)
     assert again.session == first.session
     line.sessions.archive(first.session)
@@ -170,7 +168,7 @@ def test_an_agents_page_counts_its_delegations_and_agent_assignments_pages_them_
     assert given.assignments[1].current and given.assignments[1].current.id == told.session
     assert line.assignments.agent_assignments("ravel", "received").total == 0
     assert line.assignments.agent("satie").counts.received == 2
-    playing(line, "satie", owner="ticket:8")  # an assignment that is no delegation: not received
+    playing(line, "satie", owner="ticket:8")
     assert line.assignments.agent("satie").counts.received == 2
     received = line.assignments.agent_assignments("satie", "received")
     assert ([r.name for r in received.assignments], received.total, {r.version for r in received.assignments}) == (
@@ -183,7 +181,7 @@ def test_an_agents_page_counts_its_delegations_and_agent_assignments_pages_them_
 
 def test_agent_assignments_cuts_pages_and_numbers_versions_as_the_agent_does_whatever_the_page(line):
     folder = line.folder.parent / "agents"
-    for n, mark in enumerate(("un", "deux", "un"), 1):  # the agent changes then changes back: version 1, 2, 1
+    for n, mark in enumerate(("un", "deux", "un"), 1):
         (folder / "ravel.toml").write_text(f'instructions = "{mark}"\n')
         playing_n(line, "ravel", n)
     expected = {a.name: a.version for a in line.assignments.agent_assignments("ravel", "own", limit=0).assignments}
@@ -213,7 +211,7 @@ def test_retiring_an_owner_archives_its_assignments_sessions_and_those_of_the_de
     line.assignments.tell(Delegation(to="satie", brief="Relis.", text="Dis-moi."), ravel)
     playing(line, "faure", owner="ticket:8")
     line.sessions.tell(Tell(name="by-hand", text="x", start=Start(cwd="/w", model="sonnet", owner="ticket:7")))
-    assert line.assignments.retire(["ticket:7"], reason="son carton est supprimé") == 3  # ravel, satie below it, and the one by hand
+    assert line.assignments.retire(["ticket:7"], reason="son carton est supprimé") == 3
     assert len(line.sessions.list(archived=True).sessions) == 3
-    assert [v.name for v in line.sessions.list().sessions] == ["faure-7"]  # the other owner's is left alone
+    assert [v.name for v in line.sessions.list().sessions] == ["faure-7"]
     assert line.assignments.retire(["ticket:7"]) == 0

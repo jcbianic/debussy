@@ -118,7 +118,7 @@ def test_an_empty_lot_is_removed_an_unknown_one_not_found(board):
 def test_each_gesture_on_a_lot_leaves_a_board_line(board):
     board.boards.lot("p", SetLot(name="1.9.0", goal="Un"))
     board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"))
-    board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"))  # nothing changed: no line
+    board.boards.lot("p", SetLot(name="1.9.0", goal="Deux"))
     board.boards.lot("p", SetLot(name="1.9.0", landed=True))
     board.boards.lot("p", SetLot(name="1.9.0", landed=False))
     board.boards.unlot("p", "1.9.0")

@@ -91,7 +91,7 @@ def test_an_interval_that_is_no_text_is_refused():
 @pytest.mark.parametrize(
     ("routine", "place"),
     [
-        ('every = "1h"\ntitle = "T"', "routines[0].id"),  # no id
+        ('every = "1h"\ntitle = "T"', "routines[0].id"),
         ('id = "Bad Id"\nevery = "1h"\ntitle = "T"', "routines[0].id"),
         ('id = "r"\ntitle = "T"', "routines[0].every"),
         ('id = "r"\nevery = "1h"', "routines[0].title"),
@@ -142,4 +142,4 @@ def test_the_pass_opens_the_routines_of_the_boards_that_read_and_passes_over_the
     world.define("old", BOARD + ROUTINE)
     world.outdate("old", "not a board")  # adopted under a grammar no longer read: left out
     world.boards.sweep()
-    assert {c.board for c in world.cards.list().cards} == {"hyg"}  # `plain` declares none, `old` no longer reads
+    assert {c.board for c in world.cards.list().cards} == {"hyg"}

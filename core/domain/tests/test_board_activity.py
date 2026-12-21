@@ -78,13 +78,10 @@ def doing(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str =
     return cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=now)
 
 
-# ---- the word
-
-
 def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
     busy = Works(handled=True, handler_status="running", active=2, turn=1)
     assert doing(rules, Facts(state="shipped", type="idea", deposits={"framing": 5}), busy).word == "done"
-    assert doing(rules, AWAITING, busy).word == "awaits"  # the same card, not at the end of its board
+    assert doing(rules, AWAITING, busy).word == "awaits"
 
 
 @pytest.mark.parametrize(
@@ -100,8 +97,8 @@ def test_a_card_at_an_end_state_is_done_whatever_its_sessions_do(rules):
         (Works(handled=True, handler_status="lost"), "failed"),
         (Works(), "manual"),  # its type gives it none
         (Works(active=1), "running"),  # a session it was given by hand
-        (Works(handled=True, handler_status="idle", handed=True), "handed"),  # its stage steward has it in hand
-        (Works(handled=True, handed=True), "handed"),  # not started, but told to its stage steward
+        (Works(handled=True, handler_status="idle", handed=True), "handed"),
+        (Works(handled=True, handed=True), "handed"),
         (Works(handed=True), "handed"),  # no handler for its type
         (Works(handled=True, handler_status="running", active=1, handed=True), "running"),  # its handler's run comes first
         (Works(handled=True, handler_status="idle", active=1, handed=True), "running"),
@@ -124,11 +121,11 @@ def test_a_card_in_the_hand_of_its_stage_steward_waits_for_the_stage_and_yields_
 
 def test_a_card_awaits_a_verdict_he_takes_and_asks_an_answer_for_a_line_he_may_answer(rules):
     assert doing(rules, AWAITING).word == "awaits" and doing(rules, ASKING).word == "asks"
-    assert rules.cards.awaited(CALM) == [] and doing(rules, CALM).word == "idle"  # nothing to decide on yet
+    assert rules.cards.awaited(CALM) == [] and doing(rules, CALM).word == "idle"
     taken = Facts(state="building", type="idea", decisions={"framing": ("go", 6)}, deposits={"framing": 5})
-    assert doing(rules, taken).word == "idle"  # « framing » is taken: nothing waits for him
+    assert doing(rules, taken).word == "idle"
     taken_by_anyone = Facts(state="building", type="idea", lines=(Line(3, "question"), Line(4, "answer", 3)))
-    assert doing(rules, taken_by_anyone).word == "idle"  # an answered line waits for no one
+    assert doing(rules, taken_by_anyone).word == "idle"
 
 
 def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait(world, rules):
@@ -136,14 +133,14 @@ def test_the_board_says_whether_a_failed_handler_comes_before_the_directors_wait
     assert doing(rules, AWAITING, failed).word == "awaits"  # `first = "awaits"`, the default
     world.define("failing", DOING + '\n[activity]\nfirst = "failed"\n')
     assert doing(world.boards.cycles("failing"), AWAITING, failed).word == "failed"
-    assert doing(world.boards.cycles("failing"), AWAITING).word == "awaits"  # its handler did not fail
+    assert doing(world.boards.cycles("failing"), AWAITING).word == "awaits"
 
 
 def test_a_card_never_awaits_both_asks_comes_before_awaits(rules):
     both = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"),))
-    assert doing(rules, both).word == "asks"  # its verdict waits for the last answer
+    assert doing(rules, both).word == "asks"
     answered = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"), Line(8, "answer", 3)))
-    assert doing(rules, answered).word == "awaits"  # the answer came: the verdict is awaited
+    assert doing(rules, answered).word == "awaits"
 
 
 def test_the_board_s_order_puts_a_failed_handler_against_asks_as_against_awaits(world):
@@ -164,7 +161,7 @@ def asking(rules: Cycles, facts: Facts = CALM, works: Works = RESTING, now: str 
         (Works(handled=True, handler_status="held"), "asks"),
         (Works(handled=True), "asks"),
         (Works(), "asks"),
-        (Works(handled=True, handler_status="running", active=1), "asks"),  # a reply is due, whatever the work (ADR 0023, D16)
+        (Works(handled=True, handler_status="running", active=1), "asks"),
         (Works(handled=True, turn=2), "asks"),
         (Works(handled=True, handler_status="failed"), "asks"),  # `first = "awaits"`, the default
     ],
@@ -174,7 +171,7 @@ def test_open_questions_make_a_card_ask_before_its_work_and_its_failure(rules, w
 
 
 def test_open_questions_come_before_the_verdict_they_hold_back(rules):
-    assert asking(rules, AWAITING).word == "asks"  # the verdict waits for the last answer
+    assert asking(rules, AWAITING).word == "asks"
     assert asking(rules, ASKING).word == "asks"
 
 
@@ -185,19 +182,16 @@ def test_a_card_that_asks_is_dated_by_its_earliest_open_question_and_is_late_as_
     assert asking(world.boards.cycles("late"), now="2027-01-01T00:00:00Z").late is True
 
 
-# ---- since when
-
-
 def test_a_card_asks_since_its_earliest_waiting_line_and_awaits_since_its_decision_or_the_last_answer(rules):
-    assert doing(rules, AWAITING).since == AT[5]  # since the last deposit its decision is taken on
-    assert doing(rules, ASKING).since == AT[3]  # since the line was written
+    assert doing(rules, AWAITING).since == AT[5]
+    assert doing(rules, ASKING).since == AT[3]
     both = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"),))
     assert doing(rules, both) == Doing("asks", AT[3], False)
     assert doing(rules, Facts(state="building", type="idea", deposits={"framing": 8}, lines=(Line(3, "question"),))).since == AT[3]
     answered = Facts(state="building", type="idea", deposits={"framing": 5}, lines=(Line(3, "question"), Line(8, "answer", 3)))
-    assert doing(rules, answered) == Doing("awaits", AT[8], False)  # the verdict is awaited once the last answer is in
+    assert doing(rules, answered) == Doing("awaits", AT[8], False)
     early = Facts(state="building", type="idea", deposits={"framing": 8}, lines=(Line(3, "question"), Line(5, "answer", 3)))
-    assert doing(rules, early).since == AT[8]  # a deposit after the answer: since the deposit
+    assert doing(rules, early).since == AT[8]
     assert (
         doing(rules, Facts(state="building", type="idea", lines=(Line(99, "question"),))).since == ENTERED
     )  # a line not in `at`: left out
@@ -206,16 +200,13 @@ def test_a_card_asks_since_its_earliest_waiting_line_and_awaits_since_its_decisi
 def test_the_other_words_say_since_when_by_the_run_of_the_handler_or_the_card_s_entry(rules):
     started, ended = RAN
     since = lambda **works: doing(rules, CALM, Works(**works)).since  # noqa: E731
-    assert since(handled=True, handler_status="failed", started_at=started, ended_at=ended) == ended  # since its run ended
+    assert since(handled=True, handler_status="failed", started_at=started, ended_at=ended) == ended
     assert since(handled=True, handler_status="idle", started_at=started, ended_at=ended) == ended
-    assert since(handled=True, handler_status="idle", started_at=started) == started  # a run not ended: since it started
-    assert since(handled=True, handler_status="held", started_at=started) == started  # held since it was asked
-    assert since(handled=True, handler_status="running", started_at=started, active=1) == ENTERED  # the others: since it entered its state
+    assert since(handled=True, handler_status="idle", started_at=started) == started
+    assert since(handled=True, handler_status="held", started_at=started) == started
+    assert since(handled=True, handler_status="running", started_at=started, active=1) == ENTERED
     assert since(handled=True) == ENTERED and since() == ENTERED
     assert doing(rules, Facts(state="shipped", type="idea"), Works(handled=True, handler_status="idle", ended_at=ended)).since == ENTERED
-
-
-# ---- late
 
 
 def test_a_card_awaiting_the_director_longer_than_its_board_allows_is_late(world):
@@ -231,37 +222,27 @@ def test_a_card_is_never_late_when_its_board_sets_no_threshold(rules):
     assert doing(rules, AWAITING, now="2027-01-01T00:00:00Z") == Doing("awaits", AT[5], False)
 
 
-# ---- no board
-
-
 def test_a_card_on_no_board_has_no_end_state_awaits_first_and_is_never_late():
     none = Cycles.none()
     assert none.cards.states == []
     cards = none.cards
     assert cards.doing(CALM, [], [], Works(), at={}, entered=ENTERED, now=NOW) == Doing("manual", ENTERED, False)
-    assert (
-        cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
-    )  # no word ends it
+    assert cards.doing(Facts(state="shipped"), [], [], Works(active=1), at={}, entered=ENTERED, now=NOW).word == "running"
     framing = DecisionView(id="framing", label="Cadrage", on=["framing"], options=[])
     failed = Works(handled=True, handler_status="failed")
     long_after = "2027-01-01T00:00:00Z"
     assert cards.doing(AWAITING, [framing], [], failed, at=AT, entered=ENTERED, now=long_after) == Doing("awaits", AT[5], False)
 
 
-# ---- the rule that says since when it awaits, pure
-
-
 def test_since_when_a_card_awaits_is_the_earliest_of_its_decisions_not_before_the_last_answer():
     at = {3: "10:03", 5: "10:05", 8: "10:08"}
     since = lambda on=(), deposits=None, replies=(): c.awaiting_since(on, deposits or {}, at, "10:00", replies)  # noqa: E731
-    assert since() == ""  # nothing awaited
-    assert since([["framing"]], {"framing": 5}) == "10:05" and since([[]]) == "10:00"  # a decision on nothing: the card's entry
-    assert since([["framing"]], {"framing": 5}, replies=[8]) == "10:08"  # the last answer came after
+    assert since() == ""
+    assert since([["framing"]], {"framing": 5}) == "10:05" and since([[]]) == "10:00"
+    assert since([["framing"]], {"framing": 5}, replies=[8]) == "10:08"
     assert since([["framing"]], {"framing": 8}, replies=[3]) == "10:08"
-    assert since([["framing"]], {"framing": 5}, replies=[99]) == "10:05"  # a line the journal does not hold is left out
-    assert (
-        c.awaiting_since([["framing"]], {"framing": 3}, at, "10:04") == "10:04"
-    )  # a deposit older than the entry: awaited since the entry
+    assert since([["framing"]], {"framing": 5}, replies=[99]) == "10:05"
+    assert c.awaiting_since([["framing"]], {"framing": 3}, at, "10:04") == "10:04"
 
 
 def test_since_when_a_card_asks_is_its_earliest_waiting_line():
@@ -280,8 +261,6 @@ def test_a_card_put_aside_says_paused_before_anything_but_done(failed_first):
     assert c.activity(end=True, **held) == "done"
     assert c.activity(end=False, **{**held, "paused": False}) in ("asks", "failed")
 
-
-# ---- who a card waits for, and what (card 35)
 
 SHIPPING = """
 [board]
@@ -366,7 +345,7 @@ def test_a_card_whose_decision_is_green_waits_for_its_handler_to_deposit_what_th
 
 def test_a_card_that_lacks_a_decision_does_not_wait_for_its_handler(world):
     cards = _rules(world, SHIPPING).cards
-    f = Facts(state="validation", type="work", deposits={"demo": 3})  # nothing taken yet: it awaits the Director
+    f = Facts(state="validation", type="work", deposits={"demo": 3})
     d = cards.doing(f, cards.awaited(f), cards.waiting(f), RESTING, at=AT, entered=ENTERED, now=NOW)
     assert (d.word, d.waits_for) == ("awaits", "director")
 
@@ -377,8 +356,6 @@ def test_an_idle_card_that_lacks_nothing_waits_for_no_one(rules):
     assert (d.word, d.waits_for, d.waits_on) == ("idle", "", "")
 
 
-# ---- what moves for a card outside its handler's run, and what the board's watch makes of it (card 50)
-
 WATCH = '\n[watch]\nsteward = "gardien"\nstalled = "5m"\n'
 HOUR = "2026-11-09T11:20:00Z"  # an hour after the end of the last run
 SENT = "2026-11-09T10:30:00Z"
@@ -388,7 +365,7 @@ JOB_IN_LINE = Wait("job", "415 « debussy test », en file n° 2", SENT)
 JOB_RUNNING = Wait("job", "415 « debussy test », en cours", "2026-11-09T11:13:00Z", going=True)  # 7 minutes before HOUR
 MESSAGE = Wait("queue", "message à card-7, attend une place", SENT)
 TO_DELEGATION = Wait("queue", "message à relecture, attend une place", SENT)
-TAKEN = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})  # nothing is due
+TAKEN = Facts(state="review", type="idea", deposits={"framing": 5}, decisions={"framing": ("go", 6)})
 OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={"validation": ("ok", 5)})
 
 
@@ -405,9 +382,9 @@ OWING = Facts(state="validation", type="work", deposits={"demo": 3}, decisions={
         (replace(DONE, waits=(JOB_IN_LINE,)), CALM, ("queued", "job", JOB_IN_LINE.what, SENT, False)),
         # a job that runs for longer than the watch's threshold: running since it started, never stalled
         (replace(DONE, waits=(JOB_RUNNING,)), CALM, ("running", "job", JOB_RUNNING.what, JOB_RUNNING.since, False)),
-        # a failed card is failed first, a job at work or not (Q2); but something works for it: never stalled (card 46, T3)
+        # a failed card is failed first, a job at work or not; but something works for it: never stalled
         (replace(DONE, handler_status="failed", waits=(JOB_RUNNING,)), CALM, ("failed", "", "", RAN[1], False)),
-        # a failed card is failed first (Q2); its delegation at work keeps it from being stalled (hole 1 of card 46, closed by T3)
+        # a failed card is failed first; its delegation at work keeps it from being stalled
         (replace(DONE, handler_status="failed", waits=(WORKING,)), CALM, ("failed", "", "", RAN[1], False)),
         # a handler in a run is the card's work: a wait is not shown, the date is that of the entry as before
         (replace(DONE, handler_status="running", ended_at="", waits=(WORKING,)), CALM, ("running", "", "", ENTERED, False)),
@@ -424,8 +401,6 @@ def test_a_wait_outside_the_run_makes_the_card_running_or_queued_and_never_stall
     d = cards.doing(facts, cards.awaited(facts), cards.waiting(facts), works, at=AT, entered=ENTERED, now=HOUR)
     assert (d.word, d.waits_for, d.waits_on, d.since, d.stalled) == expected
 
-
-# ---- a decision asked and not taken: awaited (the Director's) or due (its handler's)
 
 CHAIN = """
 [board]

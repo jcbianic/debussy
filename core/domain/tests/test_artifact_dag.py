@@ -57,7 +57,7 @@ def test_a_dag_is_a_file_of_boxes_each_with_its_questions():
         ("c", "Boîte c", ("a", "b"), True),
     ]
     assert nodes[0].context == "Ce que a décide." and [q.id for q in nodes[0].questions] == ["q1", "q2"]
-    assert nodes[0].questions[1].after == ("q1", "x") and nodes[1].questions == ()  # a box with no question is dashed, and accepted
+    assert nodes[0].questions[1].after == ("q1", "x") and nodes[1].questions == ()
 
 
 @pytest.mark.parametrize(
@@ -101,7 +101,7 @@ def test_a_dag_mistake_is_refused_with_the_culprit_and_its_place(text, where):
 def test_the_graph_is_checked_whole_without_reading_the_questions():
     levels = graph([("a", ()), ("b", ("a",)), ("c", ("a",)), ("d", ("b", "c")), ("e", ())])
     assert levels == {"a": 0, "b": 1, "c": 1, "d": 2, "e": 0}
-    assert list(levels) == ["a", "b", "c", "d", "e"]  # the order of the file
+    assert list(levels) == ["a", "b", "c", "d", "e"]
     with pytest.raises(DomainError, match="cycle : a → b → a"):
         graph([("a", ("b",)), ("b", ("a",))])
 
@@ -115,10 +115,7 @@ def test_what_a_dag_holds_is_kept_as_it_was_deposited():
     d = Deposit("plan", "plan.toml", nodes=nodes, dropped=dropped)
     back = held("plan", "plan.toml", "", "", True, content(d), "", "")
     assert (back.nodes, back.dropped) == (nodes, dropped)
-    assert content(Deposit("plan", "p")) == "{}"  # the other forms keep nothing more
-
-
-# ---- the fingerprints
+    assert content(Deposit("plan", "p")) == "{}"
 
 
 def one(text):
@@ -131,11 +128,11 @@ BASE = box("a", (), question("q1"), question("q2"), extra="context = 'ctx'\n")
 @pytest.mark.parametrize(
     "same",
     [
-        box("a", (), question("q2"), question("q1"), extra="context = 'ctx'\n"),  # the order
-        BASE.replace("Boîte a", "Autre titre"),  # the label
-        BASE.replace("needs = []", "needs = []").replace("ctx", "un autre texte"),  # the box's context
+        box("a", (), question("q2"), question("q1"), extra="context = 'ctx'\n"),
+        BASE.replace("Boîte a", "Autre titre"),
+        BASE.replace("needs = []", "needs = []").replace("ctx", "un autre texte"),
         BASE.replace("[[nodes.questions]]\nid = 'q1'", "[[nodes.questions]]\nwhy = 'parce que'\nrecommend = 'y'\nid = 'q1'"),
-        BASE.replace("Ce qui est demandé.", "aide"),  # a question's context
+        BASE.replace("Ce qui est demandé.", "aide"),
     ],
 )
 def test_the_order_the_label_the_needs_and_the_helps_keep_the_fingerprint(same):
@@ -150,12 +147,12 @@ def test_the_needs_keep_the_fingerprint_of_a_box():
 @pytest.mark.parametrize(
     "changed",
     [
-        box("a", (), question("q1")),  # one question less
-        box("a", (), question("q1"), question("q2"), question("q3")),  # one more
-        box("a", (), question("q1", "Autre ?"), question("q2")),  # a text
-        BASE.replace("label='X'", "label='Z'"),  # an option's label
-        BASE.replace("id='x'", "id='w'"),  # an option's id
-        box("a", (), question("q1"), question("q2", extra="after = { question = 'q1', option = 'x' }\n")),  # a condition
+        box("a", (), question("q1")),
+        box("a", (), question("q1"), question("q2"), question("q3")),
+        box("a", (), question("q1", "Autre ?"), question("q2")),
+        BASE.replace("label='X'", "label='Z'"),
+        BASE.replace("id='x'", "id='w'"),
+        box("a", (), question("q1"), question("q2", extra="after = { question = 'q1', option = 'x' }\n")),
     ],
 )
 def test_a_question_added_removed_or_rewritten_changes_the_fingerprint(changed):
@@ -167,9 +164,6 @@ def test_a_question_prints_its_id_text_options_and_condition_only():
     assert question_print(a) != question_print(b)
     helped = one(BASE.replace("id = 'q1'", "id = 'q1'\nwhy = 'w'\nrecommend = 'x'")).questions[0]
     assert question_print(helped) == question_print(a)
-
-
-# ---- the state of each box
 
 
 def v(*boxes):
@@ -192,7 +186,7 @@ def test_a_box_with_no_question_is_dashed_whatever_its_needs():
 def test_a_box_is_ready_until_each_of_its_questions_is_answered_then_done():
     nodes = v(box("a", (), question("q1"), question("q2")))
     assert states([(10, nodes)]) == {"a": "ready"}
-    assert states([(10, nodes)], A("q1")) == {"a": "reopened"}  # answered in part: sent once, no longer done
+    assert states([(10, nodes)], A("q1")) == {"a": "reopened"}
     assert states([(10, nodes)], A("q1", "q2")) == {"a": "done"}
 
 
@@ -227,7 +221,7 @@ def test_a_reopened_box_keeps_the_answers_of_the_questions_that_did_not_change()
     v2 = v(box("a", (), question("q1"), question("q2", "Autre ?"), question("q4")))
     got = dag_states([(10, v1), (20, v2)], {"q1": Given(10, "x", "r1"), "q2": Given(10, "y", "r2"), "q3": Given(10, "x", "r3")})
     assert got["a"].state == "reopened"
-    assert got["a"].answers == {"q1": "r1"}  # q2 was rewritten, q3 is gone, q4 is new
+    assert got["a"].answers == {"q1": "r1"}
 
 
 def test_a_done_box_stays_done_when_a_need_is_reopened_no_cascade():
@@ -244,8 +238,8 @@ def test_a_box_that_is_reopened_blocks_the_boxes_that_need_it_and_are_not_done()
 
 def test_only_the_questions_that_are_posed_count():
     nodes = v(box("a", (), question("q1"), question("q2", extra="after = { question = 'q1', option = 'x' }\n")))
-    assert states([(10, nodes)], {"q1": Given(10, "y")}) == {"a": "done"}  # q2 follows x: not posed
-    assert states([(10, nodes)], {"q1": Given(10, "x")}) == {"a": "reopened"}  # q2 is posed and open
+    assert states([(10, nodes)], {"q1": Given(10, "y")}) == {"a": "done"}
+    assert states([(10, nodes)], {"q1": Given(10, "x")}) == {"a": "reopened"}
     assert states([(10, nodes)], {"q1": Given(10, "x"), "q2": Given(10, "y")}) == {"a": "done"}
 
 

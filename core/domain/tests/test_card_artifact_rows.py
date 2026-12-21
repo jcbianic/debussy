@@ -104,9 +104,6 @@ def test_a_deposit_whose_row_cannot_be_written_leaves_no_line_and_no_file(auto, 
     assert auto.cards.get("1").artifacts == [] and list(auto.media.rglob("*.*")) == []
 
 
-# ---- the deposits written before the table (D9)
-
-
 def line(db, id, card, kind, text, data, actor=("session", "id-0001")):
     db.execute(
         "INSERT INTO card_journal (id, card_id, at, actor_kind, actor_ref, kind, text, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -151,9 +148,6 @@ def test_the_migration_copies_every_deposit_written_before_with_what_its_form_ca
     assert (two[5].deposit.url, two[5].actor, two[5].at) == ("https://x.org/pull/1", Caller("director", ""), "2026-11-01T10:00:05Z")
     [kept] = ledger.db.execute("SELECT data FROM journal WHERE id = 3").fetchone()
     assert json.loads(kept)["type"] == "questions" and "questions" in json.loads(kept)  # the line keeps its data: never rewritten
-
-
-# ---- the line is the event, the row the thing (D1, D4)
 
 
 def test_a_deposits_line_keeps_its_type_alone_and_the_card_reads_the_rest_from_its_row(auto, tmp_path):

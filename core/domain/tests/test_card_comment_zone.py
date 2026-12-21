@@ -129,7 +129,7 @@ def test_a_zone_is_refused_without_a_text_with_a_mark_a_line_or_a_box_and_off_a_
             )
             == expected
         )
-    assert len(card.cards.get("1").journal) == before  # all or none
+    assert len(card.cards.get("1").journal) == before
 
 
 @pytest.mark.parametrize("value", ["0.5,0.5,0.6,0.1", "0.5,0.5,0.1,0.6", "-0.1,0,0.1,0.1", "0,0,1.1,0.1", "a,b,c,d", "1,2,3", "nan,0,0,0"])

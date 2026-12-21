@@ -87,7 +87,7 @@ def test_without_a_line_of_cast_an_agent_has_no_persona(world):
 def test_a_line_to_an_unknown_word_gives_no_persona_and_is_signalled(world):
     id = agent(world)
     cast(world, **{id: "ghost"})
-    assert world.assignments.agent_names([id]) == {id: "agent sans nom"}  # the line is a choice
+    assert world.assignments.agent_names([id]) == {id: "agent sans nom"}
     assert world.assignments.miscast().unknown == ["ghost"]
 
 

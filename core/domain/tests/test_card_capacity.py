@@ -47,7 +47,7 @@ end = "success"
 @pytest.fixture
 def cap(world):
     world.define("cap", CAP)
-    world.add_board("plain", "todo", "shipped")  # a board whose cards have no handler
+    world.add_board("plain", "todo", "shipped")
     return world
 
 
@@ -85,7 +85,7 @@ def test_a_board_with_no_capacity_starts_every_card_and_says_who_is_active(cap):
 def test_a_card_born_when_the_board_is_full_is_created_whole_and_waits_its_turn_in_order(cap):
     capacity(cap, 1)
     first, second, third = new(cap), new(cap), new(cap)
-    assert turns(cap) == (1, [first], [second, third])  # in their order: the first in line is the next to start
+    assert turns(cap) == (1, [first], [second, third])
     assert [word(cap, c) for c in (first, second, third)] == [("running", 0), ("queued", 1), ("queued", 2)]
     waiting = cap.cards.get(str(second))
     assert (waiting.card.state, waiting.handler, waiting.activity.since) == ("framing", None, waiting.card.state_at)
@@ -106,20 +106,20 @@ def test_a_card_that_awaits_the_director_keeps_its_place_and_a_card_without_hand
 def test_the_pass_starts_the_oldest_card_in_line_when_a_card_ends_or_is_archived(cap):
     capacity(cap, 1)
     first, second, third = new(cap), new(cap), new(cap)
-    assert cap.cards.sweep().started == []  # the board is full
+    assert cap.cards.sweep().started == []
     cap.cards.set(str(first), Change.to_state("done"))  # an end state frees its place, set by the Director
     assert cap.cards.sweep().started == [second]
     assert turns(cap) == (1, [second], [third])
     assert cap.cards.get(str(second)).handler is not None and word(cap, third) == ("queued", 1)
     cap.cards.set(str(second), Change.archived())
     assert cap.cards.sweep().started == [third] and turns(cap) == (1, [third], [])
-    assert cap.cards.sweep().started == []  # started once, never again
+    assert cap.cards.sweep().started == []
 
 
 def test_a_lowered_capacity_interrupts_nothing_and_a_raised_or_lifted_one_starts_what_waits(cap):
     first, second, third, fourth = new(cap), new(cap), new(cap), new(cap)
     capacity(cap, 1)
-    assert turns(cap) == (1, [first, second, third, fourth], [])  # four at work on a capacity of one: none stopped
+    assert turns(cap) == (1, [first, second, third, fourth], [])
     assert cap.cards.sweep().started == []
     fifth, sixth = new(cap), new(cap)
     assert turns(cap)[2] == [fifth, sixth]
@@ -133,7 +133,7 @@ def test_the_pass_starts_a_card_the_pause_refused_once_the_pause_is_lifted(cap):
     cap.paused = True
     c = new(cap)
     assert (word(cap, c), turns(cap)) == (("unstarted", 0), (0, [], []))
-    assert cap.cards.sweep().started == []  # still refused: tried again by the next pass
+    assert cap.cards.sweep().started == []
     cap.paused = False
     assert cap.cards.sweep().started == [c] and word(cap, c) == ("running", 0)
 
@@ -142,7 +142,7 @@ def test_a_card_in_line_may_be_moved_but_its_handler_is_not_started_by_hand(cap)
     capacity(cap, 1)
     new(cap)
     waiting = new(cap)
-    assert cap.cards.set(str(waiting), Change.to_state("done")).state == "done"  # nothing refuses its moves; done, it leaves the line
+    assert cap.cards.set(str(waiting), Change.to_state("done")).state == "done"
     assert turns(cap)[2] == []
     held = new(cap)
     assert kind_of(lambda: cap.cards.relaunch(str(held))) == (Kind.REFUSED, "QUEUED")
@@ -162,9 +162,9 @@ def test_a_card_whose_handler_rests_holds_no_place_and_the_pass_starts_the_next_
     f = tmp_path / "cadrage.md"
     f.write_text("le cadrage")
     cap.cards.deposits.deposit(str(first), "framing", [f])
-    rest(cap, first)  # it awaits the Director, and its handler no longer consumes anything
+    rest(cap, first)
     assert word(cap, first) == ("awaits", 0)
-    assert turns(cap) == (1, [], [])  # the place is free: the second is the next the pass starts
+    assert turns(cap) == (1, [], [])
     assert cap.cards.sweep().started == [second]
     assert turns(cap) == (1, [second], [])
 
@@ -183,11 +183,11 @@ def test_a_card_that_rests_is_not_in_line_and_woken_it_works_again_beyond_the_ca
 @pytest.mark.parametrize("capacity", [0, 3])
 def test_a_paused_board_starts_nobody_and_queues_every_card_that_waits(capacity):
     running = d.Turns(capacity, (1,), (2, 3))
-    assert running.starts == (2, 3) and running.queue == ()  # without a pause nothing changes: a capacity of 3 has places left
+    assert running.starts == (2, 3) and running.queue == ()
     held = d.Turns(capacity, (1,), (2, 3), paused=True)
     assert (held.free, held.starts, held.queue, held.spare) == (0, (), (2, 3), 0)
     assert (held.rank(2), held.rank(3)) == (1, 2)
-    assert held.active == (1,)  # the card at work keeps its place in the count
+    assert held.active == (1,)
 
 
 def halt(w, paused=True, board="cap"):
@@ -200,7 +200,7 @@ def test_a_paused_board_holds_back_the_new_cards_and_the_pass_starts_them_in_ord
     working = new(cap)
     halt(cap)
     first, second = new(cap), new(cap)
-    assert turns(cap) == (limit, [working], [first, second])  # in line behind the pause, none started
+    assert turns(cap) == (limit, [working], [first, second])
     assert [word(cap, c) for c in (first, second)] == [("queued", 1), ("queued", 2)]
     assert cap.cards.get(str(first)).handler is None
     assert cap.cards.sweep().started == [] and cap.cards.reads.on_board("cap").turns.paused is True
@@ -209,7 +209,7 @@ def test_a_paused_board_holds_back_the_new_cards_and_the_pass_starts_them_in_ord
     assert (turns(cap), cap.cards.reads.on_board("cap").turns.paused) == (
         (limit, [working, first, second], []),
         False,
-    )  # the capacity is as it was
+    )
     assert cap.boards.capacity("cap") == limit
 
 
@@ -219,7 +219,7 @@ def test_the_cards_at_work_finish_while_the_board_is_paused_and_their_places_sti
     halt(cap)
     c = new(cap)
     assert turns(cap) == (2, [a, b], [c])
-    cap.cards.set(str(a), Change.to_state("done"))  # a place frees, but the pause holds it
+    cap.cards.set(str(a), Change.to_state("done"))
     assert cap.cards.sweep().started == [] and turns(cap) == (2, [b], [c])
     halt(cap, False)
     assert cap.cards.sweep().started == [c]
@@ -244,9 +244,9 @@ def test_a_card_at_rest_is_woken_by_a_message_while_the_board_is_paused(cap):
 
 def test_a_card_whose_sub_session_waits_for_a_place_holds_one(cap):
     capacity(cap, 1)
-    first, second = new(cap), new(cap)  # the second waits its turn
+    first, second = new(cap), new(cap)
     rest(cap, first)
-    for name in "abcd":  # the host is full
+    for name in "abcd":
         cap.sessions.tell(Tell(name=name, text="x", start=Start(cwd="/w")))
     cap.sessions.tell(Tell(name="aide", text="x", start=Start(owner=f"session:card-{first}", cwd="/w")), DIRECTOR)
     assert turns(cap) == (1, [first], [second])  # its sub-session waits: the card is not at rest, and keeps its place
@@ -258,9 +258,7 @@ def test_a_card_whose_delegation_is_at_work_holds_a_place(cap):
     first, second = new(cap), new(cap)
     rest(cap, first)
     key = cap.assignments.owned_by([f"card:{first}"])[f"card:{first}"].assignments[0].key
-    cap.assignments.tell(
-        AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key))
-    )  # owned by an assignment, in no session's tree
+    cap.assignments.tell(AssignmentTell(name="relecture", text="x", birth=Birth(role="reviewer", owner=key)))
     assert turns(cap) == (1, [first], [second])  # its delegation works: the card is not at rest, and keeps its place
     assert cap.cards.sweep().started == []
 
@@ -269,5 +267,5 @@ def test_a_card_at_rest_with_no_sub_session_waiting_leaves_its_place_to_the_next
     capacity(cap, 1)
     first, second = new(cap), new(cap)
     rest(cap, first)
-    assert turns(cap) == (1, [], [])  # nothing waits below it: it holds no place, the second is the next the pass starts
+    assert turns(cap) == (1, [], [])
     assert cap.cards.sweep().started == [second]

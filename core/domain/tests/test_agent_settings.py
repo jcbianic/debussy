@@ -90,7 +90,7 @@ def test_a_vibe_agent_reads_its_harness_s_default_and_refuses_a_value(world, lea
     assert code(lambda: world.assignments.edit("lead", AgentEdit(model="opus"), DIRECTOR)) == ("REFUSED", "HARNESS")
     assert code(lambda: world.assignments.edit("lead", AgentEdit(effort="high"), DIRECTOR)) == ("REFUSED", "HARNESS")
     assert lead.read_text() == text
-    world.assignments.edit("lead", AgentEdit(model="", effort=""), DIRECTOR)  # « Défaut » is allowed
+    world.assignments.edit("lead", AgentEdit(model="", effort=""), DIRECTOR)
     assert lead.read_text() == text
 
 
@@ -106,8 +106,6 @@ def test_an_agent_with_no_file_is_not_found_and_an_atypical_file_refused_for_the
     assert code(lambda: world.assignments.edit("lead", AgentEdit(model="opus"), DIRECTOR)) == ("INVALID", "BAD_AGENT")
     assert lead.read_text() == text
 
-
-# the harness
 
 WHY = "Mistral Vibe n'est pas connecté : sa clé manque."
 BOTH = '# Lead\ninstructions = "Tu mènes."  # keep\nmodel = "opus"\neffort = "xhigh"\n\n[[requires]]\nsources = ["a/b"]\n'
@@ -140,7 +138,7 @@ def test_back_to_claude_removes_the_harness_key(world, lead):
     edited = world.assignments.edit("lead", AgentEdit(harness="claude"), DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\n' and edited.dropped == []
     lead.write_text('harness = "vibe"\ninstructions = "x"\n')
-    world.assignments.edit("lead", AgentEdit(harness=""), DIRECTOR)  # "" is claude too
+    world.assignments.edit("lead", AgentEdit(harness=""), DIRECTOR)
     assert lead.read_text() == 'instructions = "x"\n'
 
 
@@ -190,7 +188,7 @@ def test_the_page_says_why_vibe_cannot_be_chosen_and_what_a_switch_drops(world, 
     world.agent.unready("vibe", WHY)
     shown = {h.harness: h for h in world.assignments.agent("lead").harnesses}
     assert (shown["claude"].why, shown["vibe"].why) == ("", WHY)
-    assert shown["claude"].drops == [] and shown["claude"].unheld == []  # the harness it is on drops nothing
+    assert shown["claude"].drops == [] and shown["claude"].unheld == []
     assert [(k.key, k.value) for k in shown["vibe"].drops] == [("model", "opus"), ("effort", "xhigh")]
 
 
@@ -228,7 +226,7 @@ def test_one_edit_writes_its_title_its_model_and_its_instructions_and_answers_th
     text = lead.read_text()
     assert 'title = "Cheffe"' in text and 'model = "opus"' in text and "Tu tranches." in text and "# keep" in text
     assert done.agent.title == "Cheffe" and done.instructions is not None and done.instructions.text == "Tu tranches."
-    assert done.instructions.fingerprint == world.assignments.instructions("lead").fingerprint != fp  # the file as it is now
+    assert done.instructions.fingerprint == world.assignments.instructions("lead").fingerprint != fp
     assert done.skills is None and done.dropped == []
 
 
@@ -255,7 +253,7 @@ def test_a_birth_with_a_tuning_works_with_it_and_a_harness_the_instance_does_not
     world.assignments.tell(
         AssignmentTell(name="lead-1", text="x", birth=Birth(role="lead", owner="ticket:1", tuning=Tuning(model="haiku")))
     )
-    assert (settings(world).model, world.sessions.get("lead-1").session.model) == ("sonnet", "haiku")  # the file is the agent's, untouched
+    assert (settings(world).model, world.sessions.get("lead-1").session.model) == ("sonnet", "haiku")
     asked = AssignmentTell(name="lead-2", text="x", birth=Birth(role="lead", owner="ticket:2", tuning=Tuning(harness="gpt")))
     assert code(lambda: world.assignments.tell(asked)) == ("INVALID", "BAD_TUNING")
 

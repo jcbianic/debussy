@@ -40,9 +40,6 @@ SHOWN = 100  # the assignments a brief lists at most
 FILE = 'instructions = "Tu mènes."\nmodel = "sonnet"\n'
 
 
-# ---- what a learning is told
-
-
 def test_a_brief_names_the_agent_its_file_and_the_assignments_chosen(world):
     declare(world, "lead", FILE)
     play(world, 7, title="Mène le ticket 7")
@@ -57,7 +54,7 @@ def test_the_director_chooses_its_version_now_the_last_ones_or_all(world):
     declare(world, "lead", FILE)
     play(world, 1)
     play(world, 2)
-    declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes, et tu testes."))  # a new version
+    declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes, et tu testes."))
     play(world, 3)
     choices: list[tuple[Literal["version", "last", "all"], int, list[str], list[str]]] = [
         ("version", 5, ["lead-3"], ["lead-1", "lead-2"]),
@@ -81,7 +78,7 @@ def test_nothing_to_read_is_refused_and_an_agent_nobody_knows_is_not_found(world
     declare(world, "lead", FILE)
     assert refusal(lambda: world.assignments.learning_brief("lead", Learning(among="all")))[:2] == (Kind.REFUSED, "NOTHING")
     play(world, 7)
-    declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes vite."))  # no assignment born of it yet
+    declare(world, "lead", FILE.replace("Tu mènes.", "Tu mènes vite."))
     kind, code, why = refusal(lambda: world.assignments.learning_brief("lead", Learning(among="version")))
     assert (kind, code) == (Kind.REFUSED, "NOTHING") and "relisez les dernières, ou toutes" in why
 
@@ -109,7 +106,7 @@ def test_one_born_of_an_agent_that_kept_a_reports_to_is_still_read_as_the_same_v
     old = json.dumps({**kept, "reports_to": "ravel"}, ensure_ascii=False)  # what an agent kept before ADR 0069
     world.ledger.db.execute("UPDATE assignments SET agent = ? WHERE name = 'lead-8'", (old,))
     versions = world.assignments.agent("lead").versions
-    assert [(v.number, v.assignments) for v in versions] == [(1, 2)]  # the same version as the one without the key
+    assert [(v.number, v.assignments) for v in versions] == [(1, 2)]
     assert model.changed(old, json.dumps(kept, ensure_ascii=False)) == []
     brief = brief_of(world, Learning(among="all"))
     assert " lead-8 " in brief and "### Version 1\n\n- toutes les permissions de Claude Code\n\nTu mènes." in brief

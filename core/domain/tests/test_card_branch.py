@@ -85,7 +85,7 @@ def test_a_declared_pair_is_the_diff_of_the_head_against_its_base_alone(act):
     c = new(act)
     stacked(act.folder.parent)
     act.cards.write(c, Branch(head="fix/x"))
-    assert paths(act, c) == ["a.py", "b.py"]  # against origin/HEAD: A and B
+    assert paths(act, c) == ["a.py", "b.py"]
     act.cards.write(c, Branch(head="fix/x", base="epic"))
     assert paths(act, c) == ["b.py"]
 
@@ -135,7 +135,7 @@ def test_a_declared_name_is_found_exactly_never_by_prefix(act):
     s = act.cards.write(c, Branch(head="fix/1")).source
     assert (s.missing, s.missing_from) == ("head", "declared")
     assert s.looked == ["refs/heads/fix/1", "refs/remotes/origin/fix/1"]
-    git(repo, "update-ref", "refs/remotes/origin/fix/1", "fix/1-x")  # only on the remote: found there
+    git(repo, "update-ref", "refs/remotes/origin/fix/1", "fix/1-x")
     s = act.cards.write(c, Branch(head="fix/1")).source
     assert (s.missing, s.head, s.files) == ("", "origin/fix/1", 1)
 
@@ -145,7 +145,7 @@ def test_a_declared_head_not_pushed_yet_is_missing_neutral_and_its_base_still_lo
     based(act.folder.parent)
     s = act.cards.write(c, Branch(head="fix/later", base="nope")).source
     assert (s.missing, s.missing_from) == ("base", "declared")  # the wrong base shows before the push
-    s = act.cards.write(c, Branch(head="fix/later")).source  # no refusal for a head not there yet
+    s = act.cards.write(c, Branch(head="fix/later")).source
     assert (s.missing, s.missing_from, s.source) == ("head", "declared", "declared")
 
 
@@ -219,7 +219,7 @@ def test_the_handler_is_told_where_its_diff_is_read_as_data_with_no_command(worl
     assert told in first.body and "debussy " not in told and "git" not in told
 
 
-# T3: the pull request deposited gives head and base (ADR 0105), GitHub faked by `world.on_pulls`.
+# the pull request deposited gives head and base (ADR 0105), GitHub faked by `world.on_pulls`.
 
 HANDLER = Caller("session", "id-0001")
 BOARD = (
@@ -255,7 +255,7 @@ def test_a_declaration_wins_over_the_pull_request_field_by_field(world):
     stacked(world.folder.parent)
     deposit(world, c, PR)
     world.on_pulls[PR] = Pull("open", "t", "nope", "epic")
-    world.cards.write(c, Branch(head="fix/x"))  # the head declared, the base left to the pull request
+    world.cards.write(c, Branch(head="fix/x"))
     [s] = world.cards.diff(c).sources
     assert (s.head, s.base, s.source) == ("fix/x", "epic", "declared") and paths(world, c) == ["b.py"]
 
@@ -293,7 +293,7 @@ def test_the_last_pull_request_deposited_for_a_repository_wins(world):
 def test_a_pull_request_github_cannot_read_falls_to_the_default_and_says_so(world):
     c = card(world)
     based(world.folder.parent)
-    deposit(world, c, PR)  # GitHub knows nothing of it
+    deposit(world, c, PR)
     [s] = world.cards.diff(c).sources
     assert (s.pull, s.pull_url, s.pull_state, s.source) == (5, PR, "", "default")
 
@@ -308,7 +308,7 @@ def test_a_declared_base_read_on_origin_after_a_failed_fetch_is_stale_and_the_de
     [s] = world.cards.diff(c).sources
     assert (s.stale, s.base) == (True, "origin/up")
     world.cards.write(c, Branch(head="fix/x"))
-    assert world.cards.diff(c).sources[0].stale is False  # origin/HEAD is on the remote too: no alarm
+    assert world.cards.diff(c).sources[0].stale is False
 
 
 def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_file(world):
@@ -325,7 +325,7 @@ def test_a_base_is_read_on_origin_first_so_a_local_branch_left_behind_adds_no_fi
 
 def test_a_base_that_exists_only_locally_is_found_there(world):
     c = card(world)
-    stacked(world.folder.parent)  # `epic` was never pushed
+    stacked(world.folder.parent)
     world.cards.write(c, Branch(head="fix/x", base="epic"))
     [s] = world.cards.diff(c).sources
     assert (s.base, s.stale, paths(world, c)) == ("epic", False, ["b.py"])
@@ -336,14 +336,14 @@ def test_a_head_that_exists_locally_and_on_origin_is_read_locally(world):
     repo = world.folder.parent
     based(repo)
     commit(repo, "fix/x", {"b.py": "B\n"}, "main")
-    git(repo, "update-ref", "refs/remotes/origin/fix/x", "HEAD")  # pushed...
-    commit(repo, "fix/x", {"c.py": "C\n"})  # ...then one more local commit
+    git(repo, "update-ref", "refs/remotes/origin/fix/x", "HEAD")
+    commit(repo, "fix/x", {"c.py": "C\n"})
     world.cards.write(c, Branch(head="fix/x"))
     [s] = world.cards.diff(c).sources
     assert s.head == "fix/x" and paths(world, c) == ["b.py", "c.py"]
 
 
-# The clone read is fetched by the core, at most once a minute (card 250, T2).
+# The clone read is fetched by the core, at most once a minute.
 
 
 def with_a_remote(world, tmp_path):
@@ -383,9 +383,9 @@ def aged(mark, seconds=120):
 
 def test_the_clone_read_is_fetched_once_a_minute_at_most(world, tmp_path):
     c, other, repo = with_a_remote(world, tmp_path)
-    merge(other, "m.py")  # the remote moves on: others merged
-    assert paths(world, c) == ["b.py"]  # the head was cut from the old main: only its own file
-    assert rev(repo, "origin/main") == rev(other, "main")  # read after a fetch
+    merge(other, "m.py")
+    assert paths(world, c) == ["b.py"]
+    assert rev(repo, "origin/main") == rev(other, "main")
     merge(other, "n.py")
     paths(world, c)
     assert rev(repo, "origin/main") != rev(other, "main")  # a second read within the minute fetches nothing
@@ -396,7 +396,7 @@ def test_the_clone_read_is_fetched_once_a_minute_at_most(world, tmp_path):
 
 def test_a_remote_that_does_not_answer_is_no_error_and_the_diff_is_read_on_what_there_is(world, tmp_path):
     c, _, repo = with_a_remote(world, tmp_path)
-    assert world.cards.diff(c).sources[0].stale is False  # the fetch worked: fresh
+    assert world.cards.diff(c).sources[0].stale is False
     fetched_at = world.cards.diff(c).sources[0].fetched_at
     assert fetched_at
     aged(marks(tmp_path, "fetched"))
@@ -406,7 +406,7 @@ def test_a_remote_that_does_not_answer_is_no_error_and_the_diff_is_read_on_what_
     failed = marks(tmp_path, "failed")
     before = failed.stat().st_mtime_ns
     world.cards.diff(c)
-    assert marks(tmp_path, "failed").stat().st_mtime_ns == before  # no new try within the minute
+    assert marks(tmp_path, "failed").stat().st_mtime_ns == before
 
 
 def test_card_21_reads_only_the_fix_against_the_epic(world):
@@ -421,7 +421,7 @@ def test_card_21_reads_only_the_fix_against_the_epic(world):
     assert paths(world, c) == ["fix.py"]
 
 
-# A card at an atelier is read on the seat's copy of its repository (card 226, T6a): its diff is there when its laptop is closed.
+# A card at an atelier is read on the seat's copy of its repository: its diff is there when its laptop is closed.
 
 
 def at_an_atelier(w, tmp_path):
@@ -451,8 +451,8 @@ def test_before_the_push_a_card_at_an_atelier_reads_card_without_branch(world, t
 
 def test_the_diff_of_a_card_at_a_runner_is_read_on_the_hub_s_copy_and_says_where(world, tmp_path):
     c, _ = at_an_atelier(world, tmp_path)
-    assert settled(world, c).sources[0].runner_name == "A"  # read on the copy, as before; and where the card works
-    here = card(world)  # a card at the Hub says no runner
+    assert settled(world, c).sources[0].runner_name == "A"
+    here = card(world)
     assert world.cards.diff(here).sources[0].runner_name == ""
 
 
@@ -461,7 +461,7 @@ def test_after_the_push_its_diff_is_read_on_a_copy_fetched_under_a_minute_ago_an
     assert settled(world, c).sources[0].missing == "head"
     commit(remote, f"card-{c}", {"b.py": "B\n"}, "main")
     fetch_head = tmp_path / "runtime" / "copies" / ".acme.app.fetched"
-    os.utime(fetch_head, (time.time() - 120,) * 2)  # the minute is over: the push is fetched
+    os.utime(fetch_head, (time.time() - 120,) * 2)
     d = world.cards.diff(c)
     assert [f.path for f in d.files] == ["b.py"]
     s = d.sources[0]
@@ -486,9 +486,9 @@ def test_a_card_at_the_seat_is_not_read_on_a_copy(world, tmp_path):
 
 
 def test_with_its_atelier_closed_a_peer_reads_and_comments_the_diff(world, tmp_path):
-    c, remote = at_an_atelier(world, tmp_path)  # nothing of A is on this disk: its laptop is shut
+    c, remote = at_an_atelier(world, tmp_path)
     commit(remote, f"card-{c}", {"b.py": "B\n"}, "main")
-    git(remote, "checkout", "-q", "main")  # the remote's HEAD is its default branch, the base of the diff
+    git(remote, "checkout", "-q", "main")
     assert settled(world, c).sources[0].missing == ""
     assert world.cards.write(c, ReviewComment(path="b.py", line=1, text="Vu")).count == 1
     e = refusal(lambda: world.cards.write(c, ReviewComment(path="a.py", line=1, text="Vu")))
@@ -498,7 +498,7 @@ def test_with_its_atelier_closed_a_peer_reads_and_comments_the_diff(world, tmp_p
 def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_diff(world, tmp_path):
     c = card(world)
     world.atelier[c] = "A"  # no remote for `acme/app`: the seat is not authorized on it
-    world.cards.diff(c)  # the clone is tried in the background, and fails
+    world.cards.diff(c)
     failed = tmp_path / "runtime" / "copies" / ".acme.app.failed"
     end = time.monotonic() + 10
     while not failed.exists() and time.monotonic() < end:
@@ -507,7 +507,7 @@ def test_a_repository_the_seat_cannot_read_is_a_warning_on_the_clone_and_not_a_d
     assert (s.missing, s.copied, s.clone) == ("clone", True, "acme/app")
 
 
-# T3 of card 231: a sub-card's base is the head its parent card declared (ADR 0109), read through the diff's sources.
+# A sub-card's base is the head its parent card declared (ADR 0109), read through the diff's sources.
 
 
 def cut(w, board=BOARD, repository="", cloned=()):
@@ -625,7 +625,7 @@ def test_a_sub_card_s_first_message_names_none_when_its_parent_card_declared_non
     assert "Ta carte mère" in first.body and "Sa branche" not in first.body
 
 
-# Card 319, T2: every pull request of a repository can be read, the Director chooses which (ADR 0103, D1 and D3 amended).
+# Every pull request of a repository can be read, the Director chooses which (ADR 0103, D1 and D3 amended).
 
 APP = "https://github.com/acme/app/pull/"
 
@@ -693,7 +693,7 @@ def test_choosing_the_last_pull_is_choosing_nothing(world):
 def test_an_older_deposit_of_the_same_address_names_the_same_pull(world):
     c = card(world)
     arts = stacked_three(world, c)
-    [again] = world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")  # #1 deposited anew: it moves to the end of the list
+    [again] = world.cards.deposits.deposit(c, "pr", caller=HANDLER, url=f"{APP}1")
     assert world.cards.diff(c, pull=arts[0]) == world.cards.diff(c, pull=again.id)
     assert [p.number for p in world.cards.diff(c).sources[0].pulls] == [2, 3, 1]
 
@@ -737,7 +737,7 @@ def test_the_other_repositories_keep_their_default_read_when_a_pull_is_chosen(wo
     assert [s.chosen for s in d.sources] == [True, False]
 
 
-# Card 319, T3: a review is read once on each pull request its comments were written on, and shown under that one only.
+# A review is read once on each pull request its comments were written on, and shown under that one only.
 
 
 def on_one(arts, **kw):
@@ -777,7 +777,7 @@ def test_a_comment_written_on_the_default_read_is_not_shown_under_a_chosen_pull(
     arts = stacked_three(world, c)
     world.cards.write(c, ReviewComment(path="three.py", line=1, text="Défaut"), DIRECTOR)
     assert [x.text for f in world.cards.diff(c).files for x in f.comments] == ["Défaut"]
-    assert [x.text for f in world.cards.diff(c, pull=arts[2]).files for x in f.comments] == ["Défaut"]  # the last pull is the default
+    assert [x.text for f in world.cards.diff(c, pull=arts[2]).files for x in f.comments] == ["Défaut"]
     assert [x.text for f in world.cards.diff(c, pull=arts[1]).files for x in f.comments] == []
 
 
@@ -789,12 +789,12 @@ def test_a_comment_written_before_card_319_is_shown_as_before():
 
     old = j.diff_commented(
         1, "t", DIRECTOR, "Ancien", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing"
-    )  # no `on_pull`: a line of the ledger before 319
+    )  # no `on_pull`: a line written before comments were tied to a pull request
     assert "on_pull" not in old.data
     files = cast(
         "list[FilePatch]",
         [Is(path="a.py", rows=[Is(kind="hunk", old=None, new=None, text="@@ -0,0 +1 @@"), Is(kind="add", old=None, new=1, text="x")])],
-    )  # what `locate` reads of a file
+    )
     for read in (0, 7):
         assert [x.text for x in j.reviews([old], files, {}, {"a.py": read})["a.py"]] == ["Ancien"]
     new = j.diff_commented(1, "t", DIRECTOR, "Neuf", j.Spot("a.py", 1, "new", "x", "c0", 1), "framing", on_pull=7)

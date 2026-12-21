@@ -55,7 +55,7 @@ def test_never_seen_is_unknown_not_defined_is_undefined():
     assert lines(c) == [("ghost", "undefined"), ("github", "unknown")]
     assert c.to_define == [] and c.problems == 1
     d_ = strict(["ghost"], seen("ghost", verdict="connected", ok=1), defined=set())
-    assert lines(d_) == [("ghost", "undefined")]  # not defined wins over the history
+    assert lines(d_) == [("ghost", "undefined")]
 
 
 def test_an_unreadable_file_defines_nothing():
@@ -79,8 +79,8 @@ def test_without_key_called_or_failed_are_shown_the_rest_counted():
     rows = [
         seen("claude_ai_Gmail", given=None, verdict="connected", ok=5),
         seen("claude_ai_Stripe", given=None, verdict="failed", status="failed"),
-        seen("claude_ai_Docs", given=None, verdict="connected", status="connected"),  # connected, never called: idle
-        seen("github", given=True, verdict="connected", ok=1),  # of a strict past: not this agent's account runs
+        seen("claude_ai_Docs", given=None, verdict="connected", status="connected"),
+        seen("github", given=True, verdict="connected", ok=1),
     ]
     c = d.connectors(None, {"github"}, "", "claude", rows)
     assert lines(c) == [("claude_ai_Stripe", "failed"), ("claude_ai_Gmail", "connected")]
@@ -95,7 +95,7 @@ def test_a_harness_that_reads_nothing_of_the_connectors_is_judged_on_none():
     c = strict(["github"], seen("github", verdict="failed"), harness="zed", unread=True)
     assert lines(c) == [("github", "unread")] and c.problems == 0 and c.leaks == [] and c.unread
     assert d.connectors(None, set(), "", "zed", [seen("x", given=None, ok=1, verdict="connected")], True).lines == []
-    assert strict(["github"], seen("github", verdict="failed"), harness="zed").problems == 1  # by what it holds, never by its name
+    assert strict(["github"], seen("github", verdict="failed"), harness="zed").problems == 1
 
 
 def test_the_worst_comes_first():
@@ -118,7 +118,7 @@ def test_the_worst_comes_first():
 def test_a_server_the_last_run_was_not_given_is_for_the_next_mission():
     c = strict(["github", "linear"], seen("github", verdict="connected"), seen("linear", verdict="connected", last_given=False))
     assert [(x.server, x.pending) for x in c.lines] == [("github", ""), ("linear", "next")]
-    new = strict(["github"])  # never run: the next mission is its first
+    new = strict(["github"])
     assert [x.pending for x in new.lines] == ["next"] and new.detached == []
 
 
@@ -127,7 +127,7 @@ def test_a_server_the_last_run_was_given_and_the_key_dropped_stays_for_one_run()
     assert [(x.server, x.pending) for x in c.detached] == [("linear", "gone")]
     clean = strict(["github"], seen("github"), seen("linear", last_given=False))
     assert clean.detached == []
-    assert d.connectors(None, set(), "", "claude", [seen("linear")]).detached == []  # no key: nothing to detach
+    assert d.connectors(None, set(), "", "claude", [seen("linear")]).detached == []
 
 
 def test_an_empty_key_is_strict_with_no_server():
@@ -150,9 +150,6 @@ def test_the_page_carries_the_connectors(world):
     assert [(x.server, x.state) for x in c.lines] == [("github", "connected")]
     assert [x.server for x in c.leaks] == ["claude_ai_Gmail"]
     assert c.harness == "claude" and c.problems == 1
-
-
-# what the instance's attention says of them: one rule applied to every agent
 
 
 def team(world, files, mcp=None):
@@ -239,7 +236,7 @@ def test_a_defined_server_seen_failing_only_by_a_no_key_agent_is_a_failure(world
 
 def test_agents_with_no_key_are_counted_and_the_key_lowers_the_count(world):
     root, a = team(world, {"lead": "", "scout": "", "poet": 'harness = "vibe"\n', "tight": "mcp = []\n"})
-    assert ids(a.connector_troubles().unrestricted) == ["lead", "scout"]  # Vibe has no account's connectors to restrict
+    assert ids(a.connector_troubles().unrestricted) == ["lead", "scout"]
     (root / "agents" / "scout.toml").write_text("mcp = []\n")
     assert ids(a.connector_troubles().unrestricted) == ["lead"]
 
@@ -255,7 +252,7 @@ def test_an_agent_the_attention_names_carries_the_title_its_file_writes_and_none
     t = a.connector_troubles()
     (f,) = t.failed
     assert [(x.id, x.title, x.description) for x in f.agents] == [("lead", "Cheffe", "Mène.")]
-    assert [(x.id, x.title, x.description) for x in t.unrestricted] == [("open", "", ""), ("plain", "Libre", "")]  # 393:C8
+    assert [(x.id, x.title, x.description) for x in t.unrestricted] == [("open", "", ""), ("plain", "Libre", "")]
 
 
 def test_vibe_has_no_trouble(world):
@@ -356,7 +353,7 @@ def test_the_strict_plan_keeps_the_servers_defined_and_loses_the_account_s_that_
         seen("github", given=None, verdict="connected", ok=4, ko=1),
         seen("claude_ai_Gmail", given=None, verdict="connected", ok=5),
         seen("claude_ai_Stripe", given=None, verdict="failed", status="failed", ko=2),
-        seen("claude_ai_Docs", given=None, verdict="connected", status="connected"),  # never called
+        seen("claude_ai_Docs", given=None, verdict="connected", status="connected"),
     ]
     c = d.connectors(None, {"github", "linear"}, "", "claude", rows)
     plan = d.strict_plan(c, {"github": ("GITHUB_TOKEN",), "linear": ()}, {"LINEAR_KEY"})
@@ -379,7 +376,7 @@ def test_the_strict_plan_loses_only_what_the_key_does_not_name():
     plan = d.strict_plan(c, {"github": (), "linear": ()}, set(), ["github"])
     assert plan is not None
     assert [(k.server, k.kept) for k in plan.keeps] == [("github", True), ("linear", False)]
-    assert [x.server for x in plan.loses] == ["claude_ai_Gmail"]  # what is attached is not lost
+    assert [x.server for x in plan.loses] == ["claude_ai_Gmail"]
     assert (plan.lost, plan.used) == (1, 1)
     none = d.strict_plan(c, {"github": ()}, set())
     assert none is not None and [x.server for x in none.loses] == ["claude_ai_Gmail", "github"]
@@ -416,4 +413,4 @@ def test_a_url_table_changed_since_its_login_fails_as_a_remote_one_the_next_run(
     run_of(world, a, "lead", (("notion", "needs-auth"),), "Encore.")
     (t,) = a.connector_troubles().failed
     assert (t.server, t.status, t.kind, t.connectable) == ("notion", "needs-auth", "remote", True)
-    assert [e.connectable for e in a.connectors().entries if e.server == "notion"] == [True]  # the console draws « Se connecter » from it
+    assert [e.connectable for e in a.connectors().entries if e.server == "notion"] == [True]

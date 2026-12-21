@@ -133,7 +133,7 @@ def varied(folder):
     new(w, "broken", "Travail broken")
     w.outdate("broken", BOARD + '[[decisions]]\nid = "go"\n')  # a board that no longer reads: it says why and counts nothing
     for b in ("calm", "line"):
-        w.cards.set(new(w, b, f"Livrée {b}"), Change.to_state("done"))  # delivered within the week
+        w.cards.set(new(w, b, f"Livrée {b}"), Change.to_state("done"))
     w.boards.set_pause("paused", SetPause(paused=True))
     w.boards.set_capacity("line", SetCapacity(value=1))
     mother = new(w, "split", "Mère")

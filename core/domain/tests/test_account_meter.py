@@ -37,9 +37,6 @@ def month(used):
     return QuotaWindow(kind="month", used=used, resets_at="2026-12-01T00:00:00Z", status="allowed")
 
 
-# ---------------------------------------------------------------------------------------------------------------------- Quotas
-
-
 def test_a_measure_with_windows_is_the_reading():
     q = quotas(FakeMeter(Measure(windows=(month(0.42),), source="provider")), open_ledger(":memory:")).probe(True)
     assert q.reading is not None and q.reading.source == "provider"
@@ -59,9 +56,6 @@ def test_an_error_keeps_the_reading_before_and_says_the_problem():
     assert q.reading is not None and q.reading.windows[0].used == 0.42 and q.problem == "boom"
 
 
-# ------------------------------------------------------------------------------------------------------------------------ store
-
-
 def test_two_harnesses_do_not_see_each_other():
     led = open_ledger(":memory:")
     claude, vibe = QuotaStore(led, "claude"), QuotaStore(led, "vibe")
@@ -77,9 +71,6 @@ def test_two_harnesses_do_not_see_each_other():
     with led.transaction():
         assert vibe.prune("9") == 1
     assert claude.last() == "2026-11-09T08:00:00Z"
-
-
-# -------------------------------------------------------------------------------------------------------------------- migration
 
 
 def test_the_migration_hands_the_old_rows_to_claude(tmp_path):

@@ -70,7 +70,7 @@ def test_costs_versions_and_delegations_of_src_appear_under_dst(world):
     rest(world, born(world, "w-1"))
     before = world.assignments.costs(SRC, since="").sessions.count
     merge(world)
-    with pytest.raises(DomainError) as e:  # nothing declares, plays or posts src any more
+    with pytest.raises(DomainError) as e:
         world.assignments.costs(SRC, since="")
     assert e.value.code == "UNKNOWN"
     assert world.assignments.costs(DST, since="").sessions.count == before >= 1
@@ -123,9 +123,6 @@ def test_the_merge_is_written_to_the_journal_of_dst_only_when_something_moved(wo
     files(world, empty)
     world.assignments.merge(empty, DST, DIRECTOR, apply=True)
     assert len(world.journal.of(f"agent:{DST}")) == 1
-
-
-# ------------------------------------------------------------------------------------------------- preview, failure, rerun
 
 
 def image(world):
@@ -192,9 +189,6 @@ def test_a_second_call_after_success_is_not_found_and_changes_nothing(world):
             merge(world, apply=apply)
         assert e.value.kind == Kind.NOT_FOUND
     assert image(world) == before
-
-
-# ------------------------------------------------------------------------------------------------------------------ refusals
 
 
 def refused(world, *, apply=True, caller=DIRECTOR, source=SRC, into=DST, brick=None):

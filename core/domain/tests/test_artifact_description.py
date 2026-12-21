@@ -134,4 +134,4 @@ def test_a_skill_is_the_recipe_of_a_type_read_from_its_file_and_told_under_its_a
     board = BOARD.replace('description = "Une page."', 'description = "Une page."\nskill = "page"')
     text = prompts.card_type(grammar.parse(board).cards.types[0])
     assert "Une page.\n  Recette : charge le skill `page` avant de le produire et de le déposer" in text
-    assert "`plain` Sans mot\n- `proto`" in text  # a type with no skill says nothing of one
+    assert "`plain` Sans mot\n- `proto`" in text

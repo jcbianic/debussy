@@ -78,19 +78,19 @@ def test_a_server_added_to_mcp_toml_is_given_at_the_next_launch(world):
     [
         ('[github]\ncommand = "npx"\nenv = { GITHUB_TOKEN = "ghp_secret" }\n', "env"),  # a value written in the repository
         ('[github]\ncommand = "npx"\nenv = ["DEBUSSY_HOME"]\n', "DEBUSSY_HOME"),  # a variable of the instance's context (ADR 0075)
-        ('[github]\ncommand = "npx"\nenv = ["token"]\n', "env"),  # not a name of a variable
-        ('[github]\ncommand = "npx"\ncwd = "/"\n', "cwd"),  # an unknown key
-        ('[github]\nurl = "https://example.com/mcp"\ncommand = "npx"\n', "command ou par url"),  # two kinds
-        ('[github]\nurl = "https://example.com/mcp"\nargs = []\n', "args"),  # a key of the other kind
+        ('[github]\ncommand = "npx"\nenv = ["token"]\n', "env"),
+        ('[github]\ncommand = "npx"\ncwd = "/"\n', "cwd"),
+        ('[github]\nurl = "https://example.com/mcp"\ncommand = "npx"\n', "command ou par url"),
+        ('[github]\nurl = "https://example.com/mcp"\nargs = []\n', "args"),
         ('[github]\nurl = "https://example.com/mcp"\nheaders = { Authorization = "Bearer ghp_secret" }\n', "en dur"),  # clear
         ('[github]\nurl = "https://example.com/mcp"\nheaders = { Authorization = "Bearer ${TOKEN}" }\n', "absente de env"),
-        ('[github]\nurl = "https://example.com/mcp"\nenv = ["T"]\nheaders = { "" = "${T}" }\n', "nom"),  # no header name
-        ('[github]\nurl = "https://example.com/mcp"\nenv = ["T"]\nheaders = { "A: b" = "${T}" }\n', "nom"),  # a `:` in the name
+        ('[github]\nurl = "https://example.com/mcp"\nenv = ["T"]\nheaders = { "" = "${T}" }\n', "nom"),
+        ('[github]\nurl = "https://example.com/mcp"\nenv = ["T"]\nheaders = { "A: b" = "${T}" }\n', "nom"),
         ('[github]\nurl = "http://example.com/mcp"\n', "localhost"),  # http beyond localhost
-        ('[github]\nurl = "https://example.com/mcp"\ntransport = "ws"\n', "transport"),  # an unknown transport
-        ("[github]\n", "command : un texte"),  # nothing to start
-        ('[Bad_Name]\ncommand = "npx"\n', "Bad_Name"),  # a name the grammar refuses
-        ("[github\n", "Expected"),  # not TOML
+        ('[github]\nurl = "https://example.com/mcp"\ntransport = "ws"\n', "transport"),
+        ("[github]\n", "command : un texte"),
+        ('[Bad_Name]\ncommand = "npx"\n', "Bad_Name"),
+        ("[github\n", "Expected"),
     ],
 )
 @pytest.mark.proves("352:C5")

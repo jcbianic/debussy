@@ -173,7 +173,7 @@ def test_an_answer_changed_after_an_identical_deposit_opens_its_conditional_ques
     put(card, "framing", tmp_path)
     q2 = put(card, "questions", tmp_path, QUESTIONS)
     same(card)
-    card.cards.write("1", Answer(artifact=q2.id, question="mobile", option="drop"), DIRECTOR)  # « why » is now asked
+    card.cards.write("1", Answer(artifact=q2.id, question="mobile", option="drop"), DIRECTOR)
     same(card)
     put(card, "framing", tmp_path)
     same(card)
@@ -229,7 +229,7 @@ def test_a_green_verdict_stays_taken_after_a_state_line_and_the_replay_agrees(ca
     same(card)
     with card.cards._store.transaction():
         card.journal.write(Entry("card:1", "2026-11-26T10:00:00Z", HANDLER, "state", "framing", state="framing"))
-    assert same(card)[-1] == ()  # a green verdict stays taken
+    assert same(card)[-1] == ()
 
 
 def comment(w, artifact, text="À revoir.", **kw):
@@ -242,11 +242,11 @@ def test_the_replay_judges_on_a_feedback_as_the_facts_do_on_each_prefix(card, tm
     comment(card, first.id)  # feedback on the last deposit: the verdict is not receivable
     comment(card, first.id, "Encore.")
     assert same(card)[-1] == ()
-    again = put(card, "framing", tmp_path)  # deposited again: the feedback is answered
+    again = put(card, "framing", tmp_path)
     assert same(card)[-1] == ("Verdict de cadrage",)
     comment(card, first.id)  # on a version that is no longer the last: it asks nothing
     assert same(card)[-1] == ("Verdict de cadrage",)
-    comment(card, again.id, "", line=1, mark="conform")  # a bare conform: nothing
+    comment(card, again.id, "", line=1, mark="conform")
     assert same(card)[-1] == ("Verdict de cadrage",)
     comment(card, again.id, "Mais ceci.")
     assert same(card)[-1] == ()
@@ -259,11 +259,11 @@ def test_a_bare_conform_a_session_s_comment_and_a_comment_on_an_older_deposit_as
     held = card.cards._artifacts.of("card:1")
     feedback = lambda: j.facts("framing", card.journal.of("card:1"), held, "work").feedback  # noqa: E731
     comment(card, old.id)
-    assert feedback() == {}  # an older version
+    assert feedback() == {}
     comment(card, new.id, "", line=1, mark="conform")
-    assert feedback() == {}  # a conform with no word
+    assert feedback() == {}
     card.cards.write("1", Comment(artifact=new.id, text="Un mot."), HANDLER)
-    assert feedback() == {}  # an agent's
+    assert feedback() == {}
     comment(card, new.id, "", line=1, mark="adjust")
     comment(card, new.id, "Un mot.", line=1, mark="conform")
-    assert [len(v) for v in feedback().values()] == [2]  # a bare adjust asks something, a conform with words too
+    assert [len(v) for v in feedback().values()] == [2]

@@ -70,7 +70,7 @@ def test_a_partner_carries_the_title_and_description_its_file_writes_and_none_wh
     (ravel.folder.parent / "agents" / "satie.toml").write_text('title = "Product Owner"\ndescription = "Tient le backlog."\n')
     by = {p.agent: p for p in ravel.assignments.delegations("ravel").partners}
     assert (by["satie"].title, by["satie"].description) == ("Product Owner", "Tient le backlog.")
-    assert (by["poulenc"].title, by["poulenc"].description) == ("", "")  # 393:C8
+    assert (by["poulenc"].title, by["poulenc"].description) == ("", "")
 
 
 @pytest.mark.proves("510:C4")

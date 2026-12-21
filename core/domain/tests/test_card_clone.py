@@ -77,11 +77,11 @@ def test_fifteen_branches_are_drawn_the_ones_with_a_worktree_first_and_the_rest_
     app = Path(two.clone("act").path)
     names = [f"b{i:02d}" for i in range(20)]
     branches(app, names)
-    for n in ("b00", "b01", "b02"):  # the three oldest are the ones worked on
+    for n in ("b00", "b01", "b02"):
         git(app, "worktree", "add", "-q", str(tmp_path / n), n)
     t = two.cards.clone("act")
     assert (t.state, t.board_name, t.repository, t.repositories) == ("read", "Act", "app", ["app", "api"])
-    assert [b.name for b in t.branches][:3] == ["b02", "b01", "b00"]  # newest first inside the group
+    assert [b.name for b in t.branches][:3] == ["b02", "b01", "b00"]
     assert [b.side for b in t.branches] == ["work"] * 3 + ["rest"] * 12 and len(t.branches) == 15
     assert [b.name for b in t.branches][3:] == [f"b{i:02d}" for i in range(19, 7, -1)]
     assert (t.at_work, t.at_rest, len(t.others)) == (3, 17, 5) and {b.side for b in t.others} == {"rest"}
@@ -107,9 +107,9 @@ def test_each_branch_says_its_figures_against_the_trunk(two):
 
 
 def test_a_board_with_no_repository_is_absent_and_a_clone_that_is_not_there_is_missing(world):
-    world.define("mail", '[board]\nmodel = "poste"\nname = "Courrier"\n')  # a board that takes a model has no repository
+    world.define("mail", '[board]\nmodel = "poste"\nname = "Courrier"\n')
     assert (world.cards.clone("mail").state, world.cards.clone("mail").repositories) == ("absent", [])
-    world.define("act", ACT)  # the instance's Product is its repository, not cloned yet
+    world.define("act", ACT)
     assert world.cards.clone("act").state == "missing"
     for r in ("acme/app", "acme/api"):
         world.remote(r)
@@ -153,7 +153,7 @@ def test_the_root_and_the_drawn_branches_say_their_worktree_and_a_branch_not_dra
     assert (t.root.path, t.root.modified, t.root.answered, t.root.missing) == (str(app), 1, True, False)
     by = {b.name: b for b in [*t.branches, *t.others]}
     assert (by["b00"].state.modified, by["b19"].state.modified) == (1, 0)
-    assert by["b18"].state is None  # drawn, no worktree
+    assert by["b18"].state is None
     assert [b.name for b in t.others] and all(b.state is None for b in t.others)
 
 
@@ -221,7 +221,7 @@ def test_the_live_sessions_of_the_card_are_on_its_branch_and_an_ended_one_is_no_
     assert [s.id for s in b.sessions] == [handler.id]
     rest(two, n)
     [b] = two.cards.clone("act").branches
-    assert (b.sessions, b.card, b.side) == ([], n, "work")  # the card is still open: the branch stays at work
+    assert (b.sessions, b.card, b.side) == ([], n, "work")
 
 
 def test_a_card_not_declaring_its_head_is_tied_to_the_newest_branch_of_its_prefix(two):
@@ -229,8 +229,8 @@ def test_a_card_not_declaring_its_head_is_tied_to_the_newest_branch_of_its_prefi
     n = card(two)
     branches(app, [f"card-{n}-old", f"card-{n}-new", f"card-{n}0", "card-9"])
     by = by_name(two.cards.clone("act"))
-    assert (by[f"card-{n}-new"].card, by[f"card-{n}-old"].card) == (n, n)  # card 554: the name owns every branch of its prefix
-    assert by[f"card-{n}0"].card == 0  # `card-10` is not card 1's
+    assert (by[f"card-{n}-new"].card, by[f"card-{n}-old"].card) == (n, n)  # the name owns every branch of its prefix
+    assert by[f"card-{n}0"].card == 0  # `card-10` is not the first card's
 
 
 def test_a_card_that_declares_its_head_is_not_tied_to_the_branch_of_its_prefix(two):
@@ -238,8 +238,8 @@ def test_a_card_that_declares_its_head_is_not_tied_to_the_branch_of_its_prefix(t
     n = card(two, "feature-x")
     branches(app, [f"card-{n}-old", "feature-x"])
     by = by_name(two.cards.clone("act"))
-    assert (by["feature-x"].card, by[f"card-{n}-old"].card) == (n, n)  # card 554: owned by its name, the head is `feature-x`
-    assert by[f"card-{n}-old"].sessions == [] and by["feature-x"].sessions  # the sessions are on the head alone
+    assert (by["feature-x"].card, by[f"card-{n}-old"].card) == (n, n)  # owned by its name, the head is `feature-x`
+    assert by[f"card-{n}-old"].sessions == [] and by["feature-x"].sessions
 
 
 def test_the_branch_of_a_finished_card_is_never_drawn_even_with_a_worktree(two, tmp_path):
@@ -248,20 +248,18 @@ def test_the_branch_of_a_finished_card_is_never_drawn_even_with_a_worktree(two, 
     finished = card(two, "old-work")
     card(two, "live-work")
     git(app, "worktree", "add", "-q", str(tmp_path / "old"), "old-work")
-    rest(two, finished)  # card 554: a live session on a card keeps its branch at work, so the handler ends its run first
+    rest(two, finished)  # a live session on a card keeps its branch at work, so the handler ends its run first
     two.cards.set(str(finished), Change.to_state("done"))
     t = two.cards.clone("act")
     assert [b.name for b in t.branches] == ["live-work"]
-    assert t.others == [] and [(b.name, b.card, b.side) for b in t.spent] == [
-        ("old-work", finished, "spent")
-    ]  # card 554: spent, not "others"
+    assert t.others == [] and [(b.name, b.card, b.side) for b in t.spent] == [("old-work", finished, "spent")]  # spent, not "others"
 
 
 def test_an_archived_card_is_finished_for_the_tree(two):
     app = Path(two.clone("act").path)
     branches(app, ["gone-work"])
     n = card(two, "gone-work")
-    rest(two, n)  # card 554: the handler has ended its run (a live session would keep the branch at work)
+    rest(two, n)  # the handler has ended its run (a live session would keep the branch at work)
     two.cards.set(str(n), Change.archived())
     t = two.cards.clone("act")
     assert (t.branches, [b.name for b in t.others]) == ([], ["gone-work"])
@@ -273,7 +271,7 @@ def test_open_cards_come_before_worktrees_beyond_fifteen_branches(two, tmp_path)
     branches(app, names)
     for n in ("b17", "b18", "b19"):
         git(app, "worktree", "add", "-q", str(tmp_path / n), n)
-    c = card(two, "b00")  # the oldest of all, but a card is open on it
+    c = card(two, "b00")
     t = two.cards.clone("act")
     assert t.branches[0].name == "b00" and t.branches[0].card == c
     assert {b.name for b in t.branches[1:4]} == {"b17", "b18", "b19"} and len(t.branches) == 15
@@ -295,7 +293,7 @@ def test_a_branch_ahead_of_nothing_the_card_reads_is_read_through_reach_never_th
     assert asked == []
 
 
-# --- the off-circuit group (card 472, T1): worktrees nobody's card owns, on a branch that is still on the remote, with work in advance
+# the off-circuit group: worktrees nobody's card owns, on a branch that is still on the remote, with work in advance
 
 
 def follow(app, name, upstream=None, gone=False):
@@ -332,9 +330,9 @@ def test_a_branch_with_a_worktree_and_work_in_advance_on_a_remote_branch_is_off_
     worktree(app, sites / "w-mine", "mine")
     worktree(app, sites / "w-main", "on-main")
     t = two.cards.clone("act")
-    assert off(t) == ["on-main", "mine"]  # newest first
+    assert off(t) == ["on-main", "mine"]
     assert [(b.name, b.own, b.upstream) for b in t.off] == [("on-main", False, "origin/main"), ("mine", True, "origin/mine")]
-    assert [b for b in [*t.branches, *t.others] if b.name in ("mine", "on-main")] == []  # in neither of the other lists
+    assert [b for b in [*t.branches, *t.others] if b.name in ("mine", "on-main")] == []
     assert (t.at_work, len(t.off), t.at_rest) == (0, 2, 0)
 
 
@@ -349,7 +347,7 @@ def test_a_branch_stays_out_of_the_group_for_each_rule_it_fails(sites, two):
         if name not in ("gone-up", "no-up"):
             follow(app, name)
     follow(app, "gone-up", gone=True)
-    git(app, "update-ref", "refs/heads/level", "origin/HEAD")  # nothing in advance of the trunk
+    git(app, "update-ref", "refs/heads/level", "origin/HEAD")
     for name in names:
         if name != "no-tree":
             worktree(app, sites / "w" / name, name)
@@ -364,7 +362,7 @@ def test_a_branch_stays_out_of_the_group_for_each_rule_it_fails(sites, two):
 @pytest.mark.proves("472:C2")
 def test_card_names_are_matched_whole_so_card_70_is_not_card_7s(sites, two):
     app = Path(two.clone("act").path)
-    n = card(two)  # card 1 on this board
+    n = card(two)
     other = f"card-{n}0-t1"
     branches(app, [other])
     follow(app, other)
@@ -393,7 +391,7 @@ def test_every_branch_of_the_group_is_listed_beyond_the_limit_and_the_counts_are
     for name in names:
         follow(app, name)
         worktree(app, sites / name, name)
-    branches(app, [f"r{i:02d}" for i in range(5)])  # at rest
+    branches(app, [f"r{i:02d}" for i in range(5)])
     t = two.cards.clone("act")
     assert sorted(off(t)) == names and all(b.name not in off(t) for b in [*t.branches, *t.others])
     assert (t.at_work, len(t.off), t.at_rest) == (0, 20, 5) and len(t.branches) + len(t.others) == 5
@@ -424,7 +422,7 @@ def test_a_pull_request_on_the_branch_makes_it_armable_and_a_fork_s_does_not(sit
     by = {b.name: b for b in t.off}
     assert (by["with-pr"].armable.number, by["with-pr"].armable.url, by["with-pr"].armable.ref) == (7, f"{base}7", "acme/app#7")
     assert by["with-pr"].armable.refusal == "" and by["forked"].armable is None and by["bare"].armable is None
-    assert t.off[0].name == "with-pr"  # a pull request first, then the newest
+    assert t.off[0].name == "with-pr"
     assert t.pulls_why == ""
 
 
@@ -481,9 +479,9 @@ def test_the_clone_alerts_on_a_conflict_a_rebase_a_merge_a_vanished_worktree_or_
     git(app, "worktree", "add", "-q", str(tmp_path / "w1"), "w1")
     (tmp_path / "w1" / "dirty.txt").write_text("x\n")
     (app / "dirty.txt").write_text("x\n")
-    assert two.cards.clone("act").alert is False  # modified files are not an alert
+    assert two.cards.clone("act").alert is False
     shutil.rmtree(tmp_path / "w1")
-    assert two.cards.clone("act").alert is True  # a worktree whose folder is gone
+    assert two.cards.clone("act").alert is True
     git(app, "worktree", "prune")
     assert two.cards.clone("act").alert is False
     gitdir = Path(
@@ -492,13 +490,13 @@ def test_the_clone_alerts_on_a_conflict_a_rebase_a_merge_a_vanished_worktree_or_
         ).stdout.strip()
     )
     (gitdir / "MERGE_HEAD").write_text("0" * 40 + "\n")
-    assert two.cards.clone("act").alert is True  # a merge in progress
+    assert two.cards.clone("act").alert is True
     (gitdir / "MERGE_HEAD").unlink()
     (gitdir / "rebase-merge").mkdir()
-    assert two.cards.clone("act").alert is True  # a rebase in progress
+    assert two.cards.clone("act").alert is True
     (gitdir / "rebase-merge").rmdir()
     (app / ".git").rename(app / ".gone")
-    assert two.cards.clone("act").alert is True  # mute
+    assert two.cards.clone("act").alert is True
 
 
 @pytest.mark.proves("476:C4")
@@ -524,7 +522,7 @@ def test_an_absent_or_missing_clone_does_not_alert(world):
     assert world.cards.clone("act").alert is False
 
 
-# --- the spent group (card 554, T1): the worktree of a finished card, read apart from the work
+# the spent group: the worktree of a finished card, read apart from the work
 
 
 def finish(world, n):
@@ -537,11 +535,11 @@ def test_the_worktree_of_a_delegation_branch_of_a_delivered_card_is_spent_and_no
     branches(app, [f"card-{n}-t2"])
     worktree(app, sites / "w", f"card-{n}-t2")
     rest(two, n)
-    assert (two.cards.clone("act").at_work, two.cards.clone("act").at_spent) == (1, 0)  # the card is open: its worktree is work
+    assert (two.cards.clone("act").at_work, two.cards.clone("act").at_spent) == (1, 0)
     finish(two, n)
     t = two.cards.clone("act")
     assert (t.at_work, t.at_spent, t.at_rest) == (0, 1, 0)
-    assert [(b.name, b.card, b.side, b.state) for b in t.spent] == [(f"card-{n}-t2", n, "spent", None)]  # never read
+    assert [(b.name, b.card, b.side, b.state) for b in t.spent] == [(f"card-{n}-t2", n, "spent", None)]
     assert t.branches == [] and t.others == [] and t.off == []
 
 
@@ -599,7 +597,7 @@ def test_a_finished_card_with_a_live_session_is_at_work_and_drawn(sites, two):
     n = card(two, "feature-x")
     branches(app, ["feature-x"])
     worktree(app, sites / "w", "feature-x")
-    finish(two, n)  # its handler's session is still alive
+    finish(two, n)
     t = two.cards.clone("act")
     assert [(b.name, b.side) for b in t.branches] == [("feature-x", "work")] and t.spent == [] and t.at_work == 1
     assert [s.id for s in t.branches[0].sessions] == [two.cards.get(str(n)).handler.id]
@@ -613,13 +611,11 @@ def test_a_card_closed_without_delivery_stays_for_its_reason_and_a_delivered_one
     worktree(app, sites / "b", f"card-{delivered}-t1")
     for n in (dropped, delivered):
         rest(two, n)
-    two.cards.set(str(dropped), Change.archived())  # closed, never at an end state
+    two.cards.set(str(dropped), Change.archived())
     finish(two, delivered)
     by = {b.name: b for b in two.cards.clone("act").spent}
     assert (by[f"card-{dropped}-t1"].stays, by[f"card-{delivered}-t1"].stays) == ("undelivered", "")
 
-
-# ---- card 554: tidy, the gesture ----
 
 from debussy.session import Start, Tell  # noqa: E402
 
@@ -659,7 +655,7 @@ def test_tidy_removes_the_worktree_of_a_delivered_card_and_keeps_its_branch(site
     done = two.cards.tidy("act", [name])
     assert (done.removed, done.kept, done.left) == ([name], [], 0)
     assert not where.exists() and where.resolve() not in listed(app) and name in local_branches(app)
-    assert two.cards.clone("act").at_spent == 0  # the clone no longer counts it
+    assert two.cards.clone("act").at_spent == 0
 
 
 def test_tidy_keeps_a_worktree_with_a_modified_or_an_untracked_file_and_says_so(sites, two):
@@ -670,7 +666,7 @@ def test_tidy_keeps_a_worktree_with_a_modified_or_an_untracked_file_and_says_so(
     (wb / "tracked.txt").write_text("one\n")
     git(wb, "add", "tracked.txt")
     git(wb, "commit", "-q", "-m", "tracked")
-    (wb / "tracked.txt").write_text("two\n")  # a tracked file changed
+    (wb / "tracked.txt").write_text("two\n")
     done = two.cards.tidy("act", [a, b])
     kept = kept_by_branch(done)
     assert done.removed == [] and {k: v.why for k, v in kept.items()} == {a: "modified", b: "modified"}
@@ -708,7 +704,7 @@ def test_tidy_keeps_a_worktree_a_live_session_was_launched_in_or_below(sites, tw
     (wb / "sub").mkdir()
     two.sessions.tell(Tell(name="inside", text="x", start=Start(cwd=str(wa))))
     two.sessions.tell(Tell(name="below", text="x", start=Start(cwd=str(wb / "sub"))))
-    two.sessions.tell(Tell(name="at-root", text="x", start=Start(cwd=str(app))))  # a session at the clone's root holds nothing
+    two.sessions.tell(Tell(name="at-root", text="x", start=Start(cwd=str(app))))
     done = two.cards.tidy("act", [a, b, c])
     assert {k.branch: k.why for k in done.kept} == {a: "occupied", b: "occupied"} and done.removed == [c]
     assert wa.exists() and wb.exists() and not wc.exists()
@@ -717,7 +713,7 @@ def test_tidy_keeps_a_worktree_a_live_session_was_launched_in_or_below(sites, tw
 def test_tidy_removes_only_what_it_was_shown(sites, two):
     app = Path(two.clone("act").path)
     _, shown, ws = spent_worktree(two, sites, app)
-    _, _other, wo = spent_worktree(two, sites, app)  # spent too, but not in the confirmation
+    _, _other, wo = spent_worktree(two, sites, app)
     done = two.cards.tidy("act", [shown])
     assert done.removed == [shown] and wo.exists() and not ws.exists()
 
@@ -750,7 +746,7 @@ def test_tidy_keeps_a_worktree_whose_folder_is_gone_and_one_in_conflict(sites, t
     git(wc, "commit", "-q", "-am", "two")
     subprocess.run(
         ["git", "-C", str(wc), "-c", "user.name=t", "-c", "user.email=t@t", "revert", "--no-commit", "HEAD~1"], capture_output=True
-    )  # conflicts
+    )
     done = two.cards.tidy("act", [gone, clash])
     assert done.removed == [] and {k.branch: k.why for k in done.kept} == {gone: "missing", clash: "conflict"}
 
@@ -788,7 +784,7 @@ def test_tidy_reads_the_live_sessions_again_before_each_removal(sites, two):
     def meanwhile(root, folder, keep):
         why = retire(root, folder, keep)
         if not why[0] and "late" not in [s.name for s in two.sessions.find(archived=None)]:
-            two.sessions.tell(Tell(name="late", text="x", start=Start(cwd=str(wb))))  # a session starts in the next worktree
+            two.sessions.tell(Tell(name="late", text="x", start=Start(cwd=str(wb))))
         return why
 
     two.worksites.retire = meanwhile
@@ -802,7 +798,7 @@ def test_tidy_is_the_directors_alone(sites, two):
     with pytest.raises(DomainError) as e:
         two.cards.tidy("act", [name], caller=Caller("session", "card-1"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_ONLY") and where.exists()
-    assert two.cards.tidy("act", [name], caller=director("alice")).removed == [name]  # a named Director too
+    assert two.cards.tidy("act", [name], caller=director("alice")).removed == [name]
 
 
 def test_an_open_card_that_holds_the_folder_wins_over_the_finished_card_the_name_says(sites, two):
@@ -810,12 +806,12 @@ def test_an_open_card_that_holds_the_folder_wins_over_the_finished_card_the_name
     done, working = card(two), card(two)
     branches(app, [f"card-{done}-x"])
     (sites / "sites").mkdir(parents=True, exist_ok=True)
-    worktree(app, sites / "sites" / str(working), f"card-{done}-x")  # named for a finished card, checked out in an open card's folder
+    worktree(app, sites / "sites" / str(working), f"card-{done}-x")
     rest(two, done)
     finish(two, done)
     t = two.cards.clone("act")
     assert t.spent == [] and [(b.name, b.card, b.side) for b in t.branches] == [(f"card-{done}-x", working, "work")]
-    assert two.cards.tidy("act", [f"card-{done}-x"]).kept[0].why == "changed"  # and a tidy leaves it alone
+    assert two.cards.tidy("act", [f"card-{done}-x"]).kept[0].why == "changed"
 
 
 def test_tidy_reads_a_card_again_before_removing_its_worktree(sites, two):
@@ -825,7 +821,7 @@ def test_tidy_reads_a_card_again_before_removing_its_worktree(sites, two):
     retire = two.worksites.retire
 
     def meanwhile(root, folder, keep):
-        two.cards.set(str(n), Change.to_state("framing"))  # the Director reopens the second card while the first goes
+        two.cards.set(str(n), Change.to_state("framing"))
         return retire(root, folder, keep)
 
     two.worksites.retire = meanwhile

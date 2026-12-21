@@ -55,8 +55,6 @@ def test_the_plan_is_read_under_the_key_hashed_as_vibe_hashes_it():
     assert r.stdout.strip() == hashlib.sha256(b"sk-contract-1234").hexdigest()[:32]
 
 
-# --- billing/budget (card 286, ticket 1): the fixtures against Vibe's own models ---
-
 BILLING = Path(__file__).parent / "fixtures" / "vibe" / "billing"
 BILLING_DERIVED = Path(__file__).parent / "fixtures" / "vibe" / "derive-du-code" / "billing"
 

@@ -61,7 +61,7 @@ def test_a_pull_writes_the_agent_at_an_emitted_id_under_the_template_it_comes_fr
     assert refusal(lambda: world.assignments.create(FromTemplate(word="archivist"), DIRECTOR)) == (
         Kind.REFUSED,
         "EXISTS",
-    )  # the same template, twice
+    )
 
 
 def test_a_refused_pull_names_the_agent_that_already_comes_from_the_template(world):
@@ -107,7 +107,7 @@ def test_a_file_at_a_word_is_refused_with_its_reason_and_a_reference_to_what_is_
     assert [(a.word, a.state) for a in answered] == [
         ("ravel", "unknown"),
         ("archivist", "generic"),
-    ]  # a template's word names the generic agent
+    ]
     emitted = world.assignments.create(NewAgent(name="Ravel"), DIRECTOR).id
     assert [a.state for a in world.assignments.answers([emitted]).agents] == ["here"]
 
@@ -129,14 +129,14 @@ def test_a_file_named_by_a_word_is_still_read_until_the_ids_are_issued(world):
 
 def test_a_registry_that_holds_an_agent_already_adopts_the_other_files_at_the_form_of_an_emitted_id(world):
     agents_of(world).mkdir()
-    held = world.assignments.create(NewAgent(name="Déjà là"), DIRECTOR).id  # the registry knows this one
+    held = world.assignments.create(NewAgent(name="Déjà là"), DIRECTOR).id
     (agents_of(world) / "p3d9ra.toml").write_text('title = "Venue d\'ailleurs"\n')
     (agents_of(world) / "ravel.toml").write_text('instructions = "Tu es là."\n')
     fresh = agent_brick.Assignments(world.ledger, world.sessions, agents=agents_of(world))
     by = {a.id: a for a in fresh.agents().agents}
     assert by["p3d9ra"].error == "" and by["p3d9ra"].title == "Venue d'ailleurs" and by[held].error == ""
     world.registry.lenient = False
-    assert world.registry.known("p3d9ra", "agent") and not world.registry.known("ravel", "agent")  # the word is no emission
+    assert world.registry.known("p3d9ra", "agent") and not world.registry.known("ravel", "agent")
 
 
 def test_an_agent_created_is_played_like_any_other(world):

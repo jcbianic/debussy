@@ -183,7 +183,7 @@ def test_an_agent_that_delegates_to_three_agents_reads_what_each_cost_its_trees_
     delegating(world)
     got = costs(world)
     by = {x.agent: x for x in got.delegations}
-    assert list(by) == ["writer", "reviewer", "tester"]  # the dearest first
+    assert list(by) == ["writer", "reviewer", "tester"]
     assert [(x.count, x.cost_usd, x.mean_usd) for x in by.values()] == [(1, 5.0, 5.0), (2, 4.0, 2.0), (1, 3.0, 3.0)]
     assert (got.own_usd, got.delegated_usd) == (2.0, 12.0)
     assert [round(x.share, 4) for x in by.values()] == [0.3571, 0.2857, 0.2143]
@@ -198,7 +198,7 @@ def test_a_delegation_line_carries_the_title_of_the_agent_given_the_work_and_non
     delegating(world)
     by = {x.agent: x for x in costs(world).delegations}
     assert (by["writer"].title, by["writer"].description) == ("Rédactrice", "Écrit.")
-    assert (by["reviewer"].title, by["reviewer"].description) == ("", "")  # 393:C8
+    assert (by["reviewer"].title, by["reviewer"].description) == ("", "")
 
 
 def test_a_delegation_is_counted_on_the_day_it_was_given_and_filtered_by_the_version_of_the_agent_that_gave_it(world):

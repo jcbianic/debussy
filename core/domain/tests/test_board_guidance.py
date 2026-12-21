@@ -42,7 +42,7 @@ def staffed(extra: str = "", board: str = "") -> str:
 def test_a_team_table_takes_instructions_and_no_other_key(key):
     why = refused(staffed(f'[team.farrenc]\ninstructions = "x"\n{key} = "y"\n'))
     assert f"team.farrenc.{key}" in why and "clé inconnue" in why
-    grammar.parse(staffed('[team.farrenc]\ninstructions = "Du travail.\\nEn deux lignes."\n'))  # the key it takes
+    grammar.parse(staffed('[team.farrenc]\ninstructions = "Du travail.\\nEn deux lignes."\n'))
 
 
 @pytest.mark.parametrize("path", ["/etc/guide.md", "../guide.md", "guides/../../x.md", "guides/alpha.txt", "guides/", "~/guide.md"])
@@ -82,13 +82,13 @@ def test_guidance_is_the_guide_then_the_member_s_instructions(world):
     guide_at(world, "# Guide du board alpha (acme/a)\n")
     world.define("alpha", staffed(TEAM, 'guide = "guides/alpha.md"\n'))
     assert world.boards.guidance("alpha", "farrenc") == "# Guide du board alpha (acme/a)\n\nTu es l'architecte de ce board."
-    assert world.boards.guidance("alpha", "mozart") == "# Guide du board alpha (acme/a)"  # the guide alone for a member it says nothing to
+    assert world.boards.guidance("alpha", "mozart") == "# Guide du board alpha (acme/a)"
 
 
 def test_guidance_of_a_board_with_neither_is_empty(world):
     world.define("alpha", BASE)
     assert world.boards.guidance("alpha", "farrenc") == ""
-    assert world.boards.guidance("nowhere", "farrenc") == ""  # no such board
+    assert world.boards.guidance("nowhere", "farrenc") == ""
 
 
 def test_a_guide_that_cannot_be_read_at_launch_is_left_out_and_the_instructions_stay(world):

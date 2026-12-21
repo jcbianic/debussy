@@ -52,7 +52,7 @@ def test_the_agent_the_assignment_keeps_decides_not_the_file_as_it_is_now(world)
     write(world, 'allowed_tools = ["Read"]\n')
     a = assignments(world)
     tell(a)
-    write(world, 'allowed_tools = ["Read", "WebFetch"]\n')  # the file changed after the birth
+    write(world, 'allowed_tools = ["Read", "WebFetch"]\n')
     assert a.terms("assignment:1", "lead").expects == ("Read",)
 
 

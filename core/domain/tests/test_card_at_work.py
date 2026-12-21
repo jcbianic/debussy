@@ -30,7 +30,7 @@ def rest(w, session):
 
 def test_a_handler_at_work_is_at_work_until_its_run_ends(world):
     world.define("veille", HEAD + STATES)
-    assert world.boards.stewards("veille").at_work == []  # a board with no steward declared says it too
+    assert world.boards.stewards("veille").at_work == []
     card = world.cards.create(NewCard(title="Une carte", board="veille"))
     handler = world.cards.get(str(card.id)).handler
     assert world.boards.stewards("veille").at_work == ["card-handler"]

@@ -142,7 +142,7 @@ def mixed(world, tmp_path):
 
 def test_a_card_s_activity_is_one_on_its_page_its_board_and_its_listing(mixed):
     words = {name: mixed.cards.get(str(c)).activity.word for name, c in mixed.cards_by.items()}
-    assert {"awaits", "queued", "paused"} <= set(words.values()), words  # the situations are there to be read
+    assert {"awaits", "queued", "paused"} <= set(words.values()), words
     whole = placed(mixed.cards.reads.on_board("mixed"))
     for name, c in mixed.cards_by.items():
         on_page = mixed.cards.get(str(c)).activity
@@ -182,7 +182,7 @@ def test_an_archived_card_and_a_card_on_no_board_show_their_activity_as_before(a
         False,
         [],
         "",
-    )  # as on next
+    )
     agree.boards.set_capacity("agree", SetCapacity(value=1))
     first, second, third = new(agree, "Alpha"), new(agree, "Beta"), new(agree, "Gamma")
     assert said(agree.cards.get(str(third)).activity) == ("queued", 2)

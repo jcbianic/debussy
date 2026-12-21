@@ -27,9 +27,6 @@ def delegate(world, card, name):
     )
 
 
-# ---- Bash by command: the first simple command of the line
-
-
 @pytest.mark.parametrize(
     ("line", "word"),
     [
@@ -51,9 +48,6 @@ def delegate(world, card, name):
 )
 def test_bash_is_told_by_the_first_simple_command_of_its_line(line, word):
     assert rel.command(line) == word
-
-
-# ---- the sum over sessions
 
 
 def call(at, session, run, name, arg="", ok=True):
@@ -78,7 +72,7 @@ def test_calls_are_added_up_by_name_most_used_first_and_bash_by_command():
             rel.Used("s2", True, [call("t2", "s2", 1, "Bash", "git log", ok=False), call("t2", "s2", 1, "Monitor")]),
         ],
     )
-    assert [(t.name, t.uses) for t in got.tools] == [("Bash", 3), ("Monitor", 1), ("Read", 1)]  # a tie by name
+    assert [(t.name, t.uses) for t in got.tools] == [("Bash", 3), ("Monitor", 1), ("Read", 1)]
     [bash, *_] = got.tools
     assert [(c.name, c.uses) for c in bash.commands] == [("git", 2), ("sed", 1)]
     assert [(c.at, c.session, c.run, c.arg, c.ok, c.command) for c in bash.calls][2:] == [("t2", "s2", 1, "git log", False, "git")]
@@ -97,9 +91,6 @@ def test_skills_add_up_over_sessions_and_an_unread_trace_is_said_so():
     )
     assert [(s.name, s.uses, s.at) for s in got.skills] == [("plan", 5, ["t3"]), ("tdd", 3, ["t1", "t2", "t3"])]
     assert got.readable is False
-
-
-# ---- through the brick
 
 
 def test_the_handler_by_default_and_a_delegation_by_name_or_key_read_their_sessions_traces(world, card):
@@ -182,9 +173,6 @@ def test_a_card_without_handler_has_no_party_to_default_to(world):
     assert e.value.code == "PARTY"
 
 
-# ---- the MCP servers: connectors carry their tools, an MCP call is no tool
-
-
 def mcp(world, run, server, tool, **kw):
     world.agent.call(run, f"mcp__{server}__{tool}", "", **kw)
 
@@ -215,7 +203,7 @@ def test_a_server_of_the_init_never_called_stays_last_with_no_call_and_one_only_
     assert [(c.name, c.status, c.calls) for c in got.connectors] == [
         ("slack", "", 2),
         ("github", "connected", 1),
-        ("gmail", "connected", 0),  # no call: last, by name
+        ("gmail", "connected", 0),
         ("zulip", "connected", 0),
     ]
     assert got.connectors[2].tools == []
@@ -251,7 +239,7 @@ def test_mcp_is_none_unused_used_or_unreadable(world, card):
 
 def test_mcp_is_timed_unless_a_call_of_a_server_has_no_stamp_of_its_own(world, card):
     told = delegate(world, card, "dev-1")
-    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True  # no call: nothing is untimed
+    assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True
     mcp(world, told.run, "github", "get_me", at="2026-11-08T10:00:01Z")
     assert world.cards.instruments(str(card), party="dev-1").mcp_timed is True
     mcp(world, told.run, "github", "get_me")
@@ -289,14 +277,11 @@ def test_the_key_or_the_name_of_any_mission_of_a_party_reads_the_whole_party_und
     assert world.cards.instruments(str(card), party="dev-2") == whole
 
 
-# ---- a sub-session is no party: the handler's instruments read its own sessions only
-
-
 def test_the_handler_s_instruments_hold_its_own_sessions_and_none_of_its_sub_sessions(world, card):
     me = world.sessions.get(f"card-{card}").session.id
     told = world.sessions.tell(
         Tell(name="aide", text="Fais-le.", start=Start(owner=f"session:{me}", cwd="/w")), Caller("director", "")
-    )  # given by hand, as a ledger of before card 131 holds it
+    )  # given by hand, as an older ledger holds it
     world.agent.call(told.run, "Bash", "git fetch")
     world.agent.call(world.sessions.get(me).runs[0].id, "Read", "/w/a")
     got = world.cards.instruments(str(card))

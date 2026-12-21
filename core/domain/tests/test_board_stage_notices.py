@@ -48,7 +48,7 @@ def test_the_title_of_a_stage_steward_says_the_name_of_the_board_and_the_archivi
 def test_the_stage_steward_is_told_in_the_order_the_cards_entered_what_is_there_and_whence_each_came():
     a, b = Alive(2, state_at="2026-11-10T09:00:00Z"), Alive(1)
     waiting = due([b, a], {}, stage_of({"staging": STAGE}), NOW, [])
-    assert [c.id for c, _ in waiting] == [2, 1]  # by the time they entered, then their number
+    assert [c.id for c, _ in waiting] == [2, 1]
     out = noticed(waiting, [b, a], {2: ["build", "staging"], 1: ["staging"]}, lambda s: "")
     assert "venue de `build`" in out[0].text and "Les cartes déjà là : 1." in out[0].text
     assert "née là" in out[1].text and not out[0].archiving

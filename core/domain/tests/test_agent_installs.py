@@ -6,7 +6,7 @@ from debussy.kernel.caller import DIRECTOR
 
 
 def test_installs_says_each_agent_with_a_file_and_the_skills_it_installs(world):
-    born = world.assignments.create(NewAgent(name="Verdi"), DIRECTOR).id  # a file, written empty
+    born = world.assignments.create(NewAgent(name="Verdi"), DIRECTOR).id
     write_agent(world.folder.parent / "agents", "lead", 'skills = ["alpha", "beta"]\n', 'name = "Alma"\n')
     (world.folder.parent / "agents" / "broken.toml").write_text("skills = [")  # a file that does not read: it is there all the same
     assert world.assignments.installs() == {born: [], "lead": ["alpha", "beta"], "broken": []}

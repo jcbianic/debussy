@@ -82,7 +82,7 @@ def test_naming_stats_each_agent_file_once_and_reads_the_cast_once(world):
         for _ in range(5):
             world.assignments.agent_names(ids)
     assert len(once) == len(many) == 14  # a read stats the instance's files once, however many times it names
-    assert [p for p in many if p.endswith("cast.toml")] == [str(root / "cast.toml")]  # the cast, once
+    assert [p for p in many if p.endswith("cast.toml")] == [str(root / "cast.toml")]
     with touching() as touched:
         world.assignments.agent_names(ids)
     assert touched == []
@@ -130,22 +130,20 @@ def test_a_launch_of_an_agent_that_names_a_hook_adds_hooks_toml_and_its_script_t
     assert terms is not None and terms.refused == "" and len(terms.kit.hooks) == 1
     reads = {p.removeprefix(str(root)) for p in seen}
     assert {"/hooks.toml", "/hooks/guard.py"} <= reads
-    assert not any(p.startswith("/hooks") for p in reads - {"/hooks.toml", "/hooks/guard.py"})  # nothing else of the folder is read
+    assert not any(p.startswith("/hooks") for p in reads - {"/hooks.toml", "/hooks/guard.py"})
 
 
 @pytest.mark.proves("385:C6")
 def test_listing_the_personas_names_their_holders_without_reading_back_the_cast(world):
     ids = [world.assignments.create(NewAgent(name=who), DIRECTOR).id for who in ("Verdi", "Satie", "Fauré")]
     root = world.folder.parent
-    world.library.personas.list()  # the names worked out and kept
+    world.library.personas.list()
     with statted(root) as seen:
         views = world.library.personas.list()  # personas.list -> names -> agent_names -> of: ends, on the names kept
     assert sorted((v.word, v.agent, v.agent_name) for v in views) == sorted(
         (w, id, name) for w, id, name in zip(("verdi", "satie", "faure"), ids, ("Verdi", "Satie", "Fauré"), strict=True)
     )
-    assert [p for p in seen if p.endswith("cast.toml")] == [
-        str(root / "cast.toml")
-    ] * 2  # the list's own read, then the stamp that keeps the names
+    assert [p for p in seen if p.endswith("cast.toml")] == [str(root / "cast.toml")] * 2
     assert (
         len(seen) == 21
     )  # the base's 20, and the listing of `agents/` the port `files` makes once (it was a `stat` of each agent's file, for each line of the cast)

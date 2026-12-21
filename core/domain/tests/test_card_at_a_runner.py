@@ -58,7 +58,7 @@ def orders(w, runner, kind=""):
 
 
 def test_a_card_s_handler_is_born_at_its_director_s_runner_and_its_stewards_at_the_hub(act, runner):
-    id = act.boards.create(NewBoard(name="Act", brief="x")).board  # born with its Board Steward
+    id = act.boards.create(NewBoard(name="Act", brief="x")).board
     act.written(id, BOARD)
     card = act.cards.create(NewCard(title="Une carte", board=id), ALICE).id
     assert handler_runner(act, card) == runner
@@ -74,7 +74,7 @@ def test_a_card_born_in_a_given_director_s_name_has_its_handler_at_his_runner_ne
     card = act.cards.create(NewCard(title="Pour Boris", board="act", director="boris"), ALICE).id
     assert act.cards.get(str(card)).card.director == "boris"
     assert handler_runner(act, card) == boris_runner
-    assert orders(act, runner) == []  # alice's own runner is asked for nothing
+    assert orders(act, runner) == []
 
 
 def test_a_shared_card_s_handler_is_born_at_the_hub(act, runner):
@@ -90,7 +90,7 @@ def test_a_director_with_no_runner_has_the_handler_born_at_the_hub(act, runner):
 def test_a_handler_for_a_silent_runner_waits_at_absent_and_the_card_says_why(act, runner):
     act.at = shifted(now(), 86400)
     card = act.cards.create(NewCard(title="Une carte", board="act"), ALICE).id
-    assert act.cards.get(str(card)).handler is None  # in line: nothing is born, nothing runs at the Hub
+    assert act.cards.get(str(card)).handler is None
     with pytest.raises(DomainError) as refused:
         act.cards.tell(str(card), "Vas-y")
     assert refused.value.code == "ABSENT" and "silencieux depuis" in refused.value.why
@@ -139,7 +139,7 @@ def test_a_handler_at_a_runner_is_told_no_path_of_the_hub(act, runner):
 def test_a_card_s_files_reach_its_handler_at_a_runner_as_files(act, runner):
     card = act.cards.create(NewCard(title="Une carte", board="act", files=[Attachment(name="n.txt", data=b"notes")]), ALICE).id
     first = act.sessions.get(act.cards.get(str(card)).handler.name).messages[0]
-    assert [f.label for f in first.files] == ["n.txt"]  # sent as a file the run keeps, under the name it had
+    assert [f.label for f in first.files] == ["n.txt"]
     assert str(act.media) not in first.body and "../../" in first.body
 
 

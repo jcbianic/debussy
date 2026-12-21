@@ -115,7 +115,7 @@ def test_a_condition_holds_down_a_chain():
     a, b, c = questionnaire(
         _plain(("a", ""), ("b", "after = { question = 'a', option = 'x' }\n"), ("c", "after = { question = 'b', option = 'y' }\n"))
     )
-    assert [q.id for q in applicable((a, b, c), {"a": "y", "b": "y"})] == ["a"]  # b is not asked, so its answer says nothing
+    assert [q.id for q in applicable((a, b, c), {"a": "y", "b": "y"})] == ["a"]
     assert [q.id for q in applicable((a, b, c), {"a": "x", "b": "y"})] == ["a", "b", "c"]
 
 
@@ -152,9 +152,6 @@ def test_a_link_s_source_is_read_from_its_address_alone(url, kind):
     assert link_kind(url) == kind
 
 
-# ---- versions: one rule, on the places of the owner's journal
-
-
 def held(place, type="shots", token="", commit="", url=""):
     return Artifact(
         place, "t", Caller("engine", "x"), f"f{place}", Deposit(type, "" if url else f"f{place}", set=token, commit=commit, url=url)
@@ -170,7 +167,7 @@ def test_a_version_is_one_token_and_a_seal_closes_it():
     assert shape(found) == {"shots": [([2, 3], 0), ([5], 6), ([7], 0)]}
 
 
-def test_the_version_of_an_artifact_is_its_rank_in_its_type_and_zero_when_absent():  # 460
+def test_the_version_of_an_artifact_is_its_rank_in_its_type_and_zero_when_absent():
     one, two = held(2, token="a"), held(5, token="b")
     assert version_of(one, [one, two], {4: ("shots",)}) == 1
     assert version_of(two, [one, two], {4: ("shots",)}) == 2
@@ -188,7 +185,7 @@ def test_a_deposit_from_before_the_tokens_joins_the_open_version():
 
 def test_a_seal_closes_only_its_types_and_again_a_closed_version_at_its_own_place():
     found = versions([held(2, "a"), held(3, "b")], {1: ("a",), 4: ("a",), 5: ("a", "c")})
-    assert shape(found) == {"a": [([2], 5)], "b": [([3], 0)]}  # a seal before any deposit closes nothing
+    assert shape(found) == {"a": [([2], 5)], "b": [([3], 0)]}
 
 
 def test_a_link_is_a_version_by_its_address_a_fragment_and_a_trailing_slash_left_out():
@@ -237,7 +234,7 @@ def test_536_shelves_an_optional_type_is_shelved_with_no_version_once_a_demand_n
     declared = [ArtifactType("plan", "Plan", group="framing"), ArtifactType("extra", "Extra", group="framing", optional=True)]
     assert [t for t, _ in shelves([], {}, declared)["framing"]] == ["plan"]
     assert shelves([], {}, declared, named=["extra"])["framing"] == [("plan", []), ("extra", [])]
-    assert [t for t, _ in shelves([], {}, declared, named=["gone"])["framing"]] == ["plan"]  # a name no type declares shelves nothing
+    assert [t for t, _ in shelves([], {}, declared, named=["gone"])["framing"]] == ["plan"]
 
 
 @pytest.mark.parametrize(
@@ -253,7 +250,7 @@ def test_a_diagram_is_bounded_to_the_byte(name, limit, said):
 def test_a_file_that_is_no_diagram_has_no_limit():
     diagram("a.png", 2_000_000)
     diagram("notes.md", 2_000_000)
-    diagram("mmd", 2_000_000)  # a name with no extension
+    diagram("mmd", 2_000_000)
 
 
 _ASK = "[[questions]]\nid = 'a'\ntext = 't'\ncontext = 'c'\noptions = [{id='x',label='X'},{id='y',label='Y'}]\n"
@@ -305,9 +302,6 @@ def test_a_view_of_a_questionnaire_carries_the_background_of_each_question():
     assert [q.background for q in view.questions] == ["# Plus large", ""]
 
 
-# ---- the context: required, and bounded
-
-
 @pytest.mark.parametrize("context", [None, "   ", "x" * (CONTEXT_MAX + 1)], ids=["absent", "blank", "too-long"])
 def test_a_question_without_a_usable_context_is_refused_with_its_place(ask, context):
     with pytest.raises(DomainError) as e:
@@ -325,9 +319,6 @@ def test_a_line_from_before_reads_with_a_blank_or_a_long_context(ask):
         old = json.dumps({"questions": [{"id": "a", "text": "t", "options": [["x", "X"], ["y", "Y"]], "context": context}]})
         [r] = held_row("questions", "q.toml", "", "", True, old, "", "").questions
         assert r.context == context
-
-
-# ---- the title reads alone: no number in front of it
 
 
 @pytest.mark.parametrize(
@@ -375,7 +366,7 @@ def test_a_video_is_bounded_to_the_byte(name):
 @pytest.mark.proves("507:C5")
 def test_a_file_that_is_no_video_has_no_video_limit():
     video("a.png", 60_000_000)
-    video("webm", 60_000_000)  # a name with no extension
+    video("webm", 60_000_000)
 
 
 @pytest.mark.proves("518:C4")
@@ -412,5 +403,5 @@ def test_an_answer_is_kept_while_its_question_s_print_does_not_change():
     assert answers_kept([(1, one), (2, reworded)], given) == {}
     assert answers_kept([(1, one), (2, branched)], given) == {}
     assert answers_kept([(1, one), (2, same), (3, reworded)], {"sort": (2, "a", "LAST")}) == {}
-    assert answers_kept([(1, one), (2, same), (3, helped)], {"sort": (2, "a", "LAST")}) == {"sort": "LAST"}  # the last one stands
+    assert answers_kept([(1, one), (2, same), (3, helped)], {"sort": (2, "a", "LAST")}) == {"sort": "LAST"}
     assert answers_kept([], given) == {}

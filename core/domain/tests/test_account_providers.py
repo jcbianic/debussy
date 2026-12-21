@@ -53,9 +53,9 @@ def test_a_new_ledger_has_no_provider_and_nothing_is_probed(world, fresh):
 @pytest.mark.proves("463:C11")
 def test_an_old_ledger_adds_the_connected_providers_at_its_first_pass(world, tmp_path):
     accounts = migrated(world, tmp_path)
-    assert added(accounts) == ["claude", "vibe"]  # until the pass: today's behaviour
+    assert added(accounts) == ["claude", "vibe"]
     accounts.sample()
-    assert added(accounts) == ["claude"]  # Vibe has no key: it stays out
+    assert added(accounts) == ["claude"]
     accounts.sample()
     assert added(accounts) == ["claude"]
 
@@ -65,7 +65,7 @@ def test_a_harness_that_does_not_answer_counts_as_not_connected_and_the_seed_fal
     accounts = migrated(world, tmp_path)
     world.claude(broken=True)
     accounts.sample()
-    assert added(accounts) == []  # Claude Code is absent: it is not added, and Vibe has no key
+    assert added(accounts) == []
     world.claude(broken=False)
     accounts.sample()
     assert added(accounts) == []  # the seed ran once: a later answer does not add it back
@@ -105,7 +105,7 @@ def test_remove_is_refused_while_a_session_runs_and_from_a_session(world, fresh)
 @pytest.mark.proves("463:C12")
 def test_remove_does_not_depend_on_the_cli_of_the_provider_answering(world, tmp_path):
     accounts = migrated(world, tmp_path)
-    world.claude(broken=True)  # Claude Code is absent: its status raises
+    world.claude(broken=True)
     accounts.add("vibe")
     accounts.remove("claude")
     accounts.remove("vibe")

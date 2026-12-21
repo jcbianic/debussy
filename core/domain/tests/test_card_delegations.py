@@ -93,7 +93,7 @@ def test_the_line_goes_when_a_run_of_the_handler_starts_at_the_end_or_after_and_
     told = delegate(world, card, "archi-1", "architect")
     end(world, world.sessions.get(f"card-{card}").runs[0].id, "10:02:00")
     end(world, told.run, "10:05:00")
-    assert len(world.cards.delegations(str(card)).delegations) == 1  # the handler's last run began at 10:00, before the end
+    assert len(world.cards.delegations(str(card)).delegations) == 1
     at(world, "10:05:00")
     world.sessions.tell(Tell(name=f"card-{card}", text="Voici."), Caller("session", told.session))
     assert world.cards.delegations(str(card)).delegations == []  # a run began at the very end: equal dates, it goes
@@ -130,7 +130,7 @@ def test_a_delegation_of_the_second_level_names_who_gave_it_and_goes_when_that_o
     end(world, first.run, "10:04:00")
     at(world, "10:05:00")
     world.sessions.tell(Tell(name="archi-1", text="Encore."), Caller("session", handler(world, card)))
-    assert [x.agent for x in world.cards.delegations(str(card)).delegations] == ["architect"]  # the first runs: its own delegates go
+    assert [x.agent for x in world.cards.delegations(str(card)).delegations] == ["architect"]
 
 
 def test_a_delegation_with_two_sessions_counts_by_the_last(world, card):
@@ -196,7 +196,7 @@ def test_453_the_stream_is_read_only_for_a_delegation_at_work_and_once_for_each_
     end(world, gave.run, "10:02:00")
     seen = counting(world, monkeypatch)
     world.cards.delegations(str(card))
-    assert sorted(steps for _, steps in seen) == [0, 1, 1]  # two at work, one that gave back
+    assert sorted(steps for _, steps in seen) == [0, 1, 1]
     assert len({key for key, _ in seen}) == len(seen)
 
 

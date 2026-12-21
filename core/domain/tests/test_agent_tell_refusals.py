@@ -88,7 +88,7 @@ def ask(w, way, a):
 def test_every_refusal_of_the_four_ways_to_tell_keeps_its_code(line, name):
     way, asked, world, (kind, code) = CASES[name]
     if way == "relieve" or name == "tell: paused":
-        session_of(line)  # an assignment to relieve, to tell
+        session_of(line)
     if world == "team":
         line.team = lambda owner: ["ravel", "satie"]
     if world != "team" and way == "delegate" and asked.get("caller") is None:

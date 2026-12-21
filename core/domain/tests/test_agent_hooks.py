@@ -66,7 +66,7 @@ def test_a_hook_hooks_toml_defines_is_given_to_the_launch_as_a_key_of_place(worl
 def test_an_unreadable_hooks_toml_refuses_the_launch_of_an_agent_that_names_a_hook_and_says_why(world, catalogue, why):
     a = born(world, NAMES, catalogue=catalogue)
     assert terms(a).refused.startswith(why)
-    assert a.agent("lead").agent.hooks_problem == terms(a).refused  # the page says what the launch refuses with
+    assert a.agent("lead").agent.hooks_problem == terms(a).refused
 
 
 @pytest.mark.proves("428:C3")

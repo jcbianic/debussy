@@ -96,7 +96,7 @@ def test_the_three_splits_add_up_to_the_total_and_the_handlers_share_is_the_card
 def test_by_model_the_served_one_first_then_the_asked_for_estimated_and_grouped_in_families(world, card):
     got = world.cards.cost(str(card))
     assert [(m.model, m.family, m.cost_usd, m.estimated) for m in got.models] == [
-        ("claude-opus-5-5", "opus", 3.0, False),  # what the run says it served
+        ("claude-opus-5-5", "opus", 3.0, False),
         ("sonnet", "sonnet", 1.75, True),  # the delegations' runs said nothing: the model their sessions asked for stands in
         ("claude-sonnet-5-5", "sonnet", 1.0, False),
     ]
@@ -168,7 +168,7 @@ def test_runs_that_say_the_cumulative_are_added_once_by_the_card_its_parts_model
     assert sum(m.cost_usd for m in got.models) == pytest.approx(4.0)
     assert sum(p.cost_usd for p in got.phases) == pytest.approx(4.0)
     handler = world.sessions.get(name).session
-    assert handler.cost_usd == handler.tree_cost_usd == pytest.approx(3.0)  # the tree is the sum of its sessions' own costs
+    assert handler.cost_usd == handler.tree_cost_usd == pytest.approx(3.0)
 
 
 def test_a_card_costs_the_same_in_its_activity_its_stats_and_its_cost(world, card):
@@ -203,7 +203,7 @@ def test_a_mother_costs_its_sub_cards_too(world, mother):
     assert [(p.part, p.agent, p.count, p.cost_usd) for p in got.parts][-1] == ("sub-cards", "", 2, 3.5)
     assert got.total_usd == pytest.approx(9.25)
     assert world.cards.get(str(mother)).activity.cost_usd == pytest.approx(9.25)
-    assert world.cards.cost("2").total_usd == pytest.approx(1.0)  # a sub-card costs its own work
+    assert world.cards.cost("2").total_usd == pytest.approx(1.0)
     assert world.cards.get("2").activity.cost_usd == pytest.approx(1.0)
     assert world.cards.timeline(str(mother)).cost_usd == pytest.approx(5.75)  # its own work: not aligned with its cost
 
@@ -213,7 +213,7 @@ def test_a_mother_s_parts_models_and_families_add_up_to_its_total(world, mother)
     assert sum(p.cost_usd for p in got.parts) == pytest.approx(got.total_usd)
     assert sum(m.cost_usd for m in got.models) == pytest.approx(got.total_usd)
     assert sum(f.cost_usd for f in got.families) == pytest.approx(got.total_usd)
-    assert sum(p.cost_usd for p in got.phases) == pytest.approx(5.75)  # the phases are its own work
+    assert sum(p.cost_usd for p in got.phases) == pytest.approx(5.75)
 
 
 def test_a_board_s_cost_counts_each_run_once(world, mother):

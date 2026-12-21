@@ -71,10 +71,10 @@ def test_a_stale_quota_is_read_again_by_the_probe_once_per_half_hour(world, acco
         ("seven_day", 0.76, "2026-11-09T15:00:00Z", "allowed_warning")
     ]
     clock.at = "2026-11-09T09:20:00Z"
-    accounts.probe()  # fresh: nothing to do
+    accounts.probe()
     clock.at = "2026-11-09T09:40:00Z"
     assert not accounts.quota().fresh
-    accounts.probe()  # stale, and the probe tried more than 30 min ago
+    accounts.probe()
     assert probes(world) == 2
 
 
@@ -160,9 +160,6 @@ def test_the_rules_of_staleness():
     assert probe_due(Quota(), now) and not probe_due(Quota(probed_at="2026-11-09T09:45:00Z"), now)
 
 
-# ------------------------------------------------------------------------------------------------------------------ the history
-
-
 def week(used, at="2026-11-12T00:00:00Z"):
     """What the probe reports: the window of 7 days at `used`, starting again at `at`."""
     return {"status": "allowed", "rateLimitType": "seven_day", "utilization": used, "resetsAt": seconds("1970-01-01T00:00:00Z", at)}
@@ -189,8 +186,8 @@ def test_nothing_read_nothing_kept(accounts):
 
 def test_the_pass_keeps_the_newest_reading_once_and_one_per_slot_of_5_minutes(world, accounts, clock):
     assert measured(world, accounts, clock, "2026-11-09T09:00:00Z", 0.40).at == "2026-11-09T09:00:00Z"
-    assert accounts.sample() == QuotaSampled()  # nothing newer
-    measured(world, accounts, clock, "2026-11-09T09:03:00Z", 0.41)  # the same slot: the newest of the slot replaces it
+    assert accounts.sample() == QuotaSampled()
+    measured(world, accounts, clock, "2026-11-09T09:03:00Z", 0.41)
     measured(world, accounts, clock, "2026-11-09T09:06:00Z", 0.43)
     h = accounts.history("24h")
     assert points(h) == [("2026-11-09T09:03:00Z", 0.41, False), ("2026-11-09T09:06:00Z", 0.43, False)]
@@ -201,7 +198,7 @@ def test_the_pass_keeps_what_the_runs_read(world, accounts, clock):
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
     world.agent.rate_limits(run, RateWindowView(kind="five_hour", used=0.2, resets_at="2026-11-08T14:00:00Z", status="allowed"))
     world.debussy.sweep()  # the world's pass: the account's comes first (the PACE barrier judges a fresh reading), Session then reads the run
-    world.debussy.sweep()  # and the next pass keeps what it read
+    world.debussy.sweep()
     assert accounts.sample() == QuotaSampled()
     clock.at = "2026-11-08T11:00:00Z"
     [series] = accounts.history("24h").series
@@ -243,9 +240,6 @@ def test_the_history_s_rules():
     ]
 
 
-# ------------------------------------------------------------------------------------------------------------------- the level
-
-
 def window(used=0.5, status="allowed", resets_at=""):
     return QuotaWindow(kind="seven_day", used=used, resets_at=resets_at, status=status)
 
@@ -281,9 +275,6 @@ def test_the_quota_s_level_is_its_worst_window_s_and_neutral_without_any():
     assert quota_of([None], None, "", "2026-11-09T09:30:00Z").level == "neutral"
 
 
-# ------------------------------------------------------------------------------------------------------------------------ target
-
-
 def spent(kind, used, resets_at, status="allowed"):
     return QuotaWindow(kind=kind, used=used, resets_at=resets_at, status=status)
 
@@ -301,7 +292,7 @@ def judged(w, now="2026-11-09T12:00:00Z", seen=None):
         ("five_hour", "2026-11-09T14:30:00Z", 0.5),  # 2h30 gone of 5h
         ("seven_day", "2026-11-13T00:00:00Z", 0.5),  # 3d12h gone of 7d
         ("seven_day_opus", "2026-11-13T00:00:00Z", 0.5),
-        ("five_hour", "2026-11-09T17:00:00Z", 0.0),  # starts now
+        ("five_hour", "2026-11-09T17:00:00Z", 0.0),
         ("five_hour", "2026-11-09T20:00:00Z", 0.0),  # more than a window left: not yet started, held at 0
     ],
 )
@@ -319,16 +310,16 @@ def test_the_pace_is_the_share_used_against_the_target_within_the_tolerance(used
 
 def test_a_window_with_no_target_has_an_unknown_pace():
     for w, seen in (
-        (spent("monthly", 0.5, "2026-11-13T00:00:00Z"), None),  # its length is not known
-        (spent("five_hour", 0.5, ""), None),  # nor when it resets
-        (spent("five_hour", 0.5, "2026-11-09T11:00:00Z"), "2026-11-09T10:00:00Z"),  # it started again since it was read: not known
+        (spent("monthly", 0.5, "2026-11-13T00:00:00Z"), None),
+        (spent("five_hour", 0.5, ""), None),
+        (spent("five_hour", 0.5, "2026-11-09T11:00:00Z"), "2026-11-09T10:00:00Z"),
     ):
         out = judged(w, seen=seen)
         assert out.target is None and out.pace == "unknown"
 
 
 def test_the_quota_is_within_a_level_when_its_worst_window_is_no_worse_and_an_unknown_one_is_within_any(world, accounts, clock):
-    assert accounts.within("ok") and accounts.within("warn")  # never read: neutral
+    assert accounts.within("ok") and accounts.within("warn")
     run = world.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd="."))).run
     world.agent.rate_limits(run, RateWindowView(kind="seven_day", used=0.8, resets_at="2026-11-12T00:00:00Z", status="allowed"))
     world.sessions.sweep()
@@ -336,8 +327,6 @@ def test_the_quota_is_within_a_level_when_its_worst_window_is_no_worse_and_an_un
     assert accounts.quota().level == "warn"
     assert (accounts.within("ok"), accounts.within("warn")) == (False, True)
 
-
-# ------------------------------------------------------------------------------------------------- the quota closed (card 129, ADR 0094)
 
 SEEN_AT = "2026-11-09T09:00:00Z"
 LATER = "2026-11-09T16:00:00Z"
@@ -382,8 +371,6 @@ def test_an_allowed_window_does_not_close_the_quota():
     ok = QuotaWindow(kind="seven_day", used=0.99, resets_at=LATER, status="allowed_warning")
     assert closed_at(ok, "2026-11-09T09:30:00Z").closed is None
 
-
-# ---------------------------------------------------------------------------------------------------------------------- a login forgets the probe's failure
 
 LOGGED_OUT = {"loggedIn": False, "authMethod": "none", "apiProvider": "firstParty"}
 MARIE = {"loggedIn": True, "authMethod": "claude.ai", "email": "marie@example.org", "orgName": "Marie", "subscriptionType": "pro"}

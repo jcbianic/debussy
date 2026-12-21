@@ -104,7 +104,7 @@ def refused(fn):
 def test_a_questionnaire_with_no_answer_suspends_the_verdict(card, tmp_path):
     put(card, "framing", tmp_path, "cadrage.md")
     assert awaited(card) == ["framing"]
-    put(card, "questions", tmp_path, "q.toml", QUESTIONS)  # implicitly interactive: the type is
+    put(card, "questions", tmp_path, "q.toml", QUESTIONS)
     assert awaited(card) == []
 
 
@@ -112,7 +112,7 @@ def test_answered_and_the_framing_deposited_again_the_verdict_is_awaited(card, t
     put(card, "framing", tmp_path, "cadrage.md")
     q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
     answer(card, q.id, "mobile")
-    assert awaited(card) == []  # one question left
+    assert awaited(card) == []
     answer(card, q.id, "sort")
     assert awaited(card) == []  # the answer opens nothing: the framing was deposited before the questionnaire
     put(card, "framing", tmp_path, "cadrage-v2.md")
@@ -135,7 +135,7 @@ def test_a_new_questionnaire_that_opens_a_question_suspends_the_verdict_again_un
     answer(card, q.id, "sort")
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert awaited(card) == ["framing"]
-    q2 = put(card, "questions", tmp_path, "q2.toml", QUESTIONS + THIRD)  # one more question: it waits for its answer
+    q2 = put(card, "questions", tmp_path, "q2.toml", QUESTIONS + THIRD)
     assert awaited(card) == []
     card.cards.write("1", Answer(artifact=q2.id, question="density", option="tight"), DIRECTOR)
     assert awaited(card) == []  # answered, but the framing predates the answer
@@ -149,7 +149,7 @@ def test_a_questionnaire_deposited_again_with_nothing_open_leaves_the_framing_aw
     answer(card, q.id, "sort")
     put(card, "framing", tmp_path, "cadrage.md")
     assert awaited(card) == ["framing"]
-    put(card, "questions", tmp_path, "q2.toml", QUESTIONS)  # identical: every answer stands, nothing is asked
+    put(card, "questions", tmp_path, "q2.toml", QUESTIONS)
     assert awaited(card) == ["framing"]
     assert card.cards.get("1").activity.word == "awaits"
 
@@ -173,7 +173,7 @@ def test_a_handler_that_deposits_its_questionnaire_and_framing_again_after_each_
         card.cards.write(
             "1", Answer(artifact=q.id, question=name, option={"mobile": "keep", "sort": "activity", "density": "tight"}[name]), DIRECTOR
         )
-    deposit_both(2)  # the handler's answer to the send: the same pieces, deposited again
+    deposit_both(2)
     assert awaited(card) == ["framing"]
     assert card.cards.get("1").activity.word == "awaits"
 
@@ -194,8 +194,8 @@ def test_a_choice_on_a_questionnaire_is_a_prototype_s_answer_too(card, tmp_path)
     answer(card, q.id, "sort")
     put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
     put(card, "framing", tmp_path, "cadrage.md")
-    assert awaited(card) == []  # the prototype waits
-    answer(card, q.id, "mobile")  # a choice, after the prototype
+    assert awaited(card) == []
+    answer(card, q.id, "mobile")
     assert awaited(card) == []  # the choice makes the framing stale
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert awaited(card) == ["framing"]
@@ -210,9 +210,9 @@ def test_a_prototype_with_no_flag_suspends_nothing(card, tmp_path):
 def test_the_flag_is_refused_on_a_type_that_is_never_interactive_and_accepted_on_the_others(card, tmp_path):
     assert refused(lambda: put(card, "notes", tmp_path, "n.md", interactive=True)) == (Kind.INVALID, "INTERACTIVE")
     assert refused(lambda: put(card, "framing", tmp_path, "c.md", interactive=True)) == (Kind.INVALID, "INTERACTIVE")
-    assert card.cards.get("1").artifacts == []  # nothing was kept
+    assert card.cards.get("1").artifacts == []
     assert put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True).id
-    assert put(card, "questions", tmp_path, "q.toml", QUESTIONS, interactive=True).id  # redundant, not refused
+    assert put(card, "questions", tmp_path, "q.toml", QUESTIONS, interactive=True).id
 
 
 @pytest.mark.parametrize("line", ['interactive = "sometimes"', "interactive = true"])
@@ -232,7 +232,7 @@ def test_the_grammar_says_what_each_type_does(world):
 def test_a_framing_deposited_after_the_questionnaire_is_not_awaited_once_it_is_answered(card, tmp_path):
     q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
     put(card, "framing", tmp_path, "cadrage.md")
-    assert awaited(card) == []  # suspended: the questionnaire waits
+    assert awaited(card) == []
     answer(card, q.id, "mobile")
     answer(card, q.id, "sort")
     assert awaited(card) == []  # the answers make the framing stale: no verdict until it is deposited again
@@ -273,13 +273,13 @@ def test_answered_and_the_handler_stopped_without_the_framing_the_card_is_idle_a
     answer(card, q.id, "sort")
     rest(card)
     assert waits(card) == ("idle", "handler", "redéposer « Le cadrage » (antérieur aux réponses)")
-    assert listed(card) == []  # the Director is not the one who waits
+    assert listed(card) == []
     put(card, "framing", tmp_path, "cadrage-v2.md")
     assert listed(card) == [1]
     assert waits(card)[:2] == ("awaits", "director")
     assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
     card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"), DIRECTOR)
-    assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
+    assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]
 
 
 def test_the_same_with_a_prototype_and_its_answer(card, tmp_path):
@@ -293,7 +293,7 @@ def test_the_same_with_a_prototype_and_its_answer(card, tmp_path):
     assert listed(card) == [1]
     assert [m.refused != "" for m in card.cards.get("1").moves if m.state == "build"] == [True]
     card.cards.write("1", Decide(seen=seen_of(card.cards, "1"), decision="framing", option="go"), DIRECTOR)
-    assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]  # the Go opens `build`
+    assert [m.refused for m in card.cards.get("1").moves if m.state == "build"] == [""]
 
 
 def told(w):
@@ -307,7 +307,7 @@ def test_the_answers_message_ends_with_what_the_verdict_will_be_taken_on(card, t
     put(card, "framing", tmp_path, "cadrage.md")
     q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
     answer(card, q.id, "mobile")
-    assert LINE not in told(card)  # a question is still open: nothing is due yet
+    assert LINE not in told(card)
     answer(card, q.id, "sort")
     assert LINE in told(card)
     assert told(card).endswith(LINE)
@@ -317,11 +317,11 @@ def test_a_prototype_answer_says_it_too(card, tmp_path):
     put(card, "maquette", tmp_path, "m.html", PAGE, interactive=True)
     put(card, "framing", tmp_path, "cadrage.md")
     card.cards.write("1", Write(kind="prototype-answer", text="Plutôt la variante B."), DIRECTOR)
-    assert told(card) == f"Retour sur le prototype : Plutôt la variante B.\n{LINE}"  # the words first, then the line
+    assert told(card) == f"Retour sur le prototype : Plutôt la variante B.\n{LINE}"
 
 
 def test_an_answer_on_a_card_with_no_decision_on_pieces_says_nothing_more(card, tmp_path):
-    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)  # the framing was never deposited: nothing was made stale
+    q = put(card, "questions", tmp_path, "q.toml", QUESTIONS)
     answer(card, q.id, "mobile")
     answer(card, q.id, "sort")
     assert "se prendra" not in told(card)
@@ -379,11 +379,8 @@ def test_a_verdict_receivable_opens_the_state_it_guards(card, tmp_path):
     answer(card, q.id, "sort")
     put(card, "framing", tmp_path, "cadrage-v2.md")
     decide(card)
-    assert held(card) == []  # taken: not asked any more
-    assert {m.state: m.refused for m in card.cards.get("1").moves}.get("build") == ""  # the green verdict, fresh, admits it
-
-
-# ---- the handler at rest is told once what the verdict awaits (card 461, T2)
+    assert held(card) == []
+    assert {m.state: m.refused for m in card.cards.get("1").moves}.get("build") == ""
 
 
 def nudges(w):
@@ -412,7 +409,7 @@ def test_the_same_key_tells_nothing_again_and_a_new_answer_tells_again(card, tmp
     assert len(nudges(card)) == 1
     rest(card)
     card.cards.sweep()
-    assert len(nudges(card)) == 1  # same key
+    assert len(nudges(card)) == 1
     card.cards.write("1", Write(kind="prototype-answer", text="Finalement A."), DIRECTOR)
     rest(card)
     card.cards.sweep()
@@ -422,7 +419,7 @@ def test_the_same_key_tells_nothing_again_and_a_new_answer_tells_again(card, tmp
 def test_a_card_that_awaits_the_director_or_works_is_told_nothing(card, tmp_path):
     put(card, "framing", tmp_path, "cadrage.md")
     card.cards.sweep()
-    assert nudges(card) == []  # fresh framing: the Director's turn
+    assert nudges(card) == []
     rest(card)
     card.cards.sweep()
     assert nudges(card) == []

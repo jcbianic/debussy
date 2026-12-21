@@ -76,8 +76,8 @@ elif args[:1] == ["mcp"]:
             at = given.index("--scope")
             assert given[at + 1] == "local", given
             del given[at : at + 2]
-        _, _, flag, transport, name, url, *rest = given  # `add --transport T name url [--header "K: V"]…`
-        if state.get("add_fails"):  # a refusal that repeats its command line
+        _, _, flag, transport, name, url, *rest = given
+        if state.get("add_fails"):
             print(f"error: could not add {name}: {' '.join(args)}; bad token {' '.join(rest).split('Bearer ')[-1]}", file=sys.stderr)
             sys.exit(1)
         if name in servers:

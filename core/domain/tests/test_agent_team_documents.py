@@ -39,15 +39,15 @@ def team(world):
     return world
 
 
-def test_a_session_is_shown_what_its_team_keeps_and_nothing_else(team):  # 420:C2
+def test_a_session_is_shown_what_its_team_keeps_and_nothing_else(team):
     ravel = playing(team, "ravel")
-    deep = Caller("session", team.assignments.tell(Delegation(to="poulenc", text="x"), ravel).session)  # one level down the chain
+    deep = Caller("session", team.assignments.tell(Delegation(to="poulenc", text="x"), ravel).session)
     seen = team.assignments.team_documents("", deep)
     assert seen.owner == "ticket:7"
     assert [k.agent for k in seen.keepers] == ["satie", "ravel"]  # faure keeps, but is not of the team; poulenc keeps nothing
 
 
-def test_keepers_are_sorted_by_name_each_with_its_paths_in_the_files_order(team):  # 420:C3
+def test_keepers_are_sorted_by_name_each_with_its_paths_in_the_files_order(team):
     seen = team.assignments.team_documents("ticket:7")
     assert [(k.agent_name, [p.path for p in k.kept]) for k in seen.keepers] == [
         ("Alpha", ["repo:docs/b.md", "instance:roadmap", "repo:docs/a.md"]),
@@ -55,22 +55,22 @@ def test_keepers_are_sorted_by_name_each_with_its_paths_in_the_files_order(team)
     ]
 
 
-def test_a_strict_path_keeps_its_mode(team):  # 420:C8
+def test_a_strict_path_keeps_its_mode(team):
     [alpha, _] = team.assignments.team_documents("ticket:7").keepers
     assert [p.mode for p in alpha.kept] == ["shared", "strict", "shared"]
 
 
-def test_a_team_that_keeps_nothing_is_an_empty_answer(team):  # 420:C4
+def test_a_team_that_keeps_nothing_is_an_empty_answer(team):
     team.members = lambda owner: ("ticket:9", ["poulenc"])
     seen = team.assignments.team_documents("ticket:9")
     assert (seen.owner, seen.keepers) == ("ticket:9", [])
 
 
-def test_without_a_team_it_is_invalid_and_an_unknown_owner_is_not_found(team):  # 420:C5
+def test_without_a_team_it_is_invalid_and_an_unknown_owner_is_not_found(team):
     kind, code, why = kind_of(lambda: team.assignments.team_documents())
     assert (kind, code) == (Kind.INVALID, "OWNER") and "--owner" in why
     kind, code, why = kind_of(lambda: team.assignments.team_documents("ticket:99"))
     assert (kind, code) == (Kind.NOT_FOUND, "OWNER") and "ticket:99" in why
-    team.members = lambda owner: None  # a session whose root has no team
+    team.members = lambda owner: None
     kind, code, why = kind_of(lambda: team.assignments.team_documents("", playing(team, "ravel")))
     assert (kind, code) == (Kind.INVALID, "OWNER") and "--owner" in why

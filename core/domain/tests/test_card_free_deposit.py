@@ -49,8 +49,8 @@ def refused(fn):
 @pytest.fixture
 def landing(world):
     world.define("livraison", BOARD)
-    world.cards.create(NewCard(title="La PR", board="livraison"))  # its handler, id-0001
-    world.cards.create(NewCard(title="Une autre", board="livraison"))  # id-0002
+    world.cards.create(NewCard(title="La PR", board="livraison"))
+    world.cards.create(NewCard(title="Une autre", board="livraison"))
     return world
 
 
@@ -111,7 +111,7 @@ def test_two_free_deposits_of_a_word_are_two_versions(landing, file):
 
 @pytest.mark.proves("340:C6")
 def test_a_free_deposit_named_after_a_declared_type_opens_no_gate(landing, file):
-    shut = refused(lambda: landing.cards.set("2", Change.to_state("landing")))  # a card with no deposit at all
+    shut = refused(lambda: landing.cards.set("2", Change.to_state("landing")))
     landing.cards.deposits.deposit("1", "free:notes", [file], HANDLER)
     assert shut[0] == Kind.REFUSED
     assert refused(lambda: landing.cards.set("1", Change.to_state("landing"))) == shut

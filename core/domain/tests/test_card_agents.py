@@ -90,7 +90,7 @@ def test_a_steward_that_wrote_on_the_card_is_an_agent_of_it_with_its_sessions_co
     world.cards.write(card, Progress(text="Toujours."), steward)
     got = {a.id: a for a in world.cards.get(card).agents}
     assert list(got) == ["card-handler", "steward"]
-    assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)  # one session, whatever its lines
+    assert (got["steward"].interventions, got["steward"].session) == (1, steward.ref)
 
 
 def test_its_handler_leads_the_agents_even_when_another_came_before(world):
@@ -127,9 +127,6 @@ def test_a_session_of_no_agent_given_to_the_card_is_listed_last_as_without_agent
         [loose.session],
     )
     assert (got[-1].title, got[-1].description) == ("", "")
-
-
-# ---- the conversation, the card in its context
 
 
 def test_the_director_talks_to_an_agent_told_which_card_it_is_about(card, world):
