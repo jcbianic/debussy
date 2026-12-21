@@ -4,7 +4,7 @@ import { tk } from "../../../../app/utils/i18n.ts";
 
 const NUMBERS = { fr: new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }), en: new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }) };
 
-const codePoints = (text: string): number => [...text].length;
+const codePoints = (text: string): number => [...text].length;   // `.length` counts UTF-16 units and would call whole an extract with emoji
 
 export function textSize(n: number, { language, t, label }: Tongue): string {
   const numbers = NUMBERS[language];

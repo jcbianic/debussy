@@ -16,7 +16,7 @@ export function useInstanceDraft(instance: () => string) {
     try { draft.value = await api.publishDraft(); } catch (e) {
       const refusal = instanceRefusal(e, "publish", tongue.value);
       if (!refusal) throw e;
-      await refreshNuxtData(["instance-upkeep"]);
+      await refreshNuxtData(["instance-upkeep"]);   // the alert shows at once if it was missing
       throw new Error(refusal, { cause: e });
     }
   });

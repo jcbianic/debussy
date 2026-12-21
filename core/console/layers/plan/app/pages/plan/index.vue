@@ -10,9 +10,9 @@ const triage = usePlanTriage(cut);
 await triage.ready;
 const tab = computed(() => planTab(route.query));
 const road = usePlanRoadmap(cut);
-await road.ready;
+await road.ready;   // read on the server too: the road is drawn as the browser will
 const team = usePlanTeam();
-await team.ready;
+await team.ready;   // the team is read on the server too: the rail is drawn as the browser will
 const router = useRouter();
 const recruit = computed({
   get: () => planRecruit(route.query),

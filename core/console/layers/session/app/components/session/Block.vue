@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// only drawn once the whole is there
+// Only drawn once the whole is there: an extract has no Copier, it would copy half.
 defineProps<{ label: string; name?: string; text: string; out?: boolean; bad?: boolean; testId: string }>();
 const tongue = useTongue();
 const { t } = useI18n();

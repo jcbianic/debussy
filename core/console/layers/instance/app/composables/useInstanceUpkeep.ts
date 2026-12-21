@@ -25,7 +25,7 @@ export function useInstanceUpkeep() {
     try { await api.restart(); } catch (e) {
       const refusal = instanceRefusal(e, "restart", tongue.value);
       if (!refusal) throw e;
-      await refreshNuxtData(["instance-upkeep"]);
+      await refreshNuxtData(["instance-upkeep"]);   // the alert shows at once if it was missing
       throw new Error(refusal, { cause: e });
     }
     transition.value = { kind: "restart", phase: "asked" };

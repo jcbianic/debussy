@@ -2,7 +2,7 @@
 import { isApiKey, isKeyAccount, providerIdentity, providerPhase, providerPill, providerSteps } from "../utils/accountProvider";
 import type { Account, AccountCheck, AccountKey } from "../utils/account";
 
-const ADOPT_EVERY = 3_000, ADOPT_MS = 120_000;
+const ADOPT_EVERY = 3_000, ADOPT_MS = 120_000;   // outside the ledger (nothing tells the console that the browser of this machine concluded), for 2 min at most
 
 export function useAccountProvider(harness: string) {
   const tongue = useTongue();

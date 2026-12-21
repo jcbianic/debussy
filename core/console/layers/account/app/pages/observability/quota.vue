@@ -11,7 +11,7 @@ const period = ref<AccountQuotaPeriod>("24h");
 const { quota, measure, measuring, measureFailure } = useAccountQuota({ look: true });
 const past = useAccountQuotaHistory(period);
 await past.ready;
-const now = useNow();
+const now = useNow();   // when the windows reset, drawn alike by the server and the browser
 const { history } = past;
 </script>
 

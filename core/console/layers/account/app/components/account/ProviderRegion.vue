@@ -6,14 +6,14 @@ const { t } = useI18n();
 const tongue = useTongue();
 const p = useAccountProvider(props.harness);
 const identity = providerIdentity(props.harness);
-const api = ref(false);
+const api = ref(false);   // « Utiliser une clé API »: the words of the API key, nothing else changes
 const words = computed(() => providerWords(p.account.value, api.value));
 const billed = computed(() => isApiKey(p.account.value));
 const isKey = computed(() => isKeyAccount(p.account.value));
 const providers = useAccountProviders();
 const { removing, removeFailure } = providers;
 async function remove(harness: string) { if (await providers.remove(harness)) emit("removed"); }
-const now = useNow();
+const now = useNow();   // since when the quota and the check were read, drawn alike by the server and the browser
 const code = ref("");
 function send() { void p.send(code.value.trim()); code.value = ""; }
 const connected = computed(() => p.phase.value === "in" || p.phase.value === "differs");

@@ -17,7 +17,7 @@ export function useInstanceUpdate() {
       try { await api.apply(version); } catch (e) {
         const refusal = instanceRefusal(e, "update", tongue.value);
         if (!refusal) throw e;
-        await refreshNuxtData(["instance-upkeep"]);
+        await refreshNuxtData(["instance-upkeep"]);   // the alert shows at once if it was missing
         throw new Error(refusal, { cause: e });
       }
       transition.value = { kind: "update", phase: "asked" };
