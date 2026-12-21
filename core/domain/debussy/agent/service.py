@@ -542,6 +542,9 @@ class Assignments:
         owner = at.owner if at is not None else "director"
         thread = (at.thread if at is not None else "") or "talk"
         ref = d.parse_owner(owner).ref
+        owned = self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments
+        talks = [a for a in owned if a.thread == thread]
+        lots = thread.startswith("lot:")  # a lot's own conversation: its name is free among those of the owner's lots, whatever their threads
         subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
         prefix, place = (
             ("steward", ref)
@@ -550,11 +553,10 @@ class Assignments:
             if subject
             else ("stage", f"{ref}-{thread.removeprefix('stage-talk:')}")
             if thread.startswith("stage-talk:")
+            else ("lot", ref)
+            if lots
             else ("talk", f"{ref}-{id}" if ref else id)
         )  # what the name composed says (a name is made, never read)
-        talks = [
-            a for a in self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments if a.thread == thread
-        ]
         if director_only:
             if mine is None and not error and not self.list(role=id, archived=None).total:
                 raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
@@ -570,7 +572,7 @@ class Assignments:
             )
         if held is not None:
             return self._tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
-        name = free(prefix, place, talks)
+        name = free(prefix, place, [a for a in owned if a.thread.startswith("lot:")] if lots else talks)
         born = opening_title(said) or clipped_title(f"Conversation avec {self._persona_name(id)}")
         birth = (
             at.model_copy(update={"role": id, "thread": thread})

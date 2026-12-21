@@ -651,8 +651,8 @@ INTERFACE = {
         55,
     ),
     "board": (
-        82,
-        76,
+        83,
+        77,
     ),
     "card": (
         121,
@@ -2413,6 +2413,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed: a format, drawn from the code
     "board/prompts.py": {
         "debussy board show",  # where a steward reads its board
+        "debussy card list",  # where the steward of a lot reads its cards, in `lot` (card 598: a pointer, no instruction)
         "debussy board check",  # the oracle of the grammar: where a board's file is checked, in `unreadable`
         "debussy test",  # where a handler reads the board's test steps (`TESTING`)
     },

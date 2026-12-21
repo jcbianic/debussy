@@ -668,6 +668,17 @@ class Recruit(View):
     has_face: bool  # its file gives it an image to fetch
 
 
+class LotTalk(View):
+    """The conversation the Director holds with the steward of one lot (card 598, ADR 0123 D7): the board's conversations of the thread
+    `lot:<name>` not archived (the newest first), the agent of the board's post and its name (empty: the board has none), and whether the
+    lot landed (its conversation is read, no longer written to, until the lot is reopened): said by the brick, the console only shows it."""
+
+    conversations: list[AssignmentView] = []
+    steward: str = ""
+    steward_name: str = ""
+    landed: bool = False
+
+
 class Talks(View):
     """The conversations the Director holds with one recruit of a board (card 42): its assignments owned by the board, newest first,
     archived ones too. `read_only` says how the recruit is held to read: `declared` (it is launched without Write, Edit, NotebookEdit and

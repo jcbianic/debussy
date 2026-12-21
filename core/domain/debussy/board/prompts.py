@@ -8,6 +8,7 @@ steward (`task_steward`). In French, as the Director reads them. The board is de
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Mapping
 
 from debussy.artifact import BACKGROUND_MAX, CONTEXT_MAX, FORMS, NODE_QUESTIONS_MAX, NODES_MAX, STEPS_MAX, WALKTHROUGH_MAX
@@ -156,6 +157,21 @@ def talk(id: str, d: Definition, clone: str) -> str:
             "",
             *([f"Son dépôt est à `{clone}`."] if clone else []),
             f"Le board, son équipe et son journal : `debussy board show --id {id}`.",
+        ]
+    )
+
+
+def lot(id: str, d: Definition, lot: str) -> str:
+    """What the steward of a lot is told first (card 598, ADR 0123 D7), after its post's own brief: whom it speaks to, the lot and its
+    board, and where to read the rest. Data and pointers: what it does and leaves alone is its agent's instructions (ADR 0017, A12)."""
+    return "\n".join(
+        [
+            f"## Conversation sur le lot « {lot} » du board « {d.name} » (`{id}`)",
+            "",
+            "Tu parles au Directeur, depuis la page de ce lot : ce n'est pas le travail d'une carte.",
+            "",
+            f"Les cartes du lot : `debussy card list --board {id} --lot {shlex.quote(lot)}`.",
+            f"Son objectif et son état, le board et son journal : `debussy board show --id {id}`.",
         ]
     )
 

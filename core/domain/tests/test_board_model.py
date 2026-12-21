@@ -1672,6 +1672,7 @@ def test_a_board_says_its_stewards_at_each_scope():
         "board-steward": "Board Steward",
         "stage-steward": "Stage Steward",
         "task-steward": "Task Steward",
+        "lot-steward": "Lot Steward",
     }
 
 
