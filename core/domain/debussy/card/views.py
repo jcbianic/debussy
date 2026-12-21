@@ -1960,6 +1960,7 @@ class CardsAtState(View):
     total: int = (
         0  # the cards at it not archived under the same search and agent: an end state's `cards` may be fewer, the others' are all there
     )
+    lots: dict[str, int] = {}  # an end state's `total` by lot (`""`: none), under the same search, agent and lot; empty elsewhere
 
 
 class SplitGroup(View):
