@@ -12,7 +12,6 @@ const idea = (n: number, title: string, more: Record<string, unknown> = {}) =>
   ({ key: `intake:${n}`, source: "idea", title, brief: "", board: "", group: "", type: "", triage: "raw", reason: "", done_by: null, merged_into: "", card: null, horizon: "", created_at: "2026-12-01T10:00:00Z", created_by: "director", created_by_name: "director", ...more });
 const board = (id: string, name: string, types: string[], more: Record<string, unknown> = {}) => ({ id, name, problem: "", post: false, types: types.map((t) => ({ id: t, label: t })), ...more });
 
-/** A plan whose raw intakes are `raw`, and a gateway that keeps the decisions it is sent, answering each with the change that undoes it. */
 function serve(raw: ReturnType<typeof idea>[]) {
   const live = [...raw];
   const view = () => ({ cut: { columns: "horizon", rows: "none", scope: "all" }, columns: [], triage: live });
@@ -56,7 +55,7 @@ test("the form starts on the first board and its first type, with the brief of t
   assert.deepEqual({ ...result.form.value }, { board: "b1", type: "feature", brief: "Pour le tri" });
   result.form.value = { ...result.form.value, board: "b2" };
   await settle();
-  assert.equal(result.form.value.type, "page");   // the types are the board's
+  assert.equal(result.form.value.type, "page");
   await unmount();
 });
 
@@ -79,7 +78,7 @@ test("making it precise sends triaged unclear; dropping needs a motive; merging 
   await result.clarify();
   assert.deepEqual((gateway.to("POST /api/plan/changes")[0]!.body as { change: unknown }).change, { kind: "triaged", triage: "unclear" });
   result.dropping.value = true;
-  await result.drop();   // no motive: nothing is sent
+  await result.drop();
   assert.equal(gateway.to("POST /api/plan/changes").length, 1);
   result.motive.value = { id: "scope", note: "pas de calendrier" };
   await result.drop();
@@ -98,7 +97,7 @@ test("undo sends the change that undoes the last decision, and each decision tel
   assert.match(nuxt.toasts.at(-1)!.title, /à préciser/);
   await result.undo();
   assert.deepEqual(gateway.to("POST /api/plan/changes")[1]!.body, { key: "intake:1", change: { kind: "triaged", triage: "raw" } });
-  await result.undo();   // nothing left to undo: nothing is sent
+  await result.undo();
   assert.deepEqual(gateway.to("POST /api/plan/changes").map((c) => (c.body as { key: string }).key), ["intake:1", "intake:1"]);
   await unmount();
 });
@@ -134,7 +133,7 @@ test("a plan whose intakes are all sorted, here, is not a first use", async () =
   assert.equal(result.first.value, false);
   await result.clarify();
   assert.equal(result.intakes.value.length, 0);
-  assert.equal(result.first.value, false);   // decided here: it is « all sorted »
+  assert.equal(result.first.value, false);
   await unmount();
 });
 
@@ -205,7 +204,7 @@ test("z does not undo an arming, and an armed intake is not a target of a merge"
   await result.intake.open("intake:6");
   await result.intake.confirm();
   await result.triage.undo();
-  assert.equal(gateway.to("POST /api/plan/changes").length, 0);   // the undo found nothing to undo: an arming is no decision of the plan
+  assert.equal(gateway.to("POST /api/plan/changes").length, 0);
   await unmount();
 });
 
@@ -290,7 +289,7 @@ test("491:C6 an idea noted in a scope of one board is sent with it; in a wider o
 
 test("491:C6 an address that changes without changing the scope leaves the form as typed", async () => {
   serve([idea(1, "A")]);
-  const address = ref(0);   // stands for the route's query: each change gives a new cut, with a new array, the same boards
+  const address = ref(0);
   const { result, unmount } = await mountComposable(() => usePlanTriage(() => ({ columns: "horizon", rows: "none", scope: "all", boards: address.value >= 0 ? ["b2"] : [] })));
   await result.ready;
   result.form.value = { ...result.form.value, brief: "en cours de saisie" };

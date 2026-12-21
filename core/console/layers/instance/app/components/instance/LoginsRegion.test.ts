@@ -1,4 +1,3 @@
-// The logins region on the fake gateway (card 449): the logins and their state, and the notice away from the hub.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Why an intake is dropped: one motive among four, and what to add. Nothing is dropped without a motive. Presenter: it emits the decision.
+// nothing is dropped without a motive
 import type { PlanMotive } from "../../utils/plan";
 
 defineProps<{ busy: boolean }>();

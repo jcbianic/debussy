@@ -16,7 +16,7 @@ export function useInstanceDraft(instance: () => string) {
     try { draft.value = await api.publishDraft(); } catch (e) {
       const refusal = instanceRefusal(e, "publish", tongue.value);
       if (!refusal) throw e;
-      await refreshNuxtData(["instance-upkeep"]);   // the alert shows at once if it was missing
+      await refreshNuxtData(["instance-upkeep"]);
       throw new Error(refusal, { cause: e });
     }
   });
@@ -27,7 +27,7 @@ export function useInstanceDraft(instance: () => string) {
   const now = useNow();
   const state = computed(() => draftState(draft.value, now.value, seen.value?.[instance()] ?? ""));
   const force = computed(() => draftForce(state.value, draft.value));
-  const open = useState("instance-draft-open", () => false);   // shared: the Instance page opens the header's window (a conflict says « Voir le brouillon »)
+  const open = useState("instance-draft-open", () => false);
   watch(open, (isOpen, wasOpen) => {
     const o = draft.value?.outcome;
     if (wasOpen && !isOpen && instance() && state.value === "published" && alerts(o)) seen.value = { ...seen.value, [instance()]: o!.at };

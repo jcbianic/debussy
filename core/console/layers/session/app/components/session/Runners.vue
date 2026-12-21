@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The runners of the register, one line each: the Hub's (the siège, the shared work) and the Directors' machines, by name, with their Director,
-// protocol and last beat; a silent or retired one says since when. Presenter: the register says who is absent (`absent`), the rows only show it;
-// an id is an address, copied and never read (ADR 0076).
+// the register says who is absent (`absent`), the rows only show it; an id is an address, copied and never read (ADR 0076)
 import type { RunnerView } from "../../utils/sessions";
 
 defineProps<{ runners: RunnerView[] }>();
@@ -9,7 +7,6 @@ defineEmits<{ copy: [id: string] }>();
 const { t } = useI18n();
 const { shortTime } = useFormat();
 
-/** What a line says of a runner's presence: gone, silent (with since when) or present. */
 const state = (r: RunnerView) => (r.retired_at ? "retired" : r.absent ? "silent" : "present");
 const heard = (r: RunnerView) => (r.seen_at ? t("session.runners.heard", { when: shortTime(r.seen_at) }) : t("session.runners.never"));
 const presence = (r: RunnerView) => ({

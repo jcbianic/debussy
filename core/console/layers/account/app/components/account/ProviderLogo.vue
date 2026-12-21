@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The mark of a provider, drawn at the head of its section (decorative: its name is beside it).
 defineProps<{ mark: "claude" | "mistral" }>();
 </script>
 

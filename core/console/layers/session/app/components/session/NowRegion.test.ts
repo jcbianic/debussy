@@ -1,5 +1,3 @@
-// The region of what a session is doing now (ADR 0104 D3) on the fake gateway: given a session id and the signature of what its owner knows of it, it reads the
-// session with the last step of its latest run when the signature changes (never on a timer) and hands the run, as the owner draws it, to its slot.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { h } from "vue";

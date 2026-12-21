@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// Who a job is for: the name the brick kept at its deposit, then its places (the agent, then « card · board ») each a link to its page when
-// its kind has one. A click on a link is the link's: it does not choose the row it sits in.
-// Presenter: the job comes in; nothing goes out.
+// a click on a link is the link's: it does not choose the row it sits in
 import type { QueueJob } from "../../utils/queue";
 
 defineProps<{ job: Pick<QueueJob, "owner_name" | "owner_where"> }>();

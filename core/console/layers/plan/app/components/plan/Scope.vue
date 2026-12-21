@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The scope selector of the page: every board, a group of boards, or one board. Presenter: the model is the boards the page is limited to
-// (none: all), choosing an option emits its boards; it does not navigate (the page writes the address).
 import type { PlanScope } from "../../utils/planScope";
 
 const boards = defineModel<string[]>({ required: true });

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-// The region of the page Planification that arms: opened on a ready intake (its key), it reads the load of the intake's board once, shows it
-// in a confirmation, arms through usePlanIntake and asks to be closed. It binds no key. The load is read here and only here: never polled.
-const props = defineProps<{ intakeKey: string; title?: string }>();   // `title`: when the caller knows the intake and the default cut does not hold it (a feature's)
+// the load is read here and only here, never polled
+const props = defineProps<{ intakeKey: string; title?: string }>();
 const emit = defineEmits<{ close: [] }>();
 const intake = usePlanIntake();
 const { plan } = usePlanRead();

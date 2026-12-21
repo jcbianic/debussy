@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// A text read whole, in a block of its own: its label (Entrée, Sortie), the key it belongs to, its size, a Copier that copies exactly what is shown, the text scrolling inside.
-// It is only drawn once the whole is there: an extract has no Copier, it would copy half.
+// only drawn once the whole is there
 defineProps<{ label: string; name?: string; text: string; out?: boolean; bad?: boolean; testId: string }>();
 const tongue = useTongue();
 const { t } = useI18n();

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The field of a conversation's region, written once for the thread and for the start: the owner's words (`composer`: its surface, `dataTest`, label, placeholder, whether
-// it offers files) in a `BaseComposer`, or, without them, the session's own (`SessionComposer`, whose help says whether a run goes). Presenter: the region keeps the draft and sends.
 import type { ComposerSurface } from "~/utils/reword";
 
 defineProps<{

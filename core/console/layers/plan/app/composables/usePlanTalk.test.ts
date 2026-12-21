@@ -1,4 +1,3 @@
-// The conversation with a recruit of the plan: read when one is shown, aimed by useSessionChoice, told through the plan's own route, the team read again after a message.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ref } from "vue";

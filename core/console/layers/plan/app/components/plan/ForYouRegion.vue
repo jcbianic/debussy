@@ -1,11 +1,8 @@
 <script setup lang="ts">
-// The region of the page Planification that lists what is addressed to the Director who reads and may be armed now: each row names the intake,
-// its feature and board, its finished blockers with the handoff version each left, and offers « Armer », which opens the arming (the intake's
-// region). The rows are the brick's (`PlanView.yours`): nothing is filtered here. It acts through usePlanForYou and binds no key.
 const { t } = useI18n();
 const props = withDefaults(defineProps<{ cut?: PlanCut }>(), { cut: () => PLAN_PLAIN_CUT });
 const { rows, refresh } = usePlanForYou(() => props.cut);
-const arming = ref("");   // the intake whose arming is open: its region reads the board's load when it opens
+const arming = ref("");
 const title = computed(() => rows.value.find((r) => r.intake.key === arming.value)?.intake.title);
 </script>
 

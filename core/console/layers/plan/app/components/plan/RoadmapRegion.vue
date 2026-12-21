@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The region of the page Planification that draws the road: the plan at a cut (grouped by feature or board through links that rewrite the address), its horizons in columns, and the placing of an intake or a feature in
-// one of them, and opens the arming of a ready intake (the intake's region). It acts through usePlanRoadmap and binds no key; the page awaits the first read (the region does not). Nothing here makes a card.
 import type { PlanCut } from "../../utils/planAddress";
 
 const props = defineProps<{ cut: PlanCut }>();
@@ -10,7 +8,7 @@ const { columns, rows, releases, problem, empty, busy, failure } = road;
 const tongue = useTongue();
 const cuts = computed(() => planRows(tongue.value, props.cut));
 const axes = computed(() => planColumns(tongue.value, props.cut));
-const arming = ref("");   // the ready intake whose arming is open: its region reads the board's load when it opens, not before
+const arming = ref("");
 </script>
 
 <template>

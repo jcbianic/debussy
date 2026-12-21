@@ -1,4 +1,3 @@
-// The plan's team in the rail, on the fake gateway: the recruits the plan declares, who waits for the Director, a click that opens a conversation, the empty state that names the file.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -12,7 +12,7 @@ test("an intake dropped on a column goes after its last one, and after the one i
   assert.equal(planAfter(columns, "now", "intake:3"), "intake:2");
   assert.equal(planAfter(columns, "next", "intake:3"), "");
   assert.equal(planAfter(columns, "now", "intake:3", "intake:1"), "intake:1");
-  assert.equal(planAfter(columns, "now", "intake:2"), "intake:1");   // it does not follow itself
+  assert.equal(planAfter(columns, "now", "intake:2"), "intake:1");
   assert.equal(planAfter(columns, "now", "intake:2", "intake:2"), "intake:1");
 });
 
@@ -26,10 +26,10 @@ const feature = (n: number): PlanTile => ({ kind: "feature", feature: { key: `fe
 test("a feature dragged to a column follows the last feature of it, never an intake, and an intake never follows a feature", () => {
   const mixed = [{ key: "now", live: false, tiles: [feature(1), tile("intake:1"), feature(2)] }, { key: "next", live: false, tiles: [tile("intake:2")] }];
   assert.equal(planAfter(mixed, "now", "feature:3"), "feature:2");
-  assert.equal(planAfter(mixed, "now", "feature:3", "intake:1"), "feature:2");   // dropped on an intake: it goes after the last feature
+  assert.equal(planAfter(mixed, "now", "feature:3", "intake:1"), "feature:2");
   assert.equal(planAfter(mixed, "now", "feature:3", "feature:1"), "feature:1");
   assert.equal(planAfter(mixed, "next", "feature:3"), "");
-  assert.equal(planAfter(mixed, "now", "intake:3"), "intake:1");   // an intake follows the last intake, not the feature after it
+  assert.equal(planAfter(mixed, "now", "intake:3"), "intake:1");
   assert.equal(planAfter(mixed, "now", "intake:3", "feature:1"), "intake:1");
 });
 

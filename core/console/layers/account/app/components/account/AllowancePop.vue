@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// Mistral Vibe's group in the header's popover: the month's bar with its share, when it starts again (and « au-delà : facturé à l'usage »
-// when going past it is paid by use), or why there is none (an API key pays by use; a key that may not see its usage, which leads to the
-// Compte page); who read it and when. A month reached is said, not held. No button, no pace. Presenter: the card gives it the reading.
 import type { AccountQuota } from "../../utils/account";
 
 const props = defineProps<{ quota: AccountQuota; now: number }>();

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The three steps of a connection, numbered: each to come, under way, done or failed, with its advice (said) and, below, what the person does
-// (a slot per step). Presenter: the section says the words and the states.
 import type { StepState } from "../../utils/accountProvider";
 import { tk, type MessageKey } from "../../../../../app/utils/i18n.ts";
 

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The runners of Observabilité, whole: its fold (« Ateliers »), what it reads (`useSessionRunners`) and the id it copies. Region (ADR 0104 D3):
-// it takes nothing, the page places it. Nothing to draw while the gateway has not answered.
 const { t } = useI18n();
 const { runners, ready } = useSessionRunners();
 await ready;   // the server draws what it read (ADR 0104 D3)

@@ -87,9 +87,9 @@ const withPacing = (pacing: object, extra: object = {}) => mounted({ account: AC
 
 test("its popover asks for the pace: the mode, and in target mode the window followed", async () => {
   const { find, emitted, set } = await withPacing(PACING());
-  assert.equal(find("[data-test=quota-pace-window]"), null);  // burn: no window to choose
+  assert.equal(find("[data-test=quota-pace-window]"), null);
   (find("[data-test=quota-pace-target]") as HTMLElement).click();
-  assert.deepEqual(emitted.pace, [["target", "seven_day"]]);  // the window kept
+  assert.deepEqual(emitted.pace, [["target", "seven_day"]]);
   await set({ quota: { reading: reading([win("seven_day", 0.62)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: PACING({ mode: "target" }) } });
   (find("[data-test=quota-pace-kind-five_hour]") as HTMLElement).click();
   assert.deepEqual(emitted.pace.at(-1), ["target", "five_hour"]);
@@ -106,7 +106,7 @@ test("its popover says what the pace holds, or that it is within the target, and
   await set({ quota: { reading: reading([win("seven_day", 0.4)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: PACING({ mode: "target" }) } });
   assert.match(find("[data-test=quota-pace-state]")!.textContent!, /dans la cible/);
   await set({ quota: { reading: reading([win("seven_day", 0.4)]), level: "ok", fresh: true, probed_at: null, problem: "", expected: NONE, pacing: PACING() } });
-  assert.equal(find("[data-test=quota-pace-state]"), null);  // burn holds nothing to say
+  assert.equal(find("[data-test=quota-pace-state]"), null);
 });
 
 test("in target mode the card stays reachable without a reading; in burn it has nothing to show", async () => {
@@ -172,7 +172,7 @@ test("463:C11 no provider added, no card, whatever was read", async () => {
   const { find, set } = await mounted({ providers: [] });
   assert.equal(find("[data-test=quota-card]"), null);
   await set({ providers: [{ harness: "claude", name: "Claude Code", added: false }, { harness: "vibe", name: "Mistral Vibe", added: true }] });
-  assert.equal(find("[data-test=quota-card]"), null);   // Claude's windows are not drawn for a provider not added, and Mistral has no reading here
+  assert.equal(find("[data-test=quota-card]"), null);
   await set({ providers: BOTH });
   assert.notEqual(find("[data-test=quota-card]"), null);
 });

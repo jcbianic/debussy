@@ -6,7 +6,6 @@ const FR_TONGUE = tongueOf("fr");
 const NOW = Date.parse("2026-11-09T10:00:00Z");
 const win = (o: Partial<AccountQuotaWindow>): AccountQuotaWindow => ({ kind: "seven_day", used: 0.5, resets_at: "", status: "allowed", reset: false, level: "ok", target: null, pace: "unknown", ...o });
 
-// Mistral Vibe's month: the allowance of a key, read at Mistral.
 const month = (o: Partial<AccountQuotaWindow> = {}): AccountQuotaWindow => win({ kind: "month", used: 0.42, resets_at: "2026-12-14T09:00:00Z", ...o });
 const vibe = (o: Partial<AccountQuota> = {}): AccountQuota => ({ reading: { seen_at: "2026-11-09T09:48:00Z", windows: [], source: "provider", session_name: "", blank: "" }, level: "ok", fresh: true, probed_at: null, problem: "", ...o } as AccountQuota);
 

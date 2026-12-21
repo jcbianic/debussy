@@ -15,8 +15,6 @@ const msg = (o: Partial<TreeMessage> & { id: number; sender: string; session: st
   sender_name: o.sender, sender_run: null, run: 1, state: "delivered", delivered_at: o.at, link: null, ...o,
 });
 
-// lead (Director) -> impl-a -> rev; lead -> impl-b; a sister speaks, the Director speaks to lead, a stranger speaks to lead. The links
-// are those the brick would make (core/domain/debussy/session/tree.py): the console does not make them again.
 const tree: Tree = {
   root: "lead", focus: "rev", partial: false, counts: { sessions: 4, runs: 4, running: 1, cost_usd: 0 },
   sessions: [
@@ -214,7 +212,7 @@ test("labels carry the first line of the message, the result is prefixed, the su
   assert.equal(by("m3").sub, "r1 → lu 10:06 par r1 (+3 min)");
   assert.equal(by("m5").sub, "r1 → en attente · 3 min");
   assert.equal(by("m1").sub, "lu par r1");
-  assert.match(by("ia-r1").label, /^résultat r1 : A est/);   // prefixed, cut short of the run label at its arrival
+  assert.match(by("ia-r1").label, /^résultat r1 : A est/);
   assert.equal(by("ia-r1").sub, "");
   assert.equal(by("m2").time, "10:02");
 });
@@ -230,14 +228,14 @@ test("run bars sit on their column between the rows by interpolation; a live run
   const l = sequence(tree, buildPairs(tree), "UTC", NOW, undefined, FR_TONGUE);
   const ys = new Map(l.arrows.map((a) => [a.id, a.y]));
   const ia = l.bars.find((b) => b.session === "ia")!;
-  assert.equal(ia.y1, ys.get("m2"));          // started at the time of m2
-  assert.equal(ia.y2, ys.get("ia-r1"));       // ended at the time of its result
+  assert.equal(ia.y1, ys.get("m2"));
+  assert.equal(ia.y2, ys.get("ia-r1"));
   assert.equal(ia.open, false);
   assert.equal(ia.label, "r1");
   const ib = l.bars.find((b) => b.session === "ib")!;
   const [m3, m4] = [ys.get("m3")!, ys.get("m4")!];
   assert.equal(ib.y1, m3);
-  assert.equal(ib.y2, m4);                    // one minute after m3, exactly when m4 is said
+  assert.equal(ib.y2, m4);
   const lead = l.bars.find((b) => b.session === "lead")!;
   assert.equal(lead.open, true);
   assert.equal(lead.y2, l.height - 6);
@@ -281,7 +279,7 @@ test("a run's label sits left of its bar, where the arrows' labels never start",
   const l = sequence(tree, buildPairs(tree), "UTC", NOW, undefined, FR_TONGUE);
   for (const b of l.bars) assert.ok(b.labelX < b.x - 6, `r${b.n} of ${b.session}`);
   for (const a of l.arrows) {
-    const start = Math.min(a.x1, a.x2) + 4;   // where its label and sub-label begin: just right of the left end's bar
+    const start = Math.min(a.x1, a.x2) + 4;
     for (const b of l.bars) if (Math.abs(b.x - start) < 20) assert.ok(start > b.labelX + 8, "the left end's run label is on the other side of its bar");
   }
 });

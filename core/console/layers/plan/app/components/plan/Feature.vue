@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A feature on the road: its title (which opens its page), its destination and how far it has come, draggable to another horizon like an
-// intake: what it holds goes with it. Presenter: the drag carries its key, the grid asks the placing.
 import type { PlanFeatureView } from "../../utils/plan";
 
 const props = defineProps<{ feature: PlanFeatureView }>();

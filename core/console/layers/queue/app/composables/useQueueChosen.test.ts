@@ -20,7 +20,7 @@ test("nothing is chosen until the address says so, and the job of the address is
   nuxt.route.query = { job: "2" };
   await tick(0);
   assert.equal((result.job.value as QueueJob | undefined)?.id, 2);
-  assert.equal(gateway.calls.length, 0);  // it is in the list: nothing to read
+  assert.equal(gateway.calls.length, 0);
   await unmount();
 });
 

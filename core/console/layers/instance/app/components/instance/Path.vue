@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// A long path, short (its last two segments), whole on hover, and a button to copy it.
 const props = defineProps<{ path: string }>();
 const copied = ref(false);
 const { t } = useI18n();

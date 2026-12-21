@@ -91,7 +91,7 @@ test("what was asked is drawn by its sender: the Director to the right by their 
   assert.match(theirs?.querySelector(".persona__head")?.textContent ?? "", /Ravel/);
   assert.equal(theirs?.querySelector("[data-test=bubble]")?.getAttribute("data-side"), "other");
   assert.match(theirs?.querySelector(".chat__seen")?.textContent ?? "", /alpha · .* · lu par ce run/);
-  assert.equal(find("[data-side=in]")?.getAttribute("data-side"), "in");   // the answer keeps its own
+  assert.equal(find("[data-side=in]")?.getAttribute("data-side"), "in");
 });
 
 test("the engine speaks as « Moteur », at the left", async () => {

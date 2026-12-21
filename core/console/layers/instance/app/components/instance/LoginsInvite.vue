@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// « Inviter un Directeur » (card 449): a login and a display name, then the link to hand over (the console composes it; the form holds
-// no rule). A login typed that is invited already points to its row, where « Nouveau lien » is; the gateway's refusals (`ACTIVE`,
-// `REVOKED`, `LOGIN`, `NAME`) are shown under the form in its own words.
 import type { LoginLine } from "../../utils/instanceLogins";
 
 const props = defineProps<{ logins: LoginLine[]; link: string; issued?: string; refused: string; busy: boolean; loopback: boolean }>();

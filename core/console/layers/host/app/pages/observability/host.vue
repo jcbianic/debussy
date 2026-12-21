@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the Observabilité page's tab Machine, the machine Debussy runs on. Its measures now (read again every 10 s), its level, and their history over the chosen
-// period (read when the period changes, and every 5 min). It alone speaks to the brick's composables; the host/ components show.
 import { hostLevelWords, hostTone, type HostPeriod } from "../../utils/host";
 
 definePageMeta({ crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("host.title") }], observability: { label: tk("host.title"), order: 10 } });

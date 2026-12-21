@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The confirmation of an arming, in a dialog: the intake's title, then the load of its board (its place, what works, what waits) and what
-// follows from it for the card about to be born. The load is shown only here, at the moment of arming. Presenter: it emits `confirm`; the
-// region reads the load, arms and closes the dialog.
 import type { PlanArming } from "../../utils/plan";
 
 const props = defineProps<{ title: string; load: PlanArming; busy: boolean; failure: string }>();

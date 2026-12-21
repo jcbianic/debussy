@@ -1,5 +1,3 @@
-// The road's region on the fake gateway: it reads the plan at its cut, draws the horizons in columns, places an intake through its
-// composable, reads again, and says the file's problem. Nothing is asked of /api/cards.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -75,14 +73,14 @@ test("arming a ready tile asks for the board's load only then, arms it, and the 
   gateway.on("GET /api/plan/intakes/1/arming", { key: "intake:1", board: "p", board_name: "Produit", capacity: 0, running: 0, queued: 0, full: false, paused: false, addressee: "", addressee_name: "", runner_name: "", absent: "", received: [] });
   gateway.on("POST /api/plan/intakes/1/arm", () => { armed = true; return { id: 12, title: "Prête", board: "p" }; });
   const { find, findAll } = await region();
-  assert.equal(gateway.to("GET /api/plan/intakes/1/arming").length, 0);   // the load is not read before the Director asks to arm
+  assert.equal(gateway.to("GET /api/plan/intakes/1/arming").length, 0);
   (find("[data-test=plan-tile-arm]") as HTMLButtonElement).click();
   await settle();
   assert.equal(gateway.to("GET /api/plan/intakes/1/arming").length, 1);
   find("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await settle();
   assert.equal(gateway.to("POST /api/plan/intakes/1/arm").length, 1);
-  assert.equal(find("form"), null);   // the confirmation closed
+  assert.equal(find("form"), null);
   const live = findAll("[data-test=plan-column]")[0]!;
   assert.equal(live.querySelectorAll("[data-test=plan-tile]").length, 1);
   assert.equal(live.querySelector("[data-test=plan-tile-horizon]"), null);

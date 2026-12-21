@@ -12,7 +12,6 @@ startEach(import.meta.url);
 const palettes = [{ word: "aurore", source: "acme/s", version: "abc1234", state: "to_pull" }] as PaletteOffer[];
 const styles = [{ word: "mat", source: "acme/s", state: "to_pull" }, { word: "verre", source: "acme/t", state: "pulled" }] as StyleOffer[];
 
-/** The page's composable, with an `onChange` that counts, and the offers the layout would have read. */
 async function page() {
   nuxt.data.set(copiedKey("palettes"), { data: shallowRef(palettes), error: shallowRef(undefined) });
   const changes = { n: 0 };

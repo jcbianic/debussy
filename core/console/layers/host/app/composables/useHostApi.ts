@@ -1,4 +1,3 @@
-// The gateway's relay for the Host brick: a function per route, no rule. The shapes are in utils/host.ts.
 import type { HostHistoryView, HostPeriod, HostView } from "../utils/host";
 
 export const useHostApi = (gateway = useGateway()) => ({   // with the Director's session (ADR 0027)

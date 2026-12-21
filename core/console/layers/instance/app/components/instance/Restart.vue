@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// Restart Debussy (the gateway and the console), for it to read the instance's definition again: in two steps, and nothing to do
-// while a restart is under way. The sessions that run go on.
 defineProps<{ busy: boolean; restarting: boolean }>();
 const emit = defineEmits<{ restart: [] }>();
 const { t } = useI18n();

@@ -1,5 +1,3 @@
-// A provider's section on the fake gateway (card 463, T2a), Claude Code's: the same anatomy at every state (head with its pill, three steps,
-// foot), and the road from « Se connecter » to the quota read: address, code, the forced probe, then Connecté.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";
@@ -20,7 +18,7 @@ const NOT_READ = { reading: null, level: "neutral", fresh: false, probed_at: "20
 const FAILED = { ...NOT_READ, problem: "Claude Code n'a pas dit le quota (délai dépassé)" };
 
 const forced = () => gateway.to("POST /api/account/quota/probe").filter((c) => (c.body as { force: boolean }).force);
-const quotaIs = (quota: object) => { gateway.on("GET /api/account/quota", quota); gateway.on("POST /api/account/quota/probe", quota); };   // the ledger says what the probe found
+const quotaIs = (quota: object) => { gateway.on("GET /api/account/quota", quota); gateway.on("POST /api/account/quota/probe", quota); };
 const shown = async (account: object, quota: object = READ) => {
   gateway.on("GET /api/account", account);
   quotaIs(quota);
@@ -49,7 +47,7 @@ test("463:C7 « Se connecter » puts step 1 under way, with the address; the cod
   assert.deepEqual(steps(findAll), ["current", "wait", "wait"]);
   assert.equal(find("[data-test=account-login-url]")!.getAttribute("href"), LOGIN.url);
 
-  let answer!: (q: object) => void;   // the probe, held: what is said while it reads
+  let answer!: (q: object) => void;
   gateway.on("POST /api/account/login/code", IN);
   gateway.on("POST /api/account/quota/probe", () => new Promise((r) => { answer = r; }));
   await type(find("[data-test=account-login-code]"), " abc#123 ");
@@ -62,7 +60,7 @@ test("463:C7 « Se connecter » puts step 1 under way, with the address; the cod
   answer(READ);
   await settle();
   assert.equal(pill(find), "Connecté");
-  assert.deepEqual(steps(findAll), []);   // the steps give way to the account once checked
+  assert.deepEqual(steps(findAll), []);
   assert.match(find("[data-test=provider-who]")!.textContent!, /marie@example\.org[\s\S]*Claude Max[\s\S]*Atelier[\s\S]*Connecté à l'instant/);
   assert.match(find("[data-test=quota-five_hour]")!.textContent!, /12 %/);
   assert.equal(forced().length, 1);
@@ -130,8 +128,6 @@ test("463:C7 an account that is not the expected one has the pill « Autre compt
   assert.ok(find("[data-test=account-expect]"));
 });
 
-// ---- Mistral Vibe on the same region (card 463, T2b): a key in the instance's folder, so a masked field where Claude Code has a code. Each case
-// of the former Key.test.ts is here, in the region's words.
 const VOUT = { ...OUT, harness: "vibe", hint: "", source: "" };
 const VIN = { ...VOUT, logged_in: true, method: "api_key", provider: "mistral", hint: "abcd", source: ".env", plan: "chat" };
 const VLOGIN = { url: "https://console.mistral.ai/api-keys", started_at: "2026-12-07T10:00:00Z", wants: "key" };
@@ -210,7 +206,7 @@ test("463:C8 a refused key puts its notice under step 2, the page keeps no key, 
 });
 
 test("463:C10 a key given is never drawn back: only its last four characters and where it is read from; the plan is said in words", async () => {
-  const text = async (plan: string) => {   // the key's facts are in « Détails du compte », folded: opened here
+  const text = async (plan: string) => {
     const { find } = await vshown({ ...VIN, plan });
     assert.match(find("[data-test=provider-who]")!.textContent!, /…abcd/);
     await click(find(".disclosure__head"));
@@ -313,7 +309,7 @@ test("463:C13 an adoption that never concludes stops after 2 minutes and says so
   for (let i = 0; i < 40; i++) await tick(3_000);
   const reads = gateway.to("GET /api/account").length;
   await tick(30_000);
-  assert.equal(gateway.to("GET /api/account").length, reads);   // no more reading
+  assert.equal(gateway.to("GET /api/account").length, reads);
   assert.match(find("[data-test=provider-found] [role=alert]")!.textContent!, /rien n'est arrivé en 2 minutes/);
   assert.ok(find("[data-test=account-login-code]"));
 });
@@ -331,7 +327,6 @@ test("463:C13 a Mistral key found says its end, never the key; a key refused sho
   assert.match(find("[data-test=provider-found] [role=alert]")!.textContent!, /n'a pas pris la clé/);
 });
 
-// ---- Mistral speaks of its plan first, an API key is a variant (card 463, T5)
 test("463:C14 Mistral not connected speaks of the plan; « Utiliser une clé API » and « Revenir au forfait » only change the words", async () => {
   const { find, findAll } = await vshown(VOUT);
   const text = () => find("[data-test=provider-region]")!.textContent!;

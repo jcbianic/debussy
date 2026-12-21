@@ -1,7 +1,6 @@
-// The machine now, read again every 10 s (cheap: the gateway reads /proc, or two quick commands on macOS, no ledger), shared under the key "host": the tab Machine and
-// the header's card both read it.
+// shared under the key "host" by the Machine tab and the header's card; cheap to read (no ledger)
 export function useHost() {
   const api = useHostApi();
-  const { ready, data: host, error } = usePolledRead("host", () => api.now(), { ms: 10_000, outside: true });   // the machine read now
+  const { ready, data: host, error } = usePolledRead("host", () => api.now(), { ms: 10_000, outside: true });
   return { ready, host, error };
 }

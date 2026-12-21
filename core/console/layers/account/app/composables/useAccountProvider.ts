@@ -1,17 +1,14 @@
-// One provider's section on the Compte page (card 463, T2a): its account, read once under a key the header shares (the layout reads the same
-// one), each act answering with the account as it now is, its login in steps, and the check that follows a connection: the quota's forced
-// probe (T1), whose answer says whether the connection is proved; for a key (Mistral Vibe's, T2b) the month read at Mistral. Takes the harness
-// and nothing else; the quota's key, the header's, is shared.
+// takes the harness and nothing else; the quota's key, the header's, is shared
 import { isApiKey, isKeyAccount, providerIdentity, providerPhase, providerPill, providerSteps } from "../utils/accountProvider";
 import type { Account, AccountCheck, AccountKey } from "../utils/account";
 
-const ADOPT_EVERY = 3_000, ADOPT_MS = 120_000;   // the account read again every 3 s, for 2 min at most, while the tab is shown
+const ADOPT_EVERY = 3_000, ADOPT_MS = 120_000;
 
 export function useAccountProvider(harness: string) {
   const tongue = useTongue();
   const { t } = useI18n();
   const api = useAccountApi();
-  const asyncData = useRead(providerIdentity(harness).read, () => api.show(harness));   // Claude Code's key is the header's: its popover reads the same account
+  const asyncData = useRead(providerIdentity(harness).read, () => api.show(harness));
   const { data: account, error, refresh } = asyncData;
   const unreadable = computed(() => (error.value ? errorText(error.value, tongue.value) : ""));
   const { quota, measure, measuring, measureFailure, reload: reloadQuota } = useAccountQuota({ harness: harness as "claude" | "vibe", look: true });
@@ -29,14 +26,12 @@ export function useAccountProvider(harness: string) {
   const logout = () => leaving.run(async () => { account.value = await api.logout(harness); verifying.value = "idle"; fresh.value = false; checked.value = null; });
   const expecting = useAct();
   const expect = (email: string) => expecting.run(async () => { account.value = await api.expect(email); });
-  // What this machine already has, read when the section is not connected (on demand: nothing is kept), and used on a click. Claude Code's own
-  // sign-in is then waited for: the account is read again every 3 s, 2 min at most, until it is logged in.
+  // read on demand while not connected, nothing is kept; Claude Code's sign-in is then waited for: re-read every 3 s, 2 min at most
   const found = ref<Account | AccountKey | null>(null);
   onMounted(() => { if (!account.value?.logged_in) api.found(harness).then((f) => { found.value = f; }, () => { found.value = null; }); });
   const adopting = useAct();
   const adoptTimedOut = ref(false);
-  // The wait for the sign-in is a poll of the polling clock (utils/polling.ts): one read is a process of the CLI, so it is made only while the
-  // tab is shown, outside the ledger (nothing tells the console that the machine's browser concluded), and for 2 min at most.
+  // a poll of the polling clock: one read is a CLI process, so only while the tab is shown, outside the ledger (nothing tells the console the browser concluded), 2 min at most
   const waiting = ref(false);
   let ended: (() => void) | undefined, waited = 0;
   const stopWaiting = () => { waiting.value = false; ended?.(); ended = undefined; };
@@ -60,10 +55,8 @@ export function useAccountProvider(harness: string) {
   const checked = ref<AccountCheck | null>(null);
   const check = () => checking.run(async () => { checked.value = await api.check(harness); });
 
-  // The connection is proved by the probe, forced: the page asks it once the account turns logged in (not at the first read), and « Vérifier »
-  // under step 3 asks it again. A probe that fails leaves the account connected and not verified.
   const verifying = ref<"idle" | "running" | "failed">("idle");
-  const fresh = ref(false);   // « Connecté à l'instant »: until the next act of the section
+  const fresh = ref(false);
   async function verify() {
     if (isApiKey(account.value)) return;   // an API key has no quota to read: « Vérifier » (`check`) is its only check
     verifying.value = "running";

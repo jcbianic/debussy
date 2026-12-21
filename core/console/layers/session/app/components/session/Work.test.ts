@@ -48,9 +48,9 @@ test("a cut tool or say, unfolded, asks for its step by the run's number and its
   await nextTick();
   (find(".call__line") as HTMLButtonElement).click();
   await nextTick();
-  assert.deepEqual(emitted.unfold, [[2, 1]]);   // already read whole: it asks all the same, the region knows whether the step changed
+  assert.deepEqual(emitted.unfold, [[2, 1]]);
   assert.equal(find("[data-test=output-block] pre")?.textContent, "fait");
-  assert.equal(findAll("[data-test=say-more]").length, 1);   // a cut say always folds
+  assert.equal(findAll("[data-test=say-more]").length, 1);
 });
 
 test("a step not read yet asks, and Réessayer asks again, each with the run and the step", async () => {

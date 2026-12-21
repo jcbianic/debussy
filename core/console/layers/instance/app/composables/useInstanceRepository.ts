@@ -1,6 +1,4 @@
-// The instance's repository, as the gateway reads it (its folder against the branch it follows): read as the console opens and every
-// 60 s, shared under the key "instance-repository" (the header's pill and the Instance page's rail, one timer), and the act: a check now
-// (a fetch first). The read touches git, so it is outside the ledger (`outside`). Unreachable: nothing shown.
+// the read touches git, so it is outside the ledger (`outside`)
 export function useInstanceRepository() {
   const api = useInstanceApi();
   const { data: repository, refresh } = useRead("instance-repository", () => api.repository().catch(() => null), { default: () => null });

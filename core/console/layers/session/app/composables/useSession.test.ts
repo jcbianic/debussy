@@ -30,11 +30,11 @@ test("the trace is read again when a run starts or ends, not on every tick of an
 });
 
 test("a run that starts and ends between two reads has its trace read again, from no run to one that ended", async () => {
-  gateway.on("GET /api/sessions/s1", detail("stopped", []));   // stopped before its first run: no run, nothing goes
+  gateway.on("GET /api/sessions/s1", detail("stopped", []));
   gateway.on("GET /api/sessions/s1/trace", { runs: [] });
   const { unmount } = await open();
   const first = gateway.to("GET /api/sessions/s1/trace").length;
-  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));   // woken: its run went and ended between two reads
+  gateway.on("GET /api/sessions/s1", detail("done", [run(1, "done")]));
   await tick(2000);
   assert.equal(gateway.to("GET /api/sessions/s1/trace").length, first + 1);
   await unmount();
@@ -64,7 +64,7 @@ test("a message sent is told, the draft cleared and the session read again; a re
 
   assert.equal(gateway.to("GET /api/sessions/s1").length, before + 1);
 
-  result.files.value = [new File(["bonjour"], "n.txt")];  // a file goes along in base64, and is forgotten once sent
+  result.files.value = [new File(["bonjour"], "n.txt")];
   assert.equal(await result.send(), true);
   assert.deepEqual(gateway.to("POST /api/sessions/s1/messages")[1]!.body, { text: "", files: [{ name: "n.txt", data: "Ym9uam91cg==" }] });
   assert.deepEqual(result.files.value, []);

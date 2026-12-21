@@ -1,4 +1,3 @@
-// The seven steps drawn: a strip on the Home, a list with proofs on the Instance page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

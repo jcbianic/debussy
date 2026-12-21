@@ -17,7 +17,7 @@ test("each thing that waits is a tinted line, in the order given, with its act w
   assert.deepEqual(findAll("li").map((li) => [li.getAttribute("data-test"), li.getAttribute("data-tone")]),
     [["attention-behind", "warn"], ["attention-paused", "warn"], ["attention-changed", "info"]]);
   assert.match(find("[data-test=attention-changed]")!.textContent!, /name : A → B/);
-  assert.equal(find("[data-test=attention-paused] button"), null);   // nothing to do about it here
+  assert.equal(find("[data-test=attention-paused] button"), null);
   assert.equal(find(".pill")!.textContent, "3");
 });
 
@@ -98,7 +98,7 @@ test("393:C7 an agent a line cites says its title after its link", async () => {
   lead.agents = [agent("lead", "Cheffe"), agent("scout")];
   const { findAll } = await mount(Attention, { items: [item({ kind: "mcp_failed", tone: "bad", connectors: [lead] })], busy: "", clock: () => 0 });
   const rows = findAll("[data-test=attention-mcp_failed] .instance-attention__agents li");
-  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=role]")?.textContent ?? null), ["Cheffe", null]);   // 393:C8: no title, no element
+  assert.deepEqual(rows.map((r) => r.querySelector("[data-test=role]")?.textContent ?? null), ["Cheffe", null]);
   assert.equal(rows[0]!.querySelector("[data-test=role]")!.getAttribute("title"), "Cheffe.");
 });
 

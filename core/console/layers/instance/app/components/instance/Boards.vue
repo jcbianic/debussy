@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The instance's boards, one of its pages: there one asks for a board (a session writes its file, boards/<id>.toml), sees those being
-// created and the files that are none. A board defined has its own page and its entry in the sidebar.
 const { t } = useI18n();
 </script>
 

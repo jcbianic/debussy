@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The keyboard on the Instance page: what the instance chooses of the console's shortcuts, in a line, and their page, where they are seen
-// and edited.
 import type { InstanceShortcuts } from "../../utils/instance";
 
 defineProps<{ shortcuts: InstanceShortcuts | null }>();

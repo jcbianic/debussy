@@ -1,5 +1,4 @@
-// The road: the plan read at a cut (the ledger alone, read again when it moves), and the placing of an intake in an horizon, after another:
-// it changes its horizon and its place and nothing else, and no card. The toast tells it and offers to give it back.
+// it changes its horizon and its place and nothing else, and no card
 import type { PlanChange } from "../utils/plan";
 
 export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
@@ -24,7 +23,6 @@ export function usePlanRoadmap(cut: MaybeRefOrGetter<PlanCut>) {
     });
   }
 
-  /** `key` placed in `horizon` after `after` (empty: first). The toast offers the placement that puts it back. */
   async function place(key: string, horizon: string, after: string) {
     if (busy.value) return false;
     const back: { change?: PlanChange } = {};

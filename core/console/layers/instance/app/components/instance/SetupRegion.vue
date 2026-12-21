@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The region of the instance's setup (ADR 0117, ADR 0104 D3), on the Home (`mode="home"`: a strip, in place of the new instance's block) and on
-// the Instance page (`mode="instance"`: a list). It reads where the instance stands through useInstanceSetup, once and after its acts, and
-// draws nothing when the domain says it is not open. The next step has its act: a command to copy (the steward is drawn from a terminal), the
-// button that opens the composer (never launches: § D5), the Library's pages, the boards. Once the proposal was asked, « Reprendre la
-// conversation » leads to its session. It takes the mode, binds no key.
 const props = defineProps<{ mode: "home" | "instance" }>();
 const { setup, error, refresh, composing, draft, files, open, close, ask, asking, askFailure } = useInstanceSetup();
 const { t } = useI18n();

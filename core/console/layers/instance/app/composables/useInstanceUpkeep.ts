@@ -1,8 +1,3 @@
-// The instance's upkeep, for its page: what the gateway says of it (read again and again: its sessions, its definition, the restart,
-// the pause, and what waits for the Director), and the acts: start a session of the instance (the page then opens it), restart Debussy,
-// change its icon. The update is asked from useInstanceUpdate, which owns it (the header's pill asks it too). A
-// restart or an update is followed (`transition`, shared): asked, going, then down while the gateway and the console no longer answer
-// (the reads fail, silently), then back once the phase is done: what runs is read again, its name and version may have changed.
 import { instanceRefusal, nextInstanceTransition } from "../utils/instance";
 
 export function useInstanceUpkeep() {
@@ -15,13 +10,13 @@ export function useInstanceUpkeep() {
     const next = nextInstanceTransition(transition.value, u);
     const back = next?.phase === "back" && transition.value?.phase !== "back";
     transition.value = next;
-    if (u) upkeep.value = keepSame(upkeep.value, u);   // the same answer draws nothing again
+    if (u) upkeep.value = keepSame(upkeep.value, u);
     if (back) await refreshNuxtData(["instance", "instance-update", "instance-extensions"]);
   }
   usePolling(poll, { key: "instance-upkeep" });   // the header's steward reads it too: one timer for both; its files are in the gateway's mark
 
   const draft = ref("");
-  const files = ref<File[]>([]);   // what goes with it
+  const files = ref<File[]>([]);
   const opening = useAct();
   const start = () => opening.run(async () => { const t = await api.start(draft.value, await Promise.all(files.value.map(toUpload))); draft.value = ""; files.value = []; await navigateTo(sessionPath({ id: t.session })); });
   const tongue = useTongue();
@@ -30,10 +25,10 @@ export function useInstanceUpkeep() {
     try { await api.restart(); } catch (e) {
       const refusal = instanceRefusal(e, "restart", tongue.value);
       if (!refusal) throw e;
-      await refreshNuxtData(["instance-upkeep"]);   // the alert shows at once if it was missing
+      await refreshNuxtData(["instance-upkeep"]);
       throw new Error(refusal, { cause: e });
     }
-    transition.value = { kind: "restart", phase: "asked" };   // followed from the ask: the next read may find the gateway already down
+    transition.value = { kind: "restart", phase: "asked" };
     await poll();
   });
   const stamp = useInstanceIconStamp();

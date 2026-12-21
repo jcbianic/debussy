@@ -1,12 +1,10 @@
 <script setup lang="ts">
-// What it takes to rank the intake in front: the board it will be armed on, the type of card it will be, its brief; then the four ways
-// of deciding (rank it ready, make it precise, merge it, drop it), each with its key. Presenter: the region holds the form and acts.
 import type { PlanAddressee, PlanBoard, PlanFeatureChoice, PlanFeatureView, PlanForm } from "../../utils/plan";
 
 const props = defineProps<{ boards: readonly PlanBoard[]; features: readonly PlanFeatureView[]; addressees: readonly PlanAddressee[]; busy: boolean }>();
 const form = defineModel<PlanForm>("form", { required: true });
 const feature = defineModel<PlanFeatureChoice>("feature", { required: true });
-const addressee = defineModel<string>("addressee", { required: true });   // the login its card is born in the name of; empty: whoever arms it
+const addressee = defineModel<string>("addressee", { required: true });
 const name = computed(() => props.addressees.find((a) => a.login === addressee.value)?.name ?? addressee.value);
 const address = (e: Event) => { addressee.value = (e.target as HTMLSelectElement).value; };
 defineEmits<{ rank: []; clarify: []; merge: []; drop: [] }>();

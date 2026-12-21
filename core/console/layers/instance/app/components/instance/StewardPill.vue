@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The instance steward's pill, in the header on every page: its crown, then, once a subject has made it born, the face and name of the
-// persona on duty and what is at work (subjects running, messages waiting); « à démarrer », no face, no name, before. Its popover is
-// the StewardPanel. A presenter: the reads and the act are the shell's.
 import type { Persona } from "~/utils/persona";
 import type { InstanceSession } from "../../utils/instance";
 

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Orchestrator: the Skins of the Library (ADR 0093, D3 and D12), a shelf of the page Library that this layer declares (`library` in its meta: the
-// Library's selector offers it, counting the palettes and the styles the sources offer, naming no brick). Two kinds side by side, each its list and
-// its screen of trust: a palette (colours) or a style (a base and typed values) offered is seen first (written nowhere), then pulled at the version
-// shown; a pulled one is chosen in the appearance. Read when shown, never polled: useInstancePalettes and useInstanceStyles alone read and act.
 import type { PaletteOffer } from "../../utils/palettes";
 import type { StyleOffer } from "../../utils/styles";
 
@@ -13,7 +9,6 @@ definePageMeta({
 const { t } = useI18n();
 const bar = useLibraryBar();
 
-/** One kind of the shelf: its offers, the one on its screen of trust, and the acts that open it and pull it. */
 function shelf<O extends { word: string; source: string; version: string }>(lib: ReturnType<typeof useInstanceCopied<O>>) {
   const screen = shallowRef<O | null>(null);
   const screening = ref(false);
@@ -25,7 +20,7 @@ const palettes = shelf<PaletteOffer>(useInstancePalettes(bar.changed));
 const styles = shelf<StyleOffer>(useInstanceStyles(bar.changed));
 const shownPalettes = computed(() => (palettes.lib.offers.value ?? []).filter((o) => paletteMatch(o, bar.filter.value)));
 const shownStyles = computed(() => (styles.lib.offers.value ?? []).filter((o) => styleMatch(o, bar.filter.value)));
-const nothing = computed(() => !!palettes.lib.offers.value && !!styles.lib.offers.value && bar.filtered.value && !shownPalettes.value.length && !shownStyles.value.length);   // neither kind answers: the bar says where to look
+const nothing = computed(() => !!palettes.lib.offers.value && !!styles.lib.offers.value && bar.filtered.value && !shownPalettes.value.length && !shownStyles.value.length);
 const { screen: paletteScreen, screening: paletteScreening } = palettes;
 const { screen: styleScreen, screening: styleScreening } = styles;
 useHead({ title: () => t("instance.skins.kind") });

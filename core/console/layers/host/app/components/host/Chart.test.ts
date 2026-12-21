@@ -34,7 +34,7 @@ test("the temperatures have a chart of their own in °C, the chart of shares unt
   assert.deepEqual([...shares!.querySelectorAll(".line-chart__legend li")].map((li) => li.textContent), ["CPU", "Mémoire", "Swap", "Disque", "de 0 à 100 % utilisé"]);
   assert.equal(shares!.querySelectorAll("[data-series=cpu_c]").length, 0);
   assert.deepEqual([...heat!.querySelectorAll(".line-chart__legend li")].map((li) => li.textContent), ["CPU", "NVMe", "en °C"]);
-  assert.equal(heat!.querySelectorAll("[data-series=cpu_c] circle").length, 2);   // cut by the unread point
+  assert.equal(heat!.querySelectorAll("[data-series=cpu_c] circle").length, 2);
   assert.equal(heat!.querySelectorAll("[data-series=nvme_c] polyline").length, 1);
 });
 

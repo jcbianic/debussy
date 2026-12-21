@@ -1,4 +1,3 @@
-// The composer that opens under « Laisser l'intendant proposer »: what it says, what it emits.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

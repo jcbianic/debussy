@@ -1,15 +1,11 @@
-// The setup region's read and its act (ADR 0117): where the instance stands in its setup (GET /instance/setup), read as the page opens and
-// after the act, never on a period (it reads files), and « Laisser l'intendant proposer ». The button does not launch: `open` shows the
-// composer with a prepared request that names the Product; `ask` sends it, the proposal's subject is born and its page opens, where the
-// Director carries on the conversation.
 import { setupProduct } from "../utils/setup";
 
 export function useInstanceSetup() {
   const api = useInstanceApi();
   const { t } = useI18n();
-  const asyncData = useRead("instance-setup", () => api.setup().catch((e) => { if (isNotFound(e)) return null; throw e; }), { default: () => null });   // bare Debussy (404): no setup, nothing shown; any other failure is the region's to say
+  const asyncData = useRead("instance-setup", () => api.setup().catch((e) => { if (isNotFound(e)) return null; throw e; }), { default: () => null });
   const { data: setup, refresh, error } = asyncData;
-  const composing = ref(false);   // whether the composer is open under the button
+  const composing = ref(false);
   const draft = ref("");
   const files = ref<File[]>([]);
   const asking = useAct();

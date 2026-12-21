@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// The gateway's load: sessions running against the cap, messages waiting, pause, and the budget spent over its ceiling.
 import type { Capacity } from "../../utils/sessions";
 
 defineProps<{ capacity: Capacity }>();

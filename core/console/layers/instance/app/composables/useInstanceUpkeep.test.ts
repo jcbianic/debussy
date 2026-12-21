@@ -47,7 +47,7 @@ test("a restart whose gateway is already down when the page reads again is follo
   gateway.on("GET /api/instance/upkeep", upkeep("idle"));
   gateway.on("POST /api/instance/restart", { asked_at: "now" });
   const { result, unmount } = await open();
-  gateway.on("GET /api/instance/upkeep", () => { throw gateway.failure(502, "passerelle arrêtée"); });   // `debussy start` took it at once
+  gateway.on("GET /api/instance/upkeep", () => { throw gateway.failure(502, "passerelle arrêtée"); });
   assert.equal(await result.restart(), true);
   assert.deepEqual(result.transition.value, { kind: "restart", phase: "down" });
   gateway.on("GET /api/instance/upkeep", upkeep("done", "restart"));

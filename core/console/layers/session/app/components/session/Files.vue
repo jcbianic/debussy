@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The files attached to a message, under its text: an image and a video drawn (a click opens the image whole), any other file a link
-// that opens it. Presenter: the gateway serves them (`sessionFileUrl`).
 import type { AttachmentView } from "../../utils/sessions";
 
 defineProps<{ session: string; files: AttachmentView[] }>();

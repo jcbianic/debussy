@@ -13,7 +13,7 @@ test("as it runs: the file applied, nothing marked", async () => {
   assert.equal(find("[data-test=definition-state]")!.textContent, "appliquée");
   assert.equal(find("[data-test=definition-state]")!.getAttribute("data-tone"), "ok");
   assert.deepEqual(changedValues(findAll), []);
-  assert.equal(findAll("dd")[4]!.textContent, "—");   // no icon
+  assert.equal(findAll("dd")[4]!.textContent, "—");
 });
 
 test("a changed file: its fields shown as they are now, those a restart would change marked", async () => {
@@ -51,10 +51,10 @@ test("an image picked is emitted as the new icon, and the picker emptied for the
   input.dispatchEvent(new Event("change"));
   assert.deepEqual(emitted.icon, [[image]]);
   Object.defineProperty(input, "files", { value: [], configurable: true });
-  input.dispatchEvent(new Event("change"));   // nothing picked: nothing sent
+  input.dispatchEvent(new Event("change"));
   assert.equal(emitted.icon!.length, 1);
   await set({ sending: true });
-  assert.ok((find("[data-test=instance-icon-change]") as HTMLButtonElement).disabled);   // UButton's loading
+  assert.ok((find("[data-test=instance-icon-change]") as HTMLButtonElement).disabled);
 });
 
 test("the restart is confirmed, then asked", async () => {

@@ -1,4 +1,3 @@
-// The rest of the instance's presenters in English: the steward, the header's pill, the extensions and the shortcuts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

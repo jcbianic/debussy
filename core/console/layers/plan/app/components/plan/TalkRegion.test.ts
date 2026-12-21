@@ -1,4 +1,3 @@
-// The conversation with a recruit, in the rail, on the fake gateway: a recruit opens the panel, a message goes to the plan's route, « Nouvelle » begins another thread, an id out of the team is told and nothing is sent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

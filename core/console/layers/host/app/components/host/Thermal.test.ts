@@ -4,7 +4,6 @@ import { mount } from "../../../../../test/mount.ts";
 import Thermal from "./Thermal.vue";
 import type { HostView } from "../../utils/host.ts";
 
-// What a row says, its parts apart as the eye reads them.
 const text = (el: Element | null) => [...el!.querySelectorAll("span")].map((x) => x.textContent!.trim()).join(" ");
 
 test("on Linux, a row per component: label, °C and level, with no gauge nor share", async () => {

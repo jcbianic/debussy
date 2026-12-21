@@ -1,5 +1,3 @@
-// The arming's region on the fake gateway: opened on an intake, it reads the load of its board once, shows it in the confirmation, arms on
-// confirm and says it is done; a refusal stays in the dialog.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

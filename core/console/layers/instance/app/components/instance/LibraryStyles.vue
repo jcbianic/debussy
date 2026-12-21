@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The instance's catalogue of styles (ADR 0093, D12): each style a source offers, with its base, its state and its source. A source that moved since
-// is a pill, nothing to choose; a pulled file that no longer reads says why. One offered is seen first, on the screen of trust, then pulled:
-// « Voir et tirer » only asks the page to open it. A pulled style is chosen in the console's appearance. Presenter: the page acts (useInstanceStyles).
 import type { StyleOffer } from "../../utils/styles";
 
 const props = defineProps<{ offers: StyleOffer[]; busy?: boolean }>();

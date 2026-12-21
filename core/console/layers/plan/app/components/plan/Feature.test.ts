@@ -12,7 +12,7 @@ test("a feature says its title, its destination and its progress in intakes: « 
   assert.match(text, /Planifier/);
   assert.match(text, /Le Directeur trie sans créer de carte/);
   assert.match(find("[data-test=plan-feature-progress]")!.textContent ?? "", /3\/5 finies, 1 en cours/);
-  assert.doesNotMatch(text, /feature:3/);   // no emitted key is shown
+  assert.doesNotMatch(text, /feature:3/);
 });
 
 test("a feature with nothing in it says so, and one with failures says them", async () => {

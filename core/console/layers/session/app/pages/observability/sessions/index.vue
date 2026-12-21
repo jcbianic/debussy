@@ -1,14 +1,10 @@
 <script setup lang="ts">
-// Orchestrator: the overview of the sessions. A page of sessions as trees (the roots, and under each its sub-sessions when it is unfolded),
-// a way to search, filter, sort, change page, create one; on the right the rail: the state of the sessions, or the preview of the one
-// chosen. What it shows (search, status, archived, order, page, size) is in the URL: it can be shared, reloaded. It alone speaks to the
-// brick's composables; the session/ components only show and emit.
 import { SESSIONS_COMMANDS } from "../../../utils/sessions";
 
 definePageMeta({
   crumbs: [{ label: tk("shell.observability.label"), to: "/observability" }, { label: tk("session.title") }],
   commands: SESSIONS_COMMANDS,
-  observability: { label: tk("session.title"), order: 0, command: "go.sessions", keys: ["g s"] },   // `go.sessions`, `g s`: what the instance's [shortcuts] already name
+  observability: { label: tk("session.title"), order: 0, command: "go.sessions", keys: ["g s"] },
 });
 const { t } = useI18n();
 useHead({ title: () => t("shell.titleIn", { page: t("session.title"), section: t("shell.observability.label") }) });
@@ -23,7 +19,6 @@ const copy = useCopyId();
 const tree = computed(() => isTree(state.value));
 useCommands(() => sessionPageActs(bounds.value.page, bounds.value.pages, table.setPage));   // n, p: the next page, the previous one (ADR 0031)
 
-// The ceilings, in the rail; the palette's command opens that section, and the rail with it when it is a panel or folded.
 const ceilings = useSessionCeilings();
 const ceilingsOpen = ref(true);
 const aside = useAside();

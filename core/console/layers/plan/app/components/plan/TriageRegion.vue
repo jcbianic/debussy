@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The region of the page Planification that sorts: the intakes still raw in a list, the one in front with the form that decides it, and what
-// the page is when there is none (a first use, or everything sorted). It acts through usePlanTriage and binds no key: the page binds them
-// (planCommands) on the same state, and awaits the first read (the region does not: it draws what the page has read). `capturing` (v-model) opens the form of an idea, which the page's button and its key `n` also open.
 
 const capturing = defineModel<boolean>("capturing", { required: true });
 const props = withDefaults(defineProps<{ cut?: PlanCut }>(), { cut: () => PLAN_PLAIN_CUT });

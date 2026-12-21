@@ -1,4 +1,4 @@
-// The page Planification's commands (ADR 0031): the keys of the sorting. None meets the global map (`g …`, `u`) nor the console's gestures.
+// the keys of the sorting: none meets the global map (`g …`, `u`) nor the console's gestures (ADR 0031)
 import type { PageCommands } from "../../../../app/utils/keys.ts";
 import { tk } from "../../../../app/utils/i18n.ts";
 

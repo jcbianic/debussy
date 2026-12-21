@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// The logins region of the Instance page (card 449): reads the logins through useInstanceLogins, once and after its acts, and draws them
-// (`InstanceLogins`), with the form that invites from the hub's machine (`InstanceLoginsInvite`). The link is composed here, from the
-// origin the page was opened at, and only after an invitation (so on the client). A read that fails is said, with a way to read again.
+// the link is composed here, from the origin the page was opened at, and only after an invitation (so on the client)
 
 const { logins, error, refresh, invite, revoke } = useInstanceLogins();
 const tongue = useTongue();
@@ -43,7 +41,6 @@ async function drop(login: string) {
     busy.value = false;
   }
 }
-/** « Inviter un Directeur » from a refusal: the form's first field. */
 function towardInvite() {
   const field = document.querySelector<HTMLInputElement>("[data-test=invite-login]");
   field?.scrollIntoView?.({ block: "center" });

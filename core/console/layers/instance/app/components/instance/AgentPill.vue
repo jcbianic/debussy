@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The pill of the agent that manages the instance's extensions (the instance steward), on the Extensions page and in its conversation:
-// its face and its name (Debussy, Clara…), then its post. Before a first subject has made it born, no persona is known: its crown and
-// its post's name. A presenter.
 import type { Persona } from "~/utils/persona";
 
 defineProps<{ persona: Persona | null; post: string }>();

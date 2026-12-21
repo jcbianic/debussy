@@ -1,7 +1,4 @@
 <script setup lang="ts">
-// The way to add a provider (card 463, T3b), in the page and not in a window: a button that opens the choice, among the providers not yet added,
-// each with its logo. Presenter: it knows the harnesses it is given and nothing of the ledger; `pick` says which one. Without any provider added
-// it is the page's empty state, with its words.
 import type { Account, AccountKey } from "../../utils/account";
 defineProps<{ left: string[]; empty: boolean; busy: boolean; failure: string; found?: Record<string, Account | AccountKey> }>();
 const emit = defineEmits<{ pick: [harness: string]; open: [] }>();

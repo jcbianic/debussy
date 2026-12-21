@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The account this instance expects (kept in its ledger), on the Compte page: none, this one, or another one, and then a warning:
-// the sessions consume the quota of the account Claude Code is logged in to. Presenter: the page sets it (`expect`, "" none).
 import type { AccountExpected } from "../../utils/account";
 
 const { t } = useI18n();

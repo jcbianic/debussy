@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// A restart or an update, followed from the page. A restart's steps: asked, going on while the gateway and the console do not answer,
-// back; then how it went. An update's six, from the `update` field the gateway composes (publication, alignment, preparation, ready, switch,
-// done), with the route it takes, held (nothing takes the request: warn, nothing turns) or, when it did not get through, the step its reason
-// names and the act that answers it: see the draft (a conflict), try again (a publication that failed). It closes once back.
 import type { Phase, Transition, Updating } from "../../utils/instance";
 
 const props = defineProps<{ transition: Transition; phase: Phase | null; update?: Updating | null; clock: () => number }>();
@@ -27,7 +23,6 @@ function outcomeNow(): { tone: string; text: string } | null {
 const tone = computed(() => outcome.value?.tone === "active" ? undefined : outcome.value?.tone);
 const steps = computed(() => instanceTransitionSteps(props.transition, up.value, tongue.value));
 const route = computed(() => (up.value?.target && !done.value ? up.value : null));
-/** What the step going on says (the outcome says the rest, once held, failed or done). */
 const line = computed(() => {
   const u = up.value;
   if (!u || outcome.value) return props.transition.phase === "down" ? t("instance.transition.down") : "";

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// The region of the releases: those still to deliver, in order, each with its state, and the form that makes one (a name, an indicative date).
-// A ready release is delivered here, by the Director alone (the plan refuses anyone else). It acts through usePlanRelease and binds no key.
+// a ready release is delivered by the Director alone (the plan refuses anyone else)
 const { t } = useI18n();
 const props = withDefaults(defineProps<{ boards?: string[] }>(), { boards: () => [] });
 const view = usePlanRelease(() => props.boards);

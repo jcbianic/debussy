@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The instance's library, one of its pages: what it pulled from its sources and what is its own (skills today), the sources plugged in, the
-// updates to read. The page is the Library's (`/library`); here only the way to it. Presenter.
 const { t } = useI18n();
 </script>
 

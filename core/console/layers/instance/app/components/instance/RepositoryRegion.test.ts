@@ -1,4 +1,3 @@
-// The header's repository region on the fake gateway: it reads /api/instance/repository, « Vérifier maintenant » asks fresh, and the copy writes the command as it came.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mount } from "../../../../../test/mount.ts";

@@ -1,5 +1,3 @@
-// The instance that runs (read once, shared under the key "instance": the page and the navigation entry both read it), and its
-// updates (useInstanceUpdate).
 export function useInstance() {
   const api = useInstanceApi();
   const asyncData = useRead("instance", () => api.about());
@@ -16,6 +14,4 @@ export function useInstance() {
   return { ready, about, error, ...updates };
 }
 
-/** How many times the console has written the instance's icon since it opened: in its address, for an icon written over the declared
- * one (same path) to be read again everywhere it is drawn (the brand, the navigation, the favicon, the Instance page). */
 export const useInstanceIconStamp = () => useState("instance-icon", () => 0);

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// The content of the panel that reads a thread, with no drawer (`SessionThread` puts it in a slideover): the thread's title, who speaks in it, the way to its session's page,
-// the layout's `nav` (the pile's arrows, which this layer does not know), the cross (it hides the panel), the row of gestures the layout gives (`actions`), and what was said and done in it, run by run, drawn by this layer's chat. In reading, unless the layout gives it a `footer` (the composer a conversation is replied by, T6: the layout holds the doors, this layer names none). A `default` content (the layout's, such as the end of the pile) takes the place of the reading and of the conversation, and then there may be no session: its link is drawn only when there is one. A read that failed says so. Presenter: the layout reads it.
 import type { Persona } from "~/utils/persona";
 
 defineProps<{ title: string; session: string; chat: Chat | null; error: boolean; now: number; persona: Persona | null }>();

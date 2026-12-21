@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A tree's sequence: a lifeline per session, time going down, a message is an arrow, a run a bar. A click on an arrow
-// chooses its pair and its message; the other pairs' arrows fade.
 import type { Layout } from "../../utils/sessionTree";
 
 const { t } = useI18n();

@@ -1,8 +1,3 @@
-// The table of sessions: what it shows (search, status, archived, order, page, size) lives in the URL, the server filters, sorts and slices, the
-// list is read again and again. As long as nothing narrows it, these are trees: the page carries the roots, an unfolded session has its
-// sub-sessions read (read again with the list, in the same order); a search or a status makes it flat. Changing a filter or the order goes back
-// to the first page; changing page keeps the rest. The search waits for the typing to stop. A chosen row (selection) is previewed in the rail;
-// without a selection, the rail shows the state of the sessions. Returns the rows, the total, the capacity, the state, and a setter per setting.
 import type { SessionView, SortKey, StatusFilter } from "../utils/sessions";
 
 const TYPING_MS = 250;
@@ -14,7 +9,6 @@ export function useSessionTable() {
   const state = computed(() => parseTableState(route.query));
   const { ready, data: listing, error } = usePolledRead("session-table", () => api.list(toListQuery(state.value)), { watch: [state] });
 
-  // The unfolded sessions (by id) and the sub-sessions read for each.
   const open = ref(new Set<string>());
   const subs = ref<Record<string, SessionView[]>>({});
   const readSubs = async (id: string) => {
@@ -23,7 +17,7 @@ export function useSessionTable() {
   };
   const rereadOpen = () => Promise.all([...open.value].map(readSubs));
   watch(state, () => { void rereadOpen(); });
-  usePolling(rereadOpen, { key: "session-table-open" });   // a read that answers the same keeps them as they are (keepSame)
+  usePolling(rereadOpen, { key: "session-table-open" });
 
   function toggle(id: string) {
     const next = new Set(open.value);
@@ -43,11 +37,8 @@ export function useSessionTable() {
   const rows = computed(() => (isTree(state.value) ? treeRows(sessions.value, subs.value, open.value) : flatRows(sessions.value)));
   const total = computed(() => listing.value?.total ?? 0);
   const bounds = computed(() => pageBounds(total.value, state.value.page, state.value.size));
-  // A page beyond the last (sessions disappeared, an old address): go back to the last.
   watch(bounds, (b) => { if (listing.value && b.page !== state.value.page) void show({ ...state.value, page: b.page }); });
 
-  // The selection: a session of the table (a root or a sub-session read). Clicking the same one again, or closing it, goes back to the
-  // state of the sessions.
   const selectedId = ref("");
   const known = computed(() => [...sessions.value, ...Object.values(subs.value).flat()]);
   const selected = computed(() => known.value.find((s) => s.id === selectedId.value));

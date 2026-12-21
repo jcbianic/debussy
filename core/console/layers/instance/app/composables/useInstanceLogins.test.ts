@@ -1,4 +1,4 @@
-// The logins region's read, on the fake gateway (card 449): read as the page opens and after its acts, never on a period.
+// The logins region's read, on the fake gateway: read as the page opens and after its acts, never on a period.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gateway, mountComposable, startEach } from "../../../../test/composable.ts";

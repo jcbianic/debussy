@@ -1,9 +1,5 @@
 <script setup lang="ts">
-// One tool call on one line: its icon, its name (a connector's under its connector), what it was given cut to the line (a pill with the
-// whole size when the line leaves part of it out), « échec » when it failed; no chevron: the line is a button, the click unfolds.
-// Unfolded, what it was given and what it answered. When the line or the output is only an extract (`input_cut`, `output_cut`: the brick says it, the
-// console never decides it) the click asks the region for the whole (`unfold`) and the extract shows at once, marked « coupé ici »; `read` is the state of that
-// reading (see ReadNote): once whole, the input as pairs and blocks and the output replace the extract, each with its Copier.
+// when the line or output is only an extract (`input_cut`, `output_cut`) the brick says it, the console never decides it; the click asks the region for the whole (`unfold`)
 import type { StepRead } from "../../composables/useSessionVerbatim";
 import type { ToolView } from "../../utils/sessions";
 
@@ -17,7 +13,7 @@ const whole = computed(() => (props.read?.state === "whole" ? props.read.step?.t
 const parts = computed(() => (whole.value ? inputParts(whole.value.input) : null));
 function toggle() {
   open.value = !open.value;
-  if (open.value && cut.value) emit("unfold");   // each time: the region reads once, and again when the step changed
+  if (open.value && cut.value) emit("unfold");
 }
 // What the light view says of the call now. When it changes while the call is open (the output of a call that was still going), the region is asked again:
 // a whole read of the step as it was must not hide, unmarked, what came since (the extract shows while it reads, `whole` is only held for a state that is whole).

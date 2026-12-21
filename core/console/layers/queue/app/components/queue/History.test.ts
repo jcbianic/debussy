@@ -21,7 +21,7 @@ test("each ended job says how it ended, with the tone that goes with it, and how
   assert.match(head, /Attente.*Exécution/);
   assert.doesNotMatch(head, /Durée/);
   assert.match(head, /Pic/);
-  assert.doesNotMatch(head, /Demandé/);   // 6 columns: all of them fit beside the panel
+  assert.doesNotMatch(head, /Demandé/);
   assert.equal(find("[data-test=queue-history-count]")!.textContent, "3");
 });
 
