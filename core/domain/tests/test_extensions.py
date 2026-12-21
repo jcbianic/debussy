@@ -165,5 +165,5 @@ def test_the_record_of_the_build_is_kept_beside_the_extensions_and_read_back(tmp
     extension.forgive(tmp_path)
     assert extension.condemned(tmp_path) == {}
     (tmp_path / "extensions").mkdir(exist_ok=True)
-    (tmp_path / "extensions" / ".console.json").write_text("not json")  # a record that does not read is none
+    (tmp_path / "extensions" / ".console.json").write_text("not json")
     assert extension.condemned(tmp_path) == {}

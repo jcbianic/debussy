@@ -207,7 +207,7 @@ def test_a_routine_switched_off_opens_nothing_until_it_is_switched_on_again(hyg)
     s = hyg.boards.switch_routine("hyg", "architecture", False)
     assert (s.on, s.held, s.why) == (False, "off", "coupée sur cette machine")
     assert opened(hyg) == [] and state(hyg).on is False
-    assert hyg.boards.switch_routine("hyg", "architecture", False).on is False  # again: nothing changes
+    assert hyg.boards.switch_routine("hyg", "architecture", False).on is False
     assert hyg.boards.switch_routine("hyg", "architecture", True).on is True
     assert len(opened(hyg)) == 1
 
@@ -228,7 +228,7 @@ def test_the_director_runs_a_routine_now_whatever_holds_it_back_and_is_the_autho
     assert (card.id, card.routine, card.requester) == (first + 1, "architecture", "director")
     journal = hyg.cards.get(str(card.id)).journal[0]
     assert (journal.actor, journal.text) == ("director", "née de la routine architecture")
-    assert state(hyg).card == card.id  # the interval counts from it
+    assert state(hyg).card == card.id
 
 
 def test_the_card_of_a_routine_a_named_director_runs_is_born_shared(hyg):
@@ -323,7 +323,7 @@ def test_a_routine_switched_off_before_the_migration_still_is(tmp_path):
         ("hyg", "architecture", "2026-11-01T08:00:00Z")
     ]
     tables = {r[0] for r in ledger.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert "card_off" not in tables and "card_routine_off" not in tables  # card_off itself went with the stewards' switches (card 410, T1)
+    assert "card_off" not in tables and "card_routine_off" not in tables  # card_off itself went with the stewards' switches
 
 
 @pytest.fixture
@@ -383,10 +383,10 @@ def test_a_routine_that_asks_an_empty_board_is_quiet_while_its_card_or_the_card_
 
 
 def test_a_hidden_board_still_runs(hyg):
-    hyg.boards.hide("hyg", True, director("alice"))  # a Director's sidebar, not the board's life (card 287)
+    hyg.boards.hide("hyg", True, director("alice"))  # a Director's sidebar, not the board's life
     assert hyg.boards.paused("hyg") is False
     assert "hyg" in [w.id for w in hyg.boards.working()]
-    assert len(opened(hyg)) == 1  # its routine, due, opens its card
+    assert len(opened(hyg)) == 1
 
 
 def run(w, board="hyg"):

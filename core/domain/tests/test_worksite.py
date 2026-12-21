@@ -71,7 +71,7 @@ def test_a_clone_without_the_branch_adds_nothing_and_no_branch_anywhere_is_no_ch
     assert found.branch == "work-7" and [f.path for f in found.files] == ["api/a.py"]
     none = Worksites(None).changes("12", asked("work-8", ("", main), ("api", api)))
     assert (none.branch, none.files) == ("", ()) and [r.head.name for r in none.reads] == ["", ""]
-    assert [r.answered for r in found.reads] == [True, True, False]  # one read per clone asked, in order
+    assert [r.answered for r in found.reads] == [True, True, False]
 
 
 def test_a_tree_is_what_git_says_of_it_and_nothing_where_it_says_nothing(tmp_path):
@@ -121,7 +121,7 @@ def test_an_owner_s_folder_goes_with_all_it_holds_and_another_s_stays(tmp_path):
     (Path(mine.works[0]) / "deep").mkdir()
     sites.clear("12")
     assert not Path(mine.home).exists() and Path(other.home).is_dir()
-    sites.clear("12")  # nothing left: nothing raised
+    sites.clear("12")
     Worksites(None).clear("12")
 
 
@@ -171,7 +171,7 @@ def test_a_key_at_an_atelier_is_read_on_the_copy_of_its_repository_never_on_the_
     said = f"the copy was not read: {found.reads[0]!r}, marks {sorted(p.name for p in (tmp_path / 'copies').glob('.*'))}"
     assert found.branch == "origin/work-7" and [f.path for f in found.files] == ["a.py"], said
     assert found.copied == ("acme/app",) and (tmp_path / "copies" / "acme" / "app" / ".git").is_dir()
-    assert not (tmp_path / "copies" / "acme" / "app" / "a.py").exists()  # a copy has no working tree
+    assert not (tmp_path / "copies" / "acme" / "app" / "a.py").exists()
 
 
 def test_a_key_at_the_seat_reads_its_local_clone_as_before(tmp_path):
@@ -193,11 +193,11 @@ def test_a_copy_is_fetched_at_most_once_a_minute_and_says_when(tmp_path):
     origin = remote_with_work(tmp_path)
     sites = at_an_atelier(tmp_path, {"acme/app": origin})
     first = read(sites, "at-12", "acme/app", tmp_path / "none")
-    assert first.reads[0].fetched_at  # a copy always says when it was fetched
+    assert first.reads[0].fetched_at
     git(origin, "branch", "work-7-more", "work-7")
     again = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7-more", prefix=True), Ref())])
     assert again.branch == ""  # under a minute: the copy is not fetched again, the new branch is not there
-    fetch_head = tmp_path / "copies" / ".acme.app.fetched"  # when the copy was last fetched
+    fetch_head = tmp_path / "copies" / ".acme.app.fetched"
     old = time.time() - 120
     os.utime(fetch_head, (old, old))
     due = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7-more", prefix=True), Ref())])
@@ -210,7 +210,7 @@ def test_a_copy_not_made_yet_is_cloned_in_the_background_and_is_missing_meanwhil
     sites = at_an_atelier(tmp_path, {"acme/app": origin})
     first = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7", prefix=True), Ref())])
     assert first.reads[0].answered is False and first.files == () and time.monotonic() - started < 5
-    assert read(sites, "at-12", "acme/app", tmp_path / "none").branch == "origin/work-7"  # then the copy is there
+    assert read(sites, "at-12", "acme/app", tmp_path / "none").branch == "origin/work-7"
 
 
 def test_a_repository_the_seat_cannot_read_is_missing_and_tried_again_after_a_minute(tmp_path):
@@ -223,8 +223,8 @@ def test_a_repository_the_seat_cannot_read_is_missing_and_tried_again_after_a_mi
     while not failed.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     assert failed.exists() and not (tmp_path / "copies" / "acme" / "private").exists()
-    remotes["acme/private"] = remote_with_work(tmp_path)  # the Director authorizes it
-    assert sites.changes("at-12", asked_).reads[0].answered is False  # under a minute: not tried again
+    remotes["acme/private"] = remote_with_work(tmp_path)
+    assert sites.changes("at-12", asked_).reads[0].answered is False
     old = time.time() - 120
     os.utime(failed, (old, old))
     assert read(sites, "at-12", "acme/private", tmp_path / "none").branch == "origin/work-7"
@@ -248,7 +248,7 @@ def test_a_name_in_capitals_is_read_in_the_folder_of_its_lower_case(tmp_path):
 
 def test_a_copy_being_cloned_is_not_read_before_its_clone_ends(tmp_path):
     sites = at_an_atelier(tmp_path, {})
-    (tmp_path / "copies" / "acme" / "app").mkdir(parents=True)  # the folder `git clone` makes first, a repository with no ref yet
+    (tmp_path / "copies" / "acme" / "app").mkdir(parents=True)
     git(tmp_path / "copies" / "acme" / "app", "init", "-q")
     with (tmp_path / "copies" / ".acme.app.lock").open("a") as held:  # the clone holds the lock until it has marked itself fetched
         fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -283,12 +283,12 @@ def test_a_copy_being_fetched_by_another_process_is_read_without_fetching(tmp_pa
     origin = remote_with_work(tmp_path)
     sites = at_an_atelier(tmp_path, {"acme/app": origin})
     read(sites, "at-12", "acme/app", tmp_path / "none")
-    fetch_head = tmp_path / "copies" / ".acme.app.fetched"  # when the copy was last fetched
+    fetch_head = tmp_path / "copies" / ".acme.app.fetched"
     old = time.time() - 120
     os.utime(fetch_head, (old, old))
     git(origin, "branch", "work-7-more", "work-7")
     with (tmp_path / "copies" / ".acme.app.lock").open("a") as held:
-        fcntl.flock(held, fcntl.LOCK_EX)  # another process is fetching
+        fcntl.flock(held, fcntl.LOCK_EX)
         busy = sites.changes("at-12", [("", "acme/app", tmp_path / "none", Ref("work-7-more", prefix=True), Ref())])
     assert busy.branch == "" and fetch_head.stat().st_mtime < old + 5  # it read what was there, and fetched nothing
 
@@ -516,7 +516,7 @@ def test_a_key_at_a_runner_is_opened_by_an_order_and_its_place_said_in_keys(tmp_
     place = sites.open("12", ["", "api"])
     assert place is not None
     assert place.home == "runtime:sites/12" and place.works == ("runtime:sites/12/work", "runtime:sites/12/api")
-    assert not (tmp_path / "sites").exists()  # nothing is made at the Hub
+    assert not (tmp_path / "sites").exists()
     (order,) = runners.orders_of("12")
     assert (order.kind, order.runner) == ("site.open", runner)
     assert json.loads(order.body) == {"key": "12", "repositories": ["", "api"]}
@@ -579,7 +579,7 @@ def test_the_default_clone_at_a_runner_is_said_there_or_not(tmp_path):
     turn.turn()
     first, second = runners.orders_of("r")
     assert first.report.code == 1 and "api" in first.report.why and second.report.code == 0
-    assert sorted(p.name for p in (there / "clones").iterdir()) == ["api"]  # the performer cloned nothing
+    assert sorted(p.name for p in (there / "clones").iterdir()) == ["api"]
 
 
 def test_the_keys_are_the_folders_and_benches_here(tmp_path):

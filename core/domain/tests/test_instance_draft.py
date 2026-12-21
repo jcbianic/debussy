@@ -105,7 +105,7 @@ def test_a_board_edited_then_published_is_merged_aligned_and_the_draft_starts_ag
     assert r.head() == r.origin() and git(r.root, "status", "--porcelain") == ""
     assert r.world.boards.get("x").board.name == "Deux"
     assert r.drafted() == []
-    edit(r, "Trois")  # the draft goes on from the new `main`
+    edit(r, "Trois")
     assert r.drafted() == ["board edit x"]
 
 
@@ -124,7 +124,7 @@ def test_a_draft_that_conflicts_with_main_is_refused_and_stays_and_a_second_publ
             publish(r)
         assert e.value.code == "CONFLICT" and "git" not in e.value.why.lower()
     assert r.drafted() == ["board edit x"] and r.head() == head and git(r.root, "status", "--porcelain") == ""
-    assert len(json.loads((r.remote.parent / "gh-state" / "prs.json").read_text())) == 1  # the second publish took the open pull request up
+    assert len(json.loads((r.remote.parent / "gh-state" / "prs.json").read_text())) == 1
 
 
 def test_a_post_board_the_pass_writes_waits_in_the_draft_and_is_not_written_again_at_each_pass(drafted_repo, monkeypatch):

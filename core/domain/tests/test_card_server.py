@@ -107,7 +107,7 @@ def test_the_whole_cycle_deposit_serve_read_stop(card, tmp_path):
     assert started.state == "starting" and started.port > 0 and (started.commit, started.path) == (COMMIT, "/panier")
     up = waits(card)
     assert up.state == "up" and up.port == started.port
-    assert card.cards.servers.switch("1", "app", True).port == started.port  # never a second one
+    assert card.cards.servers.switch("1", "app", True).port == started.port
     stopped = card.cards.servers.switch("1", "app", False)
     assert (stopped.state, stopped.why) == ("off", "manual")
     assert card.cards.servers.read("1", "app").state == "off"
@@ -135,7 +135,7 @@ def test_a_type_that_is_no_server_a_missing_deposit_or_a_missing_folder_are_refu
     assert refusal(lambda: card.cards.servers.switch("1", "notes", True)) == (Kind.INVALID, "SERVER")
     assert refusal(lambda: card.cards.servers.switch("1", "app", True)) == (Kind.REFUSED, "NOT_DEPOSITED")
     card.cards.deposits.deposit("1", "app", [], HANDLER, commit=COMMIT)
-    assert refusal(lambda: card.cards.servers.switch("1", "app", True)) == (Kind.NOT_FOUND, "SERVER_CWD")  # no `web` in the worktree
+    assert refusal(lambda: card.cards.servers.switch("1", "app", True)) == (Kind.NOT_FOUND, "SERVER_CWD")
     assert card.cards.servers.read("1", "app").state == "off"
 
 
@@ -147,7 +147,7 @@ def test_a_server_of_a_card_at_a_runner_is_refused_and_says_where(card, tmp_path
         card.cards.servers.switch("1", "app", True)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "AT_RUNNER") and "atelier A" in e.value.why
     assert card.cards.servers.read("1", "app").state == "off"
-    assert card.cards.servers.switch("1", "app", False).state == "off"  # ending one is never refused
+    assert card.cards.servers.switch("1", "app", False).state == "off"
 
 
 def test_with_no_worksite_there_is_no_server(world):
@@ -169,7 +169,7 @@ def test_the_deposit_of_a_server_is_one_version_per_commit_and_the_last_is_read(
 def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_none_without_a_worktree(card, tmp_path):
     import subprocess
 
-    assert card.cards.servers.read("1", "app").drift is None  # nothing deposited, no worktree
+    assert card.cards.servers.read("1", "app").drift is None
     folder = worktree(card, tmp_path, "web")
     root = str(__import__("pathlib").Path(folder).parent)
 
@@ -198,7 +198,7 @@ def test_the_drift_of_the_worktree_from_the_deposit_is_read_in_every_state_and_n
     card.cards.servers.switch("1", "app", False)
 
 
-# --- T3: no process forgotten (ADR 0097)
+# no process forgotten (ADR 0097)
 
 
 def up(card, tmp_path):

@@ -74,7 +74,7 @@ def test_a_session_at_a_runner_writes_an_order_and_stays_starting_until_it_is_ta
     assert (order.kind, json.loads(order.body)["session"] == site.sessions.get("alpha").session.id) == ("run.launch", True)
     assert "token" not in json.loads(order.body)  # the run's token is minted at the take, never written in an order
     run = site.sessions.get("alpha").runs[0]
-    assert order.ref == run.id and site.agent.launches == []  # nothing runs on this machine
+    assert order.ref == run.id and site.agent.launches == []
     site.sessions.sweep()
     assert site.sessions.get("alpha").runs[0].status == "starting"
     site.runners.take(site.runner, order.id)
@@ -99,7 +99,7 @@ def test_a_stop_before_the_take_cancels_the_order_and_after_it_orders_a_kill(sit
     site.tell("early")
     site.sessions.stop("early")
     (order,) = site.runners.orders_of(site.sessions.get("early").runs[0].id)
-    assert order.cancelled_at and site.orders() == []  # never given to the runner
+    assert order.cancelled_at and site.orders() == []
 
     site.tell("late")
     taken = site.taken("late")
@@ -174,7 +174,7 @@ def test_a_message_to_a_session_at_a_silent_runner_waits_and_says_since_when(sit
     detail = site.sessions.get("alpha")
     assert detail.session.held == "ABSENT" and "silencieux depuis" in detail.session.held_why
     assert [m.state for m in detail.messages] == ["pending"] and detail.runs == []
-    assert site.orders() == [] and site.agent.launches == []  # no order is written, nothing runs at the hub
+    assert site.orders() == [] and site.agent.launches == []
 
 
 def test_a_message_waits_for_a_retired_runner_and_says_so(site):
@@ -194,7 +194,7 @@ def test_a_runner_heard_again_opens_the_barrier_at_the_next_pass(site):
     site.tell()
     site.sessions.sweep()
     assert site.sessions.get("alpha").session.held == "ABSENT" and site.sessions.get("alpha").runs == []
-    site.orders()  # the runner asks for its orders: it is heard
+    site.orders()
     site.sessions.sweep()
     detail = site.sessions.get("alpha")
     assert detail.session.held == "" and [m.state for m in detail.messages] == ["delivered"]
@@ -217,7 +217,7 @@ def test_a_run_at_a_runner_is_born_with_no_token_and_the_secret_of_its_take_prov
     assert bearer is not None and (bearer.session, bearer.run) == (site.sessions.get("alpha").session.id, run.id)
     site.runners.report(site.runner, order.id, Report(code=0))
     site.sessions.sweep()
-    assert site.sessions.bearer(secret) is None  # it dies with its run
+    assert site.sessions.bearer(secret) is None
 
 
 def test_an_order_keeps_no_run_token_in_clear(site):

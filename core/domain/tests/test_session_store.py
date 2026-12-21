@@ -55,8 +55,8 @@ def test_lookup_by_id_name_and_prefix(store):
     store.save_session(sess(1, "alpha"))
     store.save_session(sess(2, "beta"))
     assert store.session("alpha").id == sid(1) and store.session("00000002").name == "beta"
-    assert store.session("0000") is None  # ambiguous prefix
-    assert store.session("000") is None  # below the minimum prefix
+    assert store.session("0000") is None
+    assert store.session("000") is None
     assert store.session("nope") is None and store.session("") is None
 
 
@@ -72,8 +72,8 @@ def test_a_name_is_unique_among_the_sessions_not_archived(store):
         store.save_session(sess(2, "alpha"))
     store.save_session(sess(1, "alpha", archived_at="a"))
     assert not store.name_taken("alpha")
-    store.save_session(sess(2, "alpha"))  # the name is free again
-    assert store.session("alpha").id == sid(2)  # the one not archived wins
+    store.save_session(sess(2, "alpha"))
+    assert store.session("alpha").id == sid(2)
 
 
 def test_an_archived_name_resolves_to_the_newest_that_carried_it(store):
@@ -170,17 +170,17 @@ def test_messages_queue_deliver_and_undeliver(store):
     assert (a.id, b.id) == (1, 2) and store.count_pending() == 2
     assert [m.body for m in store.pending(sid(1))] == ["un", "deux"]
     assert store.deliver([a.id], "r1", "t3") == 1
-    assert store.deliver([a.id], "r9", "t4") == 0  # a message is delivered once
+    assert store.deliver([a.id], "r9", "t4") == 0
     assert store.deliver([], "r1", "t") == 0
     assert [(m.state, m.run) for m in store.messages(sid(1))] == [("delivered", "r1"), ("pending", "")]
     assert store.undeliver("r1") == 1 and store.count_pending() == 2
 
 
 def test_waiting_lists_the_sessions_to_wake_archived_or_not(store):
-    store.save_session(sess(1))  # a pending message, no run: a held start
-    store.save_session(sess(2))  # a pending message, a live run: not yet
-    store.save_session(sess(3))  # nothing pending
-    store.save_session(sess(4, archived_at="a"))  # archived, a pending message: woken too
+    store.save_session(sess(1))
+    store.save_session(sess(2))
+    store.save_session(sess(3))
+    store.save_session(sess(4, archived_at="a"))
     for i in (1, 2, 4):
         store.add_message(Message(sid(i), "t", "x"))
     store.save_run(Run("r2", sid(2), 1, "running", "t"))
@@ -277,10 +277,10 @@ def test_listed_pages_with_an_offset_and_counted_says_how_many_match(store):
         return [x.entry.name for x in store.listed(**kw)]
 
     assert names(limit=2) == ["s5", "s4"] and names(limit=2, offset=2) == ["s3", "s2"] and names(limit=2, offset=4) == ["s1"]
-    assert names(offset=3) == ["s2", "s1"]  # an offset alone skips, and keeps the rest
+    assert names(offset=3) == ["s2", "s1"]
     assert store.counted() == 5 and store.counted(status="done") == 3
     assert store.counted(archived=True) == 0 and store.counted(statuses=("running", "done")) == 5
-    assert names(statuses=("running",)) == ["s4", "s2"]  # several statuses at once
+    assert names(statuses=("running",)) == ["s4", "s2"]
 
 
 def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(store):
@@ -291,10 +291,10 @@ def test_listed_searches_name_id_role_thread_folder_and_owner_ignoring_case(stor
     def names(q):
         return [x.entry.name for x in store.listed(query=q)]
 
-    assert names("ALPHA") == ["gamma", "alpha"]  # by name, and by the name of the session that owns gamma
+    assert names("ALPHA") == ["gamma", "alpha"]
     assert names("compta") == ["alpha"]
     assert names("garden") == ["alpha"] and names("checker") == ["beta"] and names("00000002") == ["beta"]
-    assert names("ticket") == ["beta"] and names("director") == ["alpha"]  # the owner's kind
+    assert names("ticket") == ["beta"] and names("director") == ["alpha"]
     assert names("  beta ") == ["beta"] and names("zzz") == []
     assert store.counted(query="alpha") == 2
 

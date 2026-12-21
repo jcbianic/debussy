@@ -215,7 +215,7 @@ def test_a_form_the_director_answers_is_to_answer_even_when_it_never_suspends_th
 def test_a_piece_to_answer_stays_while_its_decision_is_open_and_goes_once_it_is_green_with_no_deposit():
     cycle = debussy_like()
     assert answers(cycle, Facts(type="work")) == ["prototype", "questions"]
-    assert answers(cycle, Facts(type="work", deposits={"framing": 1}, decisions={"framing": ("go", 2)})) == []  # Go: spared
+    assert answers(cycle, Facts(type="work", deposits={"framing": 1}, decisions={"framing": ("go", 2)})) == []
 
 
 def test_a_revision_keeps_the_piece_and_a_new_framing_after_the_go_brings_it_back():

@@ -129,7 +129,7 @@ def test_the_last_check_is_kept_and_known_checks_only_when_nothing_is():
 
     u = Updates(releases("u", running="0.0.0", tags=tags), clock=lambda: "t")
     assert u.last is None
-    first = u.known()  # nothing known yet: it checks now
+    first = u.known()
     assert u.known() is first and calls == ["u"]
     again = u.check()
     assert again is u.last and calls == ["u", "u"] and again.behind == ["0.1.0"]
@@ -149,9 +149,6 @@ def test_a_check_that_fails_keeps_the_last_one_known():
     with pytest.raises(DomainError):
         u.check()
     assert u.last is kept
-
-
-# ---- the checkout Debussy runs from: its commit is said, never counted
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -186,8 +183,8 @@ def test_about_says_which_commit_runs_when_debussy_runs_from_a_checkout(world, c
         return world.keeper(Settings(home=home, runtime=tmp_path / "st")).about().commit
 
     assert commit(checkout) == git(checkout, "rev-parse", "--short", "HEAD")
-    assert commit(None) is None  # installed
-    assert commit(tmp_path / "nowhere") is None  # git does not answer there: nothing to say, nothing broken
+    assert commit(None) is None
+    assert commit(tmp_path / "nowhere") is None
 
 
 def test_the_runtime_reads_the_commit_that_runs_once(world, tmp_path, monkeypatch):

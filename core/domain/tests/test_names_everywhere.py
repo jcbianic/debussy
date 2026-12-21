@@ -49,7 +49,7 @@ def test_the_holders_of_a_post_are_named(world):
     b = world.boards.get("b").board
     assert (b.steward.agent, b.steward.agent_name) == ("ravel", "Ravel")
     assert (b.watch.steward.agent, b.watch.steward.agent_name) == ("faure", "Fauré")
-    assert (b.types[0].handler.agent, b.types[0].handler.agent_name) == ("lucie", "lucie")  # no persona: its id
+    assert (b.types[0].handler.agent, b.types[0].handler.agent_name) == ("lucie", "lucie")
 
 
 def test_every_view_a_listing_of_boards_or_agents_shows_carries_the_name_beside_the_id():
@@ -100,14 +100,14 @@ def test_every_view_that_lists_agents_for_a_person_carries_their_title_and_descr
         return held
 
     views: list[type[BaseModel]] = [
-        item(AgentListing, "agents"),  # `AgentView`
+        item(AgentListing, "agents"),
         AgentPersona,
         Recruit,
         Recruitable,
         PlanRecruit,
-        item(Checked.model_fields["workflow"].annotation, "agents"),  # `WorkflowAgent`
-        item(AgentDelegations, "partners"),  # `DelegationPartner`
-        item(AgentCosts, "delegations"),  # `DelegatedCosts`
+        item(Checked.model_fields["workflow"].annotation, "agents"),
+        item(AgentDelegations, "partners"),
+        item(AgentCosts, "delegations"),
         AgentLink,
-    ]  # each ticket of card 393 adds its views here
+    ]
     assert [m.__name__ for m in views if not {"title", "description"} <= set(m.model_fields)] == []

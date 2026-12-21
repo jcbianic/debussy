@@ -24,7 +24,7 @@ def seen(w, role="lead", days=30):
 
 
 def test_an_init_name_and_its_tools_meet_under_one_key():
-    pairs = {  # M4: the name `init` gives, the prefix of the tools
+    pairs = {  # the name `init` gives, the prefix of the tools
         "claude.ai Claude Docs": "claude_ai_Claude_Docs",
         "claude.ai Gmail": "claude_ai_Gmail",
         "claude.ai Stripe": "claude_ai_Stripe",
@@ -54,7 +54,7 @@ def test_given_is_judged_by_the_kit_of_its_run(world):
     one = run_of(world, "one", mcp=["github"])
     world.agent.init(one, servers=(("github", "connected"), ("claude.ai Gmail", "connected")))
     end(world, one)
-    two = run_of(world, "two", owner="ticket:2")  # no kit: the account's
+    two = run_of(world, "two", owner="ticket:2")
     world.agent.init(two, servers=(("claude.ai Gmail", "connected"),))
     end(world, two)
     got = seen(world)
@@ -84,7 +84,7 @@ def test_the_verdict_is_the_last_run_that_has_one(world):
     world.agent.init(one, servers=(("github", "failed"),))
     end(world, one)
     two = run_of(world, "two", mcp=["github"], owner="ticket:2")
-    world.agent.init(two, servers=(("github", "pending"),))  # no verdict: pending
+    world.agent.init(two, servers=(("github", "pending"),))
     end(world, two)
     (x,) = world.sessions.servers_seen(["lead"])["lead"]
     assert (x.verdict, x.status) == ("failed", "failed")
@@ -106,7 +106,7 @@ def test_latest_says_seen_in_the_last_strict_run(world):
     world.agent.init(one, servers=(("claude.ai Gmail", "connected"),))
     end(world, one)
     assert seen(world)["claude_ai_Gmail", False].latest
-    two = run_of(world, "two", mcp=["github"], owner="ticket:2")  # clean: sees nothing
+    two = run_of(world, "two", mcp=["github"], owner="ticket:2")
     end(world, two)
     assert not seen(world)["claude_ai_Gmail", False].latest
 
@@ -145,7 +145,7 @@ def test_last_given_says_whether_the_last_run_of_the_role_was_given_the_server(w
     world.agent.init(one, servers=(("github", "connected"),))
     end(world, one)
     assert seen(world)["github", True].last_given
-    two = run_of(world, "two", mcp=["linear"], owner="ticket:2")  # its Kit no longer names github
+    two = run_of(world, "two", mcp=["linear"], owner="ticket:2")
     world.agent.init(two, servers=(("linear", "connected"),))
     end(world, two)
     got = seen(world)
@@ -204,7 +204,7 @@ def test_a_run_of_before_the_detail_counts_in_before_alone(world):
         world.ledger.db.execute("DELETE FROM run_tools WHERE run_id = ?", (old,))
     u = world.sessions.server_usage("github")
     assert (u.before.ok, u.before.ko) == (2, 1)
-    assert sum(t.ok for t in u.tools) == 2  # the detailed run's alone
+    assert sum(t.ok for t in u.tools) == 2
     assert sum(x.ok for x in u.days) == 4  # the days still count both: they come from run_servers
 
 

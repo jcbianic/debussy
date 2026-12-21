@@ -14,7 +14,7 @@ LIVRAISON = '[board]\nname = "Livraison"\n[[types]]\nid = "carte"\n[[states]]\ni
 
 @pytest.fixture
 def post(world):
-    world.define("livraison", LIVRAISON)  # the pass writes the boards of post of the instance and of livraison
+    world.define("livraison", LIVRAISON)
     return world
 
 
@@ -25,13 +25,13 @@ def request(w, board=None, title="Un état des lieux"):
 def steward_said(w):
     try:
         return [m.body for m in w.sessions.get("steward-livraison").messages if "t'attend" in m.body]
-    except DomainError:  # the steward is born with its first message
+    except DomainError:
         return []
 
 
 def test_a_request_born_in_cadrage_is_told_to_the_board_steward_by_the_pass(post):
     n = request(post)
-    assert steward_said(post) == []  # a pass tells, as for a stage steward
+    assert steward_said(post) == []
     post.cards.sweep()
     (said,) = steward_said(post)
     assert f"La requête {n} « Un état des lieux » t'attend" in said and f"`debussy card show --id {n}`" in said
@@ -52,7 +52,7 @@ def test_a_reopened_request_is_told_again_and_a_move_elsewhere_is_not_told(post)
     post.cards.set(n, Change.to_state("sans-suite"))
     post.cards.sweep()
     assert len(steward_said(post)) == 1
-    post.cards.set(n, Change.to_state("cadrage"))  # reopened
+    post.cards.set(n, Change.to_state("cadrage"))
     post.cards.sweep()
     post.cards.sweep()
     assert len(steward_said(post)) == 2

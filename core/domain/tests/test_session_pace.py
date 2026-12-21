@@ -19,9 +19,6 @@ def tell(sessions, name, text="x", caller=DIRECTOR):
     return sessions.tell(Tell(name=name, text=text, start=START), caller)
 
 
-# ---------------------------------------------------------------------------------------------------------------- the pure barriers
-
-
 def test_the_pace_holds_with_its_reason():
     assert admit(Facts(pace=WHY)) == Held("PACE", WHY)
 
@@ -34,9 +31,6 @@ def test_the_capacity_and_the_budget_come_before_the_pace_and_the_pause_before_a
     assert admit(Facts(running=4, cap=4, pace=WHY)).code == "CAPACITY"  # type: ignore[union-attr]
     assert admit(Facts(budget=1.0, spent=2.0, pace=WHY)).code == "BUDGET"  # type: ignore[union-attr]
     assert admit(Facts(paused=True, pace=WHY)) == Refused("PAUSE", "Debussy est en pause (<runtime>/PAUSE)")
-
-
-# ------------------------------------------------------------------------------------------------------------------ the callback
 
 
 class Said:
@@ -107,7 +101,7 @@ def test_the_pass_asks_once_when_a_message_waits_and_delivers_when_the_callback_
 
 def test_the_capacity_and_the_budget_speak_before_the_pace(said):
     said.sessions.set_ceilings(SetCeilings(cap=1), DIRECTOR)
-    tell(said.sessions, "run")  # the only place is taken
+    tell(said.sessions, "run")
     said.why = WHY
     assert "sessions en cours" in tell(said.sessions, "b").why
     said.sessions.set_ceilings(SetCeilings(cap=4, budget_usd=0.01), DIRECTOR)
@@ -125,9 +119,6 @@ def test_a_run_going_is_not_cut_by_the_pace(said):
     assert first.outcome == "started"
 
 
-# ---------------------------------------------------------------------------------------------- the World's Account, in the pass
-
-
 def reading(world, used, resets="2026-11-09T15:00:00Z", kind="seven_day"):
     """A session `a` runs and reports `kind` at `used`, at AT; the pass keeps its reading."""
     world.at = AT
@@ -142,7 +133,7 @@ def test_with_the_target_above_a_message_is_held_with_the_account_s_reason(world
     held = tell(world.sessions, "b")
     assert (held.outcome, held.why) == ("held", "rythme dépassé : 7 j à 62 % pour une cible de 43 % : en attente")
     assert world.sessions.capacity().pace_held == held.why
-    assert world.sessions.get("a").session.status in ("starting", "running")  # the run going is left alone
+    assert world.sessions.get("a").session.status in ("starting", "running")
 
 
 def test_back_on_burn_the_pass_delivers(world):
@@ -160,7 +151,7 @@ def test_a_reading_that_just_aged_is_read_again_in_the_same_pass(world):
     reading(world, 0.62)
     world.accounts.set_pace("target", "seven_day")
     tell(world.sessions, "b")
-    world.at = "2026-11-05T15:40:00Z"  # past 30 min: the run's reading is stale
+    world.at = "2026-11-05T15:40:00Z"
     world.claude(quota={"status": "allowed", "rateLimitType": "seven_day", "utilization": 0.7, "resetsAt": 1794236400})
     world.debussy.sweep()
     assert world.claude_said()["probes"] == 1

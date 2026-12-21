@@ -53,7 +53,7 @@ def scans(world: Any, act: Callable[[], object]) -> list[str]:
 def test_the_live_runs_a_period_s_spend_and_a_session_s_messages_are_read_by_an_index(world):
     world.sessions.set_ceilings(SetCeilings(budget_usd=5, period="day"), DIRECTOR)
     told = world.sessions.tell(Tell(name="a", text="x", start=Start(cwd="/w")), DIRECTOR)
-    world.sessions.tell(Tell(name="a", text="encore"), DIRECTOR)  # queued while it runs
+    world.sessions.tell(Tell(name="a", text="encore"), DIRECTOR)
     assert scans(world, lambda: (world.sessions.capacity(), world.sessions.get("a"), world.sessions.sweep())) == []
     world.agent.finish(told.run)
     assert scans(world, world.sessions.sweep) == []
@@ -144,7 +144,7 @@ def test_an_assignment_is_named_for_its_owner_only_by_a_canonical_reference(worl
     found = {a.name: a for a in world.assignments.list(archived=None, named=False).assignments}
     assert found["child"].owner_name == "parent"
     for i, ref in enumerate(refs):
-        assert found[f"odd-{i}"].owner_name != "parent", ref  # no parent's name: its key
+        assert found[f"odd-{i}"].owner_name != "parent", ref
 
 
 def test_the_costs_of_an_agent_scan_no_table_that_grows(world):

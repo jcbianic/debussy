@@ -88,7 +88,7 @@ def test_an_answer_just_given_is_sent_and_lost_five_minutes_later(world):
 def test_the_recipient_starting_a_run_has_read_it(world):
     card, lander, line = asked(world)
     answer(world, card, line)
-    world.sessions.sweep()  # the message is taken: a run starts
+    world.sessions.sweep()
     (r,) = receipts(world, card)
     run = world.sessions.get(lander.ref).runs[-1]
     assert r.step == "read" and r.read_at == run.started_at and not r.resumed_at

@@ -57,9 +57,6 @@ def figures(**over):
     )
 
 
-# ---- the rule: the words, then the figures
-
-
 def test_the_recap_is_the_archivists_words_then_a_block_of_figures_debussy_computed():
     text = render("Ce qui a été fait.\n", figures(artifacts=(("demo", 1), ("framing", 2))))
     words, block = text.split("\n## Chiffres\n")
@@ -108,9 +105,6 @@ def test_a_measured_card_says_its_measure_in_one_line():
 def test_the_figures_the_archivist_wrote_in_its_words_are_not_the_ones_kept():
     text = render("## Chiffres\n- coût : 99 $", figures())
     assert text.count("## Chiffres") == 2 and "99" in text and "1,50 $" in text  # its words stay as it wrote them; Debussy's come last
-
-
-# ---- the verbs
 
 
 @pytest.fixture
@@ -191,7 +185,7 @@ def test_a_blank_recap_a_card_still_at_work_and_an_unknown_card_are_refused(worl
     assert kind_of(lambda: world.cards.recap("9", "x")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.cards.recap_of("9")) == (Kind.NOT_FOUND, "UNKNOWN")
     assert kind_of(lambda: world.cards.recap(done, "x" * 60_000)) == (Kind.INVALID, "RECAP")
-    assert [e.kind for e in world.cards.get("2").journal] == ["created", "state"]  # nothing written on the card refused
+    assert [e.kind for e in world.cards.get("2").journal] == ["created", "state"]
 
 
 def test_a_card_on_no_board_has_no_end_so_no_recap_until_it_is_archived(world):
@@ -219,7 +213,7 @@ def test_a_session_signs_its_own_recap_and_writes_on_its_own_card_alone(world, d
 def test_a_recap_line_without_a_file_is_no_recap_it_neither_breaks_the_read_nor_counts(world, done):
     from debussy.journal import Entry, Journal
 
-    with world.ledger.lock, world.ledger.transaction():  # a line of before, or by hand
+    with world.ledger.lock, world.ledger.transaction():
         Journal(world.ledger).write(Entry("card:1", "2026-11-08T11:00:00Z", DIRECTOR, "recap", "écrit à la main"))
     assert world.cards.recap_of(done) is None and world.cards.get(done).recapped_at == ""
     world.cards.recap(done, "Le vrai.")

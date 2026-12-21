@@ -37,7 +37,7 @@ def test_after_the_director_titled_it_the_session_is_refused_and_he_still_may(wo
     [line, *_] = world.sessions.trail(a.session)
     assert (line.verb, line.outcome, line.detail) == ("annotate", "refused", "DIRECTOR_TITLE")
     assert world.sessions.annotate(a.session, "Encore moi", DIRECTOR).title == "Encore moi"
-    assert len(world.agent.launches) == launches  # nothing was woken (criterion 8)
+    assert len(world.agent.launches) == launches
 
 
 def test_the_owner_of_the_session_is_refused_too(world):

@@ -139,9 +139,7 @@ def test_every_board_and_agent_the_ledger_cites_gets_an_emitted_id_and_the_ledge
         new[("agent", "tester")],
     ]
     assert one("SELECT thread FROM assignments ORDER BY id") == ["steward", "task:1", f"about:{dev}", "talk"]
-    assert one("SELECT owner_ref FROM assignments WHERE owner_kind = 'agent'") == [
-        new[("agent", "reviewer")]
-    ]  # an agent owns what it was asked
+    assert one("SELECT owner_ref FROM assignments WHERE owner_kind = 'agent'") == [new[("agent", "reviewer")]]
     assert led.db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
@@ -218,7 +216,7 @@ def test_a_draw_that_meets_an_existing_id_fails_the_migration(tmp_path):
         "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) VALUES ('alpha', 'A', '', ?, ?, 'director')",
         (AT, AT),
     )
-    _apply(db, ids.SCHEMA_V2)  # one draw alone is fine: it is inscribed
+    _apply(db, ids.SCHEMA_V2)
     (drawn,) = db.execute("SELECT new FROM id_rekey").fetchone()
     assert db.execute("SELECT kind FROM ids WHERE id = ?", (drawn,)).fetchone()[0] == "board"
     db.execute("DROP TABLE id_rekey")
@@ -226,7 +224,7 @@ def test_a_draw_that_meets_an_existing_id_fails_the_migration(tmp_path):
         "INSERT INTO boards (id, name, definition, created_at, updated_at, requester_kind) VALUES ('beta', 'B', '', ?, ?, 'director')",
         (AT, AT),
     )
-    with pytest.raises(sqlite3.IntegrityError):  # two draws that meet, or one that meets the registry
+    with pytest.raises(sqlite3.IntegrityError):
         _apply(db, ids.SCHEMA_V2)
 
 
@@ -285,40 +283,40 @@ WITHOUT_ID = {
     "account": "expected seen seen_at",
     "artifacts": "owner_kind at actor_kind type commit_sha commit_at",
     "assignments": "born_at owner_kind requester_kind model effort outcome runner",  # runner: the uuid a runner is given (ADR 0106)
-    "board_issue_groups": "id label state assignee milestone status repository kind labels",  # kind, labels: born after the rekey (card 442): what a group reads and the labels a pull group reads by, citing no board nor agent
-    "board_lots": "board folded name goal state",  # born after the rekey (card 568): its board is written under the id the rekey drew, citing no agent
+    "board_issue_groups": "id label state assignee milestone status repository kind labels",  # kind, labels: born after the rekey: what a group reads and the labels a pull group reads by, citing no board nor agent
+    "board_lots": "board folded name goal state",  # born after the rekey: its board is written under the id the rekey drew, citing no agent
     "board_repository_clones": "repository path",
     "board_clones": "path",
     "board_state_capacity": "state",
     "board_state_pause": "state since",
-    "board_hidden": "board director since",  # born after the rekey (card 287): no row existed then, none to translate
+    "board_hidden": "board director since",  # born after the rekey: no row existed then, none to translate
     "board_pause": "since",
     "board_preset": "preset",
-    "board_post_off": "board post since",  # born after the rekey (card 410): the rows `card_off` kept for the stewards, rewritten by it
-    "board_told": "board kind key",  # born after the rekey (card 410): what Board told its stewards, taken from `card_told` rows that hold a state and its stamp, never an old board or agent id; the board is an id already emitted
+    "board_post_off": "board post since",  # born after the rekey: the rows `card_off` kept for the stewards, rewritten by it
+    "board_told": "board kind key",  # born after the rekey: what Board told its stewards, taken from `card_told` rows that hold a state and its stamp, never an old board or agent id; the board is an id already emitted
     "board_routine_off": "board routine since",  # born after the rekey, of the rows of `card_off` it rewrote: none is left to translate
     "boards": "created_at updated_at requester_kind",
     "card_pause": "since reason held",
-    "card_follow": "told",  # born after the rekey (card 531): a position of the followed card (its state, its stamps), never a board or an agent id
+    "card_follow": "told",  # born after the rekey: a position of the followed card (its state, its stamps), never a board or an agent id
     "card_told": "kind key",
-    "board_watch": "board watcher",  # born after the rekey (card 410): it took over `card_watch`, which the rekey emptied; the board is an id already emitted
-    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning pull lot",  # pull: a pull request's reference `owner/name#42`, born after the rekey, citing no board nor agent (card 442); theme: a short name of the product, born after the rekey and citing no board nor agent; lot: the name of a lot of its board, born after the rekey and citing no board nor agent (card 568); # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
-    "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit (card 77)
+    "board_watch": "board watcher",  # born after the rekey: it took over `card_watch`, which the rekey emptied; the board is an id already emitted
+    "cards": "state created_at updated_at requester_kind archived_at type state_at routine brief_files learns asked_from director theme tuning pull lot",  # pull: a pull request's reference `owner/name#42`, born after the rekey, citing no board nor agent; theme: a short name of the product, born after the rekey and citing no board nor agent; lot: the name of a lot of its board, born after the rekey and citing no board nor agent; # learns, asked_from: emitted ids, born after the rekey: none was ever old; director: a login, no id
+    "debussy_engine": "root version commit_id at",  # the Debussy that serves the ledger: a path, a version, a commit
     "events": "at actor_kind verb outcome",
     "host_samples": "at",
     "ids": "id kind at",
-    "jobs": "state requested_at started_at ended_at stopped_by told_at label",  # stopped_by: "" or "memory"; label: a few words that say what the job is for (#844)
+    "jobs": "state requested_at started_at ended_at stopped_by told_at label",  # stopped_by: "" or "memory"; label: a few words that say what the job is for
     "journal": "owner_kind at actor_kind kind state",
     "journal_purged": "owner_kind owner_ref",  # empty outside a purge
     "messages": "at state delivered_at sender_kind",
     "queue_ceilings": "hold_at paused_at",
     "quota_pace": "mode kind set_at",
-    "account_providers": "harness added_at",  # card 463: a harness's word (claude, vibe) and a stamp: no board, no agent
+    "account_providers": "harness added_at",  # a harness's word (claude, vibe) and a stamp: no board, no agent
     "quota_probe": "harness reading probed_at problem",
     "quota_samples": "harness at kind resets_at",
     "instructions": "digest persona text",  # the text a run was given, kept as it was: a record with no id, never rewritten
     "runners": "id director name joined_at seen_at retired_at ready token_hash",  # the register of the places where runs happen: a Director's login, a machine's name and uuid, no board nor agent (ADR 0106)
-    "orders": "runner kind body ref at taken_at secret_hash cancelled_at ended_at report",  # what a runner is told to do: a runner's uuid and opaque words, no board nor agent (ADR 0106, card 300)
+    "orders": "runner kind body ref at taken_at secret_hash cancelled_at ended_at report",  # what a runner is told to do: a runner's uuid and opaque words, no board nor agent (ADR 0106)
     "run_models": "model",
     "run_servers": "server status",  # an MCP server's key and what `init` said of it: no id
     "run_tools": "server tool",  # an MCP server's key and the name of one of its tools: no id
@@ -327,7 +325,7 @@ WITHOUT_ID = {
     "session_ceilings": "runner budget_period recomputed_at set_by set_at",
     "session_model_base": "model",
     "sessions": "started_at owner_kind requester_kind status model effort thread ended_at archived_at context_model harness native hold_code hold_why hold_at runner",  # hold_*: the gate that holds it, its words and its stamp: no id; runner: the uuid a runner is given (ADR 0106)
-    "plan_intakes": "source board grp type title brief triage reason horizon created_at created_by addressee",  # born after the rekey: its board is an id already emitted, never an old one (ADR 0110); addressee: a Director's login, no id (card 424)
+    "plan_intakes": "source board grp type title brief triage reason horizon created_at created_by addressee",  # born after the rekey: its board is an id already emitted, never an old one (ADR 0110); addressee: a Director's login, no id
     "plan_features": "title destination horizon",  # born after the rekey: a feature cites no board and no agent (ADR 0110)
     "plan_releases": "name date horizon delivered_at delivered_by",  # born after the rekey: a release cites no board and no agent (ADR 0110)
     "plan_definition": "text read_at problem",  # the horizons' file as it was read, and when

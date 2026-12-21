@@ -65,7 +65,7 @@ def test_a_kit_with_mcp_writes_a_0600_config_and_passes_it_strict(tmp_path):
     assert json.loads(path.read_text()) == {
         "mcpServers": {"github": {"command": "npx", "args": ["-y", "@mcp/github"], "env": {"GITHUB_TOKEN": SECRET}}}
     }
-    assert claude(tmp_path).translate(Kit(agent="lead", mcp={"github": GITHUB})) == words  # named by its content: the same file
+    assert claude(tmp_path).translate(Kit(agent="lead", mcp={"github": GITHUB})) == words
 
 
 def test_an_empty_mcp_is_strict_with_no_server(tmp_path):
@@ -88,7 +88,7 @@ def test_each_launch_gets_the_config_of_its_own_values(tmp_path):
 
 
 def test_a_missing_variable_leaves_the_server_without_it(tmp_path):
-    words = claude(tmp_path).translate(Kit(mcp={"github": GITHUB}))  # no .env.local at all
+    words = claude(tmp_path).translate(Kit(mcp={"github": GITHUB}))
     assert json.loads(config_of(words).read_text())["mcpServers"]["github"] == {"command": "npx", "args": ["-y", "@mcp/github"]}
 
 
@@ -108,7 +108,7 @@ def test_restricted_tools_gain_the_servers_given_never_widened(tmp_path):
         "mcp__notes",
     ]
     assert tools(Kit(agent="lead", tools=("Read",), mcp={})) == ["Read"]
-    assert tools(Kit(agent="lead", mcp=two)) is None  # no restriction written: none added
+    assert tools(Kit(agent="lead", mcp=two)) is None
 
 
 def test_a_secret_value_reaches_neither_the_ledger_nor_the_run_environment(tmp_path, monkeypatch):

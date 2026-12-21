@@ -93,6 +93,6 @@ def test_a_question_says_which_agent_asked_and_whether_it_has_a_face(world):
         return {ask.text: (ask.agent, ask.has_face) for ask in lines}
 
     expected = {"Du steward ?": ("lander", True), "Du handler ?": ("card-handler", False), "D'un autre ?": ("", False)}
-    assert says(placed(world, card).waiting) == expected  # the tile
-    assert says(world.cards.get(card).waiting) == expected  # the page
-    assert says(world.cards.reads.awaiting("qu").cards[0].waiting) == expected  # the home
+    assert says(placed(world, card).waiting) == expected
+    assert says(world.cards.get(card).waiting) == expected
+    assert says(world.cards.reads.awaiting("qu").cards[0].waiting) == expected

@@ -50,9 +50,7 @@ def test_a_persona_table_is_read_and_written_and_the_others_keep_their_order_and
     assert avatar in text and palette in text
     _open(up, "skill").edit(lambda refs, lines: (refs, [*lines, _line("tdd")]))  # the others follow it, in the order of the kinds
     text = (tmp_path / "library.toml").read_text()
-    assert (
-        text.index("[[skill]]") < text.index("[[avatar]]") < text.index("[[palette]]") < text.index("[[persona]]")
-    )  # a new kind goes last
+    assert text.index("[[skill]]") < text.index("[[avatar]]") < text.index("[[palette]]") < text.index("[[persona]]")
     _open(up, "skill").edit(lambda refs, lines: (refs, []))
     personas.edit(lambda refs, lines: (refs, []))
     assert (tmp_path / "library.toml").read_text().strip() == before.strip()
@@ -237,21 +235,21 @@ def test_take_finds_an_offer_reads_it_at_the_copy_s_version_and_record_adds_its_
 
     offer, version, data = kind.take("a", "o/r", missing)
     assert (offer.path, version, data) == ("x/a", head, b"1") and offer.pulled == kind.lines()[0]
-    offer, version, data = kind.take("b", None, missing)  # no source named: the first plugged that offers it
+    offer, version, data = kind.take("b", None, missing)
     assert (offer.source, offer.pulled, data) == ("o/r", None, b"new")
     kind.record(Line("b", offer.source, offer.path, version))
     assert [(p.name, p.path, p.version) for p in kind.lines()][1] == ("b", "x/b", head)
     assert kind.take("b", "o/r", missing)[0].pulled == kind.lines()[1]
     with pytest.raises(DomainError) as e:
         kind.take("c", "o/r", missing)
-    assert (e.value.code, e.value.why) == ("NO_WIDGET", "a,b")  # the kind's own refusal, given what is offered
+    assert (e.value.code, e.value.why) == ("NO_WIDGET", "a,b")
     assert _refusal(lambda: kind.take("a", "o/z", missing)) == (Kind.NOT_FOUND, "NO_SOURCE")
-    assert _refusal(lambda: kind.take("a", "", missing)) == (Kind.INVALID, "BAD_SOURCE")  # an empty source is none, not the first
+    assert _refusal(lambda: kind.take("a", "", missing)) == (Kind.INVALID, "BAD_SOURCE")
 
 
 def test_read_is_bounded_by_the_kind_s_limit_and_says_a_copy_that_cannot_answer(tmp_path: Path) -> None:
     kind, copy = _pulled(tmp_path)
-    assert kind.read(kind.lines()[0]) == (_git(copy, "rev-parse", "HEAD"), b"1")  # a line is read as an offer is
+    assert kind.read(kind.lines()[0]) == (_git(copy, "rev-parse", "HEAD"), b"1")
     (copy / "x" / "a").write_text("123456789")
     _git(copy, "commit", "-qam", "big")
     assert _refusal(lambda: kind.read(kind.lines()[0])) == (Kind.INVALID, "TOO_BIG")

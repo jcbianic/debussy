@@ -144,9 +144,6 @@ def test_no_change_moves_a_card(plan: Plan, ledger: Ledger):
         assert ledger.db.execute("SELECT card FROM plan_intakes WHERE id = ?", (n,)).fetchone()[0] == 7
 
 
-# -- the addressee (card 424)
-
-
 def test_addressing_an_intake_is_undone_by_the_change_it_hands_back():
     from debussy.kernel.director import Login
 
@@ -157,7 +154,7 @@ def test_addressing_an_intake_is_undone_by_the_change_it_hands_back():
     plan.set(key, done.before, DIRECTOR)
     assert seen(plan, key).addressee == ""
     plan.set(key, PlanChange.addressed("boris"), DIRECTOR)
-    plan.set(key, PlanChange.addressed(""), DIRECTOR)  # emptied: no check, and nobody
+    plan.set(key, PlanChange.addressed(""), DIRECTOR)
     assert seen(plan, key).addressee == ""
 
 

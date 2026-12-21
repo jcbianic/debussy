@@ -87,8 +87,8 @@ def test_build_opens_the_one_ledger_and_wires_every_brick(tmp_path):
     swept = d.sweep()
     assert (tmp_path / "runtime" / "debussy.sqlite").exists()
     assert (swept["sessions"], swept["boards"]) == (session.Swept(), board.Synced())
-    assert swept["host"] != host.Sampled()  # the machine sampled, the first in its slot of 5 minutes
-    assert swept["quota"] == account.QuotaSampled()  # no quota read yet: nothing kept
+    assert swept["host"] != host.Sampled()
+    assert swept["quota"] == account.QuotaSampled()
 
 
 def test_a_pass_with_nothing_to_do_writes_nothing_so_the_ledgers_mark_stays(tmp_path):
@@ -105,7 +105,7 @@ def test_the_labels_of_the_kinds_of_post_the_board_and_the_instance_give_reach_t
     d = _instance(tmp_path, "")
     shown = {p.function_name for place in d.assignments.agents().places for h in place.agents for p in h.posts}
     assert shown == {"Board Steward", "Instance Steward"}
-    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-steward", "task-steward"}  # the six words, each with its label
+    assert {*board.FUNCTIONS, *instance.FUNCTIONS} >= {"stage-steward", "task-steward"}
     assert all(board.FUNCTIONS.values()) and all(instance.FUNCTIONS.values())
 
 
@@ -113,11 +113,11 @@ def test_the_names_of_the_boards_reach_the_agent_brick_to_say_where_a_conversati
     d = _instance(tmp_path, "")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "dev.toml").write_text('instructions = "Tu codes."\n')
-    d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: the test's registry adopts it
+    d.assignments._ids.adopt(["dev"], "agent")
     at = Birth(role="dev", owner="board:a", title="Dev · a")
     d.assignments.tell(Conversation(agent="dev", text="bonjour", at=at), DIRECTOR)
     d.assignments.tell(Conversation(agent="dev", text="ailleurs", at=at.model_copy(update={"owner": "board:gone"})), DIRECTOR)
-    assert d.assignments.agent("dev").places == {"board:a": "a"}  # a board that is no more is left out: the page keeps the owner's key
+    assert d.assignments.agent("dev").places == {"board:a": "a"}
 
 
 def test_a_missing_claude_ends_the_run_as_failed_not_lost(tmp_path):
@@ -189,9 +189,9 @@ def _keeps_a_correspondence(ledger: Ledger) -> None:
 @pytest.mark.parametrize(
     ("migrations", "fill"),
     [
-        (MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], _before_ids),  # a ledger from before card 58: no emitted ids yet
-        (MIGRATIONS, _keeps_a_correspondence),  # up to date, a file step never done
-        (MIGRATIONS[:-1], _keeps_a_correspondence),  # one migration behind, the same
+        (MIGRATIONS[: MIGRATIONS.index(ids.SCHEMA_V2)], _before_ids),  # a ledger from before ids were emitted
+        (MIGRATIONS, _keeps_a_correspondence),
+        (MIGRATIONS[:-1], _keeps_a_correspondence),
     ],
     ids=["before-the-ids", "keeps-a-correspondence", "behind-and-keeps-one"],
 )
@@ -231,7 +231,7 @@ def test_an_instance_that_installs_its_debussy_has_its_ledger_migrated_by_that_o
     with pytest.raises(DomainError) as e:  # this code (a checkout's) starts the instance: refused, the ledger as it was
         build.init_ledger(s)
     assert e.value.code == "LEDGER_NOT_ITS_DEBUSSY" and Ledger(s.ledger, MIGRATIONS[:-1]).version == len(MIGRATIONS) - 1
-    build.its_own_debussy(s, folder / ".venv/lib/python3.12/site-packages/debussy/build.py")  # its own Debussy may
+    build.its_own_debussy(s, folder / ".venv/lib/python3.12/site-packages/debussy/build.py")
     with pytest.raises(DomainError):
         build.its_own_debussy(s, tmp_path / "checkout/core/domain/debussy/build.py")
     packages = folder / ".venv/lib/python3.12/site-packages"  # `init --dev`: the instance installs a checkout by its path
@@ -254,7 +254,7 @@ def test_a_ledger_up_to_date_is_opened_by_any_debussy_and_one_without_an_instanc
             "DEBUSSY_CLAUDE": "/nonexistent/claude",
         }
     )
-    assert build.init_ledger(s).what == "created" and build.init_ledger(s).what == "up to date"  # nothing to migrate: no refusal
+    assert build.init_ledger(s).what == "created" and build.init_ledger(s).what == "up to date"
     bare = Settings.from_env({"DEBUSSY_HOME": str(tmp_path / "bare"), "DEBUSSY_CLAUDE": "/nonexistent/claude"})
     build.its_own_debussy(bare, tmp_path / "checkout/core/domain/debussy/build.py")  # no instance: a dev's ledger
 
@@ -279,7 +279,7 @@ def _instance(folder: Path, priority: str) -> build.Debussy:
         )
     env = {"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(folder / "runtime"), "DEBUSSY_CLAUDE": "/nonexistent/claude"}
     d = build.build(Settings.from_env(env))
-    d.boards._ids.adopt(["a", "b"], "board")  # files written by hand at readable ids: nothing emitted them, the test's registry adopts them
+    d.boards._ids.adopt(["a", "b"], "board")
     d.boards.sync()
     return d
 
@@ -296,10 +296,10 @@ def test_what_waits_is_ranked_by_the_function_of_its_agent_then_by_the_board_and
     b = d.cards.create(NewCard(title="y", board="b")).id
     d.cards.set(str(b), Change.to_state("landing"))
     on = {card: d.assignments.birth(f"agent-{card}", Birth(role="card-handler", owner=f"card:{card}")).key for card in (a, b)}
-    assert rank("board:a", "board-steward") == (0, 1, 2)  # a steward: its board, no state
-    assert rank(on[b], "card-handler") == (1, 0, 0)  # through its agent to its card: board b, at landing
+    assert rank("board:a", "board-steward") == (0, 1, 2)
+    assert rank(on[b], "card-handler") == (1, 0, 0)
     assert rank(on[a], "card-handler") == (1, 1, 1)
-    assert rank("director", "x") == (1, 2, 2)  # a role no agent declares: no function
+    assert rank("director", "x") == (1, 2, 2)
 
 
 def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_read_once_a_pass(tmp_path):
@@ -314,12 +314,12 @@ def test_a_session_is_ranked_by_the_kind_of_post_the_agent_that_plays_it_holds_r
 
     object.__setattr__(d.assignments, "kinds", counted)
     rank = d.ranking()
-    assert rank is not None and reads == 0  # nothing read until something waits
-    assert rank("board:a", "instance-steward") == (0, 0, 0)  # the post the instance gives
-    assert rank("board:a", "board-steward") == (1, 0, 0)  # the post a board gives
-    assert rank("board:a", "ravel") == (2, 0, 0)  # an agent holding no post comes after those the list names
-    assert reads == 1  # the posts, read once for the pass
-    assert d.ranking() is not None and reads == 1  # a new pass reads nothing until it ranks
+    assert rank is not None and reads == 0
+    assert rank("board:a", "instance-steward") == (0, 0, 0)
+    assert rank("board:a", "board-steward") == (1, 0, 0)
+    assert rank("board:a", "ravel") == (2, 0, 0)
+    assert reads == 1
+    assert d.ranking() is not None and reads == 1
 
 
 def test_a_priority_that_names_no_kind_of_post_reads_no_post(tmp_path):
@@ -333,7 +333,7 @@ def test_a_card_s_place_is_ranked_from_the_light_read_never_from_its_page(tmp_pa
     d = _instance(tmp_path, '[priority]\nboards = ["b"]\n')
     object.__setattr__(d.cards, "get", lambda key: pytest.fail("the card's page was read"))
     rank = d.ranking()
-    assert rank is not None and rank("card:99", "handler") == rank("director", "handler")  # a card there is none of: no place
+    assert rank is not None and rank("card:99", "handler") == rank("director", "handler")
 
 
 def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_root_wires_in(tmp_path):
@@ -342,7 +342,7 @@ def test_a_boards_routine_asks_the_quota_of_the_account_brick_the_composition_ro
     text = '[board]\nname = "B"\n[[types]]\nid = "w"\n[[states]]\nid = "todo"\n[[routines]]\nid = "r"\nevery = "1h"\ntitle = "T"\n[routines.when]\nquota = "ok"\n'
     with sqlite3.connect(s.ledger) as db:
         db.execute("INSERT INTO boards VALUES ('b', 'B', ?, 't', 't', 'director', '')", (text,))
-    assert d.boards.sweep().opened == [1]  # the quota is not known: it is within any level
+    assert d.boards.sweep().opened == [1]
     assert d.cards.get("1").card.routine == "r"
 
 
@@ -355,15 +355,15 @@ def test_an_agent_s_page_shows_the_posts_the_boards_and_the_instance_give_it(tmp
 
 def test_a_request_of_the_instance_wakes_its_steward_and_one_of_a_board_its_own(tmp_path):
     d = _instance(tmp_path, "")
-    d.boards.sync()  # the post's boards, written by the pass
-    post = {d.boards.addressee(b.id): b.id for b in d.boards.list().boards}  # the boards of post, emitted: found by their `for`
+    d.boards.sync()
+    post = {d.boards.addressee(b.id): b.id for b in d.boards.list().boards}
     one = d.cards.create(NewCard(title="Une requête", board=post[("instance", "")])).id
     two = d.cards.create(NewCard(title="Une autre", board=post[("steward", "a")])).id
     d.cards.sweep()
     d.cards.sweep()
     told = [(s.name, m.body) for s in d.sessions.list().sessions for m in d.sessions.get(s.name).messages if "t'attend" in m.body]
     assert len(told) == 2
-    assert any(f"La requête {one}" in body and name != "steward-a" for name, body in told)  # the instance's steward, a new subject
+    assert any(f"La requête {one}" in body and name != "steward-a" for name, body in told)
     assert any(f"La requête {two}" in body and name == "steward-a" for name, body in told)
 
 
@@ -380,9 +380,9 @@ def test_env_local_gives_this_machine_s_settings_under_the_shell(tmp_path):
     folder = _acme(tmp_path, "# a comment\nDEBUSSY_GATEWAY_PORT=4001\nexport DEBUSSY_CONSOLE_PORT = '4000'\nDEBUSSY_CAP=9\nnot a line\n")
     env = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r")}).env
     assert (env["DEBUSSY_GATEWAY_PORT"], env["DEBUSSY_CONSOLE_PORT"]) == ("4001", "4000")
-    assert "DEBUSSY_CAP" not in env  # only the recognised keys are read
+    assert "DEBUSSY_CAP" not in env
     shell = Settings.from_env({"DEBUSSY_INSTANCE": str(folder), "DEBUSSY_RUNTIME": str(tmp_path / "r"), "DEBUSSY_GATEWAY_PORT": "5000"})
-    assert shell.env["DEBUSSY_GATEWAY_PORT"] == "5000"  # the shell comes first
+    assert shell.env["DEBUSSY_GATEWAY_PORT"] == "5000"
 
 
 def test_without_env_local_the_instance_has_its_own_hidden_claude_folder(tmp_path):
@@ -423,19 +423,19 @@ def test_the_instance_says_which_claude_folder_it_runs_under(tmp_path):
 
 def test_no_agent_born_under_the_built_instance_may_take_a_decision(tmp_path):
     d = _instance(tmp_path, "")
-    d.assignments._ids.adopt(["lead"], "agent")  # registered, with no file: an agent the ledger knows
+    d.assignments._ids.adopt(["lead"], "agent")
     d.assignments.tell(AssignmentTell(name="lead-1", text="go", birth=Birth(role="lead", owner="ticket:1")), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:  # a generic agent, declared nowhere: what none runs is still added
         kit = Kit.model_validate_json(db.execute("SELECT kit FROM assignments WHERE name = 'lead-1'").fetchone()[0])
         args = db.execute("SELECT args FROM assignments WHERE name = 'lead-1'").fetchone()[0]
-    assert kit.denied == ("Bash(debussy card decide *)",) and args == ""  # a kit, no longer the words of a harness
+    assert kit.denied == ("Bash(debussy card decide *)",) and args == ""
 
 
 def test_a_read_only_birth_under_the_built_instance_reads_bash_as_what_the_module_git_reads(tmp_path):
     d = _instance(tmp_path, "")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "dev.toml").write_text('allowed_tools = ["Read", "Write", "Bash"]\n')
-    d.assignments._ids.adopt(["dev"], "agent")  # a file written by hand at a readable id: nothing emitted it, the test's registry adopts it
+    d.assignments._ids.adopt(["dev"], "agent")
     d.assignments.tell(AssignmentTell(name="talk-1", text="go", birth=Birth(role="dev", owner="board:a", read_only=True)), DIRECTOR)
     with sqlite3.connect(d.settings.ledger) as db:
         kit = Kit.model_validate_json(db.execute("SELECT kit FROM assignments WHERE name = 'talk-1'").fetchone()[0])
@@ -466,7 +466,7 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path,
     )
     d = build.build(Settings.from_env({"DEBUSSY_HOME": str(tmp_path)}))
     first = d.sessions.tell(Tell(name="alpha", text="x", start=Start(cwd=str(tmp_path))))
-    agent.finish(first.run)  # its run ended: the session is idle, as a handler that ended its run
+    agent.finish(first.run)
     d.sweep()
     owner = d.sessions.get("alpha").session.id
     executor.stay = True
@@ -476,7 +476,7 @@ def test_the_end_of_a_detached_job_wakes_the_session_that_owns_it_once(tmp_path,
         return [m.body for m in d.sessions.get("alpha").messages if f"Ton job {job.id}" in m.body]
 
     d.sweep()
-    assert told() == []  # the job still runs: nothing to tell
+    assert told() == []
     assert d.queue.get(job.id).state == "running"
     executor.finish(job.id, 0)
     d.sweep()
@@ -495,14 +495,14 @@ def test_the_end_of_a_detached_job_of_the_director_is_marked_told_with_no_messag
             break
         time.sleep(0.1)
     db.close()
-    assert d.sessions.list().sessions == []  # marked told, and nobody to wake
+    assert d.sessions.list().sessions == []
 
 
 def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_to_and_by_no_other_owner(tmp_path):
     d = _instance(tmp_path, "")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "cage.toml").write_text("")
-    d.assignments._ids.adopt(["cage"], "agent")  # a file written by hand at a readable id: the test's registry adopts it
+    d.assignments._ids.adopt(["cage"], "agent")
     d.boards.edit(
         "a",
         '[board]\nname = "a"\nrecruits = ["cage"]\n[[states]]\nid = "build"\n[[states]]\nid = "landing"\n[[types]]\nid = "card"\nlabel = "Carte"\n',
@@ -510,12 +510,12 @@ def test_a_delegation_is_bounded_by_the_team_of_the_board_its_root_owner_leads_t
     )
     on_a, on_b = d.cards.create(NewCard(title="x", board="a")).id, d.cards.create(NewCard(title="y", board="b")).id
     team = build.delegation_team(d.cards, d.boards)
-    assert team(f"card:{on_a}") == ["board-steward", "cage"] == team("board:a")  # the card's board, or the board itself
-    assert team(f"card:{on_b}") is None and team("board:b") is None  # a board with no `recruits` key: not bounded
+    assert team(f"card:{on_a}") == ["board-steward", "cage"] == team("board:a")
+    assert team(f"card:{on_b}") is None and team("board:b") is None
     assert team("director") is None and team("hr") is None and team("card:999") is None and team("agent:x") is None
 
 
-def test_the_members_of_an_owner_are_its_boards_whole_team_bounded_or_not(tmp_path):  # 420
+def test_the_members_of_an_owner_are_its_boards_whole_team_bounded_or_not(tmp_path):
     d = _instance(tmp_path, "")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "cage.toml").write_text("")
@@ -528,7 +528,7 @@ def test_the_members_of_an_owner_are_its_boards_whole_team_bounded_or_not(tmp_pa
     on_a, on_b = d.cards.create(NewCard(title="x", board="a")).id, d.cards.create(NewCard(title="y", board="b")).id
     members = build.team_members(d.cards, d.boards)
     assert members(f"card:{on_a}") == ("board:a", ["board-steward", "cage"]) == members("board:a")
-    assert members(f"card:{on_b}") == ("board:b", ["board-steward"]) == members("board:b")  # no `recruits` key: the holders, not None
+    assert members(f"card:{on_b}") == ("board:b", ["board-steward"]) == members("board:b")
     for none in ("director", "hr", "card:999", "board:zz", "agent:x"):
         assert members(none) is None
 

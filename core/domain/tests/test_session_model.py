@@ -40,9 +40,6 @@ def test_run_live_and_session_archived():
     assert not entry().archived and entry(archived_at="t").archived
 
 
-# ---- owners
-
-
 @pytest.mark.parametrize(
     ("text", "owner"),
     [
@@ -83,10 +80,7 @@ def test_a_party_has_one_key_and_is_shown_by_its_name_when_it_is_a_session():
     assert [key(p) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "s9", "s9"]
     names = {"s9": "alpha"}
     assert [shown(p, names) for p in parties] == ["director", "external", "ticket:12", "engine:sweep", "alpha", "alpha"]
-    assert shown(Caller("session", "s0"), names) == "s0"  # a session whose name is not known: its id
-
-
-# ---- what a tell speaks to
+    assert shown(Caller("session", "s0"), names) == "s0"
 
 
 def test_target_is_the_session_found_archived_or_not():
@@ -96,7 +90,7 @@ def test_target_is_the_session_found_archived_or_not():
 
 def test_target_is_a_new_session_with_start_options_for_a_free_name():
     assert d.target("alpha", None, starting=True) is None
-    assert d.target("alpha", entry(archived_at="t"), starting=True) is None  # archived: the name is free
+    assert d.target("alpha", entry(archived_at="t"), starting=True) is None
 
 
 @pytest.mark.parametrize(
@@ -116,9 +110,6 @@ def test_target_refuses(name, found, starting, kind, code):
     assert (e.value.kind, e.value.code) == (kind, code)
 
 
-# ---- archiving, roll-up, a run's end
-
-
 def test_archive_is_idempotent_and_keeps_the_first_archiving():
     first = d.archive(entry(), "t1", "why")
     assert first.archived and first.archived_reason == "why" and d.archive(first, "t2", "other") == first
@@ -132,7 +123,7 @@ def test_rollup_takes_the_latest_run_and_sums_the_cost():
     assert d.rollup([run(1, "done", 0.25, "e1"), run(2, "done", 0.5, "e2")]) == ("done", "e2", 0.75)
     status, ended, cost = d.rollup([run(1, "done", 0.1, "e1"), run(2, "running", 0.2)])
     assert (status, ended) == ("running", None) and cost == pytest.approx(0.3)
-    assert d.rollup([run(2, "failed", None, "e2"), run(1, "done", 0.1, "e1")])[0] == "failed"  # by n, not by order
+    assert d.rollup([run(2, "failed", None, "e2"), run(1, "done", 0.1, "e1")])[0] == "failed"
 
 
 @pytest.mark.parametrize(
@@ -148,9 +139,6 @@ def test_rollup_takes_the_latest_run_and_sums_the_cost():
 )
 def test_settled(alive, rc, error, want):
     assert d.settled(alive, rc, error) == want
-
-
-# ---- barriers
 
 
 def test_admit_goes_when_nothing_objects():

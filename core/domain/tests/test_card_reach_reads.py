@@ -67,7 +67,7 @@ def test_the_reads_of_the_board_and_of_the_line_do_not_depend_on_the_delegations
         delegate(world, card, depth=2, n=1)
     many = (len(queries(world, lambda: world.cards.reads.on_board("col"))), len(queries(world, lambda: line(world))))
     assert many == few
-    assert world.assignments.reach([f"card:{cards[0]}"], 8)[f"card:{cards[0]}"].below()  # the delegations are there to be read
+    assert world.assignments.reach([f"card:{cards[0]}"], 8)[f"card:{cards[0]}"].below()
 
 
 ACTS = (lambda w, c: w.cards._reading.reach(c), lambda w, c: w.cards.tree(str(c)))
@@ -93,7 +93,7 @@ def test_the_reads_of_the_board_s_stats_depend_on_neither_the_missions_nor_the_s
     assert many == few
 
 
-# Counted on `next` before card 234 (the same fixtures, `queries`): the board 43 whole, 38 by search, 53 by agent; a card's page 73 when its
+# Counted on `next` before the reads were batched (the same fixtures, `queries`): the board 43 whole, 38 by search, 53 by agent; a card's page 73 when its
 # handler works, 46 when it waits. A reach is what one `Assignments.reach` costs, measured here.
 BOARD_WHOLE, BOARD_BY_SEARCH, BOARD_BY_AGENT, PAGE_AT_WORK, PAGE_IN_LINE = (
     43,
@@ -101,7 +101,7 @@ BOARD_WHOLE, BOARD_BY_SEARCH, BOARD_BY_AGENT, PAGE_AT_WORK, PAGE_IN_LINE = (
     53,
     74,
     47,
-)  # card 568 (T2): the page + 1, the board's lots, one read of the ledger the rail offers
+)  # the page + 1, the board's lots, one read of the ledger the rail offers
 RE_READ = 3  # what the page reads of a card's own journal twice: the weighed lines, its deposits and where it says it is
 LISTING = 1  # the board's line, listed once more under a filter
 

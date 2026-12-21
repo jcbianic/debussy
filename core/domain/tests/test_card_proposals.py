@@ -72,7 +72,7 @@ def test_the_last_mark_of_a_proposal_holds(card, tmp_path):
 
 def test_a_mark_on_another_line_or_a_text_without_a_mark_settles_nothing(card, tmp_path):
     n = deposit(card, tmp_path, TEXT)
-    card.cards.write("1", Comment(artifact=n, line=6, mark="adjust"), DIRECTOR)  # the free line
+    card.cards.write("1", Comment(artifact=n, line=6, mark="adjust"), DIRECTOR)
     card.cards.write("1", Comment(artifact=n, line=3, text="À voir."), DIRECTOR)
     card.cards.write("1", Comment(artifact=n, text="Dans l'ensemble."), DIRECTOR)
     assert [p.mark for p in proposals(card)] == [None, None, None]
@@ -151,7 +151,7 @@ def test_judging_a_proposal_again_recalls_the_old_mark_in_what_the_handler_is_to
 
 def test_a_first_mark_or_the_same_mark_recalls_nothing(card, tmp_path):
     n = two_versions(card, tmp_path)
-    card.cards.write("1", Comment(artifact=n, line=4, mark="adjust"), DIRECTOR)  # P3 again invalidated: no recall
-    card.cards.write("1", Comment(artifact=n, line=5, mark="conform"), DIRECTOR)  # P9, first mark
+    card.cards.write("1", Comment(artifact=n, line=4, mark="adjust"), DIRECTOR)
+    card.cards.write("1", Comment(artifact=n, line=5, mark="conform"), DIRECTOR)
     body = card.sessions.get("card-1").messages[-1].body
     assert "v1" not in body

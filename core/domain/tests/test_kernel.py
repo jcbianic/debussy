@@ -77,8 +77,8 @@ def test_an_error_carries_its_kind_its_code_and_one_line():
 def test_the_clock_reads_and_writes_the_ledgers_stamps():
     at = "2026-11-08T10:00:00Z"
     assert stamp(instant(at)) == at and instant(at).tzinfo is not None and len(now()) == len(at)
-    assert stamp(instant(at).timestamp()) == at and stamp(instant(at).timestamp() + 0.9) == at  # seconds since the epoch, to the second
-    assert stamp(instant("2026-11-08T11:00:00+01:00")) == at and stamp(instant("2026-11-08T10:00:00")) == at  # no offset: UTC
+    assert stamp(instant(at).timestamp()) == at and stamp(instant(at).timestamp() + 0.9) == at
+    assert stamp(instant("2026-11-08T11:00:00+01:00")) == at and stamp(instant("2026-11-08T10:00:00")) == at
     assert stamp(instant(at).replace(tzinfo=None)) == at
     assert seconds(at, "2026-11-08T10:01:30Z") == 90 and seconds("2026-11-08T10:01:30Z", at) == -90
     assert shifted(at, 90) == "2026-11-08T10:01:30Z" and shifted(at, -86400) == "2026-11-07T10:00:00Z"
@@ -120,17 +120,17 @@ def test_an_older_file_is_refused_unless_its_opener_migrates_and_is_left_as_it_w
     with pytest.raises(DomainError) as e:  # a code ahead of the file (a branch's, run where the instance's ledger is) only reads it
         Notes(tmp_path / "n.sqlite", migrate=False)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "LEDGER_BEHIND") and "v1" in e.value.why and "v2" in e.value.why
-    assert Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,), migrate=False).bodies() == ["kept"]  # still v1, its rows there
+    assert Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,), migrate=False).bodies() == ["kept"]
 
 
 def test_a_ledger_knows_the_version_its_code_reads_up_to_and_the_files_apart(tmp_path):
     first = Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
-    Notes(tmp_path / "n.sqlite")  # a newer code migrates the same file
+    Notes(tmp_path / "n.sqlite")
     assert (first.latest, first.version) == (1, 2)
 
 
 def test_a_new_file_is_created_without_asking(tmp_path):
-    n = Notes(tmp_path / "new.sqlite", migrate=False)  # nothing in it to lose
+    n = Notes(tmp_path / "new.sqlite", migrate=False)
     assert (n.version, n.migrated_from) == (2, 0)
 
 
@@ -169,9 +169,9 @@ class Family(Ledger):
 
 def test_a_migration_may_rebuild_a_table_that_others_reference(tmp_path):
     f = Family(tmp_path / "f.sqlite")
-    f.db.execute("INSERT INTO parents VALUES ('p2', 'c')")  # the CHECK is gone
+    f.db.execute("INSERT INTO parents VALUES ('p2', 'c')")
     assert f.version == 2 and f.db.execute("SELECT parent FROM children").fetchone()[0] == "p1"
-    with pytest.raises(sqlite3.IntegrityError):  # and the foreign keys are on again
+    with pytest.raises(sqlite3.IntegrityError):
         f.db.execute("INSERT INTO children VALUES ('c2', 'nobody')")
 
 
@@ -185,9 +185,9 @@ def test_a_migration_that_leaves_rows_pointing_nowhere_is_not_kept(tmp_path):
 
 def test_a_migration_another_process_applied_meanwhile_is_not_run_again(tmp_path):
     early = Notes(tmp_path / "n.sqlite", migrations=(Notes.V1,))
-    Notes(tmp_path / "n.sqlite")  # another process migrates to v2 first
+    Notes(tmp_path / "n.sqlite")
     early._migrations = (Notes.V1, Notes.V2)
-    early._migrate(True)  # it reads v2 under the lock: nothing to run, no duplicate column
+    early._migrate(True)
     assert early.version == 2 and early.migrated_from == 2
 
 
@@ -290,11 +290,11 @@ def test_a_file_is_kept_under_its_key_with_a_name_no_other_deposit_has(tmp_path)
     source = tmp_path / "capture écran (1).png"
     source.write_text("png")
     first, second = media.keep(12, source), media.keep(12, source)
-    assert first != second and first.endswith("-capture-cran-1-.png")  # a name safe to keep, the deposit's own uid before it
+    assert first != second and first.endswith("-capture-cran-1-.png")
     assert media.path(12, first) == tmp_path / "media" / "cards" / "12" / first and media.path(12, first).read_text() == "png"
     source.unlink()  # a copy: the folder it came from may go
     assert media.path(12, first).read_text() == "png"
-    assert not media.path(13, first).exists()  # one folder per key
+    assert not media.path(13, first).exists()
 
 
 def test_a_file_dropped_is_gone_and_dropping_it_again_is_no_mistake(tmp_path):
@@ -351,7 +351,7 @@ def test_media_drops_only_a_file_of_its_own_key_never_a_path_that_leaves_it(tmp_
         assert (e.value.kind, e.value.code) == (Kind.INVALID, "FILE")
     assert outside.exists() and media.path(1, kept).exists()
     media.drop(1, kept)
-    media.drop(1, kept)  # already gone: nothing to say
+    media.drop(1, kept)
     assert not media.path(1, kept).exists()
 
 
@@ -363,7 +363,7 @@ def test_media_keeps_a_file_under_a_folder_of_its_own_and_drops_it_there(tmp_pat
     assert name.startswith("framing/") and name.endswith("-f.md")
     assert media.path(12, name).parent == tmp_path / "media" / "12" / "framing"
     assert media.path(12, name).read_text() == "x"
-    odd = media.keep(12, source, under="we ird/ty pe")  # sanitised like a file name
+    odd = media.keep(12, source, under="we ird/ty pe")
     assert odd.split("/")[0] == "we-ird-ty-pe" and odd.count("/") == 1
     media.drop(12, name)
     assert not media.path(12, name).exists() and source.exists()
@@ -380,7 +380,7 @@ def test_a_keys_folder_is_cleared_whole_and_no_other(tmp_path):
     media.keep(12, source)
     kept = media.keep(13, source)
     media.clear(12)
-    media.clear(99)  # nothing there: nothing to do
+    media.clear(99)
     assert not (tmp_path / "media" / "12").exists() and media.path(13, kept).exists()
 
 
@@ -444,7 +444,7 @@ def test_a_meter_counts_the_takes_of_a_thread_that_copied_its_context(tmp_path):
         return outer, inner
 
     outer, inner = asyncio.run(run())
-    assert outer.taken == 1 and inner.taken == 1  # a nested meter counts in the one around it too
+    assert outer.taken == 1 and inner.taken == 1
 
 
 def test_a_meter_counts_the_statements_run_in_its_scope(tmp_path):
@@ -455,7 +455,7 @@ def test_a_meter_counts_the_statements_run_in_its_scope(tmp_path):
             ledger.db.execute("INSERT INTO t VALUES (?)", (i,))
         ledger.db.executemany("INSERT INTO t VALUES (?)", [(1,), (2,)])
     assert meter.statements == 4
-    ledger.db.execute("SELECT 1")  # outside a scope: counted nowhere
+    ledger.db.execute("SELECT 1")
     assert meter.statements == 4
 
 
@@ -665,7 +665,7 @@ def test_the_version_is_read_apart_while_the_lock_is_held(tmp_path):
 
 def test_a_ledger_with_a_dev_mode_row_migrates_and_loses_the_table(tmp_path):
     path = tmp_path / "l.sqlite"
-    upto = schema.MIGRATIONS[:102]  # before the dev mode went (card 190)
+    upto = schema.MIGRATIONS[:102]  # before the dev mode went
     ledger = Ledger(path, upto, migrate=True)
     ledger.db.execute("INSERT INTO instance_mode (id, checkout) VALUES (1, '/src/debussy')")
     ledger.db.commit()
@@ -696,7 +696,7 @@ def test_in_the_work_debussy_finds_no_runtime(tmp_path):
     with pytest.raises(DomainError) as e:
         Settings.from_env({"DEBUSSY_TOKEN": "t", "DEBUSSY_INSTANCE": str(clone)}, cwd=tmp_path)
     assert (e.value.kind, e.value.code) == (Kind.NOT_FOUND, "IN_THE_WORK")
-    assert Settings.from_env({}, cwd=clone / "src").instance is not None  # outside a run, nothing changes
+    assert Settings.from_env({}, cwd=clone / "src").instance is not None
 
 
 def test_in_the_work_a_checkout_keeps_its_own_runtime(tmp_path):
@@ -748,14 +748,14 @@ def test_a_group_runs_while_a_member_runs_and_not_once_it_is_only_a_zombie():
     finally:
         child.kill()
         child.wait()
-    assert not runs(child.pid)  # reaped: the group is gone
+    assert not runs(child.pid)
 
 
 def _proc(tmp_path: Path, *stats: str) -> Path:
     for pid, stat in enumerate(stats, 100):
         (tmp_path / str(pid)).mkdir(parents=True)
         (tmp_path / str(pid) / "stat").write_text(stat)
-    (tmp_path / "self").mkdir(parents=True)  # not a process: never read
+    (tmp_path / "self").mkdir(parents=True)
     return tmp_path
 
 

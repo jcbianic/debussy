@@ -60,7 +60,7 @@ def test_the_work_carries_no_debussy_variable_but_its_token_and_its_job_and_find
     env = work.env(base)
     assert sorted(k for k in env if k.startswith("DEBUSSY_")) == ["DEBUSSY_JOB_ID", "DEBUSSY_TOKEN"]
     assert not set(CONTEXT) & env.keys() and env["HOME"] == "/home/x"
-    assert env["PATH"].split(os.pathsep) == [str(work.bin), "/usr/bin", "/bin"]  # the launcher first, once
+    assert env["PATH"].split(os.pathsep) == [str(work.bin), "/usr/bin", "/bin"]
     assert work.env({})["PATH"] == str(work.bin)  # no PATH to keep: the launcher's folder alone, not the current one
 
 
@@ -70,7 +70,7 @@ def test_the_launcher_names_the_gateway_and_nothing_of_the_instance(tmp_path):
     assert text.startswith("#!/usr/bin/env python3\n") and "http://127.0.0.1:3151" in text
     for secret in (str(s.runtime), str(s.runtime.resolve()), str(tmp_path), "venv", ".venv"):
         assert secret not in text
-    compile(text, "debussy", "exec")  # it reads as Python
+    compile(text, "debussy", "exec")
 
 
 def test_the_launcher_is_written_again_only_when_what_it_says_changes(tmp_path):
@@ -81,12 +81,12 @@ def test_the_launcher_is_written_again_only_when_what_it_says_changes(tmp_path):
     assert os.access(launcher, os.X_OK)
     first = launcher.stat().st_ino
     work.env({})
-    assert launcher.stat().st_ino == first  # the same text: left as it was
+    assert launcher.stat().st_ino == first
     again = Work.of(Settings.from_env({**s.env, "DEBUSSY_GATEWAY_PORT": "4000"}), tmp=tmp_path / "tmp")
     launcher.write_text("something else")
     work.env({})
-    assert launcher.read_text() == work.launcher()  # another text: written again, whole
-    assert again.bin != work.bin and list(work.bin.iterdir()) == [launcher]  # nothing left of the writing
+    assert launcher.read_text() == work.launcher()
+    assert again.bin != work.bin and list(work.bin.iterdir()) == [launcher]
 
 
 def test_a_branch_s_code_run_in_the_work_finds_no_instance(tmp_path):
@@ -107,12 +107,12 @@ def test_the_work_carries_no_virtualenv_of_the_debussy_that_launches_it(tmp_path
     work = Work.of(s, tmp=tmp_path / "tmp")
     env = work.env({"VIRTUAL_ENV": "/i/.venv", "PATH": os.pathsep.join(["/i/.venv/bin", "/usr/bin", "/x/.venv/bin"])})
     assert "VIRTUAL_ENV" not in env
-    assert env["PATH"].split(os.pathsep) == [str(work.bin), "/usr/bin", "/x/.venv/bin"]  # another environment's bin stays
+    assert env["PATH"].split(os.pathsep) == [str(work.bin), "/usr/bin", "/x/.venv/bin"]
     assert work.env({"PATH": "/i/.venv/bin:/usr/bin"})["PATH"].split(os.pathsep) == [
         str(work.bin),
         "/i/.venv/bin",
         "/usr/bin",
-    ]  # no VIRTUAL_ENV: no entry is a venv's
+    ]
 
 
 def test_a_server_carries_no_debussy_variable_and_finds_no_launcher(tmp_path):

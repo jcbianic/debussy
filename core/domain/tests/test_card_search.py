@@ -67,9 +67,6 @@ def test_a_second_store_on_the_same_ledger_searches_too(world):
     assert other.counted(query="EVOLUTION") == 1
 
 
-# --- the verb `Cards.search` (card 99, T2) ---
-
-
 def titles(found):
     return [c.title for c in found.cards]
 
@@ -77,7 +74,7 @@ def titles(found):
 def test_the_exact_number_comes_first_before_a_title_that_contains_it(world):
     world.add_board("self", "draft")
     target = card(world, "Cible")
-    card(world, f"Version {target.id} du plan")  # newer, and its title contains the number
+    card(world, f"Version {target.id} du plan")
     for text in (str(target.id), f"#{target.id}"):
         assert world.cards.search(text).cards[0].id == target.id
 

@@ -126,9 +126,9 @@ def test_a_digest_of_fewer_than_one_or_more_than_thirty_one_days_is_refused(jour
 
 
 def test_a_day_is_a_utc_day_and_the_window_stops_at_its_edges(ledger, journal):
-    put(ledger, "ticket:1", "2026-11-12T23:59:59Z")  # before a two-day window
-    put(ledger, "ticket:1", "2026-11-13T00:00:00Z")  # its first second
-    put(ledger, "ticket:1", "2026-11-13T23:59:59Z")  # its last of the day
+    put(ledger, "ticket:1", "2026-11-12T23:59:59Z")
+    put(ledger, "ticket:1", "2026-11-13T00:00:00Z")
+    put(ledger, "ticket:1", "2026-11-13T23:59:59Z")
     put(ledger, "ticket:1", "2026-11-14T00:00:00Z")
     digest = journal.digest("*", days=2)
     assert [(x.day, x.facts) for x in digest.days] == [("2026-11-14", 1), ("2026-11-13", 2)]
@@ -136,12 +136,12 @@ def test_a_day_is_a_utc_day_and_the_window_stops_at_its_edges(ledger, journal):
 
 
 def test_an_owner_moved_when_a_line_of_the_day_has_another_state_than_its_previous_line_even_from_before_the_window(ledger, journal):
-    put(ledger, "ticket:1", "2026-11-01T10:00:00Z", state="todo")  # long before
-    put(ledger, "ticket:1", "2026-11-14T10:00:00Z", state="todo")  # the same state: no move
+    put(ledger, "ticket:1", "2026-11-01T10:00:00Z", state="todo")
+    put(ledger, "ticket:1", "2026-11-14T10:00:00Z", state="todo")
     put(ledger, "ticket:2", "2026-11-01T10:00:00Z", state="todo")
-    put(ledger, "ticket:2", "2026-11-14T10:00:00Z", state="build")  # moved
-    put(ledger, "ticket:3", "2026-11-14T11:00:00Z", state="todo")  # born at a state: moved
-    put(ledger, "ticket:4", "2026-11-14T11:00:00Z")  # no state at all: never moved
+    put(ledger, "ticket:2", "2026-11-14T10:00:00Z", state="build")
+    put(ledger, "ticket:3", "2026-11-14T11:00:00Z", state="todo")
+    put(ledger, "ticket:4", "2026-11-14T11:00:00Z")
     put(ledger, "shelf:a", "2026-11-14T12:00:00Z")
     today = day(journal.digest("*", days=1), "2026-11-14")
     assert today.moved == ["ticket:2", "ticket:3"]
@@ -169,11 +169,11 @@ def test_verdicts_name_the_owners_judged_green_or_not_each_once(ledger, journal)
 def test_an_owner_ended_is_counted_once_at_its_first_passage_in_an_end_state_that_day(ledger, journal):
     put(ledger, "ticket:1", "2026-11-14T08:00:00Z", state="build")
     put(ledger, "ticket:1", "2026-11-14T09:00:00Z", state="done")
-    put(ledger, "ticket:1", "2026-11-14T09:30:00Z", state="done")  # a line more in the end state: not a second passage
-    put(ledger, "ticket:2", "2026-11-13T09:00:00Z", state="dropped")  # ended the day before
-    put(ledger, "ticket:2", "2026-11-14T09:00:00Z", state="dropped")  # still there: not today's
+    put(ledger, "ticket:1", "2026-11-14T09:30:00Z", state="done")
+    put(ledger, "ticket:2", "2026-11-13T09:00:00Z", state="dropped")
+    put(ledger, "ticket:2", "2026-11-14T09:00:00Z", state="dropped")
     put(ledger, "ticket:3", "2026-11-01T09:00:00Z", state="build")
-    put(ledger, "ticket:3", "2026-11-14T13:00:00Z", state="dropped")  # from before the window
+    put(ledger, "ticket:3", "2026-11-14T13:00:00Z", state="dropped")
     digest = journal.digest("*", days=2)
     assert [(e.owner, e.end) for e in day(digest, "2026-11-14").ended] == [("ticket:1", "success"), ("ticket:3", "failure")]
     assert [(e.owner, e.end) for e in day(digest, "2026-11-13").ended] == [("ticket:2", "failure")]
@@ -215,7 +215,7 @@ def test_an_owner_that_waits_with_no_line_in_the_window_is_named_from_its_last_l
     digest = journal.digest("*", days=1)
     assert [(w.owner, w.owner_name) for w in digest.waiting_now] == [("ticket:5", "Ticket 5")]
     assert [o.owner for o in digest.owners] == ["ticket:5"]
-    assert day(digest, "2026-11-14").waits == 0  # it began long before
+    assert day(digest, "2026-11-14").waits == 0
 
 
 def test_a_reader_with_no_waits_leaves_none(ledger, journal):
@@ -232,9 +232,9 @@ def test_a_scope_no_reader_reads_is_refused(journal):
 
 
 def test_the_owners_are_those_a_day_or_a_wait_cites_and_each_carries_its_waits(ledger, journal, tickets):
-    put(ledger, "ticket:1", "2026-11-14T08:00:00Z", state="todo")  # moved: cited
-    put(ledger, "ticket:2", "2026-11-14T08:00:00Z")  # a line only: not cited
-    put(ledger, "ticket:3", "2026-11-14T09:00:00Z")  # a line only, but waited on: cited
+    put(ledger, "ticket:1", "2026-11-14T08:00:00Z", state="todo")
+    put(ledger, "ticket:2", "2026-11-14T08:00:00Z")
+    put(ledger, "ticket:3", "2026-11-14T09:00:00Z")
     wait = Wait(owner="ticket:3", start="2026-11-14T09:30:00Z", end=NOW, open=False, what=["Go"])
     tickets.said = [wait]
     digest = journal.digest("*", days=1)

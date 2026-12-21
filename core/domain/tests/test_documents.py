@@ -90,9 +90,9 @@ def test_the_director_edits_a_document_straight_in_its_file_and_the_edit_is_trac
     r = documents.write("keeper-1", "repo:docs/architecture/overview.md", "# Nouveau\n", DIRECTOR)
     assert (clone / "docs" / "architecture" / "overview.md").read_text() == "# Nouveau\n"
     assert r.text == "# Nouveau\n" and [(e.by, e.size) for e in r.edits] == [("director", 10)]
-    documents.write("keeper-1", "repo:docs/architecture/new.md", "neuf", DIRECTOR)  # a new file under a kept path
+    documents.write("keeper-1", "repo:docs/architecture/new.md", "neuf", DIRECTOR)
     assert (clone / "docs" / "architecture" / "new.md").read_text() == "neuf"
-    assert len(documents.read("keeper-1", "repo:docs/architecture/overview.md").edits) == 1  # by document
+    assert len(documents.read("keeper-1", "repo:docs/architecture/overview.md").edits) == 1
 
 
 def test_an_agent_other_than_the_director_does_not_edit_through_the_page(kept):
@@ -115,7 +115,7 @@ def test_the_trace_stays_where_it_was_so_that_no_migration_is_needed(kept):
     assert (documents._runtime / "documents" / "keeper-1.jsonl").is_file()
     [(path, at)] = edits(documents._runtime, "keeper-1", "")
     assert path == "repo:docs/architecture/overview.md" and at
-    assert edits(documents._runtime, "keeper-1", at) == []  # only what comes after the stamp
+    assert edits(documents._runtime, "keeper-1", at) == []
     assert edits(documents._runtime, "keeper-2", "") == []
 
 
@@ -142,4 +142,4 @@ def test_the_keeper_is_told_at_its_next_assignment_what_the_director_edited(worl
     third = assignments.tell(AssignmentTell(name="arch-3", text="go", birth=Birth(role="architect", owner="ticket:3")), DIRECTOR)
     assert "Le Directeur a modifié" not in told(third).body  # told once: it counts from the latest assignment
     other = assignments.tell(AssignmentTell(name="dev-1", text="go", birth=Birth(role="developer", owner="ticket:4")), DIRECTOR)
-    assert "Le Directeur a modifié" not in told(other).body  # only the keeper
+    assert "Le Directeur a modifié" not in told(other).body

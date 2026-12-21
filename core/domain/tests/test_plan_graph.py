@@ -15,8 +15,8 @@ from debussy.plan import graph
         ([(1, 1)], {}, True),
         ([(1, 2), (2, 1)], {}, True),
         ([(1, 2), (2, 3), (3, 1)], {}, True),
-        ([(1, 2), (1, 3), (2, 4), (3, 4)], {}, False),  # a diamond is no cycle
-        ([(1, 3), (3, 2)], {}, False),  # A→C→B
+        ([(1, 2), (1, 3), (2, 4), (3, 4)], {}, False),
+        ([(1, 3), (3, 2)], {}, False),
         ([(1, 3), (3, 2)], {1: 2}, True),  # …and A merged into B: B waits for C, which waits for B
         ([(1, 3)], {1: 2, 3: 2}, True),  # both ends merged into the same intake
         ([(1, 2)], {2: 3, 3: 4}, False),  # a chain of merges reaches its end

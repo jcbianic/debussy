@@ -41,7 +41,7 @@ def versions(view):
 
 def test_it_keeps_the_notes_above_since_and_up_to_until_oldest_first(world, tmp_path):
     here = wired(world, tmp_path)
-    assert versions(here.notes("0.1.0", "0.3.0-nightly.1")) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]  # since excluded, until included
+    assert versions(here.notes("0.1.0", "0.3.0-nightly.1")) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]
     assert versions(here.notes("0.0.0", "0.2.0-nightly.4")) == ["0.1.0", "0.2.0-nightly.4"]
 
 
@@ -51,7 +51,7 @@ def test_a_nightly_sits_below_its_stable(world, tmp_path):
 
 
 def test_it_goes_from_the_running_version_to_the_newest_of_the_channel_by_default(world, tmp_path):
-    here = wired(world, tmp_path, running="0.1.0", published=("0.2.0", "0.3.0"))  # the stable channel
+    here = wired(world, tmp_path, running="0.1.0", published=("0.2.0", "0.3.0"))
     view = here.notes()
     assert (view.running, view.since, view.until) == ("0.1.0", "0.1.0", "0.3.0")
     assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]
@@ -103,7 +103,7 @@ def test_the_notes_the_package_ships_are_versions_in_order_and_name_no_git_comma
 
 
 def test_a_running_version_above_the_channel_s_newest_still_gets_an_answer(world, tmp_path):
-    here = wired(world, tmp_path, running="0.3.0-nightly.1", published=("0.2.0",))  # a nightly on the stable channel
+    here = wired(world, tmp_path, running="0.3.0-nightly.1", published=("0.2.0",))
     view = here.notes()
     assert (view.since, view.until, view.notes) == ("0.3.0-nightly.1", "0.3.0-nightly.1", [])
 
@@ -144,7 +144,7 @@ def test_a_tag_that_cannot_be_read_leaves_the_package_s_notes_and_says_it(world,
         raise DomainError(Kind.NOT_FOUND, "UPSTREAM", "injoignable")
 
     view = wired(world, tmp_path, at=at).notes("0.1.0", "0.4.0")
-    assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]  # what the package knows
+    assert versions(view) == ["0.2.0-nightly.4", "0.3.0-nightly.1"]
     assert "0.4.0" in view.partial and "injoignable" in view.partial
 
 

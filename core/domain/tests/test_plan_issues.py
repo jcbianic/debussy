@@ -55,7 +55,7 @@ def test_an_issue_taken_into_the_plan_is_an_intake_and_is_offered_no_more_even_d
         "backlog",
         "raw",
     )
-    assert plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key == made.key  # a second click takes nothing more
+    assert plans.take(TakeIssue(board="p", group="backlog", number=12), DIRECTOR).key == made.key
     assert [i.title for i in plans.issues().issues] == ["Une autre"]
     plans.set(made.key, PlanChange.dropped("en double"), DIRECTOR)
     assert [i.title for i in plans.issues().issues] == ["Une autre"]

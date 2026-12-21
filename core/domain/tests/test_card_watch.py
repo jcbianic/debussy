@@ -104,10 +104,8 @@ def test_the_message_names_the_card_since_when_and_where_to_read_it_not_what_to_
     a = watched.assignments.get("task-veille-1").assignment
     said = watched.sessions.get(a.current.id).messages[-1].body
     assert f"La carte {c} « Carte 0 » est arrêtée depuis {since} (il y a 1 min), sans explication" in said
-    assert (
-        f"debussy card show --id {c}" in said and "relaunch" not in said and "dire pourquoi" not in said
-    )  # the task steward's template says
-    assert "Tu gardes au plus" in watched.agent.launches[-1][0].prompt  # its opening: the data of its post
+    assert f"debussy card show --id {c}" in said and "relaunch" not in said and "dire pourquoi" not in said
+    assert "Tu gardes au plus" in watched.agent.launches[-1][0].prompt
 
 
 def test_the_pass_replayed_tells_nothing_twice(watched):
@@ -155,12 +153,12 @@ def test_a_card_that_said_why_is_not_told(watched):
 def test_a_card_finished_frees_its_place_and_the_next_one_is_kept_by_the_same_task_steward(watched):
     cards = stall(watched, 5)
     watched.sweep()
-    watched.cards.set(cards[0], Change.to_state("done"))  # its place is free
+    watched.cards.set(cards[0], Change.to_state("done"))
     watched.sweep()
     (late,) = stall(watched)
     watched.sweep()
     kept = stewards(watched)
-    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)  # no second task steward
+    assert list(kept) == ["task-veille-1"] and kept["task-veille-1"][-1] == int(late)
 
 
 def test_a_card_archived_frees_its_place_too(watched):
@@ -216,10 +214,10 @@ def kept_on_board(w, card):
 def test_a_stalled_card_says_who_keeps_it_once_told(watched):
     (c,) = stall(watched)
     assert watched.cards.get(c).activity.stalled
-    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""  # stalled, not told yet
+    assert watched.cards.get(c).activity.kept_by == "" and kept_on_board(watched, c) == ""
     watched.sweep()
     assert watched.cards.get(c).activity.kept_by == "task-veille-1"
-    assert kept_on_board(watched, c) == "task-veille-1"  # the same field, whoever reads the view
+    assert kept_on_board(watched, c) == "task-veille-1"
 
 
 def test_a_card_that_goes_on_loses_its_keeper_though_the_watch_still_keeps_it(watched):
@@ -374,15 +372,15 @@ def test_a_stop_not_yet_due_is_not_said_stopped_and_one_due_is_once(watched):
     watched.agent.finish(watched.sessions.get("card-1").runs[-1].id)
     watched.sessions.sweep()
     watch = keepers(watched)
-    assert [x.card for x in watch.cards if not x.told] == [int(c)]  # a candidate, the pass tells it when its instant comes
-    assert (watch.unsaid, watch.stopped) == ([], 0)  # not yet: it has only just rested
+    assert [x.card for x in watch.cards if not x.told] == [int(c)]
+    assert (watch.unsaid, watch.stopped) == ([], 0)
     tick(watched, 1)
     watch = keepers(watched)
     assert (watch.unsaid, watch.stopped) == ([int(c)], 1)
     watched.sweep()
-    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([], 1)  # told: its keeper has it
+    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([], 1)
     stop_again(watched, c)
-    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([int(c)], 1)  # kept and stopped again, not told yet: once
+    assert (keepers(watched).unsaid, keepers(watched).stopped) == ([int(c)], 1)
 
 
 def test_a_card_whose_director_is_asked_is_neither_stopped_nor_unsaid_and_awaits_him(asking):
@@ -392,7 +390,7 @@ def test_a_card_whose_director_is_asked_is_neither_stopped_nor_unsaid_and_awaits
     asking.sweep()
     watch = keepers(asking)
     assert watch.keepers[0].cards[0].asks
-    assert (watch.unsaid, watch.stopped) == ([], 0)  # his now: the guard has nothing left of it
+    assert (watch.unsaid, watch.stopped) == ([], 0)
     t = asking.cards.reads.awaiting("veille").boards["veille"]
     assert (t.total, t.asks, t.awaits, t.failed, t.verdict) == (1, 1, 0, 0, 0)
 
@@ -436,7 +434,7 @@ def test_a_keeper_that_still_works_keeps_its_line_and_is_archived_by_a_later_pas
     (c,) = stall(asking)
     asking.sweep()
     asking.cards.set(c, Change.to_state("done"))
-    asking.sweep()  # its run is not over: refused, nothing archived
+    asking.sweep()
     (k,) = keepers(asking).keepers
     assert k.name == "task-veille-1" and k.cards == [] and rotations(asking) == []
     rest(asking)
@@ -495,7 +493,7 @@ def test_the_director_writing_to_an_archived_keeper_by_its_key_makes_no_line_and
     asking.assignments.tell(AssignmentTell(name=old, text="Encore ?"))  # archived, it answers and stays archived
     assert keepers(asking).keepers == []
     stall(asking)
-    asking.sweep()  # a namesake is born
+    asking.sweep()
     asking.assignments.tell(AssignmentTell(name=old, text="Et maintenant ?"))
     (k,) = keepers(asking).keepers
     assert k.name == "task-veille-1" and k.session != asking.assignments.get(old).sessions[0].id
@@ -522,7 +520,7 @@ def test_a_task_steward_costs_what_its_assignments_cost_its_relief_included_and_
     watch = keepers(watched)
     (k,) = watch.keepers
     owned = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
-    assert len(owned) == 2  # the relief
+    assert len(owned) == 2
     total = round(sum(a.cost_usd for a in owned), 4)
     assert total > 0 and round(watch.cost_usd, 4) == total and round(k.cost_usd, 4) == total
 
@@ -617,11 +615,11 @@ def test_a_task_steward_past_its_threshold_is_relieved_by_the_pass_and_the_next_
     watched.sweep()
     steward = watched.assignments.get("task-veille-1").assignment.current.id
     run = watched.sessions.get(steward).runs[-1].id
-    watched.agent.usage(run, used=150_000, window=200_000)  # 75 %: past the instance's 70
+    watched.agent.usage(run, used=150_000, window=200_000)
     watched.agent.finish(run, result="La carte 1 est gardée.")
     watched.sessions.sweep()
     (second,) = stall(watched)
-    watched.sweep()  # told while it is full: held for its relief
+    watched.sweep()
     watched.debussy.sweep()
 
     found = [a for a in watched.assignments.list(owner="board:veille", archived=None).assignments if a.role == "gardien"]
@@ -662,11 +660,11 @@ def end(w, parent, *numbers):
 def test_a_parent_card_whose_sub_cards_work_is_not_told_stalled(asking):
     (c,) = [new(asking)]
     cut(asking, c)
-    for _ in range(2):  # the first try and the last
+    for _ in range(2):
         asking.sweep()
     told = stewards(asking)
-    assert int(c) not in [n for cards in told.values() for n in cards]  # no summons to a task steward
-    assert questions(asking, c) == []  # no question to the Director
+    assert int(c) not in [n for cards in told.values() for n in cards]
+    assert questions(asking, c) == []
     assert asking.cards.get(c).activity.stalled is False
 
 
@@ -689,7 +687,7 @@ def test_a_parent_card_is_watched_again_once_its_sub_cards_ended(asking):
 
 
 def test_the_watch_s_figures_do_not_count_a_parent_card_that_waits_for_its_sub_cards(watched):
-    gated = '[[states]]\nid = "validation"\nwhen = {{ children = "ended" }}\n\n[[states]]\nid = "done"'  # the gate that wakes her
+    gated = '[[states]]\nid = "validation"\nwhen = {{ children = "ended" }}\n\n[[states]]\nid = "done"'
     watched.define("veille", WATCHED.replace('[[states]]\nid = "done"', gated.format()))
     c = new(watched)
     cut(watched, c)

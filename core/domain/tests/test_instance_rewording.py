@@ -34,9 +34,6 @@ def brief_of(world, told):
     return world.sessions.get(told.session).messages[0].body
 
 
-# ---- the launch: the Director's, one session each
-
-
 def test_a_reword_is_an_assignment_owned_by_its_surface_told_the_draft_the_word_and_the_pointer(world):
     told = ask(world)
     assert told.outcome == "started"
@@ -87,9 +84,6 @@ def test_a_surface_is_a_lower_case_word(surface):
 def test_an_empty_draft_is_invalid(world, draft):
     assert refusal(lambda: ask(world, draft=draft))[0] == "invalid"
     assert world.assignments.list(owner="reword:brief-form").total == 0
-
-
-# ---- the proposal: read from the ledger alone
 
 
 def test_a_run_going_is_working_then_done_with_its_text(world):
@@ -155,7 +149,7 @@ def test_the_pass_archives_a_session_once_its_run_ended_and_not_before(world):
     world.instance.sweep()
     s = world.sessions.get(told.session).session
     assert s.archived and s.owner.startswith("assignment:")
-    assert world.instance.reworded(told.session).text == "Clair."  # still readable, archived
+    assert world.instance.reworded(told.session).text == "Clair."
 
 
 def test_only_a_reword_s_session_is_read(world):
@@ -177,10 +171,10 @@ def test_a_reword_is_charged_to_no_owner_but_its_surface(world):
 def test_a_rewording_ended_leaves_the_living_sessions_within_one_sweep(world):
     told = ask(world)
     world.instance.sweep()
-    assert not world.sessions.get(told.session).session.archived  # its run goes on
+    assert not world.sessions.get(told.session).session.archived
     world.agent.finish(told.run, result="Clair.")
     world.sessions.sweep()
-    world.instance.sweep()  # one pass is enough
+    world.instance.sweep()
     assert world.sessions.get(told.session).session.archived
     assert told.session not in [s.id for s in world.sessions.find(archived=False)]
 

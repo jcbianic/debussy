@@ -50,7 +50,7 @@ def test_a_tell_to_a_session_whose_owner_is_aside_is_held_and_starts_no_run(a):
     a.aside.add(OWNER)
     told = a.say("s", "réveille-toi")
     assert (told.outcome, told.why) == ("held", "propriétaire mis de côté : le message attend sa reprise")
-    assert a.runs("s") == 1 and a.sessions.get("s").messages[-1].body == "réveille-toi"  # kept, no run
+    assert a.runs("s") == 1 and a.sessions.get("s").messages[-1].body == "réveille-toi"
     a.sessions.sweep()
     assert a.runs("s") == 1
 
@@ -64,7 +64,7 @@ def test_a_message_queued_during_a_run_is_not_delivered_after_it_while_its_owner
 
 
 def test_the_end_of_a_sub_session_wakes_no_owner_put_aside(a):
-    boss = a.start("boss").session  # owned by OWNER
+    boss = a.start("boss").session
     a.rest("boss")
     a.start("sub", owner=f"session:{boss}")
     a.aside.add(OWNER)
@@ -97,7 +97,7 @@ def test_a_session_aside_past_its_threshold_is_neither_renewed_nor_held_for_reli
     a.aside.add(OWNER)
     told = a.say("s", "x")
     assert (told.outcome, told.why.startswith("propriétaire")) == ("held", True)  # ASIDE, not RELIEF
-    assert [s.name for s in a.sessions.list().sessions if s.archived] == []  # not renewed
+    assert [s.name for s in a.sessions.list().sessions if s.archived] == []
     assert a.runs("s") == 1
 
 

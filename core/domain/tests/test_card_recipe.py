@@ -195,7 +195,7 @@ def test_a_job_that_is_not_the_recipe_as_it_is_now_is_refused_MOVED(card):
     refuses_and_leaves_the_journal(card, lambda: card.cards.deposits.produce("1", "demo", j.id, handler(card)), "MOVED")
     r = card.cards.deposits.recipe("1", "demo", handler(card))
     card.executor.answers[shlex.join(r.argv)] = ("", 0)
-    j = card.queue.submit(r.argv, str(card.work), handler(card))  # another folder
+    j = card.queue.submit(r.argv, str(card.work), handler(card))
     card.queue.sweep()
     refuses_and_leaves_the_journal(card, lambda: card.cards.deposits.produce("1", "demo", j.id, handler(card)), "MOVED")
 

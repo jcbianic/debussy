@@ -52,7 +52,7 @@ class Site:
         launch = Launch(
             session="s-1", run=run, told=told, cwd=PlaceKey("runtime:work/1"), model="sonnet", harness="claude", runner=self.runner
         )
-        return replace(self.remote.launch(launch), harness="claude")  # what `Harnesses` does of the ref
+        return replace(self.remote.launch(launch), harness="claude")
 
     def ended(self, ref, server):
         for _ in range(500):
@@ -183,10 +183,10 @@ def test_a_runner_restarted_takes_no_order_twice_and_resumes_its_streams(tmp_pat
     os.waitpid(
         pid, 0
     )  # the supervisor was this process's child: once the first runner is gone, init reaps it, and the second sees it ended
-    ev = site.ended(ref, site.serving())  # a new process of the runner: what it has done is on its disk
-    assert site.hub.takes == 1  # the order taken is not taken again
+    ev = site.ended(ref, site.serving())
+    assert site.hub.takes == 1
     assert ev.summary.result == "fait"
-    assert [s.text for s in site.remote.observe(ref, steps=5).steps] == ["avant"]  # what was pushed before the restart is still there, once
+    assert [s.text for s in site.remote.observe(ref, steps=5).steps] == ["avant"]
 
 
 def test_a_run_at_a_runner_finds_the_launcher_pinned_to_its_hub_first_on_its_path(tmp_path):

@@ -211,7 +211,7 @@ def test_arming_reads_the_ledger_alone(w):
     assert (w.github_asked, w.fresh_asked) == (asked, fresh) and w.lock_free()
 
 
-# -- the addressee: an intake names the Director its card is born in the name of (card 424)
+# the addressee: an intake names the Director its card is born in the name of
 
 ADDRESSED = '[[repositories]]\nid = "app"\nrepository = "acme/app"\ndefault = true\n'
 

@@ -73,17 +73,11 @@ def files(w, n):
     return sorted(p.name.split("-", 1)[1] for p in (w.media / n).rglob("*") if p.is_file() and "recap" not in p.name)
 
 
-# ---- the rule, pure
-
-
 def test_the_files_of_every_version_but_the_last_of_a_type_are_droppable_but_a_link_a_commented_one_and_one_already_gone(done, world):
     shelves = world.cards.get(done).groups
     some = [t for g in shelves for t in g.types]
     plan = droppable(some)
     assert sorted(plan.dropped) == sorted([world.ids["a.md"], world.ids["b.md"]]) and plan.kept == []
-
-
-# ---- the verb
 
 
 def test_it_keeps_the_last_version_of_each_type_and_drops_the_files_of_the_others(world, done):
@@ -139,7 +133,7 @@ def test_it_is_refused_without_a_recap_on_a_card_at_work_and_for_an_unknown_card
     world.cards.set(n, Change.to_state("done"))
     assert kind_of(lambda: world.cards.deposits.prune(n)) == (Kind.REFUSED, "NO_RECAP")
     assert kind_of(lambda: world.cards.deposits.prune("99")) == (Kind.NOT_FOUND, "UNKNOWN")
-    assert files(world, done) == ["a.md", "b.md", "c.md", "d.md"]  # nothing dropped by the refusals
+    assert files(world, done) == ["a.md", "b.md", "c.md", "d.md"]
 
 
 def test_an_archived_card_with_a_recap_may_be_pruned_and_unarchiving_does_not_bring_the_files_back(world, done):
@@ -147,7 +141,7 @@ def test_an_archived_card_with_a_recap_may_be_pruned_and_unarchiving_does_not_br
     world.cards.deposits.prune(done)
     world.cards.set(done, Change.archived(on=False))
     assert files(world, done) == ["c.md", "d.md"]
-    assert world.cards.get(done).groups  # the card still reads
+    assert world.cards.get(done).groups
 
 
 def test_a_session_prunes_its_own_card_alone(world, done):
@@ -161,8 +155,8 @@ def test_a_deposit_with_no_file_is_never_dropped_whatever_the_form_its_type_has_
     # the board no longer declares the type `pr`: its form falls back to a file, and a link deposited then has no file to drop
     world.define("prunes", BOARD.replace('[[types.artifacts]]\nid = "pr"\nlabel = "La PR"\nform = "link"\n', ""))
     got = world.cards.deposits.prune(done)
-    assert sorted(got.dropped) == sorted([world.ids["a.md"], world.ids["b.md"]])  # the two links are not among them
-    assert files(world, done) == ["c.md", "d.md"]  # and nothing failed after the line was written
+    assert sorted(got.dropped) == sorted([world.ids["a.md"], world.ids["b.md"]])
+    assert files(world, done) == ["c.md", "d.md"]
 
 
 def test_a_deposit_a_named_director_commented_is_kept_too(world, done):

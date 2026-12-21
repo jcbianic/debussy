@@ -70,10 +70,10 @@ def test_a_missing_piece_holds_the_decision_and_the_last_one_that_falls_makes_it
         decide(card)
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "NOT_RECEIVABLE")
     put(card, tmp_path, "framing")
-    assert [r.type for r in card.cards.get("1").held[0].reasons] == ["demo"]  # the demanded piece still holds it
+    assert [r.type for r in card.cards.get("1").held[0].reasons] == ["demo"]
     put(card, tmp_path, "demo")
     shown = card.cards.get("1")
-    assert ([x.id for x in shown.awaited], shown.held) == (["framing"], [])  # receivable, nobody did anything else
+    assert ([x.id for x in shown.awaited], shown.held) == (["framing"], [])
     decide(card)
 
 

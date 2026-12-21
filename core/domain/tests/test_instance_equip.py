@@ -81,7 +81,7 @@ def test_a_second_equip_changes_nothing(keeper):
     again = keeper.equip(DIRECTOR)
     assert again.left == "" and again.done == ["source", "agent", "persona", "cast"]
     assert files == sorted(p.relative_to(keeper.here).as_posix() for p in keeper.here.rglob("*") if p.is_file() and ".git" not in p.parts)
-    assert len(tomllib.loads((keeper.here / "cast.toml").read_text())) == 1  # one line, not two
+    assert len(tomllib.loads((keeper.here / "cast.toml").read_text())) == 1
 
 
 def test_a_source_that_does_not_answer_leaves_the_instance_as_it_was_and_says_why(keeper):
@@ -110,7 +110,7 @@ def _cast_of(keeper, text):
 
 
 def test_a_malformed_cast_stops_at_the_persona_and_says_so_without_raising(keeper):
-    keeper.equip(DIRECTOR)  # the copy is made
+    keeper.equip(DIRECTOR)
     _cast_of(keeper, "instance-steward = = nope")
     got = keeper.equip(DIRECTOR)
     assert (got.done, got.left) == (["source", "agent"], "persona") and "cast.toml" in got.why

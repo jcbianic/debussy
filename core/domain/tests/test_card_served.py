@@ -66,7 +66,7 @@ def test_the_cards_of_an_agent_are_what_it_serves_and_the_total_follows_the_page
     assert [x.id for x in world.cards.list(board="ms", agent="reviewer").cards] == [b]
     page = world.cards.list(board="ms", agent="card-handler", limit=2, offset=1)
     assert ([x.id for x in page.cards], page.total) == ([b, a], 3)
-    assert world.cards.list(board="ms", agent="nobody").total == 0  # serving nothing is no card, not every card
+    assert world.cards.list(board="ms", agent="nobody").total == 0
     assert [x.id for x in world.cards.list(board="ms", agent="card-handler", query="B").cards] == [b]
     assert [x.id for x in world.cards.list(board="ms", agent="card-handler", ids=[a, c]).cards] == [c, a]
     assert key

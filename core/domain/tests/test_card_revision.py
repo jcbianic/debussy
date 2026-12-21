@@ -89,7 +89,7 @@ def test_a_first_version_pruned_or_not_text_gives_nothing(card):
     card.cards.set("1", Change.to_state("done"))
     card.cards.recap("1", "Le récap.")
     card.cards.deposits.prune("1", DIRECTOR)
-    assert revision(card, n2) is None  # v1 is pruned
+    assert revision(card, n2) is None
     assert n1 != n2
 
 

@@ -30,14 +30,14 @@ def test_an_update_is_a_pull_request_merged_then_asked_with_the_version_it_pins(
         return "asked"
 
     keeper.update(DIRECTOR, "0.0.2", lock=lock)
-    assert r.drafted() == ["Pin Debussy 0.0.2"]  # the gesture: nothing on the root, nothing pushed
+    assert r.drafted() == ["Pin Debussy 0.0.2"]
     assert (r.root / "pyproject.toml").read_text() == PYPROJECT.format(pin="0.0.1")
     done = keeper.publish_asked(follow)
     assert done is not None and done.state == "published" and done.title == "Pin Debussy 0.0.2"
     assert [p["title"] for p in prs(r) if p["state"] == "merged"] == ["Pin Debussy 0.0.2"]
     assert git(r.remote, "show", "--name-only", "--format=", "main").split() == ["pyproject.toml", "uv.lock"]
     assert Cycle(r.state).phase().state == "asked" and Cycle(r.state).phase().target == "0.0.2"
-    assert (r.root / "pyproject.toml").read_text() == PYPROJECT.format(pin="0.0.2")  # the root follows what was merged
+    assert (r.root / "pyproject.toml").read_text() == PYPROJECT.format(pin="0.0.2")
 
 
 @pytest.mark.proves("331:C15")
@@ -61,5 +61,5 @@ def test_an_update_an_edit_and_a_publication_in_a_row_are_each_a_merge_the_remot
     assert int(git(r.remote, "rev-list", "--count", "main")) == int(before) + 2
     merged = [p["title"] for p in prs(r) if p["state"] == "merged"]
     assert merged[0] == "Pin Debussy 0.0.2" and "board edit x" in merged[1]
-    assert git(r.remote, "log", "-2", "--format=%s", "main").splitlines() == list(reversed(merged))  # each commit is a merge's squash
+    assert git(r.remote, "log", "-2", "--format=%s", "main").splitlines() == list(reversed(merged))
     assert r.head() == r.origin() and git(r.root, "status", "--porcelain") == ""

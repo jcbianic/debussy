@@ -66,7 +66,7 @@ def test_a_stream_is_parsed_again_only_when_it_changed(tmp_path):
     say = {"type": "assistant", "message": {"content": [{"type": "text", "text": "un"}]}}
     p.write_text(json.dumps(say) + "\n")
     first = read_stream(p)
-    assert read_stream(p) is first  # unchanged: the parse is kept
+    assert read_stream(p) is first
     p.write_text(json.dumps(say) + "\n" + json.dumps({"type": "result", "result": "fini", "num_turns": 1}) + "\n")
     again = read_stream(p)
     assert again is not first and again[0].result == "fini" and len(again[1]) == 1
@@ -77,7 +77,7 @@ def test_the_transcript_is_looked_for_only_once_the_run_has_ended(tmp_path):
     proj.mkdir(parents=True)
     (proj / "s-9.jsonl").write_text("{}")
     runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "claude")
-    assert runner.observe(Ref("live", os.getpid(), "s-9")).transcript is None  # this very process: alive
+    assert runner.observe(Ref("live", os.getpid(), "s-9")).transcript is None
     assert runner.observe(Ref("gone", None, "s-9")).transcript == "local:" + str(proj / "s-9.jsonl").lstrip("/")
 
 
@@ -94,10 +94,8 @@ def test_a_transcript_the_ledger_knows_is_not_looked_for_again(tmp_path):
     proj.mkdir(parents=True)
     (proj / "s-9.jsonl").write_text("{}")
     runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "claude")
-    assert (
-        runner.observe(Ref("gone", None, "s-9", PlaceKey("local:kept/s-9.jsonl"))).transcript == "local:kept/s-9.jsonl"
-    )  # not the one a search finds
-    assert runner.observe(Ref("live", os.getpid(), "s-9", PlaceKey("local:kept/s-9.jsonl"))).transcript is None  # alive: none yet
+    assert runner.observe(Ref("gone", None, "s-9", PlaceKey("local:kept/s-9.jsonl"))).transcript == "local:kept/s-9.jsonl"
+    assert runner.observe(Ref("live", os.getpid(), "s-9", PlaceKey("local:kept/s-9.jsonl"))).transcript is None
 
 
 def test_read_stream_reports_an_error_result(tmp_path):
@@ -182,7 +180,7 @@ def test_the_work_knows_only_a_url_and_a_token(tmp_path, monkeypatch):
     assert env["PATH"].split(os.pathsep)[0] == str(work.bin)
     text = (work.bin / "debussy").read_text()
     assert work.url in text and "/the/instance" not in text and str(tmp_path / "data") not in text
-    assert "/the/instance" not in env["PATH"] and str(tmp_path / "data") not in env["PATH"]  # the PATH betrays neither
+    assert "/the/instance" not in env["PATH"] and str(tmp_path / "data") not in env["PATH"]
 
 
 def test_a_failing_claude_has_its_exit_code(tmp_path):
@@ -218,7 +216,7 @@ def test_kill_stops_the_process_group(tmp_path):
         time.sleep(0.1)
     ev = runner.observe(ref)
     assert not ev.alive and ev.exit_code is None  # killed before it wrote its exit code: a lost run if nobody stopped it
-    runner.kill(ref)  # killing a gone run is not an error
+    runner.kill(ref)
     runner.kill(Ref("none"))
 
 
@@ -282,7 +280,7 @@ def test_the_supervisor_writes_how_long_the_machine_slept_before_its_exit_code(t
 def test_claude_local_observes_how_long_the_run_slept(tmp_path):
     runner = ClaudeLocal(tmp_path / "logs", work=a_work(tmp_path), claude_dir=tmp_path / "cd")
     (tmp_path / "logs").mkdir()
-    assert runner.observe(Ref("r-1", None, "s")).slept_s is None  # a run of an earlier supervisor: unknown
+    assert runner.observe(Ref("r-1", None, "s")).slept_s is None
     (tmp_path / "logs" / "r-1.slept").write_text("3600.5")
     assert runner.observe(Ref("r-1", None, "s")).slept_s == 3600.5
 
@@ -368,7 +366,7 @@ def test_read_stream_traces_the_tools_their_outputs_the_edits_the_skills_and_the
     p = tmp_path / "r.jsonl"
     p.write_text("\n".join(json.dumps(e) for e in TRACED) + "\n")
     _, _, trace = read_stream(p)
-    assert [s.text for s in trace.says] == ["je lis"] and trace.order == "stttt"  # the say, then the four calls
+    assert [s.text for s in trace.says] == ["je lis"] and trace.order == "stttt"
     assert [(c.name, c.ok, c.output) for c in trace.calls] == [
         ("Read", True, "42 lignes"),
         ("Edit", False, "édité"),
@@ -383,7 +381,7 @@ def test_read_stream_traces_the_tools_their_outputs_the_edits_the_skills_and_the
         ("Read", "Edit"),
         (("github", "connected"),),
     )
-    assert (trace.usage.used, trace.usage.window) == (20 + 100 + 10 + 30, 1_000_000)  # the last turn: what the context holds
+    assert (trace.usage.used, trace.usage.window) == (20 + 100 + 10 + 30, 1_000_000)
 
 
 def test_a_tool_output_is_cut(tmp_path):
@@ -401,7 +399,7 @@ def test_a_run_gets_the_instance_s_claude_folder_and_leaves_it_with_nothing_of_t
     ref = runner.launch(Launch(session="s", run="r", told=(("x", ()),), cwd=PlaceKey("local:" + str(tmp_path).lstrip("/")), model="m"))
     ev = _wait(runner, ref)
     assert ev.summary.result == str(tmp_path / "cd")
-    assert (tmp_path / "cd").is_dir() and list((tmp_path / "cd").iterdir()) == []  # no CLAUDE.md, no commands, no skills
+    assert (tmp_path / "cd").is_dir() and list((tmp_path / "cd").iterdir()) == []
 
 
 @pytest.mark.parametrize(

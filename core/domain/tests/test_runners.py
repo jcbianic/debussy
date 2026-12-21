@@ -139,13 +139,13 @@ def test_a_runner_unheard_past_the_delay_is_absent_and_says_since_when(ledger, t
     assert runners.absent("", "2030-01-01T00:00:00Z") == "" and runners.absent(runner, "2026-01-01T00:01:29Z") == ""
     assert "2026-01-01T00:00:00Z" in runners.absent(runner, "2026-01-01T00:01:30Z")
     clock["now"] = "2026-01-01T00:01:00Z"
-    runners.pending(runner, 0)  # asking for orders is being heard
+    runners.pending(runner, 0)
     assert runners.absent(runner, "2026-01-01T00:02:29Z") == ""
     assert "2026-01-01T00:01:00Z" in runners.absent(runner, "2026-01-01T00:02:30Z")
     clock["now"] = "2026-01-01T00:01:10Z"
-    runners.pending(runner, 0)  # within the same beat: not written again
+    runners.pending(runner, 0)
     assert "2026-01-01T00:01:00Z" in runners.absent(runner, "2026-01-01T00:02:30Z")
-    runners.join("jc", "other")  # a new machine retires it
+    runners.join("jc", "other")
     assert "retiré" in runners.absent(runner, "2026-01-01T00:01:20Z")
 
 
@@ -181,13 +181,13 @@ def test_a_heartbeat_wakes_changes_only_when_a_runner_falls_silent_or_comes_back
         noticed = runners.sweep()
         return noticed, ledger.mark() != before
 
-    assert sweep("2026-01-01T00:00:10Z") == (0, False)  # joined, never heard: nothing to notice
-    assert beat("2026-01-01T00:00:20Z") is True  # first heard: it comes back
-    assert [beat(f"2026-01-01T00:{m:02d}:00Z") for m in range(1, 6)] == [False] * 5  # a beat is heard, kept, and wakes no one
-    assert {r.id: r.seen_at for r in runners.list()}[runner] == "2026-01-01T00:05:00Z"  # …and Observabilité reads when it was last heard
-    assert sweep("2026-01-01T00:06:00Z") == (0, False)  # heard a minute ago: present
+    assert sweep("2026-01-01T00:00:10Z") == (0, False)
+    assert beat("2026-01-01T00:00:20Z") is True
+    assert [beat(f"2026-01-01T00:{m:02d}:00Z") for m in range(1, 6)] == [False] * 5
+    assert {r.id: r.seen_at for r in runners.list()}[runner] == "2026-01-01T00:05:00Z"
+    assert sweep("2026-01-01T00:06:00Z") == (0, False)
     assert sweep("2026-01-01T00:06:31Z") == (1, True)  # silent for 90 s: it falls silent, once
     assert sweep("2026-01-01T00:07:00Z") == (0, False)
-    assert beat("2026-01-01T00:07:30Z") is True  # and comes back, once
+    assert beat("2026-01-01T00:07:30Z") is True
     assert beat("2026-01-01T00:08:00Z") is False
     assert runners.absent(runner, "2026-01-01T00:08:10Z") == ""

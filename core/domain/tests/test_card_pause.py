@@ -48,7 +48,7 @@ id = "done"
 end = "success"
 """
 
-HANDLER = Caller("session", "id-0001")  # the first session of the world: the handler of the first card
+HANDLER = Caller("session", "id-0001")
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def test_pausing_writes_the_flag_and_a_signed_line_with_the_reason_and_resuming_
 
 def test_pausing_or_resuming_twice_changes_nothing_and_writes_nothing(aside):
     c = new(aside)
-    aside.cards.set(str(c), Change.aside(on=False))  # not aside: nothing to take back
+    aside.cards.set(str(c), Change.aside(on=False))
     n = len(aside.cards.get(str(c)).journal)
     aside.cards.set(str(c), Change.aside(reason="un"))
     first = aside.cards.get(str(c)).activity.paused_since
@@ -133,7 +133,7 @@ def test_an_archived_card_is_not_put_aside_and_an_unknown_one_is_not_found(aside
 def test_the_director_alone_puts_a_card_aside_and_takes_it_back(aside):
     c = new(aside)
     other = new(aside)
-    for session in (HANDLER, Caller("session", "id-0002")):  # its handler, then another card's
+    for session in (HANDLER, Caller("session", "id-0002")):
         assert refused(lambda s=session: aside.cards.set(str(c), Change.aside(), s)) == (Kind.REFUSED, "DIRECTOR_ONLY")
     aside.cards.set(str(other), Change.aside())
     assert refused(lambda: aside.cards.set(str(other), Change.aside(on=False), HANDLER)) == (Kind.REFUSED, "DIRECTOR_ONLY")
@@ -190,7 +190,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
         "decision",
         "told",
     ]  # written, not lost: the kept message too
-    assert len(bodies(aside)) == told + 1  # and nothing said to the handler
+    assert len(bodies(aside)) == told + 1
     aside.cards.set(str(c), Change.aside(on=False))
     said = bodies(aside)[told + 1 :]
     assert len(said) == 1 and said[0].index("une note") < said[0].index("allons-y") < said[0].index("vas-y")
@@ -198,7 +198,7 @@ def test_the_writing_verbs_write_to_the_journal_and_tell_nothing_until_it_resume
     assert len(aside.sessions.get("card-1").runs) == runs + 1  # one run read Card's grouped message and the one Session held
     aside.cards.set(str(c), Change.aside())
     aside.cards.set(str(c), Change.aside(on=False))
-    assert len(bodies(aside)) == told + 2  # said once, never again
+    assert len(bodies(aside)) == told + 2
 
 
 def test_a_comment_a_rename_and_a_relaunch_are_kept_too(aside):
@@ -244,12 +244,12 @@ def test_a_paused_card_does_not_hold_its_place_and_resumed_it_queues_by_number(a
     aside.boards.set_capacity("pause", SetCapacity(value=1))
     first, second = new(aside), new(aside)
     assert aside.cards.reads.on_board("pause").turns.queue == [second]
-    aside.cards.set(str(second), Change.aside())  # waiting in line, then put aside: out of the line
+    aside.cards.set(str(second), Change.aside())
     assert aside.cards.reads.on_board("pause").turns.queue == []
     third = new(aside)
     assert aside.cards.reads.on_board("pause").turns.queue == [third]
     aside.cards.set(str(second), Change.aside(on=False))
-    assert aside.cards.reads.on_board("pause").turns.queue == [second, third]  # by number, not behind the one that came after
+    assert aside.cards.reads.on_board("pause").turns.queue == [second, third]
     assert first not in aside.cards.reads.on_board("pause").turns.queue
 
 
@@ -298,9 +298,9 @@ def test_a_message_to_the_handler_s_session_of_a_card_put_aside_is_held_until_it
     assert told.outcome == "held"
     aside.sessions.sweep()
     assert len(aside.sessions.get(session.id).runs) == runs
-    assert aside.sessions.get(session.id).messages[-1].body == "Debussy te parle"  # kept
+    assert aside.sessions.get(session.id).messages[-1].body == "Debussy te parle"
     aside.cards.set(str(c), Change.aside(on=False))
-    aside.sessions.sweep()  # what Session held is delivered by its pass
+    aside.sessions.sweep()
     assert len(aside.sessions.get(session.id).runs) == runs + 1
 
 
@@ -309,9 +309,9 @@ def test_a_run_under_way_when_the_card_is_put_aside_ends_and_nothing_starts_afte
     session = aside.sessions.get(f"card-{c}")
     runs = len(session.runs)
     aside.cards.set(str(c), Change.aside())
-    aside.cards.write(str(c), Write(kind="note", text="écrit pendant le gel"), HANDLER)  # accepted
+    aside.cards.write(str(c), Write(kind="note", text="écrit pendant le gel"), HANDLER)
     assert aside.sessions.tell(Tell(name=session.session.name, text="en file"), DIRECTOR).outcome == "queued"
-    rest(aside, c)  # the run ends, then both passes
+    rest(aside, c)
     aside.sessions.sweep()
     aside.cards.sweep()
     assert len(aside.sessions.get(f"card-{c}").runs) == runs
@@ -323,7 +323,7 @@ def test_the_director_still_converses_about_a_card_put_aside(aside):
     rest(aside, c)
     aside.cards.set(str(c), Change.aside())
     told = aside.cards.converse(str(c), "card-handler", "qu'en penses-tu ?")
-    assert told.outcome in ("started", "resumed")  # its owner is the Director, not the card
+    assert told.outcome in ("started", "resumed")
 
 
 def test_the_time_a_card_is_put_aside_is_the_directors_wait_in_its_timeline(aside):

@@ -216,12 +216,12 @@ def test_a_session_of_no_card_is_not_held_to_one():
 
 
 def test_every_field_a_change_names_is_among_the_writes():
-    assert {c.field for c in CHANGES.values()} == set(get_args(get_type_hints(Change)["field"]))  # a new change is guarded as it is born
+    assert {c.field for c in CHANGES.values()} == set(get_args(get_type_hints(Change)["field"]))
 
 
 def test_every_kind_of_line_is_among_the_writes():
-    kinds = get_origin(get_type_hints(Cards.write)["lines"]).__subclasses__()  # each type that says it is a line (`Writes`)
-    assert {type(line) for line in LINES.values()} == set(kinds)  # a new kind is guarded as it is born
+    kinds = get_origin(get_type_hints(Cards.write)["lines"]).__subclasses__()
+    assert {type(line) for line in LINES.values()} == set(kinds)
 
 
 @pytest.mark.parametrize("verb", WRITES)
@@ -277,7 +277,7 @@ def delegate(w, owner, role="impl"):
 
 
 def test_an_agent_delegated_by_the_handler_writes_on_its_card_alone_down_the_whole_chain_of_assignments(two):
-    handler = two.cards.get("1").handler.owner  # `assignment:<id>`
+    handler = two.cards.get("1").handler.owner
     first = delegate(two, handler, "impl")
     second = delegate(two, two.assignments.get("impl-1").assignment.key, "review")
     for caller in (first, second):
@@ -294,7 +294,7 @@ def test_an_assignment_of_another_brick_is_no_card_and_writes_free(two):
 
 def test_a_chain_broken_above_the_caller_fails_and_does_not_open_the_guard(two):
     caller = delegate(two, two.cards.get("1").handler.owner, "impl")
-    two.ledger.db.execute("UPDATE assignments SET owner_kind = 'assignment', owner_ref = '9999' WHERE name = 'impl-1'")  # the owner is gone
+    two.ledger.db.execute("UPDATE assignments SET owner_kind = 'assignment', owner_ref = '9999' WHERE name = 'impl-1'")
     assert refusal(lambda: WRITES["progress"](two, "2", caller)).kind == Kind.NOT_FOUND
     assert refusal(lambda: WRITES["progress"](two, "1", caller)).kind == Kind.NOT_FOUND
 
@@ -332,13 +332,10 @@ def test_moving_a_card_out_of_a_full_state_still_tells_the_next_one_in_line_its_
     world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="C", board="land")).id for _ in range(2))
     world.cards.set(str(a), Change.to_state("landing"))
-    world.cards.set(str(b), Change.to_state("landing"))  # in line behind a
-    world.cards.set(str(a), Change.to_state("done"), session_of(world, a))  # a's own handler frees the place
+    world.cards.set(str(b), Change.to_state("landing"))
+    world.cards.set(str(a), Change.to_state("done"), session_of(world, a))
     world.cards.sweep()
     assert "À toi" in world.sessions.get(f"card-{b}").messages[-1].body
-
-
-# ---- a conversation of a board is read-only (ADR 0079, D7): it writes on no card, the board's steward keeps its rights
 
 
 def refused_as_read_only(w, card, caller, verb):
@@ -353,7 +350,7 @@ def refused_as_read_only(w, card, caller, verb):
 def test_a_conversation_of_a_board_writes_on_no_card_not_even_one_of_its_board(two, verb):
     talk = Caller("session", two.boards.talk("auto", "card-handler", "Où en est-on ?", DIRECTOR).session)
     before = two.journal.page("card:1").model_dump()
-    assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0  # what it reads of its home is as ever
+    assert two.cards.home(talk.ref).board == "auto" and two.cards.home(talk.ref).card == 0
     for card in ("1", "2"):
         if verb in DIRECTORS:  # refused all the same, a session before it is a conversation
             assert refusal(lambda card=card: WRITES[verb](two, card, talk)).code == "DIRECTOR_ONLY"
@@ -404,9 +401,6 @@ def test_the_director_and_pause_refusals_say_the_same_words_at_an_agent_a_board_
     )
 
 
-# ---- the title of a card: provisional until the handler gives it one, the Director's never overwritten
-
-
 def provisional_card(w):
     return str(w.cards.create(NewCard(title="", brief="Une page qui liste\nles sessions.", board="auto")).id)
 
@@ -441,7 +435,7 @@ def test_nobody_but_the_director_changes_the_title_the_director_gave_at_creation
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "DIRECTOR_TITLE")
     assert [(x.kind, x.text) for x in two.cards.get("1").journal] == before
     assert two.cards.get("1").card.title == "Une"
-    two.cards.set("1", Change.titled("Autre"))  # the Director may
+    two.cards.set("1", Change.titled("Autre"))
 
 
 def test_nobody_but_the_director_changes_a_title_the_director_wrote_by_hand(two):
@@ -471,7 +465,7 @@ def test_a_card_renamed_by_the_director_while_it_waited_is_not_said_provisional_
     world.define("auto", AUTO)
     world.boards.set_capacity("auto", SetCapacity(value=1))
     first = world.cards.create(NewCard(title="Première", board="auto"))
-    c = world.cards.create(NewCard(title="", brief="Une demande", board="auto"))  # in line behind the first
+    c = world.cards.create(NewCard(title="", brief="Une demande", board="auto"))
     world.cards.set(str(c.id), Change.titled("Donné par le Directeur"))
     world.cards.set(str(first.id), Change.archived())
     world.cards.sweep()
@@ -509,12 +503,12 @@ def cut(two):
 
 
 def test_own_card_lets_a_message_pass_within_a_split_and_no_further():
-    own_card(1, 3, kin=(0, 1))  # the parent card tells its sub-card
-    own_card(3, 1, kin=(1, 0))  # the sub-card tells its parent card
-    assert refusal(lambda: own_card(3, 4, kin=(1, 1))).code == "NOT_YOURS"  # sisters
-    assert refusal(lambda: own_card(3, 2, kin=(1, 0))).code == "NOT_YOURS"  # a card of no split
-    assert refusal(lambda: own_card(1, 3)).code == "NOT_YOURS"  # no kin given: as before
-    assert refusal(lambda: own_card(3, 5, kin=(1, 2))).code == "NOT_YOURS"  # a sub-card of another split
+    own_card(1, 3, kin=(0, 1))
+    own_card(3, 1, kin=(1, 0))
+    assert refusal(lambda: own_card(3, 4, kin=(1, 1))).code == "NOT_YOURS"
+    assert refusal(lambda: own_card(3, 2, kin=(1, 0))).code == "NOT_YOURS"
+    assert refusal(lambda: own_card(1, 3)).code == "NOT_YOURS"
+    assert refusal(lambda: own_card(3, 5, kin=(1, 2))).code == "NOT_YOURS"
 
 
 def test_a_parent_card_tells_each_of_its_sub_cards_and_each_tells_it(cut):

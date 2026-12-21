@@ -66,7 +66,7 @@ def test_a_valid_style_gives_its_name_its_base_and_its_values_typed():
     assert (name, base) == ("Atelier", "orbite")
     assert values["radius"] == 4 and values["density"] == 1.1 and values["glass"] is False and values["font-ui"] == "Archivo"
     assert set(values) == set(style.KEYS)
-    assert style.parse('base = "orbite"\ndensity = 1\n') == ("", "orbite", {"density": 1})  # an integer is a density
+    assert style.parse('base = "orbite"\ndensity = 1\n') == ("", "orbite", {"density": 1})
 
 
 @pytest.mark.parametrize(
@@ -165,7 +165,7 @@ def remote(tmp_path):
     (root / "styles").mkdir(parents=True)
     (root / "styles" / "atelier.toml").write_text(VALID)
     (root / "styles" / "hostile.toml").write_text('base = "orbite"\nradius = "4px; background: url(x)"\n')
-    (root / "styles" / "atelier.css").write_text("html { color: red }")  # CSS is not offered
+    (root / "styles" / "atelier.css").write_text("html { color: red }")
     commit_all(root)
     return root
 
@@ -187,7 +187,7 @@ def test_a_source_offers_its_valid_styles_by_word_and_counts_them(lab):
     (offer,) = lab.styles()
     assert (offer.word, offer.source, offer.state, offer.name, offer.base) == ("atelier", "acme/looks", "to_pull", "Atelier", "orbite")
     assert offer.values["title-weight"] == 600
-    assert lab.up.offers("acme/looks")["style"] == 2  # the file that does not read is counted: its preview says why
+    assert lab.up.offers("acme/looks")["style"] == 2
 
 
 def test_the_preview_writes_nothing_and_a_hostile_style_is_refused_naming_its_key(lab):
@@ -228,7 +228,7 @@ def test_a_pulled_style_says_its_update_when_its_file_moved_and_its_problem_when
     commit_all(lab.remote)
     lab.up.declare("style", check=lambda name: name, only="Director").refresh("acme/looks", DIRECTOR)
     (moved,) = [s for s in lab.styles() if s.word == "atelier"]
-    assert len(moved.update) == 7 and moved.values["radius"] == 4  # what the instance has stays as it is
+    assert len(moved.update) == 7 and moved.values["radius"] == 4
     (lab.folder / "styles" / "atelier.toml").write_text('base = "orbite"\ncss = "x"\n')
     (broken,) = [s for s in lab.styles() if s.word == "atelier"]
     assert broken.state == "pulled" and broken.problem.startswith("css ") and broken.values == {}

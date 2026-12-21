@@ -20,7 +20,7 @@ def card(id=12, type=TYPE, state=STATE, at=AT):
     return d.CardEntry("Une carte", "", id=id, board="b", type=type, state=state, state_at=at)
 
 
-tell = True  # the board has a steward
+tell = True
 
 
 def test_a_card_over_a_target_is_told_once():
@@ -61,8 +61,6 @@ def test_with_no_steward_the_proof_is_kept_and_nobody_is_told():
     (out,) = targeted("b", [(card(), (COST,))], {}, False)
     assert out.tell is False and (out.kind, out.key) == ("target-cost", (TYPE,))
 
-
-# ---- through the pass
 
 TARGETS = "\n[targets]\ncost = { work = 2.0 }\nstay = { build = '15m' }\n"
 
@@ -125,7 +123,7 @@ def test_with_no_steward_nothing_is_told_and_nothing_is_said_again(world):
     world.sweep()
     world.sweep()
     assert said(world) == [] and told_lines(world) == []
-    assert world.cards.get(str(n)).activity.missed == ["cost"]  # the proof is kept: judged once, nobody told
+    assert world.cards.get(str(n)).activity.missed == ["cost"]
 
 
 def test_a_card_put_aside_is_told_nothing_and_its_gap_is_told_once_it_resumes(world):
@@ -161,7 +159,7 @@ def test_a_board_without_targets_reads_nothing_more(world, declared):
 def test_the_activity_says_which_figures_the_pass_judged_over(world):
     world.board("build", "cibles", extra=TARGETS)
     n = born(world)
-    assert world.cards.get(str(n)).activity.missed == []  # nothing judged yet
+    assert world.cards.get(str(n)).activity.missed == []
     world.sweep()
     assert world.cards.get(str(n)).activity.missed == ["cost"]
     world.at = at(10, 30)

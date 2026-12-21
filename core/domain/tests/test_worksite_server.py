@@ -23,9 +23,6 @@ def record(**kw) -> m.Record:
     return m.Record(**{"state": "starting", "port": 5000, "pid": 4242, "lstart": "x", "started": NOW, **kw})
 
 
-# ---- the rule, pure
-
-
 def test_argv_puts_the_port_where_the_command_says_even_inside_a_word():
     assert m.argv(("pnpm", "dev", "--port", "{port}", "--host=127.0.0.1:{port}"), 5173) == [
         "pnpm",
@@ -79,9 +76,6 @@ def test_the_view_of_a_record_says_what_a_person_reads_and_keeps_the_tail_short(
     assert s.tail == tuple(f"l{i}" for i in range(30, 50)) and len(s.tail) == m.TAIL
     assert s.started_at == "1970-01-12T13:46:40Z" and s.until == "1970-01-12T14:46:40Z" and s.up_at == ""
     assert m.shown("app", None, "") == Server("app")
-
-
-# ---- real processes
 
 
 @pytest.fixture
@@ -142,9 +136,7 @@ def test_a_command_that_exits_is_a_failure_with_its_code_and_the_end_of_its_log(
     sites.serve("12", "app", run, where(tmp_path))
     s = wait_until(sites, "12", "app", ("failed",))
     assert (s.state, s.why, s.code) == ("failed", "exit", 1) and "boom" in s.tail
-    again = sites.serve(
-        "12", "app", (sys.executable, "-c", "print('second')"), where(tmp_path)
-    )  # a failed one is launched anew, its log cut
+    again = sites.serve("12", "app", (sys.executable, "-c", "print('second')"), where(tmp_path))
     assert again.state == "starting"
     assert "boom" not in wait_until(sites, "12", "app", ("failed",)).tail
 
@@ -219,9 +211,6 @@ def test_a_server_runs_in_a_folder_below_the_one_of_its_key(sites, tmp_path):
     assert done.tail[-1].endswith("/12/work/web")
 
 
-# --- the drift of the folder from the commit deposited (ADR 0097)
-
-
 def test_the_gap_of_a_folder_is_modified_before_elsewhere_before_ahead_before_at():
     from debussy.git import Drift
 
@@ -255,8 +244,6 @@ def test_a_worksite_reads_the_drift_of_a_folder_through_the_module_git_and_says_
     assert sites.drift(tmp_path / "nowhere", deposited) is None
 
 
-# --- T3: no process forgotten (ADR 0097): the end of life, a pid reused, a ceiling, the address it listens on
-
 LSOF = shutil.which("lsof")
 HTTP = (sys.executable, "-m", "http.server", "{port}", "--bind", "127.0.0.1")
 
@@ -289,7 +276,7 @@ def test_a_server_that_listens_beyond_the_loopback_has_failed_exposed_and_is_sto
         (["p4242", "f5", "n[::1]:5173"], False),
         (["p4242", "f5", "nlocalhost:5173"], False),
         (["p4242", "f5", "n192.168.1.2:5173"], True),
-        (["p4242", "f5", "n127.0.0.1:5173", "f6", "n[::]:5173"], True),  # one address out is enough
+        (["p4242", "f5", "n127.0.0.1:5173", "f6", "n[::]:5173"], True),
         (["p4242", "f5", "n127.0.0.2:80"], False),
         ([], False),
     ],
@@ -333,7 +320,7 @@ def test_a_sweep_stops_a_server_past_its_end_of_life_and_says_what_moved(sites, 
     sites.serve("12", "app", HTTP, where(tmp_path))
     wait_until(sites, "12", "app", ("up",))
     pid = pid_of(tmp_path, "12", "app")
-    assert sites.sweep(time.time() + 60) == []  # nothing moved
+    assert sites.sweep(time.time() + 60) == []
     ((key, s),) = sites.sweep(time.time() + m.LIFETIME + 10)
     assert (key, s.name, s.state, s.why) == ("12", "app", "off", "expired") and gone(pid)
     assert sites.servers() == []
@@ -357,13 +344,13 @@ def test_a_third_server_is_refused_and_the_refusal_names_the_two_that_live(sites
         sites.serve("14", "app", HTTP, where(tmp_path, "14"))
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "SERVERS")
     assert e.value.why.startswith("2/2 serveurs en cours : 12/app (0 min), 13/app (0 min)")
-    assert sites.server("14", "app") == Server("app")  # nothing was launched
+    assert sites.server("14", "app") == Server("app")
     assert sites.serve("12", "app", HTTP, where(tmp_path, "12")).state in (
         "starting",
         "up",
     )  # the one that lives is given back, even at the cap
     sites.stop("12")
-    assert sites.serve("14", "app", HTTP, where(tmp_path, "14")).state == "starting"  # a place is free again
+    assert sites.serve("14", "app", HTTP, where(tmp_path, "14")).state == "starting"
     sites.stop("13")
     sites.stop("14")
 
@@ -412,13 +399,10 @@ def test_a_server_on_the_loopback_is_up_and_checked_at_most_once_a_minute(sites,
 
     path = tmp_path / "sites" / "12" / "serve" / "app.json"
     checked = json.loads(path.read_text())["checked"]
-    assert checked > 0  # read as it came up
+    assert checked > 0
     sites.server("12", "app")
-    assert json.loads(path.read_text())["checked"] == checked  # not again within the minute
+    assert json.loads(path.read_text())["checked"] == checked
     sites.stop("12")
-
-
-# ---- the delay a launch is given (`ready` of a recipe, ADR 0099)
 
 
 def test_a_server_given_more_time_is_still_starting_past_the_default_and_fails_past_its_own(tmp_path):
@@ -442,9 +426,6 @@ def test_a_server_shows_the_delay_it_was_launched_with(sites, tmp_path):
     assert sites.server("12", "long").within == 180
     assert sites.serve("12", "plain", HTTP, where(tmp_path)).within == 60
     assert sites.server("12", "plain").within == 60
-
-
-# ---- a command run once, to its end (card 471): the merge of a pull request, in the bench of the card
 
 
 def benched(tmp_path) -> Worksites:

@@ -53,7 +53,7 @@ def test_the_icon_line_is_replaced_or_added_to_the_instance_table_and_the_rest_k
     assert with_icon("[instance]", "i.svg") == '[instance]\nicon = "i.svg"\n'
     assert with_icon('[instance]\nid = "x"', "i.svg") == '[instance]\nid = "x"\nicon = "i.svg"\n'
     with pytest.raises(DomainError) as e:
-        with_icon('instance.id = "x"\n', "i.svg")  # no table to write in
+        with_icon('instance.id = "x"\n', "i.svg")
     assert e.value.kind is Kind.INVALID
 
 
@@ -61,7 +61,7 @@ def test_a_new_icon_is_written_in_the_instance_s_folder_and_named_in_its_definit
     k = keeper(world, demo, tmp_path)
     defined = k.set_icon(PNG)
     assert defined.icon == "icon.png" and (demo / "icon.png").read_bytes() == PNG
-    assert read(demo).name == "Démo" and "# shown" in (demo / FILE).read_text()  # the rest of the file as it was
+    assert read(demo).name == "Démo" and "# shown" in (demo / FILE).read_text()
     with pytest.raises(DomainError) as e:
         k.icon()  # the running definition names none yet: a restart applies it
     assert e.value.code == "NO_ICON"
@@ -76,7 +76,7 @@ def test_an_icon_of_the_kind_declared_is_written_over_it_and_served_at_once(worl
     other = SVG.replace(b"0 0 8 8", b"0 0 9 9")
     assert k.set_icon(other).icon == "imagery/logo.svg"
     assert k.icon().read_bytes() == other and not k.state().changes
-    assert k.set_icon(PNG).icon == "imagery/logo.png"  # another kind: beside it, the definition then names it
+    assert k.set_icon(PNG).icon == "imagery/logo.png"
     assert (demo / "imagery" / "logo.png").read_bytes() == PNG and [c.field for c in k.state().changes] == ["icon"]
 
 
@@ -105,7 +105,7 @@ def test_no_icon_is_written_while_the_definition_does_not_read_or_outside_the_fo
 def test_the_favicon_is_the_icon_on_a_white_tile(world, demo, tmp_path):
     k = keeper(world, demo, tmp_path)
     k.set_icon(SVG)
-    k = keeper(world, demo, tmp_path)  # restarted: the definition names it
+    k = keeper(world, demo, tmp_path)
     svg = k.favicon()
     assert svg.startswith('<svg xmlns="http://www.w3.org/2000/svg"') and 'fill="#fff"' in svg
     assert f"data:image/svg+xml;base64,{base64.b64encode(SVG).decode()}" in svg

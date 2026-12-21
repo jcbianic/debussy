@@ -95,7 +95,7 @@ def test_a_notice_held_for_the_relief_says_so(tempo):
     a, b = new(tempo), new(tempo)
     tempo.cards.set(a, Change.to_state("staging"))
     first = fill_and_relieve_ready(tempo)
-    tempo.cards.set(b, Change.to_state("staging"))  # told while it is full: held for its relief
+    tempo.cards.set(b, Change.to_state("staging"))
     (line,) = staged(tempo, b)
     assert (line.data["outcome"], line.data["relief"], line.data["assignment"]) == ("held", "1", first.key)
     assert line.text == f"annoncée à {first.role_name}, gardée pour sa relève"
@@ -105,7 +105,7 @@ def test_a_notice_held_by_the_capacity_is_not_held_for_a_relief(tmp_path):
     w = World(cap=1, folder=tmp_path / "boards")
     w.define("tempo", TEMPO)
     a, b = new(w), new(w)
-    w.cards.set(a, Change.to_state("staging"))  # the only place is taken by the first steward
+    w.cards.set(a, Change.to_state("staging"))
     w.cards.set(b, Change.to_state("other"))  # a steward born with no place left
     (line,) = staged(w, b)
     assert line.data["outcome"] == "held"
@@ -122,7 +122,7 @@ def test_a_notice_the_pause_refused_writes_no_line_and_the_next_pass_writes_one(
     tempo.sweep()
     assert len(staged(tempo, c)) == 1
     tempo.sweep()
-    assert len(staged(tempo, c)) == 1  # once
+    assert len(staged(tempo, c)) == 1
 
 
 def test_the_archivist_s_notice_has_its_staged_line_too(tempo):

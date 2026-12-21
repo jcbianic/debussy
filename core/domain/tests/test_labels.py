@@ -79,7 +79,7 @@ def test_a_node_of_a_tree_carries_its_label_and_keeps_its_name(world):
     assert (node.label, node.name) == ("Verdi · steward d'étape landing · Debussy", "stage-lt-landing")
 
 
-# Non-regression of `Assignments.labels` (card 148): the same dictionary whatever the way the missions are read.
+# Non-regression of `Assignments.labels`: the same dictionary whatever the way the missions are read.
 
 
 def test_labels_leaves_out_what_is_not_a_known_mission(world):

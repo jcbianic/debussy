@@ -60,9 +60,7 @@ def test_skills_are_counted_with_the_runs_that_used_them():
 def test_tools_are_counted_by_name():
     d = digest([(1, tr(calls=(Call("Read", "a"), Call("Edit", "b"), Call("Read", "c"))))])
     assert d.access is not None and {t.name: t.uses for t in d.access.tools} == {"Read": 2, "Edit": 1}
-    assert [(r.n, [s.tool.name for s in r.steps if s.tool]) for r in d.runs] == [
-        (1, ["Read", "Edit", "Read"])
-    ]  # no order: the calls in turn
+    assert [(r.n, [s.tool.name for s in r.steps if s.tool]) for r in d.runs] == [(1, ["Read", "Edit", "Read"])]
 
 
 def test_connectors_are_the_servers_of_the_latest_init_with_their_calls():
@@ -100,7 +98,7 @@ def test_the_context_names_the_model_served_and_keeps_its_window_while_a_run_goe
     assert d.context is not None and (d.context.used, d.context.window, d.context.model) == (60_000, 1_000_000, "claude-opus-x")
     d = digest([done, (2, tr(init=sonnet, usage=Usage(used=60_000)))])  # another model: its window is not known yet
     assert d.context is not None and (d.context.window, d.context.share, d.context.model) == (0, None, "claude-sonnet-y")
-    d = digest([done, (2, tr(init=Init(mode="bypassPermissions")))])  # a run that used nothing changes nothing
+    d = digest([done, (2, tr(init=Init(mode="bypassPermissions")))])
     assert d.context is not None and (d.context.used, d.context.model) == (50_000, "claude-opus-x")
 
 
@@ -129,9 +127,6 @@ def test_nothing_traced_digests_to_nothing():
     d = digest([])
     assert (d.runs, d.changes, d.skills, d.connectors, d.access, d.context) == ([], [], [], [], None, None)
     assert (d.session, d.cwd) == ("s1", "/w")
-
-
-# ---- the call's own time, and the MCP server it belongs to
 
 
 def stream(*events):
@@ -187,9 +182,6 @@ def test_an_unknown_model_is_judged_on_the_window_kept_from_a_run_that_said_it()
     assert d.context is not None and (d.context.window, d.context.share, d.context.level) == (300_000, 0.5, "ok")
 
 
-# ---- a cut is never silent: the light view carries the whole size and says whether it cut
-
-
 def call(name, given, output=None):
     ev = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": name, "input": given}]}}
     back = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": output}]}}
@@ -213,7 +205,7 @@ def test_341_an_input_the_line_shows_whole_is_not_cut():
     for given in ({"file_path": "/w/a.py"}, {}, {"foo": "bar"}):
         (step,) = light(*call("Read", given))
         assert step.tool is not None and step.tool.input_cut is False
-    (step,) = light(*call("Bash", {"command": "ls", "description": "list"}))  # the line shows the command, not the description
+    (step,) = light(*call("Bash", {"command": "ls", "description": "list"}))
     assert step.tool is not None and step.tool.input_cut is True
 
 

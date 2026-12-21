@@ -31,9 +31,6 @@ def told(w):
     return [m.body for m in w.sessions.get("card-1").messages]
 
 
-# ---- the pure rules
-
-
 def test_the_command_takes_its_four_variables_even_inside_a_word():
     assert d.merge_argv(("gh", "pr", "merge", "{url}", "--body=#{number} {repository} {card}"), MERGE_URL, 18, "acme/app", 471) == [
         "gh", "pr", "merge", MERGE_URL, "--body=#18 acme/app 471",
@@ -64,9 +61,6 @@ def test_the_recipe_gets_the_normalised_address_of_the_pull_request(world, tmp_p
     world.on_pulls[noisy] = merge_pull()
     world.cards.merges.merge(c, a, DIRECTOR)
     assert (tmp_path / "benches" / "1" / "URL").read_text().strip() == MERGE_URL
-
-
-# ---- the gesture
 
 
 @pytest.mark.proves("471:C4")
@@ -105,7 +99,7 @@ def test_a_command_that_succeeds_on_a_pull_request_still_open_is_not_merged(worl
 @pytest.mark.proves("471:C7")
 def test_an_agent_at_work_on_the_card_blocks_the_merge(world, tmp_path):
     c, a = card_to_merge(world, tmp_path)
-    world.cards.tell(c, "Reprends.")  # its handler works again
+    world.cards.tell(c, "Reprends.")
     assert refused_with(lambda: world.cards.merges.merge(c, a, DIRECTOR)) == ("REFUSED", "WORKING")
     assert lines(world, c) == []
 
@@ -170,9 +164,6 @@ def test_a_beginning_with_no_end_is_interrupted_past_the_delay_and_no_longer_blo
     soon = instant("2026-01-01T00:00:00Z").timestamp()
     assert d.merge_state([*entries, begin], a, soon + 10) == "running"
     assert d.merge_state([*entries, begin], a, soon + d.MERGE_WITHIN + 61) == "interrupted"
-
-
-# ---- what the diff says of it (T3)
 
 
 def merge_of(world, c):

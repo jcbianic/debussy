@@ -103,7 +103,7 @@ def test_a_gate_whose_conditions_all_hold_is_open_and_the_card_s_own_state_is_no
 
 
 def test_a_state_its_from_excludes_is_not_ahead():
-    assert [g.state for g in rules().gates(Facts("framing"))] == ["build"]  # review and delivered come from build and review only
+    assert [g.state for g in rules().gates(Facts("framing"))] == ["build"]
 
 
 def test_a_missing_artifact_makes_the_handler_hold_the_gate_with_the_brief_of_its_type():
@@ -255,9 +255,9 @@ def test_reunion_lists_only_the_open_gates_that_read_the_sub_cards():
     assert cycle.reunion(both)[0][2] == "toutes ses sous-cartes avec une décision verte « Verdict de cadrage »"
     assert cycle.reunion(both)[1][2] == "toutes ses sous-cartes terminées"
     working = replace(both, children=(Child(12, "", ("framing",)),))
-    assert cycle.reunion(working) == []  # shut gates are not listed
+    assert cycle.reunion(working) == []
     plain = Facts("build", {"framing": 2, "demo": 4}, {"framing": ("go", 3)}, children=(ended,))
-    assert "review" in [g.state for g in cycle.gates(plain) if g.open] and cycle.reunion(plain) == []  # open, but not reading them
+    assert "review" in [g.state for g in cycle.gates(plain) if g.open] and cycle.reunion(plain) == []
 
 
 # A gate read without a card (`Cycle.entry`): what each condition of a state's entry is, as the file writes it, and whose hand it is.
@@ -300,7 +300,7 @@ def test_a_gate_without_a_card_tells_the_form_of_the_artifact_it_takes_and_of_th
     shaped = DEMANDING.replace('id = "demo"\nlabel = "La démo"', 'id = "demo"\nlabel = "La démo"\nform = "captures"')
     (artifact, demanded) = grammar.parse(shaped).cards.entry("review")
     assert (artifact.form, demanded.forms) == ("captures", ("captures",))
-    assert grammar.parse(shaped).cards.entry("build")[0].form == ""  # a verdict is no artifact
+    assert grammar.parse(shaped).cards.entry("build")[0].form == ""
 
 
 def test_a_gate_without_a_card_names_the_ids_the_file_writes_and_what_a_decision_judges_and_offers():
@@ -342,7 +342,7 @@ def test_a_gate_reached_without_crossing_the_first_carries_the_mark():
     assert fix is not None and c.verdicts(fix) == ()
 
 
-# Where a card of a type may be born (`CardTypeView.births`, card 473): each state of its path that is not an end, and what a card born there still owes
+# Where a card of a type may be born (`CardTypeView.births`): each state of its path that is not an end, and what a card born there still owes
 # that the states it skips would have given it.
 ENDING = GATED.replace('id = "delivered"\n', 'id = "delivered"\nend = "success"\n').replace(
     'id = "framing"\n\n[[states]]\nid = "build"', 'id = "framing"\nlabel = "Cadrage"\n\n[[states]]\nid = "build"\nlabel = "Implémentation"'
@@ -363,7 +363,7 @@ def test_a_card_born_where_its_type_is_born_or_before_any_verdict_owes_nothing_a
     assert births() == {"framing": [], "build": [], "review": [("framing", "Verdict de cadrage", "build", "Implémentation")]}
 
 
-# The gates that ask an artifact (`ArtifactTypeView.gates`, card 533) and its rank in the file (`index`), on a board whose artifacts have no `group`
+# The gates that ask an artifact (`ArtifactTypeView.gates`) and its rank in the file (`index`), on a board whose artifacts have no `group`
 # (so `staged` reorders them): a deposit asks it, a decision taken on it asks it, a demandable asks it; none: nothing does.
 ASKED = """
 [board]

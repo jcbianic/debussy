@@ -56,8 +56,8 @@ def repo(tmp_path):
     g("commit", "-q", "-m", "base")
     g("update-ref", "refs/remotes/origin/main", "HEAD")
     g("remote", "set-head", "origin", "main")
-    (clone / "src" / "a.py").write_text("1\n2\n3\n4\n5\n6\n")  # +3 source
-    (clone / "tests" / "test_a.py").write_text("1\n")  # -1 test
+    (clone / "src" / "a.py").write_text("1\n2\n3\n4\n5\n6\n")
+    (clone / "tests" / "test_a.py").write_text("1\n")
     (clone / "README.md").write_text("changed\n")  # a doc: not measured
     return clone
 
@@ -91,7 +91,7 @@ def test_a_card_is_measured_by_one_line_that_says_its_commit_its_figures_and_the
     assert [(t.path, t.kind, t.lines, t.added, t.removed) for t in m.files] == [
         ("src/a.py", "source", 6, 3, 0),
         ("tests/test_a.py", "test", 1, 0, 1),
-    ]  # the doc changed is no file measured
+    ]
 
 
 def test_a_file_has_the_kind_of_its_path_for_every_language_and_the_rest_is_not_measured(two, repo):
@@ -176,7 +176,7 @@ def git(repo, *args):
 def test_the_concentration_of_a_kind_is_its_p95_at_the_nearest_rank_and_the_share_of_its_top_5_percent(two, repo):
     # source files: 1 (b.ts), 6 (a.py) and 18 of 7..24 lines: 20 files, the nearest rank of 95 % is the 19th (23), the top 5 % one file (24)
     write(repo, **{f"lib__f{i}_dot_py": i for i in range(7, 25)})
-    git(repo, "add", "-A")  # a file not tracked is not counted
+    git(repo, "add", "-A")
     two.cards.write("1", Measure(tree_of(repo)))
     m = j.measurement(lines_of(two, 1)[0])
     assert m.p95 == {"source": 23, "test": 2} and m.top5 == {"source": round(24 / 286, 2), "test": round(2 / 3, 2)}
@@ -198,9 +198,9 @@ def test_the_card_names_the_files_above_the_p95_of_their_kind_that_it_makes_grow
     write(repo, **{f"lib__f{i}_dot_py": 2 for i in range(36)}, src__big_dot_py=30, src__shrink_dot_py=30, tests__test_t_dot_py=8)
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "more")
-    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")  # the card starts here
-    write(repo, src__big_dot_py=45, src__shrink_dot_py=25, tests__test_t_dot_py=10)  # a test of 10 lines: more than the source p95 of 6
-    write(repo, src__a_dot_py=9)  # a.py grows too, but sits at the p95: not above it
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    write(repo, src__big_dot_py=45, src__shrink_dot_py=25, tests__test_t_dot_py=10)
+    write(repo, src__a_dot_py=9)
     line = two.cards.write("1", Measure(tree_of(repo)), session_of(two, 1))
     m = j.measurement(lines_of(two, 1)[0])
     assert m.p95["source"] == 9  # shrink.py (25) is above it but loses lines, a.py (9) is at it
@@ -215,8 +215,6 @@ def test_the_card_names_the_files_above_the_p95_of_their_kind_that_it_makes_grow
 def test_a_measure_with_nothing_above_the_p95_says_no_file_in_its_text(two, repo):
     assert " ; " not in two.cards.write("1", Measure(tree_of(repo))).text
 
-
-# ---- the report of named numbers (ADR 0072): the repository's step writes it, Card keeps it without reading any tool's format
 
 REPORT = (
     '{"coverage.total": 98.4, "coverage.lines": 98.8, "coverage.branches": 96.4, "coverage.patch_covered": 9, "coverage.patch_total": 10,'
@@ -239,7 +237,7 @@ def test_a_report_gives_the_coverage_the_complexity_and_the_debts_of_the_measure
     assert named(rows["coverage"].card) == {"patch_covered": 9, "patch_total": 10}
     assert named(rows["complexity"].repo) == {"python": 22, "console": 15}
     assert named(rows["debts"].repo) == {"lists": 92, "escapes": 30}
-    assert rows["complexity"].card is None and rows["debts"].card is None  # their delta waits for a reference
+    assert rows["complexity"].card is None and rows["debts"].card is None
     assert "rapport" not in line.text
 
 
@@ -253,7 +251,7 @@ def test_a_name_the_core_does_not_know_is_kept_in_the_line_and_shown_nowhere(two
 def test_a_metric_the_report_omits_is_absent_never_zero(two, repo):
     two.cards.write("1", Measure(tree_of(repo), report='{"complexity.python": 0}'))
     rows = rows_of(two)
-    assert named(rows["complexity"].repo) == {"python": 0}  # a measured zero is a measure
+    assert named(rows["complexity"].repo) == {"python": 0}
     assert rows["coverage"].card is None and rows["coverage"].repo is None and rows["debts"].repo is None
 
 
@@ -271,7 +269,7 @@ def test_a_report_that_cannot_be_read_is_noted_and_leaves_the_metrics_absent(two
     rows = rows_of(two)
     assert line.text.endswith("rapport illisible") and j.measurement(lines_of(two, 1)[0]).unreadable
     assert all(rows[m].card is None and rows[m].repo is None for m in ("coverage", "complexity", "debts"))
-    assert rows["lines"].repo is not None  # what the core measures itself is still there
+    assert rows["lines"].repo is not None
 
 
 def test_the_same_tree_and_the_same_report_give_the_same_figures(two, repo):
@@ -296,7 +294,7 @@ def test_the_durations_and_the_test_counts_ride_on_the_tests_row_whatever_the_re
 
 
 def test_a_card_says_how_its_last_measure_was_taken_and_none_before_the_first(two, repo):
-    assert two.cards.get("1").measure is None  # the suite never passed whole in its session: nothing to trust yet
+    assert two.cards.get("1").measure is None
     two.cards.write("1", Measure(tree_of(repo), timings={"total": 5}))
     line, m = lines_of(two, 1)[-1], two.cards.get("1").measure
     assert (m.commit, m.at, m.report) == (line.data["commit"][:7], line.at, "none")  # the durations the CLI adds are no report
@@ -358,7 +356,7 @@ def test_structure_shows_only_what_moved(two, repo):
     report = '{"structure.interface.card": 2, "structure.interface.board": 0, "structure.deps": 1, "structure.edges": 0, "structure.interface.agent": -1}'
     two.cards.write("1", Measure(tree_of(repo), report=report))
     assert named(rows_of(two)["structure"].card) == {"deps": 1, "interface.agent": -1, "interface.card": 2}
-    assert list(named(rows_of(two)["structure"].card)) == ["deps", "interface.agent", "interface.card"]  # deps, edges, then each interface
+    assert list(named(rows_of(two)["structure"].card)) == ["deps", "interface.agent", "interface.card"]
 
 
 def test_structure_unmoved_is_empty_and_without_report_absent(two, repo):
@@ -373,8 +371,6 @@ def test_structure_has_no_delta_against_the_reference(two, repo):
     row = rows_of(two)["structure"]
     assert row.repo is None and not any(f.name.endswith("_delta") for f in row.card or [])
 
-
-# ---- { tested = true } (card 187, T4)
 
 TESTED_BOARD = BOARD + '\n[[states]]\nid = "validation"\nwhen = { tested = true }\n'
 
@@ -398,7 +394,7 @@ def test_a_measure_keeps_the_suite_it_was_taken_by(two, repo):
     two.cards.write("1", Measure(tree_of(repo), suite="fast"))
     two.cards.write("2", Measure(tree_of(repo)))
     assert j.measurement(lines_of(two, 1)[0]).suite == "fast"
-    assert j.measurement(lines_of(two, 2)[0]).suite == "full"  # the default: every step but the fast track
+    assert j.measurement(lines_of(two, 2)[0]).suite == "full"
     assert two.cards.get("1").measure.suite == "fast" and two.cards.get("2").measure.suite == "full"
 
 
@@ -413,9 +409,6 @@ def test_a_line_written_before_the_suite_was_kept_reads_with_neither_suite_nor_r
 def test_a_line_keeps_a_reference_written_empty_as_none_and_a_number_as_that_card():
     assert j.measurement(_line(suite="fast", reference="")).reference is None
     assert j.measurement(_line(suite="full", reference="238")).reference == 238
-
-
-# ---- the headline figure of each metric (card 259, T3): what the card changed, one reading among value / zero / unchanged / absent
 
 
 def _m(**kw) -> ms.Measure:
@@ -468,13 +461,13 @@ FULL = _m(
 
 def test_each_metric_heads_with_the_figure_of_what_the_card_changed():
     assert _read(FULL) == {
-        "lines": (35, "value", ""),  # 32 + 10 added, 5 + 2 removed
+        "lines": (35, "value", ""),
         "concentration": (1, "value", ""),  # big.py is above the p95 of source and grows; hot.py is not above it
-        "hotspots": (1, "value", ""),  # hot.py is touched, old.py is not
+        "hotspots": (1, "value", ""),
         "coverage": (90.0, "value", ""),
-        "tests": (2, "value", ""),  # +3 -1 +0
+        "tests": (2, "value", ""),
         "complexity": (0, "unchanged", ""),
-        "debts": (1, "value", ""),  # +2 -1
+        "debts": (1, "value", ""),
         "structure": (2, "value", ""),  # deps and interface.card moved, edges did not
     }
     assert list(ms.heads(FULL)) == list(ms.METRICS)
@@ -524,7 +517,9 @@ def test_an_absent_head_says_why_when_the_measure_knows():
     )
     assert _read(_m(unreadable=True, reference=None))["tests"][1:] == ("absent", "unreadable")
     assert _read(_m(report={**both, "coverage.patch_total": 0}))["coverage"][1:] == ("absent", "no_patch")
-    old = _read(_m(suite="", reference=None))  # a line written before the card 259 knows neither: nothing is guessed
+    old = _read(
+        _m(suite="", reference=None)
+    )  # a line written before the suite and reference were recorded knows neither: nothing is guessed
     assert {k: old[k][1:] for k in ("coverage", "hotspots", "tests", "complexity", "debts", "structure", "concentration")} == dict.fromkeys(
         ("coverage", "hotspots", "tests", "complexity", "debts", "structure", "concentration"), ("absent", "")
     )
@@ -542,9 +537,9 @@ def test_a_head_is_never_zero_where_the_measure_gives_nothing():
 def test_a_card_measure_row_carries_its_head_its_reading_and_why_it_is_absent(two, repo):
     two.cards.write("1", Measure(tree_of(repo), suite="fast"))
     rows = rows_of(two)
-    assert (rows["lines"].head, rows["lines"].reads, rows["lines"].why) == (2, "value", "")  # +3 source, -1 test
+    assert (rows["lines"].head, rows["lines"].reads, rows["lines"].why) == (2, "value", "")
     assert (rows["coverage"].head, rows["coverage"].reads, rows["coverage"].why) == (None, "absent", "fast")
-    assert named(rows["lines"].repo) and rows["lines"].card  # the card's and the repository's readings stay
+    assert named(rows["lines"].repo) and rows["lines"].card
 
 
 def test_the_trackable_figures_are_cost_lead_stay_then_the_eight_metrics():
@@ -584,8 +579,6 @@ def test_a_measure_keeps_the_proofs_of_its_own_card_alone(two, repo):
     )
 
 
-# ---- the structure of the branch, by brick (card 310, ADR 0072 D4 amended): a closed key of the report, kept whole or dropped whole
-
 STRUCTURE = {
     "bricks": {"card": ["journal.py", "measure.py"]},
     "edges": {"added": [["cli", "card"]], "removed": [["card", "queue"]]},
@@ -612,14 +605,14 @@ def _without(key):
 @pytest.mark.parametrize(
     "bad",
     [
-        _without("names"),  # a family neither given nor said `tool`
-        {**STRUCTURE, "unmeasured": {"console": "console", "names": "tool"}},  # given and `tool` at once
-        {**STRUCTURE, "extra": 1},  # an unknown key
-        {**STRUCTURE, "unmeasured": {"console": "because"}},  # a reason outside the vocabulary
-        {**STRUCTURE, "edges": {"added": [["a", "b", "c"]], "removed": []}},  # a triple
-        {**STRUCTURE, "edges": {"added": []}},  # a missing side
-        {**STRUCTURE, "bricks": {"card": "measure.py"}},  # files that are no list
-        {k: v for k, v in STRUCTURE.items() if k != "unmeasured"},  # no `unmeasured`
+        _without("names"),
+        {**STRUCTURE, "unmeasured": {"console": "console", "names": "tool"}},
+        {**STRUCTURE, "extra": 1},
+        {**STRUCTURE, "unmeasured": {"console": "because"}},
+        {**STRUCTURE, "edges": {"added": [["a", "b", "c"]], "removed": []}},
+        {**STRUCTURE, "edges": {"added": []}},
+        {**STRUCTURE, "bricks": {"card": "measure.py"}},
+        {k: v for k, v in STRUCTURE.items() if k != "unmeasured"},
         3,
     ],
 )

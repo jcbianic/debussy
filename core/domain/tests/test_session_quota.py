@@ -93,7 +93,7 @@ def test_the_pass_re_arms_a_cut_session_with_the_note_once_the_gate_is_open(q):
     q.why = "quota atteint"
     cut(q, "a")
     q.sessions.sweep()
-    assert q.sessions.get("a").session.status == "held" and len(q.sessions.get("a").runs) == 1  # closed: nothing starts
+    assert q.sessions.get("a").session.status == "held" and len(q.sessions.get("a").runs) == 1
     q.why = ""
     q.sessions.sweep()
     got = q.sessions.get("a")
@@ -113,7 +113,7 @@ def test_the_pass_re_arms_by_batches_the_capacity_allows(q):
     assert sorted(s.session.status for s in states) == ["held", "held", "starting", "starting", "starting", "starting"]
     assert all(notes(q, s.session.name) == [NOTE] for s in states if s.session.status == "starting")
     assert all(notes(q, s.session.name) == [] for s in states if s.session.status == "held")
-    for s in states:  # the first four go on: the others take their place next
+    for s in states:
         if s.session.status == "starting":
             q.agent.finish(s.runs[-1].id, result="fait")
     assert q.sessions.sweep().delivered == 2
@@ -124,7 +124,7 @@ def test_a_session_cut_before_the_status_existed_is_seen_held_then_re_armed(q):
     q.why = "quota atteint"
     run = cut(q, "old")
     with q.ledger.lock:
-        q.ledger.db.execute("UPDATE sessions SET status='failed', ended_at='2026-11-01T00:00:00Z' WHERE name='old'")  # as it was recorded
+        q.ledger.db.execute("UPDATE sessions SET status='failed', ended_at='2026-11-01T00:00:00Z' WHERE name='old'")
     assert q.sessions.get("old").session.status == "failed"
     q.sessions.sweep()
     assert q.sessions.get("old").session.status == "held"
@@ -141,7 +141,7 @@ def test_a_session_of_a_card_put_aside_is_not_re_armed_until_it_is_resumed(q):
     q.why = ""  # the hour came, or a forced probe reopened the barrier
     q.sessions.sweep()
     assert (q.sessions.get("a").session.status, notes(q, "a")) == ("held", [])
-    q.aside.clear()  # « reprendre »
+    q.aside.clear()
     q.sessions.sweep()
     assert (q.sessions.get("a").session.status, notes(q, "a")) == ("starting", [NOTE])
 
@@ -153,7 +153,7 @@ def test_a_session_the_quota_cut_wakes_with_what_was_told_while_it_waited(q):
     q.why = ""
     q.sessions.sweep()
     got = q.sessions.get("a")
-    assert len(got.runs) == 2 and [m.state for m in got.messages].count("pending") == 0  # one run reads the note and the word
+    assert len(got.runs) == 2 and [m.state for m in got.messages].count("pending") == 0
 
 
 def test_a_failure_the_engine_gave_for_a_missing_tool_is_never_a_quota_cut():

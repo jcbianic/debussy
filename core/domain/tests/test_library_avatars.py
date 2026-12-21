@@ -56,7 +56,7 @@ def lockfile(world):
 
 
 def test_an_avatar_is_offered_by_a_source_that_holds_no_skill_and_pulled_at_the_same_path(instance, remote):
-    s = instance.library.skills.add("acme/templates", DIRECTOR)  # a source that offers only avatars is accepted
+    s = instance.library.skills.add("acme/templates", DIRECTOR)
     assert (s.available, {k: n for k, n in s.offers.items() if k in ("skill", "avatar", "agent", "persona")}) == (
         0,
         {"skill": 0, "avatar": 2, "agent": 0, "persona": 0},
@@ -83,7 +83,7 @@ def test_a_source_that_offers_a_skill_and_an_avatar_keeps_both_lines_in_the_lock
         2,
     )
     instance.library.avatars.pull(["bach.png"], DIRECTOR)
-    instance.library.skills.pull(["tdd"], DIRECTOR)  # the skills' table is written: the avatar's stays
+    instance.library.skills.pull(["tdd"], DIRECTOR)
     table = lockfile(instance)
     assert [x["name"] for x in table["avatar"]] == ["bach.png"] and [x["name"] for x in table["skill"]] == ["tdd"]
     instance.library.skills.drop(["tdd"], DIRECTOR)
@@ -132,7 +132,7 @@ def test_an_avatar_changed_upstream_is_an_update_until_the_director_chooses_and_
     assert instance.library.avatars.updates() == []
     moved_upstream(remote)
     instance.library.skills.update("", DIRECTOR)
-    assert [(v.name, len(v.update)) for v in instance.library.avatars.updates()] == [("bach.png", 7)]  # liszt.jpg did not change
+    assert [(v.name, len(v.update)) for v in instance.library.avatars.updates()] == [("bach.png", 7)]
     assert [v.update != "" for v in instance.library.avatars.list() if v.state == "pulled"] == [True, False]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
     assert instance.library.avatars.image("bach.png") == PNG and instance.library.avatars.upstream("bach.png") == PNG2
@@ -224,7 +224,7 @@ def test_pulling_a_collection_writes_what_the_instance_lacks_flat_and_skips_what
     here.mkdir()
     (here / "chopin.png").write_bytes(b"mine")
     assert instance.library.avatars.pull([], DIRECTOR, collection="musiciens") == ["bach.png", "ravel.png"]
-    assert sorted(p.name for p in here.iterdir()) == ["bach.png", "chopin.png", "ravel.png"]  # flat
+    assert sorted(p.name for p in here.iterdir()) == ["bach.png", "chopin.png", "ravel.png"]
     assert (here / "chopin.png").read_bytes() == b"mine"  # never written over
     assert [(x["name"], x["path"]) for x in lockfile(instance)["avatar"]] == [
         ("bach.png", "avatars/musiciens/bach.png"),
@@ -267,7 +267,7 @@ def test_an_avatar_of_a_collection_is_pulled_by_its_name_and_updated_at_its_own_
     (remote / "avatars" / "bach.png").unlink()
     ranged(remote, musiciens={"bach.png": PNG})
     instance.library.skills.add("acme/templates", DIRECTOR)
-    assert instance.library.avatars.upstream("bach.png") == PNG  # read before it is pulled
+    assert instance.library.avatars.upstream("bach.png") == PNG
     assert instance.library.avatars.pull(["bach.png"], DIRECTOR) == ["bach.png"]
     assert (instance.folder.parent / "avatars" / "bach.png").read_bytes() == PNG
     ranged(remote, musiciens={"bach.png": PNG2})

@@ -181,7 +181,7 @@ def test_the_work_folders_of_a_card_that_takes_up_a_pull_request_announce_no_car
     work = [(Repo(), "/w/produit")]
     resumed = d.CardEntry("t", "", id=7, board="b", pull="acme/produit#42")
     assert "`card-7`" not in d.workplaces_brief(resumed, work)
-    assert "`card-8`" in d.workplaces_brief(d.CardEntry("t", "", id=8, board="b"), work)  # a card that does not: as before
+    assert "`card-8`" in d.workplaces_brief(d.CardEntry("t", "", id=8, board="b"), work)
     several = [Repo(), Repo()]
     assert "`card-7`" not in d.repositories_brief(resumed, several)
     assert "`card-8`" in d.repositories_brief(d.CardEntry("t", "", id=8, board="b"), several)
@@ -239,7 +239,7 @@ def test_the_pull_request_is_free_again_when_the_card_that_held_it_is_archived_o
     assert held.cards.create(Pulled(board="p", pull="42")).pull == "acme/produit#42"
 
 
-# The state a pull request is taken up at (card 473, ADR 0029 amended): chosen among the states of the type's path that are not ends.
+# The state a pull request is taken up at (ADR 0029 amended): chosen among the states of the type's path that are not ends.
 CHOSEN = (
     PRODUIT.replace('label = "Idée"', 'handler = "card-handler"\nlabel = "Idée"')
     .replace('states = ["build"]', 'states = ["build", "delivered"]')

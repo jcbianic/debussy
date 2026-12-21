@@ -34,5 +34,5 @@ def test_init_ledger_inscribes_the_engine_and_a_restart_inscribes_it_again(s):
     assert (root, version, commit) == (str(Path(sys.prefix).resolve()), *debussy_build())
     with sqlite3.connect(s.ledger) as db:
         db.execute("UPDATE debussy_engine SET root = '/gone', version = '0.0.0'")
-    build.init_ledger(s)  # a restart: the engine that runs is the engine again
+    build.init_ledger(s)
     assert [r[:3] for r in engine(s)] == [(root, version, commit)]

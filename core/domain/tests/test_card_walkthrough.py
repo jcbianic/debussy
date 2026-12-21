@@ -212,7 +212,7 @@ def test_the_last_line_of_a_print_decides_and_an_identical_redeposit_keeps_the_v
     text = tour("a.py:2", "b.py:1-2")
     [a] = w.put(text)
     w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)
-    w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)  # a double: no effect
+    w.cards.write(c, Walk(artifact=a.id, step=1), DIRECTOR)
     assert walked_prints(w, c) == [a.steps[0].print]
     [b] = w.put(text)
     assert b.id != a.id and walked_prints(w, c) == [b.steps[0].print]

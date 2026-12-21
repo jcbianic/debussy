@@ -54,9 +54,6 @@ def card(id, state="staging", at="2026-11-10T10:00:00Z", title="T"):
     return d.CardEntry(title, "", id=id, board="b", state=state, state_at=at)
 
 
-# ---------------------------------------------------------------------------------------------------------- the producers, pure
-
-
 def test_a_card_in_line_is_told_its_rank_once_and_one_told_already_or_put_aside_is_not():
     cards = {1: card(1, "landing"), 2: card(2, "landing"), 3: card(3, "landing"), 4: card(4, "landing")}
     lines = {"landing": d.lined(1, [(i, c.state_at) for i, c in cards.items()])}
@@ -75,22 +72,19 @@ def test_a_card_told_it_waits_is_told_its_turn_once_it_has_a_place():
     assert d.announced({1: c}, lines, {}, aside=[]) == []  # never told it waited: no turn to announce
 
 
-# --------------------------------------------------------------------------------------------------------------------- deliver
-
-
 def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pause_refused(world):
     world.define("land", LANDING)
     world.boards.set_capacity("land", SetCapacity(value=1, state="landing"))
     a, b = (world.cards.create(NewCard(title="Une carte", board="land")).id for _ in range(2))
     world.cards.set(str(a), Change.to_state("landing"))
     world.paused = True
-    world.cards.set(str(b), Change.to_state("landing"))  # its rank is refused by the pause
+    world.cards.set(str(b), Change.to_state("landing"))
     world.sweep()
 
     def ranks():
         try:
             return [m for m in (m.body for m in world.sessions.get(f"card-{b}").messages) if "n°" in m]
-        except Exception:  # no session yet: nothing told
+        except Exception:
             return []
 
     assert ranks() == []
@@ -98,10 +92,7 @@ def test_a_summons_is_proved_only_once_told_and_the_next_pass_tells_what_the_pau
     world.sweep()
     assert len(ranks()) == 1 and "n° 1" in ranks()[0]
     world.sweep()
-    assert len(ranks()) == 1  # proved: not told again
-
-
-# ------------------------------------------------------------------------------------------------ wakes and watches, as data
+    assert len(ranks()) == 1
 
 
 def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_the_order_they_entered():
@@ -115,11 +106,8 @@ def test_a_card_in_a_state_that_wakes_someone_is_told_to_them_once_per_entry_in_
     out = d.woken("b", [b, a, card(3, "build")], {}, wake)
     assert [s.card.id for s in out] == [2, 1] and out[0].proof == d.Proof("wake", ("staging", a.state_at))
     assert "La requête 2" in out[0].text and out[0].wake is not None
-    assert sorted(asked) == ["build", "staging"]  # each state asked once
+    assert sorted(asked) == ["build", "staging"]
     assert d.woken("b", [a], {2: ("staging", a.state_at)}, wake) == []
-
-
-# ----------------------------------------------------------------------------------------------------------------- one table
 
 
 TEMPO = """
@@ -154,7 +142,7 @@ def test_a_state_that_names_a_stage_steward_and_wakes_a_post_tells_both(world):
     world.sweep()
     promoter = [a for a in world.assignments.list(owner="board:tempo").assignments if a.role == "promoter"]
     said = [m.body for m in world.sessions.get(promoter[0].current.id).messages if f"carte {n}" in m.body]
-    assert len(said) == 1 and len(woken) == 1  # each told once: neither hid the other, neither repeats
+    assert len(said) == 1 and len(woken) == 1
 
 
 def test_the_migration_copies_what_was_told_and_a_stage_row_stands_for_a_wake_too(tmp_path):
@@ -189,9 +177,6 @@ def test_the_tables_card_told_replaces_are_dropped_and_what_it_holds_stays(tmp_p
     assert CardStore(ledger).told("line", [1]) == {1: ("landing", "a")}
 
 
-# ------------------------------------------------------------------------------------- the parent card's wake, as data (ADR 0069)
-
-
 def open_gate(id="delivered", label="Livrée", what="toutes ses sous-cartes terminées"):
     return (id, label, what)
 
@@ -206,7 +191,7 @@ def test_a_mother_is_told_once_when_a_gate_that_reads_her_sub_cards_opens_and_th
         "La gate « En cours » de ta carte 1 « Regrouper » est ouverte : toutes ses sous-cartes avec une décision verte "
         "« Verdict de cadrage ». Relis-la : `debussy card show --id 1`."
     )
-    assert d.reunited([(mother, [gate])], {1: out[0].proof.key or ()}, []) == []  # told already: not again
+    assert d.reunited([(mother, [gate])], {1: out[0].proof.key or ()}, []) == []
 
 
 def test_a_mother_is_told_again_for_the_next_gate_once_she_has_moved():
@@ -222,7 +207,7 @@ def test_two_gates_open_at_once_are_told_in_one_message_and_never_again():
     gates = [open_gate("ongoing", "En cours", "a"), open_gate("delivered", "Livrée", "b")]
     (one,) = d.reunited([(mother, gates)], {}, [])
     assert "« En cours »" in one.text and "« Livrée »" in one.text and one.proof.key == (mother.state_at, "delivered", "ongoing")
-    assert d.reunited([(mother, gates[::-1])], {1: one.proof.key or ()}, []) == []  # whatever the order they come in
+    assert d.reunited([(mother, gates[::-1])], {1: one.proof.key or ()}, []) == []
 
 
 def test_a_mother_is_told_nothing_while_no_gate_is_open_or_she_is_aside():
@@ -235,11 +220,8 @@ def test_a_mother_is_told_nothing_while_no_gate_is_open_or_she_is_aside():
 def test_a_gate_that_shuts_and_opens_again_in_the_same_entry_is_not_told_twice():
     mother, gate = card(1, "go", "2026-11-10T10:00:00Z"), open_gate()
     (first,) = d.reunited([(mother, [gate])], {}, [])
-    assert d.reunited([(mother, [])], {1: first.proof.key or ()}, []) == []  # shut
-    assert d.reunited([(mother, [gate])], {1: first.proof.key or ()}, []) == []  # open again: the same entry, the same key
-
-
-# ---- a card at rest that owes a piece is told once (card 461, T2)
+    assert d.reunited([(mother, [])], {1: first.proof.key or ()}, []) == []
+    assert d.reunited([(mother, [gate])], {1: first.proof.key or ()}, []) == []
 
 
 def test_an_idle_card_owing_pieces_is_told_once_by_its_key():
@@ -252,9 +234,9 @@ def test_an_idle_card_owing_pieces_is_told_once_by_its_key():
         "Relis-la : `debussy card show --id 1`."
     )
     told = {1: one.proof.key or ()}
-    assert d.owing([(c, owed)], told, []) == []  # the same key: nothing again
-    assert len(d.owing([(c, [("Verdict de cadrage", "Le cadrage", 9)])], told, [])) == 1  # the journal moved
-    assert len(d.owing([(card(1, "framing", "2026-11-10T11:00:00Z"), owed)], told, [])) == 1  # a new entry
+    assert d.owing([(c, owed)], told, []) == []
+    assert len(d.owing([(c, [("Verdict de cadrage", "Le cadrage", 9)])], told, [])) == 1
+    assert len(d.owing([(card(1, "framing", "2026-11-10T11:00:00Z"), owed)], told, [])) == 1
 
 
 def test_a_card_owing_nothing_or_put_aside_is_told_nothing():

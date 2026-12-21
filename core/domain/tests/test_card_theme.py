@@ -73,7 +73,7 @@ def test_after_the_directors_theme_a_session_is_refused_and_only_the_director_ch
     themes.cards.set("1", Change.themed("La conversation"))
     assert refusal(lambda: themes.cards.set("1", Change.themed("Autre"), session_of(themes, 1))) == (Kind.REFUSED, "DIRECTOR_THEME")
     assert themes.cards.get("1").card.theme == "La conversation"
-    themes.cards.set("1", Change.themed("Autre"))  # the Director may
+    themes.cards.set("1", Change.themed("Autre"))
     assert refusal(lambda: themes.cards.set("1", Change.themed("Encore"), session_of(themes, 1))) == (Kind.REFUSED, "DIRECTOR_THEME")
     assert themes.cards.get("1").card.theme == "Autre"  # his word stands: the last line is still his
 

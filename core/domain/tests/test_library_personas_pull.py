@@ -104,7 +104,7 @@ def test_a_face_the_source_keeps_in_a_subfolder_is_found_where_the_pull_writes_i
     a = instance.assignments
     instance.library.skills.add("acme/templates", DIRECTOR)
     instance.library.personas.pull(["chopin"], DIRECTOR)
-    assert (root(instance) / "avatars" / "chopin.png").read_bytes() == PNG + b"2"  # the library's images are written flat
+    assert (root(instance) / "avatars" / "chopin.png").read_bytes() == PNG + b"2"
     id = a.create(NewAgent(name="x"), DIRECTOR).id
     a.edit(id, AgentEdit(persona="chopin"), DIRECTOR)
     assert a.face(id).read_bytes() == PNG + b"2"  # the persona file is copied as it is: its face still says the subfolder
@@ -152,9 +152,7 @@ def test_replace_and_keep_leave_the_cast_alone(instance, remote):
     moved(remote)
     instance.library.skills.update("", DIRECTOR)
     assert [(v.word, len(v.update)) for v in instance.library.personas.updates()] == [("farrenc", 7)]
-    assert [(v.state, len(v.update)) for v in instance.library.personas.offered()] == [
-        ("pulled", 7)
-    ]  # the screen of the updates reads it there
+    assert [(v.state, len(v.update)) for v in instance.library.personas.offered()] == [("pulled", 7)]
     assert instance.library.personas.replace("farrenc", DIRECTOR) == "farrenc"
     assert (root(instance) / "cast.toml").read_bytes() == cast
     assert a.agent_names([id]) == {id: "Farrenc II"} and instance.library.personas.updates() == []

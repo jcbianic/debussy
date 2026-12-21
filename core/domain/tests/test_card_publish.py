@@ -212,9 +212,6 @@ def test_a_failed_command_leaves_the_comments_to_publish(forged, tmp_path):
     assert w.cards.merges.publish(c, a, DIRECTOR).outcome == "published"
 
 
-# ---- the view of the diff (the button)
-
-
 def view(w, c):
     [source] = w.cards.diff(c).sources
     return source.publish
@@ -265,9 +262,6 @@ def test_the_view_is_blocked_without_a_recipe_and_absent_without_an_open_pull_re
     assert (v.artifact, v.blocked) == (plain, "RECIPE")
 
 
-# ---- the pure rule
-
-
 def comment(id, path, actor=DIRECTOR, **data):
     return Entry("card:1", "2026-11-08T10:00:00Z", actor, "comment", "x", id=id, data={"path": path, "comment": "t", **data})
 
@@ -276,10 +270,10 @@ def comment(id, path, actor=DIRECTOR, **data):
 def test_the_unpublished_are_the_directors_comments_of_the_repository_on_this_pull_request_and_not_yet_carried():
     done = Entry("card:1", "2026-11-08T10:00:00Z", DIRECTOR, "publish", "fin", id=9, data={"outcome": "published", "comments": "1"})
     entries = [
-        comment(1, "a.py"),  # carried
+        comment(1, "a.py"),
         comment(2, "a.py"),
-        comment(3, "api/x.py"),  # another repository's
-        comment(4, "a.py", actor=HANDLER),  # not the Director's
+        comment(3, "api/x.py"),
+        comment(4, "a.py", actor=HANDLER),
         comment(5, "a.py", on_pull="7"),  # written on this pull request, named by its last deposit
         comment(6, "a.py", on_pull="8"),  # written on another one
         done,

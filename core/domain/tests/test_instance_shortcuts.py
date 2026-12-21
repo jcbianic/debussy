@@ -66,7 +66,7 @@ def test_they_are_read_at_each_ask_without_a_restart(world, demo, tmp_path):
     assert k.shortcuts().chosen == {}
     (demo / FILE).write_text(TOML + '[shortcuts]\npalette = "meta+p"\n')
     assert k.shortcuts().chosen == {"palette": ["meta+p"]}
-    assert k.about().instance is not None and k.state().changes == []  # not the definition: nothing for a restart to apply
+    assert k.about().instance is not None and k.state().changes == []
 
 
 @pytest.mark.parametrize(
@@ -127,7 +127,7 @@ def test_the_director_s_shortcuts_are_written_over_the_former_tables_the_rest_of
     assert text.startswith(TOML) and "[other]\ny = 2" in text and "g x" not in text and "meta+p" not in text
     assert text.endswith('[shortcuts]\n"go.instance" = "g d"\n"go.account" = false\n"palette" = ["meta+k", "?"]\n"search" = "é"\n')
     assert definition(demo).name == "Démo"
-    write(demo, {})  # nothing chosen: no table at all
+    write(demo, {})
     assert "[shortcuts]" not in (demo / FILE).read_text() and read(demo).chosen == {}
     assert tomllib.loads((demo / FILE).read_text())["other"] == {"y": 2}
 
@@ -140,7 +140,7 @@ def test_a_write_is_refused_when_it_would_not_be_what_the_file_says(demo):
     with pytest.raises(DomainError) as e:
         write(demo, {"palette": ["meta+k"]})
     assert (e.value.kind, e.value.code) == (Kind.REFUSED, "SHORTCUTS_ELSEWHERE")
-    assert (demo / FILE).read_text().startswith('shortcuts.palette = "meta+p"')  # untouched
+    assert (demo / FILE).read_text().startswith('shortcuts.palette = "meta+p"')
     (demo / FILE).write_text("not = [toml")
     with pytest.raises(DomainError) as e:
         write(demo, {})
@@ -170,18 +170,16 @@ def test_a_session_of_the_instance_on_its_shortcuts_is_told_their_grammar_the_co
     ]
     told = keeper(world, demo, tmp_path).start_shortcuts("Mets g p pour le board produit", commands)
     s = world.sessions.get(told.session).session
-    assert (s.role, s.title) == (STEWARD, "Mets g p pour le board produit") and s.owner.startswith(
-        "assignment:"
-    )  # a subject of the instance's steward
+    assert (s.role, s.title) == (STEWARD, "Mets g p pour le board produit") and s.owner.startswith("assignment:")
     [launch, _] = world.agent.launches[0]
     brief, subject, text = launch.prompt.split("\n\n---\n\n")
     assert brief.startswith("L'instance « Démo », c'est son dépôt") and "manage-instance" in brief
     assert "`go.sessions` — Sessions — par défaut : `g s` — choisi par l'instance : `g x`" in subject
     assert "`session.tree` — Arbre (page Session) — par défaut : `a`" in subject and "`up` — Remonter — par défaut : aucun" in subject
     assert "ne connaît pas (une faute de frappe ?) : `go.oops`" in subject and "debussy instance show" in subject
-    assert "`manage-instance`" in subject and "committe" not in subject and "AZERTY" not in subject  # the method is the skill's
+    assert "`manage-instance`" in subject and "committe" not in subject and "AZERTY" not in subject
     assert text == "Mets g p pour le board produit"
-    told = keeper(world, demo, tmp_path).start_shortcuts("", commands)  # no text: the subject titles it
+    told = keeper(world, demo, tmp_path).start_shortcuts("", commands)
     assert world.sessions.get(told.session).session.title == "Les raccourcis clavier"
 
 

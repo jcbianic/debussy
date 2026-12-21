@@ -62,17 +62,17 @@ def test_a_run_with_no_cost_yet_has_no_model(world):
     t = tell(world, "alpha", "un")
     assert world.sessions.get("alpha").runs[0].models == []
     world.agent.served(t.run, "claude-opus-5-5", 0.2)
-    world.sessions.sweep()  # going: the models are kept at its end
+    world.sessions.sweep()
     assert world.sessions.get("alpha").runs[0].models == []
 
 
 def test_the_cost_of_a_set_of_sessions_is_split_by_model_and_family(world):
     a = tell(world, "a", "un", owner="ticket:1")
     ends(world, a, claude_opus_5_5=0.6, claude_haiku_5_5=0.1)
-    b = tell(world, "b", "un", owner="session:a")  # below a: counted with it
+    b = tell(world, "b", "un", owner="session:a")
     ends(world, b, claude_opus_5_5=0.2)
     c = tell(world, "c", "un", owner="ticket:1")
-    world.agent.finish(c.run, cost=0.4)  # never said which model served it
+    world.agent.finish(c.run, cost=0.4)
     world.sessions.sweep()
     other = tell(world, "d", "un", owner="ticket:2")
     ends(world, other, claude_opus_5_5=9.0)

@@ -104,7 +104,7 @@ def test_a_scope_merges_the_lines_of_every_owner_it_reaches_in_the_order_of_thei
     put(ledger, "ticket:1", f"{DAY}T10:00:00Z", "one")
     put(ledger, "shelf:a", f"{DAY}T10:00:01Z", "two")
     put(ledger, "ticket:2", f"{DAY}T10:00:02Z", "three")
-    put(ledger, "ticket:3", f"{DAY}T10:00:03Z", "elsewhere")  # a ticket of the other shelf
+    put(ledger, "ticket:3", f"{DAY}T10:00:03Z", "elsewhere")
     put(ledger, "shelf:b", f"{DAY}T10:00:04Z", "the other shelf")
     page = journal.page("shelf:a")
     assert texts(page) == ["one", "two", "three"]
@@ -179,7 +179,7 @@ def test_after_gives_the_lines_written_since_a_place_and_each_only_once(ledger, 
     first = put(ledger, "ticket:1", "2026-11-09T10:00:00Z", "yesterday")
     seen = put(ledger, "ticket:1", f"{DAY}T10:00:00Z", "seen")
     page = journal.page("ticket:1", after=seen)
-    assert (page.lines, page.more, page.day) == ([], False, "")  # nothing new
+    assert (page.lines, page.more, page.day) == ([], False, "")
     put(ledger, "shelf:a", f"{DAY}T10:00:01Z", "new")
     put(ledger, "ticket:3", f"{DAY}T10:00:02Z", "of another scope")
     page = journal.page("shelf:a", after=seen)
@@ -258,11 +258,11 @@ def test_the_default_day_and_the_cursors_of_a_page_are_read_among_the_kinds_aske
     put(ledger, "ticket:1", "2026-11-14T11:00:00Z", "a said later", kind="said")
     page = journal.page("ticket:1", kinds=["flag"])
     assert (texts(page), page.day, page.more) == (["a flag"], "2026-11-14", True)  # the day of the last flag, not of the last line
-    older = journal.page("ticket:1", kinds=["flag"], before=page.lines[0].id)  # the day with no flag is skipped
+    older = journal.page("ticket:1", kinds=["flag"], before=page.lines[0].id)
     assert (texts(older), older.day, older.more) == (["an old flag"], "2026-11-10", False)
     after = journal.page("ticket:1", kinds=["flag"], after=older.lines[0].id)
     assert (texts(after), after.more) == (["a flag"], False)
-    assert journal.page("ticket:1", kinds=["nothing"]).lines == []  # no line of these kinds: an empty page
+    assert journal.page("ticket:1", kinds=["nothing"]).lines == []
     assert journal.page("ticket:1", kinds=["nothing"]).day == ""
 
 
@@ -281,7 +281,7 @@ def test_a_long_day_of_one_kind_is_paged_by_its_lines_alone(ledger, journal):
 def test_a_kind_that_is_not_one_word_is_refused(ledger, journal):
     for bad in ("Flag", "two words", "", "1x", "a;b"):
         assert kind_of(lambda bad=bad: journal.page("*", kinds=["flag", bad])) == (Kind.INVALID, "KIND")
-    assert journal.page("*", kinds=["a-kind_2"]).lines == []  # one word of the grammar is read, whether or not a line has it
+    assert journal.page("*", kinds=["a-kind_2"]).lines == []
 
 
 def test_a_signed_line_makes_the_round_trip_and_the_director_filter_reads_every_director(ledger, journal):
