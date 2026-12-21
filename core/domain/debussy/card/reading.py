@@ -509,7 +509,7 @@ class Reading:
         cards. A board that does not read is not there but in the second answer, with why; the others are read. Only `live`: the filters
         of a page name one board (`board`)."""
         with self._agents.naming(), self.surveying(len(ids)):
-            return self._read_boards(list(ids), "", None, "", live, receipts, None, lenient=True)
+            return self._read_boards(list(ids), "", None, "", live, receipts, lenient=True)
 
     def _read_boards(
         self,
