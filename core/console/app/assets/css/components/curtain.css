@@ -73,6 +73,7 @@
   @keyframes curtain-bob { 50% { transform: translateY(calc(1 * var(--sk-px))); } }
 }
 
+/* Bare: no scene, a plain ground; the cartouche stays. site/src/build.py cuts the scene's CSS here. */
 html[data-curtain="bare"] .curtain__world { display: none; }
 
 /* The cartouche: the word on the scene's own grid, the status in real text. Opaque, so that it reads over any crop. */
