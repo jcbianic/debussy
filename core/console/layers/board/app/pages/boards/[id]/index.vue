@@ -109,7 +109,7 @@ const ownerTo = (owner: string) => (owner.startsWith("card:") ? cardPath({ id: N
 const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), l.id);
 const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Number(journalOwner(l).ref), f.name);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
-const cardTo = (card: { board: string; id: number }) => cardPath(card);
+const cardTo = (card: { id: number }) => cardPath(card);
 const stateTo = (state: string) => boardStatePath(id.value, state, search.value, agent.value, lot.value);   // a function of the page, not an arrow of its template, which would be a new prop at each of its renders, and BaseColumns would draw every tile again
 const sessionTo = (key: string) => sessionPath({ id: key });
 // A verdict is taken on the card's page: « Trancher » and the header's pill lead there.
@@ -248,7 +248,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseNotice v-if="lotting.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-lot-pick-error">{{ lotting.failure.value }}</BaseNotice>
-      <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :clock="clock" :folds="folds"
+      <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :busy="relaunching.busy.value" :clock="clock" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="stateTo" @relaunch="relaunch" @reply="reply" @retell="retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #mark="{ card }">
           <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
