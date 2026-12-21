@@ -98,8 +98,9 @@ tourne en deux morceaux : un helper local que l'agent lance, et un script d'over
 le Directeur lance (D1, D7) sert la maquette ; l'overlay vient du helper, sur la boucle locale. Le mécanisme est celui-là, pas l'outil :
 tout skill dont la map le permet peut s'en servir.
 
-**A1.1. Une page servie peut charger un script du helper de l'agent.** Le helper écoute sur `127.0.0.1` et la page l'appelle depuis l'autre
-hôte de D5 : c'est une requête entre origines, que le helper doit permettre. Le cadre de D9 (sandbox, `no-referrer`) ne change pas.
+**A1.1. Une page servie peut charger un script du helper de l'agent.** On attend du helper qu'il écoute sur `127.0.0.1` (le core ne le
+vérifie pas, il ne le lance pas) et la page l'appelle depuis l'autre hôte de D5 : c'est une requête entre origines, que le helper doit
+permettre. Le cadre de D9 (sandbox, `no-referrer`) ne change pas.
 
 **A1.2. Le helper est borné par le skill, pas par le Chantier.** Ce n'est pas un serveur de D2 : il n'a ni état, ni durée de vie de 1 h, ni
 place parmi les deux de `SERVERS`, ni contrôle d'adresse. Sa borne est écrite dans la map du skill : il n'est lancé que si la délégation
@@ -121,5 +122,5 @@ script est injecté dans la page.
   qu'on le tue.
 - **Le cadre démonté.** Si le Directeur quitte la page, le cadre disparaît et le helper sort quelque temps après ; l'onglet séparé
   (« Ouvrir dans un onglet ») le contourne.
-- **Non vérifié à l'écriture.** Le rechargement de la page sans HMR, l'entête CORS du helper et la survie du helper à la fin d'un run
-  `-p` seront constatés par la carte 585 ; un constat contraire amende ce texte.
+- **Non vérifié à l'écriture.** Le démarrage du helper sans serveur de dev qui répond, le rechargement de la page sans HMR, l'entête
+  CORS du helper et la survie du helper à la fin d'un run `-p` seront constatés par la carte 585 ; un constat contraire amende ce texte.
