@@ -1,3 +1,4 @@
+// A name used in a composable getter before its `const` is a ReferenceError on the server (a 500 on a direct load): the names `useBoard` hands to the page are taken first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
