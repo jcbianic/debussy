@@ -212,7 +212,7 @@ export const WIDE = {
  * counted when it set the bound (their counts have fallen since); the three marked « measured » were over it too when `narrow-interface` first ran, and ADR 0104 does not name them. */
 export const WHY = {
   BaseCardTile: "measured, not named by ADR 0104 D4: 21 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
-  BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran, 23 with `owed` (card 475); cut it where it does two things, or lower the count",
+  BaseColumns: "measured, not named by ADR 0104 D4: 22 entries when `narrow-interface` first ran, 23 with `owed` (card 475), `board` out and `lanes` in (card 597); cut it where it does two things, or lower the count",
   AgentRail: "ADR 0104 D4 (the agent's Rail, 24): a region per fold of the agent's rail cuts it",
   BoardAgentPanel: "measured, not named by ADR 0104 D4: 23 entries when `narrow-interface` first ran; cut it where it does two things, or lower the count",
   BoardSteward: "ADR 0104 D4 (Steward, 27, now 31 with the evolution mode and the prefill): cut where the panel's head, side and conversation are separate presenters",

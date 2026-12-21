@@ -88,7 +88,10 @@ useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name,
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 if (import.meta.server) await limitsReady;   // in the browser, nothing is waited for: the page is drawn at once
-const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, () => !!search.value || !!agent.value || !!lot.value);
+const narrowed = () => !!search.value || !!agent.value || !!lot.value;
+const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, narrowed);
+// The cards cut into lanes, one a lot (card 597): not offered on a post's board, which has no lots.
+const { byLot, toggle: toggleByLot, lanes, foldLane } = useBoardLanes(id.value, () => ({ columns: columns.value, splits: splits.value }), () => (data.value && !boardIsPost(data.value.board) ? data.value.board.lots : undefined), () => pinned.value, narrowed);
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
 const kinds = ref<readonly string[]>([]);   // the kinds kept (« Incidents »): beside the state, in the journal's tab and in the rail's
@@ -110,7 +113,7 @@ const fileTo = (l: JournalLine) => cardArtifactUrl(Number(journalOwner(l).ref), 
 const attachmentTo = (l: JournalLine, f: JournalAttachment) => cardFileUrl(Number(journalOwner(l).ref), f.name);
 // The columns draw the cards; the routes are named here: a card's page on its board, a session's by its id.
 const cardTo = (card: { id: number }) => cardPath(card);
-const stateTo = (state: string) => boardStatePath(id.value, state, search.value, agent.value, lot.value);   // a function of the page, not an arrow of its template, which would be a new prop at each of its renders, and BaseColumns would draw every tile again
+const stateTo = (state: string, inLot?: string) => (inLot === '' ? '' : boardStatePath(id.value, state, search.value, agent.value, inLot ?? lot.value));   // a function of the page, not an arrow of its template, which would be a new prop at each of its renders, and BaseColumns would draw every tile again
 const sessionTo = (key: string) => sessionPath({ id: key });
 // A verdict is taken on the card's page: « Trancher » and the header's pill lead there.
 const decide = (card: number) => navigateTo(cardPath({ id: card }));
@@ -217,7 +220,7 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     </template>
     <template #tools>
       <BoardTools v-model:search="search" :agent="filtered" :turns="turns" :awaiting="awaiting" :presets="data.board.presets" :preset="data.board.preset" :modified="data.board.modified" :busy="capacitating.busy.value"
-                  :tab="tab" :tabs="tabs" :dense="dense" :problem="!!data.board.problem" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" @clear="noFilter" />
+                  :tab="tab" :tabs="tabs" :dense="dense" :problem="!!data.board.problem" :by-lot="byLot" @by-lot="toggleByLot" @set="setCapacity" @pause="setBoardPause" @apply="applyPreset" @tab="showTab" @fold="foldAll" @clear="noFilter" />
     </template>
     <BoardRemove v-if="!boardIsPost(data.board)" v-model:open="removal.open.value" v-model:typed="removal.typed.value" :board="data.board" :removal="removal.removal.value" :busy="removal.removing.busy.value" :error="removal.removing.failure.value || removal.reading.failure.value" @confirm="removal.remove" />
     <BoardEditLook v-model:open="looking" v-model:form="look" :icons="limits?.board.icons ?? []" :colors="limits?.board.colors ?? []" :busy="describing.busy.value" :error="describing.failure.value" @submit="b.describe" />
@@ -248,8 +251,11 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseNotice v-if="lotting.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-lot-pick-error">{{ lotting.failure.value }}</BaseNotice>
-      <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :busy="relaunching.busy.value" :clock="clock" :folds="folds"
+      <BaseColumns :owed="pinned" :lanes="lanes" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :busy="relaunching.busy.value" :clock="clock" :folds="folds"
                    :card-to="cardTo" :session-to="sessionTo" :state-to="stateTo" @relaunch="relaunch" @reply="reply" @retell="retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
+        <template #lane="{ lane }">
+          <BoardLaneHead :lane="lane" :lot="data.board.lots.find((l) => l.name === lane.lot)" @fold="foldLane(lane.lot)" />
+        </template>
         <template #mark="{ card }">
           <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
           <BoardLotPick :card="card.id" :title="card.title" :lot="card.lot" :lots="data.board.lots" :busy="lotting.busy.value" @pick="(to: string) => b.setLot(card.id, to)" />

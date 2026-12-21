@@ -10,7 +10,7 @@ withDefaults(defineProps<{
   turns: BoardTurns; awaiting: number[]; presets: BoardPreset[]; preset: string; modified: boolean; busy: boolean;
   tab: BoardTab; tabs: { id: BoardTab; label: string; hint: string }[]; dense: boolean; problem: boolean; byLot?: boolean;
   agent?: Pick<BoardRecruit, "agent" | "agent_name" | "has_face" | "cards">;
-}>(), { byLot: undefined });   // absent is not false: a boolean prop with no default would be
+}>(), { byLot: undefined, agent: undefined });   // absent is not false: a boolean prop with no default would be
 defineEmits<{ set: [value: number]; pause: [paused: boolean]; apply: [id: string]; tab: [tab: BoardTab]; fold: []; clear: []; byLot: [] }>();
 const search = defineModel<string>("search", { required: true });
 const { t } = useI18n();

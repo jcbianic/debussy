@@ -1200,3 +1200,15 @@ span.board-reveal { color: var(--sk-ink3); }
 .lot-talk__landed { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); }
 .lot-page__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 761px) { .lot-page__body { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); } }
+
+/* BoardLaneHead: a lane's head in the board's cards, stuck to the left like a split band's lead (card 597) */
+.lane-head { position: sticky; left: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; width: fit-content; max-width: calc(100vw - 72px); min-height: 34px; padding: 4px 12px 4px 4px; border-bottom: 1px solid var(--sk-line); }
+.lane-head__fold { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--sk-round); background: transparent; color: var(--sk-ink2); cursor: pointer; }
+.lane-head__fold:hover { background: var(--sk-sunk); color: var(--sk-ink); }
+.lane-head__fold:focus-visible { outline: 2px solid var(--sk-ink); outline-offset: 2px; }
+.lane-head__name { font: 700 13px var(--sk-font-mono); }
+.lane-head__landed { color: var(--sk-ink3); font: 600 11px var(--sk-font-label); letter-spacing: .04em; text-transform: uppercase; }
+.lane-head__goal { min-width: 0; max-width: 60ch; overflow: hidden; color: var(--sk-ink2); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.lane-head__owed { padding: 1px 8px; border-radius: 99px; background: var(--sk-human); color: var(--sk-human-on); font: 700 11.5px var(--sk-font-ui); white-space: nowrap; }
+.lane-head__count { color: var(--sk-ink2); font-size: 12px; white-space: nowrap; }
+.lane-head[data-landed] .lane-head__name { color: var(--sk-ink2); }

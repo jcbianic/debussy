@@ -7,6 +7,7 @@ import { columnOrder, columnDrawing, boardLanes } from "./columnOrder.ts";
 const placed = (id: number, lot = "", st = "s"): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: st, board: "b", lot } } as PlacedCard);
 const lotOf: Record<number, string> = {};
 const inLot = (lot: string, ...ids: number[]) => ids.forEach((i) => (lotOf[i] = lot));
+const forget = () => { for (const k of Object.keys(lotOf)) Reflect.deleteProperty(lotOf, k); };
 const state = (id: string, ids: number[], extra = {}) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map((i) => placed(i, lotOf[i] ?? "", id)), ...extra });
 const group = (parent: number, ids: number[]): SplitGroup => ({ parent, here: ids.length, cards: ids.map((i) => placed(i, lotOf[i] ?? "")) } as SplitGroup);
 const split = (parent: number, columns: string[]): CardSplit => ({ parent, columns, cards: [] } as unknown as CardSplit);
@@ -67,7 +68,7 @@ test("the order of the board does not depend on a lane", () => {
 const lots = [{ name: "1.0", state: "open" }, { name: "2.0", state: "open" }, { name: "0.9", state: "landed" }, { name: "0.8", state: "landed" }];
 
 test("597:C3 the lanes: open lots in the bandeau's order, then the landed, then none; a lane counts its cards read outside the end states and the end states' lots", () => {
-  for (const k of Object.keys(lotOf)) delete lotOf[+k];
+  forget();
   inLot("1.0", 1, 11); inLot("2.0", 2); inLot("0.9", 5);
   const board = {
     columns: [
@@ -81,7 +82,7 @@ test("597:C3 the lanes: open lots in the bandeau's order, then the landed, then 
 });
 
 test("a landed lot with no tile on the page has no lane; an open lot whose cards are all beyond the cut has one", () => {
-  for (const k of Object.keys(lotOf)) delete lotOf[+k];
+  forget();
   inLot("1.0", 1);
   const board = { columns: [col("work", [state("a", [1])]), col("end", [state("z", [], { end: "done", total: 5, lots: { "2.0": 3, "0.9": 2 } })])], splits: [] };
   assert.deepEqual(boardLanes(board, lots, []).map((l) => l.lot), ["1.0", "2.0"]);
