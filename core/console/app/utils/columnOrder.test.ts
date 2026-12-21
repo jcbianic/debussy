@@ -5,7 +5,7 @@ import type { CardSplit, SplitGroup } from "./split.ts";
 import { columnOrder, columnDrawing } from "./columnOrder.ts";
 
 const placed = (id: number): PlacedCard => ({ card: { id, title: `Carte ${id}`, state: "s", board: "b" } } as PlacedCard);
-const state = (id: string, ids: number[], extra = {}) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, cards: ids.map(placed), ...extra });
+const state = (id: string, ids: number[], extra = {}) => ({ state: id, label: id, start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: ids.map(placed), ...extra });
 const group = (parent: number, ids: number[]): SplitGroup => ({ parent, cards: ids.map(placed) } as SplitGroup);
 const split = (parent: number, columns: string[]): CardSplit => ({ parent, columns, cards: [] } as unknown as CardSplit);
 const col = (id: string, states: ReturnType<typeof state>[], groups: SplitGroup[] = []): CardColumn => ({ id, label: id, count: 0, groups, drain: false, states } as CardColumn);

@@ -17,11 +17,11 @@ const placed = (id: number, at: string, awaited: PlacedCard["awaited"] = [], act
 });
 const COLUMNS: CardColumn[] = [
   { id: "todo", label: "À faire", count: 1, groups: [], drain: true, states: [
-    { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "todo")] },
+    { state: "todo", label: "À faire", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(1, "todo")] },
   ] },
   { id: "work", label: "Travail", count: 1, groups: [], drain: false, states: [
-    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(2, "doing")] },
-    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [] },
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(2, "doing")] },
+    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [] },
   ] },
 ];
 const props = (more = {}) => ({
@@ -67,7 +67,7 @@ test("cards at a state the board does not declare are set apart, with their stat
 test("a card shows what it awaits, as its board names it, and nothing when it awaits nothing", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
-    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(1, "review", [validation], { word: "awaits" }), placed(2, "review")] },
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(1, "review", [validation], { word: "awaits" }), placed(2, "review")] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-test=board-card-message]").map(text), ["attend : Validation"]);
@@ -75,7 +75,7 @@ test("a card shows what it awaits, as its board names it, and nothing when it aw
 
 test("a card out of range is marked on its tile in its column, and the one in range is not", async () => {
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 2, groups: [], drain: false, states: [
-    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [{ ...placed(1, "review"), out: 2 }, placed(2, "review")] },
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [{ ...placed(1, "review"), out: 2 }, placed(2, "review")] },
   ] }];
   const { findAll } = await mount(Columns, props({ columns }));
   assert.deepEqual(findAll("[data-out]").map((x) => x.getAttribute("aria-label")), ["2 hors plage"]);
@@ -151,7 +151,7 @@ test("the page draws what holds a state's cards back in the head of a column tha
 test("the verdict a tile offers is the page's to open: the columns relay it with the card's number", async () => {
   const validation = { id: "validation", label: "Validation", on: ["demo"], options: [{ id: "ok", label: "Validé", green: true, note: false }] };
   const columns: CardColumn[] = [{ id: "review", label: "En revue", count: 1, groups: [], drain: false, states: [
-    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, cards: [placed(7, "review", [validation], { word: "awaits" })] },
+    { state: "review", label: "En revue", start: true, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(7, "review", [validation], { word: "awaits" })] },
   ] }];
   const { find, emitted } = await mount(Columns, props({ columns }));
   (find("[data-test=board-decide]") as HTMLButtonElement).click();
@@ -305,7 +305,7 @@ test("the halos of a column follow the rows of the bands, not the parents' numbe
 });
 
 test("a card shows the agent its activity names, as the page gives it, and a click on it emits the agent", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], { handler: "id-2", handler_name: "card-2", handler_agent: "satie" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
@@ -318,7 +318,7 @@ test("a card shows the agent its activity names, as the page gives it, and a cli
 });
 
 test("an agent at work is at work on the cards it runs on, and silent on the others", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 2, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 1 }), placed(2, "todo", [], { handler: "id-2", handler_name: "card-2", handler_agent: "ravel" }),
   ] }] }];
   const agents = { ravel: { id: "ravel", name: "Ravel", has_face: false, state: "au travail", presence: "working" as const } };
@@ -329,7 +329,7 @@ test("an agent at work is at work on the cards it runs on, and silent on the oth
 });
 
 test("the agents at work on a card are faces after its handler, those off the team link to their session, and a deposit's pill leads to its tab", async () => {
-  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [
+  const columns: CardColumn[] = [{ id: "todo", label: "À faire", count: 1, groups: [], drain: false, states: [{ state: "todo", label: "À faire", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [
     placed(1, "todo", [], { handler: "id-1", handler_name: "card-1", handler_agent: "ravel", active: 3, deposited: [{ id: "plan", label: "Plan", count: 2, asked: "" }],
       at_work: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }],
       participants: [{ agent: "satie", agent_name: "satie", session: "s-satie" }, { agent: "zz", agent_name: "Zoé", session: "s-zz" }] }),
@@ -472,8 +472,8 @@ test("the mark slot reaches every tile with its card: the halo, the states, the 
 
 test("497:C2 the cards of a column are linked in the order columnOrder gives, the one the card page walks", async () => {
   const columns: CardColumn[] = [{ id: "work", label: "Travail", count: 5, drain: false, groups: [{ parent: 10, cards: [placed(11, "doing"), placed(12, "doing")] } as SplitGroup], states: [
-    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(4, "doing"), placed(3, "doing")] },
-    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, cards: [placed(2, "review")] },
+    { state: "doing", label: "En cours", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(4, "doing"), placed(3, "doing")] },
+    { state: "review", label: "En revue", start: false, fold: false, grouped: 0, end: "", total: 0, lots: {}, cards: [placed(2, "review")] },
   ] }];
   const owed = [2, 12];
   const { findAll } = await mount(Columns, props({ columns, owed }));
