@@ -66,7 +66,7 @@ export const useCardsApi = (gateway = useGateway()) => ({
 
   text: (id: string | number, artifact: number) => gateway<string>(cardArtifactUrl(Number(id), artifact), { responseType: "text" }),
   source: (id: string, artifact: number) => gateway<Schemas["ArtifactSource"]>(`${at(id)}/artifacts/${artifact}/source`),
-  /** Kept a minute by the module Git, anew when `fresh`: read on demand, the detail never carries it. */
+  /** Cached a minute by the module Git, anew when `fresh`: read on demand, the detail never carries it. */
   links: (id: string, fresh = false) => gateway<Schemas["CardLinks"]>(`${at(id)}/links`, { query: { fresh: fresh ? 1 : undefined } }),
   tell: (id: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/handler`, { method: "POST", body: { text, files } }),
   talkAbout: (id: string, agent: string, text: string, files: { name: string; data: string }[] = []) => gateway<Schemas["Told"]>(`${at(id)}/agents/${encodeURIComponent(agent)}/conversations`, { method: "POST", body: { text, ...(files.length ? { files } : {}) } }),

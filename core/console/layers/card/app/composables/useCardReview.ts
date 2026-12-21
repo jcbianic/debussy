@@ -1,4 +1,4 @@
-// Shared by the Diff tab, the walkthrough and the verdict band. Kept in `sessionStorage` per card (`cardReviewStore`); nothing is asked of the gateway until `send` puts the queue in one batch, or `carry` hands it to a verdict.
+// Shared by the Diff tab, the walkthrough and the verdict band. Stored in `sessionStorage` per card (`cardReviewStore`); nothing is asked of the gateway until `send` puts the queue in one batch, or `carry` hands it to a verdict.
 // A verdict re-reads the diff by the journal's own growth (`useCardDiffRead.moved`), so `carry` never asks for it.
 import { cardKept } from "../utils/cardDrafts";
 import { cardShared } from "./useCardShared";

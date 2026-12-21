@@ -1,4 +1,4 @@
-// Kept in the browser (`localStorage`, per card and type of dag). `fresh` is marked once: the page's own, gone when the page is read again or the box entered (`read`). Nothing is marked at the first read, and the server has no store.
+// Stored in the browser (`localStorage`, per card and type of dag). `fresh` is marked once: the page's own, gone when the page is read again or the box entered (`read`). Nothing is marked at the first read, and the server has no store.
 export function useCardDagSeen(key: () => string, nodes: () => readonly CardDagNode[]) {
   const fresh = ref<Record<string, CardDagFreshness>>({});
   const at = (k: string) => `debussy:dag-seen:${k}`;
