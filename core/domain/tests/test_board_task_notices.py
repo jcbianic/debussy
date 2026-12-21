@@ -20,6 +20,7 @@ class Posting:
     threshold: int = 0
     pool: int = 0
     tries: int = 2
+    relieve_after: int = 0
 
 
 def card(id, state="staging", at="2026-11-10T10:00:00Z", title="T"):
