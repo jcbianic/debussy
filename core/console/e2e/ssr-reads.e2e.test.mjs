@@ -81,6 +81,13 @@ test("596:T1a the server's render reads none of the header's routes", { timeout:
   assert.deepEqual(among(reads, HEADER), [], `the header is read by the server: ${reads.join(" ")}`);
 });
 
+// What the sidebar counts and what one page draws (the Home, a tab of Observabilité) is not the frame's: a card's page reads none of it (but `/cards/awaiting`, which its pastille reads itself: ticket 3).
+const COUNTS = [/^\/cards\/counts/, /^\/plan/, /^\/instance\/conversations/, /^\/instance\/shortcuts/, /^\/cards\/stats/, /^\/cards\?limit=1/, /^\/assignments\?limit=1/, /^\/queue\//];
+test("596:T1b the server's render reads none of the sidebar's counts nor of another page's reads", { timeout: 120_000 }, async () => {
+  const reads = await readsOf(`/cards/${first}`);
+  assert.deepEqual(among(reads, COUNTS), [], `the sidebar or another page's reads are made by the server: ${reads.join(" ")}`);
+});
+
 /** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch. */
 async function hydrationOf(url, path) {
   const context = await browser.newContext();
@@ -121,7 +128,7 @@ async function slowGateway(late, ms) {
 
 test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   // A second console, the build `debussy start` made, reads the gateway through a proxy that holds the upkeep for 3 s. Nothing checks its `Host` (no DEBUSSY_CONSOLE_HOSTS): it answers where it listens.
-  slow = await slowGateway(["/instance/upkeep"], 3000);
+  slow = await slowGateway(["/instance/upkeep", "/cards/stats"], 3000);
   const port = await freePort();
   const core = process.env.E2E_CORE || OWN_CORE;
   slowConsole = spawn(process.execPath, [".output/server/index.mjs"], { cwd: join(core, "console"), env: { ...cleanEnv(process.env), PORT: String(port), HOST: "127.0.0.1", NUXT_CORE_URL: slow.url, NITRO_SHUTDOWN_TIMEOUT: "1000" }, stdio: "inherit" });
@@ -134,4 +141,20 @@ test("596:D1 a slow upkeep holds no page", { timeout: 120_000 }, async () => {
   const took = Date.now() - started;
   assert.ok(took < 1500, `the card waited ${took} ms: the server holds the page for the upkeep`);
   assert.deepEqual(await hydrationOf(url, `/cards/${first}`), [], "the slow upkeep makes the header hydrate onto other text");
+});
+
+test("596:N2 the sidebar's counts come within 2 s, as the gateway says", { timeout: 120_000 }, async () => {
+  const counts = await (await fetch(`${instance.url}/api/cards/counts`, { headers: { cookie, connection: "close" } })).json();
+  const total = Object.values(counts.boards[BOARD] ?? {}).reduce((sum, n) => sum + n, 0);
+  assert.ok(total >= 2, `the gateway counts the cards: ${JSON.stringify(counts)}`);
+  const context = await browser.newContext();
+  const [name, ...value] = cookie.split("=");
+  await context.addCookies([{ name, value: value.join("="), url: instance.url }]);
+  const page = await context.newPage();
+  await page.goto(`${instance.url}/cards/${first}`);
+  await page.getByRole("button", { name: "Déplier la barre" }).click();   // folded, the rail draws no hint
+  const hint = page.locator(`[data-test=nav-board-${BOARD}-hint]`);
+  await hint.waitFor({ timeout: 2000 }).catch(async (e) => { throw new Error(`${e.message}\n${await page.locator("nav, aside").first().innerHTML()}`); });
+  assert.match(await hint.textContent(), new RegExp(`\\b${total}\\b`), "the sidebar says the gateway's total");
+  await context.close();
 });
