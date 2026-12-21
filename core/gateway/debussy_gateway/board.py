@@ -56,6 +56,11 @@ DELETE /boards/{id}/groups/{group}   one of its issue groups removed; 404 GROUP
 PUT    /boards/{id}/lots             {name, goal?, landed?}  one of its lots set (born open; a name over 40 characters or a goal over 600 is 422), its goal changed, or landed
                                      or reopened (`landed`); answers its lots
 DELETE /boards/{id}/lots/{lot}      one of its lots removed; 404 LOT
+POST   /boards/{id}/lots/{lot}/conversations   {text, conversation?, new?}  the Director's message to the steward of the lot (card 598, ADR 0123
+                                     D7), in its one conversation, born at the first message; 404 LOT, 409 NO_LOT_STEWARD (no `[lots] steward`
+                                     in the board's file) or LANDED (the lot landed: its conversation is read until it is reopened)
+GET    /boards/{id}/lots/{lot}/conversations   its conversation, not archived, `steward` (the post's agent, empty for none), `steward_name` and
+                                     `landed`; 404 LOT
 
 GET    /library/boards               the boards the plugged libraries offer (`BoardOffer`: `update` set when the file moved in its source, a pill);
                                      a read of the copies, the console reads it when it shows it, never polled
@@ -96,6 +101,7 @@ from debussy.board import (
     FileView,
     GroupIssues,
     IssueGroups,
+    LotTalk,
     Lots,
     NewBoard,
     NewRecruit,
@@ -312,6 +318,14 @@ def router(bricks: Callable[[], Debussy]) -> APIRouter:
     @r.put("/{id}/lots", response_model=Lots)
     def set_lot(id: str, body: SetLot, who: Who) -> Lots:
         return bricks().boards.lot(id, body, who)
+
+    @r.post("/{id}/lots/{lot}/conversations", response_model=Told, status_code=201)
+    def tell_lot_steward(id: str, lot: str, body: Say, who: Who) -> Told:
+        return bricks().boards.tell(id, body.text, who, conversation=body.conversation, new=body.new, files=body.files, lot=lot)
+
+    @r.get("/{id}/lots/{lot}/conversations", response_model=LotTalk)
+    def lot_conversations(id: str, lot: str) -> LotTalk:
+        return bricks().boards.lot_talk(id, lot)
 
     @r.delete("/{id}/lots/{lot}", response_model=Lots)
     def remove_lot(id: str, lot: str, who: Who) -> Lots:

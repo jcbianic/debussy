@@ -933,3 +933,39 @@ def test_the_director_lands_and_reopens_a_lot_a_session_is_refused(world, cli):
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--open", env=inside).exit_code == 3
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--landed").output.strip() == "lot 1.9.0 (landed)"
     assert cli("board", "lot", "--id", "p", "--name", "1.9.0", "--open").output.strip() == "lot 1.9.0 (open)"
+
+
+LOTS = FLOW + '\n[lots]\nsteward = "gestionnaire"\n'
+
+
+@pytest.mark.proves("598:C5")
+def test_tell_to_a_lot_of_a_board_without_the_post_is_exit_3(world, cli):
+    world.define("b", FLOW)
+    cli("board", "lot", "--id", "b", "--name", "1.9.0")
+    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "où en est-on ?").exit_code == 3
+    assert cli("board", "tell", "--id", "b", "--lot", "9.9.9", "?").exit_code == 1  # not found
+
+
+@pytest.mark.proves("598:C6")
+def test_tell_to_a_lot_opens_then_resumes_its_conversation(world, cli):
+    world.define("b", LOTS)
+    cli("board", "lot", "--id", "b", "--name", "1.9.0")
+    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "un").output.startswith("started lot-b run 1")
+    assert cli("board", "tell", "--id", "b", "--lot", "1.9.0", "deux").output.startswith("queued lot-b")
+
+
+@pytest.mark.proves("598:C7")
+def test_the_steward_of_a_lot_lists_attaches_tells_and_notes_but_moves_nothing_and_lands_nothing(world, cli):
+    world.define("b", LOTS.replace('id = "work"\n', 'id = "work"\nhandler = "card-handler"\n', 1))
+    world.cards.create(NewCard(title="Une", board="b"))
+    cli("board", "lot", "--id", "b", "--name", "1.9.0")
+    cli("board", "tell", "--id", "b", "--lot", "1.9.0", "bonjour")
+    me = {"DEBUSSY_SESSION_ID": world.sessions.get("lot-b").session.id}
+    assert cli("card", "lot", "--id", "1", "--to", "1.9.0", env=me).exit_code == 0
+    assert [c["title"] for c in json.loads(cli("card", "list", "--board", "b", "--lot", "1.9.0", "--json", env=me).output)["cards"]] == ["Une"]
+    assert json.loads(cli("card", "list", "--board", "b", "--lot", "autre", "--json", env=me).output)["cards"] == []
+    assert cli("card", "tell", "--id", "1", "Où en es-tu ?", env=me).exit_code == 0
+    assert cli("board", "note", "--id", "b", "à suivre", env=me).exit_code == 0
+    assert cli("card", "state", "--id", "1", "--to", "doing", env=me).exit_code == 3  # NOT_YOURS is a refusal
+    assert cli("board", "lot", "--id", "b", "--name", "1.9.0", "--landed", env=me).exit_code == 3
+    assert cli("board", "unlot", "--id", "b", "--name", "1.9.0", env=me).exit_code == 3

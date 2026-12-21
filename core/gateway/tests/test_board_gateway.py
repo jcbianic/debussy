@@ -564,3 +564,28 @@ def test_a_pull_group_without_labels_is_put(client, world):
     world.define("b", FLOW)
     r = client.put("/boards/b/groups", json={"id": "ouvertes", "kind": "pulls", "labels": []})
     assert r.status_code == 200 and [(g["kind"], g["labels"]) for g in r.json()["groups"]] == [("pulls", [])]
+
+
+@pytest.mark.proves("598:C6")
+def test_the_conversation_of_a_lot_is_opened_by_a_message_and_read_with_its_post_and_its_state(client, world):
+    world.define("livraison", FLOW + '\n[lots]\nsteward = "gestionnaire"\n')
+    client.put("/boards/livraison/lots", json={"name": "Lot été 2"})
+    where = "/boards/livraison/lots/Lot%20%C3%A9t%C3%A9%202/conversations"
+    assert client.get(where).json() == {"conversations": [], "steward": "gestionnaire", "steward_name": "gestionnaire", "landed": False}
+    r = client.post(where, json={"text": "Où en est-on ?"})
+    assert r.status_code == 201 and r.json()["outcome"] == "started"
+    assert [c["thread"] for c in client.get(where).json()["conversations"]] == ["lot:Lot été 2"]
+    client.put("/boards/livraison/lots", json={"name": "Lot été 2", "landed": True})
+    assert client.get(where).json()["landed"] is True
+    assert client.post(where, json={"text": "x"}).status_code == 409  # LANDED
+    assert client.post("/boards/livraison/lots/absent/conversations", json={"text": "x"}).status_code == 404
+    assert client.get("/boards/livraison/lots/absent/conversations").status_code == 404
+
+
+@pytest.mark.proves("598:C5")
+def test_a_board_without_the_post_refuses_the_message_to_a_lot_with_a_409(client, world):
+    world.define("livraison", FLOW)
+    client.put("/boards/livraison/lots", json={"name": "1.9.0"})
+    r = client.post("/boards/livraison/lots/1.9.0/conversations", json={"text": "x"})
+    assert r.status_code == 409 and r.json()["code"] == "NO_LOT_STEWARD"
+    assert client.get("/boards/livraison/lots/1.9.0/conversations").json()["steward"] == ""
