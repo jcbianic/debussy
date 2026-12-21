@@ -1,5 +1,3 @@
-// The render: Remotion bundles the composition (remotion/), serves a language's stills, and renders the film to media/console-<lang>.mp4
-// (H.264, yuv420p), its poster media/console-<lang>.jpg (the first plan's still) and its captions media/console-<lang>.vtt (legendes.json at
 // the plans' times). Remotion's own ffmpeg does the encoding: nothing else to install. Chrome: Playwright's, if it is there, else Remotion's.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +32,7 @@ export async function render({ lang, out, media, here }) {
   return times;
 }
 
-/** The page's chapters follow the film: src/script.js gets the plans' starts and the length (both languages must agree; build.py checks the .vtt). */
+/** Both languages must agree on the plans' times: build.py checks the .vtt. */
 export function chapters(script, times) {
   const r = (x) => Math.round(x * 100) / 100;
   const text = readFileSync(script, "utf8");

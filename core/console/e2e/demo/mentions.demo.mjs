@@ -1,7 +1,4 @@
-// The demo walk of the mentions search (card 447): the composer of the Home's « + Demande », its list of suggestions open after `@` (an agent) and `#` (a card)
-// with a typo, or an accent left out. It plays on a throwaway instance of the code it is given (`E2E_CORE`: the base's for the before pass, the tree's own
-// otherwise) and says only WHAT to show; the shots are the whole page. It uses only `data-test`s that exist on both sides.
-// Not a check of the search (its tests are): nothing is sent, a shot that reads wrong is a failure of the demo.
+// Demo walk of the mentions search: the composer of the Home's « + Demande » with its suggestions open after `@` (an agent) and `#` (a card), with a typo or an accent left out. Plays on a throwaway instance of `E2E_CORE` and says only WHAT to show; it uses only `data-test`s that exist on both sides, and nothing is sent.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -40,7 +37,7 @@ test("the suggestions after @ and #, with a typo or a missing accent", { timeout
   for (const title of ["Évolution du plan", "Autre sujet"]) await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", title, "--json"));
 
   browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });   // desktop, light
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
   await context.addInitScript(() => localStorage.setItem("nuxt-color-mode", "light"));
   await instance.signIn(context);
   const page = await context.newPage();

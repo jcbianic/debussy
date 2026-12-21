@@ -1,8 +1,5 @@
-// The demo walk of a proof made of clips (card 507, T1): a board of captures, two filmed clips deposited, the card's tab showing them side by side.
-// It plays on a throwaway instance of the code it is given (`E2E_CORE`) and says only WHAT to show; `demoShot` says on which side. The shot is a PNG,
-// not a clip: until the instance runs the code that accepts a clip, it could not deposit its own proof in that format (card 507, R1).
-// On the base, the deposit of a clip is refused: the walk tolerates that refusal and no other (status 0, or `IMAGE` in stderr), and then shows a page with
-// no capture; on the tree it shows two players, the curtain and the zone off. It clicks nothing.
+// Demo walk of a proof made of clips: two filmed clips deposited, the card's tab showing them side by side. Plays on a throwaway instance of `E2E_CORE`; its shot is a PNG, not a clip, since until the instance runs code that accepts a clip it could not deposit its own proof in that format.
+// On the base the deposit of a clip is refused: the walk tolerates that refusal and no other (status 0, or `IMAGE` in stderr), and shows a page with no capture; on the tree, two players. It clicks nothing.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -52,7 +49,6 @@ test("a proof of two clips, as the card's tab shows it", { timeout: 300_000 }, a
   for (const [name, rgb] of files) await filmed(browser, join(folder, name), { seconds: 2, rgb });
   writeFileSync(join(folder, "manifeste.toml"), `commit = "c0ffee1"\n${files.map(([name, , side]) => SHOT(name, side)).join("")}`);
   const deposit = instance.debussy("card", "artifact", "--id", id, "--type", "screens", "--file", join(folder, "manifeste.toml"), ...files.flatMap(([name]) => ["--file", join(folder, name)]));
-  // The base refuses a clip (`IMAGE`): that refusal is the "before", and the only failure the walk tolerates.
   assert.ok(deposit.status === 0 || /IMAGE/.test(deposit.stderr), deposit.stderr);
 
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 } });

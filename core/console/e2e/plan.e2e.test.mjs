@@ -1,6 +1,4 @@
-// End to end, the Plan brick: the page Planification as the Director uses it. An idea is noted (the key n), ranked from the keyboard (r) and
-// leaves the list to sort; no card is born, and z brings it back. Everything is started by `debussy start` (ledger, gateway, console), with a
-// real browser, and stopped by `debussy stop`. Prerequisites: `uv sync` in core/ and `pnpm install` here. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the folders).
+// The Plan brick: the page Planification as the Director uses it. An idea is noted (the key n), ranked from the keyboard (r) and leaves the list to sort; no card is born, and z brings it back.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -306,7 +304,6 @@ test("a blocked intake offers no « Armer » and says what it waits for; its blo
   assert.deepEqual(errors, []);
 });
 
-// A fresh window of `width` px on the Director's cookie, hydrated on `path`; `run` gets its page, the window is closed after.
 async function at(width, path, run) {
   const context = await browser.newContext({ viewport: { width, height: 800 } });
   try {
@@ -355,11 +352,10 @@ test("511:C3 at 1440 px the rail stays open to sort and folds for the road; at 1
   }
 });
 
-// 539: the conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
+// The conversation with a recruit opens a rail of 480 px, and the sidebar folds for it; nothing is remembered.
 const railWidth = async (p) => Math.round((await p.locator("[data-test=page-rail]").boundingBox()).width * 10) / 10;   // a layout unit is 1/64 px: 480 is read 479.99994 on some machines
 const sidebarFolded = (p) => p.locator(".shell").evaluate((el) => el.hasAttribute("data-collapsed"));
 
-// The engine reads `plans/plan.toml` into the ledger on its next pass, like the board file: the team is there from then on.
 const teamRead = async () => { for (let i = 0; i < 100 && !(await (await gateway("/plan/recruits")).json()).length; i++) await new Promise((r) => setTimeout(r, 200)); };
 
 test("539:C1 at 1440 px a recruit open: the rail is 480 px and stays open beside the triage and the road, the sidebar folded", EACH, async () => {

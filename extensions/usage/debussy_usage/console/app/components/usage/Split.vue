@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// One context bar (width, rail, language): a stack of 100 %, three steps of one hue, with a legend that names each part and its count (the
-// stack alone does not say which step is which). The stack says the whole to a screen reader; the legend is the text. Presenter.
+// The stack alone does not say which step is which: the legend is the text, the stack says the whole to a screen reader.
 import type { UsageRow } from "../../utils/usageFigures.ts";
 defineProps<{ row: UsageRow }>();
 </script>

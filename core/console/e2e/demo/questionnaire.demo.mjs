@@ -1,7 +1,4 @@
-// The demo walk of the questionnaire (card 271, T1 and T3): the Questions tab of a card with three questions, and a box of a DAG opened on the
-// same questions. It plays on a throwaway instance of the code it is given (`E2E_CORE`: the base's for the before pass, the tree's own
-// otherwise) and says only WHAT to show; `demoShot` says on which side. It uses only `data-test`s that exist on both sides.
-// Not a check of the questionnaire (its component tests are): nothing is answered, a shot that reads wrong is a failure of the demo.
+// Demo walk of the questionnaire: the Questions tab of a card with three questions, and a box of a DAG opened on the same. Plays on a throwaway instance of `E2E_CORE`; it uses only `data-test`s that exist on both sides, and nothing is answered.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

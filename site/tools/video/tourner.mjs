@@ -1,19 +1,9 @@
-// The console video of the site's home page, in one command (card 327), from site/tools/video/ after `npm install`:
-//
+// The console video of the site's home page, in one command, from site/tools/video/ after `npm install`:
 //   node tourner.mjs --product <throwaway checkout of jcbianic/debussy at a nightly tag> --name <instance's name> --icon <png> --avatars <folder> --lang fr
-//
-// The demo instance's identity (the name the console shows, its icon, the agents' faces: one <face>.png per agent of lib/donnees.mjs) is
-// given at the shoot and kept out of this repository: whose it is, and its rights, are the Director's to state.
-// Options: --lang all (both, one after the other), --only seed|capture|render, --hold (keeps the instance up after the capture, or the
-// seeding with --only seed, to work on it). DEBUSSY_GATEWAY_PORT is set to a free port, never a real instance's (lib/instance.mjs).
-//
-// For each language: a throwaway demo instance of that checkout (lib/instance.mjs), seeded with fictional cards (lib/semer.mjs), filmed by
-// Playwright (lib/capter.mjs), removed; then Remotion edits the stills (cursor, camera, transitions) and renders media/console-<lang>.mp4, its
-// poster media/console-<lang>.jpg and its captions media/console-<lang>.vtt, in site/media/ (from legendes.json, the captions the page shows
-// too); the page's chapters (site/src/script.js, START and TOTAL) take the plans' times. Then `python3 -I site/src/build.py` checks the page
-// against the files. Prerequisites: in the checkout, `uv sync` in core/ and `pnpm install` in core/console/ (its Playwright drives the
-// capture); here, `npm install`. Nothing of this folder is installed by the product nor read by the site's build.
-// The first `debussy start` of a checkout builds its console: a few minutes.
+// The demo instance's identity (name, icon, one <face>.png per agent of lib/donnees.mjs) is given at the shoot and kept out of this repository: whose it is, and its rights, are the Director's to state.
+// Options: --lang all (both, one after the other), --only seed|capture|render, --hold (keeps the instance up after the capture, or the seeding with --only seed, to work on it).
+// Writes media/console-<lang>.{mp4,jpg,vtt} in site/media/ and the page's chapters (site/src/script.js, START and TOTAL); then `python3 -I site/src/build.py` checks the page against the files.
+// Needs `uv sync` in core/ and `pnpm install` in core/console/ of the checkout (its Playwright drives the capture), and `npm install` here. Nothing of this folder is installed by the product nor read by the site's build. The first `debussy start` builds the console: a few minutes.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

@@ -1,9 +1,7 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const PLAY = { en: "Play the video", fr: "Lire la vidéo" }, PAUSE = { en: "Pause the video", fr: "Mettre la vidéo en pause" };
-  /* ============ The film ============ */
-  // Where each shot starts, in seconds, and the film's length: written by site/tools/video/tourner.mjs from the film; build.py checks them
-  // against the cues of the film's two caption files.
+  // Written by site/tools/video/tourner.mjs from the film; build.py checks them against the cues of the two caption files.
   const START = [0, 11.6, 24.9, 31.8, 36.8, 46.4, 51.4];
   const TOTAL = 57.4;
   const player = $("#seq"), stage = $("#stage"), video = $("#video");
@@ -56,7 +54,6 @@
   };
   paint();
 
-  /* ============ Pixel titles: a text drawn in the curtain's letters, word by word (the build draws the English) ============ */
   const GLYPHS = {{GLYPHS}};
   const pixelWord = (word) => {
     let x = 0, d = "";
@@ -77,14 +74,13 @@
     host.firstElementChild.classList.toggle("sr-only", drawn);
   });
 
-  Lang.on(drawTitles); // the titles are redrawn with each language
-  Lang.on(filmOf); // the film follows the language
-  Lang.on(labelPlay); // its label too
+  Lang.on(drawTitles);
+  Lang.on(filmOf);
+  Lang.on(labelPlay);
   ready = true;
   video.preload = "metadata";
   video.load();
 
-  /* ============ Mobile dock: once the hero's call has gone, until the install section shows ============ */
   const dock = $("#dock"); let heroSeen = true, callSeen = false;
   const syncDock = () => dock.toggleAttribute("data-show", !heroSeen && !callSeen);
   if ("IntersectionObserver" in window) {

@@ -1,12 +1,9 @@
-// What the demo instance holds, per language: the board « Debussy » (the cycle of the product's e2e/demo/workflow.demo.mjs), its agents
-// (composers' names; their faces are given to tourner.mjs, --avatars) and fictional cards. The Director creates one on camera (`fresh`), whose handler frames it; another
-// (`checked`) waits at « To validate » with its screenshots and the diff of its branch, in a git repository made for the shoot (lib/semer.mjs).
-// Everything here is fiction written for the video.
+// The board « Debussy » of the demo instance (the cycle of e2e/demo/workflow.demo.mjs), its agents and fictional cards, per language. The Director creates `fresh` on camera; `checked` waits at « To validate » with its screenshots and its branch's diff (lib/semer.mjs). Everything here is fiction written for the video.
 
 export const BOARD = "rr0xwy";
 export const STEWARD = "wp8tsr";
 
-/** id -> [name, face]: the faces are <avatars>/<face>.png, given at the shoot. */
+/** the faces are <avatars>/<face>.png, given at the shoot */
 export const AGENTS = {
   nv44jn: ["Beethoven", "beethoven"], e3vfdd: ["Bach", "bach"], d2sxs8: ["Schubert", "schubert"], bzqavy: ["Clara Schumann", "clara-schumann"],
   nnr11q: ["Chopin", "chopin"], d7tkfy: ["Farrenc", "louise-farrenc"], xm7fc1: ["Vivaldi", "vivaldi"], f411hp: ["Lili Boulanger", "lili-boulanger"],
@@ -60,12 +57,10 @@ const L = {
   },
 };
 
-/** Where each of the other cards stands when the shoot starts, with its PR's number. */
 export const OTHERS_PATH = [["implement", 87], ["review", 91], ["proof", 94], ["plan", 96], ["landing", 82]];
 
 export function text(lang) { return L[lang]; }
 
-/** The board's file, in the language of the shoot. */
 export function boardToml(lang) {
   const t = L[lang], q = (l) => `[${l.map((x) => `"${x}"`).join(", ")}]`;
   const states = [

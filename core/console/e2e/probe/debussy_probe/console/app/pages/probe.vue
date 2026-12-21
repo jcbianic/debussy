@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The probe's page: what a layer's page is made of (an `AppPage`, a settings region in a `BaseFold`), built for real by the e2e (card 446, C1).
+// What a layer's page is made of (an `AppPage`, a settings region in a `BaseFold`), built for real by the e2e.
 defineOptions({ name: "ProbePage" });   // the lint rule asks for two words; the route is /probe
 definePageMeta({ crumbs: [{ label: tk("probe.title") }] });
 const { t } = useI18n();

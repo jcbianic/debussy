@@ -1,7 +1,4 @@
-// End to end, a session at a runner (ADR 0106, card 300 T4.3b): the Hub is `debussy start` with its door of the runners (`[runners] listen`); the runner is a
-// second folder with no runtime, which `join`s the door by its pinned fingerprint and `serve`s its orders. A session told `--runner` runs there, with a fake
-// `claude`: its steps show in the console, its own `debussy` reaches the Hub through the door (`POST /cli`, its files with it), `stop` kills it at the runner,
-// and Observabilité draws the runner's line. Prerequisites as `sessions.e2e.test.mjs`. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the folders).
+// A session at a runner (ADR 0106): the Hub is `debussy start` with its door of the runners (`[runners] listen`); the runner is a second folder with no runtime, which `join`s the door by its pinned fingerprint and `serve`s its orders. A session told `--runner` runs there with a fake `claude`: its own `debussy` reaches the Hub through the door (`POST /cli`, its files with it), and `stop` kills it at the runner.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -38,7 +35,6 @@ async function until(what, ask, { tries = 300, pause = 200 } = {}) {
   throw new Error(`${what}: never`);
 }
 
-/** The file named `name` the runner's runs left, wherever under the runner's folder. */
 function leftBy(name, folder = runnerFolder) {
   for (const entry of existsSync(folder) ? readdirSync(folder) : []) {
     const path = join(folder, entry);
@@ -148,8 +144,6 @@ test("Observabilité draws the runner's line, the same as `debussy runner list`"
   assert.match(hub("runner", "list").stdout, new RegExp(RUNNER));
 });
 
-// ---- a card's handler at its Director's runner (card 300, T4.4): the handler runs there, the stewards stay at the Hub
-
 const BOARD = `[board]
 name = "Atelier"
 [[types]]
@@ -177,7 +171,6 @@ default = true
 `;
 let boardId;
 
-/** A board asked for by its name (the system emits its id), then its definition written at that id: the pass registers it. */
 async function boardNamed(definition) {
   boardId = (await (await gateway("/boards", { method: "POST", headers: json, body: JSON.stringify({ name: "Atelier", brief: "Un board pour l'essai." }) })).json()).board;
   writeFileSync(join(hubEnv.DEBUSSY_INSTANCE, "boards", `${boardId}.toml`), definition);

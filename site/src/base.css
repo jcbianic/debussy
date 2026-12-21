@@ -1,24 +1,17 @@
-/* JetBrains Mono, latin subset, variable, OFL: the page's text, as the curtain's cartouche is set in a monospace. Embedded: the page
-   makes no request. Titles are drawn in the curtain's own pixel letters (build.py, script.js). */
+/* JetBrains Mono, latin subset, variable, OFL, embedded: the page makes no request. */
 @font-face {
   font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
   src: url(data:font/woff2;base64,{{FONT}}) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ============================================================
-   « Clair de lune »: the page is the console's curtain, carried on.
-   Its scene opens the page; its palette (the nocturne, read from the
-   console by the build) is the page's only colours; its pixel is the
-   page's unit: every line, frame and step is a whole number of --px.
-   Moon = the ink and the page's actions. Status = what is said lower.
-   Amber = what waits for the Director, nothing else.
-   ============================================================ */
+/* The page is the console's curtain carried on: its palette (the nocturne, read from the console by the build) is its only colours, and its pixel the unit: every line, frame and step is a whole number of --px.
+   Moon = the ink and the page's actions. Status = what is said lower. Amber = what waits for the Director, nothing else. */
 :root {
   {{PALETTE}}
   --night: var(--sk-curtain-night); --haze: var(--sk-curtain-haze); --black: var(--sk-curtain-ink); --shine: var(--sk-curtain-shine);
   --moon: var(--sk-curtain-moon); --amber: var(--sk-curtain-accent); --status: var(--sk-curtain-status); --field: var(--sk-curtain-field);
-  /* The scale, as the curtain sets it: the smallest whole number of pixels per pixel of the scene that covers the first screen, 2 at least. */
+  /* The scale, as the curtain sets it: the smallest whole number of pixels per scene pixel that covers the first screen, 2 at least. */
   --hero-h: max(100svh, 620px);
   /* Wide screens ask for a world a little wider than they are, so that the moon can sit right of the middle (hero.css). */
   --cover: 100vw;
@@ -42,7 +35,6 @@
 @media (width >= 1100px) { :root { --cover: 108vw; } }
 @supports not (width: round(up, 1px, 1px)) { :root { --sw: max(100vw, calc(var(--hero-h) * 480 / 432), 960px); --px: 3px; } }
 
-/* ============ Ground ============ */
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; background: var(--night); }
 body { margin: 0; color: var(--status); background: var(--night); font: 400 16px/1.65 var(--font); font-synthesis: none; -webkit-font-smoothing: antialiased; overflow-x: clip; }
@@ -66,19 +58,16 @@ code { padding: 1px 6px; background: var(--field); color: var(--moon); font: inh
 .skip { position: absolute; left: 16px; top: -80px; z-index: 50; padding: 12px 16px; background: var(--moon); color: var(--night); text-decoration: none; }
 .skip:focus { top: 16px; }
 
-/* ============ Pixel titles: the curtain's letters, word by word, wrapping as text does ============ */
 .pxt { display: block; }
 .pxl { display: flex; flex-wrap: wrap; gap: calc(3 * var(--u)) calc(4 * var(--u)); }
 .pxw { flex: none; width: calc(var(--w) * var(--u)); height: calc(8 * var(--u)); max-width: none; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
 @media (forced-colors: active) { .pxw { stroke: CanvasText; } }
 
-/* ============ The cartouche: the curtain's own frame, two lines of the haze around the night ============ */
 .cartouche {
   background: var(--night); border: var(--px) solid var(--haze);
   box-shadow: 0 0 0 var(--px) var(--night), 0 0 0 calc(2 * var(--px)) var(--haze);
 }
 
-/* ============ Buttons: a block of moonlight; pressed, it sinks one pixel ============ */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 12px;
   min-height: 48px; padding: 0 24px; border: 0;
@@ -91,7 +80,6 @@ code { padding: 1px 6px; background: var(--field); color: var(--moon); font: inh
 .btn:active { transform: translateY(var(--px)); }
 .btn--small { min-height: 40px; padding: 0 16px; font-size: 14px; }
 
-/* ============ Header: set in the sky, it scrolls away with it ============ */
 .top { position: absolute; inset: 0 0 auto; z-index: 20; }
 .top__bar { display: flex; align-items: center; gap: 24px; height: 72px; }
 .brand { display: inline-flex; padding: 8px 0; color: var(--moon); text-decoration: none; --u: var(--px); }
@@ -107,7 +95,6 @@ code { padding: 1px 6px; background: var(--field); color: var(--moon); font: inh
 @media (width <= 1020px) { .nav { display: none; } .nav ~ .lang { margin-left: auto; } }
 @media (width <= 640px) { .top .btn, .top__gh { display: none; } .top__bar { height: 64px; } /* Docs stays */ }
 
-/* Mobile: the call to action docks at the thumb once the hero's has scrolled away. */
 .dock { display: none; }
 @media (width <= 640px) {
   .dock {
@@ -119,15 +106,12 @@ code { padding: 1px 6px; background: var(--field); color: var(--moon); font: inh
   .dock .btn { width: 100%; }
 }
 
-/* ============ Sections ============ */
 .section { position: relative; padding-block: var(--section); }
 .section__h { margin-bottom: clamp(40px, 5vw, 72px); }
 
-/* A band of the scene's own dither (a layer in its form, filled with its patterns): the haze thinning into the night. */
 .band { position: relative; height: calc(var(--rows) * var(--px)); overflow: hidden; overflow: clip; }
 .band .curtain__layer { left: round(calc(50vw - var(--sw) / 2), 1px); }
 
-/* Footer: the word, as the curtain signs. */
 .foot { padding-block: 56px 72px; font-size: 14px; }
 .foot .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px 48px; }
 .foot .pxt { color: var(--moon); --u: var(--px); }

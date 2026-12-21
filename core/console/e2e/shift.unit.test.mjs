@@ -1,4 +1,3 @@
-// What `shift.mjs` decides without a browser: the score of the shifts in a window, their main sources, and the table of the report.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shiftScore, shiftSources, shiftTable, withoutArrivalFold } from "./shift.mjs";
@@ -37,7 +36,7 @@ test("the table has a line a screen, with its score and its main source", () => 
   assert.match(lines[1], /^home@1440\/direct\s+0\.000\s+-$/);
 });
 
-// The sidebar folding as a wide page arrives (459, 522) follows the click: the first shift after it is not counted when it is that fold and nothing else.
+// The sidebar folding as a wide page arrives follows the click: the first shift after it is not counted when it is that fold and nothing else.
 const src = (node, more = {}) => ({ node, dx: 0, dy: 0, shell: false, left: false, ...more });
 const fold = { value: 0.2, time: 1060, sources: [src("div.shell__col", { dx: -236, shell: true }), src("nav.rail__nav", { dy: 40, shell: true }), src("board-tools", { dx: 426, left: true })] };
 

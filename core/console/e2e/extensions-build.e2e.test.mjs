@@ -1,6 +1,4 @@
-// End to end, a build that an extension's layer breaks (card 446, C3): `debussy start` serves the console all the same, without any layer, the extension at fault is
-// `failed` in /extensions with its cause, and the Extensions link of the sidebar's foot carries a warning badge. The broken layer is written here, in a throwaway folder
-// (never in the repository: a broken file would fail its lint and typecheck). Prerequisites as `sessions.e2e.test.mjs`. Run: `pnpm e2e` (`E2E_KEEP=1` keeps the folders).
+// A build that an extension's layer breaks: `debussy start` serves the console all the same, without any layer; the extension at fault is `failed` in /extensions with its cause, and the Extensions link of the sidebar's foot carries a warning badge. The broken layer is written in a throwaway folder, never in the repository: a broken file would fail its lint and typecheck.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -29,14 +27,13 @@ async function until(what, ask, { tries = 600, pause = 200 } = {}) {
   throw new Error(`${what}: never`);
 }
 
-/** An extension « broken »: a package, found by PYTHONPATH, whose console layer has a page that Vue cannot compile. */
 function brokenExtension(folder) {
   const pkg = join(folder, "debussy_broken");
   mkdirSync(join(pkg, "console", "app", "pages"), { recursive: true });
   mkdirSync(join(folder, "debussy_broken-0.0.0.dist-info"));
   writeFileSync(join(pkg, "__init__.py"), "def wire(debussy):\n    pass\n");
   writeFileSync(join(pkg, "console", "nuxt.config.ts"), "export default {};\n");
-  writeFileSync(join(pkg, "console", "app", "pages", "broken.vue"), "<template><div></template>\n");   // an unclosed element
+  writeFileSync(join(pkg, "console", "app", "pages", "broken.vue"), "<template><div></template>\n");
   writeFileSync(join(folder, "debussy_broken-0.0.0.dist-info", "METADATA"), "Metadata-Version: 2.1\nName: debussy-broken\nVersion: 0.0.0\n");
   writeFileSync(join(folder, "debussy_broken-0.0.0.dist-info", "entry_points.txt"), "[debussy.extensions]\nbroken = debussy_broken:wire\n\n[debussy.console]\nbroken = debussy_broken\n");
 }
@@ -56,7 +53,7 @@ before(async () => {
   assert.equal(login.status, 0, login.stderr);
   procs.push(spawn("uv", ["run", "debussy", "start", "--gateway-port", String(GATEWAY), "--console-port", String(CONSOLE)], { cwd: core, env, stdio: "inherit" }));
   await until("the gateway", () => fetch(`http://127.0.0.1:${GATEWAY}/health`).then((r) => r.ok, () => false));
-  await until("the console", () => fetch(BASE).then((r) => r.ok, () => false));   // it answers: the build held
+  await until("the console", () => fetch(BASE).then((r) => r.ok, () => false));
   const given = await fetch(`http://127.0.0.1:${GATEWAY}/director`, { method: "POST", headers: json, body: JSON.stringify({ login: LOGIN, password: PASSWORD }) });
   cookie = given.headers.getSetCookie()[0].split(";")[0];
   browser = await chromium.launch();

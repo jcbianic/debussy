@@ -1,8 +1,4 @@
-// The demo walk of the walkthrough (card 457): the visit of a card's diff, its first step read (why, point of attention, rows of the diff,
-// context folded), then a step gone stale: a second commit moves the lines an anchor designated. It plays on a throwaway instance of the code
-// it is given (`E2E_CORE`) and says only WHAT to show; `demoShot` says on which side. The world is a local git repository (the board's clone,
-// a branch of the card, no network) and a visit deposited at the branch's head, so that every anchor resolves. The data is the prototype's
-// (card 457): a PR that reads GitHub without blocking the gateway. Not a check of the visit (its tests are): a shot that reads wrong is a failure of the demo.
+// Demo walk of a card's walkthrough: its first step read (why, point of attention, rows of the diff, context folded), then a step gone stale when a second commit moves the lines an anchor designated. The world is a local git repository (the board's clone, a branch of the card, no network) and a visit deposited at the branch's head, so that every anchor resolves; the data is the prototype's.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -71,7 +67,7 @@ from debussy.kernel import clock
 
 ${SERVICE_WORK}`;
 
-// Two long files more in the first step (card 549): its story must stay beside the third file's diff.
+// Two long files more in the first step: its story must stay beside the third file's diff.
 const LONG = (what) => Array.from({ length: 50 }, (_, i) => `    ${what}_${i + 1} = ${i + 1}`).join("\n") + "\n";
 const RETRY_WORK = `def delays():\n${LONG("delay")}`;
 const TEST_WORK = `def test_pr_state():\n${LONG("expected")}`;
@@ -135,7 +131,6 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
   const created = await until("the card", () => instance.debussy("card", "create", "--board", BOARD, "--title", "Lire l'état d'une PR sans bloquer la passerelle", "--type", "work", "--json"));
   const id = String(JSON.parse(created.stdout).id);
 
-  // The board's clone, where the card's diff is read: a trunk with the base of the code, then the card's branch with the work.
   const clone = join(dirname(instance.instance), "runtime", "clones", BOARD);
   const git = (...args) => execFileSync("git", ["-c", "user.name=demo", "-c", "user.email=demo@example.org", "-c", "commit.gpgsign=false", ...args], { cwd: clone, encoding: "utf8" });
   const write = (file, text) => { mkdirSync(dirname(join(clone, file)), { recursive: true }); writeFileSync(join(clone, file), text); };
@@ -173,11 +168,11 @@ test("the visit of a card: its first step read, then a step gone stale", { timeo
     expect: "Le pourquoi, le point d'attention, les rangées de diff de chaque ancre et le contexte plié ; aucune étape n'est périmée.",
   });
 
-  // The story stays beside the third file's diff (card 549): a click on the third file of the list brings its diff under the bar; the file lit follows.
+  // The story stays beside the third file's diff: a click on the third file of the list brings its diff under the bar; the file lit follows.
   await page.waitForFunction(() => document.getElementById("etape-1-ancre-4")?.getBoundingClientRect().height > 400);   // the rows of the long diffs are drawn: the click aims at their place
   await page.locator("[data-test=walk-file]").nth(2).locator("a").click();
-  await page.waitForTimeout(1500);   // the scroll of the click settles
-  await page.waitForFunction(() => document.querySelectorAll("[data-test=walk-file]")[2]?.hasAttribute("data-reading"), null, { timeout: 5000 });   // C2, C9, C12: the third file is lit
+  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => document.querySelectorAll("[data-test=walk-file]")[2]?.hasAttribute("data-reading"), null, { timeout: 5000 });
   const bar = await page.locator(".card-walk__bar").boundingBox();
   const story = await page.locator("[data-test=walk-story]").first().boundingBox();
   assert.ok(Math.abs(story.y - (bar.y + bar.height + 12)) < 2, `the story sticks under the bar (story ${story.y}, bar ${bar.y + bar.height})`);

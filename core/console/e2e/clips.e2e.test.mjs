@@ -1,6 +1,5 @@
-// The linked playback of a proof of clips in a real Chromium (card 507): one bar plays, seeks and pauses both sides, side by side and between commits.
-// Clips are filmed by `filmed` (no ffmpeg). Never asserts that two times are equal, only that they stay within 0.3 s of each other (the drift the composable allows).
-// Run alone: `node --test e2e/clips.e2e.test.mjs` (through `debussy run`).
+// The linked playback of a proof of clips in a real Chromium: one bar plays, seeks and pauses both sides, side by side and between commits.
+// Clips are filmed by `filmed` (no ffmpeg). Never asserts two times equal, only within 0.3 s of each other (the drift the composable allows).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -34,7 +33,6 @@ async function until(what, ask) {
   for (let i = 0; i < 150; i++) { const r = ask(); if (r.status === 0) return r; await new Promise((done) => setTimeout(done, 200)); }
   throw new Error(`${what} never answered: ${ask().stderr}`);
 }
-/** Deposits two clips (of `seconds` and `other` seconds) as a proof at `commit`. */
 async function deposit(commit, tag, [a, b]) {
   const files = [[`x-before-${tag}.webm`, [200, 80, 60], "before", a], [`x-after-${tag}.webm`, [60, 160, 90], "after", b]];
   for (const [name, rgb, , seconds] of files) await filmed(browser, join(folder, name), { seconds, rgb });

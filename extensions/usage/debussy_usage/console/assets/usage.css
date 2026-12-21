@@ -1,7 +1,4 @@
-/* The usage page: panels of figures, each section a title, its total beside it and a drawing, the text folded below, the preview of what
-   « Analyser… » hands to an agent. One hue draws it all (`--sk-usage-v1` the accent, two steps lighter for the parts), and a part is also said by its
-   fill (solid or hatched) and by its word: a colour never carries a fact alone. A bar's width is `--sk-share` (0 to 1) and a column's height
-   `--sk-bar`, set by the components. Palette tokens only, no animation. */
+/* One hue draws it all (`--sk-usage-v1`, two steps lighter for the parts); a part is also said by its fill (solid or hatched) and by its word: a colour never carries a fact alone. Widths and heights come from `--sk-share` and `--sk-bar`, set by the components. */
 .usage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .usage-buttons { display: flex; gap: 8px; }
 .usage-sections { display: grid; gap: 18px; margin: 16px 0 18px; min-width: 0; }
@@ -13,7 +10,6 @@
 .usage-panel--folds .fold__head b { color: inherit; }
 .usage-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 
-/* A section: the title, its total beside it, the drawing, the legend. */
 .usage-sec { display: grid; gap: 12px; min-width: 0; }
 .usage-sec + .usage-sec { padding-top: 18px; border-top: var(--sk-stroke) solid var(--sk-line); }
 .usage-sec__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin: 0; }
@@ -44,7 +40,6 @@
 .usage-never code { color: var(--sk-ink2); font: 12px var(--sk-font-mono); overflow-wrap: anywhere; }
 .usage-raw { margin: 8px 0 12px; max-height: 50vh; overflow: auto; border: var(--sk-stroke) solid var(--sk-line); border-radius: 10px; background: var(--sk-sunk); padding: 12px; font-family: var(--sk-font-mono); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* UsageBars: a name, a track at the scale of the greatest, the exact figure beside it, always written. */
 .usage-bars { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; min-width: 0; }
 .usage-bars[data-inline] { width: 100%; }
 .usage-bars__row { display: grid; grid-template-columns: 24ch minmax(0, 1fr) 16ch; align-items: center; gap: 4px 14px; min-width: 0; padding: 5px 0; text-align: left; }
@@ -67,7 +62,6 @@
 .usage-bars--surfaces .usage-bars__row { grid-template-columns: 14ch minmax(0, 1fr) 26ch; }
 .usage-bars--commands .usage-bars__row { grid-template-columns: 18ch minmax(0, 1fr) 22ch; }
 
-/* UsageDepth: a page, read down to its median in tenths; with no median, a dashed empty page. */
 .usage-depth { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; color: var(--sk-ink2); }
 .usage-depth svg { flex: none; width: 12px; height: 16px; }
 .usage-depth__page { fill: var(--sk-sunk); stroke: var(--sk-line2); stroke-width: 1; }
@@ -76,7 +70,6 @@
 .usage-legend .usage-depth__page { fill: var(--sk-sunk); stroke: var(--sk-line2); }
 .usage-legend .usage-depth__read { fill: var(--sk-usage-v1); }
 
-/* UsageDays: a column a day, the greatest written over it; a day with no activity keeps its base line, a day before the trace is hatched. */
 .usage-days { display: grid; gap: 6px; }
 .usage-days__plot { position: relative; display: flex; align-items: stretch; gap: var(--sk-gap, 2px); height: 132px; padding-top: 18px; border-bottom: 1px solid var(--sk-line2); }
 .usage-days__col { position: relative; display: block; flex: 1 1 0; min-width: 0; cursor: default; }
@@ -88,7 +81,6 @@
 .usage-days__sr { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .usage-days__axis { display: flex; justify-content: space-between; gap: 8px; color: var(--sk-ink3); font-size: 11.5px; }
 
-/* UsageSplit: a stack of 100 % in three steps of one hue, one per word, each named in its legend with its count. */
 .usage-ctx { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 28px; }
 .usage-split__name { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
 .usage-split__bar { display: flex; gap: 2px; height: 8px; }

@@ -1,7 +1,4 @@
-// The Home holds from 375 to 2560 px (card 298): one page, resized; what is checked are relations between boxes, never pixels of text. The case is
-// `home-case.mjs`, shared with the demo: a work board paused with every mark at once, a post's board with threads that have a stage and a place,
-// the machine at « warn » (a long sentence in the band). Card 205 shipped the Home with no guard on its width: this one is it.
-// Run alone: `node --test e2e/home.e2e.test.mjs` (through `debussy run`).
+// The Home holds from 375 to 2560 px: one page, resized; what is checked are relations between boxes, never pixels of text. The case is `home-case.mjs`, shared with the demo.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -60,8 +57,8 @@ for (const [width, height] of WIDTHS) {
   test(`at ${width} px the Home holds: no side scroll, nothing past its panel, « + Demande » never alone`, { timeout: 120_000 }, async () => {
     await settle(width, height);
     const scroll = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
-    assert.ok(scroll.scroll <= scroll.client, `the page scrolls sideways: ${scroll.scroll} > ${scroll.client}`);   // criterion 2
-    for (const panel of PANELS) assert.deepEqual(await past(panel), [], `boxes past the right edge of ${panel}`);   // criterion 3
+    assert.ok(scroll.scroll <= scroll.client, `the page scrolls sideways: ${scroll.scroll} > ${scroll.client}`);
+    for (const panel of PANELS) assert.deepEqual(await past(panel), [], `boxes past the right edge of ${panel}`);
     const alone = await page.evaluate(() => {   // criterion 6: « + Demande » shares a row of the band with another box (the counters' wrapper is a `contents`)
       const demand = document.querySelector("[data-test=home-demand]");
       const boxes = (parent) => [...parent.children].flatMap((c) => (getComputedStyle(c).display === "contents" ? boxes(c) : [c]));
@@ -80,7 +77,7 @@ for (const [width, height] of WIDTHS) {
 for (const width of [1920, 2560]) {
   test(`at ${width} px the Home reaches the right edge of the page head`, { timeout: 120_000 }, async () => {
     await settle(width, 1000);
-    const [home, head] = await rects([".home", ".page-head"]);   // criterion 1
+    const [home, head] = await rects([".home", ".page-head"]);
     assert.ok(Math.abs(home.right - head.right) <= 1, `the Home ends at ${home.right}, the head at ${head.right}`);
   });
 }
@@ -88,7 +85,7 @@ for (const width of [1920, 2560]) {
 test("at 1280 px every line of board holds its figures", { timeout: 120_000 }, async () => {
   await settle(1280, 900);
   for (const mark of ["paused", "hand", "running", "queued", "failed", "delivered"]) await page.locator(`[data-test=home-board-${made.work}-${mark}]`).waitFor();
-  const lines = await page.evaluate(() => [...document.querySelectorAll("[data-test=home-boards] .home-board__line")].map((line) => {   // criterion 4
+  const lines = await page.evaluate(() => [...document.querySelectorAll("[data-test=home-boards] .home-board__line")].map((line) => {
     const box = line.getBoundingClientRect();
     const stats = line.querySelector(".home-board__stats");
     return {
@@ -103,7 +100,7 @@ test("at 1280 px every line of board holds its figures", { timeout: 120_000 }, a
 for (const width of [1024, 390, 375]) {
   test(`at ${width} px a thread reads on its rows: stage, place and age apart, the menu on the title's row`, { timeout: 120_000 }, async () => {
     await settle(width, width === 1024 ? 900 : 844);
-    const rows = await page.evaluate(() => [...document.querySelectorAll("[data-test=home-threads] [data-test=thread]")].map((row) => {   // criterion 5
+    const rows = await page.evaluate(() => [...document.querySelectorAll("[data-test=home-threads] [data-test=thread]")].map((row) => {
       const box = (t) => { const r = row.querySelector(`[data-test=${t}]`)?.getBoundingClientRect(); return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null; };
       return { title: row.querySelector("[data-test=thread-open]")?.textContent?.trim(), step: box("thread-step"), place: box("thread-place"), age: box("thread-age"), menu: box("thread-menu"), open: box("thread-open") };
     }));
@@ -171,7 +168,7 @@ test("423:C6 j and k step the panel outside the reply field; in the field, j is 
     await reply.press("j");   // in the field, j is a letter: the thread stays
     assert.equal(await reply.inputValue(), "j");
     assert.equal((await at.innerText()).replace(/\s+/g, ""), "1/3");
-    await panel.locator("[data-test=thread-title]").click();   // the focus leaves the field
+    await panel.locator("[data-test=thread-title]").click();
     await tab.keyboard.press("j");
     await panel.locator(`[data-test=thread-title]:text("${titles[1]}")`).waitFor();
     assert.equal((await at.innerText()).replace(/\s+/g, ""), "2/3");

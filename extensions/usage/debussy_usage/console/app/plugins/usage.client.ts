@@ -1,6 +1,4 @@
-// The usage layer's plugin (ADR 0086): once the page is mounted, and only if the gateway says the extension is loaded
-// (`GET /limits`), it hears the clicks, the Director's gestures, the pages they visit and the commands they run, and sends them in
-// batches to `POST /usage/events`. At a page's end it also says how deep the page was read, which folds were seen, and the drafts that were not closed. Nothing it reads is a text, a coordinate or a parameter; what it sends goes only to the console's origin.
+// Privacy bound (ADR 0086): loaded only if `GET /limits` says the extension is on. Nothing it reads is a text, a coordinate or a parameter, and what it sends goes only to the console's origin.
 type Limits = { extensions?: Record<string, Record<string, number>> };
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -8,7 +6,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const router = useRouter();
   nuxtApp.hook("app:mounted", async () => {
     const mine = (await gateway<Limits>("/api/limits").catch(() => null))?.extensions?.usage;
-    if (!mine?.batch_events || !mine.batch_bytes) return;   // not loaded, or at fault: nothing is placed
+    if (!mine?.batch_events || !mine.batch_bytes) return;
     const batch = usageBatch(
       (body, keepalive) => gateway("/api/usage/events", { method: "POST", body, headers: { "content-type": "application/json" }, keepalive }),
       { batch_events: mine.batch_events, batch_bytes: mine.batch_bytes },
@@ -20,7 +18,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const depth = usageDepth();
     const blocks = usageBlocks();
     const drafts = usageDrafts((d) => batch.add(d));
-    const folds = new Map<Element, string>();      // the folds of the page, by element, and their name
+    const folds = new Map<Element, string>();
     const showing = new Map<Element, IntersectionObserverEntry>();
     const main = () => document.getElementById("main");
     const measure = () => {

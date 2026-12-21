@@ -65,7 +65,7 @@ for m in re.finditer(r"^DELEGATE name=(\S+) title=(.+?) role=(\S+) brief=(.*)$",
 for m in re.finditer(r"^PROGRESS card=(\d+) text=(.*)$", prompt, re.M):
     card, text = m.groups()
     subprocess.run(["debussy", "card", "progress", "--id", card, text], check=False, capture_output=True, text=True)
-for m in re.finditer(r"^RUN (.+)$", prompt, re.M):  # a command of the work, run to its end, its output kept for whoever reads it
+for m in re.finditer(r"^RUN (.+)$", prompt, re.M):
     done = subprocess.run(m.group(1), shell=True, check=False, capture_output=True, text=True)
     Path("run.out").write_text(done.stdout + done.stderr)
 if re.search(r"^WHOAMI$", prompt, re.M):  # what the run's own CLI says of it (`debussy whoami`), kept in `whoami.out` beside the fake: at a runner, through the Hub's door
@@ -80,7 +80,7 @@ if re.search(r"^FRAME$", prompt, re.M):  # a framing on its card, from a file of
     Path("framing.md").write_text("# Cadrage\n\nFaire la chose, simplement.\n")
     done = subprocess.run(["debussy", "card", "artifact", "--id", card.group(1) if card else "", "--type", "framing", "--file", "framing.md"], check=False, capture_output=True, text=True)
     Path("frame.out").write_text(f"{done.returncode}\n{done.stdout}{done.stderr}")
-for m in re.finditer(r"^ADVANCE card=(\d+) to=(\S+)$", prompt, re.M):  # the card's next state, once the Director's go has opened the way
+for m in re.finditer(r"^ADVANCE card=(\d+) to=(\S+)$", prompt, re.M):
     done = subprocess.run(["debussy", "card", "state", "--id", m.group(1), "--to", m.group(2)], check=False, capture_output=True, text=True)
     Path("advance.out").write_text(f"{done.returncode}\n{done.stdout}{done.stderr}")
 for m in re.finditer(r"^ASSIGN to=(\S+) name=(\S+) brief=(.*)$", prompt, re.M):
@@ -90,7 +90,7 @@ for m in re.finditer(r"^ASSIGN_OR_ASK to=(\S+) name=(\S+) ask=(.*)$", prompt, re
     to, name, ask = m.groups()
     r = subprocess.run(["debussy", "agent", "delegate", "--to", to, "--name", name, "--brief", "Fais-le."], check=False, capture_output=True, text=True)
     if r.returncode == 3:
-        card = re.search(r"card show --id (\d+)", prompt)  # its card, as the first message names it
+        card = re.search(r"card show --id (\d+)", prompt)
         subprocess.run(["debussy", "card", "write", "--id", card.group(1) if card else "", "--kind", "question", ask], check=False, capture_output=True, text=True)
 emit({"type": "assistant", "message": {"usage": usage(60_000), "content": [
     {"type": "text", "text": "Je lis : " + prompt[:40]},

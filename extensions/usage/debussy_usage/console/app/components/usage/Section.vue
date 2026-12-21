@@ -1,6 +1,4 @@
 <script setup lang="ts">
-// A section of the usage page: its title, its total beside it (the `figure` slot), its drawing, and below it its legend (the `legend` slot, drawn
-// only when there is one). Presenter.
 defineProps<{ title: string }>();
 </script>
 

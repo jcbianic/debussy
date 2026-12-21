@@ -1,8 +1,5 @@
 <script setup lang="ts">
-// Orchestrator: the page of the usage extension (ADR 0086). The state of the measure (kept days, since when), the digest of a window the
-// Director chooses, drawn from its figures; « Effacer » (confirmed) and « Analyser… »: the preview is the very text the server returned, in plain
-// text, and what is posted when it is confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say; the text itself
-// stays below, folded. Read on demand, never polled. The page says before the click why « Analyser… » cannot.
+// The preview is the very text the server returned; what « Analyser… » posts when confirmed is that string, nothing recomposed. Nothing is drawn that the text does not say. Read on demand, never polled.
 definePageMeta({ crumbs: [{ label: tk("usage.title") }] });
 const { t, locale } = useI18n();
 useHead({ title: () => t("usage.title") });
@@ -12,7 +9,7 @@ const days = ref("7");
 const failure = ref("");
 const busy = ref(false);
 const confirmingClear = ref(false);
-const previewing = ref<string | null>(null);   // the text shown, and the one that will go in the card
+const previewing = ref<string | null>(null);
 const copied = ref(false);
 const why = (e: unknown) => String((e as { data?: { detail?: string } })?.data?.detail ?? (e as Error)?.message ?? e);
 const say = useUsageSay();

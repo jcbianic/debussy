@@ -1,5 +1,4 @@
-// End to end, the first login (card 413): a hub with no login, the console's door that founds it on the key the link of `debussy start` carries.
-// One throwaway hub, the four tests one after the other. Run: `node --test --test-force-exit e2e/first-login.e2e.test.mjs` (`pnpm install` and `uv sync` first).
+// The first login: a hub with no login, the console's door founding it on the key the link of `debussy start` carries. One throwaway hub, the four tests one after the other.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";

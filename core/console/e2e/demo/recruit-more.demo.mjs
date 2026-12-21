@@ -1,7 +1,4 @@
-// The demo walk of the « +N » chip of a board's header (card 454): the team goes past five faces, so « +N » shows beside the « ⋯ » button, and it is round like it.
-// It plays on a throwaway instance of the code it is given (`E2E_CORE`: the base's, for the before pass; the tree's own otherwise) and says only WHAT to show;
-// `demoShot` says on which side. `DEMO_AVATARS`: a folder of images named `<face>.png` for the agents' faces, otherwise a plain colour each.
-// Not a check of the page (its components' tests are): a shot that reads wrong is a failure of the demo, and nothing is deposited.
+// Demo walk of the « +N » chip of a board's header: the team goes past five faces, so « +N » shows beside the « ⋯ » button and is round like it. `DEMO_AVATARS`: a folder of `<face>.png` for the agents' faces, a plain colour each otherwise.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";

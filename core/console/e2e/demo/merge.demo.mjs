@@ -1,10 +1,5 @@
-// The demo walk of the merge of a pull request from the card (card 471): what the Diff tab of the real console shows around the « Fusionner » button, on each of its states.
-// It plays on a throwaway instance of the code it is given (`E2E_CORE`: the base's, for the before pass; the tree's own otherwise) and says only WHAT to show; `demoShot` says on which side.
-// The world: a board with a repository (its clone is local, a branch per pull request, no network), a link type `pull` that cites the recipe `fusion`, a fake `gh` that knows
-// the pull requests as `<runtime>/pulls.json` says (open, then merged once the recipe has run), and a recipe that is a script of the fixtures: it fails while the file `fail` is
-// there (fifteen lines of a conflict), else merges (the script writes the pull request merged in that file). A second card has an agent at work, held until the walk ends.
-// The base knows no recipe on a link and refuses it: before, the board is written without it, and the page shows the same Diff with no button. Not a check of the merge
-// (its tests are): a shot that reads wrong is a failure of the demo. The button shows in two places, the head of the repository in the Diff tab and beside the link of the pull request in the tab of its artifact.
+// Demo walk of the merge of a pull request from the card: what the Diff tab shows around « Fusionner » on each state, at the head of the repository and beside the pull request's link in its artifact's tab. Plays on a throwaway instance of `E2E_CORE`; the base knows no recipe on a link and refuses it, so before the board is written without it and the Diff has no button.
+// The world: a board with a local repository (a branch per pull request, no network), a link type `pull` citing the recipe `fusion`, a fake `gh` reading `<runtime>/pulls.json`, and a recipe that fails (fifteen lines of conflict) while the file `fail` exists, else merges. A second card's agent is held until the walk ends.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -30,7 +25,6 @@ async function until(what, ask) {
   throw new Error(`${what} never answered: ${ask().stderr}`);
 }
 
-/** The board, its recipe and the script the recipe runs; `command` is the recipe's `run` (the fixtures' folder is in it). */
 const boardToml = (command) => `[board]
 name = "Fusion"
 ${AFTER ? `[[recipes]]
@@ -54,7 +48,6 @@ id = "review"
 label = "En revue"
 `;
 
-/** The recipe: `merge.sh <url> <number>`, in the card's bench. About fifteen lines of output; a conflict while `fail` is there, the pull request merged otherwise. */
 const script = (fixtures, runtime) => `#!/bin/sh
 dir="${fixtures}"
 echo "Fetching origin"
@@ -104,7 +97,6 @@ test("the merge of a pull request, from the Diff tab of its card", { timeout: 60
   assert.equal(instance.adopt("board", BOARD).status, 0);
   await until("the board", () => instance.debussy("board", "show", "--id", BOARD));
 
-  // The board's clone, where the diff is read: a trunk, a branch per pull request, each with a change. The fake `gh` knows both pull requests, open.
   const clone = join(runtime, "clones", BOARD);
   const git = (...args) => execFileSync("git", ["-c", "user.name=demo", "-c", "user.email=demo@example.org", "-c", "commit.gpgsign=false", ...args], { cwd: clone, encoding: "utf8" });
   const write = (file, text) => { mkdirSync(dirname(join(clone, file)), { recursive: true }); writeFileSync(join(clone, file), text); };
@@ -140,7 +132,6 @@ test("the merge of a pull request, from the Diff tab of its card", { timeout: 60
   const hydrated = () => page.waitForFunction(() => window.useNuxtApp?.().isHydrating === false);
   const visit = async (id) => { await page.goto(`${instance.url}/cards/${id}?vue=diff`); await hydrated(); await page.locator("[data-test=card-repo-pulls], [data-test=card-change]").first().waitFor(); };
   const button = page.locator("[data-test=card-merge]");
-  /** The page again until the agent of the card is at rest: its button is no longer dimmed. */
   const rested = async () => {
     for (let i = 0; i < 100; i++) {
       await visit(first);
@@ -150,10 +141,9 @@ test("the merge of a pull request, from the Diff tab of its card", { timeout: 60
     throw new Error("the first card's agent never came to rest");
   };
 
-  /** The card's tab of its pull requests: the list of links, where the Director sees them. */
   const links = async (id) => { await page.goto(`${instance.url}/cards/${id}?vue=pull`); await hydrated(); await page.locator("[data-test=card-link-list]").waitFor(); await page.locator("[data-test=card-link-state]").waitFor(); };
 
-  if (!AFTER) {   // the base: the same Diff, no button
+  if (!AFTER) {
     await visit(first);
     assert.equal(await button.count(), 0);
     await links(first);
@@ -166,7 +156,7 @@ test("the merge of a pull request, from the Diff tab of its card", { timeout: 60
   await rested();
   await demoShot(page, { key: "merge-button", description: "Le bouton « Fusionner » de la tête du dépôt, la PR ouverte et la carte au repos", expect: "Le bouton est actif, avant toute confirmation." });
 
-  await links(first);   // where the Director sees the links of the card: the same button, beside the pull request
+  await links(first);
   await button.waitFor();
   assert.equal(await page.locator("[data-test=card-link-list] [data-test=card-merge]").count(), 1);
   await demoShot(page, { key: "merge-link", description: "L'onglet La PR de la carte : le bouton « Fusionner » à côté du lien de la PR ouverte", expect: "Le bouton, le même que celui de l'onglet Changements, est à côté du lien de la PR ; il demande la même confirmation." });
@@ -187,11 +177,11 @@ test("the merge of a pull request, from the Diff tab of its card", { timeout: 60
   await page.locator("[data-test=card-merge-failure] pre").evaluate((el) => { el.scrollTop = el.scrollHeight; });   // the end of the output, where the error is
   await demoShot(page, { key: "merge-failed", description: "L'échec : le bloc sous la tête du dépôt", expect: "Le bloc dit « Fusion en échec », le code 1, qui l'a demandée, la fin de la sortie (une quinzaine de lignes) et « Réessayer »." });
 
-  rmSync(join(folder, "fail"));   // the second attempt goes through
+  rmSync(join(folder, "fail"));
   await page.click("[data-test=card-merge-retry]");
   await page.locator("[data-test=card-merge-pop]").waitFor();
   await page.click("[data-test=card-merge-go]");
-  await page.locator("[data-test=card-merge-root]").waitFor({ state: "detached", timeout: 60_000 });   // merged: the diff no longer offers it
+  await page.locator("[data-test=card-merge-root]").waitFor({ state: "detached", timeout: 60_000 });
   await page.goto(`${instance.url}/cards/${first}?vue=journal`);
   await hydrated();
   await page.getByText(/PR #18 fusionnée par/).first().waitFor({ timeout: 30_000 });

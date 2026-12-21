@@ -1,10 +1,9 @@
-// The film's clock, shared by the composition (Film.jsx) and the render (lib/rendre.mjs, for the captions' cues): plain JS, no JSX.
+// Shared by the composition (Film.jsx) and the render (lib/rendre.mjs, for the captions' cues): plain JS, no JSX.
 export const FPS = 30;
 
 export const MAX_ZOOM = 1.6;
 
-/** The camera that frames `focus` (CSS pixels of the capture): its zoom (1 to MAX_ZOOM, the stills are taken at scale 2) and the corner
- * of the capture at the film's top left, kept inside the capture. A focus keeps its own fields so that the next step can keep it. */
+/** The stills are taken at scale 2; the zoom runs from 1 to MAX_ZOOM. A focus keeps its own fields so that the next step can keep it. */
 export function frame(focus, W, H) {
   if (focus.zoom) return focus;
   const zoom = Math.min(MAX_ZOOM, Math.max(1, Math.min(W / focus.w, H / focus.h)));
@@ -13,7 +12,6 @@ export function frame(focus, W, H) {
   return { ...focus, zoom, ox: x, oy: y };
 }
 
-/** The timeline flattened: each still with its first frame, its length, its plan and where the cursor starts from. */
 export function layout(timeline) {
   const steps = [];
   let at = 0, from = { x: 760, y: 560 };
@@ -30,7 +28,6 @@ export function layout(timeline) {
   return { steps, total: at };
 }
 
-/** Where each plan starts and ends, in seconds: the captions' cues and the page's chapters. */
 export function planTimes(timeline) {
   const { steps, total } = layout(timeline);
   return timeline.plans.map((_, i) => {

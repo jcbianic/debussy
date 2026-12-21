@@ -33,10 +33,10 @@ class Page:
     visits: int = 0
     active_ms: int = 0
     depth: float | None = None  # the median of the depths, none when no visit said one
-    clicked: list[tuple[str, int]] = field(default_factory=list)  # the most clicked words, TOP at most
+    clicked: list[tuple[str, int]] = field(default_factory=list)
     unnamed: dict[str, int] = field(default_factory=dict)  # clicks on no word, by role: what would need a name
     blocks: list[tuple[str, int, int]] = field(default_factory=list)  # folds seen: name, ms, visits
-    unseen: list[str] = field(default_factory=list)  # folds present and never seen
+    unseen: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -67,15 +67,15 @@ class Digest:
     first: date | None = None
     last: date | None = None
     events: int = 0
-    capped: int = 0  # days on which the cap was reached
-    by_day: list[Day] = field(default_factory=list)  # every day of the window, empty ones included
+    capped: int = 0
+    by_day: list[Day] = field(default_factory=list)
     pages: list[Page] = field(default_factory=list)
     commands: list[tuple[str, int, int]] = field(default_factory=list)  # id, by key, by palette
     surfaces: list[Surface] = field(default_factory=list)
     widths: dict[str, int] = field(default_factory=dict)
     rails: dict[str, int] = field(default_factory=dict)
     langs: dict[str, int] = field(default_factory=dict)
-    never: dict[str, list[str]] = field(default_factory=dict)  # source file: interactive words never clicked
+    never: dict[str, list[str]] = field(default_factory=dict)
 
 
 def source(path: str) -> str:
