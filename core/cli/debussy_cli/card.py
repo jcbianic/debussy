@@ -49,9 +49,10 @@
     debussy card instruments --id N [--party NAME] [--json]
         what a party used on the card, over its sessions: its tools most used first (Bash with its commands), its skills, its connectors (MCP servers, each with its tools);
         the party is the name or key of any mission of the card, an assignment (default: its handler). Read from their traces: dearer than the others
-    debussy card list [--board B [--agent A]] [--state S] [-q TEXT] [--from ORIGIN] [--open] [-a] [--limit N] [--offset N] [--json]
+    debussy card list [--board B [--agent A] [--lot L]] [--state S] [-q TEXT] [--from ORIGIN] [--open] [-a] [--limit N] [--offset N] [--json]
         the cards not archived, newest first (-a: the archived ones too; --agent: those A serves on the board, as its count in `board show`;
-        --from: the requests asked from that place; --open: neither archived nor at an end state of their board)
+        --from: the requests asked from that place; --open: neither archived nor at an end state of their board; --lot: with --board, those that
+        carry that lot of the board)
     debussy card state --id N --to S [--json]
         the card's state becomes S, a word the core does not interpret; the journal says who and when
     debussy card type --id N --to T [--json]
@@ -796,6 +797,7 @@ def list_(
     board: Annotated[str, typer.Option(help="Only this board.")] = "",
     state: Annotated[str, typer.Option(help="Only this state.")] = "",
     agent: Annotated[str, typer.Option(help="With --board: only the cards this agent serves there.")] = "",
+    lot: Annotated[str, typer.Option(help="With --board: only the cards that carry this lot of the board.")] = "",
     query: Annotated[str, typer.Option("--query", "-q", help="Only the cards whose title or brief contains this text.")] = "",
     asked_from: Annotated[
         str, typer.Option("--from", help="Only the requests asked from this place: `board:<id>`, `agent:<id>`, `card:<n>` or `instance`.")
@@ -817,6 +819,7 @@ def list_(
         state=state,
         query=query,
         agent=agent,
+        lot=lot,
         asked_from=asked_from,
         open=open_,
         archived=None if every else False,

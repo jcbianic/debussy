@@ -4,7 +4,7 @@
 // An open lot is landed by the Director; an empty one is removed; a landed one is only read. Presenter: the page holds the form (v-model:form) and acts.
 import type { BoardLot, BoardLotForm } from "../../utils/boardLots";
 
-defineProps<{ lots: readonly BoardLot[]; busy: boolean; failure: string }>();
+defineProps<{ board: string; lots: readonly BoardLot[]; busy: boolean; failure: string }>();
 const { t } = useI18n();
 const form = defineModel<BoardLotForm>("form", { required: true });
 defineEmits<{ set: []; land: [name: string]; remove: [name: string] }>();
@@ -21,7 +21,7 @@ watch(() => form.value.name, (n) => { if (!n) changing.value = false; });
       <p>{{ t('board.lots.hint') }}</p>
     </header>
     <BaseTable v-if="lots.length" :rows="[...lots]" :columns="columns" :row-key="(l) => l.name" :row-attrs="(l) => ({ 'data-test': `board-lot-${l.name}` })">
-      <template #cell-name="{ row }"><b>{{ row.name }}</b></template>
+      <template #cell-name="{ row }"><NuxtLink :to="boardLotPath(board, row.name)" class="board-lots__name" data-test="board-lot-open"><b>{{ row.name }}</b></NuxtLink></template>
       <template #cell-goal="{ row }">{{ row.goal }}</template>
       <template #cell-cards="{ row }"><span data-test="board-lot-cards">{{ row.cards }}</span></template>
       <template #cell-state="{ row }"><span :class="row.state === 'open' ? 'board-lots__open' : 'board-lots__landed'">{{ row.state === 'open' ? t('board.lots.state.open') : t('board.lots.state.landed') }}</span></template>

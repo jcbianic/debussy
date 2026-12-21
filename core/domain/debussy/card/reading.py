@@ -428,7 +428,7 @@ class Reading:
         asked = {j.owner for j in jobs} - known.keys()
         roots = self._agents.roots(o for o in asked if not (":" in o or is_director(o) or o == "external"))
         places = {
-            o: int(ref) for o, (root, _) in roots.items() for kind, _, ref in [root.partition(":")] if kind == "card" and ref.isdigit()
+            o: int(ref) for o, (root, _, _) in roots.items() for kind, _, ref in [root.partition(":")] if kind == "card" and ref.isdigit()
         }
         with self._lock:
             cards = self._store.cards(sorted({*places.values()})) if places else {}

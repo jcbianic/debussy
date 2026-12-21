@@ -542,6 +542,11 @@ class Assignments:
         owner = at.owner if at is not None else "director"
         thread = (at.thread if at is not None else "") or "talk"
         ref = d.parse_owner(owner).ref
+        owned = self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments
+        talks = [a for a in owned if a.thread == thread]
+        lots = thread.startswith(
+            "lot:"
+        )  # a lot's own conversation: its name is free among those of the owner's lots, whatever their threads
         subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
         prefix, place = (
             ("steward", ref)
@@ -550,11 +555,10 @@ class Assignments:
             if subject
             else ("stage", f"{ref}-{thread.removeprefix('stage-talk:')}")
             if thread.startswith("stage-talk:")
+            else ("lot", ref)
+            if lots
             else ("talk", f"{ref}-{id}" if ref else id)
         )  # what the name composed says (a name is made, never read)
-        talks = [
-            a for a in self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments if a.thread == thread
-        ]
         if director_only:
             if mine is None and not error and not self.list(role=id, archived=None).total:
                 raise not_found("UNKNOWN", f"pas d'agent {id!r} : l'instance ne le déclare pas, aucune affectation ne le joue")
@@ -570,7 +574,7 @@ class Assignments:
             )
         if held is not None:
             return self._tell(AssignmentTell(name=held.key, text=text, files=list(files)), caller)
-        name = free(prefix, place, talks)
+        name = free(prefix, place, [a for a in owned if a.thread.startswith("lot:")] if lots else talks)
         born = opening_title(said) or clipped_title(f"Conversation avec {self._persona_name(id)}")
         birth = (
             at.model_copy(update={"role": id, "thread": thread})
@@ -1778,15 +1782,17 @@ class Assignments:
             found[root].append(sid)
         return found
 
-    def roots(self, sessions: Iterable[str]) -> dict[str, tuple[str, bool]]:
-        """Whom each of these sessions (by id) works for in the end, and whether an assignment born read-only is on the way (ADR 0079):
+    def roots(self, sessions: Iterable[str]) -> dict[str, tuple[str, bool, str]]:
+        """Whom each of these sessions (by id) works for in the end, whether an assignment born read-only is on the way (ADR 0079), and
+        the thread of the last assignment on the way (what its owner gave it to hold; empty if none, an opaque word to Agent):
         the climb through its owners, a sub-session to the session above it, a session to the assignment that plays it, a delegation to
         the assignment that gave it, up to the first owner that is neither. A level of all the climbs per read, so the reads grow with
         the depth, never with the sessions; a session the ledger does not know, or whose chain is broken, is left out."""
         at = {s: s for s in dict.fromkeys(sessions)}  # where each climb stands: its session first, then an owner above
         seen = {s: {s} for s in at}
         talk = dict.fromkeys(at, False)
-        found: dict[str, tuple[str, bool]] = {}
+        held = dict.fromkeys(at, "")
+        found: dict[str, tuple[str, bool, str]] = {}
         while at:
             states = self._sessions.states({p for p in at.values() if not p.startswith("assignment:")})
             ids = {int(p[11:]) for p in at.values() if p.startswith("assignment:") and p[11:].isdigit()}
@@ -1797,6 +1803,7 @@ class Assignments:
                     e = entries.get(int(place[11:])) if place[11:].isdigit() else None
                     owner = key(e.owner) if e is not None else None
                     talk[s] = talk[s] or bool(e and e.read_only)
+                    held[s] = e.thread if e else held[s]
                 else:
                     owner = states[place].owner if place in states else None
                 if owner is None:
@@ -1804,7 +1811,7 @@ class Assignments:
                 elif owner in seen[s] or (
                     not owner.startswith("assignment:") and (":" in owner or is_director(owner) or owner == "external")
                 ):
-                    found[s] = (owner, talk[s])
+                    found[s] = (owner, talk[s], held[s])
                     del at[s]
                 else:
                     seen[s].add(owner)
@@ -2123,7 +2130,7 @@ class Assignments:
         none. Refused as invalid when no owner is given and the caller has no team, as not found for an owner no team answers to. The
         ports and the files are read with the lock released."""
         given = owner.strip()
-        root = given or (self.roots([caller.ref]).get(caller.ref, ("", False))[0] if caller.kind == "session" else "")
+        root = given or (self.roots([caller.ref]).get(caller.ref, ("", False, ""))[0] if caller.kind == "session" else "")
         found = self._members(root) if root else None
         if found is None:
             if given:

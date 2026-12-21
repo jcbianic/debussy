@@ -40,10 +40,11 @@ READ_ONLY: Literal["declared", "real"] = "declared"
 STEWARD_ROLE = "board-steward"
 HANDLER_ROLE = "card-handler"  # the session a card of the board owns, started with it
 ROLE = re.compile(r"[a-z][a-z0-9-]{0,31}")  # a role's name, as the Agent brick has it
-BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, HANDLER = (
+BOARD_STEWARD, STAGE_STEWARD, TASK_STEWARD, LOT_STEWARD, HANDLER = (
     "board-steward",
     "stage-steward",
     "task-steward",
+    "lot-steward",
     "handler",
 )
 RELIEVE_AFTER = "steward_relieve_after"  # a stage steward's relief after that many cards entered its state (ADR 0042, D5 amended)
@@ -52,6 +53,7 @@ FUNCTIONS = {
     BOARD_STEWARD: "Board Steward",
     STAGE_STEWARD: "Stage Steward",
     TASK_STEWARD: "Task Steward",
+    LOT_STEWARD: "Lot Steward",
     HANDLER: "Handler",
 }  # the posts a board gives, an agent's function among them (ADR 0042), each with the label a person reads
 NAME_AN_AGENT = 'nommez un agent : {key} = "<id>", déclaré dans agents/<id>.toml de l\'instance'
@@ -110,7 +112,7 @@ COLORS = ("red", "orange", "yellow", "green", "teal", "blue", "violet", "pink")
 HANDOVER_MAX = 1500  # how much of the end of its last run a relief that leaves writes as its handover
 
 
-THREADS = {"steward": "steward", "stage": "steward d'étape {}", "task": "steward de tâche {}"}
+THREADS = {"steward": "steward", "stage": "steward d'étape {}", "task": "steward de tâche {}", "lot": "steward du lot {}"}
 """What a person reads of a thread a board gives its agents (ADR 0076, H6): by the word before the colon of `steward`, `stage:<state>`,
 `task:<n>`, `{}` standing for what follows it. Agent turns them into a session's label (87b); a thread not here says nothing."""
 
@@ -252,6 +254,12 @@ def steward_name(board: str, state: str = "", n: int = 1) -> str:
     """The name of the assignment a steward has on `board`, the one rule of the names: `stage-<board>-<state>` for a stage steward (`state`),
     `task-<board>-<n>` for the n-th task steward. Nothing else composes one."""
     return f"stage-{board}-{state}" if state else f"task-{board}-{n}"
+
+
+def confined(thread: str) -> bool:
+    """Whether a conversation born with this thread writes on a card as little as it can: a lot's steward (`lot:<name>`, card 598) sets
+    a card's lot and tells it a message, nothing else (ADR 0123, D7). Board knows the word, Card is handed the rule."""
+    return thread.startswith("lot:")
 
 
 def post_of(thread: str) -> str | None:

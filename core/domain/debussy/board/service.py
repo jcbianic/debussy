@@ -99,7 +99,7 @@ from debussy.board import definition, grammar, poste, prompts
 from debussy.board import model as d
 from debussy.board import preview as screens
 from debussy.board.files import FOLDER, SUFFIX, BoardFiles, declared
-from debussy.board.model import Lot, post_of, steward_name
+from debussy.board.model import Lot, confined, post_of, steward_name
 from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
@@ -129,6 +129,7 @@ from debussy.board.views import (
     IssueSource,
     ListedBoard,
     Lots,
+    LotTalk,
     LotView,
     NewBoard,
     NewIncident,
@@ -523,16 +524,93 @@ class Boards:
         conversation: str = "",
         new: bool = False,
         files: list[Attachment] | None = None,
+        lot: str = "",
     ) -> Told:
         """A message to the board's steward, in one of its conversations (an agent the board owns in the role `board-steward`): the one
         named, woken even archived; a new one if `new`; by default the newest not archived. A conversation is born when there is none
         to speak to, its first session told the board's instructions and a brief of the board before the message. While the board's definition
         does not read, the steward is told why before each message, and the first starts it to repair the file with the Director. The
-        journal keeps who told it what. Files may go with the message, and then the text may be empty."""
-        told = self._tell(key, text, caller, conversation, new, files)
+        journal keeps who told it what. Files may go with the message, and then the text may be empty.
+
+        With a `lot`, to the steward of that lot (card 598, ADR 0123 D7) instead: the one conversation of the lot, born at its first message
+        and found again by its thread `lot:<name>`. Refused, in this order, as not found for a lot the board has not (`LOT`), for a board
+        whose file gives no post (`NO_LOT_STEWARD`) and for a lot that landed (`LANDED`: its conversation is read, it starts again when the
+        lot is reopened). The line `told` carries the lot's name in `data.lot`."""
+        if lot:
+            told, name = self._tell_lot(key, text, caller, lot, conversation, new, files)
+        else:
+            told, name = self._tell(key, text, caller, conversation, new, files), ""
         with self._lock, self._store.transaction():
-            self._write(self._need(key).id, caller, "told", text.strip() or f"{len(files or [])} fichier(s) joint(s)")
+            self._write(
+                self._need(key).id,
+                caller,
+                "told",
+                text.strip() or f"{len(files or [])} fichier(s) joint(s)",
+                {"lot": name} if name else None,
+            )
         return told
+
+    def _lot_of(self, b: BoardEntry, name: str) -> tuple[str, Lot]:
+        """The board's lot `name` (found folded) with the board's id: NOT_FOUND `LOT` when it has none."""
+        with self._lock:
+            id = self._without_model(b)
+            there = self._store.lot(id, fold(name.strip()))
+        if not there:
+            raise not_found("LOT", f"le board {id} n'a pas de lot {name!r}")
+        return id, there
+
+    def _tell_lot(
+        self, key: str, text: str, caller: Caller, lot: str, conversation: str, new: bool, files: list[Attachment] | None
+    ) -> tuple[Told, str]:
+        """The message to the steward of `lot`, in its conversation (see `tell`); with the lot's name as the board spells it. A lot has one
+        conversation: `new` and a named `conversation` are refused (`LOT_ONE_CONVERSATION`)."""
+        if new or conversation:
+            raise refused("LOT_ONE_CONVERSATION", "un lot n'a qu'une conversation : ni --new ni une conversation nommée avec --lot")
+        if not files:
+            checked_text(text)
+        with self._lock:
+            b = self._need(key)
+        id, there = self._lot_of(b, lot)
+        x = _read(b)
+        if x.lots is None:
+            raise refused(
+                "NO_LOT_STEWARD",
+                f'le board {id} n\'a pas de steward de lot : son fichier le déclare, [lots] steward = "<agent>", dans le fichier du board',
+            )
+        if there.state == "landed":
+            raise refused("LANDED", f"le lot {there.name!r} a atterri : sa conversation se lit, elle reprend quand on le rouvre")
+        birth = Birth(
+            role=x.lots.agent,
+            owner=f"board:{id}",
+            title=opening_title(text) or clipped_title(f"Steward du lot {there.name}"),
+            cwd=self._folder_of(id),  # the board's folder, not its clone: it reads cards, not code
+            brief="\n\n".join(p for p in (x.lots.brief, prompts.lot(id, x, there.name)) if p),
+            threshold=x.lots.threshold,
+            thread=f"lot:{there.name}",
+        )
+        told = self._agents.tell(
+            Conversation(text=text, at=birth, director_only=True, conversation=conversation, new=new, files=list(files or [])), caller
+        )
+        return told, there.name
+
+    def lot_talk(self, key: str, lot: str) -> LotTalk:
+        """The conversation of a lot's steward, as `LotTalk` says it: what the console of the lot's page reads. NOT_FOUND `LOT` for a lot
+        the board has not."""
+        with self._lock:
+            b = self._need(key)
+        id, there = self._lot_of(b, lot)
+        try:
+            post = _read(b).lots
+        except DomainError:
+            post = None
+        mine = [
+            a
+            for a in self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments
+            if a.thread == f"lot:{there.name}" and not a.archived
+        ]
+        known = {a.id: a for a in self._agents.agents().agents} if post else {}
+        who = (a.name if post and (a := known.get(post.agent)) else "") or (post.agent if post else "")
+        return LotTalk(conversations=mine, steward=post.agent if post else "", steward_name=who, landed=there.state == "landed")
 
     def note(self, key: str, text: str, caller: Caller = DIRECTOR) -> BoardLineView:
         """A line of the board's journal in the words of the session that writes it: what its steward sees or decides. Never the
@@ -1361,6 +1439,7 @@ class Boards:
         name folded, keeps its first spelling and its place and takes the goal said. Landing it or reopening it is the Director's: refused
         to a session (DIRECTOR). Each change leaves a line `lot` in the board's journal. Returns the board's lots."""
         name, goal = d.checked_lot(req.name, req.goal or "")
+        self._propose_only(caller)
         if req.landed is not None and not is_director(caller):
             raise refused("DIRECTOR", "seul le Directeur fait atterrir un lot, ou le rouvre")
         with self._lock, self._store.transaction():
@@ -1386,6 +1465,7 @@ class Boards:
         removed, or opened again in its place with the goal it holds by then, a gesture of another caller in the window being kept.
         Returns the board's lots."""
         folded = fold(name.strip())
+        self._propose_only(caller)
         with self._lock, self._store.transaction():
             b = self._need(key)
             id = self._without_model(b)
@@ -1412,10 +1492,22 @@ class Boards:
         if n:
             reopen()
             raise refused("CARRIED", f"le lot {there.name!r} porte {n} carte{'s' if n > 1 else ''} : on ne retire qu'un lot vide")
+        try:
+            for a in self._agents.owned_by([f"board:{id}"])[f"board:{id}"].assignments:  # its steward's conversation goes with it
+                if a.thread == f"lot:{there.name}" and not a.archived:
+                    self._agents.archive(a.key, caller, "lot retiré")
+        except BaseException:
+            reopen()  # WORKING: the steward is at work, the lot stays as it was
+            raise
         with self._lock, self._store.transaction():
             if self._store.drop_lot(id, folded):
                 self._write(id, caller, "lot", there.name, {"act": "removed"})
         return self._lot_views(b, self._carried(id))
+
+    def _propose_only(self, caller: Caller) -> None:
+        """A lot's steward (a session of a confined thread, `confined`) proposes and the Director sets: refused DIRECTOR (card 598, C12)."""
+        if caller.kind == "session" and confined(self._agents.roots([caller.ref]).get(caller.ref, ("", False, ""))[2]):
+            raise refused("DIRECTOR", "un steward de lot propose, le Directeur change : les lots ne sont pas à lui")
 
     def lots(self, board: str) -> list[LotView]:
         """The board's lots, open ones first, from the ledger alone and with no count of cards: the verb Card asks (ADR 0065, D5; ADR 0123 D5)."""

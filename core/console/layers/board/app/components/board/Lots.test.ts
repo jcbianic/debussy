@@ -10,7 +10,7 @@ const LOTS = [
   { name: "1.8.0", goal: "Déjà livré", state: "landed", cards: 0 },
 ];
 const EMPTY = { name: "", goal: "" };
-const props = (more = {}) => ({ lots: LOTS, busy: false, failure: "", form: EMPTY, ...more });
+const props = (more = {}) => ({ board: "flux", lots: LOTS, busy: false, failure: "", form: EMPTY, ...more });
 const acts = (find: (s: string) => Element | null, name: string) => [...(find(`[data-test="board-lot-${name}"]`)?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("data-test"));
 
 test("568:C5 a lot is a row with its goal and its state; an open lot offers to land, an empty one to be removed, a landed one only to be read", async () => {
@@ -69,4 +69,10 @@ test("568: « Changer l'objectif » keeps the name: the form of a lot being chan
   assert.equal(name.disabled, true);
   await set({ form: EMPTY });   // the page emptied the form once the goal was set
   assert.equal(name.disabled, false);
+});
+
+test("598:C1 the name of each row, landed ones too, is a link to the lot's page", async () => {
+  const { findAll } = await mount(Lots, props());
+  assert.deepEqual(findAll("a[data-test=board-lot-open]").map((a) => a.getAttribute("href")), ["/boards/flux/lots/1.9.0", "/boards/flux/lots/1.10.0", "/boards/flux/lots/1.8.0"]);
+  assert.equal(findAll("a[data-test=board-lot-open]")[0]!.textContent!.trim(), "1.9.0");
 });

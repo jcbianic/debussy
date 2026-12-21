@@ -1,0 +1,209 @@
+"""The steward of a lot (card 598, T2; ADR 0123, D7): a post of the board that holds one conversation per lot, thread `lot:<name>`.
+Through `Boards`, on an in-memory ledger."""
+
+import json
+
+import pytest
+
+from debussy.agent import AssignmentTell, Birth
+from debussy.board import SetLot
+from debussy.kernel.caller import Caller
+from debussy.kernel.errors import DomainError, Kind
+
+BOARD = """
+[board]
+name = "Produit"
+
+[[types]]
+id = "idea"
+handler = "card-handler"
+
+[[states]]
+id = "framing"
+"""
+
+
+def refusal(fn):
+    with pytest.raises(DomainError) as e:
+        fn()
+    return e.value
+
+
+@pytest.fixture
+def board(world):
+    world.define("p", BOARD)
+    world.boards.lot("p", SetLot(name="1.9.0", goal="Les exercices"))
+    return world
+
+
+def steward_of(world, lot="1.9.0"):
+    """The session of a conversation born with the thread of `lot`, as the caller it is when it runs the CLI."""
+    told = world.assignments.tell(
+        AssignmentTell(name=f"lot-{lot}", text="x", birth=Birth(role="lead", owner="board:p", thread=f"lot:{lot}", cwd="/w"))
+    )
+    return Caller("session", told.session)
+
+
+@pytest.mark.proves("598:C12")
+def test_a_lots_steward_neither_changes_the_goal_nor_removes_a_lot_nor_lands_it(board):
+    steward = steward_of(board)
+    before = board.journal.page("board:p").model_dump()
+    for ask in (
+        lambda: board.boards.lot("p", SetLot(name="1.9.0", goal="Autre but"), steward),
+        lambda: board.boards.lot("p", SetLot(name="2.0.0"), steward),
+        lambda: board.boards.lot("p", SetLot(name="1.9.0", landed=True), steward),
+        lambda: board.boards.unlot("p", "1.9.0", steward),
+    ):
+        e = refusal(ask)
+        assert (e.kind, e.code) == (Kind.REFUSED, "DIRECTOR")
+    assert board.journal.page("board:p").model_dump() == before
+    (x,) = board.boards.get("p").board.lots
+    assert (x.goal, x.state) == ("Les exercices", "open")
+
+
+def test_a_session_of_another_thread_still_sets_a_goal(board):
+    other = Caller(
+        "session",
+        board.assignments.tell(
+            AssignmentTell(name="talk", text="x", birth=Birth(role="lead", owner="board:p", thread="talk", cwd="/w"))
+        ).session,
+    )
+    assert board.boards.lot("p", SetLot(name="1.9.0", goal="Autre but"), other).lots[0].goal == "Autre but"
+
+
+LOTS = BOARD + '\n[lots]\nsteward = "gestionnaire"\n'
+
+
+def test_a_board_file_declares_the_post_of_its_lot_steward_and_none_by_default():
+    from debussy.board import grammar
+
+    assert grammar.parse(BOARD).lots is None
+    x = grammar.parse(LOTS)
+    assert x.lots is not None and x.lots.agent == "gestionnaire"
+    assert ("Lot Steward", x.lots) in x.posts() and "gestionnaire" in x.team()
+    assert ("lots.steward", "gestionnaire") in grammar.named(x)
+    with pytest.raises(DomainError) as e:
+        grammar.parse(BOARD + "\n[lots]\n")
+    assert "lots.steward" in e.value.why
+    with pytest.raises(DomainError):
+        grammar.parse(BOARD + '\n[lots]\nsteward = "a"\nautre = 1\n')
+
+
+@pytest.fixture
+def lots(world):
+    """A board with a steward of lots and two lots."""
+    world.define("p", LOTS)
+    world.boards.lot("p", SetLot(name="1.9.0", goal="Les exercices"))
+    world.boards.lot("p", SetLot(name="Lot été 2"))
+    return world
+
+
+def rest(w, name):
+    """The run of the conversation `name` ends: it is at rest."""
+    a = w.assignments.get(name).assignment
+    w.agent.finish(w.sessions.get(a.current.id).runs[-1].id)
+    w.sessions.sweep()
+
+
+def mine(world, thread):
+    return [a for a in world.assignments.owned_by(["board:p"])["board:p"].assignments if a.thread == thread and not a.archived]
+
+
+@pytest.mark.proves("598:C5")
+def test_a_board_without_the_post_refuses_a_message_to_a_lot(board):
+    e = refusal(lambda: board.boards.tell("p", "Où en es-tu ?", lot="1.9.0"))
+    assert (e.kind, e.code) == (Kind.REFUSED, "NO_LOT_STEWARD")
+    assert "[lots] steward" in e.why
+
+
+def test_a_lot_that_is_not_there_is_not_found_before_the_post_is_asked(board):
+    e = refusal(lambda: board.boards.tell("p", "?", lot="9.9.9"))
+    assert (e.kind, e.code) == (Kind.NOT_FOUND, "LOT")
+
+
+@pytest.mark.proves("598:C6")
+def test_a_first_message_opens_the_conversation_of_the_lot_and_the_second_goes_to_it(lots):
+    one = lots.boards.tell("p", "Où en es-tu ?", lot="1.9.0")
+    (a,) = mine(lots, "lot:1.9.0")
+    assert (a.role, a.read_only, a.cwd.endswith("/boards/p")) == ("gestionnaire", False, True)
+    two = lots.boards.tell("p", "Et la suite ?", lot=" 1.9.0")
+    assert two.session == one.session and len(mine(lots, "lot:1.9.0")) == 1
+    assert [a.key for a in lots.boards.lot_talk("p", "1.9.0").conversations] == [a.key]
+    told = lots.ledger.db.execute("SELECT data FROM journal WHERE owner_kind = 'board' AND kind = 'told' ORDER BY id").fetchall()
+    assert [json.loads(r[0])["lot"] for r in told] == ["1.9.0", "1.9.0"]
+
+
+def test_a_lot_has_one_conversation_so_new_and_a_named_conversation_are_refused(lots):
+    one = lots.boards.tell("p", "a", lot="1.9.0")
+    for ask in (
+        lambda: lots.boards.tell("p", "b", lot="1.9.0", new=True),
+        lambda: lots.boards.tell("p", "b", lot="1.9.0", conversation="n'importe"),
+    ):
+        e = refusal(ask)
+        assert (e.kind, e.code) == (Kind.REFUSED, "LOT_ONE_CONVERSATION")
+    assert len(mine(lots, "lot:1.9.0")) == 1
+    assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
+
+
+@pytest.mark.proves("598:C6")
+def test_two_lots_have_two_conversations_apart_from_a_recruits(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    lots.boards.tell("p", "b", lot="lot ete 2")
+    names = {a.name for a in lots.assignments.owned_by(["board:p"])["board:p"].assignments}
+    assert len(mine(lots, "lot:1.9.0")) == len(mine(lots, "lot:Lot été 2")) == 1 and len(names) == 2
+    lots.boards.talk("p", "gestionnaire", "salut")
+    assert len(mine(lots, "talk")) == 1 and len(mine(lots, "lot:1.9.0")) == 1
+
+
+def test_the_brief_of_a_lot_is_data_and_pointers_and_names_only_commands_the_cli_has(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    prompt = lots.agent.launches[-1][0].prompt
+    assert "Tu parles au Directeur" in prompt
+    assert "debussy card list --board p --lot 1.9.0" in prompt and "debussy board show --id p" in prompt
+
+
+@pytest.mark.proves("598:C9")
+def test_a_lot_removed_then_born_again_has_a_conversation_of_its_own(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    (first,) = mine(lots, "lot:1.9.0")
+    rest(lots, first.name)
+    lots.boards.unlot("p", "1.9.0")
+    assert mine(lots, "lot:1.9.0") == []
+    lots.boards.lot("p", SetLot(name="1.9.0"))
+    lots.boards.tell("p", "b", lot="1.9.0")
+    (second,) = mine(lots, "lot:1.9.0")
+    assert second.key != first.key
+
+
+@pytest.mark.proves("598:C9")
+def test_a_lot_cannot_be_removed_while_its_steward_works_and_stays(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    with pytest.raises(DomainError) as e:
+        lots.boards.unlot("p", "1.9.0")
+    assert e.value.code == "WORKING"
+    assert [x.name for x in lots.boards.get("p").board.lots] == ["1.9.0", "Lot été 2"] and mine(lots, "lot:1.9.0")
+
+
+@pytest.mark.proves("598:C11")
+def test_a_landed_lot_refuses_a_message_and_a_reopened_one_takes_it_in_the_same_conversation(lots):
+    one = lots.boards.tell("p", "a", lot="1.9.0")
+    lots.boards.lot("p", SetLot(name="1.9.0", landed=True))
+    e = refusal(lambda: lots.boards.tell("p", "b", lot="1.9.0"))
+    assert (e.kind, e.code) == (Kind.REFUSED, "LANDED")
+    assert lots.boards.lot_talk("p", "1.9.0").landed is True and len(lots.boards.lot_talk("p", "1.9.0").conversations) == 1
+    lots.boards.lot("p", SetLot(name="1.9.0", landed=False))
+    assert lots.boards.tell("p", "c", lot="1.9.0").session == one.session
+
+
+def test_a_lot_talk_says_the_post_its_agent_and_whether_the_lot_landed(lots):
+    talk = lots.boards.lot_talk("p", "1.9.0")
+    assert (talk.steward, talk.landed, talk.conversations) == ("gestionnaire", False, [])
+
+
+def test_a_lot_talk_of_a_board_without_the_post_has_no_steward(board):
+    assert board.boards.lot_talk("p", "1.9.0").steward == ""
+
+
+def test_the_conversations_of_the_home_leave_the_lots_aside(lots):
+    lots.boards.tell("p", "a", lot="1.9.0")
+    assert [c.kind for c in lots.boards.conversations()] == []

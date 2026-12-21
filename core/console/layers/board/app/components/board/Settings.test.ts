@@ -21,7 +21,7 @@ const PENDING: Record<string, string[]> = {
 };
 
 // A table of the grammar the console shows no section for yet (`targets.usual`, card 260): it leaves the test's expectations, and leaves this list when a section shows it.
-const PENDING_TABLES = ["targets.usual", "team.architect"];
+const PENDING_TABLES = ["targets.usual", "team.architect", "lots"];   // `lots` (card 598, T2): the lot steward's post, which no section of the settings shows yet
 
 // A table whose keys are not the grammar's: those of `presets.states` are the ids of the board's states (`build` is the docstring example's), as on the Python side (EXEMPT).
 const EXEMPT = ["presets.states", "targets.usual"];

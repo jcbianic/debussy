@@ -651,8 +651,8 @@ INTERFACE = {
         55,
     ),
     "board": (
-        81,
-        76,
+        83,
+        77,
     ),
     "card": (
         121,
@@ -732,7 +732,7 @@ EDGE_TESTS: dict[str, int] = {
     "cli/tests/test_account_vibe_quota_cli.py": 52,
     "cli/tests/test_agent_cli.py": 757,
     "cli/tests/test_agent_merge_cli.py": 57,
-    "cli/tests/test_board_cli.py": 935,
+    "cli/tests/test_board_cli.py": 974,
     "cli/tests/test_board_delete_cli.py": 49,
     "cli/tests/test_board_queue_share_cli.py": 28,
     "cli/tests/test_brand.py": 105,
@@ -778,12 +778,12 @@ EDGE_TESTS: dict[str, int] = {
     "gateway/tests/test_account_vibe_quota_gateway.py": 55,
     "gateway/tests/test_agent_gateway.py": 812,
     "gateway/tests/test_board_delete_gateway.py": 15,
-    "gateway/tests/test_board_gateway.py": 566,  # card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
+    "gateway/tests/test_board_gateway.py": 593,  # card 586 (T2): the steward's conversations read at their own route; card 568 (T2): + one contract test for the lots routes (set, land, remove, 422 and 404); the gateway always acts as the Director, so a session's refusal is the domain's test
     "gateway/tests/test_card_gateway.py": 1171,  # card 584 (T2): + one contract test for `?lot=` on GET /cards and GET /cards/board/{board} (it reaches the brick; 422 without a board);  # card 568 (T2): + one contract test for POST /cards/{id}/lot (200, 422 unknown, 409 landed, 404, detach); the role rules are the domain's tests;  # card 554 (T2): + the route that tidies a clone, its 409 (a stand-in verb that refuses, the mapping alone) and its 404 (one test), its row in the contract; card 544 (T1): + 1 line, the answers come before the verdict (not receivable while a questionnaire waits);  # card 536 (T1): + the two tests of the wish on POST /cards/{id}/demand
     "gateway/tests/test_changes_gateway.py": 112,  # a GET says the mark it was read at, the one /changes sends, to a caller the door knew alone (ADR 0087, amended); the Watch reads the mark in the loop while the ledger's lock is free, in a thread while held
     "gateway/tests/test_cli_gateway.py": 220,
     "gateway/tests/test_cli_launcher.py": 372,
-    "gateway/tests/test_contract_gateway.py": 397,
+    "gateway/tests/test_contract_gateway.py": 399,
     "gateway/tests/test_director_gateway.py": 469,  # the door reads the key and the logins once a request
     "gateway/tests/test_extension_gateway.py": 94,
     "gateway/tests/test_gateway.py": 732,  # the contract is drawn without a warning, its views built on first use; the server wakes once a second at rest, stops at once when asked, quietly on a Ctrl-C (main serves through it), with no access log
@@ -2413,6 +2413,7 @@ IN_RUN = {
     "board/grammar.py": {"debussy board preset", "debussy run"},  # the grammar of a board's file, pushed: a format, drawn from the code
     "board/prompts.py": {
         "debussy board show",  # where a steward reads its board
+        "debussy card list",  # where the steward of a lot reads its cards, in `lot` (card 598: a pointer, no instruction)
         "debussy board check",  # the oracle of the grammar: where a board's file is checked, in `unreadable`
         "debussy test",  # where a handler reads the board's test steps (`TESTING`)
     },

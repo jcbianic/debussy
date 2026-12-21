@@ -8,7 +8,7 @@ const LOTS = [
   { name: "1.10.0", goal: "", state: "open", cards: 0 },
   { name: "1.8.0", goal: "Livré", state: "landed", cards: 5 },
 ];
-const props = (more = {}) => ({ lots: LOTS, lot: "", busy: false, failure: "", to: "/instance/boards/flux", form: { name: "", goal: "" }, ...more });
+const props = (more = {}) => ({ board: "flux", lots: LOTS, lot: "", busy: false, failure: "", to: "/instance/boards/flux", form: { name: "", goal: "" }, ...more });
 const chips = (findAll: (s: string) => Element[]) => findAll("[data-test=board-lotchip]").map((c) => c.textContent!.replace(/\s+/g, " ").trim());
 
 test("584:C1 one chip per open lot, with its name and its cards, its goal on hover", async () => {
@@ -80,4 +80,23 @@ test("584:C4 a taken open name offers « Voir <nom> », which applies the filter
   assert.match(see.textContent!, /Voir 1\.9\.0/);
   see.click();
   assert.deepEqual(emitted["update:lot"], [["1.9.0"]]);
+});
+
+test("598:C1 only the pressed chip carries an arrow to the lot's page; a click on the chip keeps the filter", async () => {
+  const { find, findAll } = await mount(LotsStrip, props({ lot: "1.9.0" }));
+  const arrows = findAll("[data-test=board-lotchip-open]");
+  assert.equal(arrows.length, 1);
+  assert.equal(arrows[0]!.getAttribute("href"), "/boards/flux/lots/1.9.0");
+  assert.equal(arrows[0]!.tagName, "A");
+  assert.equal(find("[data-test=board-lotchip]")!.getAttribute("aria-pressed"), "true");
+});
+
+test("598:C1 with no chip pressed, no arrow", async () => {
+  const { findAll } = await mount(LotsStrip, props());
+  assert.equal(findAll("[data-test=board-lotchip-open]").length, 0);
+});
+
+test("598:C1 a lot shown but landed has its arrow too, name encoded once", async () => {
+  const { find } = await mount(LotsStrip, props({ lot: "1.8.0" }));
+  assert.equal(find("[data-test=board-lotchip-open]")!.getAttribute("href"), "/boards/flux/lots/1.8.0");
 });
