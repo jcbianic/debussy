@@ -80,36 +80,30 @@ from debussy.library import AvatarView, Miscast, PersonaView, Upstream
 from debussy.runtime import Phase, Restart, Runtime
 from debussy.session import Sessions, SessionView, Told
 
-STEWARD = "instance-steward"  # the role of the instance's steward, and its name
-SHOWN = 50  # the instance's sessions a state lists, newest first
+STEWARD = "instance-steward"
+SHOWN = 50
 
 
 class UpkeepState(View):
-    sessions: list[SessionView] = Field(default_factory=list)  # the instance's sessions not archived, newest first
-    defined: Instance | None = None  # the definition as its file says it now; None: no instance, or a file that does not read
-    problem: str = ""  # why the file does not read
+    sessions: list[SessionView] = Field(default_factory=list)
+    defined: Instance | None = None
+    problem: str = ""
     changed: bool = False  # the file says something else than the definition Debussy runs with: a restart applies it
-    changes: list[Change] = Field(default_factory=list)  # the fields that differ
-    phase: Phase = Field(
-        default_factory=Phase
-    )  # where the restart and update cycle is (asked, going, done, failed), and how the last one went
-    update: Updating | None = (
-        None  # the update the Director asked, where it stands (`Keeper.state` composes it: updating.py); None: none to show
-    )
-    paused: bool = False  # <runtime>/PAUSE: nothing new starts
-    budget_held: bool = False  # the sessions' budget is reached: what would start waits (`Sessions.capacity`)
+    changes: list[Change] = Field(default_factory=list)
+    phase: Phase = Field(default_factory=Phase)
+    update: Updating | None = None
+    paused: bool = False
+    budget_held: bool = False
     budget_recomputed: bool = False  # the budget still counts what a migration recomputed (`Sessions.capacity`)
-    pace_held: str = ""  # why the quota's pace holds what would start, in words (`Sessions.capacity`); empty: it holds nothing
-    closed: Closed | None = None  # the quota is closed (`Accounts.quota`, handed by `build.py`): a refused window has not started again
+    pace_held: str = ""
+    closed: Closed | None = None
     quota_queued: int = (
         0  # how many cards wait in line for the closed quota (`Cards.quota_queued`, handed by `build.py`); 0 while it is open
     )
-    queue_held: str = (
-        ""  # why the machine holds the line of long commands, in words (`Queue.held`, handed by `build.py`); empty: it holds none
-    )
+    queue_held: str = ""
     ledger: int = 0  # the schema version of the ledger's file now (`Runtime.about`); another Debussy may have migrated it
-    reads: int = 0  # the schema version this code reads up to
-    attention: list[Attention] = Field(default_factory=list)  # what waits for the Director, the most pressing first (`Keeper.state`)
+    reads: int = 0
+    attention: list[Attention] = Field(default_factory=list)
 
 
 WINDOW_DAYS = 7  # a closed conversation stays in `conversations` this long after its closing
@@ -153,12 +147,12 @@ class ReloadedBoard(View):
 
 
 class Reloaded(View):
-    synced: Synced = Field(default_factory=Synced)  # the boards registered, adopted, and the reliefs made, by this reload
+    synced: Synced = Field(default_factory=Synced)
     boards: list[ReloadedBoard] = Field(default_factory=list)
     agents: list[ReloadedAgent] = Field(default_factory=list)
-    problem: str = ""  # why `debussy.toml` does not read: the running definition stays
-    applied: list[Change] = Field(default_factory=list)  # what `debussy.toml` said that this reload applied at once (`HOT`)
-    restart: list[Change] = Field(default_factory=list)  # what `debussy.toml` says that only a restart applies
+    problem: str = ""
+    applied: list[Change] = Field(default_factory=list)
+    restart: list[Change] = Field(default_factory=list)
 
 
 def title(i: Instance, text: str, topic: str = "") -> str:
@@ -166,9 +160,9 @@ def title(i: Instance, text: str, topic: str = "") -> str:
     return opening_title(text) or clipped_title(topic or f"L'instance {i.name}")
 
 
-STAGE_STEWARD = "stage-steward"  # the post the archivist holds at the final states
-INSTANCE_STEWARD = "instance-steward"  # the post the instance gives, its steward's (ADR 0042, 0074)
-FUNCTIONS = {INSTANCE_STEWARD: "Instance Steward"}  # the posts the instance gives, an agent's function among them, with its label
+STAGE_STEWARD = "stage-steward"
+INSTANCE_STEWARD = "instance-steward"
+FUNCTIONS = {INSTANCE_STEWARD: "Instance Steward"}
 
 VERIFY_TOPIC = "Vérification après la mise à jour"
 VERIFY = "Debussy a redémarré en version {version} (la version d'avant la mise à jour n'est pas gardée : seule celle-ci est connue). Le skill `fix-instance` dit comment vérifier que les boards et leurs cartes sont repartis."
@@ -251,7 +245,7 @@ class Upkeep:
         self._sessions, self._agents, self._instance, self._runtime, self._paused = sessions, assignments, instance, runtime, paused
         self._folder, self._queue_held, self._boards = folder, queue_held, boards
         self._closed, self._quota_queued, self._clock = closed, quota_queued, clock
-        self._upstream = upstream  # the fonds: the avatars pulled whose image moved (`upstream.avatars`)
+        self._upstream = upstream
 
     def naming(self) -> AbstractContextManager[None]:
         """A read of the agents' names that `stat`s their files once (`Assignments.naming`): the attention's, which asks them often."""
@@ -296,7 +290,7 @@ class Upkeep:
 
     def state(self) -> UpkeepState:
         st = UpkeepState(
-            sessions=self._sessions.find(owners=subjects, limit=SHOWN) if (subjects := self._subjects()) else [],  # no owners asks for all
+            sessions=self._sessions.find(owners=subjects, limit=SHOWN) if (subjects := self._subjects()) else [],
             phase=self._runtime.phase(),
             paused=self._paused(),
             budget_held=(capacity := self._sessions.capacity()).budget_held,
@@ -415,7 +409,7 @@ class Upkeep:
         is for. The Director's act alone, refused while Debussy is paused (Agent's refusals); NOT_FOUND `UNKNOWN` for an agent nobody
         declares or plays."""
         i = self._need()
-        detail = self._agents.agent(agent)  # NOT_FOUND `UNKNOWN`
+        detail = self._agents.agent(agent)
         steward = self._steward(i, caller)
         own = self._own()
         board = (own, self._boards.rules(own).name) if own and self._boards is not None else None
@@ -483,8 +477,6 @@ class Upkeep:
                 requests=requests,
             )
         ]
-
-    # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _requests(self) -> str:
         """The board that holds the Instance Steward's requests: the instance's own board when it has one (ADR 0101), else the board of

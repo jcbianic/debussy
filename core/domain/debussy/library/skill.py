@@ -43,7 +43,7 @@ def front_matter(text: str) -> dict[str, str]:
     if not lines or lines[0].strip() != "---":
         return {}
     found: dict[str, str] = {}
-    block = ""  # the key whose block the indented lines continue
+    block = ""
     for line in lines[1:]:
         if line.strip() == "---":
             break
@@ -118,10 +118,10 @@ class SkillNeed(View):
     names `sources` to plug, one of which the Director may) or `unknown` (none offers it, nothing to plug)."""
 
     name: str
-    state: str  # here | to_pin | to_plug | unknown
+    state: str
     source: str = ""
     version: str = ""
-    sources: list[str] = []  # for `to_plug`: the sources the agent says to look in, one button each
+    sources: list[str] = []
 
 
 class SkillSource(View):
@@ -139,7 +139,7 @@ class SkillSource(View):
     path: str
     problem: str = ""
     used: int | None = None
-    offers: dict[str, int] = {}  # what its copy offers, by kind (`skill`, `avatar`, `agent`, ...: those declared, ADR 0088, ADR 0093)
+    offers: dict[str, int] = {}
 
 
 class LibrarySkill(View):
@@ -160,13 +160,9 @@ class LibrarySkill(View):
     update: str = ""
     origin: str = ""
     agents: list[str] = []
-    installed: bool = False  # on the agent the catalogue was read for
-    form: Literal["skill", "plugin"] = (
-        "skill"  # a plugin is pinned whole (card 427): its `path` is its folder, its `brings` what it carries
-    )
-    brings: dict[
-        str, int
-    ] = {}  # a plugin's components by kind (`skills`, `hooks`, `agents`, `commands`, `servers`, `others`), the non-zero ones
+    installed: bool = False
+    form: Literal["skill", "plugin"] = "skill"  # a plugin is pinned whole: its `path` is its folder, its `brings` what it carries
+    brings: dict[str, int] = {}
 
 
 class SkillDetail(View):

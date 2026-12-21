@@ -16,10 +16,10 @@ from debussy.kernel.errors import invalid
 type Period = Literal["24h", "7d", "30d"]
 
 PERIODS: tuple[Period, ...] = ("24h", "7d", "30d")
-STEP = 300  # seconds: a pass keeps one sample per slot of STEP seconds
-KEEP_S = 31 * 86400  # a sample older is dropped
+STEP = 300
+KEEP_S = 31 * 86400
 SPAN_S: dict[Period, int] = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
-BUCKET_S: dict[Period, int] = {"24h": STEP, "7d": 1800, "30d": 3600}  # seconds a point of the period gathers
+BUCKET_S: dict[Period, int] = {"24h": STEP, "7d": 1800, "30d": 3600}
 
 
 def checked_period(period: str) -> Period:

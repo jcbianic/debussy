@@ -7,7 +7,7 @@ from debussy.kernel.views import View
 
 class RunnerView(View):
     id: str  # `''` for the Hub's; never shown to a person (its name is)
-    director: str  # the login of its Director, `''` for the Hub's: the shared work
+    director: str
     name: str
     joined_at: str
     seen_at: str

@@ -26,7 +26,7 @@ class JobView(View):
     id: int
     owner: str
     owner_name: str
-    owner_where: list[JobPlace]  # the places to show beside it, as they were named when it was deposited (the agent first)
+    owner_where: list[JobPlace]
     command: str
     cwd: str
     state: State
@@ -38,14 +38,14 @@ class JobView(View):
     timeout_s: int
     group_key: str  # the group it was born in (a board's id; empty: none) and the share of the jobs running at once that group had
     group_share: int
-    place: int | None  # a job that waits: its place in line, 1 the next to start
-    held_by: str  # a job that waits: why, in words
+    place: int | None
+    held_by: str
     lost: bool  # it ended with no return code: its supervisor vanished
     mem_limit_mib: int  # the memory limit it was born with (0: none), the most its tree weighed (None: never measured), and `memory` when the queue killed it for it
     peak_mib: int | None
     stopped_by: Literal["", "memory"]
     ending: d.Ending = ""  # how it ended, in one word (`model.ending`): "" while it lives
-    detached: bool = False  # asked detached: its owner left to do something else, and is told when it ends
+    detached: bool = False
 
 
 class OutputView(View):
@@ -82,7 +82,7 @@ class QueueCeilings(View):
     timeout_max: int = d.TIMEOUT_MAX
     hold_at: str
     hold_at_source: d.Source
-    mem_mib: int  # what a job queued now is born with, MiB; 0 is no limit
+    mem_mib: int
     mem_source: d.Source
     mem_min_mib: int = d.MEM_MIN_MIB
     mem_max_mib: int = d.MEM_MAX_MIB
@@ -96,5 +96,5 @@ class SetQueueCeilings(BaseModel):
     cap: StrictInt | None = None  # strict: `true` is not a cap of 1
     timeout_s: StrictInt | None = None
     hold_at: str | None = None
-    mem_mib: StrictInt | None = None  # MiB; 0 is no limit
+    mem_mib: StrictInt | None = None
     reset: list[str] = []

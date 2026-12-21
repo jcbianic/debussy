@@ -17,34 +17,34 @@ from typing import Literal
 from debussy.git import BranchChanges, Drift, FilePatch
 from debussy.kernel import clock
 
-STATES = ("off", "starting", "up", "failed")  # a server's state
-START_WITHIN = 60.0  # the seconds a server may take to answer on its port before it has failed (`timeout`)
-LIFETIME = 3600.0  # the seconds from its launch to its end of life (`Server.until`; the sweep stops a server that is up past it: `expired`)
-CAP = 2  # the servers that live (`starting` or `up`) at once under one root: a third launch is refused
-CHECK_EVERY = 60.0  # the seconds between two looks at the addresses a server listens on
-TAIL = 20  # the lines of the end of its log that a server shows
-GRACE = 5.0  # the seconds a group gets, once told to end, before it is killed
-TAIL_MAX = 4000  # the characters of the end of a command's output that `Ran` keeps
-Act = Literal["none", "write", "stop"]  # what a transition asks: nothing, the record written, the group ended then the record written
+STATES = ("off", "starting", "up", "failed")
+START_WITHIN = 60.0
+LIFETIME = 3600.0
+CAP = 2
+CHECK_EVERY = 60.0
+TAIL = 20
+GRACE = 5.0
+TAIL_MAX = 4000
+Act = Literal["none", "write", "stop"]
 
 
-SITE_OPEN, SITE_CLEAR, SITE_CLONE = "site.open", "site.clear", "site.clone"  # the orders of the family `site` (ADR 0106)
+SITE_OPEN, SITE_CLEAR, SITE_CLONE = "site.open", "site.clear", "site.clone"
 SITE_ROOT, SITE_DIR = "runtime", "sites"  # a key at an atelier: `runtime:sites/<owner>[/<work>]`; its clones are `runtime:clones/<name>`
 
 
 @dataclass(frozen=True)
 class Place:
-    home: str  # the owner's folder, out of any repository
-    works: tuple[str, ...]  # a work folder per repository, in the order they were given, empty at its birth
+    home: str
+    works: tuple[str, ...]
     runner: str = ""  # the runner the folder is opened at, by an order (ADR 0106); empty: here, at the Hub
 
 
 @dataclass(frozen=True)
 class Changes:
-    branch: str = ""  # the branch found, empty: none in any clone
+    branch: str = ""
     files: tuple[FilePatch, ...] = ()
-    commit: str = ""  # the branch's last commit, the short id, of the first clone that has it
-    reads: tuple[BranchChanges, ...] = ()  # what each clone said, in the order asked: its refs found or missing, and why
+    commit: str = ""
+    reads: tuple[BranchChanges, ...] = ()
     fresh: tuple[bool, ...] = ()  # for each read, fetched under a minute before it (ADR 0103 D6); False: no fetch was made
     copied: tuple[str, ...] = ()  # for each read, the `owner/name` of the seat's copy it was read on; empty for a clone (ADR 0103 D6)
 
@@ -83,7 +83,7 @@ class Server:
     why: str = ""
     code: int | None = None
     tail: tuple[str, ...] = ()
-    within: int = int(START_WITHIN)  # the seconds it has to answer on its port
+    within: int = int(START_WITHIN)
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ class Record:
     up: float = 0.0
     why: str = ""
     code: int | None = None
-    checked: float = 0.0  # when the addresses it listens on were last looked at (0: never)
+    checked: float = 0.0
     within: float = 0.0  # the seconds its launch was given to answer (a recipe's `ready`); 0: the Worksites' default
 
 

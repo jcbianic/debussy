@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from debussy.kernel.errors import DomainError
 from debussy.kernel.views import View
 
-NAME_MAX = 60  # a persona's name: one line
+NAME_MAX = 60
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,7 @@ class Persona:
 
     word: str = ""
     name: str = ""
-    face: str | None = None  # a relative path in the instance's repository
+    face: str | None = None
     personality: str | None = None
 
 
@@ -58,8 +58,8 @@ class PersonaView(View):
     agent_name: str = ""
     state: str = "own"  # `own`, `pulled` from a library (its line `[[persona]]`) or `offered` by one, not pulled yet
     source: str = ""
-    version: str = ""  # the short id of the version a pulled persona is at
-    update: str = ""  # the short id of the version its source holds when the file differs there
+    version: str = ""
+    update: str = ""
 
 
 class NewPersona(BaseModel):

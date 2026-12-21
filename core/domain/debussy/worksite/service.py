@@ -71,7 +71,7 @@ _LEADER = [
     "-c",
     '"$@"; echo $? > "$0"',
 ]  # the command is positional words, never read by the shell; `$0` is the file of its code
-_TAIL_BYTES = 64 * 1024  # how much of the end of a log is read for its last lines
+_TAIL_BYTES = 64 * 1024
 
 
 class Worksites:
@@ -238,10 +238,10 @@ class Worksites:
         if runner := self._where(key):
             if self._runners is not None:
                 self._runners.order(runner, SITE_CLEAR, json.dumps({"key": key}), key)
-            return []  # what the atelier keeps is said by its report
+            return []
         if self._root is None:
             return []
-        self.stop(key, why="stop")  # what runs ends before its folder goes
+        self.stop(key, why="stop")
         home = self._root / key
         kept = [p for p in sorted(home.iterdir()) if p.is_dir() and self._unpushed(p)] if home.is_dir() else []
         for p in home.iterdir() if kept else ():

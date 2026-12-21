@@ -59,7 +59,7 @@ class InPlace:
         return None
 
 
-type Touched = Callable[[str], None]  # says a path (relative to the draft's root) a verb wrote or removed
+type Touched = Callable[[str], None]
 
 _open: ContextVar[tuple[Draft, list[str]] | None] = ContextVar("draft-gesture", default=None)
 
@@ -88,9 +88,7 @@ class Gestures:
         The price, accepted (ADR 0095: a read reads apart and writes nothing): a draft where nothing waits is not put back on `origin` by a
         read, so it may lag behind it. The next gesture (`at`, then `root`) puts it back. A reader that merges the draft with the instance's
         own folder, as `installs` does, still counts what the instance gained."""
-        if (
-            self._folder is None or self.draft.folder == self._folder or not self.draft.folder.is_dir()
-        ):  # in place: written where it is read
+        if self._folder is None or self.draft.folder == self._folder or not self.draft.folder.is_dir():
             return path
         return self.draft.folder / path.relative_to(self._folder)
 

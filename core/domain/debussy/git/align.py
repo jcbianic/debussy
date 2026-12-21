@@ -18,19 +18,19 @@ from debussy.kernel.errors import refused
 
 @dataclass(frozen=True)
 class Standing:
-    branch: str  # the root's branch ("HEAD" when detached)
-    default: str  # the remote's default branch, as `origin/HEAD` names it
-    ahead: int  # commits the root has that `origin/<default>` has not
-    behind: int  # commits `origin/<default>` has that the root has not (as of the last fetch)
-    modified: tuple[str, ...] = ()  # tracked files that differ from HEAD, staged or not
-    untracked: tuple[str, ...] = ()  # files git does not track and does not ignore
+    branch: str
+    default: str
+    ahead: int
+    behind: int
+    modified: tuple[str, ...] = ()
+    untracked: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class Forwarded:
-    start: str  # the full id of the commit the root was on
-    end: str  # and the one it is on now
-    paths: tuple[str, ...] = ()  # what changed between them
+    start: str
+    end: str
+    paths: tuple[str, ...] = ()
 
 
 def _ask(root: Path, *args: str) -> Done:

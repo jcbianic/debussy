@@ -74,7 +74,7 @@ class HostView(View):
     cpu_wait: float | None
     mem_total: int | None
     mem_available: int | None
-    mem_used: int | None  # the total minus what is available
+    mem_used: int | None
     swap_total: int | None
     swap_used: int | None
     disk_used: int | None
@@ -106,10 +106,10 @@ class PointView(View):
     mem: float | None
     swap: float | None
     disk: float | None
-    gap: bool  # no sample in the bucket before: the line stops here
+    gap: bool
     cpu_c: float | None  # in °C, the mean of the hottest CPU; None where no temperature was read, never 0
     nvme_c: float | None
-    pressure: int | None  # the bucket's worst thermal pressure (macOS), 0 to 4
+    pressure: int | None
 
 
 class HostHistory(View):

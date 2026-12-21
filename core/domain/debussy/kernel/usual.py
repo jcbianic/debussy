@@ -5,8 +5,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import median
 
-USUAL_MIN = 8  # the values below which a figure has no usual range yet
-HAMPEL = 3 * 1.4826  # three scaled median absolute deviations
+USUAL_MIN = 8
+HAMPEL = 3 * 1.4826
 
 
 @dataclass(frozen=True)

@@ -20,9 +20,7 @@ from contextlib import AbstractContextManager
 
 from debussy.kernel.sqlite import Ledger
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one. `state` is `model.STATES`, written twice:
-# the table is the hard bound (`test_every_state_the_model_names_is_one_the_table_accepts`).
+# One entry of `schema.MIGRATIONS` each. `state` is `model.STATES`, written twice: the table is the hard bound (`test_every_state_the_model_names_is_one_the_table_accepts`).
 SCHEMA_V1 = """
     CREATE TABLE jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, command TEXT NOT NULL, cwd TEXT NOT NULL,
@@ -31,26 +29,23 @@ SCHEMA_V1 = """
       timeout_s INTEGER NOT NULL);
 """
 
-# The instance's ceilings: one row, a column each, null for what was not set (the environment's, else the code's). The bounds are
-# `model.CAP_*`, `TIMEOUT_*` and `HOLD_LEVELS`, written twice: these constraints are the hard ones (a migration is never rewritten).
+# The instance's ceilings: one row, a column each, null for what was not set. The bounds are `model.CAP_*`, `TIMEOUT_*` and `HOLD_LEVELS`, written twice: these constraints are the hard ones (a migration is never rewritten).
 SCHEMA_V2 = """
     CREATE TABLE queue_ceilings (
       id INTEGER PRIMARY KEY CHECK (id = 1), cap INTEGER CHECK (cap BETWEEN 1 AND 8),
       timeout_s INTEGER CHECK (timeout_s BETWEEN 60 AND 86400), hold_at TEXT CHECK (hold_at IN ('warn', 'bad')));
 """
 
-# The terms of a job's group, copied when it was queued (a board's id and its share of the jobs running at once; empty and 0: none).
+# The terms of a job's group, copied when it was queued; empty and 0: none.
 SCHEMA_V3 = """
     ALTER TABLE jobs ADD COLUMN group_share INTEGER NOT NULL DEFAULT 0;
 """
 
-# The environment a job was asked in, as JSON: the caller's (its PATH, its variables), which the job runs in whichever process starts it.
 SCHEMA_V4 = """
     ALTER TABLE jobs ADD COLUMN env TEXT NOT NULL DEFAULT '{}';
 """
 
-# What a job's memory came to (ADR 0052, D9): the limit it was born with (0: none), the most its tree weighed (null: never measured), and
-# `stopped_by`, `memory` for a job the queue killed for it. `stopped_by` is `model`'s `Stopped`, written twice.
+# What a job's memory came to (ADR 0052, D9): the limit it was born with (0: none), the most its tree weighed (null: never measured), and `stopped_by` (`model`'s `Stopped`, written twice), `memory` for a job the queue killed for it.
 SCHEMA_V5 = """
     ALTER TABLE jobs ADD COLUMN mem_limit_mib INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE jobs ADD COLUMN peak_mib INTEGER;
@@ -62,20 +57,16 @@ SCHEMA_V6 = """
     ALTER TABLE queue_ceilings ADD COLUMN mem_mib INTEGER CHECK (mem_mib = 0 OR mem_mib BETWEEN 64 AND 1048576);
 """
 
-# A job asked detached (its owner left to do something else, and is told when it ends), and when it was told (null: not yet).
 SCHEMA_V7 = """
     ALTER TABLE jobs ADD COLUMN detached INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE jobs ADD COLUMN told_at TEXT;
 """
 
-# A job's label, a few words that say what it is for (null: none, which every job born before had).
 SCHEMA_V8 = """
     ALTER TABLE jobs ADD COLUMN label TEXT;
 """
 
-# The jobs by state, in the order they were asked: the line (`queued`, `running`) is read at every pass and every ask without scanning
-# every job that ever ran; and the detached jobs not told yet, few, apart (`untold` names it: with no statistics, SQLite would take
-# `jobs_state` and read every job that ended).
+# The jobs by state, in the order they were asked: the line is read at every pass without scanning every job that ever ran; and the detached jobs not told yet, few, apart (`untold`: with no statistics, SQLite would take `jobs_state` and read every job that ended).
 SCHEMA_V9 = """
     CREATE INDEX jobs_state ON jobs(state, id);
     CREATE INDEX jobs_untold ON jobs(id) WHERE detached = 1 AND told_at IS NULL;
@@ -86,15 +77,13 @@ SCHEMA_V10 = """
     ALTER TABLE queue_ceilings ADD COLUMN paused_at TEXT;
 """
 
-# Who a job is for, as a person reads it, copied when it was queued (ADR 0052, card 88): the owner's name, and the places to show beside
-# it as JSON, a list of `[key, name]`. Empty: a job from before, shown by its key.
+# Who a job is for, as a person reads it, copied when it was queued (ADR 0052): the owner's name and the places to show beside it, as JSON `[key, name]`. Empty: a job from before, shown by its key.
 SCHEMA_V11 = """
     ALTER TABLE jobs ADD COLUMN owner_name TEXT NOT NULL DEFAULT '';
     ALTER TABLE jobs ADD COLUMN owner_where TEXT NOT NULL DEFAULT '[]';
 """
 
-# The jobs of an owner, in the order they were asked: a card's timeline reads those of its sessions every few seconds, and a table that is
-# never purged is not read whole for it (`of` names the index, as `untold` does).
+# The jobs of an owner, in the order they were asked: a card's timeline reads those of its sessions every few seconds, and a table never purged is not read whole for it (`of` names the index).
 SCHEMA_V12 = """
     CREATE INDEX jobs_owner ON jobs(owner, id);
 """
@@ -104,7 +93,7 @@ _CEILING_COLUMNS = {
     "timeout": "timeout_s",
     "hold_at": "hold_at",
     "mem": "mem_mib",
-}  # what the Director names, the column that holds it
+}
 
 
 class QueueStore:

@@ -32,7 +32,7 @@ DEFAULT_BRANCHES = ("HEAD", "main")
 class Done:
     code: int  # git's exit code; -1 when it could not run or did not answer in time
     out: str
-    err: str  # what it said on its errors, or why it could not run
+    err: str
 
     @property
     def ok(self) -> bool:

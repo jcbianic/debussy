@@ -13,8 +13,7 @@ from contextlib import AbstractContextManager
 from debussy.host.model import Reading, Sensor, SensorKind
 from debussy.kernel.sqlite import Ledger
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. A change of this table is a
-# new constant here and a new entry at the end of that tuple, never an edit of an old one.
+# One entry of `schema.MIGRATIONS` each: a change of this table is a new constant here and a new entry at the end of that tuple, never an edit of an old one.
 SCHEMA_V1 = """
     CREATE TABLE host_samples (
       at TEXT PRIMARY KEY, cores INTEGER NOT NULL, load REAL, cpu_wait REAL, mem_total INTEGER, mem_available INTEGER,
@@ -31,7 +30,7 @@ SCHEMA_V2 = """
 _COLUMNS = (
     "at", "cores", "load", "cpu_wait", "mem_total", "mem_available", "swap_total", "swap_used", "disk_used", "disk_free",
 )  # fmt: skip
-_KINDS: tuple[SensorKind, ...] = ("cpu", "nvme")  # the kinds of sensor a sample keeps, the hottest of each in `<kind>_c`
+_KINDS: tuple[SensorKind, ...] = ("cpu", "nvme")
 
 
 class HostStore:

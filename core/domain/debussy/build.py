@@ -58,25 +58,25 @@ class Debussy:
 
     sessions: session.Sessions
     assignments: agent.Assignments
-    documents: Documents  # the documents an agent keeps, read and edited from its page (ADR 0068), beside Agent
-    library: Upstream  # the instance's fonds, below the bricks: what it pulls from a library and keeps (the avatars: `library.avatars`, ADR 0116)
+    documents: Documents
+    library: Upstream
     boards: board.Boards
     cards: card.Cards
-    plans: Plan  # what the Director means to do before a card is born (ADR 0110): the plan's intakes, above Board and Card
-    journal: Journal  # the journal read at any scope, by the readers of Card and of Board (ADR 0070)
+    plans: Plan
+    journal: Journal
     host: Host
     queue: Queue
     instance: instance.Keeper
     runtime: runtime.Runtime
-    runners: runners.Runners  # the register of the places where runs happen, the Hub's own among them (ADR 0106)
+    runners: runners.Runners
     account: account.Accounts
-    settings: Settings  # where the state is and which instance runs: what an extension reads to wire itself
+    settings: Settings
     mark: Callable[[bool], str | None]  # `Ledger.mark` and the instance's stamp (`marking`): what the gateway watches (ADR 0087)
     metered: Callable[
         [], AbstractContextManager[LedgerTime]
     ]  # `Ledger.metered`: what a scope took of the ledger's lock (the gateway's requests, the pass)
     reading: Callable[[], AbstractContextManager[None]]  # `Ledger.reading`: a scope whose reads wait for no lock (the gateway's, ADR 0095)
-    extensions: Extensions  # the instance's extensions, loaded after the bricks (`kernel.extension`, ADR 0057)
+    extensions: Extensions
 
     def ranking(self) -> session.Rank | None:
         """The order of what waits for a place, as the instance's `[priority]` says it (ADR 0038): a session by the kind of post the agent
@@ -128,7 +128,7 @@ class Debussy:
             return done
 
         return {
-            # Account's pass comes first: the PACE barrier of Session's pass judges the reading the probe has just made fresh (card 109)
+            # Account's pass comes first: the PACE barrier of Session's pass judges the reading the probe has just made fresh
             "quota": step("quota", self.account.sample),
             "runners": step("runners", self.runners.sweep),
             "sessions": step("sessions", lambda: self.sessions.sweep(self.ranking())),
@@ -316,7 +316,7 @@ def build(settings: Settings | None = None) -> Debussy:
 def _wired(s: Settings, ledger: Ledger) -> Debussy:
     """Every brick wired on `ledger`, the extensions not loaded yet. On a ledger new on this machine, the bricks adopt what the instance's
     repository carries as they wire (ADR 0076, D7): whoever creates the ledger wires them, `init_ledger` too."""
-    register = runners.wire(ledger, s.runtime / "runners")  # the register of the runners, below the bricks
+    register = runners.wire(ledger, s.runtime / "runners")
     sessions = session.wire(
         ledger,
         s,
@@ -327,7 +327,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
             accounts.holds() if runner == HUB else ""
         ),  # a runner's quota is unknown until its account is read there (ADR 0085)
     )  # the quota's pace holds a run back, said by Account from the ledger alone; an assignment says at each launch of its sessions when they give way and the tools they must have, and how a person reads them
-    draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own (card 331); else None: written in place
+    draft = instance.drafting(s)  # the instance's draft when its folder is a repository of its own; else None: written in place
     upstream = library.wire(
         s,
         draft,
@@ -354,10 +354,8 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         paused=lambda owner: any(k.aside for k in cards.known([owner]).values()),
         upstream=upstream,
         draft=draft,
-    )  # the agents the bricks above declare, the posts they give and who holds them (the instance's first), their work, what none runs
-    docs = documents.wire(
-        s, draft, kept=lambda id: assignments.kept(id), repo=lambda: product_clone(boards, s)
-    )  # the documents an agent keeps: it gives what an agent keeps (`kept`), the boards where the Product's clone is
+    )
+    docs = documents.wire(s, draft, kept=lambda id: assignments.kept(id), repo=lambda: product_clone(boards, s))
     boards = board.wire(
         ledger,
         s,
@@ -384,7 +382,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         upstream=upstream,
         draft=draft,
         mark=ledger.mark,
-    )  # the line is wired below
+    )
     cards = card.wire(
         ledger,
         s,
@@ -399,7 +397,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         history=lambda owners: card_history(line)(owners),
         runners=register,
     )  # a request wakes its post; a card is judged by its board's cycles (ADR 0065, D10); its jobs are the queue's
-    journal = Journal(ledger, readers=(cards.reader(), boards.reader()))  # what each owner's lines say is its reader's
+    journal = Journal(ledger, readers=(cards.reader(), boards.reader()))
     machine = host.wire(ledger, s)
     line = queue.wire(
         ledger,
@@ -407,7 +405,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         pressure=queue_pressure(machine),
         terms_for=queue_terms(cards, boards),
         named_for=queue_named(sessions, assignments, cards),
-    )  # the root reads the machine, the boards and the agents for it
+    )
     plans = plan.wire(
         ledger,
         file=s.instance.folder / "plans" / "plan.toml" if s.instance else None,
@@ -416,7 +414,7 @@ def _wired(s: Settings, ledger: Ledger) -> Debussy:
         agents=assignments,
         directors=s.directors.logins,
         runners=register,
-    )  # above Board and Card, beside the instance's module; its file is read where the boards' folder is
+    )
     return Debussy(
         sessions=sessions,
         assignments=assignments,

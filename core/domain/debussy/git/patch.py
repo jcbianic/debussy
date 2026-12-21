@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-CUT = 400  # rows of one file kept; `truncated` says the rest was dropped
+CUT = 400
 
 Kind = Literal["edit", "write"]
 RowKind = Literal["hunk", "add", "del", "ctx"]

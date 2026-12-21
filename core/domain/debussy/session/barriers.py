@@ -80,7 +80,7 @@ def _pace(f: Facts) -> Held | None:
     return Held("PACE", f.pace) if f.pace else None
 
 
-CODES = ("ABSENT", "CAPACITY", "BUDGET", "PACE")  # what a soft barrier says it is, as a session keeps it (`Sessions` rows)
+CODES = ("ABSENT", "CAPACITY", "BUDGET", "PACE")
 HARD: tuple[Callable[[Facts], Refused | None], ...] = (_paused,)
 SOFT: tuple[Callable[[Facts], Held | None], ...] = (_absent, _capacity, _budget, _pace)
 

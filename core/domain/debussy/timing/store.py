@@ -145,7 +145,7 @@ def compact_day(directory: Path, day: datetime.date) -> None:
     try:
         raw = source.read_bytes()
     except FileNotFoundError:
-        return  # another one did it
+        return
     rows = fold(parse(raw.decode(errors="replace")))
     text = "".join(json.dumps(r, sort_keys=True, separators=(",", ":")) + "\n" for r in rows)
     data = gzip.compress(text.encode(), compresslevel=9, mtime=0)

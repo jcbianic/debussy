@@ -32,7 +32,7 @@ CONTEXT = ("DEBUSSY_HOME", "DEBUSSY_INSTANCE", "DEBUSSY_RUNTIME", "VIRTUAL_ENV",
 LAUNCHER = "debussy"
 KEPT = ("DEBUSSY_TOKEN", "DEBUSSY_JOB_ID")  # the `DEBUSSY_*` of a client that the gateway relays: its token, and the job it runs under
 CODE = ("PYTHONPATH", "PYTHONHOME", "UV_PROJECT_ENVIRONMENT")  # which code runs the seat's CLI: the work never chooses it
-WHO = ("DEBUSSY_SESSION_ID", "DEBUSSY_RUN_ID")  # who asks: told by a token alone
+WHO = ("DEBUSSY_SESSION_ID", "DEBUSSY_RUN_ID")
 
 
 def carried(base: Mapping[str, str]) -> dict[str, str]:

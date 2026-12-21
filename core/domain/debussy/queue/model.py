@@ -44,9 +44,9 @@ CAP_DEFAULT, CAP_MIN, CAP_MAX = 1, 1, 8
 TIMEOUT_DEFAULT, TIMEOUT_MIN, TIMEOUT_MAX = 30 * 60, 60, 24 * 3600
 HOLD_LEVELS = ("warn", "bad")
 HOLD_DEFAULT = "bad"
-CEILINGS = ("cap", "timeout", "hold_at", "mem")  # what the Director sets, and hands back by these names
+CEILINGS = ("cap", "timeout", "hold_at", "mem")
 MEM_MIN_MIB, MEM_MAX_MIB = 64, 1 << 20
-PAUSED_WHY = "file en pause"  # why a job waits while the Director holds the line, and what the instance's attention says of it
+PAUSED_WHY = "file en pause"
 START_GRACE = 60
 JOB_ENV = "DEBUSSY_JOB_ID"
 

@@ -91,12 +91,12 @@ from debussy.kernel.errors import DomainError, invalid, not_found
 from debussy.kernel.views import View
 
 FILE = "debussy.toml"
-INSTANCE_KEYS = ("id", "name", "version", "channel", "icon", "product", "language", "steward", "curtain")  # what `[instance]` may say
+INSTANCE_KEYS = ("id", "name", "version", "channel", "icon", "product", "language", "steward", "curtain")
 ID = re.compile(r"[a-z0-9][a-z0-9-]*")
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 PRODUCT = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-Channel = Literal["stable", "nightly"]  # the tags of Debussy an instance takes (ADR 0015, C1)
-Language = Literal["fr", "en"]  # the languages of the console (ADR 0069): the instance's is the one a browser that chose none gets
+Channel = Literal["stable", "nightly"]
+Language = Literal["fr", "en"]
 
 
 class Priority(View):
@@ -116,7 +116,7 @@ class Priority(View):
         )
 
 
-RUNNERS_PORT = 3152  # where the door of the runners listens when `[runners]` gives no port
+RUNNERS_PORT = 3152
 GATEWAY_PORT, CONSOLE_PORT = 3151, 3150  # where `debussy start` listens when nothing says otherwise: the only place they are written
 
 
@@ -133,7 +133,7 @@ class Ports(View):
     console: int = CONSOLE_PORT
 
 
-Origin = Literal["option", "environment", "debussy.toml", "default"]  # where a port came from
+Origin = Literal["option", "environment", "debussy.toml", "default"]
 
 
 def port(env: Mapping[str, str], key: str, instance: Instance | None) -> tuple[int, Origin]:
@@ -176,7 +176,7 @@ class Relief(View):
 ARCHIVE_AFTER = 7 * 24 * 60  # how long a finished card waits for its archivist when the file says none, in minutes: a week
 ARCHIVE_AFTER_MAX = 365 * 24 * 60
 AFTER = re.compile(r"(\d{1,4})([mhd])")
-AFTER_UNIT = {"m": 1, "h": 60, "d": 24 * 60}  # in minutes
+AFTER_UNIT = {"m": 1, "h": 60, "d": 24 * 60}
 
 
 class Archive(View):
@@ -188,7 +188,7 @@ class Archive(View):
     prune: bool = False
 
 
-Group = tuple[str, tuple[str, ...]]  # a group of boards as `[[groups]]` writes it: its name ("": none) and its boards' ids, in order
+Group = tuple[str, tuple[str, ...]]
 
 
 class Instance(View):
@@ -200,27 +200,23 @@ class Instance(View):
     language: Language = "fr"
     product: str | None = None
     ports: Ports = Ports()
-    listen: str = Field(default=LOOPBACK, exclude=True)  # `[listen] address` as written: `debussy start` judges it (stack.listen_refusal)
-    listen_written: bool = Field(default=False, exclude=True)  # whether `[listen]` writes it: where the address came from
-    runners_listen: str = Field(
-        default="", exclude=True
-    )  # `[runners] listen` as written, "" when the door is not asked for (stack.runners_refusal)
-    runners_port: int = Field(default=RUNNERS_PORT, exclude=True)  # `[runners] port`
+    listen: str = Field(default=LOOPBACK, exclude=True)
+    listen_written: bool = Field(default=False, exclude=True)
+    runners_listen: str = Field(default="", exclude=True)
+    runners_port: int = Field(default=RUNNERS_PORT, exclude=True)
     channel: Channel = Field(default="stable", exclude=True)  # the console reads it in an update check, which it acts on
-    ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)  # the keys `[ports]` writes: the others are the defaults
+    ports_written: frozenset[str] = Field(default=frozenset(), exclude=True)
     priority: Priority = Field(default=Priority(), exclude=True)  # the engine's, not the console's: no view of the instance carries it
-    relief: Relief = Field(default=Relief(), exclude=True)  # the same
-    archive: Archive | None = Field(default=None, exclude=True)  # `[archive]`: None, the instance archives no card by itself
-    groups: tuple[Group, ...] = Field(default=(), exclude=True)  # `[[groups]]` as written, in order; the boards' own words are Board's
-    steward: Any = Field(
-        default=None, exclude=True
-    )  # its Instance Steward's post as written, read by the instance's module; None: unwritten
+    relief: Relief = Field(default=Relief(), exclude=True)
+    archive: Archive | None = Field(default=None, exclude=True)
+    groups: tuple[Group, ...] = Field(default=(), exclude=True)
+    steward: Any = Field(default=None, exclude=True)
     extensions: Any = Field(
         default=None, exclude=True
     )  # `[extensions]` as written, read by `kernel.extension`: a table that does not read stops nothing
 
 
-LOCAL = ".env.local"  # the instance's settings for this machine, never versioned
+LOCAL = ".env.local"
 LOCAL_KEYS = (
     "DEBUSSY_GATEWAY_PORT",
     "DEBUSSY_CONSOLE_PORT",
@@ -232,9 +228,7 @@ LOCAL_KEYS = (
 CLAUDE_FOLDER = (
     ".claude-instance"  # Claude Code's folder of the instance, by default: its login and its transcripts, at its root, never versioned
 )
-VIBE_FOLDER = (
-    ".vibe-instance"  # Mistral Vibe's folder of the instance, by default (its `VIBE_HOME`): its key and its session logs, never versioned
-)
+VIBE_FOLDER = ".vibe-instance"
 
 
 def read_local(folder: Path) -> dict[str, str]:
@@ -414,7 +408,7 @@ def _groups(tables: object, bad: Callable[[str], DomainError]) -> tuple[Group, .
 
 
 class ArtifactsFirst(View):
-    first: list[str] = Field(default_factory=list)  # the artifact types every board's cards read first, each once, at its first place
+    first: list[str] = Field(default_factory=list)
     problem: str = ""  # why the list does not read: it is then ignored whole, and Debussy runs on
 
 

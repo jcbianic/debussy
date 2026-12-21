@@ -184,11 +184,9 @@ class Sessions:
         new_id: Callable[[], str] = new_id,
         runners: Runners | None = None,
     ):
-        self._runners = runners  # the register of the places where runs happen (ADR 0106): a session is born at one
+        self._runners = runners
         self._store, self._runner, self._media = SessionStore(ledger), runner, Media(media)
-        self._roots = {
-            k: os.path.abspath(v) for k, v in (roots or {}).items()
-        }  # where each root of a place key is on this machine (`places`)
+        self._roots = {k: os.path.abspath(v) for k, v in (roots or {}).items()}
         self._terms = terms
         self._say = labels
         self._model, self._cap, self._cap_from_env, self._paused, self._pace, self._clock, self._new_id = (
@@ -202,13 +200,11 @@ class Sessions:
         )
         self._lock = ledger.lock  # one connection per process, shared by its threads (the gateway's routes, its pass) and the other bricks
 
-    # ------------------------------------------------------------------------------------------------------------------ writes
-
     def tell(self, req: Tell, caller: Caller = DIRECTOR) -> Told:
         paused, pace, terms = self._paused(), self._pace(self._runner_of(req)), self._terms_of(req)
         with self._acting():
             told, launching = self._tell(req, caller, paused, pace, terms)
-        if launching is not None and not self._launch(launching):  # the message waits for the pass
+        if launching is not None and not self._launch(launching):
             return Told(outcome="held", session=told.session, name=told.name, why="le lancement a échoué : repris par la passe")
         return told
 
@@ -310,15 +306,11 @@ class Sessions:
             waiting = self._store.waiting()
             waiting += [s for s in cut.values() if s.id not in {w.id for w in waiting}]
             runners = {s.runner for s in waiting}
-            budgets = {
-                r: self._budget(r) for r in runners
-            }  # the runs are summed once per runner for the pass: none of its launches adds a cost
-        paces = {
-            r: self._pace(r) for r in runners
-        }  # asked once per runner, the lock released, and only for a runner with a message that waits
+            budgets = {r: self._budget(r) for r in runners}
+        paces = {r: self._pace(r) for r in runners}
         if rank is not None and len(waiting) > 1:
             ranks = {s.id: rank(party_key(s.owner), s.role) for s in waiting}
-            waiting.sort(key=lambda s: ranks[s.id])  # stable: the store's order (oldest first) holds among equals
+            waiting.sort(key=lambda s: ranks[s.id])
         read: dict[str, barriers.Facts] = {}  # what the barriers read of a runner: once for all those it holds, again after one it lets go
         for s in waiting:
             with self._lock:  # the barriers read a session's runner alone: once closed, no word is worth reading after
@@ -328,8 +320,8 @@ class Sessions:
                 s = self._keep_hold(s, admission)
                 if not isinstance(admission, barriers.Go):
                     continue
-            del read[s.runner]  # it may launch: the next one of its runner counts the runs anew
-            r = self._word(party_key(s.owner), s.role)  # the lock released: the owner may read files
+            del read[s.runner]
+            r = self._word(party_key(s.owner), s.role)
             if r is not None and (r.paused or r.refused):
                 continue  # its owner is put aside, or refused (a hook it names, ADR 0118): nothing launches, what waits waits for the resumption, which also re-arms a cut one (ADR 0059, D3, ADR 0094, D5)
             with self._acting():
@@ -353,7 +345,7 @@ class Sessions:
         code, why = (admission.code, admission.why) if isinstance(admission, barriers.Held) else ("", "")
         if (s.hold_code, s.hold_why) != (code, why):
             with self._store.transaction():
-                return self._store.hold(s, code, why, self._clock() if code else "")  # dated when it is written, by the clock
+                return self._store.hold(s, code, why, self._clock() if code else "")
         return s
 
     def _rearm(self, s: SessionEntry) -> bool:
@@ -367,8 +359,6 @@ class Sessions:
         self._store.add_message(Message(s.id, at, d.CUT_NOTES[kind], by=engine("sweep")))
         self._act("tell", engine("sweep"), s.id, detail=f"reprise après {'le quota' if kind == 'quota' else 'la veille'}", at=at)
         return True
-
-    # ------------------------------------------------------------------------------------------------------------------- reads
 
     def get(self, key: str, *, steps: int = 0, wait_s: float | None = None) -> Detail:
         """A session: its runs, its messages, and with `steps` the last steps of its latest run. With `wait_s`, first wait that long at
@@ -432,7 +422,7 @@ class Sessions:
         that is over: a token dies with its run. The gateway is the only one that checks a token."""
         with self._lock:
             run = self._store.live_run_of(hashlib.sha256(token.encode()).hexdigest()) if token else None
-            if run is None and token and self._runners is not None:  # a run at a runner: the secret of its take, while its order stands
+            if run is None and token and self._runners is not None:
                 order = self._runners.taken_with(token)
                 found = self._store.run(order.ref) if order is not None and order.kind.startswith("run.") else None
                 run = found if found is not None and found.live else None
@@ -464,7 +454,7 @@ class Sessions:
                 return Ended(cursor=self._store.last_line())
             found = self._store.settled(after)
             cursor = found[-1][0] if found else after
-            found = [x for x in found if not d.cut(x[1])]  # a run the quota cut is a wait, not an end (ADR 0094, D4)
+            found = [x for x in found if not d.cut(x[1])]
             named = self._store.names(s.owner.ref for _, _, s in found if s.owner.kind == "session")
         names = self._read(named)
         runs = [
@@ -756,8 +746,8 @@ class Sessions:
         sets_cap, sets_budget = req.cap is not None or req.reset_cap, req.budget_usd is not None or req.no_budget
         if not (sets_cap or sets_budget):
             raise invalid("CEILINGS", "un plafond à régler : un `cap` ou `reset_cap`, un `budget_usd` ou `no_budget`")
-        cap = None if req.cap is None else checked_cap(req.cap)  # no cap: `reset_cap`, the other one of the two
-        budget = None if req.budget_usd is None else checked_budget(req.budget_usd, req.period)  # no budget: `no_budget`
+        cap = None if req.cap is None else checked_cap(req.cap)
+        budget = None if req.budget_usd is None else checked_budget(req.budget_usd, req.period)
         by, at = caller.ref, self._clock()  # signed on its own row: Session writes no Journal
         with self._lock, self._store.transaction():
             if sets_cap:
@@ -850,8 +840,6 @@ class Sessions:
             for root, (found, runs) in families.items()
         }
 
-    # --------------------------------------------------------------------------------------------------------------- internals
-
     def _root(self, s: SessionEntry) -> SessionEntry:
         """The head of a session's family: up through its owners while an owner is a session (a cycle stops it). Inside the lock."""
         seen = {s.id}
@@ -887,13 +875,13 @@ class Sessions:
         `carried`: files already kept (a relief's), copied to the message as they are, outside the bound a person's tell has."""
         at = self._clock()
         s, name, start = self._destination(req, caller)
-        title = checked_title(start.title) if s is None and start is not None else ""  # invalid: raised, nothing written
+        title = checked_title(start.title) if s is None and start is not None else ""
         harness = d.checked_harness(start.harness, [t.harness for t in self._runner.traits()]) if s is None and start is not None else ""
         runner = start.runner if s is None and start is not None else ""
         if runner and self._runners is None:
             raise not_found("RUNNER", f"atelier {runner!r} inconnu")
         if runner and self._runners is not None:
-            self._runners.usable(runner)  # unknown: NOT_FOUND, retired: REFUSED; a session is born at a runner that works
+            self._runners.usable(runner)
         instructions = start.instructions if s is None and start is not None else ""
         d.check_files([len(f.data) for f in req.files])
         if not instructions.strip() and not req.files:
@@ -907,7 +895,7 @@ class Sessions:
             )
         created = s is None
         if s is None:
-            assert start is not None  # `target` asks for start options to create
+            assert start is not None
             s = SessionEntry(
                 id=self._new_id(),
                 name=name,
@@ -946,12 +934,12 @@ class Sessions:
             self._act("tell", caller, s.id, live.id, at=at)
             return Told(outcome="queued", session=s.id, name=s.name, run=live.id, n=live.n), None
         if isinstance(admission, barriers.Held):
-            if admission.code in barriers.CODES:  # the soft barriers; a word of its owner (ASIDE, RELIEF) is not one
-                self._store.hold(s, admission.code, admission.why, at)  # why it waits, for a brick above that shows it
+            if admission.code in barriers.CODES:
+                self._store.hold(s, admission.code, admission.why, at)
             self._act("tell", caller, s.id, at=at)
             return Told(outcome="held", session=s.id, name=s.name, why=admission.why), None
         launching = self._prepare(s, caller, terms)
-        assert launching is not None  # a message was just added and no run is live
+        assert launching is not None
         run = launching.run
         self._act("tell", caller, s.id, run.id, at=at)
         return Told(outcome="started" if created else "resumed", session=s.id, name=s.name, run=run.id, n=run.n), launching
@@ -1032,7 +1020,7 @@ class Sessions:
                 f for f in m.names if self._media.path(s.id, f).is_file()
             ]  # a file gone must not stop the pass: it is skipped, and said
             gone = [f for f in m.names if f not in here]
-            kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in here]  # the files come along as files, not as paths
+            kept = [self._media.keep(n.id, self._media.path(s.id, f)) for f in here]
             body = d.SEPARATOR.join([m.body, f"Fichier perdu, non transmis : {', '.join(gone)}"]) if gone else m.body
             self._store.add_message(Message(n.id, m.at, body, by=m.by, files="\n".join(kept)))
         self._store.deliver([m.id for m in pending if m.id is not None], "", at)
@@ -1062,7 +1050,7 @@ class Sessions:
         at = self._clock()
         expects = json.dumps(list(terms.expects)) if terms is not None and terms.expects else ""
         kit = terms.kit if terms is not None and terms.kit is not None else Kit.model_validate_json(s.kit) if s.kit else None
-        kit = self._keyed_kit(kit) if kit is not None else None  # a kit's skills cross the seam as keys, kept or not
+        kit = self._keyed_kit(kit) if kit is not None else None
         run = Run(
             id=self._new_id(),
             session=s.id,
@@ -1082,7 +1070,7 @@ class Sessions:
         )  # a run that failed to launch never reached its harness: this is a birth
         own_id = self._traits(s.harness).own_id
         resume = d.resumes(own_id, s.native, launched)
-        given = kit.prompt() if kit is not None else "" if not s.launch_args else None  # None: launched by `args`, not kept
+        given = kit.prompt() if kit is not None else "" if not s.launch_args else None
         # the run's own, given to its work through the launch; the ledger keeps its hash. A run at a runner has none yet: its token is minted
         # by the take of its order, and proved by `Runners.taken_with` (ADR 0106 D5)
         token = "" if s.runner else secrets.token_urlsafe(32)
@@ -1090,13 +1078,13 @@ class Sessions:
             run,
             instructions=None if given is None else d.digest(given),
             resumed=resume,
-            token_hash=hashlib.sha256(token.encode()).hexdigest() if token else None,  # NULL: none yet
+            token_hash=hashlib.sha256(token.encode()).hexdigest() if token else None,
         )
         if kit is not None and given:
             self._store.keep_instructions(d.digest(given), kit.persona, kit.instructions)
         self._store.save_run(run)
         self._store.deliver([m.id for m in pending if m.id is not None], run.id, at)
-        self._store.hold(self._need(s.id), "", "", "")  # it runs: nothing holds it any more
+        self._store.hold(self._need(s.id), "", "", "")
         self._refresh(s.id)
         if launched and not resume:  # the harness gave no id to resume by: a new session of it, and the trail says so
             self._act("launch", caller, s.id, run.id, detail=f"pas d'id natif du harnais {s.harness} : session neuve de ce harnais", at=at)
@@ -1150,10 +1138,10 @@ class Sessions:
         with self._lock:
             held = self._need(r.session)
             ref = self._ref(r, held)
-        if not held.runner and d.launching(r, self._clock()):  # at a runner there is no process to wait for: its order says
+        if not held.runner and d.launching(r, self._clock()):
             return 0
         ev = self._runner.observe(ref)
-        if ev.waiting:  # its order is not taken yet: it stays `starting`
+        if ev.waiting:
             return 0
         if ev.withdrawn:  # the runner will not run it: as a launch that failed, the run fails and its messages wait again
             with self._lock, self._store.transaction():
@@ -1168,10 +1156,10 @@ class Sessions:
         status = d.settled(ev.alive, ev.exit_code, ev.summary.error)
         with self._lock, self._store.transaction():
             now_r = self._store.run(r.id)
-            if now_r is None or not now_r.live:  # stopped meanwhile
+            if now_r is None or not now_r.live:
                 return 0
             s = self._need(r.session)
-            if ev.native and not s.native:  # the id the harness gave the session, kept at the first observation that carries it
+            if ev.native and not s.native:
                 s = replace(s, native=ev.native)
                 self._store.save_session(s)
             alone = ev.summary.per_run  # the run's own cost, to count as it is (Vibe), not the cumulative of the session (Claude Code)
@@ -1184,7 +1172,7 @@ class Sessions:
             )
             cost = now_r.cost_usd if counted is None else counted.cost
             seen = d.rate_limits_json(ev.summary.rate_limits) or now_r.rate_limits
-            if seen != now_r.rate_limits:  # a new reading of the account's rate limits
+            if seen != now_r.rate_limits:
                 now_r = replace(now_r, rate_limits=seen, rate_limits_at=self._clock())
                 self._store.save_run(now_r)
             lacking = d.missing(json.loads(now_r.expects) if now_r.expects else (), ev.trace.init)

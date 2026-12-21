@@ -118,10 +118,10 @@ from debussy.session import Sessions, Told
 class Waiting(View):
     """What waits in the draft: the subjects of the gestures not published yet, oldest first."""
 
-    armed: bool  # the instance keeps a draft (a repository of its own); False: its definition is written in place
+    armed: bool
     subjects: list[str] = Field(default_factory=list)
-    asked: bool = False  # a publication is asked and not taken yet (the `debussy start` that runs takes it, else the next one)
-    outcome: Outcome | None = None  # how the last publication the Director's gesture asked went
+    asked: bool = False
+    outcome: Outcome | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -142,13 +142,13 @@ class About(View):
 
     debussy: str
     checkout: Path | None = None  # Debussy runs from this checkout (Debussy's own work: its tests); None: installed
-    commit: str | None = None  # the commit of that checkout (its short hash); None: installed, or git does not answer there
+    commit: str | None = None
     instance: Instance | None
-    runtime: Path | None = None  # the instance's state (its Data: the ledger, the runs' files), out of its repository
+    runtime: Path | None = None
     claude_dir: Path | None = None  # Claude Code's folder for this instance: its login (one account per instance) and its transcripts
-    vibe_dir: Path | None = None  # Mistral Vibe's folder for this instance (its `VIBE_HOME`): its key and its session logs
+    vibe_dir: Path | None = None
     pinned: str | None = None  # the version of Debussy the instance pins (its pyproject.toml's tag), which an update moves; None: no tag
-    extensions: tuple[Extension, ...] = ()  # the extensions the instance declares, and how each loaded (loaded, off, absent, failed: why)
+    extensions: tuple[Extension, ...] = ()
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -192,9 +192,9 @@ class Keeper:
         self._repo, self._lib, self._carded = watch, upstream, carded
         self._sessions, self._assignments, self._pause = sessions, assignments, pause
         here = definition.folder if definition else None
-        self._w = Gestures(draft, here)  # where the verbs write the instance's own files, and the gesture each is (card 331)
+        self._w = Gestures(draft, here)
         self._palettes = self._styles = None
-        if upstream is not None:  # the kinds copied as data, each declared on the upstream (ADR 0093, D3, D12)
+        if upstream is not None:
             self._palettes = Copied(
                 upstream, here, "palette", "palettes", palette.fields, PaletteView, a="une palette", the="la palette", adr="D3", draft=draft
             )
@@ -283,7 +283,7 @@ class Keeper:
     def _state(self) -> UpkeepState:
         st = self._upkeep.state()
         runs = self._runtime.about()  # read once: the ledger's version and the rest are of the same moment
-        taker = self._runtime.taker()  # read once
+        taker = self._runtime.taker()
         d = self._draft
         asked = len(d.waiting()) if not taker and d is not None and d.asked() else 0  # git is read only for a dead start with a request
         waits = attention(
@@ -370,7 +370,7 @@ class Keeper:
     def set_icon(self, content: bytes) -> Instance:
         """The definition as its file says it once the icon is written; INVALID for what is no image, or while the file does not read."""
         root = self._need().folder
-        folder = self._w.at(root)  # the draft's: the file is read and written there
+        folder = self._w.at(root)
         suffix = icons.checked(content)
         name = icons.target(read(folder).icon, suffix)
         text = icons.with_icon((folder / FILE).read_text(), name)
@@ -545,9 +545,7 @@ class Keeper:
             self._draft.keep(
                 Outcome(state="published", title=title, url=url, invalid=done.invalid, restart=restart, following=done.following)
             )
-            if (
-                done.following == "asked" and self._folder is not None
-            ):  # the alignment asked an update: the one of the request, if it is for it
+            if done.following == "asked" and self._folder is not None:
                 updating.stamp(self._folder, self._runtime.phase().asked_at, done.pin_after)
         return done
 
@@ -595,7 +593,7 @@ class Keeper:
             if self._folder is not None and drafts.take(self._folder):
                 raise refused("NO_DRAFT", "une publication était demandée, mais l'instance n'a pas de brouillon : la demande est retirée")
             return None
-        if not self._draft.take() or not self._draft.waiting():  # a request with nothing behind it changes no outcome
+        if not self._draft.take() or not self._draft.waiting():
             return None
         self._draft.keep(Outcome(state="publishing"))
         return self._draft.keep(self._published(follow))

@@ -10,17 +10,12 @@ import sqlite3
 
 from debussy.kernel.sqlite import Ledger
 
-# The module's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`, never edited once shipped. An id
-# is one for the whole registry, whatever its kind: the primary key.
+# One entry of `schema.MIGRATIONS` each, never edited once shipped. An id is one for the whole registry, whatever its kind: the primary key.
 SCHEMA_V1 = """
     CREATE TABLE ids (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL);
 """
 
-# The ids a ledger from before the emission (ADR 0076) is given, drawn in SQL for each board of `boards` and each agent it cites (a role
-# of an assignment or of a session, an agent a proposal was made for, an agent that owns an assignment), but those already emitted. The
-# correspondence stays in `id_rekey` for the step that rewrites the files. A draw (a letter, five symbols: `ids.model.draw`) that meets
-# another or an id of the registry is the primary key's refusal: the migration fails, replays at the next start, and the update goes back
-# by itself (ADR 0064). A migration is SQL and cannot call the kernel's clock: `at` is the stamp's shape, written in SQL once, here.
+# The ids a ledger from before the emission (ADR 0076) is given, drawn in SQL for each board and each agent it cites, but those already emitted. The correspondence stays in `id_rekey` for the step that rewrites the files. A draw that meets another or an id of the registry is the primary key's refusal: the migration fails, replays at the next start, and the update goes back by itself (ADR 0064). A migration is SQL and cannot call the kernel's clock: `at` is the stamp's shape, written in SQL once, here.
 _DRAW = " || ".join(
     ["substr('abcdefghjkmnpqrstvwxyz', 1 + abs(random() % 22), 1)"]
     + ["substr('0123456789abcdefghjkmnpqrstvwxyz', 1 + abs(random() % 32), 1)"] * 5

@@ -37,17 +37,17 @@ class _Script:
     alive: bool = True
     rc: int | None = None
     slept_s: float | None = None
-    stream: list[str] = field(default_factory=list)  # the stream-json events the run wrote, one JSON line each
-    result: dict[str, Any] = field(default_factory=dict)  # what the run's `result` event says, so far
+    stream: list[str] = field(default_factory=list)
+    result: dict[str, Any] = field(default_factory=dict)
     window: int = 0
-    served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model served says in `modelUsage`
+    served: dict[str, dict[str, Any]] = field(default_factory=dict)
     transcript: PlaceKey | None = None
     session: str = ""
     token: str = ""
-    native: str = ""  # the id the harness gave the session, once the run says it
-    per_run: bool = False  # the run's `result` says the run's own cost (Vibe), not the session's cumulative (Claude Code)
-    base_total: float = 0.0  # what the session had cost when this run started
-    base_served: dict[str, dict[str, Any]] = field(default_factory=dict)  # what each model had served of it by then
+    native: str = ""
+    per_run: bool = False
+    base_total: float = 0.0
+    base_served: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 class FakeAgent:
@@ -55,12 +55,12 @@ class FakeAgent:
         self._pid = first_pid
         self._known = tuple(known) if known is not None else (claude.TRAITS, vibe.TRAITS)  # it plays every harness the real adapters run
         self._runs: dict[str, _Script] = {}
-        self.launches: list[tuple[Launch, str | None]] = []  # (launch, the session it resumes, None for a new one)
+        self.launches: list[tuple[Launch, str | None]] = []
         self.stopped: list[Ref] = []
         self.refuse = ""
-        self._unready: dict[str, str] = {}  # harness -> why it cannot launch (see `unready`)
-        self._total: dict[str, float] = {}  # the cumulative cost each session has reported, by session
-        self._served: dict[tuple[str, str], dict[str, Any]] = {}  # the cumulative `modelUsage` of each (session, model)
+        self._unready: dict[str, str] = {}
+        self._total: dict[str, float] = {}
+        self._served: dict[tuple[str, str], dict[str, Any]] = {}
 
     def launch(self, launch: Launch) -> Ref:
         return self._register(launch, None)
@@ -70,7 +70,7 @@ class FakeAgent:
 
     def observe(self, ref: Ref, steps: int = 0) -> Events:
         run = self._runs.get(ref.run)
-        if run is None:  # a run this fake never started: a process of an earlier life, gone
+        if run is None:
             return Events(alive=False)
         summary, all_steps, trace = parse_stream(run.stream)
         return Events(
@@ -102,8 +102,6 @@ class FakeAgent:
         self.stopped.append(ref)
         if run := self._runs.get(ref.run):
             run.alive = False
-
-    # ------------------------------------------------------------ the test's script
 
     def say(self, run: str, text: str) -> None:
         self._write(run, {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}})

@@ -38,10 +38,10 @@ from debussy.kernel.stamp import stat_stamp
 from debussy.kernel.views import View
 
 BRANCH = "debussy/draft"  # Debussy's alone: one constant
-FOLDER = "draft"  # in the runtime's folder
+FOLDER = "draft"
 LOCK = "draft.lock"
-PUBLISH = "PUBLISH"  # in the runtime's folder: a publication asked, by a gesture of the Director (card 331, T5)
-PUBLISHED = "PUBLISHED"  # in the runtime's folder: how the last publication went
+PUBLISH = "PUBLISH"
+PUBLISHED = "PUBLISHED"
 
 
 class Outcome(View):

@@ -73,8 +73,8 @@ from debussy.library.model import SHORT, Line, Source, is_folder, parse_source, 
 from debussy.library.personas import Personas
 from debussy.library.skills import Skills
 
-Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]  # the sources and lines now -> the sources and lines to keep
-LOCAL_LIMIT = 65536  # the most `Declared.local` reads of a file, and a kind's `limit` when it says none
+Change = Callable[[list[str], list[Line]], tuple[list[str], list[Line]]]
+LOCAL_LIMIT = 65536
 
 
 def _within(copy: Path, folder: str) -> Path | None:
@@ -123,18 +123,12 @@ class Upstream:
         called: Callable[[], Collection[str]] = lambda: (),
     ):
         self.file, self.home = file, home
-        self.gestures = Gestures(
-            draft, file.parent if file is not None else None
-        )  # where the lockfile is written (card 331), and the gesture
+        self.gestures = Gestures(draft, file.parent if file is not None else None)
         self.fetch, self.refresh = fetch or git.clone, refresh or git.update
-        self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}  # by kind, in the order declared
-        self.avatars = Avatars(self)  # the avatars the sources offer and the instance pulls (ADR 0088), asked of the fonds
-        self.personas = Personas(
-            self, names=names, files=files
-        )  # who plays each agent, and the persona files (ADR 0096): `cast.toml`, `personas/`
-        self.skills = Skills(
-            self, holders=holders, called=called
-        )  # the catalogue of the skills (ADR 0077, ADR 0116); `holders`: the agents that install each; `called`: the skills sessions called
+        self._offered: dict[str, tuple[Callable[[Path], Mapping[str, Path]], str]] = {}
+        self.avatars = Avatars(self)
+        self.personas = Personas(self, names=names, files=files)
+        self.skills = Skills(self, holders=holders, called=called)
 
     def declare(
         self,
@@ -198,8 +192,6 @@ class Declared:
     def _pulled(self) -> Path:
         return self._up.home / "pulled"
 
-    # ------------------------------------------------------------------------------------------------------------------ the lockfile
-
     def director(self, caller: Caller) -> None:
         if not is_director(caller):
             raise refused("DIRECTOR", self._only)
@@ -236,7 +228,7 @@ class Declared:
             before = file.read_text() if file.is_file() else ""
             refs, lines = self._read(drafted=True)
             refs, lines = change(refs, lines)
-            text = lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind), lockfile.foreign(before))  # the rest stays
+            text = lockfile.write(refs, lines, self._kind, lockfile.others(before, self._kind), lockfile.foreign(before))
             tmp = file.with_name(file.name + ".tmp")
             tmp.write_text(text)
             os.replace(tmp, file)
@@ -245,8 +237,6 @@ class Declared:
     def record(self, *lines: Line) -> None:
         """The lines of what was just pulled, added to the lockfile: the last step of a pull, once its files are written."""
         self.edit(lambda refs, now: (refs, [*now, *lines]))
-
-    # ------------------------------------------------------------------------------------------------------------------ the sources
 
     def plug(self, source: Source, caller: Caller, fit: Callable[[Path], DomainError | None] = lambda root: None) -> None:
         """`source` plugged in. Refused to a session, without an instance and for a source plugged already; INVALID for a branch other
@@ -313,8 +303,6 @@ class Declared:
         if root is None:
             return invalid("NO_SUCH_FOLDER", f"{source.folder} n'est pas un dossier de {source.where}")
         return self._up._unfit(source, root) or fit(root)
-
-    # ------------------------------------------------------------------------------------------------------------------ the copies
 
     def copy(self, ref: str) -> Path:
         return self._up._copy(ref)

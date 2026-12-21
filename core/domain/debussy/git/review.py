@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-Placed = tuple[str, int, int, str, str]  # path as the diff names it, first line, last line, side ("new" or "old"), text
+Placed = tuple[str, int, int, str, str]
 
 
 def review_payload(sha: str, body: str, placed: Sequence[Placed], prefix: str = "") -> dict[str, Any]:

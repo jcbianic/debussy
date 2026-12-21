@@ -62,16 +62,16 @@ class Branched:
     branch it follows, empty for none; `gone`: that branch was deleted; `unpushed`: its commits that upstream does not have."""
 
     name: str
-    commit: str  # the short id of its last commit
+    commit: str
     subject: str
-    committed_at: str  # a stamp, UTC
+    committed_at: str
     ahead: int
     behind: int
     upstream: str = ""
     gone: bool = False
     unpushed: int = 0
-    worktree: str = ""  # where it is checked out, empty for nowhere
-    state: WorktreeState | None = None  # what is read of that worktree; None when the branch is not drawn or has none
+    worktree: str = ""
+    state: WorktreeState | None = None
     own: bool = False  # its upstream is the branch of its own name on origin: `unpushed` is then read against its pull request
 
 
@@ -83,13 +83,13 @@ class Topology:
     answered: bool = False
     trunk: str = ""
     trunk_from: str = ""
-    head: str = ""  # the short id of the trunk's last commit
-    fetched_at: str = ""  # a stamp; empty when the clone was never fetched
-    current: str = ""  # the branch checked out at the clone's root; empty for none (detached) or when unknown
-    branches: tuple[Branched, ...] = ()  # the local branches but the trunk, newest first
-    root: WorktreeState | None = None  # the clone's root, read; None when nothing was read
-    detached: tuple[Detached, ...] = ()  # the worktrees on no branch
-    kept: tuple[str, ...] = ()  # for each ref asked to be kept (`clone_tree`'s `keep`), the local branch it found; empty for none
+    head: str = ""
+    fetched_at: str = ""
+    current: str = ""
+    branches: tuple[Branched, ...] = ()
+    root: WorktreeState | None = None
+    detached: tuple[Detached, ...] = ()
+    kept: tuple[str, ...] = ()
 
 
 def _track(track: str) -> tuple[bool, int]:
@@ -174,9 +174,9 @@ def status(out: str) -> tuple[int, bool]:
 class Heading:
     """What the `# branch.*` headers of `status --porcelain=v2 --branch` say."""
 
-    commit: str = ""  # the full id of HEAD; empty before the first commit
-    branch: str = ""  # empty when HEAD is detached
-    upstream: str = ""  # the branch followed, `origin/main`; empty when it follows none
+    commit: str = ""
+    branch: str = ""
+    upstream: str = ""
     ahead: int = 0
     behind: int = 0
     gone: bool = False  # it follows a branch the remote no longer has: headers say the upstream but no `branch.ab`

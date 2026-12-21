@@ -15,8 +15,7 @@ from contextlib import AbstractContextManager
 from debussy.kernel.sqlite import Ledger
 from debussy.plan.model import Feature, Intake, Release
 
-# The brick's part of the ledger's history: each constant is one entry of `debussy.schema.MIGRATIONS`. SCHEMA_V1 holds the whole form
-# of an intake of the first slice (`card`, `horizon` and `seq` included), so that the pull requests that fill it add no migration.
+# One entry of `schema.MIGRATIONS` each. Each slice's schema holds its whole form up front (intakes, then features and dependencies, then releases), so that the pull requests that fill it add no migration.
 SCHEMA_V1 = """
     CREATE TABLE plan_intakes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, board TEXT NOT NULL DEFAULT '', grp TEXT NOT NULL DEFAULT '',
@@ -28,8 +27,6 @@ SCHEMA_V1 = """
     CREATE TABLE plan_definition (text TEXT NOT NULL, read_at TEXT NOT NULL, problem TEXT NOT NULL DEFAULT '');
 """
 
-# SCHEMA_V2 is the whole form of the second slice (features and dependencies), so that the pull requests that fill it add no migration:
-# `plan_blocks` is the dependencies' table, read and written from the next one.
 SCHEMA_V2 = """
     CREATE TABLE plan_features (
       id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, destination TEXT NOT NULL DEFAULT '', horizon TEXT NOT NULL DEFAULT '',
@@ -40,7 +37,6 @@ SCHEMA_V2 = """
     ALTER TABLE plan_intakes ADD COLUMN feature INTEGER REFERENCES plan_features(id);
 """
 
-# SCHEMA_V3 is the whole form of the third slice (releases): a release gathers features, in an order, with an indicative date; delivered, it is frozen.
 SCHEMA_V3 = """
     CREATE TABLE plan_releases (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, date TEXT NOT NULL DEFAULT '', horizon TEXT NOT NULL DEFAULT '',
@@ -48,7 +44,7 @@ SCHEMA_V3 = """
     ALTER TABLE plan_features ADD COLUMN release INTEGER REFERENCES plan_releases(id);
 """
 
-# SCHEMA_V4 is the addressee of an intake (card 424): the login of the Director its card is born in the name of, empty for whoever arms it.
+# The addressee of an intake: the login of the Director its card is born in the name of; empty for whoever arms it.
 SCHEMA_V4 = """
     ALTER TABLE plan_intakes ADD COLUMN addressee TEXT NOT NULL DEFAULT '';
 """

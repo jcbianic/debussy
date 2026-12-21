@@ -36,11 +36,11 @@ KINDS = (
     "style",
     "plugin",
 )  # a table each; a new kind goes last: `write` orders the tables by it
-SHORT = 7  # a version as shown
-FILE = "library.toml"  # in the instance's repository: `[[source]]` tables (`source = "<ref>"`) and a table per kind (a `Line`)
-PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"  # a name GitHub takes for an owner or a repository
-REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")  # owner/repo, GitHub's, and a folder in it
-TREE = re.compile(rf"https://github\.com/(?P<repo>{PART}/{PART})/tree/(?P<branch>[^/\s]+)(?P<folder>(/[^/\s]*)*)")  # a folder's page
+SHORT = 7
+FILE = "library.toml"
+PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+REPOSITORY = re.compile(rf"(?P<repo>{PART}/{PART})(?P<folder>(/[^/\s]+)*)/?")
+TREE = re.compile(rf"https://github\.com/(?P<repo>{PART}/{PART})/tree/(?P<branch>[^/\s]+)(?P<folder>(/[^/\s]*)*)")
 ADDRESS = re.compile(r"(https://|ssh://|git@)[^\s]+")
 NOT_WALKED = re.compile(
     r"|\.{1,2}|\.git", re.IGNORECASE
@@ -55,9 +55,9 @@ def walkable(part: str) -> bool:
 
 @dataclass(frozen=True)
 class Source:
-    ref: str  # as written by the Director, GitHub's address of a folder written short
-    where: str  # its repository's address
-    folder: str = ""  # the folder of the repository it is limited to; empty: the whole repository
+    ref: str
+    where: str
+    folder: str = ""
     branch: str = ""  # the branch GitHub's address of a folder said; only the default one is followed
 
 

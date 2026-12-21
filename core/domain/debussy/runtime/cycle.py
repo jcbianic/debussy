@@ -42,9 +42,9 @@ from debussy.kernel.views import View
 
 Kind = Literal["restart", "update"]
 Stage = Literal["", "preparing", "ready", "switching", "pinning"]
-RESTART = "RESTART"  # in the runtime's folder: a restart asked
-UPDATE = "UPDATE"  # in the runtime's folder: an update asked
-RESTARTED = "RESTARTED"  # in the runtime's folder: how the cycle taken goes, written as it goes
+RESTART = "RESTART"
+UPDATE = "UPDATE"
+RESTARTED = "RESTARTED"
 
 
 class Phase(View):
@@ -53,11 +53,11 @@ class Phase(View):
     state: Literal["nothing", "asked", "going", "done", "failed"] = "nothing"
     kind: Kind | None = None
     asked_at: str = ""
-    done_at: str | None = None  # done or failed: when everything was up again
-    why: str = ""  # failed, or going on after a step failed: which step
-    debussy: str = ""  # done: the version of Debussy that came up
-    target: str = ""  # an update: the version it was asked to reach (empty: its checkout's next commits)
-    stage: Stage = ""  # an update going: where it is (empty: not an update, or over)
+    done_at: str | None = None
+    why: str = ""
+    debussy: str = ""
+    target: str = ""
+    stage: Stage = ""
     pin: str = ""  # what the former code said of a pin it could not push; nothing writes it now, a record may still hold it
 
 
@@ -134,8 +134,6 @@ class Cycle:
             stage=r.stage,
             pin=r.pin,
         )
-
-    # ------------------------------------------------------------------------------------------------------------------ internals
 
     def _stamp(self) -> str:
         return stat_stamp([self._request("update"), self._request("restart"), self._runtime / RESTARTED])

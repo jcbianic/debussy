@@ -82,8 +82,8 @@ class _Lock:
         self._raw = threading.RLock()
         self._reading: contextvars.ContextVar[bool] = contextvars.ContextVar(f"reading-{id(self)}", default=False)
         self._meters: contextvars.ContextVar[tuple[LedgerTime, ...]] = contextvars.ContextVar(f"meters-{id(self)}", default=())
-        self._count = threading.Lock()  # guards the counters, which several threads of one scope update
-        self._mine = threading.local()  # this thread's depth, and the take being timed
+        self._count = threading.Lock()
+        self._mine = threading.local()
 
     def acquire(self, blocking: bool = True, timeout: float = -1) -> bool:
         return self._raw.acquire(blocking, timeout)
@@ -200,7 +200,7 @@ class _Reader:
 
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
-        self.functions = 0  # how many of the ledger's functions it has
+        self.functions = 0
         weakref.finalize(self, _close, conn)
 
 
@@ -213,7 +213,7 @@ class Ledger:
     def __init__(self, path: Path | str, migrations: tuple[str, ...], *, migrate: bool = False):
         self._path = str(path)
         self._migrations = migrations
-        self.migrated_from = 0  # the version the file was at when opened (0: a new file)
+        self.migrated_from = 0
         self.lock = _Lock()  # the writer's one user at a time (every brick on this ledger, every thread); a reader waits for none
         self._functions: list[tuple[str, int, Callable[..., Any]]] = []
         self._readers = threading.local()

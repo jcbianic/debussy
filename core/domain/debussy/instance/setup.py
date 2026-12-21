@@ -20,8 +20,8 @@ from collections.abc import Sequence
 
 from debussy.kernel.views import View
 
-SETUP_THREAD = "setup"  # the thread of the steward's subject that holds the proposal
-SETUP_TOPIC = "Mise en route"  # its title when the text says none
+SETUP_THREAD = "setup"
+SETUP_TOPIC = "Mise en route"
 
 STEPS = ("product", "library", "steward", "proposal", "board", "agents", "card")
 
@@ -29,15 +29,15 @@ STEPS = ("product", "library", "steward", "proposal", "board", "agents", "card")
 class SetupStep(View):
     id: str
     done: bool
-    detail: str = ""  # the proof, when done: what a person reads (the Product, the source, the persona, a count)
+    detail: str = ""
     session: str = ""  # `proposal` only: the session of the subject, to take the conversation up
 
 
 class Setup(View):
     steps: list[SetupStep]
-    next: str  # the first step not done, "" when every one is
-    open: bool  # whether the console shows the region
-    count: int  # how many steps are done
+    next: str
+    open: bool
+    count: int
 
 
 def steps(

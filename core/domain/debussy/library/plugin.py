@@ -17,7 +17,7 @@ from debussy.kernel.errors import invalid
 from debussy.library.skill import SKILL, checked_skill
 
 MANIFEST = ".claude-plugin/plugin.json"
-RESERVED = "debussy"  # the plugin Debussy assembles for every session
+RESERVED = "debussy"
 ORDER = ("skills", "hooks", "agents", "commands", "servers", "others")
 OTHERS = ("lspServers", "outputStyles", "monitors")  # components of the manifest this version does not read, counted so that nothing hides
 

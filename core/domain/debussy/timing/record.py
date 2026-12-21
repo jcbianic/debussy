@@ -21,7 +21,7 @@ from debussy.timing import store
 from debussy.timing.store import day_of
 
 LOG = logging.getLogger("debussy.timing")
-BOUNDS = tuple(10 ** (4 * i / 13) for i in range(14))  # ms: the upper bound of each case, 1 ms to 10 s
+BOUNDS = tuple(10 ** (4 * i / 13) for i in range(14))
 NIGHTLY = 5  # minutes past midnight UTC at which the days older than yesterday are folded into hours
 
 

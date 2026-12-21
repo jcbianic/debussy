@@ -28,7 +28,7 @@ from typing import IO
 from debussy import git
 from debussy.kernel.errors import DomainError
 
-EVERY = 60.0  # the seconds between two fetches of a copy, and between two tries at one that cannot be made
+EVERY = 60.0
 _NAME = re.compile(r"[a-z0-9._-]+/[a-z0-9._-]+")
 
 

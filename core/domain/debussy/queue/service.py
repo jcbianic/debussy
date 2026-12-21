@@ -81,7 +81,7 @@ class Queue:
             sleep,
             poll,
         )
-        self._seen = d.Pressure()  # what the last pass saw of the machine, which `list` says without reading it
+        self._seen = d.Pressure()
         self._reported = Settled(ledger.mark)  # what `report` decides on is the ledger's alone, its refusals aside (ADR 0087, D7)
 
     def submit(
@@ -99,7 +99,7 @@ class Queue:
             raise invalid("TIMEOUT", "le délai est d'au moins une seconde")
         paused, owner = self._paused(), who.key(caller)
         terms = self._terms_for(owner)  # what the owner's group asks, read outside the ledger's lock, kept on the job
-        named = self._named_for(owner)  # who it is, read once too and kept on the job
+        named = self._named_for(owner)
         with self._lock, self._store.transaction():
             now_ = self._now()
             verdict = d.admit(d.Facts(paused, len(self._store.running()), now_.cap))
@@ -265,8 +265,6 @@ class Queue:
                 told += self._store.told(job.id, self._clock())
         self._reported.ran(at)
         return told
-
-    # --------------------------------------------------------------- internal
 
     def _now(self) -> d.Baseline:
         """The ceilings in force: the ledger's where the Director set one, else the environment's, else the code's. Inside the lock."""
