@@ -118,3 +118,12 @@ def test_the_birth_briefs_say_nothing_of_what_a_state_declares():
     a, b = grammar.parse(BOARD), grammar.parse(plain)
     assert prompts.brief("b", a) == prompts.brief("b", b)
     assert prompts.stage("b", a, "plan") == prompts.stage("b", b, "plan")
+
+
+def test_the_workflow_says_a_state_relieves_its_steward_every_n_cards_and_a_state_without_the_setting_says_nothing(world):
+    named(world)
+    world.define("b", BOARD.replace('steward = "d2sxs8"\n', 'steward = "d2sxs8"\nsteward_relieve_after = 5\n'))
+    text = world.boards.workflow("b").text
+    assert "le board le relève toutes les 5 cartes entrées" in text.split("- `landing` ")[1].split("\n- `")[0]
+    world.define("c", BOARD)
+    assert "relève" not in world.boards.workflow("c").text
