@@ -144,6 +144,11 @@ def test_a_line_agent_removed_from_the_library_falls_back_to_unnamed(instance):
 def test_agent_personas_gives_each_agent_what_a_person_reads_of_it_and_a_file_less_one_stays_bare(world):
     ravel = born(world, 'title = "Product Owner"\ndescription = "Tient le cap."\ndepartment = "Tech"\n', persona='name = "Ravel"\n')
     got = world.assignments.agent_personas([ravel, "ghost"])
-    assert (got[ravel].name, got[ravel].title, got[ravel].description, got[ravel].department) == ("Ravel", "Product Owner", "Tient le cap.", "Tech")
+    assert (got[ravel].name, got[ravel].title, got[ravel].description, got[ravel].department) == (
+        "Ravel",
+        "Product Owner",
+        "Tient le cap.",
+        "Tech",
+    )
     assert got["ghost"].has_face is False and (got["ghost"].title, got["ghost"].department) == ("", "")
     assert world.assignments.agent_personas([]) == {}
