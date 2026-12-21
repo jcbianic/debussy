@@ -11,7 +11,7 @@ const GROUPS = [
   { key: "type", field: "types", label: tk("board.delivered.filters.type") },
   { key: "parent", field: "parents", label: tk("board.delivered.filters.parent") },
 ] as const;
-// The release filter (T4) comes after them: it reads GitHub and the clone, so it is a button until opened (`lens`), then says what it is doing, then holds its options.
+// The release filter comes after them: it reads GitHub and the clone, so it is a button until opened (`lens`), then says what it is doing, then holds its options.
 const RELEASE = { key: "release", field: "releases", label: tk("board.delivered.filters.release") } as const;
 const chosen = (field: (typeof GROUPS)[number]["field"] | typeof RELEASE.field, value: string) => (props.filter[field] as string[]).includes(value);
 const toggle = (field: (typeof GROUPS)[number]["field"] | typeof RELEASE.field, value: string) => {

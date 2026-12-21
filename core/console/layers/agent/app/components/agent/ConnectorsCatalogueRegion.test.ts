@@ -27,7 +27,7 @@ test("it asks for /api/connectors and draws each server with its state and its c
   serve(CATALOGUE);
   const { find, findAll } = await mount(Region, props);
   await settle();
-  assert.ok(gateway.to("GET /api/connectors").length >= 1);
+  assert.ok(gateway.to("GET /api/connectors").length >= 1);   // the catalogue's own key: Nuxt shares one read between its readers, the fake does not
   const rows = findAll("[data-test=connector-row]");
   assert.deepEqual(rows.map((r) => r.getAttribute("data-server")), ["sentry", "github"]);
   assert.match(rows[0]!.textContent!, /en échec[\s\S]*needs-auth/);

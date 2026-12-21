@@ -20,11 +20,9 @@ export function boardStatsFacts(s: BoardStats, tongue: Tongue) {
   ];
 }
 
-/** A board's types as its stats draw them (ADR 0078): per type, a cell for the cost and one for the lead. The brick says everything (the median, the range
- * and its kind, each point's side, the cards): nothing is compared or computed here but a position in % (`rangeScale`), and words. A point is flagged (a
- * diamond) when the brick says it is `out`, on either side of the range; the median shown is the brick's. The current card is the point the brick
- * says is the `latest` of the type; the points are counted by the brick (`count`). A cell with no card has `empty`: the page says so, it draws no chart. `range` is « plage habituelle a – b », « cible ≤ x », « histoire
- * insuffisante (n/8) » or « non suivie » (a figure the board does not follow: its median and its points, no band). */
+/** A board's types as its stats draw them (ADR 0078): per type, a cell for the cost and one for the lead. The brick says everything (the median, the range, each point's side, the `latest`, the `count`):
+ * nothing is computed here but a position in % (`rangeScale`), and words. A cell with no card has `empty`: the page says so, it draws no chart.
+ * `range` is « plage habituelle a – b », « cible ≤ x », « histoire insuffisante (n/8) » or « non suivie » (a figure the board does not follow: its median and its points, no band). */
 export function boardTypeCells(types: readonly BoardStats["by_type"][number][], tongue: Tongue) {
   const { t } = tongue;
   const cell = (r: BoardStats["by_type"][number], measure: "cost" | "lead") => {
@@ -66,10 +64,8 @@ export type BoardStays = Schemas["BoardStays"];
 
 const MINUS = "\u2212";
 
-/** A board's stays as its stats page draws them (ADR 0078, D11), a row per state in the brick's order. Nothing is computed here: the brick says the change
- * to the 30 days before (`same`, `up`, `down`) and whether the p90 is over the target; this words them, with no tone (a gap at 30 days is read, never
- * alarmed). `target` is null when the state has none (the page says it once, over two columns); a state with no entry is `empty`, « — » in each figure,
- * its row and its place kept. */
+/** A board's stays as its stats page draws them (ADR 0078, D11), a row per state in the brick's order. The brick says the change to the 30 days before and whether the p90 is over the target; this words them, with no tone (a gap is read, never alarmed).
+ * `target` is null when the state has none (the page says it once, over two columns); a state with no entry is `empty`, « — » in each figure, its row and its place kept. */
 export function boardStayRows(stays: BoardStays, tongue: Tongue) {
   const { t } = tongue;
   const dash = "—";

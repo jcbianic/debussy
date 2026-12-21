@@ -27,7 +27,7 @@ const tab = computed(() => boardTab(route.query, cloned.value));
 const cloneAlert = useCardCloneAlert(id, cloned);
 const tabs = computed(() => boardTabs(tongue.value, cloned.value && { alert: cloneAlert.value }));
 // What it delivered, in clusters by theme (ADR 0111): read only while its tab is shown.
-// The release lens (T4) reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
+// The release lens reads GitHub and the clone, outside the ledger: only once it is wanted (its filter opened, the axis on, or a `release=` in the address).
 const lensOpened = ref(false);
 const axis = computed(() => deliveredAxis(route.query));
 const lensWanted = computed(() => tab.value === "delivered" && !data.value?.board.problem && (lensOpened.value || axis.value || deliveredFilter(route.query).releases.length > 0));

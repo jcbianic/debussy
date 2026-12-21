@@ -9,7 +9,7 @@ export function useBoardDelivered(id: MaybeRefOrGetter<string>, search: MaybeRef
     () => (shown() ? api.delivered(toValue(id), toValue(search)) : Promise.resolve(null)),
     { watch: [() => toValue(id), () => toValue(search), shown], during: shown },
   );
-  // With a reading of the releases (T4, outside the ledger, on demand) each card carries its release; without one the view is as the brick said it.
+  // With a reading of the releases (outside the ledger, on demand) each card carries its release; without one the view is as the brick said it.
   const delivered = computed(() => (read.data.value ? withReleases(read.data.value, releases()) : null));
   const failure = computed(() => (read.error.value ? errorText(read.error.value, tongue.value) : ""));
   const route = useRoute();

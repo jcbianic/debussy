@@ -1,4 +1,5 @@
-// the seed is fixed, so that the same data draw the same picture; nodes are born only of `parent` and of `asked_from = card:<n>`
+// The seed is fixed, so that the same data draw the same picture; links are born only of `parent` and of `asked_from = card:<n>`.
+// O(n²) per iteration (320 iterations of 220 nodes: a few tens of milliseconds, once per read): beyond about 500 cards a finer layout (a grid of cells for the repulsion) will be needed, not handled here.
 
 export interface NetworkCard { id: number; theme: string; parent: number; asked_from: string }
 export interface NetworkParent { id: number }

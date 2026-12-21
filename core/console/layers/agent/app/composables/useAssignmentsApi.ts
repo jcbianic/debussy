@@ -24,11 +24,9 @@ export const useAssignmentsApi = (gateway = useGateway()) => ({   // with the Di
   skillUsage: (id: string) => gateway<SkillUsage[]>(`/api/agents/${encodeURIComponent(id)}/skills/usage`),
   catalogue: (agent: string) => gateway<LibrarySkill[]>("/api/skills", { query: { agent } }),
   skill: (name: string) => gateway<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
-  /** The one write of an agent, the Director's: a field left out is not touched, an empty one is « the default ». Its harness, model and effort
-   *  (409 HARNESS: it cannot launch), its role and description, its instructions under the fingerprint they were read with (409 CHANGED: the
-   *  file moved since), the skills it installs and uninstalls (404: a name no library holds), the persona that plays it ("": none; 409 HELD:
-   *  another plays it). The agent as it is now, what a switch of harness dropped, its instructions and skills when written; 422 when its file
-   *  cannot be edited so. */
+  /** The one write of an agent, the Director's: a field left out is not touched, an empty one is « the default ». Harness, model and effort (409 HARNESS: it cannot launch), role, description,
+   *  instructions under the fingerprint they were read with (409 CHANGED), the skills it installs and uninstalls (404: a name no library holds), the persona that plays it ("": none; 409 HELD: another plays it);
+   *  422 when its file cannot be edited so. Gives the agent as it is now and what a switch of harness dropped. */
   edit: (id: string, body: AgentEdit) => gateway<AgentEdited>(`/api/agents/${encodeURIComponent(id)}`, { method: "PATCH", body }),
   personas: () => gateway<PersonaView[]>("/api/personas"),
   createPersona: (body: { name: string; face: string; personality: string }) => gateway<PersonaView>("/api/personas", { method: "POST", body }),

@@ -111,7 +111,7 @@ export function deliveredOptions(view: BoardDelivered, f: DeliveredFilter, zone:
 }
 
 
-// ── The release lens (T4): read outside the ledger, on demand; the view stays whole without it ──
+// The release lens is read outside the ledger, on demand; the view stays whole without it.
 
 export function withReleases(view: BoardDelivered, read: BoardReleases | null | undefined): BoardDelivered {
   if (!read?.answered) return view;

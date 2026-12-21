@@ -1,3 +1,4 @@
+// A relative path, not `~/utils/ask`: `pnpm test` runs under Node, which does not resolve Nuxt's `~` (only type imports may use it).
 import type { Schemas } from "~/utils/gateway.gen";
 import type { Tongue } from "../../../../app/utils/format.ts";
 import { askBody, emptyAsk, type AskForm } from "../../../../app/utils/ask.ts";
@@ -43,7 +44,7 @@ export const emptyNewBoard = (): NewBoard => ({ name: "", brief: "", repository:
 /** A name is all it needs: the system emits the board's id (ADR 0076), the Director never types one. */
 export const canCreateBoard = (f: NewBoard) => f.name.trim().length > 0;
 
-export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> => ({
+export const toBoardRequest = (f: NewBoard): Omit<Schemas["NewBoard"], "files"> => ({   // its files go as uploads (`useBoardsApi`)
   name: f.name.trim(), brief: f.brief.trim(), repository: f.repository.trim(), clone: f.clone.trim(),
 });
 
@@ -171,8 +172,8 @@ export const BOARD_COMMANDS: PageCommands = { page: tk("board.one"), list: [
   { id: "board.team", label: tk("board.commands.team"), icon: "i-lucide-users", keys: ["e"] },
   { id: "board.talk.previous", label: tk("board.commands.talkPrevious"), icon: "i-lucide-chevron-up", keys: ["["] },
   { id: "board.talk.next", label: tk("board.commands.talkNext"), icon: "i-lucide-chevron-down", keys: ["]"] },
-  { id: "board.axis", label: tk("board.commands.axis"), icon: "i-lucide-tag", keys: ["r"] },
-  { id: "board.delete", label: tk("board.commands.delete"), icon: "i-lucide-trash-2" },
+  { id: "board.axis", label: tk("board.commands.axis"), icon: "i-lucide-tag", keys: ["r"] },   // acts on the Delivered tab's network alone
+  { id: "board.delete", label: tk("board.commands.delete"), icon: "i-lucide-trash-2" },   // no default key: it opens a confirmation, the instance may give it one
 ] };
 
 /** Their acts, each given only when it has something to do: the steward's panel (`steward`, on a board that has one) and the team (`team`), a step through the
