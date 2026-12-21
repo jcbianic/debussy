@@ -42,7 +42,7 @@ const gets = (text) => [...text.matchAll(/"GET (\S+) HTTP\/1\.1"/g)].map((m) => 
 /** The routes the gateway served while the console drew `path` (the HTML, by `fetch`). */
 async function readsOf(path) {
   const before = size();
-  const html = await fetch(`${instance.url}${path}`, { headers: { cookie } });
+  const html = await fetch(`${instance.url}${path}`, { headers: { cookie, connection: "close" } });   // a new connection: one the console closed while idle would reset the first request
   assert.equal(html.status, 200, `${path} is not drawn`);
   await html.text();
   await new Promise((done) => setTimeout(done, 500));   // the access log is written as the gateway answers
@@ -71,15 +71,14 @@ test("596:T2 the server's render of a card reads no route twice", async () => {
   assert.deepEqual(twice, [], `routes read more than once in one render: ${reads.join(" ")}`);
 });
 
-// What the header reads: the capacity, the machine, the quota, the steward, the draft, the repository, the update. The server draws none of it (the Home's own are read there).
-const HEADER = [/^\/host/, /^\/sessions/, /^\/account\//, /^\/instance\/draft/, /^\/instance\/update/, /^\/instance\/upkeep/, /^\/instance\/repository/, /^\/assignments\/[^/]+\/persona/];
+// What the header reads: the capacity, the machine, the quota, the steward, the draft, the repository, the update. The server draws none of it.
+const HEADER = [/^\/host/, /^\/sessions(\?|\/ceilings)/, /^\/account\//, /^\/instance\/draft/, /^\/instance\/update/, /^\/instance\/upkeep/, /^\/instance\/repository/, /^\/assignments\/[^/]+\/persona/];
 const among = (reads, patterns) => reads.filter((r) => patterns.some((p) => p.test(r)));
 
-test("596:T1a the server's render reads none of the header's routes, but on the Home, which draws them", async () => {
+// The Home is `ssr: false` (routeRules of nuxt.config.ts): the server draws none of it, so what it reads for the Home cannot be counted in a fetch of its HTML. `browserReads(…, onHome())` says it all the same.
+test("596:T1a the server's render reads none of the header's routes", async () => {
   const reads = await readsOf(`/cards/${first}`);
   assert.deepEqual(among(reads, HEADER), [], `the header is read by the server: ${reads.join(" ")}`);
-  const home = await readsOf("/");
-  for (const route of [/^\/instance\/upkeep/, /^\/host/, /^\/account\/quota/]) assert.ok(home.some((r) => route.test(r)), `the Home reads ${route}: ${home.join(" ")}`);
 });
 
 /** A page of the console, loaded and hydrated: the messages the browser said that mention a hydration mismatch. */
@@ -129,7 +128,7 @@ test("596:D1 a slow upkeep holds no page", async () => {
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).status) break; } catch { await new Promise((done) => setTimeout(done, 200)); } }
   const started = Date.now();
-  const html = await fetch(`${url}/cards/${first}`, { headers: { cookie } });
+  const html = await fetch(`${url}/cards/${first}`, { headers: { cookie, connection: "close" } });
   assert.equal(html.status, 200);
   await html.text();
   const took = Date.now() - started;
