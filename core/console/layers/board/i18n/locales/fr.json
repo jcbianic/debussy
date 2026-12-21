@@ -406,6 +406,7 @@
       "notFound": "Board introuvable : {id}",
       "seeAll": "Voir toutes les cartes",
       "noAgentMatch": "Aucune carte de {name} ne correspond à « {search} ».",
+      "noLotCard": "Aucune carte dans {lot}.",
       "noAgentCard": "{name} n'a aucune carte en cours sur ce board.",
       "talkSpeech": "Dire à l'agent, à propos du board",
       "talkStart": "Pas encore de conversation sur ce board : le premier message la fait naître. L'agent lit le board et son dépôt ; on lui demande de n'y rien écrire.",
@@ -614,7 +615,7 @@
       "notMade": "pas encore cloné",
       "state": "{where} — {made}"
     },
-    "lotStrip": {"title": "Lots", "add": "Nouveau lot", "none": "Aucun lot ouvert : déclarez-en un pour regrouper des cartes en livraison.", "taken": "{name} existe déjà (ouvert, {cards})", "cards": "{n} carte | {n} cartes", "takenLanded": "{name} a atterri, choisissez un autre nom", "manage": "Gérer les lots"},
+    "lotStrip": {"title": "Lots", "add": "Nouveau lot", "none": "Aucun lot ouvert : déclarez-en un pour regrouper des cartes en livraison.", "taken": "{name} existe déjà (ouvert, {cards})", "cards": "{n} carte | {n} cartes", "takenLanded": "{name} a atterri, choisissez un autre nom", "manage": "Gérer les lots", "all": "Toutes les cartes", "see": "Voir {name}"},
     "lots": {
       "pip": "Lot {name}",
       "pipLanded": "Lot {name} · atterri",

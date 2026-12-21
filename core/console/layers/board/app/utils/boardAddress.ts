@@ -45,15 +45,24 @@ export function boardAgent(query: RouteQuery): string {
 /** What goes into the URL for that agent: nothing when there is none. */
 export const boardAgentQuery = (agent: string): Record<string, string> => (agent ? { agent } : {});
 
-/** The page of an end state's cards, with the board's search and agent (`?state=&q=&agent=`): the empty ones are left out, the search trimmed. */
-export const boardStatePath = (board: string, state: string, search = "", agent = ""): string => {
-  const q = new URLSearchParams({ state, ...(search.trim() ? { q: search.trim() } : {}), ...(agent ? { agent } : {}) });
+/** The lot whose cards are shown, as the URL asks for it (`?lot=`); none when it is absent. */
+export function boardLot(query: RouteQuery): string {
+  const v = Array.isArray(query.lot) ? query.lot[0] : query.lot;
+  return v ?? "";
+}
+
+/** What goes into the URL for that lot: nothing when there is none. */
+export const boardLotQuery = (lot: string): Record<string, string> => (lot ? { lot } : {});
+
+/** The page of an end state's cards, with the board's search, agent and lot (`?state=&q=&agent=&lot=`): the empty ones are left out, the search trimmed. */
+export const boardStatePath = (board: string, state: string, search = "", agent = "", lot = ""): string => {
+  const q = new URLSearchParams({ state, ...(search.trim() ? { q: search.trim() } : {}), ...(agent ? { agent } : {}), ...boardLotQuery(lot) });
   return `${boardPath(board)}/cards?${q}`;
 };
 
-/** The board's own page under a search and an agent: the `?q=&agent=` they make (empty when there is none), to append to its path. */
-export const boardFilterQuery = (search = "", agent = ""): string => {
-  const q = new URLSearchParams({ ...boardSearchQuery(search.trim()), ...boardAgentQuery(agent) }).toString();
+/** The board's own page under a search, an agent and a lot: the `?q=&agent=&lot=` they make (empty when there is none), to append to its path. */
+export const boardFilterQuery = (search = "", agent = "", lot = ""): string => {
+  const q = new URLSearchParams({ ...boardSearchQuery(search.trim()), ...boardAgentQuery(agent), ...boardLotQuery(lot) }).toString();
   return q ? `?${q}` : "";
 };
 

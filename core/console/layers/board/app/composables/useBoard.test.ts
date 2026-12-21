@@ -366,3 +366,15 @@ test("532 an empty first answer pins nothing, and what comes later stays out", a
   assert.deepEqual(result.pinned.value, []);
   await unmount();
 });
+
+test("584:C4 the cards of a lot are asked with it, and read again when it changes", async () => {
+  gateway.on("GET /api/boards/b1", { board: { id: "b1" }, definition: "" });
+  gateway.on("GET /api/cards/board/b1", cards(0));
+  const lot = ref("");
+  const { unmount } = await mountComposable(() => useBoard(ref("b1"), ref(""), ref(""), lot));
+  assert.equal(gateway.to("GET /api/cards/board/b1").at(-1)?.query?.lot, undefined);   // no lot, no parameter
+  lot.value = "1.9.0";
+  await settle();
+  assert.deepEqual(gateway.to("GET /api/cards/board/b1").at(-1)?.query, { lot: "1.9.0" });
+  await unmount();
+});

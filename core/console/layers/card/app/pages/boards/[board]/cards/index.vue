@@ -13,7 +13,7 @@ await ready;
 const title = computed(() => data.value?.state_label || list.value.state);
 useHead({ title: () => t("shell.titleIn", { page: title.value, section: data.value?.board_name ?? "" }) });
 useCrumbs(() => data.value ? [
-  { label: data.value.board_name, to: boardPath(board.value) + boardFilterQuery(list.value.q, list.value.agent) },
+  { label: data.value.board_name, to: boardPath(board.value) + boardFilterQuery(list.value.q, list.value.agent, list.value.lot) },
   { label: title.value },
 ] : undefined);
 const bounds = computed(() => pageBounds(total.value, list.value.page, list.value.size));

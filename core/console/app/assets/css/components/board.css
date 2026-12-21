@@ -1225,3 +1225,7 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lotstrip__form { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; align-items: flex-start; }
 .board-lotstrip__form > * { flex: 1 1 160px; }
 .board-lotstrip__form > button { flex: 0 0 auto; }
+.board-lotstrip__chip { background: var(--sk-raised); cursor: pointer; }
+.board-lotstrip__chip[aria-pressed="true"] { border-color: var(--sk-ink); background: var(--sk-ink); color: var(--sk-on-ink, #fff); }
+.board-lotstrip__chip[aria-pressed="true"] small { color: inherit; opacity: .75; }
+.board-lotstrip__clear, .board-lotstrip__see { display: inline-flex; align-items: center; gap: 4px; color: var(--sk-ink2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

@@ -28,11 +28,15 @@ const copy = useCopyId();
 const search = ref(boardSearch(route.query));
 // The agent whose cards are shown lives there too (`?agent=`), beside the search and kept when the view changes.
 const agent = ref(boardAgent(route.query));
-const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value) } });
+const showTab = (t: BoardTab) => router.replace({ query: { ...boardTabQuery(t), ...boardSearchQuery(search.value), ...boardAgentQuery(agent.value), ...boardLotQuery(lot.value) } });
 watch(search, (text) => router.replace({ query: { ...route.query, q: undefined, ...boardSearchQuery(text) } }));
 watch(agent, (who) => router.replace({ query: { ...route.query, agent: undefined, ...boardAgentQuery(who) } }));
+// The lot whose cards are shown lives there too (`?lot=`), on the same pattern (card 584): a click on a chip of the strip or on a tile's pip sets it, a second one lifts it.
+const lot = ref(boardLot(route.query));
+watch(lot, (name) => router.replace({ query: { ...route.query, lot: undefined, ...boardLotQuery(name) } }));
+const filterLot = (name: string) => { lot.value = lot.value === name ? "" : name; };
 provide(TILE_STEADY, ref(true));   // its tiles gain no block and change no message kind while the page is open: the pills announce, the next arrival draws (card 532)
-const b = useBoard(id, search, agent);
+const b = useBoard(id, search, agent, lot);
 const { data, error, routines, routining, runRoutine, switchRoutine, columns, strays, splits, count, openCards, looking, look, describing, editLook, turns, awaiting, pinned, toDecide, longest, stats, waiting, capacitating, setCapacity, applyPreset, setBoardPause, stateLines, setStateCapacity, setStatePause, relaunching, newCard, open, adding, arming, armOpen, armable, reading, armed, newType, typing, asking } = b;
 const cloned = computed(() => !!data.value?.clones.length);   // a board with no repository has no clone tab
 const tab = computed(() => boardTab(route.query, cloned.value));
@@ -83,7 +87,7 @@ useCrumbName(id, () => shown.value?.name);   // the crumb says the board's name,
 const removal = useBoardRemoval(id);   // « Supprimer »: a confirmation that asks for the board's name
 const { ready: limitsReady, limits } = useLimits();
 if (import.meta.server) await limitsReady;   // in the browser, nothing is waited for: the page is drawn at once
-const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, () => !!search.value || !!agent.value);
+const { dense, folds, fold, foldSplit, foldAll } = useBoardFolds(id.value, () => splits.value, () => !!search.value || !!agent.value || !!lot.value);
 // Its journal: the lines of its cards, all of them or those written while a card was at one of its states.
 const at = ref("");
 const kinds = ref<readonly string[]>([]);   // the kinds kept (« Incidents »): beside the state, in the journal's tab and in the rail's
@@ -220,19 +224,23 @@ useCrumbName(id, () => shown.value?.name);   // reached by its emitted id, its c
     <BoardDelivered v-else-if="tab === 'delivered'" :delivered="delivered.narrowed.value" :whole="delivered.delivered.value" :filter="delivered.filter.value" :failure="delivered.failure.value" :filtered="!!search.trim() || deliveredFiltered(delivered.filter.value)" :shape="shape" :axis="axis" :lens="lens" @shape="chooseShape" @axis="chooseAxis" @lens="lensOpened = true" @filter="delivered.setFilter" @clear="search = ''; delivered.clear()" />
     <BaseEmpty v-else-if="!b.cardsRead.value" data-test="board-reading">{{ $t('board.page.reading') }}</BaseEmpty>
     <template v-else>
-      <BoardLotsStripRegion v-if="!boardIsPost(data.board)" :board="id" />
+      <BoardLotsStripRegion v-if="!boardIsPost(data.board)" v-model:lot="lot" :board="id" />
       <BaseNotice v-if="filtered && !count" tone="info" icon="i-lucide-users" data-test="board-no-agent-card">
         {{ search.trim() ? $t('board.page.noAgentMatch', { name: filtered.agent_name, search: search.trim() }) : $t('board.page.noAgentCard', { name: filtered.agent_name }) }}
         <button type="button" class="board-recruits__link" data-test="board-no-agent-all" @click="noFilter">{{ $t('board.page.seeAll') }}</button>
+      </BaseNotice>
+      <BaseNotice v-else-if="lot && !count" tone="info" icon="i-lucide-package" data-test="board-no-lot-card">
+        {{ $t('board.page.noLotCard', { lot }) }}
+        <button type="button" class="board-recruits__link" data-test="board-no-lot-all" @click="lot = ''">{{ $t('board.lotStrip.all') }}</button>
       </BaseNotice>
       <BaseNotice v-else-if="search.trim() && !count" tone="info" icon="i-lucide-search-x" data-test="board-no-match">{{ $t('board.page.noMatch', { search: search.trim() }) }}</BaseNotice>
       <BaseNotice v-if="!data.board.types.length" tone="info" icon="i-lucide-shapes" data-test="board-no-type">{{ $t('board.page.noType') }}</BaseNotice>
       <BaseNotice v-if="capacitating.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-capacity-error">{{ capacitating.failure.value }}</BaseNotice>
       <BaseNotice v-if="relaunching.failure.value" tone="bad" icon="i-lucide-circle-alert" data-test="board-relaunch-error">{{ relaunching.failure.value }}</BaseNotice>
       <BaseColumns :owed="pinned" :columns="columns" :agents="handlers" :presence="tilePresence" :deposit-to="cardTabPath" :strays="strays" :splits="splits" :watched="veille.watchedByCard.value" :board="id" :busy="relaunching.busy.value" :now="now" :folds="folds"
-                   :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
+                   :card-to="cardTo" :session-to="sessionTo" :state-to="(state: string) => boardStatePath(id, state, search, agent, lot)" @relaunch="b.relaunch" @reply="answering.answer" @retell="answering.retell" @decide="decide" @fold="fold" @fold-split="foldSplit" @keeper="veille.keeper" @agent="openAgent">
         <template #mark="{ card }">
-          <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" />
+          <BoardLotMark v-if="card.lot" :lot="card.lot" :landed="data.board.lots.some((l) => l.name === card.lot && l.state === 'landed')" @filter="filterLot" />
           <BoardRoutineMark v-if="card.routine" :label="boardRoutineLabel(routines, card.routine)" :to="boardRoutinesPath(id, card.routine)" />
         </template>
         <template #drain="{ column }">

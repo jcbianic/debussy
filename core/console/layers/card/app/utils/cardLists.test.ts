@@ -28,8 +28,15 @@ test("« Gelées » is the cards put aside, read from the same word of activity 
 
 test("the page of a state: the address gives its state, search, agent, page and size; the gateway reads the board, the filters and an offset", () => {
   const l = cardStateList({ state: "done", q: "carte", agent: "ab12cd", page: "3", size: "25" });
-  assert.deepEqual(l, { state: "done", q: "carte", agent: "ab12cd", page: 3, size: 25 });
+  assert.deepEqual(l, { state: "done", q: "carte", agent: "ab12cd", lot: "", page: 3, size: 25 });
   assert.deepEqual(cardStateListQuery("flux", l), { board: "flux", state: "done", q: "carte", agent: "ab12cd", limit: 25, offset: 50 });
-  assert.deepEqual(cardStateList({ state: "done", page: "-2", size: "7" }), { state: "done", q: "", agent: "", page: 1, size: 50 });
+  assert.deepEqual(cardStateList({ state: "done", page: "-2", size: "7" }), { state: "done", q: "", agent: "", lot: "", page: 1, size: 50 });
   assert.deepEqual(cardStateListQuery("flux", cardStateList({ state: "done" })), { board: "flux", state: "done", limit: 50, offset: 0 });
+});
+
+test("584:C4 the page of a state keeps the lot of the address and asks the gateway for it", () => {
+  const l = cardStateList({ state: "done", lot: "1.9.0" });
+  assert.equal(l.lot, "1.9.0");
+  assert.equal(cardStateListQuery("flux", l).lot, "1.9.0");
+  assert.equal("lot" in cardStateListQuery("flux", cardStateList({ state: "done" })), false);
 });

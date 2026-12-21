@@ -4,14 +4,14 @@
 // and its acts (put a card on it, arm one from an issue, relaunch one (never move one: its handler does, ADR 0065), speak to its steward from the rail or its panel),
 // its routines (read apart, run now, switched off or on). The board's cards page speaks to the gateway only through here; its configuration, through useBoardConfig; the steward's
 // conversation, through useBoardSteward. Its own words (name, description, icon, colour) are changed from a dialog it holds the form of.
-export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref("")) {
+export function useBoard(id: Ref<string>, search: Ref<string> = ref(""), agent: Ref<string> = ref(""), lot: Ref<string> = ref("")) {
   const tongue = useTongue();
   const api = useBoardsApi();
   const boards = useBoardList();   // the sidebar reads the same list: a pause shows there at once
   const detail = usePolledRead(() => `board-${id.value}`, () => api.detail(id.value), { watch: [id] });
   // `search` narrows the cards to those that match it (the brick finds them), `agent` to those that agent serves (the same ones its number counts);
-  // a new text or a new agent reads them again.
-  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value), { watch: [id, search, agent] });
+  // a new text, agent or lot reads them again (`lot`: the cards that lot carries, card 584).
+  const cards = usePolledRead(() => `board-cards-${id.value}`, () => api.cards(id.value, search.value, agent.value, lot.value), { watch: [id, search, agent, lot] });
   // What waits, whatever the reason, is the brick's reading of every card of the board: the search narrows the cards, never this.
   const waited = usePolledRead(() => `board-waiting-${id.value}`, () => api.waiting(id.value), { watch: [id] });
   // What waits for the Director, and its tally, is the brick's too, whatever the search or the agent: the sidebar's figure for this board.
