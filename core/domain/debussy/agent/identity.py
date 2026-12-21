@@ -80,12 +80,12 @@ GONE = (
     "title",
     "description",
 )  # what `kept` leaves out: who played the agent and its Director's lines are read from today's files
-SCOPES = ("repo", "instance")
-MODES = ("shared", "strict")
+SCOPES = ("repo", "instance")  # where a kept path lives: the Product's repository, the instance's folder (default: the first)
+MODES = ("shared", "strict")  # how the others stand to a kept path: read it (default), or neither read nor write it
 FACES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg")  # what a face may be: an image, and nothing else of the repository
 
 
-WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")
+WRITERS = ("Write", "Edit", "NotebookEdit", "Agent")  # the tools a read-only agent never has: they write, or hand the work to another
 
 
 @dataclass(frozen=True)
@@ -297,7 +297,7 @@ def parse(id: str, table: Any, where: str) -> Agent:
         raise bad("", "une table est attendue")
     if former := next((k for k in FORMER_KEYS if k in table), None):
         raise bad(f".{former}", FORMER_KEYS[former])
-    template_of(table, where)
+    template_of(table, where)  # a bad word is refused here too
     known = {
         "instructions",
         "brief",

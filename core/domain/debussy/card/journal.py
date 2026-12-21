@@ -526,7 +526,7 @@ def measured(card: int, at: str, actor: Caller, m: ms.Measure, state: str) -> En
     data |= {"suite": m.suite, "reference": str(m.reference) if m.reference is not None else ""}
     if m.usual:  # the ranges at that moment, frozen; a line written before them has no key
         data["usual"] = json.dumps({k: [r.low, r.high, r.n] for k, r in m.usual.items()}, separators=(",", ":"), sort_keys=True)
-    if m.structure is not None:  # a line written before it, or from a report without it, has no key
+    if m.structure is not None:  # a line written before `structure` was kept, or from a report without it, has no key
         data["structure"] = json.dumps(ms.structure_data(m.structure), separators=(",", ":"), sort_keys=True)
     return Entry(owner(card), at, actor, "measured", ms.said(m), data=data, state=state)
 
@@ -553,8 +553,8 @@ def measurement(e: Entry) -> ms.Measure:
         int(x["reference"]) if x.get("reference") else None,
         {
             k: UsualRange(low, high, n) for k, (low, high, n) in json.loads(x.get("usual", "{}")).items()
-        },  # none for a line written before it
-        ms.read_structure(json.loads(x["structure"])) if x.get("structure") else None,  # none for a line written before it
+        },  # none for a line written before `usual` was kept
+        ms.read_structure(json.loads(x["structure"])) if x.get("structure") else None,  # none for a line written before `structure` was kept
     )
 
 

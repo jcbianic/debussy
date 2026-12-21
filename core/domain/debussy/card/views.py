@@ -1183,10 +1183,9 @@ class GapView(View):
     target: float
     over: bool
     delta: float
-    # The whole contract of a figure read against its range, as a `MeasureRow` gives it, decided once by Cycle (`Gap.reading`): the
-    # `kind` of its bounds (`target`, a ceiling the board fixed; `usual` is for a learned range), `status` (`out`, `within`, `unranged`), its
-    # `low` and `high` bounds (None: none), the `n` values behind a learned range (0 for a target), the `side` that worries, `out`, and the
-    # `source`, the same word as `kind`.
+    # The whole contract of a figure read against its range, as a `MeasureRow` gives it, decided once by Cycle (`Gap.reading`): the `kind` of its bounds
+    # (`target`, a ceiling the board fixed; `usual` is for a learned range), `status`, its `low` and `high` bounds (None: none), the `n` values behind a
+    # learned range (0 for a target), the `side` that worries, `out`, and the `source`, the same word as `kind`.
     kind: Literal["usual", "target"] = "target"
     status: Literal["out", "within", "unranged"] = "within"
     low: float | None = None
