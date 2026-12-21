@@ -130,7 +130,7 @@ ADAPTERS = {
         "repository",
         "equip",
         "updating",
-    },  # updating: the request of an update, a file of the runtime (UPDATING), read and written beside the draft's; equip: the default library's copy, agent and persona, files and the network through the Library and Agent; icon: by pathlib; align: the root's git, a lock file; draft: the worktree's lock file and its publication; repository: the module Git's reading, by a call
+    },  # updating: the update request, a runtime file read and written beside the draft's; equip: the default library's copy, by files and the network; icon: by pathlib; align: the root's git, a lock file; draft: the worktree's lock and its publication; repository: the module Git's reading
     "runtime": {"service", "store", "cycle", "update", "backup", "lock", "notes"},  # notes: reads the package's notes.toml
     "artifact": {"service", "store"},
     "journal": {"service", "store"},
@@ -478,7 +478,7 @@ FOR_TESTS = {
     "agent": {
         "Agent",
         "parse_agent",
-    },  # an agent a test declares or reads (Board no longer reads the grammar: ADR 0067)
+    },  # an agent a test declares or reads (the grammar is not Board's: ADR 0067)
     # the World's board files; what a test asserts against (roles, look, limits, the kinds Card writes)
     "board": {
         "BoardFiles",
@@ -523,7 +523,7 @@ VERBS_FOR_TESTS: dict[str, set[str]] = {
     },  # the upstream's own, read by the catalogue of skills (`library/skills.py`) beside it, which Agent's library used from outside; a test plugs a source by them
     "board": {
         "watch",
-    },  # `Posts.watch` is read by Board's own task pass now, Card no longer reads it; the tests read a board's watch post by it
+    },  # `Posts.watch` is read by Board's own task pass; the tests read a board's watch post by it
     "cycle": {
         "staged"
     },  # the artifacts of a type filed by stage, read by the cycle's own views alone; it passed for used while Card's journal had a reader of a `staged` line of the same name, which Board has now
@@ -638,13 +638,9 @@ def test_the_interface_guard_bites():
     ]
 
 
-# An interface grows by decision, never by drift: a deep module keeps a small one. Each brick's and module's interface is counted, the
-# names its package exports (`__all__`) and its verbs, and pinned here. A count that moves fails: lower the pin when the interface
-# shrinks; raise it only in a commit that says why the interface must grow, which the review weighs.
-# A verb is a public method (a property too) of a class a caller outside can get hold of: a class the package exports (FOR_TESTS aside),
-# and any class of the package that such a class holds in a public attribute or returns from a verb, and so on. A view (pydantic: data
-# handed over, its methods build it) and a Protocol (a port: what the package asks, not what it offers) are walked through, not
-# counted; a function the package exports is a name, not a verb. So a service cut in two, or moved out of `service.py`, counts the same.
+# An interface grows by decision, never by drift: each brick's and module's interface (its `__all__` names and its verbs) is counted and pinned.
+# A count that moves fails: lower the pin when it shrinks, raise it only in a commit that says why. A verb is a public method (or property) of a class a caller can reach;
+# a view (pydantic) and a Protocol (a port) are walked through, not counted, and a function the package exports is a name, not a verb.
 INTERFACE = {
     "session": (
         65,
@@ -726,10 +722,9 @@ INTERFACE = {
 }
 
 
-# The edges' tests grow by decision, never by drift: what a brick does is proved once, by its own tests and the contract case of each verb
-# (`cli/tests/test_contract_cli.py`, `gateway/tests/test_contract_gateway.py`); an edge's test file proves what the edge does itself. Each
-# file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned here, one pin a file so that two cards rarely meet on a
-# line. A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
+# The edges' tests grow by decision: what a brick does is proved by its own tests and the contract case of each verb, so an edge's file proves only what the edge does.
+# Each file of `core/cli/tests/` and `core/gateway/tests/` has its line count pinned, one pin a file so that two changes rarely meet on a line.
+# A count that moves fails: lower the pin when a file shrinks; raise it only in a commit that says why the file must grow.
 EDGE_TESTS: dict[str, int] = {
     "cli/tests/cli_harness.py": 200,
     "cli/tests/test_account_cli.py": 170,
@@ -1002,11 +997,9 @@ class _Service:
         return None
 
 
-# A rule is written once. Two functions whose bodies are the same, statement for statement, are one rule kept in two places: the day
-# one is fixed the other is not, and nobody knows there were two. What two bricks both need lives below both (the kernel, or the lower of
-# the two), and what two files of one package both need lives in one of them. Bodies under `TWICE_FROM` nodes are not counted (two
-# passthroughs alike are no rule); the docstring is not part of a body. What is still written twice is listed here, each with why: a
-# list that only shrinks, and that fails when a copy it names is gone.
+# A rule is written once: two functions with the same body, statement for statement, are one rule kept in two places; the day one is fixed the other is not.
+# What two bricks both need lives below both; what two files of a package both need lives in one of them. Bodies under `TWICE_FROM` nodes and docstrings are not counted.
+# What is still written twice is listed here, each with why: a list that only shrinks, and that fails when a copy it names is gone.
 TWICE_FROM = 20
 WRITTEN_TWICE: dict[tuple[str, ...], str] = {
     # what is skipped when a folder of skills is walked: Agent (above Session) and Session's runner each say it; Session's to export, once
@@ -1054,19 +1047,16 @@ def test_the_guard_of_a_rule_written_twice_bites():
     assert written_twice({"a.py": "def a(x):\n    return x.y()\n", "b.py": "def b(x):\n    return x.y()\n"}) == []
 
 
-# A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the
-# implementation, not with the behaviour. What the tests still reach behind a package is listed here, by file, with why: a list that only
-# shrinks. An adapter tested alone at a seam its `wire` does not open is a fair entry; a pure rule or a store reached directly is a test
-# to move to the interface. `core/tests` reads the shape of the code, not its behaviour: it is not counted.
+# A brick or a module is tested through its package, as its callers use it: a test that reaches a file behind it breaks with the implementation, not the behaviour.
+# What the tests still reach behind a package is listed here, by file, with why: a list that only shrinks. An adapter tested alone at a seam its `wire` does not open is a fair entry;
+# a pure rule or a store reached directly is a test to move to the interface. `core/tests` reads the shape of the code, not its behaviour: it is not counted.
 REACHED_BY_TESTS: dict[str, set[str]] = {
     "plan": {"graph"},  # the pure graph of dependencies, its cycles tabled over bare numbers
     "host": {
         "probe"
     },  # the probe on a made-up /proc and a made-up /sys and a made-up Mac: its seams (`proc`, `sys`, `run`), which `wire` does not open
     # the runners and the fake tested alone against their contract; the pure rules, the views and the store reached past the package
-    # + claude: the adapter of Claude Code, its kit translation and its plugin tested alone
-    # + vibe, vibe_stream, harnesses: the adapter of Mistral Vibe on a stand-in `vibe`, its pure reader on the recorded streams, and the router
-    # of the runners on two fakes: each tested alone against its contract
+    # + claude (the adapter, its kit translation, its plugin), vibe, vibe_stream, harnesses (adapter on a stand-in `vibe`, reader on recorded streams, router on two fakes): each tested alone
     # + places: the keys of a place, a type the runner's seam speaks and the package does not export
     "session": {
         "places",
@@ -1184,10 +1174,9 @@ def test_the_reach_guard_bites():
     assert any("test_host.py" in p for p in test_sources()) and any("conftest.py" in p for p in test_sources())
 
 
-# ADR 0090: the Agent brick hands a session a Kit, in the words of no harness, and composes no command line: the flags of a CLI are its
-# adapter's, in the Session brick (`session/claude.py`). The one place of `agent/` that still says two of them reads the fingerprint of an
-# assignment born before the kit from the words its starter gave then (`_from_claude_code`, `model.fingerprint`): history read, never
-# composed, which no conversion would make lossless.
+# ADR 0090: the Agent brick hands a session a Kit, in the words of no harness, and composes no command line: the flags of a CLI are its adapter's (`session/claude.py`).
+# The one place of `agent/` that still says two of them reads the fingerprint of an assignment born before the kit from the words its starter gave then
+# (`_from_claude_code`, `model.fingerprint`): history read, never composed, which no conversion would make lossless.
 COMMAND_LINE = ("--agents", "--append-system-prompt", "--plugin-dir", "--settings", "--setting-sources", "--disallowedTools")
 READS_OLD_ROWS = {("domain/debussy/agent/model.py", "--agents"), ("domain/debussy/agent/model.py", "--append-system-prompt")}
 
@@ -1251,14 +1240,9 @@ def test_session_and_agent_name_no_brick_above_them(brick):
     assert not named, f"{brick} names a brick above it (ADR 0016, 0028):\n" + "\n".join(named)
 
 
-# What stands below the bricks names none of them, nor what they hold, in its code, its docstrings, its messages or its own tests: its
-# owner is an opaque key it is given (the tests use made-up kinds, `ticket:12`). One guard for each of them, by a table: the words it
-# may not say, and its own tests, read with every file of its package.
-#   Artefact (ADR 0060, D7): a type as its declarant gives it; no brick, no decision, no demand, no git.
-#   Journal (ADR 0062): a line's kind and data as the owner gives them. An actor's kinds are the kernel's (`Caller`: director, session,
-#     engine), which its table's CHECK spells: a session is not a word it may not say.
-#   Chantier (ADR 0083): its repositories are ids and paths it is told.
-#   Host (ADR 0019): the machine, and nothing of what runs on it.
+# What stands below the bricks names none of them, nor what they hold, in code, docstrings, messages or its own tests: its owner is an opaque key it is given (tests use made-up kinds, `ticket:12`).
+# One guard each, by a table of the words it may not say. Artefact (ADR 0060, D7): a type as its declarant gives it. Journal (ADR 0062): a kind and data as the owner gives them; the kernel's `Caller` kinds stay sayable.
+# Chantier (ADR 0083): repositories are ids and paths it is told. Host (ADR 0019): the machine, nothing of what runs on it.
 @dataclass(frozen=True)
 class Apart:
     words: str
@@ -1332,7 +1316,7 @@ def test_the_guard_bites():
 
 
 # What a reader looks for, and finds: every brick and module is named in the package's docstring, on a line of AGENTS.md's map of its own
-# (a line that begins with its path: a line fused into another is the defect of #1008) and in the glossary, and the glossary's Brick entry
+# (a line that begins with its path: a line fused into another is the defect) and in the glossary, and the glossary's Brick entry
 # lists the bricks. A brick added without them fails here, not in a reader's confusion.
 ROOT = CORE.parent
 
@@ -1476,10 +1460,8 @@ def test_the_clock_guard_bites():
     ]
 
 
-# THE DIRECTOR IS RECOGNISED BY ITS PREDICATE (ADR 0102). A Director is anonymous (`DIRECTOR`) or named (`director("alice")`,
-# key `director:alice`): an equality with `DIRECTOR` or `"director"` goes on being true for the first and silently false for the
-# second. `is_director` is the one way to ask. The guard reads the AST of the domain, the CLI and the gateway and refuses a comparison
-# against `DIRECTOR`, the word `"director"`, or a tuple, list or set that holds either, outside kernel/caller.py.
+# THE DIRECTOR IS RECOGNISED BY ITS PREDICATE (ADR 0102). A Director is anonymous (`DIRECTOR`) or named (`director("alice")`): an equality with `DIRECTOR` or `"director"` stays true for the first and silently false for the second.
+# `is_director` is the one way to ask. The guard reads the AST of the domain, the CLI and the gateway and refuses such a comparison, or a tuple, list or set holding either, outside kernel/caller.py.
 def _names_the_director(node: ast.AST) -> bool:
     if isinstance(node, ast.Name):
         return node.id == "DIRECTOR"
@@ -1521,11 +1503,9 @@ def test_the_director_guard_bites():
     assert director_compared_in(source) == [1, 2, 3, 6]
 
 
-# THE GATEWAY SIGNS WITH ITS CALLER (ADR 0102). A verb of a brick that takes a `caller` defaults to the anonymous Director (104 of them): a
-# route that forgets to hand it over signs "Directeur" in place of the login that opened the door, with no error. So the gateway, where
-# the caller enters, hands `who` (`director.Who`, read from the session) to every verb that takes one, and never names the anonymous
-# Director itself. The guard resolves each call rooted at `bricks()` (or at a name bound to one of its attributes) on the live bricks,
-# and reads the verb's signature.
+# THE GATEWAY SIGNS WITH ITS CALLER (ADR 0102). A verb that takes a `caller` defaults to the anonymous Director: a route that forgets to hand it over signs "Directeur" in place of the login, with no error.
+# So the gateway hands `who` (`director.Who`, read from the session) to every verb that takes one, and never names the anonymous Director itself.
+# The guard resolves each call rooted at `bricks()` (or a name bound to one of its attributes) on the live bricks and reads the verb's signature.
 def _chain(node: ast.AST, aliases: dict[str, list[str]]) -> list[str] | None:
     """The attributes from `bricks()` (or from a name bound to a chain of them) to `node`, or None when it does not start there."""
     names: list[str] = []
@@ -1649,10 +1629,9 @@ def test_the_anonymous_director_guard_bites():
     assert anonymous_director_in("from debussy.kernel.caller import director\nx = f(who)\n") == []
 
 
-# THE CORE READS NO NAME IT MADE. An id is issued and opaque; a name is composed (`steward-<board>.2`, `stage-<id>-<state>`)
-# for an address and is never read back: what a name was made of is recorded where it is born (an assignment's `thread`, a post
-# board's `for`). The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared
-# with a composed name (an f-string). No list of exceptions: a legitimate use that trips it is rewritten, or the pattern tightened.
+# THE CORE READS NO NAME IT MADE. An id is issued and opaque; a name is composed (`steward-<board>.2`) for an address and never read back: what it was made of is recorded where it is born.
+# The guard reads the domain's AST and refuses a split or a prefix test called on a `.name`, and a `.name` compared with an f-string.
+# No list of exceptions: a legitimate use that trips it is rewritten, or the pattern tightened.
 NAME_SPLITTERS = {"startswith", "endswith", "removeprefix", "removesuffix", "split", "rsplit", "partition", "rpartition"}
 
 
@@ -1701,14 +1680,9 @@ def adr_numbers(names: list[str]) -> list[str]:
     return sorted({n for n in numbers if numbers.count(n) > 1})
 
 
-# THE CORE DOES NOT KNOW GIT (ADR 0063). The work being built is the agents': they know git and GitHub, and they clone, branch,
-# commit, push, open their pull requests, read their issues and declare the commit of a capture. Debussy does none of it, and tells
-# an agent no git command: an instruction lives in the agent's file, which the instance pulls from a template (ADR 0017 A12). What
-# Debussy cannot hand to an agent (the issues a card is armed from, a pull request's state, a card's branch diff, its own versions)
-# is the module Git's, `debussy.git`, alone. Two guards, and no list of exceptions: a hit is git leaking back, not a case to allow.
-#   - the core runs git in its module alone: no `"git"`, `"gh"`, `".git"`, shell command `"git …"` nor git library anywhere else in
-#     the domain, the CLI or the gateway; and the console, which relays the gateway, starts no process and imports no git library;
-#   - the core tells no git command: no string of the domain, the CLI or the gateway (but a docstring, which is not told) names one.
+# THE CORE DOES NOT KNOW GIT (ADR 0063). Agents know git and GitHub and do the clone, branch, commit, push and pull request; Debussy tells an agent no git command: that lives in the agent's file (ADR 0017 A12).
+# What Debussy cannot hand to an agent (a pull request's state, a card's branch diff, its own versions) is the module Git's, `debussy.git`, alone. Two guards, no list of exceptions: a hit is git leaking back.
+#   (1) git runs in its module alone, nowhere else in the domain, CLI or gateway, and the console starts no process and imports no git library; (2) no string of the domain, CLI or gateway names a git command.
 GIT = re.compile(
     r"""["'](?:git|gh)["']|["']\.git["']|["'](?:git|gh) """
     r"""|^\s*(?:import|from)\s+(?:git|pygit2|dulwich)\b"""
@@ -1963,10 +1937,8 @@ def test_the_instance_guard_bites():
     assert names_of_instances_in("acmeish, aglobex", ["acme", "globex"]) == []
 
 
-# ADR 0090, D2: a harness is an adapter of each port that has to do with it (`session.runner.AgentRunner`, `account.provider.Provider`),
-# and what the rules need to know of it is what its adapter says (`Traits`, `About`). So a harness's key is written by its adapters and by
-# the `wire` that builds them, and nowhere else: a rule that compares a name (`harness == "vibe"`) is a rule another harness cannot have,
-# and a new harness would be an edit of every such place. The keys are those the brick is wired on.
+# ADR 0090, D2: a harness is an adapter of each port that concerns it, and what the rules need of it is what its adapter says (`Traits`, `About`). So its key is written by its adapters and the `wire` that builds them,
+# and nowhere else: a rule that compares a name (`harness == "vibe"`) is a rule another harness cannot have, and a new harness would be an edit of every such place.
 HARNESS_NAMED = {
     "domain/debussy/session/claude.py": "the adapter of Claude Code on the runner's port",
     "domain/debussy/session/vibe.py": "the adapter of Mistral Vibe on the runner's port",
@@ -2013,10 +1985,8 @@ def test_the_harness_guard_bites():
     assert harnesses_named_in('"""vibe"""\nif harness == "vibe":\n    x = {"claude": 1}\ny = "claude code"\n', {"claude", "vibe"}) == [2, 3]
 
 
-# what a form allows is what its entry of `artifact.FORMS` says (`Form`), and a rule outside Artefact asks that, never the
-# form's name: a rule that compares a name is a rule another form cannot have, and a new form would be an edit of every such place.
-# The guard reads three ways of naming a form as a text of its own: an operand of a comparison, the value given to `form=`, and the keys
-# of a literal dict, tuple, list or set that holds two forms or more. A docstring, and a lone constant, are left.
+# What a form allows is what its entry of `artifact.FORMS` says, and a rule outside Artefact asks that, never the form's name: a rule that compares a name is one another form cannot have.
+# The guard reads three ways of naming a form: an operand of a comparison, the value of `form=`, and the keys of a literal dict, tuple, list or set holding two forms or more. A docstring and a lone constant are left.
 FORM_NAMED = {
     "domain/debussy/board/prompts.py": "what Board tells its agent of each form is about the card around it, which Artefact may not say (`APART`)",
 }
@@ -2078,10 +2048,8 @@ def test_the_form_guard_bites():
     assert forms_named_in(listed, {"file", "link", "dag", "captures", "server"}) == [1, 3]
 
 
-# ADR 0057: an extension names the core, the core never names an extension, and holds none of its code: it finds them by entry point.
-# The extensions are those of `extensions/` (its folders, but the template) and the intents its README gives. A bare word such as « schedule »
-# is also an everyday word, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`),
-# its table or folder (`extensions.<name>`, `extensions/<name>`); and its engine's name is held as a word.
+# ADR 0057: an extension names the core, the core never names an extension nor holds its code: it finds them by entry point (the folders of `extensions/`, but the template, and the intents its README gives).
+# A bare word such as « schedule » is also an everyday word, so the guard names an extension through what only it would say: its package (`debussy_<name>`, `debussy-<name>`) or its table or folder; its engine's name is held as a word.
 ENGINES: tuple[str, ...] = ()  # what an extension runs on, which the core knows no more than the extension
 
 
@@ -2237,10 +2205,9 @@ def test_the_extension_import_guard_bites_on_the_gateway_package():
     assert len(extension_faults("service.py", "from debussy_gateway import Who\n")) == 1
 
 
-# AN EXTENSION TAKES OF THE CORE ONLY ITS PART (ADR 0057). An extension is handed the whole `Debussy`, so nothing but a list
-# kept it from depending on all of the core. `domain/debussy/interface.json` is that list, as `console/app/interface.json` is the
-# console's: the names an extension's package imports of the core (`debussy.session.Tell`, `debussy_gateway.Who`) and the members of the
-# `Debussy` it is handed, down to the verb (`debussy.build.Debussy.cards.create`). The file is the one pin: its diff is the decision.
+# AN EXTENSION TAKES OF THE CORE ONLY ITS PART (ADR 0057). An extension is handed the whole `Debussy`, so nothing but a list kept it from depending on all of the core.
+# `domain/debussy/interface.json` is that list, as `console/app/interface.json` is the console's: the names an extension's package imports of the core and the members of the `Debussy` it is handed, down to the verb.
+# The file is the one pin: its diff is the decision.
 OFFERED_FILE = DOMAIN / "interface.json"
 HANDED = "debussy.build.Debussy"
 
@@ -2422,10 +2389,9 @@ def test_the_migration_guard_bites():
     assert all("sqlite.py" in p for p in MIGRATES)
 
 
-# Nor does the core tell an agent what to do (ADR 0017 A12, glossary « Pointer »): no string of a brick names a `debussy <noun> <verb>`
-# but where it points to read. IN_RUN is the closed list of those the core keeps, by file, and it only shrinks: an instruction is the
-# template's, never the core's. What a refusal says (read
-# by whoever was refused) and a docstring are not told to an agent: they are not read.
+# Nor does the core tell an agent what to do (ADR 0017 A12, glossary « Pointer »): no string of a brick names a `debussy <noun> <verb>` but where it points to read.
+# IN_RUN is the closed list of those the core keeps, by file, and it only shrinks: an instruction is the template's, never the core's.
+# What a refusal says (read by whoever was refused) and a docstring are not told to an agent: they are not read.
 
 COMMAND = re.compile(r"\bdebussy (?:assignment|session|agent|board|plan|card|run|instance|test|help)\b(?: [a-z][a-z-]*)?")
 REFUSALS = {"refused", "invalid", "not_found", "DomainError"}
@@ -2511,10 +2477,9 @@ def test_the_command_to_an_agent_guard_bites():
     assert commands_told_in(source) == {"debussy card state", "debussy run"}
 
 
-# The core says handler (ADR 0073). A card's post is its handler: the former word, `orchestrat…`, is kept only where a file proves it is
-# refused, a migration or a removed route says it, or in its ordinary sense; each place is named in SAYS_ORCHESTRATOR with its reason. The guard reads core/ and docs/, and the READMEs of
-# the instances; it leaves out the ADRs, the dated notes (docs/research/, docs/operating/: what was written then stays as it was) and the
-# glossary's _Avoid_ line. Anything else that says it fails: the renaming holds against the branches still in flight.
+# The core says handler (ADR 0073): the former word, `orchestrat…`, is kept only where a file proves it is refused, a migration or a removed route says it, or in its ordinary sense (SAYS_ORCHESTRATOR, with its reason).
+# The guard reads core/, docs/ and the READMEs of the instances, leaving out the ADRs, the dated notes (what was written then stays) and the glossary's _Avoid_ line.
+# Anything else fails: the renaming holds against the branches still in flight.
 FORMER_WORD = re.compile(r"orchestrat", re.IGNORECASE)
 TOLD_ELSEWHERE = ("docs/adr/", "docs/research/", "docs/operating/")
 SKIPPED_DIRS = {"node_modules", ".nuxt", ".output", ".data", ".venv", "__pycache__", "dist", ".pytest_cache"}
@@ -2549,13 +2514,9 @@ def the_former_word_in(path: str, text: str) -> list[str]:
     ]
 
 
-# The core says steward (ADR 0074): the four posts that were the "masters" are stewards. The former word stays where a test proves it is
-# refused or a migration and a removed route say it (SAYS_MASTER, each with its reason), and it is the stored id of a
-# post's board, `poste-master-<board>`, everywhere (a board's id names its file, its owner `board:<id>` and its rows: it keeps the word it
-# was born with, `poste.STORED`). Anything else that says it fails: the renaming holds against the branches still in flight. The ADRs, the
-# dated notes and the glossary's _Avoid_ lines are left out, as for the handler. Nothing in the core says `master` in its other senses (a
-# git branch, a recording): a foreign use would be named here with its reason, as the others are.
-# `the_master_x` and `\nmaster = ` too, not `taskmaster`
+# The core says steward (ADR 0074): the four posts that were the "masters" are stewards. The former word stays where a test proves it is refused or a migration and a removed route say it (SAYS_MASTER, each with its reason),
+# and as the stored id of a post's board, `poste-master-<board>`: a board's id names its file, its owner and its rows, so it keeps the word it was born with (`poste.STORED`). The ADRs, the dated notes and the glossary's _Avoid_ lines are left out.
+# Anything else fails: the renaming holds against the branches still in flight. The pattern takes `the_master_x` and `\nmaster = ` too, not `taskmaster`; a foreign use of `master` is named here with its reason.
 MASTER_WORD = re.compile(r"(?<![a-z0-9])masters?(?![a-z0-9])", re.IGNORECASE)
 # Said anywhere, and named: the stored id of a post's board and the function that composes it (`poste.master_of`, kept by the Director's
 # decision), and SQLite's own table, which the migrations' tests read.
@@ -2680,9 +2641,8 @@ def test_the_steward_guard_bites():
     assert the_master_word_in("core/domain/debussy/card/model.py", "mastery, a grandmaster\n") == []
 
 
-# T4.1 of the workshop: what crosses the runner's seam names a place by a key, never by a path, so that the machine that runs
-# a session may be another than the one that decided it. `summary`, `steps` and `trace` are read at the seat in the stream, not models
-# that cross, so they are not walked.
+# What crosses the runner's seam names a place by a key, never by a path, so that the machine that runs a session may be another than the one that decided it.
+# `summary`, `steps` and `trace` are read at the seat in the stream, not models that cross, so they are not walked.
 CROSSES = {"Launch": True, "Ref": False, "Events": False}  # name: walked deep (the types reached from it) or by its own fields only
 PATH_WORDS = ("cwd", "path", "file", "folder", "transcript")
 
