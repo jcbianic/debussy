@@ -1190,3 +1190,13 @@ span.board-reveal { color: var(--sk-ink3); }
 .board-lotstrip__open:hover { color: var(--sk-ink); background: var(--sk-sunk); }
 .board-lots__name { color: inherit; text-decoration: none; }
 .board-lots__name:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The conversation with a lot's steward (card 598, T3): beside the cards above 760 px, below them under it. */
+.lot-talk { display: flex; flex-direction: column; min-height: 320px; padding: 12px 14px; border: 1px solid var(--sk-line); border-radius: var(--sk-radius); background: var(--sk-raised); }
+.lot-talk__to { margin: 0 0 6px; color: var(--sk-ink3); font-size: 12px; }
+.lot-talk__thread { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.lot-talk__nopost { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.lot-talk__nopost pre { margin: 0; padding: 8px 10px; border-radius: var(--sk-radius); background: var(--sk-sunk); font: 12px var(--sk-font-mono); }
+.lot-talk__landed { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-top: 1px solid var(--sk-line); color: var(--sk-ink3); }
+.lot-page__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 761px) { .lot-page__body { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); } }

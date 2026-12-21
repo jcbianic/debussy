@@ -17,6 +17,9 @@ useHead({ title: () => t("board.lotPage.title", { name: name.value }) });
   <AppPage>
     <template #title>{{ lot }}</template>
     <BoardLotRegion :board="id" :lot="lot" />
-    <BoardLotCardsRegion :board="id" :lot="name" />
+    <div class="lot-page__body">
+      <BoardLotCardsRegion :board="id" :lot="name" />
+      <BoardLotTalkRegion :board="id" :lot="name" />
+    </div>
   </AppPage>
 </template>
