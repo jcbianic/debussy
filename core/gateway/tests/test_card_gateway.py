@@ -719,6 +719,19 @@ def test_the_cards_of_an_agent_are_read_by_both_routes_and_a_list_without_a_boar
     assert client.get("/cards/board/ms", params={"agent": "ravel"}).json()["total"] == 0
 
 
+@pytest.mark.proves("584:C4")
+def test_a_lot_reaches_the_brick_by_both_routes(client, world):
+    world.define("ms", '[board]\nname = "ms"\n[[types]]\nid = "work"\nhandler = "bach"\n[[states]]\nid = "build"\n')
+    n = client.post("/cards", json={"title": "Une", "board": "ms"}).json()["id"]
+    client.post("/cards", json={"title": "Deux", "board": "ms"})
+    client.put("/boards/ms/lots", json={"name": "1.9.0"})
+    client.post(f"/cards/{n}/lot", json={"to": "1.9.0"})
+    assert [c["id"] for c in client.get("/cards", params={"board": "ms", "lot": "1.9.0"}).json()["cards"]] == [n]
+    assert client.get("/cards", params={"lot": "1.9.0"}).status_code == 422
+    on = client.get("/cards/board/ms", params={"lot": "1.9.0"}).json()
+    assert [c["card"]["id"] for c in on["columns"][0]["states"][0]["cards"]] == [n] and on["total"] == 1
+
+
 DAG = """
 [board]
 name = "Dag"
