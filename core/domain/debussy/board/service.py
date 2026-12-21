@@ -103,7 +103,7 @@ from debussy.board.notices import ARCHIVED_PER_PASS
 from debussy.board.records import BoardEntry, LineKind
 from debussy.board.reliefs import LINE_MAX, relief_text
 from debussy.board.rules import Rules, cycles, ranked
-from debussy.board.stewards import StagePass, StewardsRead, TaskPass
+from debussy.board.stewards import StagePass, StewardsRead, TaskPass, relief_count
 from debussy.board.store import BoardStore
 from debussy.board.views import (
     ApplyPreset,
@@ -760,7 +760,7 @@ class Boards:
         return bool(
             state
             and state.steward_relieve_after
-            and self._read_cards(lambda c: c.entered(b.id, state.id, a.born_at), 0) >= state.steward_relieve_after
+            and self._read_cards(lambda c: relief_count(c, b.id, state.id, a), 0) >= state.steward_relieve_after
         )
 
     def _birth_of(self, b: BoardEntry, a: AssignmentView) -> Birth | None:

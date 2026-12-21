@@ -368,6 +368,7 @@ class Posting(View):
     pruning: bool = False  # the archivist's: the instance asks it to prune the artifacts too (`[archive] prune`, ADR 0056)
     archiving: bool = False  # the archivist's, the instance's (ADR 0056): a stage steward of a final state no state of the board names
     threshold: int = 0  # its post's threshold, in percent of its sessions' window (ADR 0042, D6); 0: its post says none
+    relieve_after: int = 0  # a stage steward's: the cards entered after which the board relieves it (`steward_relieve_after`, 0: none)
     pool: int = 0  # a task steward's: the cards it keeps at most
     stalled: int = 0  # a task steward's: the minutes a card must have stood still, unexplained, to be told to it
     tries: int = (

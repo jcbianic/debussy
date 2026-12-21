@@ -95,6 +95,7 @@ class Posts:
             brief=brief,
             after=s.steward_after,
             threshold=s.steward.threshold,
+            relieve_after=s.steward_relieve_after,
         )
 
     def stewards(self) -> list[StewardPost]:

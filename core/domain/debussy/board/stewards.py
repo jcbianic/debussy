@@ -70,6 +70,12 @@ def holder(agents: Assignments, board: str, told: Told) -> tuple[AssignmentView,
     return None
 
 
+def relief_count(cards: Cards, board: str, state: str, a: AssignmentView) -> int:
+    """The cards that entered `state` of `board` since the birth of `a`, its stage steward: the count its relief reads (`steward_relieve_after`)
+    and its notices say. The only place that reads it."""
+    return cards.entered(board, state, a.born_at)
+
+
 class StagePass:
     """Board's stage stewards: told the cards that enter their state, and the answers to what they asked."""
 
@@ -105,8 +111,18 @@ class StagePass:
         waiting = [(c, o) for c, o in due(seen.cards, told, rules.cards.stage, self._clock(), seen.aside) if f"stage:{c.state}" not in off]
         needed = [c.id for c, o in waiting if not o.archiving]
         came = cards.reads.signals(board, entered=needed).entered if needed else {}
-        notices = noticed(waiting, seen.cards, came, cycles.cards.outcome)
+        notices = noticed(waiting, seen.cards, came, cycles.cards.outcome, self._counted(board, cards, waiting))
         return self._deliver(board, rules.name, notices, caller, archivable)
+
+    def _counted(self, board: str, cards: Cards, waiting: Sequence[tuple[Any, Posting]]) -> dict[str, int]:
+        """By state, the cards the engine counts for the steward alive of a state with a relief count that has a notice waiting; no entry for a
+        state whose steward is not alive (it is born at its first notice)."""
+        states = {c.state for c, o in waiting if o.relieve_after and not o.archiving}
+        if not states:
+            return {}
+        owned = self._agents.owned_by([f"board:{board}"])[f"board:{board}"]
+        alive = {a.thread: a for a in owned.assignments if a.current and not a.archived}
+        return {s: relief_count(cards, board, s, alive[f"stage:{s}"]) for s in states if f"stage:{s}" in alive}
 
     def _deliver(self, board: str, named: str, notices: Sequence[Notice], caller: Caller, budget: int) -> int:
         """The notices told in the order given, each at most once: its proof is kept only when it was told. `budget` bounds the archiving ones."""

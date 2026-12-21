@@ -35,6 +35,8 @@ class Posting(Protocol):
     def pool(self) -> int: ...
     @property
     def tries(self) -> int: ...
+    @property
+    def relieve_after(self) -> int: ...
 
 
 class SignalCard(Protocol):
@@ -104,10 +106,14 @@ def noticed(
     live: Sequence[SignalCard],
     came: dict[int, list[str]],
     outcome: Callable[[str], str],
+    counted: Mapping[str, int] = {},
 ) -> list[Notice]:
     """What each of those cards is told: to the steward, which cards are there and where this one came from; the card's data to the archivist
-    of a final state. `came`: the states each went through, the last this one."""
+    of a final state. `came`: the states each went through, the last this one. `counted`: by state, the cards the engine counts for the steward alive
+    (what its relief reads, `steward_relieve_after`), the cards of this pass included; a state absent is one whose steward is born at this notice."""
     out = []
+    batch = Counter(c.state for c, o in waiting if o.relieve_after and not o.archiving)
+    seen: Counter[str] = Counter()
     for c, o in waiting:
         if o.archiving:
             text = archiving(c, outcome(c.state), o.pruning)
@@ -119,9 +125,23 @@ def noticed(
             text = f"La carte {c.id} « {c.title} » {sojourn} ({where}). " + (
                 f"Les cartes déjà là : {', '.join(map(str, there))}." if there else "Aucune autre carte n'y est."
             )
+            if o.relieve_after:
+                seen[c.state] += 1
+                m, j = batch[c.state], seen[c.state]
+                text += "\n" + _count_said(max(1, counted.get(c.state, m) - (m - j)), o.relieve_after)
             text += f"\nRelis-la : `debussy card show --id {c.id}`."
         out.append(Notice(c, text, c.state, o, o.archiving))
     return out
+
+
+def _count_said(k: int, n: int) -> str:
+    """Where a steward stands in the engine's count of its relief, and that it never refuses nor leaves a card by itself."""
+    where = (
+        f"carte {k} sur {n}, au compte du board, qui te relève de lui-même à ton premier repos une fois ce compte atteint"
+        if k <= n
+        else f"carte {k}, au-delà des {n}, au compte du board, qui te relève de lui-même à ton prochain repos"
+    )
+    return f"Ta relève : {where}. Ne refuse ni ne laisse aucune carte de ton propre chef."
 
 
 def staged_text(agent: str, n: int, relief: bool) -> str:
