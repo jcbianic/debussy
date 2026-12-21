@@ -143,7 +143,9 @@ class Definition:
         str, ...
     ] = ()  # the artifact types its cards read first in each step (`[artifacts] first`, card 556); none: the course's order
     members: Mapping[str, Member] = field(default_factory=dict)  # what the board tells each agent of its team (`[team.<agent>]`), by agent
-    lots: Post | None = None  # its lot steward's post (`[lots] steward`, card 598, ADR 0123 D7): one conversation per lot; None: no steward of lots
+    lots: Post | None = (
+        None  # its lot steward's post (`[lots] steward`, card 598, ADR 0123 D7): one conversation per lot; None: no steward of lots
+    )
 
     @property
     def addressee(self) -> tuple[str, str] | None:

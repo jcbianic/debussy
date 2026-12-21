@@ -549,7 +549,9 @@ def test_a_message_within_a_split_is_no_lateral_signal_in_the_card_s_relations(c
 def boxed(w, thread="boxed"):
     """A session of a conversation born with `thread` for the board `auto`, and the rule that says that thread is confined."""
     w.confining = lambda t: t == "boxed"
-    told = w.assignments.tell(AssignmentTell(name=f"talk-{thread}", text="x", birth=Birth(role="lead", owner="board:auto", thread=thread, cwd="/w")))
+    told = w.assignments.tell(
+        AssignmentTell(name=f"talk-{thread}", text="x", birth=Birth(role="lead", owner="board:auto", thread=thread, cwd="/w"))
+    )
     return Caller("session", told.session)
 
 
@@ -568,5 +570,7 @@ def test_a_confined_conversation_still_sets_a_lot_and_tells_a_message_and_a_thre
     caller = boxed(two)
     two.cards.set("2", Change.lotted(""), caller)
     assert two.cards.tell("2", "Où en es-tu ?", caller).outcome
-    other = two.assignments.tell(AssignmentTell(name="talk-free", text="x", birth=Birth(role="lead", owner="board:auto", thread="talk", cwd="/w")))
+    other = two.assignments.tell(
+        AssignmentTell(name="talk-free", text="x", birth=Birth(role="lead", owner="board:auto", thread="talk", cwd="/w"))
+    )
     assert not held_to_its_card(two, "2", Caller("session", other.session), "set state")

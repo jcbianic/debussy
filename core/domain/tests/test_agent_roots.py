@@ -49,7 +49,10 @@ def test_a_climb_through_a_read_only_assignment_says_so(world):
     born(world, "talk", "ticket:7", read_only=True)
     born(world, "aside", "ticket:7")
     helper = below(world, "helper", "talk")
-    assert world.assignments.roots([helper, sid(world, "aside")]) == {helper: ("ticket:7", True, ""), sid(world, "aside"): ("ticket:7", False, "")}
+    assert world.assignments.roots([helper, sid(world, "aside")]) == {
+        helper: ("ticket:7", True, ""),
+        sid(world, "aside"): ("ticket:7", False, ""),
+    }
 
 
 def test_a_session_the_ledger_does_not_know_is_left_out_and_nothing_asks_nothing(world):

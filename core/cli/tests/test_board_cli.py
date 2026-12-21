@@ -962,7 +962,9 @@ def test_the_steward_of_a_lot_lists_attaches_tells_and_notes_but_moves_nothing_a
     cli("board", "tell", "--id", "b", "--lot", "1.9.0", "bonjour")
     me = {"DEBUSSY_SESSION_ID": world.sessions.get("lot-b").session.id}
     assert cli("card", "lot", "--id", "1", "--to", "1.9.0", env=me).exit_code == 0
-    assert [c["title"] for c in json.loads(cli("card", "list", "--board", "b", "--lot", "1.9.0", "--json", env=me).output)["cards"]] == ["Une"]
+    assert [c["title"] for c in json.loads(cli("card", "list", "--board", "b", "--lot", "1.9.0", "--json", env=me).output)["cards"]] == [
+        "Une"
+    ]
     assert json.loads(cli("card", "list", "--board", "b", "--lot", "autre", "--json", env=me).output)["cards"] == []
     assert cli("card", "tell", "--id", "1", "Où en es-tu ?", env=me).exit_code == 0
     assert cli("board", "note", "--id", "b", "à suivre", env=me).exit_code == 0

@@ -542,7 +542,11 @@ class Boards:
             told, name = self._tell(key, text, caller, conversation, new, files), ""
         with self._lock, self._store.transaction():
             self._write(
-                self._need(key).id, caller, "told", text.strip() or f"{len(files or [])} fichier(s) joint(s)", {"lot": name} if name else None
+                self._need(key).id,
+                caller,
+                "told",
+                text.strip() or f"{len(files or [])} fichier(s) joint(s)",
+                {"lot": name} if name else None,
             )
         return told
 
@@ -568,7 +572,7 @@ class Boards:
         if x.lots is None:
             raise refused(
                 "NO_LOT_STEWARD",
-                f"le board {id} n'a pas de steward de lot : son fichier le déclare, [lots] steward = \"<agent>\", dans le fichier du board",
+                f'le board {id} n\'a pas de steward de lot : son fichier le déclare, [lots] steward = "<agent>", dans le fichier du board',
             )
         if there.state == "landed":
             raise refused("LANDED", f"le lot {there.name!r} a atterri : sa conversation se lit, elle reprend quand on le rouvre")

@@ -3040,9 +3040,7 @@ class Cards:
                 "READ_ONLY", "cette session est une conversation du board avec le Directeur : elle lit les cartes, n'en écrit aucune"
             )
         if self._confined(thread) and not (own or told):
-            raise refused(
-                "NOT_YOURS", "cette session est une conversation du board : elle n'écrit sur une carte que son lot et un message"
-            )
+            raise refused("NOT_YOURS", "cette session est une conversation du board : elle n'écrit sur une carte que son lot et un message")
         card = d.key(key)
         kin = None
         if told and home.card and home.card != card:

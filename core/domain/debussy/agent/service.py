@@ -544,7 +544,9 @@ class Assignments:
         ref = d.parse_owner(owner).ref
         owned = self.list(owner=owner, role="" if playing else id, archived=None, named=False).assignments
         talks = [a for a in owned if a.thread == thread]
-        lots = thread.startswith("lot:")  # a lot's own conversation: its name is free among those of the owner's lots, whatever their threads
+        lots = thread.startswith(
+            "lot:"
+        )  # a lot's own conversation: its name is free among those of the owner's lots, whatever their threads
         subject = thread.removeprefix("about:") if thread.startswith("about:") else ""  # the agent a thread is about
         prefix, place = (
             ("steward", ref)

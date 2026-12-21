@@ -38,7 +38,9 @@ def board(world):
 
 def steward_of(world, lot="1.9.0"):
     """The session of a conversation born with the thread of `lot`, as the caller it is when it runs the CLI."""
-    told = world.assignments.tell(AssignmentTell(name=f"lot-{lot}", text="x", birth=Birth(role="lead", owner="board:p", thread=f"lot:{lot}", cwd="/w")))
+    told = world.assignments.tell(
+        AssignmentTell(name=f"lot-{lot}", text="x", birth=Birth(role="lead", owner="board:p", thread=f"lot:{lot}", cwd="/w"))
+    )
     return Caller("session", told.session)
 
 
@@ -60,7 +62,12 @@ def test_a_lots_steward_neither_changes_the_goal_nor_removes_a_lot_nor_lands_it(
 
 
 def test_a_session_of_another_thread_still_sets_a_goal(board):
-    other = Caller("session", board.assignments.tell(AssignmentTell(name="talk", text="x", birth=Birth(role="lead", owner="board:p", thread="talk", cwd="/w"))).session)
+    other = Caller(
+        "session",
+        board.assignments.tell(
+            AssignmentTell(name="talk", text="x", birth=Birth(role="lead", owner="board:p", thread="talk", cwd="/w"))
+        ).session,
+    )
     assert board.boards.lot("p", SetLot(name="1.9.0", goal="Autre but"), other).lots[0].goal == "Autre but"
 
 
